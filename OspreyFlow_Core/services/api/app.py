@@ -343,6 +343,7 @@ from schemas.domain import (
     SavedPattern,
     SentenceReadRequest,
     SourceRef,
+    Subgraph,
     TypologyRule,
     TypologyRuleInput,
 )
@@ -5041,6 +5042,39 @@ async def list_case_views(
         )
         for v in await views.visible_in(investigation.id, principal.id)
     ]
+
+
+@app.get("/v1/investigations/{investigation_id}/working-set/members")
+async def working_set_members(
+    request: Request,
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    working_set: WorkingSetDep,
+    audit: AuditDep,
+) -> Subgraph:
+    """The owner's ruling R68 (4 December 2026, option (b)): the case's working set as this reader
+    may see it, the graph the live page draws for them, read plainly for the case map's "the graph
+    now" mode. Behind the case's level alone, as the stream and the views are: every reader of the
+    case's graph may read it, `investigate` or not. It answers `visible_membership`, the same
+    projection the stream's snapshot runs for this reader (`_project`): an item they may not see,
+    and a link to one, are left out, and nothing counts or orders by what was left out (rule 3;
+    sorted by id). It writes nothing; it is bounded by the working-set cap every add enforces."""
+    # As the stream does before a snapshot (ADR-109 Amendment 10): a node a settle re-marked leaves
+    # every stored copy before one is sent. A deployment's app always holds the alerts store.
+    alerts_store = getattr(request.app.state, "alerts_store", None)
+    if alerts_store is not None:
+        await purge_remarked_copies(alerts_store, working_set)
+    nodes, edges = await working_set.visible_membership(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="working_set_members",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=len(nodes),
+    )
+    return Subgraph(
+        nodes=sorted(nodes, key=lambda n: n.id), edges=sorted(edges, key=lambda e: e.id)
+    )
 
 
 @app.post(

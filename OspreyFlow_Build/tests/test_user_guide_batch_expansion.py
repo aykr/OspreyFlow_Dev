@@ -12,6 +12,7 @@ from services.api import batch_expansion
 from services.api.working_set.models import MAX_EDGES, MAX_NODES
 
 GUIDE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core" / "docs" / "user-guide.md"
+BATCH_WORDS = Path(__file__).resolve().parents[2] / "OspreyFlow_Core" / "apps" / "pages" / "server" / "views" / "batchWords.ts"
 
 
 def _section_5_2() -> str:
@@ -29,12 +30,14 @@ def test_section_5_2_offers_the_batch_job_at_the_cap() -> None:
     assert "nothing is added to the case's own graph" in flat
     assert "its result opens as your private view" in flat
     assert "One batch job of yours runs in a case at a time" in flat
-    # The Glass panel's own sentence, quoted whole (case-b's BatchExpansion.tsx, after its review):
-    # the Conduit's 409 follows the reader's running batch in the case, and only while it runs.
-    assert (
-        '"Closing this does not stop the job. While it runs, asking for a batch expansion in this '
-        'case again follows it."' in flat
+    # The batch job page's own sentence, quoted whole (0.7.5's pages, `BATCH_WORDS.closing`; until the guides lane of
+    # 4 December 2026, the React panel's): the Conduit's 409 follows the reader's running batch in the case, and only while
+    # it runs.
+    closing = (
+        "Closing this page does not stop the job. While it runs, asking for a batch expansion in this case again follows it."
     )
+    assert f'closing: "{closing}",' in BATCH_WORDS.read_text(encoding="utf-8")
+    assert f'"{closing}"' in flat
 
 
 def test_the_guides_figures_are_the_views_limits() -> None:

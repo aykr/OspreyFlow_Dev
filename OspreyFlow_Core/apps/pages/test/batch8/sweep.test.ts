@@ -100,10 +100,17 @@ interface World {
  * the map draw their empty states, which the first recording never draws. */
 const NO_VIEWS: Answer = { request: `GET /v1/investigations/${CASE}/views`, status: 200, body: [] };
 
+/** Batch 7 (R68): the graph's Map link opens the case's graph now on the map, which reads the working set as the reader may see it
+ * (`GET …/working-set/members`, a `Subgraph`): the map's saved view's items and links, or none on the case with no saved view. */
+function members(empty: boolean): Answer {
+  const view = answers().find((a) => a.request === `GET /v1/investigations/${CASE}/views/v-quay`)?.body as { nodes: unknown[]; edges: unknown[] } | undefined;
+  return { request: `GET /v1/investigations/${CASE}/working-set/members`, status: 200, body: empty || !view ? { nodes: [], edges: [] } : { nodes: view.nodes, edges: view.edges } };
+}
+
 async function world(empty = false): Promise<World> {
   const token = bearer();
   const gates = investigateGates(readFileSync(APP_PY, "utf8"));
-  const known = [NO_INVESTIGATE, SYSTEM, ...(empty ? [NO_VIEWS] : []), ...answers()];
+  const known = [NO_INVESTIGATE, SYSTEM, ...(empty ? [NO_VIEWS] : []), members(empty), ...answers()];
   const unrecorded = new Set<string>();
   const refused = new Set<string>();
   let current = "";

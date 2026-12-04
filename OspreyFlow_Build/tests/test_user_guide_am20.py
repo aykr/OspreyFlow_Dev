@@ -41,5 +41,4 @@ def test_what_a_user_sees_reads_edges_among() -> None:
     assert "among = await self._graph.edges_among(sorted(ids), principal)" in function("services/api/working_set/service.py", "links_among")
     guide = re.sub(r"\s+", " ", read("docs/user-guide.md"))
     assert ("The links among the records are found a thousand records at a time, so a result up to that limit is saved "
-            "with its links and its view opens with them, and **Show links among all** on a large canvas keeps working "
-            "as it grows.") in guide  # fmt: skip
+            "with its links and its view opens with them.") in guide  # fmt: skip

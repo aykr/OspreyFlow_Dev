@@ -285,6 +285,10 @@ def test_the_reached_half_sees_the_case_s_refusal(journey: Any) -> None:
 OPEN_TO_ANY_SIGNED_IN = {
     "list_datasets_route", "case_datasets_route", "list_investigations", "set_tab_state",
     "get_investigation", "list_case_views", "open_case_view",
+    # R68 (the owner, 4 December 2026), weighed at its build: the case's working set as the reader may see
+    # it, the graph the live page already sends a Viewer by its stream; the owner's word is that a reader
+    # without `investigate` reads it (`test_working_set_members_route.py`).
+    "working_set_members",
     # ADR-151, weighed 14 November: a job is its requester's alone, and starting one needs
     # `investigate`, which a Reports Viewer lacks, so every job they ask for is not found.
     "get_batch_expansion", "readiness_route", "liveness_route",

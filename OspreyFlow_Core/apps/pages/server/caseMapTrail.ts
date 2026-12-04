@@ -182,7 +182,7 @@ async function togetherOf(
 /** The trail's part of the page. */
 export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
   const subjects: Subject[] = input.nodes.filter((n) => (TRAIL_TYPES as readonly string[]).includes(n.type)).map((n, index) => ({ index, id: n.id, name: n.label }));
-  const base = { caseId: input.caseId, viewId: input.viewId, words: TRAIL_WORDS };
+  const base = { caseId: input.caseId, keep: input.keep, words: TRAIL_WORDS };
   if (subjects.length === 0) return { view: { ...base, nobody: TRAIL_WORDS.noSubjects } };
 
   const q = input.query;

@@ -369,119 +369,242 @@ list** (section 5.5) is a fold here too.
 
 ### 5.2 The graph
 
-<!-- needs a new capture: shows the rail and banner before ADR-145 Amendment 15 -->
+<!-- needs a new capture: shows the React graph before 0.7.5's pages -->
 ![The graph, with its groups shown](images/user/05-canvas.png)
 
-**Selecting.** Click a node; Shift-, Ctrl- or Cmd-click adds or removes one; or draw a lasso. The
-selection bar then offers **Expand**, **Show links** (for two or more, with how far to look, "direct"
-or "within 2" to "within 6", stepped by − and +), **Ask the model about these…** (section 6), **Save as
-a view** (section 5.13), **Remove from view** and **Clear** (Esc), and **Undo select what is lit**
-after a selection made by what is lit. Past one degree, **Show links** draws the routes between the
-selected nodes, says which pairs are not connected, and says when the routes are already drawn. **Remove from view** and **Clear the graph** take nodes off the canvas; a node you put back brings
-its links in the view back with it.
+**The live graph** (`/cases/graph`, opened from the case) is headed "Live graph: ‹case›": "See the people,
+things and links in this case, follow a link to what is next to it, and add what you find. Anyone's change
+to the case appears here without reloading the page." The graph is the case's own, shared by everyone
+working on it.
 
-**Hiding the toolbar.** **Hide toolbar**, at the right-hand end of the graph's toolbar, hides it and
-gives its room to the graph. The case line then becomes one short line, with **Show toolbar** at its
-right-hand end to bring it back. With the graph selected (click it, or Tab to it), press T to hide or
-show the toolbar. The map's toolbar hides in the same way, with its buttons, under the same setting; the
-drawing board has no toolbar to hide. OspreyFlow
-remembers your choice in this browser, so the Glass opens as you left it. On a narrow window the
-toolbar's words are shorter (**Strictness** and **Hide**), so it stays on one row.
+**Graph | Map.** Under the page's heading, two links, **Graph**, this page, and **Map**, the case's graph as it stands
+now, on a map (section 5.3); a screen reader names them *Show this case as*. Both are plain links, so they work from the keyboard and without scripts.
 
-**Expanding.** Double-click, or press Enter, to draw a node's links. Right-click (or `\`, the menu
-key, or Shift+F10) opens its menu, on the selection: a right-click on something not selected selects
-it first. The selection's own actions come first, in the bar's words. **Expand by link type** lists
-each kind of relationship with how many links it has, so you can draw just one; the kinds with none
-fold into one line ("7 types with no links") that opens in place. **Actions** holds what the item
-offers, as its type allows: Explain cluster, View messages, Expand group, Read full screen, Add files
-held by this…, Set picture… and Mark for suppression (hides nothing yet); with two selected, only the pair's own: Link
-to…, Split from… and Find paths to…. In a saved view, the menu offers only what changes nothing in the case. An expansion that would add more than
-**500** nodes asks first, offering one relationship at a time, all of them, or nothing. An expansion
-past the working set's own limit is refused; reduce what is drawn, save a smaller view, or **Run as a
-batch job**. A batch job runs the same expansion on the server as you, reading only what you may see,
-and saves what it finds as a private view of the case; nothing is added to the case's own graph. When
-it is done, its result opens as your private view; if it cannot be opened, it stays in
-**Saved views**. A result too large for a view to show, more than **50,000** nodes or **250,000** links, is
-refused with its figures and saves nothing: narrow it by link type, depth or dates. The links among
-the records are found a thousand records at a time, so a result up to that limit is saved with its links and its
-view opens with them, and **Show links among all** on a large canvas keeps working as it grows. A batch job needs the Editor level on the case, since its result is saved as a view of it, and the right to
-expand; without either the panel says why and starts nothing. While it runs the panel says "The batch job is under
-way."; one that would take longer than ten minutes is stopped and saves nothing. One batch job of yours runs in a
-case at a time, and its panel says so: "Closing this does not stop the job. While it
+**The case bar**, at the top, has **Search this case** ("People, numbers, places, documents"; section 5.5),
+**Ask AI about this case**, which opens Ask beside the graph (section 6), with "Answers are suggested by
+AI. Check them against the case before you rely on them.", and **About this case**.
+
+**Work with this case's graph** lists the graph's own pages, each a link that works without scripts:
+**Where to start: the most connected items and starter questions** (section 5.1), **Build a query, with
+measures and cross-filter (query builder)** (section 5.10), **Explore the case**, **Find connections
+between two items** (section 5.8), **Find paths between two items**, **Add many items to the graph by
+their identifiers** (section 5.5), **Saved views, each with its matrix view** (section 5.13),
+**Neighbourhood risk of an item**, **Connection strength** (section 5.12), **History and restore**
+(section 5.9) and, for an Editor or Author who may propose types, **Define a new link type** (section
+5.15). All but Saved views need the right to investigate; without it, the page names the ones it leaves
+out and why. The query builder's link promises measures and a cross-filter, which the query builder does
+not have.
+
+**The toolbar** starts with **Draw your graph**: '"Draw your graph" opens a whiteboard: sketch people,
+places and links freely, then turn any of them into case data.' (section 5.14). With scripts on it also
+has **Layout** (Organic, Radial around selected node, Hierarchical, Circular, Group by type,
+Force-directed tree or Clustered bubbles), **Grid**, **Show previous positions**, **Clear the graph**,
+**Bubbles by** (entity type or community), **Labels** and **Icons** (both "Kept in this browser only:
+never sent, and not part of the case."), **Show links among the view** and **Export the chart**.
+
+**The graph needs scripts.** Without them the page says "The live graph needs scripts switched on." and
+points to the case's saved views, each of which can be read as tables on its own page.
+
+**Selecting.** Click an item; Ctrl-click, or Space from the keyboard, adds or removes one. The selection
+bar then says how many are selected and offers, as your level allows: **Expand** (one item, an Editor),
+**Show links** (two or more, an Editor), **Save as a view**, **Remove from view** (an Editor; not for an
+item drawn on a whiteboard), **Clear**, and **Undo select what is lit** after a selection made from the
+timeline. With exactly two selected, someone who may resolve records, at Editor, also has **Link as the
+same** and **Mark as not the same**, each asking "Why?" (required, kept with the change, up to 1,000
+characters). **Remove from view** and **Clear the graph** take items off the case's graph for everyone in
+the case ("Nothing is deleted from the data."), and **Show hidden links** brings back links you hid.
+**The Selected item** box under the graph names the item, its type and its group; an Editor who may edit
+the graph sets or removes its **Picture** there, with its marking and legal basis.
+
+**Expanding.** Press Enter on an item, or choose from its menu, to draw its links. Every expansion is
+counted first. One that would add more than **500** nodes asks first ("Large expansion"): **Add all**,
+**Expand by** one type with its count, or **Cancel**. One past the graph's own limit is refused ("This
+expansion is too large", "Nothing has been added."), with **Expand by one relationship instead**, **Save a
+smaller view…** and **Run as a batch job**. Expanding needs the Editor level and the right to
+investigate; without either the page says so and adds nothing.
+
+**A batch job** runs the same expansion on the server as you, reading only what you may see, and saves
+what it finds as a private view of the case; nothing is added to the case's own graph. Give it a **Name
+for the view (optional)**. Its page, **Batch expansion**, says where the job has got to, with **Check
+again**; when it is done it says how many items and links the view holds, and with **Open the view**, its
+result opens as your private view. A result too large for a view to show, more than **50,000** nodes or
+**250,000** links, is refused with its figures and saves nothing: narrow it by link type, depth or dates.
+The links among the records are found a thousand records at a time, so a result up to that limit is saved
+with its links and its view opens with them. A batch job needs the Editor level on the case, since its
+result is saved as a view of it, and the right to expand; without the level the page says "You cannot run
+a batch job in this case: it needs the Editor level, since its result is saved as a view of the case. No
+job was started." One that would take longer than ten minutes is stopped and saves nothing. One batch job
+of yours runs in a case at a time, and its page says so: "Closing this page does not stop the job. While it
 runs, asking for a batch expansion in this case again follows it."
 
+**An item's menu** opens on the selection with `\`, the menu key or Shift+F10; it has no mouse route yet.
+It holds the selection's actions, an expand entry for each kind of link with its count (the kinds with no
+links folded into one line, "‹n› types with no links"), **Find paths…**, **Set picture…**, **Why are
+these shown as one?**, **Play on the map** on a person or a vehicle (not one drawn by hand), and, for an
+Editor who may edit the graph, **Mark for suppression (hides nothing yet)**. **Play on the map** opens the graph's map with
+that person or vehicle chosen for the trail (section 5.3). **Find paths…** asks for the other end and lights each route in turn ("Route 1 of 3: 2 links"),
+with **Next route**, **Previous route** and **See the route as a table**.
+
 **Mark for suppression (hides nothing yet)** proposes a record for suppression, in the open. It asks first
-"Why should it be suppressed?", which is required and kept with the mark; then the node is marked, and the Explore
-panel lists it, with who marked it, when, and why. A mark hides nothing and changes no record: the node is still
-shown, cited and exported as before, to everyone who may see it. The marks are read back from the case, so on a
-marked node the menu offers **Remove suppression mark** in its place, which asks nothing. A suppression that takes
-effect, once its evidence is loaded through the Ingest Studio, is not built yet.
+"Why should it be suppressed?", which is required and kept with the mark. A mark hides nothing and changes
+no record: the item is still shown, cited and exported as before, to everyone who may see it. On a marked
+item the menu offers **Remove suppression mark** in its place. A suppression that takes effect, once its evidence is
+loaded through Load data, is not built yet.
 
-**Reading a link.** A link's stroke says where it came from: **solid** from a record, **dashed**
-inferred by a model, **dotted** unresolved. Hovering names its type and how many such links join the
-two. Right-click a link (or `L`, then `\`) for its menu: its emails, events or messages; **Change
-link…**; its change history; a note; or hide it.
+**Link types.** A link's colour says its type where the type has one. The **Legend** lists the types in
+view, with **Icons by value** (a type's icon chosen by one of its properties, such as a phone or a keypad
+for an Endpoint, or a parcel over a wall for a throw-over incident). Enter on a legend entry leaves that
+type out of the drawing, and Enter again brings it back; nothing is removed. A prison or custody case (the
+Prison Intelligence Dataset demonstration case is one) carries the links a prison intelligence analyst works
+with, such as **shared a cell with**, **co-defendant of**, **in conflict with**, **visited** and a person's
+**role in** an incident, beside the phones, calls, accounts and payments any case can hold.
 
-**Link types.** A link's colour says its type where the type has one. Under the types, the
-**legend** lists the links in view — each type in its colour, with how many — and each has a box:
-clear it to leave that type out of the view, tick it to bring it back (in this tab only; nothing is
-removed). **Show links** on a node draws one type at a time, so you can, for instance, follow only
-who shared a cell with whom. A prison or custody case (the Prison Intelligence Dataset demonstration case is one) carries the links a
-prison intelligence analyst works with: **shared a cell with** (with the cell and the dates),
-**co-defendant of**, **in conflict with** (with a reason), **visited** (in person or by video), and a
-person's **role in** an incident (an assault, a disorder or a find, with what was found), beside the
-phones, calls, accounts and payments any case can hold. Two prisoners who call the same outside
-number, or are paid from the same account, are joined through that number or account on the graph,
-and the number's or account's calls and payments are on the timeline and the map.
+**Records shown as one.** Records OspreyFlow thinks are one are drawn as one at the case's **match
+strictness**. Records drawn into the graph, by a search, an expansion or a list, arrive already shown as one where they
+match at the case's strictness. What is shown as one is worked out for you alone, from the records you may see: a record
+hidden from you joins nothing. When someone else on the case changes the strictness, your graph shows it in full when
+the case is loaded again; an expansion brings it only for the records it adds. Under the graph, **Match
+strictness** says which it is; an Editor or Author changes it to **Strict**, **Balanced** (where a case
+starts) or **Broad**. **Why are these shown as one?**, on such an item, explains it.
 
-**Icons by value.** A type's icon can depend on one of its properties. An **Endpoint** is drawn as a
-neutral device; one whose kind is a phone number is drawn as a phone, a PIN account as a keypad, and an
-account as an account. In a prison case an **Incident** is drawn as a parcel over a wall for a
-throw-over, a clash for an assault, a crowd for a disorder and a magnifier for a find; an incident of
-another category keeps the type's icon. Shape and colour stay the type's. The order is: the entity's
-own picture, then the icon you chose for the type (the **Icons** control in the canvas toolbar), then
-the icon for the value, then the type's icon. A node without the property, or with a value no icon is
-given for, is drawn with the type's icon. The **legend** lists **Icons by value** in view, each with its
-meaning, such as "Keypad: Endpoint, endpoint kind handle", and how many; the **Inspector** says "Icon
-for this value" for the selected node. Both name an icon only where the canvas draws it. As with every
-icon, the icon is drawn only when you are zoomed in to the neighbourhood, and past 10,000 nodes nodes
-are dots.
+**Groups and ranking.** **Communities** groups closely linked items (**Collapse all**, **Expand all**, or
+`G` on an item). **Ranking: measures such as betweenness**, under the graph, ranks what is drawn by a
+measure you choose under **Rank by**, and can **Compare with** a second: Degree, Weighted degree,
+Betweenness, Eigenvector, PageRank, Clustering coefficient and Clique Metric (these need the right to run
+analysis), and Connection strength, Shared-attribute rarity and Mentions, with its **Strength legend**.
 
-**Same-as links.** Records OspreyFlow thinks are one are joined by a same-as link. Its menu offers
-**Collapse into one node** (for this view only), **Confirm as the same**, **Mark as not the same**
-and **Explain this link**. Confirming or marking needs a reason, kept in the audit with your name.
-**Match strictness** in the graph's toolbar, after Layout, sets how sure a match must be to show records as
-one. Press it to open its slider: Strict, Balanced (the default) or Broad. It says how many merged and split.
-Records drawn into the graph, by a search, an expansion or a list, arrive already shown as one where they
-match at the case's strictness, with **Explain cluster** on them. What is shown as one is worked out for you
-alone, from the records you may see: a record hidden from you joins nothing. When someone else on the case changes the strictness, your graph shows it in full when the case is loaded again; an expansion brings it only for the records it adds.
+**The timeline strip**, under the graph, works with or without scripts. Its fold says how many dated
+events the case has and over what dates. **Over time** has **Play**, **Pause**, a **Speed** of 0.5 to 8
+times and **Back to the start**; **Choose dates** and **Show these dates on the graph**, which dims, never
+removes, what falls outside them; **Show the whole case**; **Compare with another case**; **Select what is
+lit** (section 5.4); and **The same figures as tables, on the timeline page**. **By day and hour** has
+**Choose cells** (days, from hour, to hour) and **Show these cells on the graph**, **Weekends, all day** and
+**Clear the cells**. With scripts on you can drag across the strip or the grid instead.
 
-**Groups.** **Communities** boxes groups of closely linked entities; fold a group from its box, or
-press `G` on a node in it. **Layout** offers Organic, Force-directed tree, and Clustered bubbles;
-**Arrange** lays everything out afresh. Drag nodes to move them; their positions belong to your view.
+**The side column** holds four panels, **Inspector**, **Metrics**, **Query builder** and **Find
+connections**, each with Hide and Show, Full width and Normal width, Move up and Move down, and Resize.
+Only the Inspector has anything in it yet (section 5.6): the other three say "Nothing to show here yet.",
+and their work is on the graph's own pages, under **Work with this case's graph**. Ask beside the graph
+sits at the top of the Inspector.
 
-**Saving a view** keeps the selection, and the links between it, as a view of this case
-(section 5.13); the case itself is unchanged.
+**Under the graph**, three folds: **Matrix view** (section 5.11), **Match strictness** and **Saved views of
+this case**. **Hide this section** hides them all, so the graph and its side column are the focus.
+
+**Saving a view** keeps the selection, and the links between it, as a view of this case (section 5.13): give
+it a **Name of the view** and **Save the view**. A view holds at most 10,000 items. The case's graph is
+unchanged.
+
+**Not on this page yet:** a lasso, a menu by right-click, and a way to select a link with the pointer (from
+the keyboard, `L` steps through the focused item's links).
 
 ### 5.3 The map
 
-<!-- needs a new capture: shows the rail and banner before ADR-145 Amendment 15 -->
+<!-- needs a new capture: shows the React map before 0.7.5's pages -->
 ![The map, with sites, boundaries and hotspot cells](images/user/06-map.png)
 
-The map shows the same working set and selection as the graph. A location is drawn at its point,
-and so is an account, where it is held; a link between two things on the map is drawn as a line —
-a payment from an outside account into a prisoner's private cash, for instance. **Add site** places a building's plan
-on the map from four matched points and draws a grid whose cells become locations. **Draw boundary**
-filters to what falls inside it. **Hotspot cells** counts what is in each cell, and filters as you
-choose. If the deployment's basemap is not built, the map says so.
+**The graph now, on a map.** **Map**, under the live graph's heading (section 5.2), opens "‹case›: the graph now,
+on a map": "The places among the items on this case's graph now, as you may see them, on the case's basemap. Nothing on
+this page changes the graph." **Graph** goes back. Under the map, **Items on the graph now** lists every item on the
+graph, with its **Type** and whether it is **On the map** ("Yes" or "No map position"). Someone without the right
+**Investigate** sees the items listed and no places drawn, and is told which right draws them. Everything below works
+the same on the graph's map as on a saved view's.
 
-**Basemap.** Where your administrator has made more than one map available, a **Basemap** switch
-chooses between them; a map served from outside the deployment is marked as a hosted provider.
+**A saved view's map** shows the places in one saved view of the case instead. Open it
+from a saved view's page (**See this view's places on a map**), from the case's views (**Show ‹view›
+on a map**) or from the case's parts (**The case map**). Opened with no view, the page is **Places on
+a map**: "Choose a view to see its places on a map.", with the case's saved views listed, each marked
+"(Shared with the case)" or "(Only you)". A case with no saved view says so; save a view on the case's
+page first (section 5.13), which needs the right to investigate. On a saved view's map, the switch marks
+neither Graph nor Map, since it is neither.
 
-**Find a place.** Type at least two letters of a place's name and press **Find**. It searches only the
-places in the gazetteer datasets this case reads ("Places come from the gazetteer datasets this case
-reads"), never an outside geocoder, and finds a place by its name alone. If none matches, it says "No
-place called … is in the gazetteer this case reads".
+The page is headed "‹view›: places on a map": "The places in a saved view of this case that have a
+map position, on the case's basemap. Nothing on this page changes the view." A place you may not see is
+not drawn, not listed and not counted. Seeing places on a map needs the right **Investigate**; without
+it the page says "You cannot see places on a map in this case", and the view stays on its own page.
+
+**The map.** With scripts on, the map is drawn on the case's basemap, with **Zoom in**, **Zoom out**,
+**Turn left**, **Turn right**, **North up, flat**, **3D** and **Fit to the places**. From the keyboard:
+"the arrow keys move it, + and - zoom, Shift with left or right turns it, Shift with up or down tilts
+it, and ] and [ step from one place to the next and back, saying each one's name. Every action also has
+a button." A place with its own outline is drawn as that shape, raised in 3D by its height. Places close
+together are drawn as one dark circle with their number: press it to zoom in and split them. Pointing at
+a place shows its name, type, where it is and its events. If the basemap has not been built, the map
+cannot be drawn just now, or the browser has no WebGL 2, the page says so, and the table below shows the
+same places.
+
+**The key, in words.** Beside the map, **Key** says what each mark means: one line for each type on the
+map ("‹type›: a circle", or a square, a diamond, a triangle, a pin, a hexagon or a page), "A line: a
+link between two places", "A filled outline: a place's own shape" and the dark circle with a number.
+**Places are sized by their events**: the key says "Larger: more events". Where the events cannot be
+counted it says instead that every place is drawn the same size. Under **Show on the map**, switches
+turn **Places**, **Links between places**, **Places' own shapes**, **Buildings**, **Names** and **Heat:
+where events are densest** on and off at once, without reloading; only the layers the map has are
+offered.
+
+**The places, as tables.** Under the map, **The places in this view** lists each place with a map
+position, its **Name**, **Type** and **Where** ("51.5072 N, 0.1276 W"); choose a name to read its type,
+where it is, its events and its links in the view. **The links between places in this view** lists each
+link's ends, its type, and whether it is drawn on the map or "One end has no map position." Everything
+the map shows is in these tables, so the page can be read without the picture, and without scripts.
+
+**Draw a boundary.** Under **Draw a boundary**, type **The boundary's corners**, one a line, as latitude
+then longitude ("51.43, -1.14"), 3 to 50 of them in order around the area, then **Draw boundary**. With
+scripts on, **Draw on the map** lets you press the map for each corner instead (by keyboard, move the map
+and press Space, or **Add a corner at the centre**; Enter finishes, Esc cancels). The page then says how
+many places of the view are inside the boundary and names them, with **Show only these places**, **Show
+every place**, **Remove the boundary** and **Change the boundary**.
+
+**Hotspot cells** lists the places where the most events happened, busiest first, with each place's
+events and its share of the view's events, as a chart and a table; choose one to show it alone with the
+map centred on it, and **Show every cell** to go back. **Where events are densest** gives the heat layer
+as a table, each area's centre and its count. Both need the right the page names.
+
+**Find a place.** Type at least 2 letters of **Part of a place's name** (at most 100) and press
+**Find**. It searches the gazetteers this case reads: "No outside service is asked." Each place found
+has **Show on the map**, which centres the map on it; if more match than are listed, it says "More
+places match: say more of the name." Under **Gazetteers**, someone who holds the right to run pipelines
+adds a gazetteer to the case's dataset, or removes it.
+
+**Site plans.** **Site plans**, on a page of its own, holds pictures of a site placed on the map by four
+points, with a grid whose cells are places in the case. **Add a site plan** takes three steps: upload the
+plan's picture, place its four corners on the map, then draw its grid (1 to 50 rows and columns). Adding
+one needs the right Edit graph and the Editor level on the case.
+
+#### The trail
+
+**The trail** plays where a person or vehicle was seen, in time order, from the sightings the case
+holds. Under **Whom to play**, choose up to two of the people and vehicles on the map (the graph's, or the
+view's); with neither, it says there is nobody to play. **Play on the map**, from an item on the graph (section 5.2),
+arrives with that person or vehicle chosen: "‹name› is chosen, sent from the graph." Choosing anyone yourself takes its
+place. Type **From (UTC)** and **To (UTC)** (for example, 8 March 2026 07:20),
+or leave both empty for the day of the first sighting, and press **Show the trail**.
+
+The page then gives each one's number of sightings in the slice and the table **Sightings, in time
+order**: when, who, where they were seen (the case's place at that position, or "a camera") and the time
+since the last. "Between two cameras the position is not known. The broken line joins sightings in time
+order. It is not a route." The first person or vehicle is drawn in long dashes, the second in dots. Step
+through with **◀ Previous sighting** and **Next sighting ▶**, or choose a time in the table. With scripts
+on, **Play the trail** has **Play** and **Pause**, a **Time in the slice** slider, a **Speed** (5 minutes,
+15 minutes or 1 hour a second) and **How long the trail stays** (30 minutes, 2 hours or the whole slice).
+At most 5,000 sightings are sent at once for one person or vehicle; at that many the page says there may
+be more, and to narrow the time slice.
+
+**Seen at the same camera.** With two chosen, the page lists the times both were read at the same
+camera within **Seen at the same camera within, in minutes** of each other (1 to 1440; 15 unless you
+change it). "Inferred: “seen together” is worked out from the reads' times and places. Nobody has
+confirmed it." The first 50 are listed, and the page says how many more there are. Too many reads to
+compare at once shows nothing, and asks you to narrow the time slice or choose a smaller tolerance.
+
+#### Who was read near an incident
+
+Once a boundary is drawn, its result offers **Who was read inside this boundary near an incident**:
+the people and vehicles read inside the boundary close in time to one of the case's incidents (a
+throw-over, say), most incidents first. Choose the **Time either side of an incident, in minutes** (1 to
+1440, 15 by default), whether to keep **Only those near more than one incident**, and, if you like, the
+incidents' dates, then **Find who was near**. Each row says who, how many incidents they were near on how
+many days, and where they were read. "Inferred: near in time and place. It is a reason to look, not
+evidence of taking part." The first 50 are listed and the rest counted. Past what one search works
+through, nothing is shown, not even part of the answer, and the page says what to narrow.
 
 ### 5.4 The timeline
 
@@ -606,34 +729,36 @@ The box is never shown an identifier back, only counts.
 
 ### 5.6 The Inspector
 
+<!-- needs a new capture: shows the React Inspector before 0.7.5's pages -->
 ![The Inspector on a person: properties, relationships, shared contacts, risk and provenance](images/user/17-inspector.png)
 
-Select one node and the Inspector shows its **properties**, its **picture**, its **relationships**
-(how many of each, drawn or not — **Expand** draws the rest), the entities it **shares contacts**
-with, its **neighbourhood risk** (alerts within two links over the last 90 days, scored on request
-and never stored), its **provenance** — from a record, inferred, or unresolved, and when it was first
-seen — its **source**, the file and row it came from (its file name, never the server's folder, and
-"row 3"), the **icon for
-this value** where the type has one (section 5.2), and the **judgements** that cite it. With several selected it summarises them and the links
-between them; with a link selected it shows the link's details, notes, events and history, and lets
-an Editor **change the link** (with a reason, and what stands behind it).
+The **Inspector** is the first panel in the live graph's side column (section 5.2). With nothing selected
+it says "Select an item or a link on the graph to see it here."
 
-**What you read, not what a machine stores.** A property is named as you read it ("Prison number",
-not `prison_number`), and a link by its name ("Shared cell with"). The Inspector shows no node id and
-no link *Type ID*, and it leaves out references that mean something only to a store or to the system
-a record came from: a place's site reference, an organisation's or incident's internal reference, an
-email's message id, and where its picture or geometry is kept. They are still on the record, and
-search and the map still use them; they are only not shown. A link whose other end is not on the
-canvas names that end "an entity not in this view" rather than by its id.
+**The selected item** shows its **Details** (its **Type**, its **Marking** and its properties), **Its
+links in the case's graph** (how many of each type, or "It has no links in the case's graph."), **Who
+shares its contacts** and, for someone who may trace ownership, **Neighbourhood risk** ("Its score from
+the case's alerts near it, on a page of its own."). Under **Who shares its contacts**, choose **Ask who
+shares contacts by ‹type›** for one kind of link at a time: it lists who shares at least two of the item's
+contacts, the ten who share most first, with **Show more** up to fifty.
 
-**Sources withheld.** A record can belong to more than one dataset, and a case reads only some. Its
-sources are named only if the case reads every dataset the record belongs to. When it does not, where
-the sources would be listed, the Inspector's **Source**, a link's details and the messages view
-(**View messages**) say "Its sources are in data this case does not read". They never say "No sources
-recorded": there are some, and they are not this case's to see. The node or link itself is still
-shown, as you may see it; only where it came from is held back. The same applies in an alert (section
-7.5). If an Author widens the case's datasets, records already on your canvas may keep saying this
-until you open the case afresh.
+**The selected link** shows its **Details** (**Type**, **From**, **To**, **Marking**, **Dates** and its
+properties); its **History** of changes ("This link has not been changed." when there are none); its
+events, emails or messages, fifty to a page with **Newer** and **Older**, and **Read** for an email; and
+its **Notes**. An Editor who may edit the graph has **Change this link**, except on a drawn link or a
+same-as link, and adds a note with **Add a note**; only a note's writer may change or remove it.
+
+**What you read, not what a machine stores.** A property is named as you read it ("Prison number", not
+`prison_number`). The Inspector shows no item id and no link type id. A link whose other end is not on the
+graph names that end in words rather than by its id.
+
+**Left out for now**, at the end of every selection, says what the Inspector does not show yet: "Left out
+of this panel for now: a link's strength explained, judgements and an item's own picture." It also shows
+no **source** (the file and row a record came from) and no **provenance** line: whether a record is from
+a record, inferred by a model or not yet matched is in the Matrix view's **Source** column (section
+5.11), and where a hotlist match came from is on its alert (section 7.5). Without scripts, the page says
+"This item's details and links are on the live graph.", and an item opened there has **Play on the map**; the map says
+when it is not one of the graph's people or vehicles.
 
 ### 5.7 Metrics
 
@@ -666,77 +791,69 @@ restored (section 4).
 
 ### 5.10 The query builder
 
-The **query builder**, in the right column, draws a pattern of nodes and links, counts what matches
-(**Preview**, "~12 matches") and finds it (**Run**). Under **Add to the pattern** you add a node by type
-or pin one you have found, and connect two. Under **Save this pattern** and **Load a saved pattern**
-you keep and reuse them.
+The **query builder** is a page of its own, **Query builder: ‹case›**, opened from the live graph's
+**Build a query, with measures and cross-filter (query builder)** (section 5.2); the graph's side column
+has a Query builder panel, but it is empty for now. "Draw the pattern you are looking for, part by part. It
+is counted before it runs, and nothing is added to the case's graph until you say so." The page works
+without scripts. It has no measures and no cross-filter, whatever its link says.
 
-**A condition on a node.** A node can be narrowed by what one of its properties says. On a node, choose a
-property, type a value and press **Add condition**: "people held at an establishment whose `niu_area` is
-North Wing" is two nodes, one link and one condition. Each condition is listed, as `niu_area = North
-Wing`, with **Remove**.
+- **Add a part**: choose the **Type of the part**, then **Add the part**. A pattern holds at most 26 parts.
+  Under **Find an item to pin**, find an item by its words and **Pin in the pattern** to fix a part to it.
+- **Link two parts**: choose **From part**, the **Link** and **To part**, then **Link them**. Every part
+  must be linked to the first, or pinned.
+- **Count and run**: **Count the matches** says about how many items match ("About 12 items"); **Run the
+  pattern** lists them (**Name**, **Type**, **Marking**); **Add these to the case's graph** puts them on
+  the live graph, which needs the Editor level. Too many to show says so, and asks you to add a condition
+  or pin a part; nothing is cut short.
+- **Save this pattern**: give it a **Name for the pattern** and **Save the pattern** (an Editor); **Your
+  saved patterns** lists each with its version, and **Load** brings one back.
 
-- It is an equality: the property equals the value you typed. There is no "not", no range ("more than",
-  "since"), no list of values and no "contains".
-- A node takes up to three conditions, each on a different property; setting a property again replaces
-  its value.
-- Only text properties the case's data model marks as searchable are offered, and never a sensitive
-  one. A pattern that names a sensitive or unsupported property, however it reached the server (a
-  saved pattern, a model's proposal, a monitor), is refused with the property named, before anything is
-  counted, and is never stored. A number, date or yes-or-no property is refused as not supported.
-- The condition counts and runs inside what you may see, like the rest of the pattern: a hidden node
-  that would have matched leaves no trace in the count.
-- A saved pattern, a monitor and a rule built on it all carry the condition.
+**A condition on a part.** Under **Add a condition**, choose a property of a part, type a value and press
+**Add the condition**: the part then matches only where the property equals the value ("‹type›, where
+`niu_area` is “North Wing”").
 
-**Ask to search.** Above the pattern, **Ask to search** takes a question in words: "who shares a visitor
-with the principal?". Press Enter or **Ask**. The model is given only your question and the case's
-vocabulary: the entity types, the link types with their ends and direction, and the names of the
-searchable text properties. It is not given your data, and it cannot run anything. It proposes a pattern,
-which is drawn in the builder with a one-line explanation, a count, and the note "A model proposed this
-pattern. Check the pattern before you run it." Nothing runs until you press **Run**, and running changes
-nothing in the case. A proposal is a suggestion, not a finding.
+- It is an equality. There is no "not", no range, no list of values and no "contains".
+- A part carries at most three conditions; the value is at most 200 characters.
+- Only text properties the case's data model marks as searchable are offered, and never a sensitive one.
+  A pattern naming a sensitive or unsupported property is refused with the property named, before anything
+  is counted.
+- The condition counts and runs inside what you may see, like the rest of the pattern: a hidden item that
+  would have matched leaves no trace in the count.
 
-- "The principal" or "the selected person" mean what you have selected, and only nodes you may see.
-- A proposal is a new, unsaved pattern. **Save** never overwrites the pattern it replaced, and **Restore
-  the previous pattern** brings that back. If you edit the pattern while the model is working, the
-  proposal is dropped with a message, and you ask again.
-- **"Could not express the question as a pattern."** The model's answer used a type, link, property or
-  value the case does not have, or something the builder cannot draw. The builder cannot draw
-  absence ("who has no phone") or ranges ("since 1 January", "more than five"). Rephrase the question,
-  or draw the pattern yourself.
-- A small local model will sometimes propose a wrong pattern. That is why the pattern and its count come
-  first. It does worst on questions about a particular account, number or handset, since the kind of
-  an endpoint is not something a pattern can match. For "more than one" questions, two nodes of one
-  type are not forced to be different, so a count can include a node matched twice.
-- Asking needs the right to ask the model, and Viewer on the case.
+**Ask in words.** Under **Ask in words**, type **Your question** ("Ask about the case in a sentence, and the
+model proposes a pattern for it. Nothing runs until you count or run it.") and press **Propose a pattern**.
+"The model may take up to 15 minutes to answer. Keep this page open, and press Propose a pattern once." The
+model is given only your question and the case's vocabulary, not your data, and it cannot run anything.
+Its proposal is drawn as the pattern, with the model's explanation, a count made before anything runs, and
+"Proposed by ‹engine›, from your question. Check it before you run it." **Restore the previous pattern**
+puts back what you had. Where the question cannot be put as a pattern, the page says "Could not express the
+question as a pattern.", with the reason. Asking needs the right to ask the model.
+
+A drawn pattern becomes an alert rule over several items in Rules and alerts (section 7.5).
 
 ### 5.11 The Matrix
 
-**Matrix** in the view switch shows the same working set as the graph, as two tables: **Entities**
-and **Links**. It is the way to work through the graph with a screen reader, or whenever a list reads
-better than a picture.
+**Matrix view**, a fold under the live graph (section 5.2; **Matrix view: the graph as two tables** jumps
+to it), shows the same graph as two tables: **Items** and **Links**. It is the way to work through the
+graph with a screen reader, or whenever a list reads better than a picture. It is drawn from the live
+graph, so it needs scripts; without them, each saved view has its own matrix view as tables, on its own
+page (section 5.13).
 
-- **Entities** has a row for each node on the graph: its name, as the graph labels it; its type; its
-  own marking; its provenance, in words, so a node a model proposed reads **Inferred** until someone
-  confirms it; and how many links it has in view. **Links** has a row for each link: its type, the two
-  ends, its marking and its provenance.
-- The tables hold only what the graph holds. What you are not cleared to see is not in them, and they
-  give no count of it. A node a filter dims stays in the table and says **Dimmed by filter**.
-- Choose a column's heading to sort by it; choose it again to reverse. Each table's caption says how it
-  is sorted and which rows are shown. A long table is shown a hundred rows at a time, with **Previous**
-  and **Next**, and the caption says so: "Rows 101 to 200 of 12,481". Nothing is left out without
-  saying so.
-- The selection is the graph's. Select a row and the Inspector shows that node; go back to **Graph** and
-  it is selected there. What you selected on the graph is selected in the Matrix, which opens on the
-  page that holds it.
-- **Expand** on a row opens the graph and expands that node there, with the same preview and limits as
-  expanding it on the graph. **Show** opens the graph with that node selected and centred.
-- The Matrix lists the whole working set. Groups folded on the graph, links hidden from the view and
-  link types left out from the legend are shown in full.
+- **Items** has a row for each item on the graph: its **Name**, **Type**, **Marking**, **Source** and how
+  many **Links in view** it has. **Links** has a row for each link: the **Link**, **From**, **To**,
+  **Marking** and **Source**. **Source** says where it came from in words: **Recorded**, **Inferred by a
+  model, not yet confirmed** or **Not yet matched**.
+- The tables hold only what the graph holds. What you are not cleared to see is not in them, and they give
+  no count of it.
+- Choose a column's heading to sort the whole table by it. Each table's caption says how it is sorted and
+  which rows are shown ("Rows 101 to 200 of 12,481"); a long table is shown a hundred rows at a time.
+  **Sort links by connection strength** and **Sort links by rarity** add that column to **Links**.
+- Each row has **Show**, which puts the graph's focus on that item.
 
-From the keyboard, each table is one Tab stop. The arrow keys move between cells, Home and End to the
-start and end of a row, Page Down and Page Up between pages. Enter selects the row's node; Space adds
-it to the selection or takes it out.
+From the keyboard: "Each table is a grid: Tab reaches it once. The arrow keys move between cells; Home and
+End go to the ends of a row, and with Ctrl to the first and last cell; Page Down and Page Up turn the page;
+Enter selects a row on the graph too, and Space adds it to the selection or takes it out; Show puts the
+graph's focus on that item."
 
 ### 5.12 How connection strength is worked out
 
@@ -1056,67 +1173,190 @@ the same material stays in the deployment, and the same checks decide which engi
 To ask in words for a pattern rather than an answer, use **Ask to search** in the query builder (section
 5.10).
 
-## 7. Monitoring and alerts
+## 6a. Load data: sources, pipelines and held rows
 
-> **Alerts are worked in Rules and Monitoring**, the fourth place (key `R`), which the Analyst and
-> Rule author roles open. Its tabs are **Alerts**, **What raises alerts**, **Held rows** and
-> **Changes**. An alert has its own address, and **Open the evidence** saves a private view of the
-> case and opens it with **← Back to the alert**. Every alert you may see is in one queue (7.1);
-> rules are written on a dataset in the rule editor (7.6), tested, then made live.
+**Load data** (key `I`) is the place where data is brought in: "Declare the domain model and the sources,
+then build pipelines on the dataset map. Each pipeline is tested before it loads." It is for data
+engineers: it opens to whoever holds **Edit pipelines** (in the built-in roles, the Data Engineer, and the
+Super user preset), and each page checks again the right its own work needs, saying which right is missing
+("‹What› needs ‹right›. Ask an administrator to give it to you."). The [developer guide](developer-guide.md)
+goes further into the domain model and what each step of a pipeline does.
 
-### 7.1 The Rules and Monitoring place
+### 6a.1 Opening Load data on a case
 
-![Rules and Monitoring: the alerts, with a hotlist alert open](images/user/09-monitoring.png)
+Load data works through a case, on the dataset the case loads into. Open it from the case: a new case's
+banner has **Open Load data for this case**, and a case's empty timeline has **Load data for this case**.
+Opened from the top bar or from Home, with no case, it says only "Open a case to load data: it works on the
+dataset the case loads into."; it has no way yet to choose a case from there, so go to the case first.
 
-**Rules and Monitoring** (key `R`) is the place for alerts. It works on the case you have open. With
-none open, it says "Open a case to see its alerts and what raises them." Its tabs are:
+Each page is headed "Load data · ‹dataset›", with a line saying where the dataset stands: its domain model,
+its sources, how many pipelines it has and how many are untested, its last run, and how many of the model's
+types are mapped. "Working through the case “‹case›”: what loads here goes into ‹dataset›." **Dataset**
+and **Switch dataset** move to another dataset one of your cases loads into. A case that loads into no
+dataset says "This case loads into no dataset".
 
-- **Alerts**: the one queue, with the alert you open beside it (§7.3);
-- **What raises alerts**: every rule and watch, the rule editor, the templates, your hotlists and
-  watched patterns, and the screening lists the rules read (§7.4 to §7.6);
-- **Held rows**: the rows a rule held before they loaded. You see it as an Editor or Author of the case;
-- **Changes**: the rule audit. You see it as an Author of the case, or as an administrator.
+Load data's places are numbered in the order the work is done: **1 Model**, **2 Sources**, **3
+Pipelines**, **4 Runs** and **5 Releases**. **1 Model** says how many link types are proposed and waiting
+(section 5.15). **Roles, teams and Authors** lists your roles and your rights.
 
-**Connection strength** is not here: it is in the Glass, under **More** (section 5).
+### 6a.2 Sources: bringing data in
 
-**One queue holds every alert you may see.** **Kind** names its five kinds:
+**2 Sources**: "Each source is registered once, with its marking, legal basis and refresh; every pipeline
+that reads it inherits them." **Source tables** lists each source with its **File**, **Marking**, **Legal
+basis**, **Version** and **Refresh** ("By hand", "When a file matching … arrives", or "Paused: ‹why›").
+Reading it needs the right to add files.
 
-- **Rules**: raised by the case's rules — structuring, rapid movement, circular flow, screening
-  matches, shared contact details, unverified customers, drawn patterns and rules written as sentences
-  for the case;
-- **Hotlists**: data touched an identifier on a hotlist (§7.5);
-- **Watched patterns**: a saved pattern matched new data (§7.5), or a rule kept just for you raised
-  an alert, whether written as a sentence or made from a template or a saved pattern (§7.2's known
-  issue);
-- **Raised by an analyst**: someone chose **Raise an alert…** in the Query builder. One raised to a
-  dataset is headed "Dataset alert";
-- **Drawn items**: a load wrote something that looks like an item drawn on a board (§7.5).
+- **Register a source** takes four steps: **Connection** (a file, or an SQL database, an API, JSON files,
+  an S3 bucket or Athena), **File** or **What to read**, **Governance and refresh**, and **Check and
+  register**: "Nothing is written until you register. The source is then profiled, masked by its marking."
+  Governance asks for the **Classification**, **Handling code**, **Originator**, **Owning unit**, the
+  units its rows may name and the **Legal basis**, and the refresh: **By hand**, or **When a new file
+  arrives (folder watch)**, as the whole file each time or only rows past a watermark column.
+- **Files loaded but not registered**: "These files are in the dataset's folder, but no source reads them
+  yet. A pipeline can read a file, but it carries no marking until it is registered." **Register these
+  files** asks each file's name, marking and legal basis, then **Register the files**.
+- **Start a pipeline from a file** opens **Connect**: "Connect asks three things of every source: where
+  the data is, the handling marking on it, and the legal basis for processing it." Choose the
+  **Connector** (a format with no reader yet is marked "(not yet available)"), and where the data is: a file
+  already on the server, a path or address, or one **From your computer** with **Upload the file** (at most
+  512 MB unless your administrator set another limit). Answer the **Handling marking** and **Legal basis**,
+  then **Create draft**. **Skip rows this case has already loaded** sets key columns that keep a row from
+  loading twice. **Continue to Profile** shows the rows sampled, each column's inferred type, its empty and
+  distinct values and samples, and **What will hurt later** (a ragged row, say).
+- **A source's page** has its **Profile** and **Lineage** (the pipelines that read it), **Edit
+  governance**, **Pause the refresh** and **Resume the refresh** (the right to schedule pipelines) and
+  **Refresh now**.
+- **Files added to the dataset**: images, video and text added straight to the dataset, each a Document
+  with its own marking, with **Add files**.
+- **Screening lists**: **Subscribe this dataset**, **Stop reading this list**, **Import a list**, **Refresh
+  now** and **Schedule**. Rules and alerts shows the lists read-only (section 7.10).
 
-**An alert concerning anything you cannot see is neither shown nor counted**, whatever its kind.
+**Not there yet:** **Re-profile** on a source's page only reloads the page, and **Open in a pipeline**
+opens the list of pipelines without making one from the source. **Profile** leads nowhere further: go on
+from **3 Pipelines**.
 
-Above the list, five choices say which alerts to list:
+### 6a.3 Pipelines
+
+A **pipeline** is a set of steps that loads one source into a dataset. **3 Pipelines** lists the pipelines
+loading the dataset, each with its **Status** (*draft* or *deployed*) and **Version**; choose one to see
+its steps. **Add a pipeline**, on the **Dataset map**, starts one from **Connect** (section 6a.2). The
+**Dataset map** also sets the **Run order**, and **Load this dataset** runs each deployed pipeline in that
+order, one at a time, as you: "A Pipeline that fails stops the Pipelines that run after it. The rest carry
+on." That needs the right to run pipelines.
+
+**Building a pipeline.** A draft opens in the editor, for someone above Viewer on the case. Its steps are
+boxes: **Source**, **Lookup**, **Join**, **Filter**, **Derive**, **Union**, **Dedupe**, **SQL transform**,
+**Fuzzy match**, **Map**, **Load** and **Domain model**. **Add to the pipeline** adds one; **Join two
+boxes** and **Add the line** connect them; **Apply step settings**; **Remove from the canvas**; then **Save
+the pipeline** or **Discard changes**. A deployed pipeline is not changed in the editor: "open a new
+version of it to change it", with **Reopen for editing** on Deploy.
+
+- **What this pipeline makes**: each **Entity type** it writes, and what to do **When a record matches**
+  (**Use it, or create**, **Use it only**, or **Create**) and on what. The **Map** step binds each field to
+  the domain model, with suggestions to **Use this suggestion**. A pipeline that writes nothing says so: "A
+  pipeline must finish in at least one item or link of the domain model."
+- **A preview** shows at most ten rows: "A preview is not Test: nothing is marked tested and nothing is
+  written."
+- **SQL**: **Edit as SQL** and **Check SQL** take "One SELECT over the tables it reads, carrying each row's
+  _ref. You write it; the Studio never writes or translates it." Writing SQL, and the **Fuzzy match** step,
+  need the right to write SQL transforms. There is no other expression or scripting language.
+
+**Test, then deploy.** **Test**, **Deploy as v‹n›** and **Deploy and run now** are offered once the
+pipeline is saved ("Save the pipeline first: Test and Deploy use what is saved."). Nothing is deployed until
+**Test** passes; **Run the test** needs the right to verify pipelines. **Deploy** sets a deployed pipeline's
+schedule and folder watch, with **Run now**. **Load rules** chooses which of the case's rules judge this
+pipeline's loads and what a hit does, with **Save the load rules**.
+
+**Not there yet:** the **3 Pipelines** page is drawn without Load data's heading and places, and says
+"This page only shows pipelines. Changing a pipeline on these pages comes with Load data's pages." even
+above the editor, which does change it.
+
+### 6a.4 Runs and promotions
+
+**4 Runs**: "One row per deployed pipeline, one cell per day. Choose a cell for that day's run reports."
+Each cell says whether the day's run succeeded, needs a person, is running, was scheduled and not yet run,
+was skipped or missed, or did not happen, and how many rows it held. From here: **Run now or schedule**
+each pipeline (on Deploy), **External orchestration and quota** (to mark a pipeline owned by an outside
+orchestrator, **Mark owned externally**, and **Take it back**), **Analyst promotions** and, for someone who
+may merge datasets, **Merge this drawing into a dataset**.
+
+- **Analyst promotions**: what analysts promoted from a whiteboard (section 5.14), each *Waiting for
+  review*, *Committed*, *Rejected* or *Reverted*, decided with **Approve and commit** or **Reject with a
+  reason** by someone who may review promotions.
+- **Reverting a load is not a button.** Someone who may revert loads is shown the command an operator runs,
+  with the Conduit stopped (developer guide, section 6.4).
+
+### 6a.5 Held rows
+
+A rule that runs before each load commits may hold the rows it hits for a person to review. Load data's
+card on Home counts them ("3 rows held for review"), and a run's cell says how many it held. They are
+decided in Rules and alerts, under a rule's **Held rows** (section 7.7): **Release and load** or
+**Reject**, with a reason. Only rows at or below your marking are listed.
+
+### 6a.6 The domain model and releases
+
+**1 Model** holds the dataset's domain model: **Open a draft**, **Save draft**, **Discard draft** and
+**Make this draft live**, with **See the version history** and **Reference lists**. A link type an analyst
+proposed (section 5.15) is decided there: added to the draft model, or declined.
+
+**5 Releases**: "A release carries this dataset's domain model, its published pipelines and its reference
+lists' definitions to another environment, as YAML. It never carries a credential, loaded data, case
+membership, an owner, or a licensed screening list's rows." **Read the folder**, **Check the release** and
+**Import as drafts** bring one in: "Everything imported is a draft." Exporting needs Edit domain model and
+Publish pipelines; importing needs Edit domain model and Edit pipelines.
+
+## 7. Rules and alerts
+
+> **Alerts are worked in Rules and alerts**, the third place (key `R`), "For analysts and rule authors".
+> Its pages work on one case: **Alert rules**, **Alerts** and **Reports**, in a list down the side of
+> every page. An alert has its own address; **Show on the graph** puts what it matched on the case's graph.
+> Every alert you may see is in one queue (7.1); a rule is written on a dataset in the rule editor (7.6)
+> and saved as a draft.
+
+### 7.1 The Rules and alerts place
+
+<!-- needs a new capture: shows the React place before 0.7.5's pages -->
+![Rules and alerts: the alerts, with a hotlist alert open](images/user/09-monitoring.png)
+
+**Rules and alerts** (key `R`) is the place for alerts. "Rules and alerts is open to people with the right"
+it names; without it, the page says which rights would open it. Opened from the top bar, with no case, it
+says "Choose a case to see its alert queue." and lists your cases. Every other page in it works on the
+case you chose. The first page says what raises an alert: "An alert rule raises an alert when the case's
+data matches a pattern. A watch is a saved pattern of yours, checked as new data loads and on a schedule if
+you set one. A hotlist raises an alert when a value you are watching appears in the case's data."
+
+Down the side of every page:
+
+- **Alert rules**: **One kind of item** (the rule editor, §7.6), **Several items** (rules drawn as a
+  pattern, §7.5), **Hotlists** (§7.5), **Screening lists** (§7.10) and **All alert rules** (§7.4);
+- **Alerts**: **Open alerts**, the queue (below), and **Closed alerts**;
+- **Reports**: **Figures**, **Trends**, **Packs**, **Published**, **Data feeds** and **Dashboards**
+  (section 9).
+
+**One queue holds every alert you may see.** The **Alert queue**: "The alerts the service sends you for
+this case. This page only shows them." **An alert concerning anything you cannot see is neither shown nor
+counted**, whatever its kind. Under **Filter the queue**, five choices say which alerts to list, then
+**Filter**:
 
 - **Whose alerts**: **All, suppressed included**, **Mine**, **My teams'** or **Unassigned**. Only
   **All, suppressed included** lists an alert that is suppressed (§7.3);
-- **Older than, in days**: a number of days, or blank for any age;
-- **Show**: **Open, claimed and closing**, **Closed** or **All**;
-- **Kind**: **Every kind**, or one of the five above;
+- **Older than, in days**: a whole number from 1 to 3,650, or empty for any age;
+- **Show which alerts**: **Open, claimed and closing**, **Closed** or **All**;
+- **Kind of alert**: **Every kind**, **Rules**, **Hotlists**, **Watched patterns**, **Raised by an
+  analyst** or **Drawn items**;
 - **Severity**: **Any**, **High**, **Medium** or **Low**.
 
-The server makes the choice, so a count ("4 alerts you can see.") always means what it says.
-
-Each row says its **severity**, what it is ("Hotlist", "Watched pattern", "A load met a drawn item", or
-what a rule looks for, such as "Structuring") and what it found. Under that it says where it stands (open, claimed and
-by whom, closing or closed), **who may see it** (§7.2), how long it has waited ("2 hours old") and
-when it was raised. A suppressed alert also says "Suppressed until", the date and why. An alert
-whose load was reverted says "Taken back: the load that raised it was reverted". The most severe
-come first, then the newest.
+The server makes the choice. Each row gives the **Alert**, its **Kind** (what a rule looks for, such as
+"Structuring", or "Hotlist", "Watched pattern", "Raised by an analyst", "Dataset alert" or "A load met a
+drawn item"), its **State** (Open, Claimed, "Claimed by ‹name›", Closing or Closed, with ", suppressed"
+where it is), **When** it was raised and its **Case**. The queue gives no count. With nothing to list it
+says "There are no alerts for you to see in this case.", with **Set up alert rules**, or, with a filter
+on, "No alerts here.", with **Show every alert**.
 
 ### 7.2 Severity and who sees an alert
 
-Every alert is **high**, **medium** or **low**. A rule written as a sentence, in the rule editor or
-just for you, sets its own **Severity** (§7.6). So does whoever chooses **Raise an alert…**. Every
-other alert takes its kind's:
+Every alert is **high**, **medium** or **low**. A rule written in the rule editor sets its own severity
+(§7.6). So does whoever raises an alert by hand. Every other alert takes its kind's:
 
 | Alert | Severity |
 | --- | --- |
@@ -1124,128 +1364,139 @@ other alert takes its kind's:
 | A screening match (a case's rule from the template) | High |
 | Shared contact details (a case's rule from the template) | Low |
 | Any other template's case rule, a watched pattern, a drawn item | Medium |
-| A rule made from a template or a saved pattern, kept just for you | Medium, whatever its template |
+| A rule made from a template or a saved pattern, kept just for its author | Medium, whatever its template |
 
-Each template says, on **What raises alerts**, what a case's rule made from it raises: "Raises
-medium-severity alerts."
+**Known issue: a rule kept just for its author is listed as a watched pattern.** Every alert from a rule
+made from a template or a saved pattern and kept just for its author is listed as **Watched pattern**,
+under **Kind of alert: Watched patterns**, not under **Rules**, and is **medium**, whatever its template
+says: a screening match from it, high from a case's rule, is medium. A rule for the case is not affected.
 
-**Known issue: a rule kept just for you is listed as a watched pattern.** Every alert from a rule kept
-just for you is listed as **Watched pattern**, under **Kind: Watched patterns**, not under **Rules**. A
-rule just for you written as a sentence keeps the severity it sets. One made from a template or a saved
-pattern on **What raises alerts** (which keeps every rule made there just for you, §7.4) is **medium**,
-whatever its template says: a screening match from it, high from a case's rule, is medium, and shared
-contact details, low from a case's rule, are medium too. A rule for the case, written in the rule
-editor (§7.6), is not affected.
-
-Who may see an alert is shown on its row:
+Who may see an alert is said at the top of its page, after its kind and severity ("Hotlist · High severity
+· The case team"):
 
 - **The case team**: a rule's alert, and one raised to the case, reaches every member of the case.
-  One raised to a dataset ("The dataset: everyone with a case on it sees it") is in the queue of that
-  dataset's home case.
-- **Team ‹name› only**: a rule whose **Alert goes to** names a team (§7.6). Only that team's members
-  who hold the case, and the Authors of the dataset's home case, read it. This is enforced in the
-  query that reads the queue, not by hiding rows: to anyone else, the alert is not there and is not
-  counted.
-- **Shared with team …**: a watched pattern's alert, and a hotlist's alert when its owner has shared
-  it, reach the owner and the people of the owner's **unit** (the unit your administrator gave your
-  account).
-- **Only its owner**: a hotlist kept to its owner; a drawn item's alert, which reaches whoever drew
-  the item; a rule kept just for you; and an alert raised before teams existed.
+- **Team ‹name› only**: a rule whose alerts go to a team (§7.6). Only that team's members who hold the
+  case, and the Authors of the dataset's home case, read it. This is enforced in the query that reads the
+  queue, not by hiding rows: to anyone else, the alert is not there and is not counted.
+- **Shared with team …**: a watched pattern's alert, and a hotlist's alert when its owner has shared it,
+  reach the owner and the people of the owner's **unit**.
+- **Only its owner**: a hotlist kept to its owner, a drawn item's alert, and a rule kept just for its
+  author.
 
 ### 7.3 Working an alert, and closing it
 
-Open an alert to see **What fired it**, in words, and what it concerns: the people and things it
-cites, or the transactions, with when, from, to and the amount. A rule's alert says when it was
-raised: "as the data loaded (before it was committed)" or "after the data loaded". What fired a
-hotlist alert is in §7.5.
+Open an alert from the queue. Its page is headed with its kind, then its severity and who sees it, and
+says **What it found**, where it stands ("Raised ‹when›", "Suppressed until ‹day›: ‹reason›", or a close
+waiting for a second person), **What fired it** (for a hotlist, §7.5), **What matched** ("3 items:", each
+with its type), **The links it cites** and **The transactions this alert cites** (When, From, To and
+Amount). An alert from a typology has **See the trend**. **Back to the queue** returns to the queue.
 
-- **Open the evidence** saves a private view of the case with what the alert cites, and opens it with
-  **← Back to the alert**. Anyone who reads the alert may use it.
-- **Open the board**, on a drawn item's alert, opens the board the item is drawn on.
-- **Show on the canvas** draws what it concerns on the case's canvas.
+**Show on the graph.** On an alert that matched items, someone who holds the right to investigate has
+**Show on the graph**. It first says what it will do: "Show on the graph adds these 3 items to the case's
+graph, which everyone working on this case shares. Anything already on it stays as it is, and nothing is
+taken off.", with **Show on the graph** and **Cancel**. It then puts exactly the items the alert matched
+on the case's live graph, without their links, and opens it, saying "What the alert matched: 3 items put on
+the case's graph.", and how many could not be shown, never which. It needs the Editor level ("You need
+the Editor level on this case to change its graph. Nothing was added."), and adds nothing past the graph's
+limit. *Open the evidence*, which saved a private view of the alert's evidence, is not on these pages.
+
+**Working it** needs the right to triage alerts:
+
 - **Claim** it to work on it. **Release** gives it back.
-- **Give to**: an alert for the case team can be given to a member of the case. Choose them by name
-  under **Give to**, then **Give**. *Give to* lists the case's Editors and Authors who are people; an
-  account a service or a loading script uses is never offered.
+- **Give to (a member of the case)**, then **Give**: an alert for the case team can be given to a member
+  of the case. A person is offered, never an account a service or a loading script uses.
 
-**A team's own alerts** (*Team ‹name› only*) have a lead. The team's lead, or their cover while the
-cover lasts, sees **As the team's lead** on each:
+**A team's own alerts** (*Team ‹name› only*) have a lead. The team's lead, or their cover while the cover
+lasts, gives each to a member with **Give to (a member of the team)**, and may set one aside: **Suppress
+until (at most 90 days ahead)**, a day, month and year, and **Why, in words: the reason for suppressing
+it**, then **Suppress until…**. The alert stays open and is listed under **All, suppressed included**
+until that day.
 
-- **Give to** a member of the team, then **Give to the member**;
-- **Suppress until** a date at most 90 days ahead, with why in words, then **Suppress until…**. The
-  alert "stays open, in All, and counted open; it ends by itself on that day." **What raises alerts**
-  lists it under its rule: "One alert suppressed until", the date, who and why.
+**Closing needs a reason, in two parts.** Under **Close this alert**, choose one **Closing reason** —
+**True match** ("What it found will be confirmed."), **False positive**, **Duplicate**, **No further
+action** or **Referred** — and fill **Why, in words: the reason for closing** (at most 2,000 characters),
+then **Close the alert**. **True match** confirms what the alert found ("Closed as True match; what it
+found is now confirmed."); every other reason leaves it a suggestion ("Closed: what it found stays a
+suggestion."). OspreyFlow accepts no reason outside this list. After a close, the page opens the next open
+alert in the queue, or the queue itself.
 
-An alert shared with a team, or its owner's alone, is claimed by someone who can see it, never given
-to another person.
+**Closing a high-severity alert that someone else may see needs a second person** (§7.12): the button reads
+**Propose the close**, and another member approves it.
 
-**Closing needs a reason, in two parts.** Under **Close this alert**, choose one **closing reason** —
-**True match**, **False positive**, **Duplicate**, **No further action** or **Referred** (the arrow
-keys move between them) — and say why in words. **Close the alert** stays unavailable until you have
-done both, and says what is missing ("To close it, choose a closing reason and say why, in words.").
-Words of only spaces are refused. **True match** confirms what the alert found; every other reason
-leaves it a suggestion. OspreyFlow accepts no reason outside this list.
+### 7.4 All alert rules
 
-Working alerts needs Editor or Author in the case; a Viewer reads. **Closing a high-severity alert
-that someone else may see needs a second person** (§7.12): the button reads **Propose the close**, and
-another member approves it.
+**All alert rules** is one table of the case's rules and watches: **Name**, **About**, **Maker**,
+**Source**, **Dataset**, **Owner**, **Draft or live**, **Expires**, **Last fired**, **Alerts, 30 days**
+and **Not of interest** (the share closed as not of interest). Six columns have a filter ("Filter by …");
+under them it says how many are shown, and "Counts are of the alerts you can see." **Write a new rule**
+opens the rule editor (§7.6).
 
-### 7.4 Rules and templates
+**A rule's page** says **About this rule**: **What it looks for**, **When it runs**, **Draft or live**,
+**Dataset**, **Made** and **Whose alerts** (a rule just for its author: "Its alerts are for its author
+alone."). **What it looks for** reads the rule as a sentence, with any conditions it was made with before these pages:
+on the item's properties; linked by a link type, within a number of steps, at a location in an area, on one of its
+author's hotlists or on a screening list; how often (a number of times, a total amount, or a first time, within some
+days); and how strongly connected, where *the connection strength* reaches a figure up to 1, or *on the raw-sum scale* a
+raw sum up to 10 (met only under rarity plus adds), or *the shared-attribute rarity* reaches a figure (section 5.12).
+It lists its **Versions** ("It has no versions yet." for a new one), and a scheduled rule has
+**Schedule and runs** (§7.11). **The rule's files**: "The rule as the standards write it: BPMN 2.0 for the
+steps, DMN for the decision.", with **Download as BPMN** and **Download as DMN**, each recorded in the
+export ledger; only a rule written as a sentence, for one dataset, has them. **Show its alerts** opens the
+case's queue. **Changes to this case's rules**, the rule audit, is offered to the case's Authors and
+administrators who may read it, and **Held rows** (§7.7) to an Editor or Author who may read them.
 
-**What raises alerts** opens with **Every rule and watch**: one table of the case's rules and watches,
-with its **Name**, **Maker**, **Source** (Rule or Watch), **Dataset**, **Owner**, **Draft or live**,
-**Expires**, **Last fired**, **Alerts, 30 days** and **Not of interest** (the share closed as not of
-interest). Each of the first six columns has a filter. "Counts are of the alerts you can see."
+Rules made from the typology templates (§7.9) and rules for the whole deployment, made before these pages,
+are listed here and still run; these pages make neither.
 
-Under it, each rule says what it looks for, how it runs and where it stands:
+### 7.5 Hotlists, and rules over several items
 
-- how it runs: "Runs after each load commits", "Judges each load before it commits", "Runs on a
-  schedule" (§7.11) or "Runs when its screening list refreshes", the last two "as its author";
-- where it stands: *active*, *a draft: not live*, *a draft, waiting for a second person's approval to
-  go live*, or *retired*.
-
-Each rule has **Versions** (§7.12), and a scheduled rule or one on a list's refresh has **Schedule and
-runs**. A rule written in the rule editor also has **Open in the rule editor**, offered to the case's
-Authors (§7.6). An Author of the case who holds **Deploy rules** retires a live rule with **Retire**:
-in the built-in roles, an Analyst. A rule for the case is written in the rule editor.
-
-**Templates** lists the typologies as named starting points (the four AML templates are in §7.9),
-grouped by the work they serve (anti-money-laundering transaction monitoring, KYC, any case), each with
-what it looks for and the severity a case's rule made from it raises. **Use** fills **Deploy a rule** with the template's
-defaults and puts you on the rule's name; change anything, then **Deploy**. A rule from a saved pattern
-is made in the same form: choose the **Typology** *Drawn pattern (from the Query builder)*, then the
-**Saved pattern**.
-
-**A rule made here runs just for you.** The form says so: "This rule raises alerts for you; to share
-it with the case, write it in the rule editor." Its alerts reach you alone. **Known issue:** they are
-listed as **Watched pattern** and are **medium**, whatever the template's severity (§7.2). Everyone in
-the case sees the templates; **Use** and **Deploy** need an Author of the case who holds **Deploy
-rules** and opens Rules and Monitoring (in the built-in roles, an Analyst), and anyone else reads "A
-case Author deploys and retires rules." *Coming:* a template or pattern rule becoming the case's draft, to test and make
-live in the rule editor.
-
-The money-flow templates (structuring, rapid movement, circular flow) judge each load's movements with
-the movements around them, and only those whose two accounts the rule's author may see, in the rule's
-own dataset: a movement between accounts hidden from them shapes no finding.
-
-### 7.5 Watches, and whom a hotlist's alerts reach
-
+<!-- needs a new capture: shows the React Watches tab before 0.7.5's pages -->
 ![Watches: hotlists, monitors, and the alerts they raise](images/user/13-watches.png)
 
-**Your watches are kept on What raises alerts**, under the rules, and their alerts are in the one
-queue on **Alerts**. There is no Watches tab and no separate inbox.
+**Your watches are kept in Alert rules**, and their alerts are in the one queue.
 
-- **Hotlists** keep identifiers — a phone number, an email address, an account number — each with a
-  **Review date**. Any data that touches one raises an alert. Type the **Identifier**, choose the date
-  and **Who its alerts reach**, then **Add to hotlist**. An account number is matched however its
-  spaces are written: `GB58 LOYD 3096 1700 7099 43` and `GB58LOYD30961700709943` are the same account.
-  If OspreyFlow cannot read the text as a phone number or other known kind, it is "kept as written:
-  matches only this exact text".
-- **Watched patterns** run a saved pattern against new data. Choose a saved pattern, then **Turn into
-  monitor**. Each runs as data loads, and on its own as you choose: "Daily at 06:00, and as data
-  loads", "Weekly, and as data loads" or "Only as data loads".
+**Hotlists.** "A hotlist raises an alert when a value you are watching appears in the case's data." Under
+**Add a value to a hotlist**:
 
-**A watch that is *Stopped* says why**, beside the word, in these words (ADR-044 Amendment 1):
+- **Value**: the value to watch for: a phone number, an email address, an account number, a vehicle's
+  registration or any other identifier the case holds.
+- **How to match it**: **Exactly this value**, **Starts with this value**, **Contains this value** or
+  **Matches a pattern (regular expression)**. "Exact and starts-with compare the value as the case stores
+  it, so "07700 900 418" and "+44 7700 900418" are the same number. Contains ignores case, spaces and
+  dashes. A pattern runs on the value as the case stores it (a phone number as +447700900418),
+  case-sensitively unless it starts with (?i), at most 200 characters."
+- **Look in**: **Any identifier**, or one kind of item. The kinds offered are those the dataset's domain
+  model gives an identifier: in the core model, a device, an endpoint (a phone number or account), a
+  location, an organisation, a person and a vehicle.
+- **Review date**, in the future, and **Who its alerts reach**: **Only me** or **Me and my team**. Where
+  your deployment fixes this, the page says "This deployment fixes who a hotlist's alerts reach." and offers
+  no choice.
+
+**Check what it matches** adds nothing: it says "Would match 3 values in this case today." ("at least",
+where the case is too large to count them all), with **See them**, and "Nothing has been added." **Add to
+the hotlist** keeps it: "‹value› is on your hotlists. Its alerts reach whom you chose." **Your hotlists**
+lists each value with its **Match**, **Look in**, who sees it, its **Review date** and its state, and
+**Change who its alerts reach**. Adding a value needs the Editor level on the case ("Only an Editor of
+this case may add a value to a hotlist here."). A hotlist takes one value at a time; there is no import.
+
+**A match on something you may not see.** A hotlist matches inside what its owner may see, and a match on
+an item hidden from its owner names nothing. Where the deployment is set to tell owners of such a match
+(it is not, unless an administrator has set it), only an **Exactly this value** entry raises one, "A hotlisted identifier
+matched data you cannot see.", which names no item and has no **Show on the graph**; a starts-with,
+contains or pattern entry raises nothing for it. Otherwise no such alert is raised at all.
+
+**Rules over several items** (**Several items**): "A rule over several items is drawn as a pattern: the
+items, their types and the links between them. Draw the pattern in the query builder, then save it here as
+a rule." Under **Save a saved pattern as a rule**, choose the **Saved pattern** and **Save as a rule**:
+"Saved as a rule. It runs as data loads, and every day at 06:00." **Your rules over several items** lists
+each with when it runs ("Daily at 06:00, and as data loads", "Weekly, and as data loads" or "Only as data
+loads"), its state and its schedule; change it with **How often it runs on its own** and **Set the
+schedule**. Saving one needs the Editor level on the case. A rule over several items cannot yet say a time
+between its items ("within 30 minutes of an incident"), and none is ended from these pages. Its alerts are
+listed as **Watched pattern**.
+
+**A watch that is *Stopped* says why**, beside the word ("Stopped: ‹why›"), in these words (ADR-044
+Amendment 1):
 
 - its owner was disabled, or, as a guest, is no longer admitted: "Its owner can no longer sign in to
   OspreyFlow."
@@ -1262,61 +1513,34 @@ queue on **Alerts**. There is no Watches tab and no separate inbox.
   be checked at the last two loads. It stops if the next is the third in a row." (ADR-044 Amendment 2)
 - its owner could not be acted as, for no reason given: "Its owner could not be acted as at the last
   load."
-- a watched pattern whose saved pattern is no longer its owner's: "Its saved pattern is no longer
+- a rule over several items whose saved pattern is no longer its owner's: "Its saved pattern is no longer
   its owner's."
-- a hotlist whose value is no longer one the matching takes (a pattern kept before a limit on patterns
-  was lowered, say): "Its value is no longer one OspreyFlow can match, so it finds nothing. Keep it
-  again in a form that is taken."
+- a hotlist whose value is no longer one the matching takes: "Its value is no longer one OspreyFlow can
+  match, so it finds nothing. Keep it again in a form that is taken."
 
 A hotlist or watch stopped because its owner could not be acted as is active again at the first load
 that can act as them. One whose saved pattern is no longer its owner's stays stopped until it is. A
 hotlist whose value is not taken is active again at the first load that takes it.
 
 **What raises alerts** says the same words under *Stopped* beside each of your stopped hotlists and
-watched patterns. A rule there that is *Stopped* says nothing more, as a rule's retirement records no
-reason.
+watched patterns. On these pages, what raises alerts is **All alert rules**, **Hotlists** and **Several
+items**. A rule there that is *Stopped* says nothing more, as a rule's retirement records no reason.
 
-**From the Glass.** In the Query builder, **Save as a watch** on a saved pattern makes a watched
-pattern of the case's dataset: "Saved as a watch: it runs as data loads and daily, and is kept in
-Rules and Monitoring › What raises alerts." In the Inspector, **Watch for this** on an entity that
-carries an identifier adds it to your hotlist, reviewed in 90 days: "Watching for ‹identifier›: you
-are alerted when it appears in data you may see."
+**A hotlist alert explains itself.** Under **What fired it** it reads, for example:
 
-**Drawn items.** Drawing an item on a board sets a watch for it on the case's dataset; there is no
-button. When a load writes something that looks like the drawn item (the same identifier, or a
-similar name of the same type), an alert, "A load met a drawn item", lands in the queue for whoever
-drew it, with **Open the board**. The Studio's load result says "This load raised 2 alerts on your
-drawn items: they are in Rules and Monitoring › Alerts". *Coming:* a screen listing your drawn
-watches, and a drawn link matching.
+- "Your hotlist entry 07700 900640 (kept as written), reviewed by 31 Jan 2027": the value **as you typed
+  it**, and the hotlist's review date. Only the hotlist's owner sees this line.
+- the files the matched record came from, and the row in each: "pid_seized_comms_batch2.csv, row 3".
 
-**Who a hotlist's alerts reach.** Each hotlist says who its alerts reach: **Only me**, or **Me and my
-team**. A new hotlist starts from your deployment's choice (only you, unless your administrator has
-chosen otherwise); change it when you make the hotlist, or later on its row ("Alerts from ‹identifier›
-now reach your team too."). A hotlist made before this choice existed reaches only you until you
-change it. Where your deployment fixes the choice, the panel says so ("Alerts reach only you. The
-deployment sets this.") and offers none. A match on data you cannot see is never shared with your
-team.
+**Row numbers count data rows from 1**: the first row after the header is row 1, so "row 3" is the third
+data row, the fourth line of the file. **Where a matched record belongs to data this case does not read**,
+the alert says "read from data this case does not read", with no file and no row: a file name is as much a
+source as a row. An alert on another analyst's hotlist is listed to you only when its owner shares it with
+your team.
 
-**A hotlist alert explains itself.** Open it in the queue, and under **What fired it** it reads, for
-example:
-
-- "Your hotlist entry 07700 900640, reviewed by 31 Jan 2027, 00:00": the identifier **as you typed
-  it**, and the hotlist's review date. An identifier kept as written says "(kept as written)". Only
-  the hotlist's owner sees this line.
-- "+447700900640 (Endpoint): pid_seized_comms_batch2.csv, row 3; pid_pin_calls.csv, 2013 rows": the
-  name and type of what it matched, then the files the matched record came from, and the row in each,
-  or how many rows. The files are named in the order they were first seen; the rest are counted, "and
-  3 more files", not cut. Where a source has no row, it counts records instead.
-
-**Row numbers count data rows from 1**: the first row after the header is row 1, so "row 3" is the
-third data row, the fourth line of the file. The Inspector's source, a link's details, Verify's
-rejected rows and held rows count the same way. Where two loads of a file with the same name matched,
-each is listed. Raw rule and node identifiers are not shown.
-
-An alert on another analyst's hotlist is listed to you only when its owner shares it with your team.
-**Where a matched record belongs to data this case does not read**, the alert names its name and type
-and says "read from data this case does not read", with no file and no row (section 5.6): a file name
-is as much a source as a row.
+**Drawn items.** Drawing an item on a whiteboard sets a watch for it on the case's dataset; there is no
+button. When a load writes something that looks like the drawn item, an alert, "A load met a drawn item",
+lands in the queue for whoever drew it.
 
 **Where people sign in with Entra ID** (a deployment on a shared platform), your rules, hotlists and
 watches are judged at another person's load, and your watch's own runs happen, only while you have
@@ -1326,234 +1550,129 @@ administration guide, §6a.7, says why.
 
 ### 7.6 The rule editor: a rule written as a sentence
 
+<!-- needs a new capture: shows the React rule editor before 0.7.5's pages -->
 ![A rule written as a sentence, its drawn pattern, and its preview on the last 90 days](images/user/22-rule-sentences.png)
 
-On **What raises alerts**, **Write a rule on a dataset** is the rule editor. A case Author writes the
-case's rules there; anyone else reads "A case Author writes the case's rules." Writing and testing a
-rule need **Write rules** (the **Rule author** role) as well as the case's Author level.
+**One kind of item**, or **Write a new rule** on **All alert rules**, opens the rule editor, **Write a new
+rule**. Saving a rule needs an Author of the case who may write rules: "Only an Author of this case who may
+write rules can save a rule."
 
-**1. The dataset.** Choose **The dataset this rule watches** from the case's own datasets (a composite
-says "(composite)"), then **Choose the dataset**. "It is chosen once and never changed." The editor
-then says "Watching ‹dataset›. Its conditions are offered from this dataset's own model."
+**1. The dataset.** "Which dataset does this rule watch?": "A rule watches one dataset, chosen first and
+never changed." Choose it, then **Continue**. A case with none says "This case has no dataset a rule can
+watch yet."
 
-**2. The sentence.** **Write a rule as a sentence** builds the rule from blanks, read as one sentence:
-*When a* subject *whose* conditions, *and is* related to something, *how often*, *how strongly
-connected*, *then* raise an alert. Every blank is a choice from a list made from the dataset's model —
-its types, their properties and its link types — so there is nothing to type that could fail to be
-understood.
+**2. The sentence.** The editor reads as a sentence, each blank a choice:
 
-- **Subject.** A type, grouped as people, objects, locations, events and organisations.
-- **Whose.** Up to five conditions on the subject's properties: *is*, *is one of*, *is above*, *is
-  below*, *is within a time window*, or, for a location, *is within a drawn area* (entered by its four
-  corners). A property marked highly sensitive is never offered.
-- **And is.** Optionally: *linked by a link type to* something; *within a number of steps of*
-  something of a type; *at a location in a drawn area*; *on one of my hotlists*; or, for a person or
-  an organisation, *on a screening list*: choose the **Screening list**, from those the dataset may
-  read, and the name match you need (**Name match at least**).
-- **How often.** Optionally, a number of times, a total amount or a first time, within some days
-  (§7.7).
-- **How strongly connected.** Optionally: *the connection strength* between the subject and something
-  it is linked to (by a link type, or any; to a type, or anything) *reaches* a figure up to 1, or *on the raw-sum scale* a raw sum up to 10 (met only under rarity plus adds); or *the
-  shared-attribute rarity* between it and another of its type *reaches* a figure, per dataset or across
-  the case's datasets (§5.12). Both are read from the stored graph, so the rule runs after commit or on
-  a schedule, and both are worked out as you, the rule's author, may see them.
+- **Rule name**: up to 120 characters. It names the rule and its alerts.
+- **When a …**: the kind of item the rule is about, from "Any kind of item the domain model declares for
+  this dataset".
+- **… raise an alert of severity**: **Low**, **Medium** or **High**.
+- **… for**: **This case's team**, or a team by name; each says who will see its alerts ("Its alerts will
+  appear in Alerts, seen by the 6 members of ‹Team› and the home case's Authors.").
+- **It runs**: **After each load commits**, **Before each load commits** (then what a hit does: **Load the
+  rows, with the alert**, or **Hold the rows for a person to review**, §7.7), or **On a schedule**
+  (§7.11).
+- **Whose rule**: **This case: its alerts reach the case's queue**, or **Just me: its alerts reach me
+  alone**.
 
-**3. Then.**
+**3. Save as a draft.** **Save as a draft**: "“‹name›” is saved as a draft. A draft never runs." It is in
+**All alert rules**, under its name.
 
-- **Severity**: low, medium or high.
-- **For**: *this case*.
-- **Alert goes to**: *the case team*, or a team by name (*‹Team› only*, §7.2). Before you save, the
-  editor says who will see its alerts: "Its alerts will appear in Alerts, seen by this case's team.",
-  or "… seen by the 6 members of ‹Team› who hold this case and the home case's Authors."
-- **Runs**: *after each load commits*; *before each load commits*, when you also choose what **A hit**
-  does: *loads with its alert*, or *holds its rows for review* in **Held rows**; *on a schedule*
-  (§7.11); or, for a rule on a screening list, *when a screening list refreshes*. A rule that names a
-  link runs after commit: "A link is read from the stored graph, so this rule runs after each load
-  commits."
+**Not in the editor yet.** The editor has no blank for conditions on the item, its links, how often or how
+strongly connected; a rule's page shows such conditions on a rule made before these pages (§7.4), but
+nothing here writes them, and the editor's hint that "Its conditions are offered from that dataset's
+model" offers none yet. There is no **Preview on the last 90 days**, no **Test on the last 30 days**, no
+**Make live**, no shown drawn pattern and no template. A draft saved here does not run until it is made
+live, and these pages cannot make it live.
 
-**4. Look before you save.** **Show the drawn pattern** shows the same rule as the Query builder would
-draw it. **Preview on the last 90 days** says "It would have raised 12 alerts in the last 90 days.",
-lists the first few, and says "Counted as you, over what you may see. Nothing was raised or written."
+### 7.7 Held rows
 
-**5. Save the draft.** Give it a **Name**, then **Save the draft**. "‹name› is a draft: it does not run
-until it is made live."
+A rule that runs before each load commits may hold the rows it hits for a person to review. **Held rows**,
+offered on a rule's page to an Editor or Author of the case who may read held rows: "Rows a rule could not
+judge before its load committed, held out of the graph for a person to review. A release loads them now,
+as they would have been; a rejection keeps them as the record of what was refused. Only rows at or below
+your marking are listed."
 
-**6. Test on the last 30 days.** It says "It would have raised 3 alerts in the last 30 days. Counted as
-you, over what you may see. Nothing was raised." The count is yours alone: anyone else reads only
-that the draft was tested, and when ("This draft was tested on 10/11/2026."). Until then the editor
-says "A rule goes live only once this draft is tested." Saving the draft again needs a new test.
-
-**7. Make live.** **Make live** needs **Deploy rules** (`deploy_rules`) and Rules and Monitoring
-itself, which opens to whoever works alerts or writes rules: in the built-in roles, an Analyst. A Data
-Engineer holds Deploy rules but cannot open this place. A Rule author opens it but does not hold Deploy
-rules, and is not offered the button. The Super user preset gives both. The rule goes live at once ("‹name› is live."), unless its dataset asks for a
-second person (its **Promotion of drawn items** setting is *Second person reviews*): then the editor
-says "‹dataset› asks for a second person: making it live waits for another Author to approve it." The
-rule reads *a draft, waiting for a second person's approval to go live*, and another Author of the
-case who holds Deploy rules and opens this place (an Analyst) chooses **Approve**, or **Reject** with a
-reason. Neither the draft's author
-nor whoever asked for it to go live may approve it.
-
-**Changing a rule.** **Open in the rule editor**, on a case rule's row, opens it on its own dataset, at
-its draft if it has one. A live rule runs as it stands while its draft waits: "‹name› runs as it
-stands; this draft of it goes live only once tested and made live." A live rule runs as the person who
-saved its draft. They must still hold Write rules or Deploy rules, or it raises nothing and says why.
-
-**Show as BPMN**, once a draft is saved, opens the rule read-only as BPMN 2.0: a start event, a
-business-rule task that calls the rule's DMN decision table, and an end event. **Close** or Escape
-shuts it. Exporting and importing these files is done through the API; the screen has no button
-for either.
-
-Every step is in the rule's **Versions** and on the **Changes** tab; a scheduled rule has **Schedule
-and runs** (§7.11). No one is offered a rule for the whole deployment.
-
-**A rule just for you.** Under the editor, **Write a rule as a sentence** again offers the same blanks,
-for *just me*: "A rule just for you: fill each blank from the lists. Preview it on the last 90 days
-before you deploy it. A rule for the case is written above, on its dataset." Its alerts reach you
-alone, listed as **Watched pattern** (§7.2). It runs after each load commits or on a schedule. An
-Editor or Author of the case who holds **Deploy rules** and **Keep watches** (in the built-in roles, an
-Analyst) deploys it with **Deploy the sentence**; anyone else reads "A case Editor deploys a rule for themselves; a case
-Author deploys one for the case."
-
-**Patterns and sentences.** Once deployed, a rule's drawn pattern is saved among your patterns, to open
-in the Query builder. **Read a saved pattern as a sentence** goes the other way, from a pattern you
-drew to a sentence. A pattern a sentence cannot say (more than one link, or a pinned node) is refused
-in words. A sentence that names something the model does not declare is refused, naming the blank.
-
-### 7.7 How often: frequency and amount conditions
-
-A sentence may also say how often:
-
-- *a number of times or more within some days* — for example, present at a location 3 or more times
-  within 7 days;
-- *a total amount over a figure within some days* — the total of a link's declared amount, such as a
-  payment's amount, over 10,000 within 30 days;
-- *for the first time ever* — the subject's first event of that link type.
-
-The events counted are those of the link type you choose, with the subject at either end. They are
-counted as the rule's author: an event you may not see adds nothing to a count or a total, and is
-never a "first".
+Each load's rows are headed with how many there are, their source and when they were held, with why and
+each row. **Release and load** loads them now, after a page asking "Release and load …?" ("They are loaded
+now, as they would have been; the case's rules judge them again."), and needs an Author of the case who may
+load data. **Reject** needs **Reason (required to reject)** and an Author who may decide held rows; the
+rows are kept as the record of what was refused. "Nothing is held for review." when nothing is. Load data's
+tile on Home counts the rows held for review (section 6a.5).
 
 ### 7.8 Preview on the last 90 days
 
-**Preview on the last 90 days** runs the rule as you, over the case's stored data, and says how many
-alerts it would have raised, with up to five of them. Use it to set a threshold against evidence
-before you deploy. A preview raises no alert and writes nothing. It counts only what you may see, so
-it says nothing about anything hidden from you. If the rule would judge more subjects than the
-working-set limit, the preview is refused and counts nothing: narrow the sentence and preview again.
-Frequency conditions are counted over the 90 days.
+*Not on these pages yet.* The rule editor (§7.6) has no preview: a draft cannot be counted against the
+case's data before it is made live.
 
-### 7.9 The AML templates: jurisdiction, cash, dormancy and velocity
+### 7.9 Alerts from the typologies
 
+<!-- needs a new capture: shows the React templates form before 0.7.5's pages, which make no rule from a template -->
 ![What raises alerts: the AML templates, and the form filled from "High-risk jurisdiction"](images/user/24-aml-templates.png)
 
-Four templates watch a case's money movements (its *transacted* links), each with settings you choose
-and no formula to write:
-
-- **High-risk jurisdiction** — a payment to or from an account held in a jurisdiction on your list.
-  Type the list as two-letter country codes, separated by commas (for example `XA, XB`): the list is
-  part of the rule, so your organisation's policy list is what you enter. An account's jurisdiction is
-  its IBAN's country code, the IBAN's first two letters; an account whose number is not an IBAN has no
-  jurisdiction here.
-- **Large cash** — cash paid in, drawn out, or either, of an amount at or over a threshold (10,000 by
-  default) in one movement.
-- **Dormant account reactivated** — an account moving money again after a number of days (180 by
-  default) without a movement. An account that has never moved before is new, not dormant.
-- **Sudden rise in velocity** — an account whose movements over the last days (7) run at a factor (3)
-  or more of its own daily rate over the days before (90), with at least a minimum (5) in the last
-  days; measured by the number of movements or by the amount moved. An account with nothing in those
-  days before has no rate to rise from and raises nothing.
-
-Each raises a medium-severity alert in the queue (listed under **Rules** from a case's rule, and as a
-**Watched pattern** from one kept just for you, §7.2), in words: the movement, the accounts and what
-made it a finding. They judge only movements and accounts you could see as the rule's deployer: a movement
-hidden from them neither wakes a dormant account nor adds to a rate. The last two compare an account
-with its own stored past, so they run after each load commits.
+Rules made earlier from the typology templates still run and raise alerts named for what they look for:
+structuring, rapid movement, circular flow, screening matches, shared contact details, unverified
+customers, and the four AML templates (**High-risk jurisdiction**, **Large cash**, **Dormant account
+reactivated** and **Sudden rise in velocity**). Each is named in the queue's **Kind** column, and its alert
+page has **See the trend**. The money-flow templates judge only movements whose two accounts the rule's
+author may see. These pages offer no template to make a new rule from.
 
 ### 7.10 Screening lists, re-screened when they change
 
-![The former Lists tab, before the lists moved to the Ingest Studio (this picture is to be retaken): each list's version, entries, last update and state, the latest refreshes, and subscribing](images/user/23-screening-lists.png)
+<!-- needs a new capture: shows the former Lists tab -->
+![The former Lists tab, before the lists moved to Load data (this picture is to be retaken): each list's version, entries, last update and state, the latest refreshes, and subscribing](images/user/23-screening-lists.png)
 
-**What raises alerts** shows, read-only, each sanctions, PEP or adverse-media list the deployment
-screens against: the
-list it is (OFAC, the FCDO's UK Sanctions List, the UN or EU consolidated list, OpenSanctions, or HM
-Treasury OFSI's, which closed on 28 January 2026 and is marked "Closed list"), its version, how
-many entries it holds, when it last changed, its licence, and its state — up to date, not yet read, or
-why its last refresh failed, in words. A list read from a file that is not in its publisher's format is
-left as it was, and says so.
+**Screening lists**, under **Alert rules**, shows each list the case's dataset reads, read-only: the
+**List**, its **Version**, how many **Entries**, its **Last update**, its **State** and its **Schedule**
+("By hand only", or when it was refreshed and when it is next). "Lists are subscribed to and refreshed in
+Load data's Sources, not here." (section 6a.2). With none, it says "No screening list is subscribed yet."
 
-When a list changes, OspreyFlow re-screens every customer in every case that has a **Screening on
-onboarding** rule (§7.4) against **the entries that changed only** — those added and those whose names,
-date of birth or country changed. An entry that did not change was screened when it arrived, so it
-raises nothing again. Each new match raises a screening alert in that case's queue, naming the
-customer and the list entry, with its score: high from a case's rule, and medium, as a **Watched
-pattern**, from a rule kept just for its author (§7.2's known issue). Like every screening match, it is a suggestion:
-the link between the customer and the listed party is inferred until a person confirms it, by closing
-the alert as a **True match** (§7.3). Customers are screened as the rule's deployer and within the case's
-datasets, so no one is screened, or alerted on, outside what that person may see.
-
-**Licence not confirmed.** The **UN** and **OpenSanctions** lists are marked "Licence not confirmed",
-with the reason: no open licence was found for the UN list, whose general terms allow personal,
-non-commercial use only; OpenSanctions is CC BY-NC 4.0, and screening in a business is commercial use,
-which needs its own data licence. Until a licence is confirmed, these connectors read OspreyFlow's
-synthetic lists only.
-
-Lists are not added or refreshed here: "Screening lists are imported, mapped and refreshed in the
-Ingest Studio's Sources. This tab shows them; it no longer adds or refreshes one." A data engineer does
-that in the Ingest Studio's **2 Sources**, under **Screening lists** — or anyone holding both **Load
-screening lists** and **Edit pipelines** — and may have a list refreshed every day or every week (the
-administration guide, §9.5, says how); the **Schedule** column says when, or "By hand only". Someone
-here who also holds Load screening lists sees how many customers each refresh re-screened, and the
-alerts it raised, **in their own unit only**. Everyone else sees the lists, not those numbers.
+When a list changes, OspreyFlow re-screens every customer in every case that has a screening rule against
+**the entries that changed only**: those added and those whose names, date of birth or country changed.
+Each new match raises a screening alert in that case's queue, naming the customer and the list entry, with
+its score. Like every screening match, it is a suggestion: the link between the customer and the listed
+party is inferred until a person confirms it, by closing the alert as a **True match** (§7.3). Customers
+are screened as the rule's deployer and within the case's datasets.
 
 ### 7.11 A rule that runs on a schedule
 
+<!-- needs a new capture: shows the React rule editor before 0.7.5's pages -->
 ![A rule written to run every day: its schedule, its runs, and the versions it has had](images/user/25-scheduled-rule.png)
 
-A rule written as a sentence (§7.6) runs as data loads — before or after each load commits — or **on a
-schedule**. Choose **Runs: on a schedule**, then **Every** day or week, the day for a weekly rule, and
-the hour (UK time). At each run the rule looks at what is already stored over the last day or week,
-as you see it, and raises an alert for each new finding, once.
+In the rule editor (§7.6), **It runs: On a schedule** asks **When a scheduled rule runs**: **How often**
+(**Every day** or **Every week**), **At** (an hour, "Europe/London time") and, for a weekly rule, **On** a
+day. At each run the rule looks at what is already stored over the last day or week, as its author sees
+it, and raises an alert for each new finding, once.
 
-- **It runs as you**, its author, never as the system: it judges only what you may see, and only
-  while you may still sign in, still hold Write rules or Deploy rules, and are still an Author of the
-  case (an Editor, for a rule just for you).
-- **Schedule and runs**, under the rule, says when it runs next and what each run did: how many
-  alerts it raised, or why it did not run, in words. A run the deployment missed while it was down is
-  said too; after downtime only the latest run happens.
-- **If it is refused three times in a row** — say, because you can no longer sign in — it stops, and
-  says why. Changing the rule starts it again.
-- A rule for the whole deployment does not run on a schedule: it is judged within each case as that
-  case's data loads.
-- **Where people sign in with Entra ID** (a deployment on a shared platform), a rule's scheduled run
-  acts as you only while you have used OspreyFlow within the last 24 hours. Otherwise it is recorded
-  as not run, in those words, and runs at its next slot after you sign in; this never stops the
-  schedule (the administration guide, §6a.7).
+- **It runs as its author**, never as the system: it judges only what they may see, and only while they
+  may still sign in, still hold the right to write or deploy rules, and are still an Author of the case (an
+  Editor, for a rule just for them).
+- **Schedule and runs**, on the rule's page, says when it runs next ("Next run ‹when›.") and what each run
+  did, or "It has not run yet."
+- **If it is refused three times in a row**, it stops, and says why.
+- **Where people sign in with Entra ID**, a rule's scheduled run acts as its author only while they have
+  used OspreyFlow within the last 24 hours. Otherwise it is recorded as not run, and runs at its next slot
+  after they sign in (the administration guide, §6a.7).
+
+A rule saved as a draft on these pages does not run, on a schedule or otherwise, until it is made live,
+which these pages do not offer yet (§7.6).
 
 ### 7.12 A second person's approval
 
+<!-- needs a new capture: shows the former Lists and Watches tabs -->
 ![A high-severity alert whose close waits for a second person's approval (taken before the tabs of §7.1: it still shows the former Lists and Watches tabs, and is to be retaken)](images/user/26-second-person.png)
 
-These decisions need a second person with the right, and the person who proposed one can never approve
-it.
+**Closing a high-severity alert** that someone else may see needs a second person who may triage alerts,
+and the person who proposed the close can never approve it. Choosing a closing reason, writing why and
+**Propose the close** proposes it: the alert stays in the queue as *Closing*. Its page then says "A second
+person decides this close", and another member chooses **Approve**, or **Send back** with **Why send it
+back**. You see "You proposed this close; another member with the right approves it. You may withdraw it.",
+with **Withdraw the close**. An alert only you can see has no second reader, and you close it alone.
 
-**A rule for the whole deployment**, made before the rule editor (§7.6 offers none now) — deploying it, changing it or retiring it. A new one is
-listed as *not running: waiting for a second person's approval*, with who proposed it; a change or a
-retirement waits beside the rule, which runs as it stood until then. Another administrator who is an
-Author of the case sees **Approve** and **Reject** (with a reason); a rejected rule never runs. A rule
-for one case waits for a second person only where its dataset asks for one, at **Make live** (§7.6); a
-rule just for you is not held up: it runs as soon as it is deployed or changed.
-
-**Closing a high-severity alert** that someone else may see. Choosing a closing reason, writing why
-and **Propose the close** proposes the close: the alert stays in the queue as *Closing*, with your reason. Another
-member who triages alerts in the case opens it and chooses **Approve the close**, or **Send back**
-with a reason, which returns it to you, claimed. You may withdraw your own proposal the same way. An
-alert only you can see (your own hotlist's, kept to you) has no second reader, and you close it alone.
-
-**Every rule keeps its versions.** **Versions**, under a rule, lists each one: what it did (deployed,
-changed or retired), who made it and when, and who approved or rejected it. A changed rule runs as the
-person who wrote the change, since it is their judgement now. Everything here is in the case's rule
-audit.
+**A rule waiting for a second person.** A rule's page says when a version of it is waiting for a second
+person's approval, and lists who approved or rejected each version under **Versions**. Approving or
+rejecting a rule is not on these pages yet. The editor's dataset choice says when making a rule live on a
+dataset waits for a second person's approval.
 
 ## 8. Ownership and due diligence
 
