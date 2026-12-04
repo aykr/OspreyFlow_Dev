@@ -845,6 +845,7 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_target_models_store.py
           ../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
           ../OspreyFlow_Build/tests/test_seed_target_models_store.py
           ../OspreyFlow_Build/tests/test_make_home_cases_store.py
           ../OspreyFlow_Build/tests/services/api/test_case_views_store.py
@@ -1267,6 +1268,7 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_target_models_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
           --ignore=../OspreyFlow_Build/tests/test_seed_target_models_store.py
           --ignore=../OspreyFlow_Build/tests/test_make_home_cases_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_case_views_store.py
