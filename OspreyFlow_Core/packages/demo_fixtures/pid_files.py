@@ -69,7 +69,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import pid_monitoring, pid_writes
+from . import pid_chapter12, pid_monitoring, pid_writes
 from .pid_plan import (
     HANDLING_COLUMNS,
     LOAD_SHAPES,
@@ -200,7 +200,7 @@ class WriteReport:
 def output_name(profile: str, file: str) -> str:
     if profile == "scale":
         return f"scale_{file}"
-    if file == BATCH_2 or file in pid_monitoring.HEADERS:
+    if file == BATCH_2 or file in pid_monitoring.HEADERS or file in pid_chapter12.HEADERS:
         return f"incoming/{file}"
     return file
 
@@ -211,6 +211,8 @@ def header_for(file: str) -> list[str]:
     columns."""
     if file in pid_monitoring.HEADERS:
         return list(pid_monitoring.HEADERS[file])
+    if file in pid_chapter12.HEADERS:
+        return list(pid_chapter12.HEADERS[file])
     shaped = list(file_header(file))
     handling = [c for c in shaped if c in HANDLING_COLUMNS]
     plain = [c for c in shaped if c not in HANDLING_COLUMNS]
@@ -608,6 +610,9 @@ def write_files(plan: Plan, out_dir: Path) -> WriteReport:
     # ADR-127 Amendment 41: chapter 9's monitoring batches, derived from the plan, beside batch 2.
     for batch in pid_monitoring.write_batches(plan, out_dir):
         files.append(FileRecord(batch.name, batch.rows, batch.bytes, batch.sha256))
+    # Chapter 12 (R38): the cameras, the vehicles and the reads, derived from the plan, after it.
+    for name, rows, size, sha in pid_chapter12.write_chapter_12(plan, out_dir):
+        files.append(FileRecord(name, rows, size, sha))
     pictures: list[FileRecord] = []
     for _, picture_name, data in pid_writes.picture_writes(plan):
         path = out_dir / "pictures" / picture_name

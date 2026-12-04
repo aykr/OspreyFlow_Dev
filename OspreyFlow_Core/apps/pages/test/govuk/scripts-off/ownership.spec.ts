@@ -3,7 +3,9 @@
 // no script: its two forms are plain GET forms. `../keyboard/ownership.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+// Told apart by the element, not its words: the case bar's words box and the find form's are both "input: " (0.7.5 batch 8).
+import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE_ID, ENTITY_TAB_ORDER, FIND_TAB_ORDER, FOUND_TAB_ORDER, openCasePage, withOwnership } from "../ownershipServer.js";
 
@@ -50,7 +52,9 @@ test.describe("the Ownership page with scripts switched off", () => {
       await expect(page.getByText("Beneficial owners at 40%: A. Petrov (40%); Brook Vale (20%, possibly more); Cora Lind (0%, controls)")).toBeVisible();
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      // The way back opens the case's graph, which every reader of the case may open (the R54 fixes' review, N3).
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE_ID}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
     });
   });
 });

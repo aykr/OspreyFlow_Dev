@@ -142,12 +142,12 @@ spec:
           namespace: default
     {{- end }}
     {{- if .managed }}
-    # The managed stores, on their own ports.
+    # The managed stores, on their own ports (only some of them, where the workload names which).
     - action: Allow
       protocol: TCP
       destination:
         nets: {{ toJson $managed }}
-        ports: {{ toJson $managedPorts }}
+        ports: {{ toJson (default $managedPorts .managedPorts) }}
     {{- end }}
     {{- range .hosts }}
     # {{ . }}, on its own ports.

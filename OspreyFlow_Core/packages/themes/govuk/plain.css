@@ -36,3 +36,14 @@
 .app-tile__figure { display: block; font-size: 4rem; font-weight: 700; line-height: 1; margin-bottom: 5px; }
 .app-tile__tick { color: #00703c; font-weight: 700; }
 .app-tile__label { margin-left: 10px; vertical-align: middle; }
+/* The AI mark (0.7.5 batch 8; the owner's ruling R50 F): a placeholder, the text "AI" in a box, always beside its words. Its colour is
+   the text's own, so it needs none of its own. */
+.app-ai-mark { display: inline-block; border: 2px solid currentColor; padding: 0 3px; margin-right: 6px; font-size: 0.75em; font-weight: 700; line-height: 1.2; vertical-align: middle; }
+/* The case bar (0.7.5 batch 8; the owner's ruling R50 B): "Search this case" and Ask, in a row where there is room, above a case page's
+   heading and set apart from it by a rule. Values are GOV.UK Frontend 6.6.0's. */
+.app-case-bar { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 15px; border-bottom: 1px solid var(--govuk-border-colour, #b1b4b6); margin-bottom: 30px; }
+.app-case-bar > .govuk-form-group { flex: 0 1 32rem; }
+.app-case-bar__about { margin-bottom: 30px; }
+/* About this case's caption (R54): the case's name above the page's heading, as GOV.UK Frontend 6.6.0's large caption. */
+.app-case-caption { display: block; margin: 0 0 5px; font-size: 1.5rem; line-height: 1.25; color: var(--govuk-secondary-text-colour, #505a5f); }
+.app-case-bar__said { flex-basis: 100%; font-size: 1rem; color: var(--govuk-secondary-text-colour, #505a5f); }

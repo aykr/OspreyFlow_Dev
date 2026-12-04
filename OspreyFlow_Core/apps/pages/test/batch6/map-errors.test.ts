@@ -59,7 +59,7 @@ describe("the case map's errors say what happened and what to do (slice M2, REQ-
     const text = mainText(page.html);
     expect(text).toMatch(/try again/i);
     expect(text).not.toContain("boom");
-    expect(page.html).toContain('href="/cases?case=k-depots"');
+    expect(page.html).toContain('href="/cases/graph?case=k-depots"'); // the way back opens the case's graph (the R54 fixes' review, N3)
     expect(announced(page.html)).toMatch(/could not be read/);
   }, 30_000);
 });

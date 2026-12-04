@@ -77,18 +77,20 @@ function settled(reply: Reply | "unreachable"): { reply: Reply } | Outcome {
   return { reply };
 }
 
-/** What a reader may do here, from their rights and their level on the case, each read once. */
-async function mayOf(conduit: Conduit, caseId: string): Promise<May | Outcome> {
+/** What a reader may do here, from their rights and their level on the case, each read once; and whether they hold the right to
+ * investigate, which the case's list of link types needs (its route's gate; the sweep, B8S1). */
+async function mayOf(conduit: Conduit, caseId: string): Promise<{ may: May; investigates: boolean } | Outcome> {
   const rights = settled(await readAs(conduit, { path: v1("me", "rights") }));
   if (isOutcome(rights)) return rights.kind === "not-found" ? { kind: "unreadable" } : rights;
   const held = (rights.reply.json as { rights?: unknown } | null)?.rights;
   if (!Array.isArray(held)) return { kind: "unreadable" };
-  if (!held.includes("propose_types")) return "no-right";
+  const investigates = held.includes("investigate");
+  if (!held.includes("propose_types")) return { may: "no-right", investigates };
   const listed = settled(await readAs(conduit, { path: v1("investigations") }));
   if (isOutcome(listed)) return listed.kind === "not-found" ? { kind: "unreadable" } : listed;
   const edits = editsIn(listed.reply.json, caseId);
   if (edits === undefined) return { kind: "unreadable" };
-  return edits ? "yes" : "no-level";
+  return { may: edits ? "yes" : "no-level", investigates };
 }
 
 interface Typed {
@@ -129,8 +131,17 @@ function ending(res: Response, caseId: string, outcome: Outcome): void {
   render(res, 502, W.unreadable, { kind: "unreadable", toGraph: graphHref(caseId) });
 }
 
+/** The case's list of link types, offered when the reader's rights are read to hold the right to investigate (its route's gate; the
+ * sweep, B8S1); not offered when they cannot be read. One read, made only when a post's form is drawn again. */
+async function listFor(conduit: Conduit, caseId: string): Promise<string | undefined> {
+  const rights = settled(await readAs(conduit, { path: v1("me", "rights") }));
+  if (isOutcome(rights)) return undefined;
+  const held = (rights.reply.json as { rights?: unknown } | null)?.rights;
+  return Array.isArray(held) && held.includes("investigate") ? listHref(caseId) : undefined;
+}
+
 /** The form drawn, from the ontology's entity types; `typed` and `problems` when it is drawn again after a post. */
-async function drawForm(res: Response, conduit: Conduit, caseId: string, caseName: string, status: number, typed: Typed, problems: Problems, said?: string): Promise<void> {
+async function drawForm(res: Response, conduit: Conduit, caseId: string, caseName: string, status: number, typed: Typed, problems: Problems, said?: string, toList?: string): Promise<void> {
   const ontology = settled(await readAs(conduit, { path: v1("ontology") }));
   if (isOutcome(ontology)) return ending(res, caseId, ontology.kind === "not-found" ? { kind: "unreadable" } : ontology);
   const types = entityTypeNamesOf(ontology.reply.json);
@@ -148,7 +159,8 @@ async function drawForm(res: Response, conduit: Conduit, caseId: string, caseNam
     problems,
     errors,
     said,
-    toList: listHref(caseId),
+    // The case's list of link types needs the right to investigate: offered only when the reader's rights were read to hold it.
+    toList,
     toGraph: graphHref(caseId),
   });
 }
@@ -164,12 +176,15 @@ async function linkTypesGet(req: Request, res: Response): Promise<void> {
   if (isOutcome(gate)) return ending(res, caseId, gate);
   const caseName = caseNameOf(caseId, gate.reply.json);
   if (caseName === undefined) return ending(res, caseId, { kind: "unreadable" });
-  const may = await mayOf(conduit, caseId);
-  if (isOutcome(may)) return ending(res, caseId, may);
+  const read = await mayOf(conduit, caseId);
+  if (isOutcome(read)) return ending(res, caseId, read);
+  const { may, investigates } = read;
+  // The case's list of link types is offered only to a holder of the right to investigate (the sweep, B8S1).
+  const toList = investigates ? listHref(caseId) : undefined;
 
   if (asked === "1") {
-    if (may === "no-right") return render(res, 403, W.newTitle, { kind: "refused", happened: W.needsRight, todo: W.needsRightTodo, toList: listHref(caseId), toGraph: graphHref(caseId) });
-    if (may === "no-level") return render(res, 403, W.newTitle, { kind: "refused", happened: W.needsEditor, todo: W.needsEditorTodo, toList: listHref(caseId), toGraph: graphHref(caseId) });
+    if (may === "no-right") return render(res, 403, W.newTitle, { kind: "refused", happened: W.needsRight, todo: W.needsRightTodo, toList, toGraph: graphHref(caseId) });
+    if (may === "no-level") return render(res, 403, W.newTitle, { kind: "refused", happened: W.needsEditor, todo: W.needsEditorTodo, toList, toGraph: graphHref(caseId) });
     let typed = EMPTY;
     let said: string | undefined;
     if (typeof link === "string") {
@@ -183,15 +198,21 @@ async function linkTypesGet(req: Request, res: Response): Promise<void> {
         said = W.forLink(ends.from, ends.to);
       } else said = W.linkUnread;
     }
-    return drawForm(res, conduit, caseId, caseName, 200, typed, {}, said);
+    return drawForm(res, conduit, caseId, caseName, 200, typed, {}, said, toList);
   }
 
+  const held = req.session.linkTypeSaid;
+  const done = held !== undefined && held.caseId === caseId ? held.says : undefined;
+  if (!investigates) {
+    // Without the right the list is not read: which right is said, and what a proposal just did is still said once (a proposal goes
+    // back to the list), never the 404 page (REQ-044; the sweep, B8S1).
+    if (done !== undefined) delete req.session.linkTypeSaid;
+    return render(res, 403, W.listTitle, { kind: "refused", heading: W.listTitle, happened: W.listNeedsRight, todo: "", done, toGraph: graphHref(caseId) });
+  }
   const listed = settled(await readAs(conduit, { path: v1("investigations", caseId, "link-types") }));
   if (isOutcome(listed)) return ending(res, caseId, listed);
   const rows = caseTypesOf(listed.reply.json);
   if (rows === undefined) return ending(res, caseId, { kind: "unreadable" });
-  const held = req.session.linkTypeSaid;
-  const done = held !== undefined && held.caseId === caseId ? held.says : undefined;
   if (done !== undefined) delete req.session.linkTypeSaid;
   render(res, 200, W.title(caseName), { kind: "list", heading: W.title(caseName), rows, done, define: may === "yes" ? newHref(caseId) : undefined, toGraph: graphHref(caseId) });
 }
@@ -232,14 +253,14 @@ async function linkTypesPost(req: Request, res: Response): Promise<void> {
   if (typed.to.length === 0) problems.to = W.chooseTo;
   if (typed.reason === "") problems.reason = W.enterReason;
   else if (typed.reason.length > MAX_REASON_CHARS) problems.reason = W.reasonLong;
-  if (Object.keys(problems).length > 0) return drawForm(res, conduit, caseId, caseName, 422, typed, problems);
+  if (Object.keys(problems).length > 0) return drawForm(res, conduit, caseId, caseName, 422, typed, problems, undefined, await listFor(conduit, caseId));
 
   const sent = await readAs(conduit, {
     method: "POST",
     path: v1("investigations", caseId, "link-types"),
     json: { name, label: typed.label, from_types: typed.from, to_types: typed.to, reason: typed.reason },
   });
-  if (sent === "unreachable") return drawForm(res, conduit, caseId, caseName, 502, typed, { page: W.failed });
+  if (sent === "unreachable") return drawForm(res, conduit, caseId, caseName, 502, typed, { page: W.failed }, undefined, await listFor(conduit, caseId));
   if (sent.status === 401) return ending(res, caseId, { kind: "ended" });
   if (sent.status === 200) {
     req.session.linkTypeSaid = { caseId, says: W.proposedSaid(typed.label) };
@@ -248,14 +269,14 @@ async function linkTypesPost(req: Request, res: Response): Promise<void> {
   const body = (typeof sent.json === "object" && sent.json !== null ? sent.json : {}) as { error?: unknown; detail?: unknown };
   if (sent.status === 403) {
     const right = typeof body.detail === "object" && body.detail !== null && (body.detail as { error?: unknown }).error === "right_required";
-    return render(res, 403, W.newTitle, { kind: "refused", happened: right ? W.needsRight : W.needsEditor, todo: right ? W.needsRightTodo : W.needsEditorTodo, toList: listHref(caseId), toGraph: graphHref(caseId) });
+    return render(res, 403, W.newTitle, { kind: "refused", happened: right ? W.needsRight : W.needsEditor, todo: right ? W.needsRightTodo : W.needsEditorTodo, toList: await listFor(conduit, caseId), toGraph: graphHref(caseId) });
   }
   if (sent.status === 404) return void res.status(404).render("error", { ...NOT_FOUND });
   if (sent.status === 422 && body.error === "proposal_refused" && typeof body.detail === "string") {
     const refusal = refusalOf(body.detail);
-    return drawForm(res, conduit, caseId, caseName, 422, typed, refusal.field === "page" ? { page: `${W.notProposed} ${refusal.says}` } : { [refusal.field]: refusal.says });
+    return drawForm(res, conduit, caseId, caseName, 422, typed, refusal.field === "page" ? { page: `${W.notProposed} ${refusal.says}` } : { [refusal.field]: refusal.says }, undefined, await listFor(conduit, caseId));
   }
-  return drawForm(res, conduit, caseId, caseName, 502, typed, { page: W.failed });
+  return drawForm(res, conduit, caseId, caseName, 502, typed, { page: W.failed }, undefined, await listFor(conduit, caseId));
 }
 
 export const linkTypesPage: PageModule = {

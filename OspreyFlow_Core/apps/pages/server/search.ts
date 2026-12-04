@@ -50,7 +50,7 @@ import type { Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { SEED_WORDS, searchAddress, seedPost, seedSaid } from "./graphSeed.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { NOTHING_CHOSEN, SEARCH_WORDS, datePartNames, formOf, readResponse, refusalErrors, requestBody, resultsView, rightRequired } from "./views/searchWords.js";
 import type { Chosen, DateParts, Form, SearchView } from "./views/searchWords.js";
@@ -65,7 +65,7 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 
 function draw(res: Response, status: number, view: SearchView, form: Form, extra: Record<string, unknown> = {}): void {
   const title = view.kind === "refused" ? SEARCH_WORDS.errorTitle : SEARCH_WORDS.title;
-  res.status(status).render("search", { title, page: "search", words: SEARCH_WORDS, view, form, caseHref: caseHref(form.caseId), ...extra });
+  res.status(status).render("search", { title, page: "search", words: SEARCH_WORDS, view, form, caseHref: caseGraphHref(form.caseId), ...extra });
 }
 
 /** One value of the query, given at most once: absent is empty; given twice (or not as text) is `undefined`. */

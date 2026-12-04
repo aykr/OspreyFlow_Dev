@@ -52,8 +52,11 @@ PEOPLE = {
     "stranger": Principal(id="str-1", clearance="SECRET", org_unit="unit-2", roles=["data_engineer", "right:read_store_commands"]),
     # The holder's own unit and the right, but their cases read another of the unit's datasets: only the dataset's gate refuses.
     "neighbour": Principal(id="nbr-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer", "right:read_store_commands"]),
+    # The right granted singly and nothing else: the dataset map is not theirs to open (its pipelines need `edit_pipelines`).
+    "loner": Principal(id="lon-1", clearance="SECRET", org_unit="unit-1", roles=["right:read_store_commands"]),
 }
-CASES = {"hol-1": {"case-h": [DATASET]}, "eng-1": {"case-e": [DATASET]}, "str-1": {"case-s": ["ds-s"]}, "nbr-1": {"case-n": ["ds-b"]}}
+CASES = {"hol-1": {"case-h": [DATASET]}, "eng-1": {"case-e": [DATASET]}, "str-1": {"case-s": ["ds-s"]}, "nbr-1": {"case-n": ["ds-b"]},
+         "lon-1": {"case-l": [DATASET]}}
 
 
 def _template() -> RowTemplate:
@@ -140,6 +143,16 @@ def test_store_commands_are_refused_without_read_store_commands(world: SimpleNam
     assert answer.status_code == 403
     assert "read_store_commands" in answer.text
     assert "INSERT" not in answer.text and "addE" not in answer.text
+
+
+def test_store_commands_are_refused_to_a_holder_who_cannot_open_the_dataset_map(world: SimpleNamespace) -> None:
+    """ADR-003 Amendment 2 point 3: the reader must also be able to open the dataset map, whose pipelines are read with
+    `edit_pipelines`. The loner holds `read_store_commands` alone, and a case that reads the dataset."""
+    answer = _get(world, "loner")
+    assert answer.status_code == 403, answer.text
+    assert "edit_pipelines" in answer.text
+    assert "INSERT" not in answer.text and "addE" not in answer.text
+    assert [e for e in world.audit.entries if e["action"] == "read_store_commands"] == []
 
 
 def test_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_cannot_open(world: SimpleNamespace) -> None:

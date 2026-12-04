@@ -1117,7 +1117,7 @@ entry marked *pending* is one the release adds that is not yet rendered.
 
 | Workload | Kind | Count | Image | CPU request / limit | Memory request / limit | Ready when |
 |---|---|---|---|---|---|---|
-| workspace | Deployment | 1 | `ospreyflow/workspace` | 100m / 500m | 128Mi / 256Mi | http://127.0.0.1:8080/ |
+| pages | Deployment | 1 | `ospreyflow/pages` | 100m / 500m | 256Mi / 512Mi | http://127.0.0.1:8090/healthz |
 | api | Deployment | 1 | `ospreyflow/api` | 500m / 2 | 2Gi / 4Gi | http://127.0.0.1:8000/healthz |
 | worker | Deployment | 1 | `ospreyflow/worker` | 500m / 2 | 2Gi / 4Gi | none |
 | ner | Deployment | 1 | `ospreyflow/ner` | 250m / 1 | 1Gi / 2Gi | http://127.0.0.1:8000/healthz |
@@ -1127,7 +1127,7 @@ entry marked *pending* is one the release adds that is not yet rendered.
 | clickhouse | StatefulSet | 1 | `clickhouse/clickhouse-server` | 1 / 2 | 8Gi / 8Gi | http://localhost:8123/ping |
 | superset | Deployment | 1 | `ospreyflow/superset` | 250m / 500m | 1Gi / 2Gi | http://127.0.0.1:8088/health |
 | report-sync | Deployment | 1 | `ospreyflow/report-sync` | 100m / 500m | 256Mi / 512Mi | python -m services.report_sync --health |
-| **Total** | | **10** | | **4.2 / 11.5 CPU** | **27.88 / 35.75 GiB** | |
+| **Total** | | **10** | | **4.2 / 11.5 CPU** | **28 / 36 GiB** | |
 | litellm/litellm-db (init) | | | `postgres` | 100m / 500m | 256Mi / 512Mi | runs first |
 
 #### Jobs and CronJobs

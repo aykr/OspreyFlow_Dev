@@ -1,0 +1,48 @@
+{
+ "about": "Batch 8: the case list for an analyst holding investigate and create_case: one case. Synthetic.",
+ "answers": [
+  {
+   "request": "GET /v1/investigations",
+   "status": 200,
+   "body": [
+    {
+     "id": "c-quay",
+     "name": "Quay lights",
+     "level": "author",
+     "created_at": "2026-10-02T09:05:00Z",
+     "created_by": "sub-kit-case",
+     "domains": [],
+     "tab_hidden": false,
+     "datasets": [
+      "Quay ledger"
+     ],
+     "dataset_ids": [
+      "ds-quay"
+     ]
+    }
+   ]
+  },
+  {
+   "request": "GET /v1/me/rights",
+   "status": 200,
+   "body": {
+    "rights": [
+     "investigate",
+     "create_case"
+    ]
+   }
+  },
+  {
+   "request": "GET /v1/handling-scheme",
+   "status": 200,
+   "body": {
+    "name": "synthetic",
+    "classification": [
+     "OFFICIAL",
+     "OFFICIAL-SENSITIVE",
+     "SECRET"
+    ]
+   }
+  }
+ ]
+}

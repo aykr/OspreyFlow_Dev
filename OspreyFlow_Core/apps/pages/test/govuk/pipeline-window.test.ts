@@ -113,6 +113,6 @@ describe("the editor's window on the right (batch 1, slice 17; the design's §5.
     const w = await make();
     const html = await act(w, (await w.get(EDIT)).text, { action: "open:join_suppliers" });
     const page = await worldPage(w, EDIT);
-    await checkPage({ ...page, html, text: textOf(html) });
+    await checkPage({ ...page, html });
   }, 30_000); // checkPage's every-page rules, past the 5 s default under load (the 1b review, W1)
 });

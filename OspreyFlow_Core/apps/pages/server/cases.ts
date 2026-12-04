@@ -88,6 +88,7 @@ import {
   BLANK_FIELDS,
   CASES_WORDS,
   NEW_CASE_HREF,
+  caseGraphHref,
   caseHref,
   caseView,
   createCaseBody,
@@ -117,6 +118,7 @@ import type { SaveForm } from "./views/caseViewsWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { CASE_PARTS_WORDS, casePartLinks } from "./views/casePartsWords.js";
 import { OWNERSHIP_WORDS, mayTrace, ownershipHref } from "./views/ownershipWords.js";
+import { investigates } from "./views/patternsWords.js";
 import { refusalWords, studioHomeHref } from "./views/studioWords.js";
 
 /** What a saved view's form did, said once on the case's page the reader is sent back to (the session's, never the address's: a link
@@ -317,7 +319,10 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   if (req.method === "GET" && (over.status ?? 200) === 200) req.session.lastCaseId = caseId;
   res.status(over.status ?? 200).render(
     "cases",
-    context(failed ? `${VIEWS_WORDS.errorPrefix} ${view.name}` : view.name, view, {
+    // Titled About this case (R54), with the case's name, so a tab or a history entry still says which case.
+    context(failed ? `${VIEWS_WORDS.errorPrefix} ${CASES_WORDS.about}: ${view.name}` : `${CASES_WORDS.about}: ${view.name}`, view, {
+      // Drawn only once the brief, which needs `investigate`, was read: the bar's About this case is offered with no read of its own.
+      caseBar: { investigates: true },
       made,
       caseId,
       viewsPart: part,
@@ -377,7 +382,7 @@ interface SettingsOver {
  */
 async function drawSettings(req: Request, res: Response, conduit: Conduit, caseId: string, over?: SettingsOver): Promise<void> {
   const title = SETTINGS_WORDS.title;
-  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseHref(caseId) }));
+  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseGraphHref(caseId) }));
   const bodies = await readEach(
     res,
     conduit,
@@ -421,6 +426,8 @@ async function drawSettings(req: Request, res: Response, conduit: Conduit, caseI
     context(over === undefined ? title : `${SETTINGS_WORDS.errorPrefix} ${title}`, view, {
       caseId,
       change,
+      // The settings need the case's level alone; About this case, in the bar, only for a holder of `investigate` (the R54 review's M1).
+      caseBar: { investigates: rights?.status === 200 ? investigates(rights.json) : undefined },
       rightsUnread: view.author && holds === undefined,
       notice,
       problem: over?.problem,
@@ -574,9 +581,12 @@ async function casesGet(req: Request, res: Response): Promise<void> {
     const rights = await ask(conduit, { path: v1("me", "rights") });
     if (rights?.status === 401) return ended(res, title, rights.json);
     const may = rights?.status === 200 ? mayMakeCases(rights.json) : undefined;
+    // The review's M1 (R54): About this case, beside each case, only for a holder of `investigate`, which its page's brief needs (its
+    // refusal is the 404 page: CS7). Without it, or with rights that cannot be read, no Details column, and the list says why.
+    const about = rights?.status === 200 ? investigates(rights.json) : undefined;
     // REQ-064 (slice C3): the case this person last opened is marked in words, the list keeping the Conduit's order.
     const last = req.session.lastCaseId;
-    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, lastHref: last === undefined ? undefined : caseHref(last) }));
+    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, offerAbout: about === true, aboutSays: about === false ? CASES_WORDS.aboutNeedsRight : about === undefined ? CASES_WORDS.aboutUnread : undefined, lastHref: last === undefined ? undefined : caseGraphHref(last) }));
     return;
   }
 

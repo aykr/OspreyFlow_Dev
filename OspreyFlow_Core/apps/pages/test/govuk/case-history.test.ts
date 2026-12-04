@@ -36,6 +36,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, casesConduit, rightRefusal } from "./casesConduit.js";
 import type { Call, Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
 import { checkPage } from "../kit/pageRules.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const UNIT = "supply-unit";
 const PATH = "/cases/history";
@@ -116,7 +117,8 @@ const restoring = (id: string, step: string): [string, string][] => [["case", id
 const writes = (calls: Call[]): Call[] => calls.filter((c) => c.method !== "GET");
 const reads = (calls: Call[]): string[] => calls.filter((c) => c.method === "GET").map((c) => c.url);
 const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
-const mainOf = (html: string): string => /<main[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+// The page's own content: the case bar is the frame's (0.7.5 batch 8).
+const mainOf = (html: string): string => /<main[^>]*>([\s\S]*?)<\/main>/.exec(withoutCaseBar(html))?.[1] ?? "";
 const mainText = (html: string): string => unescape(textOf(mainOf(html)));
 const settled = (html: string): string =>
   html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=")[^"]*/g, "$1T").replace(/(name="_csrf" value=")[^"]*/g, "$1T");

@@ -72,10 +72,15 @@ async def enter(rec: Recipe) -> Any:
     )  # fmt: skip
 
 
-def test_the_committed_recipes_are_the_nineteen_less_the_reports_recipe() -> None:
-    # Nineteen since ADR-127 Amendment 41 (R18 and R19, chapter 9's monitoring batches).
-    assert len(SEEDED) == 18 and "pid_report_incidents_recipe.yaml" in SEEDED
+def test_the_committed_recipes_are_the_twenty_two_less_the_reports_recipe() -> None:
+    # Nineteen since ADR-127 Amendment 41 (R18 and R19, chapter 9's monitoring batches); twenty-two
+    # since chapter 12 (the owner's rulings R34 to R38 and R48 of 3 December 2026: the cameras, the
+    # vehicles with their keepers, and the number-plate reads, each pinned to core version 18).
+    assert len(SEEDED) == 21 and "pid_report_incidents_recipe.yaml" in SEEDED
     assert {"pid_visit_bookings_recipe.yaml", "pid_pin_new_contacts_recipe.yaml"} <= set(SEEDED)
+    assert {
+        "pid_anpr_cameras_recipe.yaml", "pid_vehicles_recipe.yaml", "pid_anpr_reads_recipe.yaml",
+    } <= set(SEEDED)  # fmt: skip
 
 
 @pytest.mark.parametrize("name", SEEDED)
@@ -206,7 +211,7 @@ def _previous_row(pipeline: Any) -> dict[str, Any]:
             "unmapped_fields": [], "pipeline": pipeline, "deduplicate": None,
         }),
         "owning_unit": "u", "created_by": "a", "created_at": NOW, "verified_at": NOW,
-        "ontology_version": 17, "pack_versions": None, "git_path": "recipes/r9.yaml",
+        "ontology_version": 18, "pack_versions": None, "git_path": "recipes/r9.yaml",
         "published_by": "a", "published_at": NOW, "schedule_cron": None, "schedule_watch": None,
         "dataset_id": "prison-intelligence",
     }  # fmt: skip
@@ -391,7 +396,7 @@ async def test_a_row_already_there_is_left_exactly_as_it_is_whatever_its_status(
             "recipe_id": "pid-intel-reports", "version": 7, "status": status, "label": "Mapped",
             "content": "{}", "owning_unit": "verify", "created_by": "someone",
             "created_at": NOW, "dataset_id": "prison-intelligence", "verified_at": NOW,
-            "ontology_version": 17, "pack_versions": None, "git_path": None, "published_by": None,
+            "ontology_version": 18, "pack_versions": None, "git_path": None, "published_by": None,
             "published_at": None, "schedule_cron": None, "schedule_watch": None,
         }  # fmt: skip
         conn = _DraftConn([row])

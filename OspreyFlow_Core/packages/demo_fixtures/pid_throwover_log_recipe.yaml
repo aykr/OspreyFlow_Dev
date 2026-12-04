@@ -12,7 +12,7 @@ version: 1
 label: "Throw-over incidents (incident log). One row per reported throw-over."
 connector:
   profile: generic-csv
-ontology_version: 17
+ontology_version: 18
 pack_versions: {niem: 3}
 
 defaults:

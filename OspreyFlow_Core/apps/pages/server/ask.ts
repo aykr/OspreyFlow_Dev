@@ -119,7 +119,7 @@ import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, M
 import type { ActionKind, AskView, Problem, RefusedFor } from "./views/askWords.js";
 import { capOf } from "./views/batchWords.js";
 import { savedViewOf, viewNamed } from "./views/caseViewsWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -197,6 +197,8 @@ interface Extra {
    * posts to the page's own address without it (`formAction`), so any other action closes it (REQ-032). */
   marker?: { at: number; answerId: string; code: string; label: string; says: string };
   formAction?: string;
+  /** "Back to the case": About this case unless said otherwise (the graph, on a refusal for want of a right). */
+  caseHref?: string;
 }
 
 function render(res: Response, at: At, status: number, heading: string, view: AskView | { kind: string }, extra: Extra = {}): void {
@@ -238,7 +240,9 @@ const cannotSave = (res: Response, at: At): void => render(res, at, 403, ACTION_
 /** A refusal for want of a right (slice A2; REQ-044): the right by its name and who gives it, never "Page not found". The routes check the
  * right before the case's gate, so this says nothing of whether the case exists. */
 const needsRight = (res: Response, at: At, refused: RefusedFor, right: string): void =>
-  render(res, at, 403, RIGHT_WORDS[refused].title, { kind: "needs-right", ...needsRightWords(right, refused) } as { kind: string });
+  // "Back to the case" opens the case's graph: About this case needs the right to investigate, often the one wanted here (the R54
+  // fixes' review, N3).
+  render(res, at, 403, RIGHT_WORDS[refused].title, { kind: "needs-right", ...needsRightWords(right, refused) } as { kind: string }, { caseHref: caseGraphHref(at.caseId) });
 /** The right a reply's 403 names, in words, or `undefined`. */
 const rightOf = (reply: Reply): string | undefined => (reply.status === 403 ? rightRequired(reply.json) : undefined);
 
@@ -483,7 +487,7 @@ async function askPost(req: Request, res: Response): Promise<void> {
   const fields = askFields(req.body);
   // Not the question's form nor a review's: not there, and nothing is asked.
   if (fields === undefined) return notFound(res);
-  const { question, action } = fields;
+  const { question, action, back } = fields;
   const conduit = await conduitAs(req, () => (action === "ask" ? notAsked(res, at) : checkFailed(res, at)));
   if (conduit === undefined) return;
   const again = (over: Over): Promise<void> => drawPage(req, res, conduit, at, over);
@@ -515,7 +519,8 @@ async function askPost(req: Request, res: Response): Promise<void> {
     throw error;
   }
   // Asked: the conversation has it (the view's, in a view). Nothing is read back on the post; the page it returns to reads it.
-  if (reply.status === 200) return void res.redirect(303, askHref(at));
+  // Batch 8 (R50 B): asked beside the graph, the page it returns to is the graph, with Ask open there (the case's own conversation only).
+  if (reply.status === 200) return void res.redirect(303, back === "graph" && viewId === undefined ? `/cases/graph?case=${encodeURIComponent(caseId)}&ask=open#graph-ask` : askHref(at));
   if (!(await saidRefusal(res, reply, at, again, question))) notAsked(res, at);
 }
 

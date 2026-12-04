@@ -38,6 +38,10 @@
 <p><a href="{{ view.pathsHref }}">{{ words.toPaths }}</a></p>
 <p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "no right" %}
+<p>{{ words.noRight }}</p>
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
 <p><a href="/">{{ words.back }}</a></p>

@@ -1,0 +1,667 @@
+{
+ "about": "Batch 8 (R50 B): Ask beside the graph on the graph page, from ask-editor.json (an Editor of 'c-harbour' holding ask_model, extract_files and investigate: the case's five answers, an ask, an add by ids); the timeline answered as a case with no dated events. Synthetic.",
+ "answers": [
+  {
+   "request": "GET /v1/investigations/c-harbour/questions",
+   "status": 200,
+   "body": [
+    {
+     "id": "q-old",
+     "author": "acct-senior",
+     "author_name": "Sam Seniorname",
+     "question": "What did we hold before the summer?",
+     "answer": "Only the ledger [1].",
+     "citations": [
+      {
+       "document_id": "doc-ledger",
+       "title": "Quay ledger, March"
+      }
+     ],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-08-14T08:05:00Z",
+     "graph_citations": [],
+     "engine": null,
+     "model": "old-model-test",
+     "read": null,
+     "search_citations": []
+    },
+    {
+     "id": "q-documents",
+     "author": "acct-junior",
+     "author_name": null,
+     "question": "Which berths does the ledger name?",
+     "answer": "The ledger names berth four [1].\nIt does not say who used it [2].",
+     "citations": [
+      {
+       "document_id": "doc-ledger",
+       "title": "Quay ledger, March"
+      },
+      {
+       "document_id": "doc-untitled",
+       "title": null
+      }
+     ],
+     "candidates": [
+      {
+       "id": "cand-pending",
+       "document_id": "doc-ledger",
+       "entity_type": "Person",
+       "properties": {
+        "family_name": "MERCER",
+        "given_names": "Dana"
+       },
+       "confidence": 0.82,
+       "model": "qwen2.5-test",
+       "locator": "char span 0-4",
+       "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "harbour-unit",
+        "owning_unit": "harbour-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "status": "pending",
+       "owning_unit": "harbour-unit",
+       "created_by": "acct-junior",
+       "created_at": "2026-09-02T10:00:00Z",
+       "reviewed_by": null,
+       "reviewed_at": null,
+       "node_id": null,
+       "dataset_id": null,
+       "view_id": null
+      },
+      {
+       "id": "cand-accepted",
+       "document_id": "doc-ledger",
+       "entity_type": "Organisation",
+       "properties": {
+        "name": "Harbour Holdings"
+       },
+       "confidence": 0.74,
+       "model": "qwen2.5-test",
+       "locator": "char span 0-4",
+       "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "harbour-unit",
+        "owning_unit": "harbour-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "status": "accepted",
+       "owning_unit": "harbour-unit",
+       "created_by": "acct-junior",
+       "created_at": "2026-09-02T10:00:00Z",
+       "reviewed_by": "acct-senior",
+       "reviewed_at": "2026-09-03T11:00:00Z",
+       "node_id": "n-accepted",
+       "dataset_id": null,
+       "view_id": null
+      },
+      {
+       "id": "cand-rejected",
+       "document_id": "doc-ledger",
+       "entity_type": "Location",
+       "properties": {
+        "name": "Berth four"
+       },
+       "confidence": 0.31,
+       "model": "qwen2.5-test",
+       "locator": "char span 0-4",
+       "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "harbour-unit",
+        "owning_unit": "harbour-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "status": "rejected",
+       "owning_unit": "harbour-unit",
+       "created_by": "acct-junior",
+       "created_at": "2026-09-02T10:00:00Z",
+       "reviewed_by": "acct-senior",
+       "reviewed_at": "2026-09-03T11:00:00Z",
+       "node_id": null,
+       "dataset_id": null,
+       "view_id": null
+      }
+     ],
+     "unplaced": 2,
+     "created_at": "2026-09-02T09:30:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-test",
+     "read": {
+      "read_from": "selection",
+      "documents": 2,
+      "documents_without_text": 1,
+      "items": 0,
+      "links": 0,
+      "events": 0,
+      "selected": 2,
+      "first_selected": "Quay ledger, March",
+      "found": 0,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    },
+    {
+     "id": "q-graph-in",
+     "author": "acct-senior",
+     "author_name": "Sam Seniorname",
+     "question": "Who is Vance linked to?",
+     "answer": "Vance is an associate of Marchbank [G-1].",
+     "citations": [],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-09-20T14:00:00Z",
+     "graph_citations": [
+      {
+       "number": 1,
+       "label": "[G-1]",
+       "node_ids": [
+        "n-vance",
+        "n-marchbank"
+       ],
+       "link_ids": [
+        "l-assoc"
+       ],
+       "about": "VANCE, Callum, associate of, MARCHBANK, Lewis"
+      }
+     ],
+     "engine": "anthropic",
+     "model": "claude-test",
+     "read": {
+      "read_from": "graph",
+      "documents": 0,
+      "documents_without_text": 0,
+      "items": 2,
+      "links": 1,
+      "events": 3,
+      "selected": 0,
+      "first_selected": null,
+      "found": 0,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    },
+    {
+     "id": "q-secret",
+     "author": "acct-senior",
+     "author_name": "Sam Seniorname",
+     "question": "What did the debrief say?",
+     "answer": "The debrief names the night shift [1].",
+     "citations": [
+      {
+       "document_id": "doc-debrief",
+       "title": "Harbour master's debrief"
+      }
+     ],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-10-03T07:10:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-test",
+     "read": {
+      "read_from": "selection",
+      "documents": 1,
+      "documents_without_text": 0,
+      "items": 0,
+      "links": 0,
+      "events": 0,
+      "selected": 1,
+      "first_selected": "Harbour master's debrief",
+      "found": 0,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    },
+    {
+     "id": "q-case",
+     "author": "acct-junior",
+     "author_name": null,
+     "question": "Where is the Kestrel mentioned?",
+     "answer": "The Kestrel is in the ledger [S-1].",
+     "citations": [],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-11-04T18:20:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-case-test",
+     "read": {
+      "read_from": "case",
+      "documents": 1,
+      "documents_without_text": 0,
+      "items": 1,
+      "links": 0,
+      "events": 0,
+      "selected": 0,
+      "first_selected": null,
+      "found": 3,
+      "passages": 1,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": [
+      {
+       "number": 1,
+       "label": "[S-1]",
+       "name": "VANCE, Callum",
+       "type": "Person",
+       "why": "Sounds like 'Kestrel'",
+       "node_ids": [
+        "n-vance"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "request": "GET /v1/me/rights",
+   "status": 200,
+   "body": {
+    "rights": [
+     "ask_model",
+     "extract_files",
+     "investigate"
+    ]
+   }
+  },
+  {
+   "request": "GET /v1/investigations",
+   "status": 200,
+   "body": [
+    {
+     "id": "c-harbour",
+     "name": "Harbour watch",
+     "level": "editor",
+     "created_at": "2026-08-01T09:00:00Z",
+     "created_by": "acct-senior",
+     "domains": [],
+     "tab_hidden": false,
+     "datasets": [],
+     "dataset_ids": []
+    }
+   ]
+  },
+  {
+   "request": "POST /v1/investigations/c-harbour/questions/will-read",
+   "status": 200,
+   "body": {
+    "read": {
+     "read_from": "case",
+     "documents": 1,
+     "documents_without_text": 0,
+     "items": 1,
+     "links": 0,
+     "events": 0,
+     "selected": 0,
+     "first_selected": null,
+     "found": 2,
+     "passages": 0,
+     "limited_reason": null,
+     "counts_exact": true,
+     "more": false
+    },
+    "engine": "local",
+    "engine_label": "This deployment's own model",
+    "model": "qwen2.5-case-test",
+    "unusable": [
+     {
+      "name": "anthropic",
+      "label": "Anthropic",
+      "reason": "This case holds material that may not leave this deployment."
+     }
+    ],
+    "refused": null
+   }
+  },
+  {
+   "request": "POST /v1/investigations/c-harbour/questions",
+   "status": 200,
+   "body": {
+    "id": "q-asked",
+    "author": "acct-senior",
+    "author_name": "Sam Seniorname",
+    "question": "Who rented the unit in March?",
+    "answer": "The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].",
+    "citations": [
+     {
+      "document_id": "doc-lease",
+      "title": "Lease ledger, March"
+     }
+    ],
+    "candidates": [
+     {
+      "id": "cand-asked",
+      "document_id": "doc-lease",
+      "entity_type": "Organisation",
+      "properties": {
+       "name": "Harbour Holdings"
+      },
+      "confidence": 0.67,
+      "model": "qwen2.5-case-test",
+      "locator": "char span 40-56",
+      "excerpt_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "handling": {
+       "classification": "OFFICIAL",
+       "handling_code": "P",
+       "action_code": null,
+       "sanitisation_code": null,
+       "originator": "harbour-unit",
+       "owning_unit": "harbour-unit",
+       "review_date": null,
+       "legal_basis": null
+      },
+      "status": "pending",
+      "owning_unit": "harbour-unit",
+      "created_by": "acct-senior",
+      "created_at": "2026-11-29T09:00:00Z",
+      "reviewed_by": null,
+      "reviewed_at": null,
+      "node_id": null,
+      "dataset_id": null,
+      "view_id": null
+     }
+    ],
+    "unplaced": 0,
+    "created_at": "2026-11-29T09:00:00Z",
+    "graph_citations": [],
+    "engine": "local",
+    "model": "qwen2.5-case-test",
+    "read": {
+     "read_from": "case",
+     "documents": 1,
+     "documents_without_text": 0,
+     "items": 1,
+     "links": 0,
+     "events": 0,
+     "selected": 0,
+     "first_selected": null,
+     "found": 2,
+     "passages": 0,
+     "limited_reason": null,
+     "counts_exact": true,
+     "more": false
+    },
+    "search_citations": [
+     {
+      "number": 1,
+      "label": "[S-1]",
+      "name": "Harbour Holdings",
+      "type": "Organisation",
+      "why": "Named 'unit seven'",
+      "node_ids": [
+       "n-holdings"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "request": "POST /v1/investigations/c-harbour/questions/candidates/cand-pending/accept",
+   "status": 200,
+   "body": {
+    "node_id": "n-accepted",
+    "delta": {
+     "seq": 1,
+     "op": "add",
+     "nodes": [],
+     "edges": []
+    }
+   }
+  },
+  {
+   "request": "POST /v1/investigations/c-harbour/working-set/add-by-ids",
+   "status": 200,
+   "body": {
+    "outcome": {
+     "delta": {
+      "seq": 1,
+      "op": "add",
+      "nodes": [
+       {
+        "id": "n-vance",
+        "type": "Person",
+        "properties": {
+         "family_name": "VANCE",
+         "given_names": "Callum"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-ledger",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "harbour-unit",
+         "owning_unit": "harbour-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       },
+       {
+        "id": "n-marchbank",
+        "type": "Person",
+        "properties": {
+         "family_name": "MARCHBANK",
+         "given_names": "Lewis"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-ledger",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "harbour-unit",
+         "owning_unit": "harbour-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       }
+      ],
+      "edges": [
+       {
+        "id": "l-assoc",
+        "type": "ASSOCIATED_WITH",
+        "source": "n-vance",
+        "target": "n-marchbank",
+        "properties": {},
+        "interval": null,
+        "occurrences": 1,
+        "weight": 0.0,
+        "basis": null,
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-ledger",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "harbour-unit",
+         "owning_unit": "harbour-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       }
+      ]
+     },
+     "links_among": "not_asked",
+     "clusters": null
+    },
+    "not_shown": 0
+   }
+  },
+  {
+   "request": "GET /v1/investigations/c-harbour",
+   "status": 200,
+   "body": {
+    "id": "c-harbour",
+    "name": "Harbour watch",
+    "created_at": "2026-08-01T09:00:00Z",
+    "created_by": "acct-senior",
+    "owning_unit": "harbour-unit",
+    "domains": []
+   }
+  },
+  {
+   "request": "GET /v1/investigations/c-harbour/views",
+   "status": 200,
+   "body": []
+  },
+  {
+   "request": "GET /v1/investigations/c-harbour/resolution/threshold",
+   "status": 200,
+   "body": {
+    "threshold": 0.85
+   }
+  },
+  {
+   "request": "GET /v1/handling-scheme",
+   "status": 200,
+   "body": {
+    "name": "synthetic",
+    "classification": [
+     "OFFICIAL",
+     "OFFICIAL-SENSITIVE",
+     "SECRET"
+    ]
+   }
+  },
+  {
+   "request": "POST /v1/analytics/histogram",
+   "status": 200,
+   "body": {
+    "bucketing": "fixed_interval",
+    "buckets": [],
+    "total": 0
+   }
+  },
+  {
+   "request": "GET /v1/investigations/c-harbour/events/holders",
+   "status": 200,
+   "body": {
+    "has_events": false,
+    "held_by": []
+   }
+  }
+ ]
+}

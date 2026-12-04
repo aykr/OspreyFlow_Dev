@@ -46,8 +46,9 @@ const LINE = {
 };
 
 async function tabTo(page: Page, target: Locator): Promise<void> {
-  // A whole lap of the page, the frame's stops with it: the Icons menu's first picker is 61 Tabs on from its own button.
-  for (let i = 0; i < 80; i += 1) {
+  // A whole lap of the page, the frame's stops with it: the Icons menu's first picker is 61 Tabs on from its own button. Batch 8 (R50 B,
+  // C, D, E): the case bar's three stops, the toolbar above the canvas and the timeline's and the folds' stops make the lap longer.
+  for (let i = 0; i < 160; i += 1) {
     await page.keyboard.press("Tab");
     if (await target.evaluate((element) => element === document.activeElement)) return;
   }

@@ -30,7 +30,7 @@ import { casePartLinks } from "../../server/views/casePartsWords.js";
 
 import { PAGES } from "../../server/pageList.js";
 import { caseView } from "../../server/views/casesWords.js";
-import { CENSUS, REQUIRED } from "../../server/views/exploreWords.js";
+import { CENSUS, CONNECTIONS_WORDS, REQUIRED } from "../../server/views/exploreWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { request } from "../support/http.js";
 import { SAME_NODE, wireNode } from "./exploreConduit.js";
@@ -230,10 +230,15 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
         expect(calls(w.conduit), caseId).toHaveLength(1);
       }
     }
+    // A reader of the case without the right to investigate (the routes' own 403 right_required): told which right, a 403, and shown
+    // nothing the routes hold, no match and no route; never the 404 page (REQ-044; the sweep, B8S1). The case itself was already
+    // answered for this reader (its gate), so saying the right tells nothing of it.
     const unrighted = await world({ rights: [] });
-    const nowhere = await getAs(unrighted, NOWHERE);
     for (const step of [{ from_name: "halloran", to_name: "clearwater", step: "match" }, FIND("r-halloran", "r-clearwater")]) {
-      expect(refusalProblems(await getAs(unrighted, q(ROUTE_CASE, step)), nowhere)).toEqual([]);
+      const res = await getAs(unrighted, q(ROUTE_CASE, step));
+      expect(res.status, JSON.stringify(step)).toBe(403);
+      expect(mainText(res.text)).toContain(CONNECTIONS_WORDS.noRight);
+      expect(mainText(res.text)).not.toMatch(/Halloran|Clearwater|Which is From|degrees? apart/);
     }
     const queries = [
       "",

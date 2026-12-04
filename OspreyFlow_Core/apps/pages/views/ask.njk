@@ -27,8 +27,12 @@
     the graph* would change, that button (the panel's one main action) and *Close*; while it is open every form posts to the page's own
     address without it, so any other action closes it (REQ-032). A refusal for want of a right is the pack's problem component naming the
     right and who gives it (slice A2, REQ-044); where the question's form is not offered, what it needs is said in its place. The words
-    are `server/views/askWords.ts`'s. -#}
+    are `server/views/askWords.ts`'s.
+
+    Each answer, under its question and when it was asked, is labelled "Suggested by AI" with the AI mark (the pack's `aiMark`) and the
+    line to check it against the case (0.7.5 batch 8; the owner's ruling R50 F). -#}
 {% extends "layout.njk" %}
+{% from "ui/aiMark.njk" import aiMark %}
 {% from "ui/button.njk" import button %}
 {% from "ui/details.njk" import details %}
 {% from "ui/errorSummary.njk" import errorSummary %}
@@ -55,6 +59,7 @@
 {% for entry in view.entries %}<li>
 <h2>{{ entry.question }}</h2>
 <p id="answer-{{ loop.index }}">{{ entry.asked }}</p>
+<p data-ai-label>{{ aiMark({ words: words.suggested }) }}. {{ words.checkIt }}</p>
 <p>{% for line in entry.answer %}{{ line }}{% if not loop.last %}<br>
 {% endif %}{% endfor %}</p>
 {% set linked = actions and actions.show and entry.items %}{% if entry.facts.length %}<h3>{{ words.graphFacts }}</h3>

@@ -44,6 +44,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_CREATOR, boardsConduit, promotionOf, rightRefusal } from "./boardsConduit.js";
 import type { Assertion, Board, BoardsConduit, BoardsConduitOptions, Call, Item, Link, PromotionRecord, Reader } from "./boardsConduit.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration promotion added to the package's
 // own type, so that a shape the package changes and the declaration still has as it was fails `npm run typecheck`.
@@ -143,7 +144,8 @@ const promote = (w: World, ticked: string[], path = boardOf()) =>
 const lines = (calls: readonly Call[]): string[] => calls.map((c) => `${c.method} ${c.url}`);
 const writes = (calls: readonly Call[]): Call[] => calls.filter((c) => c.method !== "GET");
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const unescape = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";
 const mainText = (html: string): string => unescape(textOf(mainOf(html)));

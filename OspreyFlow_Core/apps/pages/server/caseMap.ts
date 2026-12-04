@@ -58,7 +58,7 @@ import { inside, readBoundary, ringOf } from "./views/batch6Boundary.js";
 import { BOUNDARY_WORDS, MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
 import { PLAY_CHOOSE_WORDS } from "./views/batch7TrailWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
@@ -199,7 +199,7 @@ function atHref(caseId: string, viewId: string, lat: number, lng: number, name: 
  * not see, or none, is the page of a path nothing serves, as a view's refusal is.
  */
 async function chooseView(req: Request, res: Response, caseId: string, play?: string): Promise<void> {
-  const toCase = caseHref(caseId);
+  const toCase = caseGraphHref(caseId);
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
@@ -222,7 +222,7 @@ async function chooseView(req: Request, res: Response, caseId: string, play?: st
     // "Play on the map" (batch 7, piece 5; R32): each view's link carries the subject on, for its map to choose.
     const carry = play === undefined ? "" : "&play=" + encodeURIComponent(play);
     const rows = part.rows.map((row) => ({ name: row.name, who: row.shared ? MAP_CHOOSE_WORDS.shared : MAP_CHOOSE_WORDS.onlyYou, href: caseMapHref(caseId, row.id) + carry }));
-    res.render("map-choose", { title: MAP_CHOOSE_WORDS.title, page: "case-map", words: MAP_CHOOSE_WORDS, view: { rows, toCase, playing: play === undefined ? undefined : PLAY_CHOOSE_WORDS.playing } });
+    res.render("map-choose", { title: MAP_CHOOSE_WORDS.title, page: "case-map", words: MAP_CHOOSE_WORDS, view: { rows, toCase, saveHref: `${caseHref(caseId)}#saved-views`, playing: play === undefined ? undefined : PLAY_CHOOSE_WORDS.playing } });
   } catch (error) {
     if (error instanceof ConduitUnreachable) return unreadable();
     throw error;
@@ -244,7 +244,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const insideField = req.query["inside"];
   if (!plain(caseId) || !plain(viewId) || !optional(find) || !optional(atField) || !optional(nameField) || !optional(cellField) || !optional(boundaryField) || !optional(insideField)) return notFound(res);
   const at = atField === undefined ? undefined : atOf(atField, nameField);
-  const toCase = caseHref(caseId);
+  const toCase = caseGraphHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
   const settings = req.app.locals["studio"] as Settings;
@@ -403,7 +403,7 @@ async function caseMapPost(req: Request, res: Response): Promise<void> {
   const gazetteerId = fields?.["gazetteer"];
   if (!plain(caseId) || !plain(viewId) || !plain(datasetId) || !plain(gazetteerId) || (action !== "add" && action !== "remove")) return notFound(res);
   const back = caseMapHref(caseId, viewId);
-  const failed = (status = 502): void => void res.status(status).render("case-map", context(PLACES_WORDS.changeFailed, { kind: "change-failed", toView: back, toCase: caseHref(caseId) }));
+  const failed = (status = 502): void => void res.status(status).render("case-map", context(PLACES_WORDS.changeFailed, { kind: "change-failed", toView: back, toCase: caseGraphHref(caseId) }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return failed(503);
@@ -422,7 +422,7 @@ async function caseMapPost(req: Request, res: Response): Promise<void> {
     throw error;
   }
   if (reply.status === 401) {
-    res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase: caseHref(caseId) }, { ended: refusalWords(401, undefined, "") }));
+    res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase: caseGraphHref(caseId) }, { ended: refusalWords(401, undefined, "") }));
     return;
   }
   const sentence = (PLACES_WORDS.refused as Record<number, string>)[reply.status];

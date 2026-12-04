@@ -13,7 +13,7 @@ version: 1
 label: "Visits and contacts, with calls. One booking: its establishment, its contact number and owner, the prisoner's PIN calls, and whether the visitor is the number's owner."
 connector:
   profile: generic-csv
-ontology_version: 17
+ontology_version: 18
 pack_versions: {}
 
 defaults:

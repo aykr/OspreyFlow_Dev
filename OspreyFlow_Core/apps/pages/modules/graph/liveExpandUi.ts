@@ -13,6 +13,9 @@ import { SELECT_WORDS } from "./liveSelection.js";
 export interface ExpansionContext {
   caseId: string;
   csrf: string;
+  /** Whether the reader holds the right to investigate, which the expansion's routes need, as the page read it: `null` when the page could
+   * not read it (the routes then answer for themselves). The R54 fixes' review, N2. */
+  investigates: boolean | null;
   canvas: HTMLElement;
   region: HTMLElement;
   graph(): WorkingSetGraph | undefined;
@@ -67,7 +70,7 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
   const menuHeading = byId("live-graph-menu-heading");
   const menuList = byId("live-graph-menu-items");
   const notice = byId("live-graph-notice");
-  const linksButton = ctx.region.querySelector<HTMLButtonElement>('button[data-action="links-among"]');
+  const linksButton = document.querySelector<HTMLButtonElement>('button[data-action="links-among"]');
   let level: Level | undefined;
   let types: LinkType[] | undefined;
   /** The item a prompt or the menu is open over, or `null` for the links among the view. */
@@ -192,6 +195,7 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
 
   const answered = (nodeId: string | null, type: string | null, written: Written, before: { nodes: Set<string>; edges: Set<string> }): void => {
     if (written.kind === "cap") return void refusal(nodeId, type, written.refused);
+    if (written.kind === "right") return error(EXPAND_WORDS.rightNeeded);
     if (written.kind === "editor") return error(EXPAND_WORDS.editorNeeded);
     if (written.kind === "gone") return error(EXPAND_WORDS.gone);
     if (written.kind === "failed") return error(nodeId === null ? EXPAND_WORDS.linksFailed(written.status) : EXPAND_WORDS.failed(written.status));
@@ -210,11 +214,14 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
 
   /** Every expansion previews first (`spec/02` §3.1): past the cap the refusal, above 500 or uncounted the question, else sent. */
   const expandFrom = async (nodeId: string, type: string | null): Promise<void> => {
+    // A reader the page knows lacks the right is told so, and nothing is sent (N2).
+    if (ctx.investigates === false) return error(EXPAND_WORDS.rightNeeded);
     if (!canChange(level)) return say(EXPAND_WORDS.editorNeeded);
     const g = ctx.graph();
     if (!g?.hasNode(nodeId)) return;
     const preview = await calls.preview(nodeId, type, g.order);
     if (!ctx.graph()?.hasNode(nodeId)) return;
+    if (preview.refusedRight) return error(EXPAND_WORDS.rightNeeded);
     if (preview.wouldBreach) return refusal(nodeId, type, preview.wouldBreach);
     if (gateExpansion(preview.wouldAdd).kind === "ask") return large(nodeId, type, preview.wouldAdd);
     return send(nodeId, type);
@@ -252,7 +259,10 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     if (!node || !menuBox || !menuHeading || !menuList) return;
     ctx.selectFirst(nodeId);
     // A drawn item is offered no expansion (ADR-143 C15, GG2g4): its types are not listed.
-    const offered = types && !ctx.isDrawn(nodeId) ? offeredOn(types, node.type) : [];
+    // A reader the page knows lacks the right to investigate is offered no expansion and sent no preview: the menu says which right
+    // instead (the N1 to N3 review's F3; REQ-044).
+    const noRight = ctx.investigates === false && !ctx.isDrawn(nodeId);
+    const offered = types && !ctx.isDrawn(nodeId) && !noRight ? offeredOn(types, node.type) : [];
     const previews = await Promise.all(offered.map((t) => calls.preview(nodeId, t.name, g?.order ?? 0)));
     if (!ctx.graph()?.hasNode(nodeId)) return;
     const { shown, folded } = menuOf(offered, Object.fromEntries(offered.map((t, i) => [t.name, previews[i]?.linkCount ?? "unavailable"])));
@@ -270,7 +280,8 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     if (promptBox) promptBox.hidden = true;
     menuHeading.textContent = many ? SELECT_WORDS.selected(ctx.selected().length) : EXPAND_WORDS.menuHeading(node.type, ctx.nameOf(nodeId));
     menuList.replaceChildren(...actions, ...(many ? [] : shown.map(entry)));
-    if (types === undefined && !many && !ctx.isDrawn(nodeId)) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
+    if (noRight && !many) menuList.append(menuItem(EXPAND_WORDS.rightNeeded, () => undefined, false));
+    else if (types === undefined && !many && !ctx.isDrawn(nodeId)) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
     if (folded.length > 0 && !many) {
       // Folded into one line that opens in place (§3.1d), the focus on the first type it held.
       const line = menuItem(EXPAND_WORDS.folded(folded.length), () => {
@@ -292,6 +303,7 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
 
   // ------------------------------------------------------------------------------------------ the links among the view
   const linksAmongOf = (nodeIds: string[] | null): void => {
+    if (ctx.investigates === false) return error(EXPAND_WORDS.rightNeeded);
     const g = ctx.graph();
     const before = { nodes: new Set(g?.nodes() ?? []), edges: new Set(g?.edges() ?? []) };
     void calls.linksAmong(nodeIds).then((written) => answered(null, null, written, before));

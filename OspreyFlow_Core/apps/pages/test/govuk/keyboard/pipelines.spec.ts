@@ -48,6 +48,9 @@ test.describe("the Pipelines page with scripts", () => {
       // Since slice IS4b a step opens its drawer, on the same page.
       await expect(page).toHaveURL(/&step=j#drawer$/);
       await expect(page.getByRole("complementary", { name: "The drawer of Visits with officers" })).toBeVisible();
+      // The drawer (`tabindex="-1"`) takes focus when the browser goes to `#drawer`, once the stylesheet is in; a link focused
+      // before then loses it to the drawer (the scripts-off twin, PPO2, failed so in CI run 47194164105).
+      await expect(page.locator("aside#drawer")).toBeFocused();
       await page.getByRole("link", { name: "All pipelines of this dataset" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE}$`));

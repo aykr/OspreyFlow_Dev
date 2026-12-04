@@ -1224,9 +1224,17 @@ def test_a_revert_runs_inside_the_deployment_with_the_conduit_stopped_and_starte
     assert call[:2] == ["docker", "compose"] and "api" in call
     assert ["run", "--rm", "--no-deps"] == call[call.index("run") : call.index("run") + 3]
     at = call.index("-m")
-    assert call[at + 1 :] == ["scripts.revert_load", "01RUN", "--reverted-by", "osprey-demo-engineer"]
+    assert call[at + 1 :] == [
+        "scripts.revert_load",
+        "01RUN",
+        "--reverted-by",
+        "osprey-demo-engineer",
+    ]
     mounts = [call[i + 1] for i, a in enumerate(call) if a == "-v"]
-    assert f"{repo}/scripts:/app/scripts:ro" in mounts and f"{repo}/services:/app/services:ro" in mounts
+    assert (
+        f"{repo}/scripts:/app/scripts:ro" in mounts
+        and f"{repo}/services:/app/services:ro" in mounts
+    )
 
 
 def test_a_revert_with_the_conduit_running_is_refused_without_stop_api(repo: Path) -> None:
@@ -1253,3 +1261,37 @@ def test_the_command_line_takes_a_revert_with_its_reverting_person(
     assert seed_internal.main(argv) == 0
     assert seen["dataset"] == "ledger" and seen["revert_load"] == ("01RUN", "me")
     assert seed_internal.main(["ledger", "--revert-load", "01RUN"]) == 2, "who reverts is required"
+
+
+# --- The Prison Intelligence demo's chapter 12 (R38) -----------------------------------------------
+
+
+def test_chapter_12s_release_runs_once_beside_the_running_conduit(repo: Path) -> None:
+    """`--release-chapter-12` lists chapter 12's three files as `--release-batch-2` lists chapter
+    9's: one one-shot run of the PID's seed, the Conduit left as it was, no case made."""
+    runner = Runner()
+    seed_internal.seed_internal(
+        "prison-intelligence", repo, run=runner, lookup_subs=lambda d: {},
+        api_running=lambda c: True, mid_demo_step="--release-chapter-12",
+    )  # fmt: skip
+    verbs = [next((a for a in c if a in COMPOSE_VERBS), None) for c in runner.calls]
+    assert verbs == ["run"], "one one-shot run, and the Conduit left as it was"
+    call = _seed_call(runner)
+    assert "--release-chapter-12" in call and call[call.index("-m") + 1] == "scripts.seed_pid"
+    assert "--case-name" not in call and "--grant" not in call
+
+
+def test_chapter_12s_release_is_the_prison_demos_alone_and_on_the_command_line(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = Runner()
+    with pytest.raises(seed_internal.SeedRefused, match="only built for prison-intelligence"):
+        seed_internal.seed_internal(
+            "ledger", repo, run=runner, lookup_subs=lambda d: SUBS,
+            api_running=lambda c: False, mid_demo_step="--release-chapter-12",
+        )  # fmt: skip
+    assert runner.calls == []
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(seed_internal, "seed_internal", lambda dataset, **kw: seen.update(kw) or [])
+    assert seed_internal.main(["prison-intelligence", "--release-chapter-12"]) == 0
+    assert seen["mid_demo_step"] == "--release-chapter-12"

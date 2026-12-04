@@ -59,6 +59,7 @@ import { SIGNIN_ASSETS_PREFIX, signinAssetsHandler } from "./signinAssets.js";
 import { markingInFrame } from "./markingStrip.js";
 import { homeHandler } from "./home.js";
 import { placesInFrame, servedRoutes } from "./places.js";
+import { caseBarInFrame } from "./caseBar.js";
 
 export interface AppDeps {
   store: SessionStore;
@@ -543,6 +544,7 @@ export function createApp(deps: AppDeps): Express {
     // The marking strip's scheme read (slice SB2), wrapped first so that the places' rights are read before it in each render.
     app.use(markingInFrame({ forward: deps.forward, floor: deps.frame?.marking ?? null }));
     app.use(placesInFrame({ forward: deps.forward, served: servedRoutes(deps.treeDir ?? treeFolder(tree)), log: deps.log ?? ((): void => undefined) }));
+    app.use(caseBarInFrame()); // "Search this case" and Ask on a case page's own render (0.7.5 batch 8, R50 B); reads nothing.
   }
   // An upload answered before its body is read (a bad id's 404, a refusal) closes its connection (0.7.5, slice A1; backlog A10):
   // a kept connection would have Node read the rest of the body first, with no limit. A browser opens a new one for its next request.

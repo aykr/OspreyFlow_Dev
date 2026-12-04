@@ -13,7 +13,7 @@ version: 1
 label: "PIN phone first contacts (weekly). One row per call an account made to a number it had not called before."
 connector:
   profile: pin-calls-csv
-ontology_version: 17
+ontology_version: 18
 pack_versions: {}
 
 defaults:

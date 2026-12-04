@@ -25,7 +25,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
-from demo_fixtures import pid_files, pid_monitoring, pid_plan
+from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan
 from tests.ingest.pid_golden_support import FIXTURES, PLAN, RECIPE_OF, Step
 
 TESTS = Path(__file__).resolve().parent
@@ -92,19 +92,23 @@ def _recipe_test_modules() -> dict[str, object]:
 
 
 def test_the_order_names_every_source_file_once_and_every_recipe() -> None:
-    shaped = {
-        sh.file for sh in [*pid_plan.LOAD_SHAPES, *pid_plan.ENTITY_SHAPES]
-    } - {"graph port", "picture route"}
+    shaped = {sh.file for sh in [*pid_plan.LOAD_SHAPES, *pid_plan.ENTITY_SHAPES]} - {
+        "graph port",
+        "picture route",
+    }
     assert len(FILES) == len(set(FILES)) == len(shaped) == 18
     assert set(FILES) == shaped, "a file the plan loads is missing, or one it does not is named"
     assert {"pid_seized_comms_batch1.csv", "pid_seized_comms_batch2.csv"} <= set(FILES)
     on_disk = {p.name for p in FIXTURES.glob("pid_*_recipe.yaml")}
-    assert len(on_disk) == 19
+    assert len(on_disk) == 22
     # ADR-127 Amendment 41: the two monitoring recipes load chapter 9's batches, which the plan's
     # load contract does not name; they are in `pid_monitoring.MONITORING_STAGES`, not this order.
+    # Chapter 12's three (R38) are `pid_chapter12.RECIPE_OF`'s, after chapter 11, nor are they.
     monitoring = {s.recipe for s in pid_monitoring.MONITORING_STAGES}
+    chapter_12 = set(pid_chapter12.RECIPE_OF.values())
     assert len(monitoring) == 2 and not monitoring & {s.recipe for s in ORDER}
-    assert {s.recipe for s in ORDER} | monitoring == on_disk, (
+    assert len(chapter_12) == 3 and not chapter_12 & {s.recipe for s in ORDER}
+    assert {s.recipe for s in ORDER} | monitoring | chapter_12 == on_disk, (
         "a recipe is not in the order, or is not there"
     )
     for step in ORDER:

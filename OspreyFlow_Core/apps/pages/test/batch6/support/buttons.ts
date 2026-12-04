@@ -23,10 +23,16 @@ export function buttonProblems(html: string): string[] {
   return found;
 }
 
-/** The words of every main (green) button and button-drawn link in the page's main landmark. */
+/**
+ * The words of every main (green) button and button-drawn link in the page's main landmark: the page's own, so the case's search
+ * bar is left out. Batch 8 (R50 B) draws that bar at the top of every case page, inside the main landmark, as a form of its own
+ * with one main action, Search, green as the approved sketch draws it. It is the frame's, as the places are, not this page's main
+ * action (REQ-002 asks one per form, which the bar keeps: `buttonProblems` still reads it). Met at batch 8's landing (its review, M1).
+ */
 export function mainActions(html: string): string[] {
   const doc = new JSDOM(html).window.document;
   return Array.from(doc.querySelectorAll("main button, main a.govuk-button"))
+    .filter((b) => b.closest("[data-case-bar]") === null)
     .filter(isMain)
     .map((b) => (b.textContent ?? "").replace(/\s+/g, " ").trim());
 }

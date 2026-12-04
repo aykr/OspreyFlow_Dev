@@ -166,6 +166,8 @@ DATASETS: dict[str, Dataset] = {
         case_name="Prison Intelligence Dataset (synthetic demo)",
         highest_marking="OFFICIAL",
         rehearsal=True,
+        # Chapter 12's files (R38), listed as `--release-batch-2` lists chapter 9's.
+        mid_demo_steps=("--release-chapter-12",),
     ),
     # ADR-127 Amendment 40: the scale cohort, written straight from the plan (no Studio recipes, no
     # load record), so not a rehearsal; its edges go in bulk.
@@ -1272,7 +1274,7 @@ def main(
             "[--repair-strays | --restore-missing [--apply] [--repair-limit N]] "
             "[--clear-shared-stores --vault ID [--accept-strays N] [--confirm V:E:N]] "
             "[--reset-live | --release-batch-2 | --publish-reports-fallback | --check] "
-            "[--release-week-2 | --release-list-update | --reset-week-2] "
+            "[--release-week-2 | --release-list-update | --reset-week-2 | --release-chapter-12] "
             "[--revert-load ID --reverted-by YOU --stop-api]",
             file=sys.stderr,
         )

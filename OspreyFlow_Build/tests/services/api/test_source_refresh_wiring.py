@@ -122,6 +122,10 @@ async def test_the_run_path_passes_the_read_to_the_load(
         "config": SimpleNamespace(post_ingest_resolution=False),
         # ADR-141 decision 6: no quota here.
         "run_quotas": None,
+        # B1 (ADR-140 Amendment 24): no model store, so the run reads the deployment's ontology
+        # alone and teaches the graph no dataset's types, as both fields' defaults are.
+        "target_models": None,
+        "dataset_types": None,
     }
     names = [f.name for f in dataclasses.fields(run_module.RecipeRunDeps)]
     deps = run_module.RecipeRunDeps(**{n: stand_ins.get(n, object()) for n in names})
