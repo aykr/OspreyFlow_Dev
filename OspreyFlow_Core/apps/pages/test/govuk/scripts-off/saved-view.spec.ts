@@ -42,7 +42,7 @@ test.describe("the saved view page with scripts switched off", () => {
       await expect(page.locator("#matrix-links tbody th")).toHaveCount(60);
       await expect(page.locator("#matrix-entities caption")).toContainText("Rows 1 to 40 of 40.");
       await expect(page.locator("#matrix-links caption")).toContainText("Rows 1 to 60 of 60.");
-      await expect(page.getByRole("link", { name: "Back to this case" })).toHaveAttribute("href", "/cases?case=k-harbour");
+      await expect(page.getByRole("link", { name: "Back to this case" })).toHaveAttribute("href", "/cases/graph?case=k-harbour"); // the R54 fixes' review, N3
     });
   });
 });

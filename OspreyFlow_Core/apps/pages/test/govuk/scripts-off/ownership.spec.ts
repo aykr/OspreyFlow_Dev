@@ -52,9 +52,9 @@ test.describe("the Ownership page with scripts switched off", () => {
       await expect(page.getByText("Beneficial owners at 40%: A. Petrov (40%); Brook Vale (20%, possibly more); Cora Lind (0%, controls)")).toBeVisible();
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
-      // The case's page is About this case, its name the caption above the heading (R54).
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
-      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
+      // The way back opens the case's graph, which every reader of the case may open (the R54 fixes' review, N3).
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE_ID}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
     });
   });
 });

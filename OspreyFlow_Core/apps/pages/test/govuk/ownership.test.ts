@@ -899,7 +899,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
 
   it("OW17: each page is whole in structure and needs no script; its stops come in the page's order", async () => {
     const e = await world();
-    const back = `/cases?case=${CASE}`;
+    const back = `/cases/graph?case=${CASE}`; // "Back to the case" opens the case's graph (the R54 fixes' review, N3)
     const pages = [formOf(), findOf("Aegean"), findOf("A"), entityOf("n-halcyon", "Organisation"), entityOf("n-petrov", "Person"), entityOf("n-account", "Account"), entityOf("n-halcyon", "Organisation", "0"), entityOf("n-sprawl", "Organisation")];
     for (const path of pages) {
       const res = await getAs(e, path);
