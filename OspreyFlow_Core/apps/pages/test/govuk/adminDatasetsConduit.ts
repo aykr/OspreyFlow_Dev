@@ -35,8 +35,14 @@
  *    `LayerDryRun` with the route's own `would`;
  *  - `POST …/{id}/cases/{case}/delete` (`admin_delete_removed_case_layer`): the unit; then `_removed_case`: a case not read directly, or
  *    not removed, 404 `case_not_linked`; no layer 404 `no_layer`; then `LayerDeleted` with the store's words, and the layer is gone.
+ *
+ * The security batch's S8 (AD3j) taught it the delete's dry run, as the Conduit refuses without it (rule 15): a delete dry run's
+ * `LayerDryRun` carries `confirm` (made here from the dataset, case, layer's counts and reader; the Conduit's is a digest of the same, and
+ * of the layer's id), and the delete takes `LayerDeleteInput` (`extra="forbid"`: any other key 422), refusing after `no_layer` and
+ * before anything is deleted a `confirm` that is missing, empty, or not that dry run's: 409 `dry_run_first` with its words.
  */
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -126,6 +132,11 @@ export function adminDataset(d: DatasetWorld): Record<string, unknown> {
   };
 }
 
+/** A delete dry run's `confirm`, as the Conduit's: its dataset, case, layer's counts and reader. */
+function confirmOf(dataset: string, row: { id: string; items: number; links: number; size_bytes: number }, reader: string | undefined): string {
+  return createHash("sha256").update(JSON.stringify([dataset, row.id, row.items, row.links, row.size_bytes, reader ?? ""])).digest("hex").slice(0, 24);
+}
+
 export async function datasetsConduit(options: DatasetsConduitOptions): Promise<DatasetsConduit> {
   const calls: Call[] = [];
   const world = options.datasets.map((d) => structuredClone(d));
@@ -175,8 +186,23 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
       const row = (dataset.cases ?? []).find((c) => c.id === caseId && (c.through ?? null) === null);
       const refuse = (status: number, error: string, detail: string, more: Record<string, unknown> = {}): void => send(status, { error, detail, ...more });
       if (del) {
+        let sent: unknown = undefined;
+        if (text.trim() !== "") {
+          try {
+            sent = JSON.parse(text);
+          } catch {
+            return send(422, { detail: [{ type: "json_invalid", loc: ["body"] }] });
+          }
+          if (typeof sent !== "object" || sent === null || Array.isArray(sent) || Object.keys(sent).some((k) => k !== "confirm")) {
+            return send(422, { detail: [{ type: "extra_forbidden", loc: ["body"] }] });
+          }
+        }
         if (!row || row.state !== "removed") return refuse(404, "case_not_linked", "No removed case of that id reads this dataset.");
         if (row.no_layer === true) return refuse(404, "no_layer", "That case holds no layer.");
+        const confirm = (sent as { confirm?: unknown } | undefined)?.confirm;
+        if (confirm !== confirmOf(dataset.id, row, reader.id)) {
+          return refuse(409, "dry_run_first", "Run the delete's dry run first, then delete from its page: nothing was deleted.");
+        }
         row.items = 0;
         row.links = 0;
         row.size_bytes = 0;
@@ -198,7 +224,8 @@ export async function datasetsConduit(options: DatasetsConduitOptions): Promise<
         action === "merge"
           ? `Would merge ${counts} from ${row.name}'s layer into ${dataset.name}, as one load under its promotion policy (${policy}). Nothing has been written.`
           : `${row.name}'s layer holds ${counts}. Deleting it withdraws those not promoted; promoted items are never touched. Nothing has been written.`;
-      return send(200, { investigation_id: row.id, action, items: row.items, links: row.links, size_bytes: row.size_bytes, would });
+      const confirm = action === "delete" && row.no_layer !== true ? { confirm: confirmOf(dataset.id, row, reader.id) } : {};
+      return send(200, { investigation_id: row.id, action, items: row.items, links: row.links, size_bytes: row.size_bytes, would, ...confirm });
     }
     const [, rawId, what] = part as RegExpExecArray;
     // The body, as FastAPI validates it before the route runs.
