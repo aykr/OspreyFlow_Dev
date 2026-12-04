@@ -122,7 +122,9 @@ def test_user_guide_gives_the_batch_job_s_limits_as_the_service_does() -> None:
     assert "outcome = await asyncio.wait_for(work, time_limit or TIME_LIMIT_SECONDS)" in service
     text = guide("user")
     assert "A batch job needs the Editor level on the case, since its result is saved as a view of it, and the right to expand" in text
-    assert 'While it runs the panel says "The batch job is under way."; one that would take longer than ten minutes is stopped and saves nothing.' in text
+    # (Until the guides lane of 4 December 2026 the guide quoted the React panel's "The batch job is under way.", which the
+    # pages do not say: their job page says the Conduit's own stage words.)
+    assert "One that would take longer than ten minutes is stopped and saves nothing." in text
 
 
 # ---------------------------------------------------------------- step 3h: clusters on entry, per reader
@@ -166,4 +168,4 @@ def test_user_guide_says_what_a_suppression_mark_does_as_built() -> None:
     assert users == ["services/api/app.py"], users
     text = guide("user")
     assert "A mark hides nothing and changes no record" in text
-    assert "A suppression that takes effect, once its evidence is loaded through the Ingest Studio, is not built yet." in text
+    assert "A suppression that takes effect, once its evidence is loaded through Load data, is not built yet." in text
