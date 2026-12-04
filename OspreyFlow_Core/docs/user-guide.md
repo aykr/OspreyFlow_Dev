@@ -377,6 +377,9 @@ things and links in this case, follow a link to what is next to it, and add what
 to the case appears here without reloading the page." The graph is the case's own, shared by everyone
 working on it.
 
+**Graph | Map.** Under the page's heading, two links, **Graph**, this page, and **Map**, the case's graph as it stands
+now, on a map (section 5.3); a screen reader names them *Show this case as*. Both are plain links, so they work from the keyboard and without scripts.
+
 **The case bar**, at the top, has **Search this case** ("People, numbers, places, documents"; section 5.5),
 **Ask AI about this case**, which opens Ask beside the graph (section 6), with "Answers are suggested by
 AI. Check them against the case before you rely on them.", and **About this case**.
@@ -437,8 +440,9 @@ runs, asking for a batch expansion in this case again follows it."
 **An item's menu** opens on the selection with `\`, the menu key or Shift+F10; it has no mouse route yet.
 It holds the selection's actions, an expand entry for each kind of link with its count (the kinds with no
 links folded into one line, "‹n› types with no links"), **Find paths…**, **Set picture…**, **Why are
-these shown as one?** and, for an Editor who may edit the graph, **Mark for suppression (hides nothing
-yet)**. **Find paths…** asks for the other end and lights each route in turn ("Route 1 of 3: 2 links"),
+these shown as one?**, **Play on the map** on a person or a vehicle (not one drawn by hand), and, for an
+Editor who may edit the graph, **Mark for suppression (hides nothing yet)**. **Play on the map** opens the graph's map with
+that person or vehicle chosen for the trail (section 5.3). **Find paths…** asks for the other end and lights each route in turn ("Route 1 of 3: 2 links"),
 with **Next route**, **Previous route** and **See the route as a table**.
 
 **Mark for suppression (hides nothing yet)** proposes a record for suppression, in the open. It asks first
@@ -491,21 +495,27 @@ it a **Name of the view** and **Save the view**. A view holds at most 10,000 ite
 unchanged.
 
 **Not on this page yet:** a lasso, a menu by right-click, and a way to select a link with the pointer (from
-the keyboard, `L` steps through the focused item's links). There is no switch from the graph to the map:
-a map is opened from a saved view (section 5.3).
+the keyboard, `L` steps through the focused item's links).
 
 ### 5.3 The map
 
 <!-- needs a new capture: shows the React map before 0.7.5's pages -->
 ![The map, with sites, boundaries and hotspot cells](images/user/06-map.png)
 
-**A map shows the places in one saved view of the case**, not the graph you are working on. Open it
+**The graph now, on a map.** **Map**, under the live graph's heading (section 5.2), opens "‹case›: the graph now,
+on a map": "The places among the items on this case's graph now, as you may see them, on the case's basemap. Nothing on
+this page changes the graph." **Graph** goes back. Under the map, **Items on the graph now** lists every item on the
+graph, with its **Type** and whether it is **On the map** ("Yes" or "No map position"). Someone without the right
+**Investigate** sees the items listed and no places drawn, and is told which right draws them. Everything below works
+the same on the graph's map as on a saved view's.
+
+**A saved view's map** shows the places in one saved view of the case instead. Open it
 from a saved view's page (**See this view's places on a map**), from the case's views (**Show ‹view›
 on a map**) or from the case's parts (**The case map**). Opened with no view, the page is **Places on
 a map**: "Choose a view to see its places on a map.", with the case's saved views listed, each marked
 "(Shared with the case)" or "(Only you)". A case with no saved view says so; save a view on the case's
-page first (section 5.13), which needs the right to investigate. There is no switch between the
-graph and the map on the graph page: the map is reached from a saved view.
+page first (section 5.13), which needs the right to investigate. On a saved view's map, the switch marks
+neither Graph nor Map, since it is neither.
 
 The page is headed "‹view›: places on a map": "The places in a saved view of this case that have a
 map position, on the case's basemap. Nothing on this page changes the view." A place you may not see is
@@ -563,8 +573,10 @@ one needs the right Edit graph and the Editor level on the case.
 #### The trail
 
 **The trail** plays where a person or vehicle was seen, in time order, from the sightings the case
-holds. Under **Whom to play**, choose up to two of the view's people and vehicles; a view with neither
-says there is nobody to play. Type **From (UTC)** and **To (UTC)** (for example, 8 March 2026 07:20),
+holds. Under **Whom to play**, choose up to two of the people and vehicles on the map (the graph's, or the
+view's); with neither, it says there is nobody to play. **Play on the map**, from an item on the graph (section 5.2),
+arrives with that person or vehicle chosen: "‹name› is chosen, sent from the graph." Choosing anyone yourself takes its
+place. Type **From (UTC)** and **To (UTC)** (for example, 8 March 2026 07:20),
 or leave both empty for the day of the first sighting, and press **Show the trail**.
 
 The page then gives each one's number of sightings in the slice and the table **Sightings, in time
@@ -745,7 +757,8 @@ of this panel for now: a link's strength explained, judgements and an item's own
 no **source** (the file and row a record came from) and no **provenance** line: whether a record is from
 a record, inferred by a model or not yet matched is in the Matrix view's **Source** column (section
 5.11), and where a hotlist match came from is on its alert (section 7.5). Without scripts, the page says
-"This item's details and links are on the live graph."
+"This item's details and links are on the live graph.", and an item opened there has **Play on the map**; the map says
+when it is not one of the graph's people or vehicles.
 
 ### 5.7 Metrics
 
@@ -1437,6 +1450,9 @@ are listed here and still run; these pages make neither.
 
 ### 7.5 Hotlists, and rules over several items
 
+<!-- needs a new capture: shows the React Watches tab before 0.7.5's pages -->
+![Watches: hotlists, monitors, and the alerts they raise](images/user/13-watches.png)
+
 **Your watches are kept in Alert rules**, and their alerts are in the one queue.
 
 **Hotlists.** "A hotlist raises an alert when a value you are watching appears in the case's data." Under
@@ -1590,6 +1606,9 @@ tile on Home counts the rows held for review (section 6a.5).
 case's data before it is made live.
 
 ### 7.9 Alerts from the typologies
+
+<!-- needs a new capture: shows the React templates form before 0.7.5's pages, which make no rule from a template -->
+![What raises alerts: the AML templates, and the form filled from "High-risk jurisdiction"](images/user/24-aml-templates.png)
 
 Rules made earlier from the typology templates still run and raise alerts named for what they look for:
 structuring, rapid movement, circular flow, screening matches, shared contact details, unverified
