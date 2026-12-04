@@ -524,15 +524,26 @@ def _pages_build(scratch: Path, script: str) -> tuple[subprocess.CompletedProces
     (core / "apps" / "pages" / "scripts").mkdir(parents=True)
     (core / "apps" / "pages" / "scripts" / PAGES_SCRIPT.name).write_text(script, "utf-8")
     (core / "packages" / "design").mkdir(parents=True)
-    for name in (
+    copied = (
         "fonts.json",
+        "graphPage.css",  # batch 8 (0.7.5): panelFrame.css imports it
         "panelFrame.css",
         "panelType.css",
         "primitives.css",
         "scale.css",
         "tokens.css",
-    ):  # the folder, by name
+    )  # the folder, by name
+    for name in copied:
         shutil.copy(CORE / "packages" / "design" / name, core / "packages" / "design" / name)
+    # A stylesheet the copied ones import must be copied too, or the build fails on an unresolved import and the plants below
+    # are never reached (group 1's CI run 47330105077, graphPage.css): name it here, at once.
+    imported = {
+        m
+        for name in copied
+        if name.endswith(".css")
+        for m in re.findall(r'@import\s+"\./([^"]+)"', (CORE / "packages" / "design" / name).read_text("utf-8"))
+    }
+    assert imported <= set(copied), f"add to this helper's list the design files the copied ones import: {sorted(imported - set(copied))}"
     (core / "node_modules").symlink_to(CORE / "node_modules")
     (core / "apps" / "pages" / "node_modules").symlink_to(CORE / "apps" / "pages" / "node_modules")
     (scratch / "no-modules").mkdir()
