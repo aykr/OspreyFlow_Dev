@@ -897,10 +897,18 @@ def _own_certificate_install(tmp_path: Path, compose: FakeCompose) -> tuple[Depl
 
 
 def test_apply_refuses_and_changes_nothing_when_the_certificate_is_refused(
-    tmp_path: Path, compose: FakeCompose, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    compose: FakeCompose,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from harness import local_ca
+
     from .tls_fixtures import NOW, write_set
 
+    # Rootful Docker, pinned: the proxy runs as the key's own host ids. A rootless runner's Docker would
+    # answer 0 (`local_ca.proxy_ids`, held in `test_local_ca.py`), which is not what this test is about.
+    monkeypatch.setattr(local_ca, "docker_is_rootless", lambda: False)
     deployment, folder = _own_certificate_install(tmp_path, compose)
     env = _pairs(folder / "deployment.env")
     assert env["OSPREY_PROXY_UID"] == str((tmp_path / "tls" / "osprey.key").stat().st_uid)
