@@ -96,10 +96,14 @@ interface World {
   close(): Promise<void>;
 }
 
-async function world(): Promise<World> {
+/** The second recording (the sweep's review, S3): the same case with no saved view, so its graph is empty and the saved views list and
+ * the map draw their empty states, which the first recording never draws. */
+const NO_VIEWS: Answer = { request: `GET /v1/investigations/${CASE}/views`, status: 200, body: [] };
+
+async function world(empty = false): Promise<World> {
   const token = bearer();
   const gates = investigateGates(readFileSync(APP_PY, "utf8"));
-  const known = [NO_INVESTIGATE, SYSTEM, ...answers()];
+  const known = [NO_INVESTIGATE, SYSTEM, ...(empty ? [NO_VIEWS] : []), ...answers()];
   const unrecorded = new Set<string>();
   const refused = new Set<string>();
   let current = "";
@@ -205,6 +209,37 @@ const STARTS = [
   `/cases/dossier?case=${CASE}&node=n-crane`,
 ];
 
+/** The walk: from every start, every way on, each address opened once; what lands on Page not found, and what no recording answers. */
+async function walk(w: World): Promise<void> {
+  // Each address is opened once; every way to it is judged by what it opened, so each page offering a way to Page not found is named.
+  const opened = new Map<string, string | null>();
+  const lost: string[] = [];
+  const queue: { from: string; how: string; to: string }[] = STARTS.map((to) => ({ from: "(start)", how: "opened", to }));
+  while (queue.length > 0 && opened.size < 400) {
+    const next = queue.shift();
+    if (!next) break;
+    if (!opened.has(next.to)) {
+      let page = await w.get(next.to);
+      let at = next.to;
+      for (let i = 0; i < 5 && page.status >= 300 && page.status < 400 && page.location; i++) {
+        const u = new URL(page.location, `https://pages.test${at}`);
+        at = u.pathname + u.search;
+        page = await w.get(at);
+      }
+      const notFound = isNotFound(page);
+      opened.set(next.to, notFound ? `${at} (${page.status}${page.refusedBy.length > 0 ? `; refused ${page.refusedBy.join(", ")}` : ""})` : null);
+      if (!notFound && ofTheCase(at)) for (const way of waysOn(page.html, at)) queue.push({ from: at, ...way });
+    }
+    const landed = opened.get(next.to);
+    if (landed) lost.push(`${next.from}: ${next.how} -> ${landed}`);
+  }
+  // What lands on Page not found, and any request no recording answers (a page given a 501 is not a page walked), together.
+  expect({ lost, unrecorded: [...w.unrecorded] }).toEqual({ lost: [], unrecorded: [] });
+  // The walk reached the pages it set out from, and the Conduit's gates were met (the fake refused something).
+  expect(opened.size).toBeGreaterThan(STARTS.length);
+  expect(w.refused.size).toBeGreaterThan(0);
+}
+
 describe("the sweep: nothing a reader without the right to investigate is offered leads to Page not found (R54)", () => {
   let w: World | undefined;
   afterEach(async () => {
@@ -214,33 +249,12 @@ describe("the sweep: nothing a reader without the right to investigate is offere
 
   it("B8S1: from the graph and every page answered on the case's level alone, no link or GET form lands on Page not found", async () => {
     w = await world();
-    // Each address is opened once; every way to it is judged by what it opened, so each page offering a way to Page not found is named.
-    const opened = new Map<string, string | null>();
-    const lost: string[] = [];
-    const queue: { from: string; how: string; to: string }[] = STARTS.map((to) => ({ from: "(start)", how: "opened", to }));
-    while (queue.length > 0 && opened.size < 400) {
-      const next = queue.shift();
-      if (!next) break;
-      if (!opened.has(next.to)) {
-        let page = await w.get(next.to);
-        let at = next.to;
-        for (let i = 0; i < 5 && page.status >= 300 && page.status < 400 && page.location; i++) {
-          const u = new URL(page.location, `https://pages.test${at}`);
-          at = u.pathname + u.search;
-          page = await w.get(at);
-        }
-        const notFound = isNotFound(page);
-        opened.set(next.to, notFound ? `${at} (${page.status}${page.refusedBy.length > 0 ? `; refused ${page.refusedBy.join(", ")}` : ""})` : null);
-        if (!notFound && ofTheCase(at)) for (const way of waysOn(page.html, at)) queue.push({ from: at, ...way });
-      }
-      const landed = opened.get(next.to);
-      if (landed) lost.push(`${next.from}: ${next.how} -> ${landed}`);
-    }
-    // What lands on Page not found, and any request no recording answers (a page given a 501 is not a page walked), together.
-    expect({ lost, unrecorded: [...w.unrecorded] }).toEqual({ lost: [], unrecorded: [] });
-    // The walk reached the pages it set out from, and the Conduit's gates were met (the fake refused something).
-    expect(opened.size).toBeGreaterThan(STARTS.length);
-    expect(w.refused.size).toBeGreaterThan(0);
+    await walk(w);
+  });
+
+  it("B8S5: the same walk on a case with no saved view, so the graph is empty and the saved views list and the map draw their empty states", async () => {
+    w = await world(true);
+    await walk(w);
   });
 
   it("B8S3: the graph that could not be read offers no way to About this case: its way on opens the graph again", async () => {
