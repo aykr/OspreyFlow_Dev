@@ -67,7 +67,9 @@ from tests.services.api.case_dataset import dataset_for, give_case_its_dataset
 SCHEME = load_uk_le_scheme()
 ONTOLOGY = load_deployment_ontology()
 DATASET = f"reports-{new_id()}"
-READER = Principal(id="reports-reader", clearance="OFFICIAL", org_unit="unit-1", datasets=[DATASET])
+READER = Principal(
+    id="reports-reader", clearance="OFFICIAL", org_unit="unit-1", datasets=[DATASET]
+)
 TODAY = date.today()
 
 
@@ -101,13 +103,18 @@ def _alert(case: str, node_ids: list[str], typology: str, *, dataset: str = DATA
 @pytest.fixture
 async def stores() -> Iterator[dict[str, object]]:
     dsn = PostgresConfig.from_env().dsn
-    made = {"alerts": await AlertStore.connect(dsn), "held": await HeldRowStore.connect(dsn, SCHEME)}
+    made = {
+        "alerts": await AlertStore.connect(dsn),
+        "held": await HeldRowStore.connect(dsn, SCHEME),
+    }
     yield made  # type: ignore[misc]
     for store in made.values():
         await store.close()  # type: ignore[attr-defined]
 
 
-async def _write(graph: object, nodes: list[NodeWrite], edges: list[EdgeWrite] = ()) -> list[str]:  # type: ignore[assignment]
+async def _write(
+    graph: object, nodes: list[NodeWrite], edges: list[EdgeWrite] = ()
+) -> list[str]:  # type: ignore[assignment]
     tx = await graph.begin_transaction()  # type: ignore[attr-defined]
     ids = await graph.upsert_nodes(nodes, tx)  # type: ignore[attr-defined]
     if edges:
@@ -116,7 +123,9 @@ async def _write(graph: object, nodes: list[NodeWrite], edges: list[EdgeWrite] =
     return list(ids)
 
 
-async def _report(stores: dict[str, object], graph: object, case: str, **kw: object) -> ReportFigures:
+async def _report(
+    stores: dict[str, object], graph: object, case: str, **kw: object
+) -> ReportFigures:
     # ADR-126: a case's packs choose its figures; a case of none (POLE) unless the test says so.
     kw.setdefault("domains", [])
     analytics = kw.pop("analytics", NO_TRANSACTIONS)
@@ -132,10 +141,18 @@ def _without_time(figures: ReportFigures) -> dict[str, object]:
     return figures.model_dump(exclude={"generated_at": True, "pole": {"counted_at"}})
 
 
-async def test_a_report_counts_the_alerts_by_typology_age_and_outcome(stores: dict[str, object]) -> None:
+async def test_a_report_counts_the_alerts_by_typology_age_and_outcome(
+    stores: dict[str, object],
+) -> None:
     case = f"case-{new_id()}"
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
-        a, b = await _write(graph, [_node("Person", {"family_name": "A"}), _node("Person", {"family_name": "B"})])
+        a, b = await _write(
+            graph,
+            [
+                _node("Person", {"family_name": "A"}),
+                _node("Person", {"family_name": "B"}),
+            ],
+        )
         for alert in (_alert(case, [a], "structuring"), _alert(case, [b], "rapid_movement", days_ago=10),
                       _alert(case, [a, b], "structuring", days_ago=3, status="closed",
                              disposition="true_positive")):  # fmt: skip
@@ -143,7 +160,10 @@ async def test_a_report_counts_the_alerts_by_typology_age_and_outcome(stores: di
         figures = await _report(stores, graph, case)
     assert figures.alerts_total == 3
     by_typology = {o.typology: o for o in figures.outcomes}
-    assert (by_typology["structuring"].open, by_typology["structuring"].true_positive) == (1, 1)
+    assert (
+        by_typology["structuring"].open,
+        by_typology["structuring"].true_positive,
+    ) == (1, 1)
     assert by_typology["rapid_movement"].open == 1
     assert {c.label: c.value for c in figures.open_by_age} == {
         "under a day": 1, "1 to 7 days": 0, "7 to 30 days": 1, "over 30 days": 0}  # fmt: skip
@@ -161,15 +181,31 @@ async def test_a_hidden_alert_changes_no_figure(stores: dict[str, object]) -> No
             await stores["alerts"].save(_alert(case, [a], "structuring"))  # type: ignore[attr-defined]
         await stores["alerts"].save(_alert(hidden_case, [a, secret], "circular_flow"))  # type: ignore[attr-defined]
         assert _without_time(await _report(stores, graph, seen)) == _without_time(
-            await _report(stores, graph, hidden_case))
+            await _report(stores, graph, hidden_case)
+        )
 
 
-def _transaction(case: str, source: str, target: str, classification: str) -> Any:
+#: Who writes the events: as a product writer does, it reads each end's handling from the graph store.
+WRITER = Principal(
+    id="reports-writer", clearance="SECRET", org_unit="unit-1", datasets=[DATASET]
+)
+
+
+async def _transaction(
+    graph: object, case: str, source: str, target: str, classification: str
+) -> Any:
+    """An event with both ends' handling as the graph store holds them (ADR-010 Amendment 3 decision 5),
+    as the product's writers set them: an event with an end not known is read by no one (decision 3),
+    so one written without them would hide the readable transaction this test counts."""
+    from demo_fixtures.event_ends import with_stored_ends
     from schemas.analytics import EventRecord
 
-    return EventRecord(event_id=new_id(), edge_id=new_edge_id(), edge_type="TRANSACTED", source_id=source,
-                       target_id=target, occurred_at=datetime.now(UTC), investigation_scope=case,
-                       handling=_handling(classification))  # fmt: skip
+    event = EventRecord(event_id=new_id(), edge_id=new_edge_id(), edge_type="TRANSACTED", source_id=source,
+                        target_id=target, occurred_at=datetime.now(UTC), investigation_scope=case,
+                        handling=_handling(classification))  # fmt: skip
+    (written,) = await with_stored_ends([event], graph, WRITER)  # type: ignore[arg-type]
+    assert written.source_handling is not None and written.target_handling is not None
+    return written
 
 
 def _duckdb() -> Any:
@@ -194,20 +230,33 @@ async def test_an_alert_over_a_transaction_the_reader_cannot_read_changes_no_fig
     seen, hidden_case = f"case-{new_id()}", f"case-{new_id()}"
     analytics = _duckdb()
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
-        a, b = await _write(graph, [_node("Person", {"family_name": "A"}), _node("Person", {"family_name": "B"})])
+        a, b = await _write(
+            graph,
+            [
+                _node("Person", {"family_name": "A"}),
+                _node("Person", {"family_name": "B"}),
+            ],
+        )
         for case in (seen, hidden_case):
-            readable = _transaction(case, a, b, "OFFICIAL")
+            readable = await _transaction(graph, case, a, b, "OFFICIAL")
             await analytics.load_events([readable])
             await stores["alerts"].save(  # type: ignore[attr-defined]
-                _alert(case, [a, b], "structuring").model_copy(update={"event_ids": [readable.event_id]}))
-        secret = _transaction(hidden_case, a, b, "SECRET")
+                _alert(case, [a, b], "structuring").model_copy(
+                    update={"event_ids": [readable.event_id]}
+                )
+            )
+        secret = await _transaction(graph, hidden_case, a, b, "SECRET")
         await analytics.load_events([secret])
         await stores["alerts"].save(  # type: ignore[attr-defined]
-            _alert(hidden_case, [a, b], "circular_flow").model_copy(update={"event_ids": [secret.event_id]}))
+            _alert(hidden_case, [a, b], "circular_flow").model_copy(
+                update={"event_ids": [secret.event_id]}
+            )
+        )
         shown = await _report(stores, graph, seen, analytics=analytics)
         assert shown.alerts_total == 1
         assert _without_time(shown) == _without_time(
-            await _report(stores, graph, hidden_case, analytics=analytics))
+            await _report(stores, graph, hidden_case, analytics=analytics)
+        )
 
 
 async def test_held_figures_are_for_editors_only(stores: dict[str, object]) -> None:
@@ -221,7 +270,10 @@ async def test_held_figures_are_for_editors_only(stores: dict[str, object]) -> N
         viewer = await _report(stores, graph, case, show_held=False)
         editor = await _report(stores, graph, case, show_held=True)
     assert viewer.held is None
-    assert editor.held is not None and (editor.held.held, editor.held.released) == (1, 0), "SECRET row not counted"
+    assert editor.held is not None and (editor.held.held, editor.held.released) == (
+        1,
+        0,
+    ), "SECRET row not counted"
 
 
 async def test_the_held_flag_follows_what_the_reader_may_not_read(
@@ -231,20 +283,27 @@ async def test_the_held_flag_follows_what_the_reader_may_not_read(
     held figures is the real query's answer. A SECRET row in the case is left out of an OFFICIAL
     editor's count, and `left_out_for` says so; where every row is readable, it says none."""
     mixed, plain = f"case-{new_id()}", f"case-{new_id()}"
-    for case, classifications in ((mixed, ("OFFICIAL", "SECRET")), (plain, ("OFFICIAL",))):
+    for case, classifications in (
+        (mixed, ("OFFICIAL", "SECRET")),
+        (plain, ("OFFICIAL",)),
+    ):
         for classification in classifications:
             await stores["held"].hold([HeldRow(  # type: ignore[attr-defined]
                 id=new_id(), investigation_id=case, recipe_id="r", recipe_version=1, load_id="l", source="s",
                 row_index=0, row={"a": "1"}, rule_id="rule", reason="test", handling=_handling(classification),
                 held_at=datetime.now(UTC), dataset_id=DATASET)])  # fmt: skip
-    reader = Principal(id="editor", clearance="OFFICIAL", org_unit="unit-1", datasets=[DATASET])
+    reader = Principal(
+        id="editor", clearance="OFFICIAL", org_unit="unit-1", datasets=[DATASET]
+    )
     held = stores["held"]
     assert await held.left_out_for(mixed, reader, status="held") is True  # type: ignore[attr-defined]
     assert await held.left_out_for(plain, reader, status="held") is False  # type: ignore[attr-defined]
     assert await held.left_out_for(mixed, reader, status="released") is False  # type: ignore[attr-defined]
 
 
-async def test_the_kyc_book_is_assessed_as_the_reader(stores: dict[str, object]) -> None:
+async def test_the_kyc_book_is_assessed_as_the_reader(
+    stores: dict[str, object],
+) -> None:
     case = f"case-{new_id()}"
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
         good, lapsed, valid_doc, old_doc = await _write(graph, [
@@ -259,13 +318,21 @@ async def test_the_kyc_book_is_assessed_as_the_reader(stores: dict[str, object])
                            handling=_handling(), created_by="test", created_at=datetime.now(UTC),
                            datasets=[DATASET]) for s, t in ((good, valid_doc), (lapsed, old_doc))]  # fmt: skip
         await _write(graph, [], edges)
-        figures = await _report(stores, graph, case, domains=["fibo"])  # ADR-126: a `[fibo]` case
+        figures = await _report(
+            stores, graph, case, domains=["fibo"]
+        )  # ADR-126: a `[fibo]` case
     assert figures.kyc is not None and figures.pole is None
-    assert (figures.kyc.customers, figures.kyc.verified, figures.kyc.unverified) == (2, 1, 1)
+    assert (figures.kyc.customers, figures.kyc.verified, figures.kyc.unverified) == (
+        2,
+        1,
+        1,
+    )
     assert sum(b.value for b in figures.kyc.by_band) == 2
 
 
-async def test_a_report_past_its_bound_says_so(stores: dict[str, object], monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_report_past_its_bound_says_so(
+    stores: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
     case = f"case-{new_id()}"
     monkeypatch.setattr(reports_module, "ALERT_BOUND", 1)
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
@@ -274,7 +341,11 @@ async def test_a_report_past_its_bound_says_so(stores: dict[str, object], monkey
             await stores["alerts"].save(_alert(case, [a], "structuring"))  # type: ignore[attr-defined]
         with pytest.raises(ReportLimitExceededError) as refused:
             await _report(stores, graph, case)
-    assert (refused.value.detail.cap_kind, refused.value.detail.cap, refused.value.detail.would_be) == ("alerts", 1, 2)
+    assert (
+        refused.value.detail.cap_kind,
+        refused.value.detail.cap,
+        refused.value.detail.would_be,
+    ) == ("alerts", 1, 2)
 
 
 #: ADR-126 decision 7. Each name here is justified: the feed leaves the Glass, so a string field is
@@ -296,7 +367,9 @@ def _string_fields(model: type) -> set[str]:
         annotation = field.annotation
         inner = getattr(annotation, "__args__", (annotation,))
         for kind in inner:
-            if kind is str or (isinstance(kind, type) and issubclass(kind, enum.StrEnum)):
+            if kind is str or (
+                isinstance(kind, type) and issubclass(kind, enum.StrEnum)
+            ):
                 found.add(name)
             elif isinstance(kind, type) and hasattr(kind, "model_fields"):
                 found |= _string_fields(kind)
@@ -348,13 +421,20 @@ OUTSIDER = "reports-outsider"
 def api_env(jwks_url: str) -> Iterator[None]:
     import os
 
-    previous = {k: os.environ.get(k) for k in ("OIDC_JWKS_URL", "OIDC_ALGORITHMS", "ARCADEDB_DATABASE")}
-    os.environ.update(OIDC_JWKS_URL=jwks_url, OIDC_ALGORITHMS="RS256", ARCADEDB_DATABASE="ospreyflow")
+    previous = {
+        k: os.environ.get(k)
+        for k in ("OIDC_JWKS_URL", "OIDC_ALGORITHMS", "ARCADEDB_DATABASE")
+    }
+    os.environ.update(
+        OIDC_JWKS_URL=jwks_url, OIDC_ALGORITHMS="RS256", ARCADEDB_DATABASE="ospreyflow"
+    )
     try:
         yield
     finally:
         for key, value in previous.items():
-            os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value)
+            os.environ.pop(key, None) if value is None else os.environ.__setitem__(
+                key, value
+            )
 
 
 def _as(private_key: rsa.RSAPrivateKey, sub: str) -> dict[str, str]:
@@ -388,8 +468,13 @@ async def _case_with_an_alert() -> str:
         await give_case_its_dataset(case.id, AUTHOR)
         await store.set_grant(case.id, VIEWER, AccessLevel.VIEWER, by=AUTHOR)
         async with _app_graph() as graph:
-            (a,) = await _write(graph, [_node("Person", {"family_name": "A"}, dataset=dataset_for(AUTHOR))])
-        await alerts.save(_alert(case.id, [a], "structuring", dataset=dataset_for(AUTHOR)))
+            (a,) = await _write(
+                graph,
+                [_node("Person", {"family_name": "A"}, dataset=dataset_for(AUTHOR))],
+            )
+        await alerts.save(
+            _alert(case.id, [a], "structuring", dataset=dataset_for(AUTHOR))
+        )
         return case.id
     finally:
         await store.close()
@@ -446,19 +531,29 @@ def test_the_view_and_the_feed_agree_and_the_feed_is_recorded(
     case = asyncio.run(_case_with_an_alert())
 
     with _app_client() as client:
-        view = client.get(f"/v1/investigations/{case}/reports", headers=_as(key, VIEWER))
+        view = client.get(
+            f"/v1/investigations/{case}/reports", headers=_as(key, VIEWER)
+        )
         assert view.status_code == 200, view.text
-        feed = client.get(f"/v1/investigations/{case}/reports/feed", headers=_as(key, VIEWER))
+        feed = client.get(
+            f"/v1/investigations/{case}/reports/feed", headers=_as(key, VIEWER)
+        )
         assert feed.status_code == 200, feed.text
+
         def strip(body: dict[str, object]) -> dict[str, object]:
             pole = body.get("pole")
             monitoring = dict(body.get("monitoring") or {})  # type: ignore[call-overload]
             # The feed leaves the team view's *mine* (the reader's own claims) in the Glass.
             monitoring["team"] = [
-                {k: v for k, v in t.items() if k != "mine"} for t in monitoring.get("team", [])
+                {k: v for k, v in t.items() if k != "mine"}
+                for t in monitoring.get("team", [])
             ]
             return {
-                **{k: v for k, v in body.items() if k not in ("generated_at", "pole", "monitoring")},
+                **{
+                    k: v
+                    for k, v in body.items()
+                    if k not in ("generated_at", "pole", "monitoring")
+                },
                 "monitoring": monitoring,
                 "pole": None
                 if pole is None
@@ -466,11 +561,23 @@ def test_the_view_and_the_feed_agree_and_the_feed_is_recorded(
             }
 
         assert strip(view.json()) == strip(feed.json())
-        assert view.json()["alerts_total"] == 1 and view.json()["held"] is None, "a Viewer sees no held rows"
-        csv = client.get(f"/v1/investigations/{case}/reports/feed?format=csv", headers=_as(key, VIEWER))
-        assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv")
+        assert view.json()["alerts_total"] == 1 and view.json()["held"] is None, (
+            "a Viewer sees no held rows"
+        )
+        csv = client.get(
+            f"/v1/investigations/{case}/reports/feed?format=csv",
+            headers=_as(key, VIEWER),
+        )
+        assert csv.status_code == 200 and csv.headers["content-type"].startswith(
+            "text/csv"
+        )
         assert csv.text.splitlines()[0] == "section,label,typology,week_start,value"
-        assert client.get(f"/v1/investigations/{case}/reports", headers=_as(key, OUTSIDER)).status_code == 404
+        assert (
+            client.get(
+                f"/v1/investigations/{case}/reports", headers=_as(key, OUTSIDER)
+            ).status_code
+            == 404
+        )
 
         ledger = client.get("/v1/exports", headers={"Authorization": f"Bearer {sign_token(key, default_claims(sub='compliance-1', roles=['compliance']))}"})  # fmt: skip
         assert ledger.status_code == 200, ledger.text
@@ -497,12 +604,21 @@ def test_the_feed_counts_no_alert_over_a_link_the_reader_cannot_read(
     key, _ = keypair
     case = asyncio.run(_case_with_an_alert_and_one_over_a_hidden_link())
     with _app_client() as client:
-        feed = client.get(f"/v1/investigations/{case}/reports/feed", headers=_as(key, VIEWER))
+        feed = client.get(
+            f"/v1/investigations/{case}/reports/feed", headers=_as(key, VIEWER)
+        )
         assert feed.status_code == 200, feed.text
         assert feed.json()["alerts_total"] == 1
-        csv = client.get(f"/v1/investigations/{case}/reports/feed?format=csv", headers=_as(key, VIEWER))
+        csv = client.get(
+            f"/v1/investigations/{case}/reports/feed?format=csv",
+            headers=_as(key, VIEWER),
+        )
         assert "total,alerts,,,1" in csv.text.splitlines(), csv.text
-        raised = [int(r.split(",")[-1]) for r in csv.text.splitlines() if r.startswith("raised,")]
+        raised = [
+            int(r.split(",")[-1])
+            for r in csv.text.splitlines()
+            if r.startswith("raised,")
+        ]
         assert sum(raised) == 1 and "circular_flow" not in csv.text, csv.text
 
 
@@ -530,7 +646,12 @@ async def _register_dataset(dataset_id: str) -> None:
 #: `test_the_pole_fixtures_links_are_ones_the_ontology_permits`, so a link the composed ontology
 #: refuses is found without a live run. A hidden pair is never a visible pair, so no store that
 #: merges same-pair links can fold a SECRET link into a readable one.
-POLE_NODE_TYPES = {"p1": "Person", "p2": "Person", "org": "Organisation", "secret": "Person"}
+POLE_NODE_TYPES = {
+    "p1": "Person",
+    "p2": "Person",
+    "org": "Organisation",
+    "secret": "Person",
+}
 POLE_LINKS: list[tuple[str, str, str, str, bool]] = [
     ("MEMBER_OF", "p1", "org", "OFFICIAL", False),
     ("ASSOCIATE_OF", "p1", "p2", "OFFICIAL", False),
@@ -551,7 +672,10 @@ def test_the_pole_fixtures_links_are_ones_the_ontology_permits() -> None:
         assert POLE_NODE_TYPES[source] in from_types, (kind, source)
         assert POLE_NODE_TYPES[target] in to_types, (kind, target)
     assert sum(1 for *_, hidden in POLE_LINKS if not hidden) == 2
-    assert {POLE_NODE_TYPES[k] for k in ("p1", "p2", "org")} == {"Person", "Organisation"}
+    assert {POLE_NODE_TYPES[k] for k in ("p1", "p2", "org")} == {
+        "Person",
+        "Organisation",
+    }
 
 
 async def _pole_case(dataset_id: str, *, with_hidden: bool, other_dataset: str) -> str:
@@ -596,7 +720,10 @@ async def _pole_case(dataset_id: str, *, with_hidden: bool, other_dataset: str) 
         if with_hidden:
             secret = _node("Person", {"family_name": "S"}, classification="SECRET",
                            dataset=dataset_id)  # fmt: skip
-            nodes = [secret, _node("Person", {"family_name": "Elsewhere"}, dataset=other_dataset)]
+            nodes = [
+                secret,
+                _node("Person", {"family_name": "Elsewhere"}, dataset=other_dataset),
+            ]
             ids["secret"] = secret.id
         edges = [
             link(kind, ids[source], ids[target], marking=marking)
@@ -624,8 +751,12 @@ def test_the_pole_figures_count_nothing_the_reader_cannot_read_at_the_route(
 
     async def build() -> tuple[str, str]:
         await _register_dataset(other)
-        plain = await _pole_case(f"pole-plain-{suffix}", with_hidden=False, other_dataset=other)
-        hidden = await _pole_case(f"pole-hidden-{suffix}", with_hidden=True, other_dataset=other)
+        plain = await _pole_case(
+            f"pole-plain-{suffix}", with_hidden=False, other_dataset=other
+        )
+        hidden = await _pole_case(
+            f"pole-hidden-{suffix}", with_hidden=True, other_dataset=other
+        )
         return plain, hidden
 
     plain, hidden = asyncio.run(build())
@@ -636,10 +767,13 @@ def test_the_pole_figures_count_nothing_the_reader_cannot_read_at_the_route(
     with _app_client() as client:
         seen: dict[str, tuple[dict[str, object], list[str]]] = {}
         for name, case in (("plain", plain), ("hidden", hidden)):
-            view = client.get(f"/v1/investigations/{case}/reports", headers=_as(key, VIEWER))
+            view = client.get(
+                f"/v1/investigations/{case}/reports", headers=_as(key, VIEWER)
+            )
             assert view.status_code == 200, view.text
             feed = client.get(
-                f"/v1/investigations/{case}/reports/feed?format=csv", headers=_as(key, VIEWER)
+                f"/v1/investigations/{case}/reports/feed?format=csv",
+                headers=_as(key, VIEWER),
             )
             assert feed.status_code == 200, feed.text
             body = view.json()
