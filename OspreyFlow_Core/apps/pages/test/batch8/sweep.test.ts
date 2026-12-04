@@ -257,6 +257,28 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     await walk(w);
   });
 
+  it("B8S6: the empty saved views list and map say that saving a view needs the right, with no link to save one; a failed rights read offers none either", async () => {
+    w = await world(true);
+    const text = (html: string): string => (new JSDOM(html).window.document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const hrefs = (html: string): string[] => Array.from(new JSDOM(html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
+    const SAYS = "Saving a view needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
+    for (const path of [`/cases/views?case=${CASE}`, `/cases/map?case=${CASE}`]) {
+      const page = await w.get(path);
+      expect(page.status, path).toBe(200);
+      expect(text(page.html), path).toContain(SAYS);
+      expect(hrefs(page.html).filter((href) => href.startsWith(`/cases?case=${CASE}`)), path).toEqual([]);
+      expect(hrefs(page.html), path).toContain(`/cases/graph?case=${CASE}`);
+    }
+    // The rights could not be read: nothing is offered, and the page says so.
+    const unread: Answer = { request: "GET /v1/me/rights", status: 503, body: { detail: "unavailable" } };
+    for (const path of [`/cases/views?case=${CASE}`, `/cases/map?case=${CASE}`]) {
+      const page = await openPage(path, { recording: { answers: [unread, NO_VIEWS, ...recording("graph").answers] } });
+      expect(page.status, path).toBe(200);
+      expect(page.text, path).toContain("Whether you may save a view could not be read just now");
+      expect(hrefs(page.html).filter((href) => href.startsWith(`/cases?case=${CASE}`)), path).toEqual([]);
+    }
+  });
+
   it("B8S3: the graph that could not be read offers no way to About this case: its way on opens the graph again", async () => {
     const failed: Answer = { request: `GET /v1/investigations/${CASE}/views`, status: 503, body: { detail: "unavailable" } };
     const page = await openPage(`/cases/graph?case=${CASE}`, { recording: { answers: [NO_INVESTIGATE, failed, ...recording("graph").answers] } });

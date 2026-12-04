@@ -11,6 +11,8 @@ export const VIEWS_LIST_WORDS = {
   columns: VIEWS_WORDS.columns.slice(0, 4),
   noneSaved: "No view of this case has been saved yet.",
   save: "Save a view on the case's page",
+  saveNeedsRight: "Saving a view needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
+  saveUnread: "Whether you may save a view could not be read just now, so the way to save one is not offered.",
   toGraph: "Open the case's live graph",
   toCase: "Back to the case",
   unreadable: "The case's saved views could not be read just now. Try again in a few minutes.",

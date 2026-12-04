@@ -12,6 +12,8 @@ export const MAP_CHOOSE_WORDS = {
   onlyYou: "Only you",
   noView: "This case has no saved view yet, so there are no places to show on a map.",
   noneNext: "Save a view on the case's page, then come back to see its places on a map.",
+  noneNeedsRight: "Saving a view needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
+  noneUnread: "Whether you may save a view could not be read just now, so the way to save one is not offered.",
   toCase: "Back to this case",
 } as const;
 

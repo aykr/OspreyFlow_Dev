@@ -2,11 +2,12 @@
  * A case's saved views as a page of their own (batch 2, 0.7.5): `GET /cases/views?case=<id>`, the saved view page's path with the case
  * alone. The F1 look of 2 December 2026 found it registered and a 404 even with a case, because the page needed a view (`&view=`).
  *
- * Three reads, as the person, each once: the case's gate (`GET /v1/investigations/{id}`: refused is the 404 page of a path nothing serves
+ * Four reads, as the person, each once: the case's gate (`GET /v1/investigations/{id}`: refused is the 404 page of a path nothing serves
  * and nothing more is asked), its saved views (`GET .../views`) and `GET /v1/me` (whose views are the reader's own), read with the case
  * page's own strict reader (`viewsPart`, `views/caseViewsWords.ts`). The page draws the views the Conduit sent, in its order, each a link
  * to its own page: it removes, sorts and counts nothing (rules 2 and 3). Saving, sharing and deleting stay on the case's page, where the
- * forms are; an empty list links there (REQ-040).
+ * forms are; an empty list links there (REQ-040) for a holder of the right to investigate, which saving needs, and tells anyone else the
+ * right in words (`GET /v1/me/rights`, the fourth read; O1 of the sweep's review, REQ-044).
  */
 import type { Request, Response } from "express";
 
@@ -35,6 +36,15 @@ async function readAs(conduit: Conduit, path: string): Promise<Reply | "unreacha
   }
 }
 
+/** Whether the person holds the right to investigate, by `GET /v1/me/rights` as the person: a read that fails is "unread" and offers
+ * nothing (the route decides all the same). */
+export function saveOffer(rights: Reply | "unreachable" | undefined): "held" | "not held" | "unread" {
+  if (rights === undefined || rights === "unreachable" || rights.status !== 200) return "unread";
+  const held = (rights.json as { rights?: unknown } | null)?.rights;
+  if (!Array.isArray(held)) return "unread";
+  return held.includes("investigate") ? "held" : "not held";
+}
+
 /** The page, for a `case` already checked plain and nothing else in the address. */
 export async function viewsListGet(req: Request, res: Response, caseId: string): Promise<void> {
   // "Back to the case" opens its graph, which every reader of the case may open (the R54 fixes' review, N3).
@@ -60,12 +70,16 @@ export async function viewsListGet(req: Request, res: Response, caseId: string):
   if (gate.status === 403 || gate.status === 404) return void res.status(404).render("error", { ...NOT_FOUND });
   const name = gate.status === 200 ? caseNameOf(caseId, gate.json) : undefined;
   if (name === undefined) return unreadable();
-  const [views, me] = await Promise.all([readAs(conduit, v1("investigations", caseId, "views")), readAs(conduit, v1("me"))]);
+  const [views, me, rights] = await Promise.all([readAs(conduit, v1("investigations", caseId, "views")), readAs(conduit, v1("me")), readAs(conduit, v1("me", "rights"))]);
   if (views === "unreachable" || me === "unreachable") return unreadable();
-  if (views.status === 401 || me.status === 401) return ended();
+  if (views.status === 401 || me.status === 401 || (rights !== "unreachable" && rights.status === 401)) return ended();
   if (views.status === 403 || views.status === 404) return void res.status(404).render("error", { ...NOT_FOUND });
   const part = views.status === 200 && me.status === 200 ? viewsPart(caseId, views.json, me.json) : undefined;
   if (part === undefined) return unreadable();
   const rows = part.rows.map((row) => ({ name: row.name, href: row.href, who: row.who, shows: row.shows.join(" "), saved: row.saved }));
-  page(200, VIEWS_LIST_WORDS.title(name), { kind: "list", heading: VIEWS_LIST_WORDS.title(name), rows, saveHref: `${caseHref(caseId)}#saved-views` });
+  // O1 (the sweep review): saving a view needs the right to investigate (About this case answers anyone else with the 404 page), so the
+  // way to save one is offered only to a holder; anyone else is told the right in words (REQ-044).
+  const saving = saveOffer(rights);
+  const save = saving === "held" ? { saveHref: `${caseHref(caseId)}#saved-views` } : { saveSays: saving === "not held" ? VIEWS_LIST_WORDS.saveNeedsRight : VIEWS_LIST_WORDS.saveUnread };
+  page(200, VIEWS_LIST_WORDS.title(name), { kind: "list", heading: VIEWS_LIST_WORDS.title(name), rows, ...save });
 }
