@@ -78,7 +78,7 @@ export function queryOf(query: Request["query"]): ConnectionsQuery | undefined {
   };
 }
 
-type Outcome = { status: number; body: unknown } | "refused" | "ended" | "unreadable";
+type Outcome = { status: number; body: unknown } | "refused" | "right" | "ended" | "unreadable";
 
 async function readOne(conduit: Conduit, call: Call, also: number[] = []): Promise<Outcome> {
   let reply;
@@ -89,6 +89,8 @@ async function readOne(conduit: Conduit, call: Call, also: number[] = []): Promi
     throw error;
   }
   if (reply.status === 401) return "ended";
+  // The suggest and connections routes need the right to investigate: their refusal for it is said, never the 404 page (REQ-044; the sweep, B8S1).
+  if (reply.status === 403 && (reply.json as { detail?: { error?: unknown } } | undefined)?.detail?.error === "right_required") return "right";
   if (reply.status === 403 || reply.status === 404) return "refused";
   return reply.status === 200 || also.includes(reply.status) ? { status: reply.status, body: reply.json } : "unreadable";
 }
@@ -115,6 +117,7 @@ async function connectionsGet(req: Request, res: Response): Promise<void> {
   const context = (view: Record<string, unknown>, status = 200): void =>
     void res.status(status).render("connections", { title: CONNECTIONS_WORDS.title, page: "connections", words: CONNECTIONS_WORDS, view: { caseHref: caseGraphHref(caseId), pathsHref: pathsPageHref(caseId), form, ...view } });
   const unreadable = (status = 502): void => context({ kind: "unreadable" }, status);
+  const noRight = (): void => context({ kind: "no right" }, 403);
   const ended = (): void => void res.status(401).render("connections", { title: CONNECTIONS_WORDS.title, page: "connections", words: CONNECTIONS_WORDS, view: { kind: "ended" }, ended: refusalWords(401, undefined, "") });
 
   // A name too short to match is said, and nothing is asked.
@@ -139,7 +142,7 @@ async function connectionsGet(req: Request, res: Response): Promise<void> {
 
   if (q.step === "form") {
     const gate = await readOne(conduit, { path: v1("investigations", caseId) });
-    if (gate === "refused") return notFound(res);
+    if (gate === "refused" || gate === "right") return notFound(res);
     if (gate === "ended") return ended();
     if (gate === "unreadable") return unreadable();
     return context({ kind: "form", problems: [] });
@@ -167,6 +170,7 @@ async function connectionsGet(req: Request, res: Response): Promise<void> {
   if (q.step === "match" || q.from === null || q.to === null) {
     const ends = await matchEnds();
     if (ends === "refused") return notFound(res);
+    if (ends === "right") return noRight();
     if (ends === "ended") return ended();
     if (ends === "unreadable") return unreadable();
     const problems: { href: string; text: string }[] = [];
@@ -182,6 +186,7 @@ async function connectionsGet(req: Request, res: Response): Promise<void> {
   const ask = (degree: number | null): Call => ({ method: "POST", path: v1("investigations", caseId, "connections"), json: degree === null ? { source: from, target: to } : { source: from, target: to, degree } });
   const first = await readOne(conduit, ask(null), [422]);
   if (first === "refused") return notFound(res);
+  if (first === "right") return noRight();
   if (first === "ended") return ended();
   if (first === "unreadable") return unreadable();
   if (first.status === 422) {
@@ -195,6 +200,7 @@ async function connectionsGet(req: Request, res: Response): Promise<void> {
   for (let degree = startAt; q.upto !== null && degree <= q.upto; degree += 1) {
     const outcome = await readOne(conduit, ask(degree));
     if (outcome === "refused") return notFound(res);
+    if (outcome === "right") return noRight();
     if (outcome === "ended") return ended();
     if (outcome === "unreadable") return unreadable();
     const found = foundOf(outcome.body, from, to, degree);

@@ -60,13 +60,20 @@ test.describe("the graph for a reader without the right to investigate (R54 fixe
         await expect(prompt(page)).not.toContainText("could not be counted");
         await prompt(page).getByRole("button", { name: "Close" }).focus();
         await page.keyboard.press("Enter");
-        // Show links among the view: the same.
+        // The item's menu: no expansion offered, the right named in its place, and no preview sent (the N1 to N3 review's F3).
+        await canvasOf(page).focus();
+        await page.keyboard.press("\\");
+        const menu = page.locator("#live-graph-menu");
+        await expect(menu).toBeVisible();
+        await expect(menu.getByRole("menuitem", { name: EXPAND_RIGHT })).toHaveAttribute("aria-disabled", "true");
+        await expect(menu.getByRole("menuitem", { name: /^Expand by/ })).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        // Show links among the view: drawn, and the same (asserted, not branched on: the N1 to N3 review's F4).
         const links = page.locator('button[data-action="links-among"]');
-        if (await links.isVisible()) {
-          await links.focus();
-          await page.keyboard.press("Enter");
-          await expect(prompt(page)).toContainText(EXPAND_RIGHT);
-        }
+        await expect(links).toBeVisible();
+        await links.focus();
+        await page.keyboard.press("Enter");
+        await expect(prompt(page)).toContainText(EXPAND_RIGHT);
         await page.waitForTimeout(300);
         expect(server.writes.filter((w) => /\/(expand|expand\/preview|links-among)$/.test(w.path))).toEqual([]);
         // The routes' own gate is unchanged: a hand-made preview is refused for want of the right (the access-control half of GW41).

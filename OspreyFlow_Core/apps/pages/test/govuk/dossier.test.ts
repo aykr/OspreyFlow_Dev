@@ -68,7 +68,8 @@ describe("one item's documents, the dossier (slice DS)", () => {
     const reads = Array.from(main.querySelectorAll("a")).filter((a) => (a.textContent ?? "").startsWith("Read the whole document"));
     expect(reads.map((a) => a.getAttribute("href"))).toEqual(["/cases/document?case=c-quay&document=doc-log", "/cases/document?case=c-quay&document=doc-note"]);
     expect(reads.map((a) => a.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Read the whole document: Harbour log, 3 March", "Read the whole document: A document with no title"]);
-    expect(Array.from(main.querySelectorAll("a")).map((a) => a.getAttribute("href"))).toContain("/cases?case=c-quay");
+    // Back to the case opens the case's graph, which every reader of the case may open (the sweep, B8S1).
+    expect(Array.from(main.querySelectorAll("a")).map((a) => a.getAttribute("href"))).toContain("/cases/graph?case=c-quay");
     await checkPage(page);
   });
 

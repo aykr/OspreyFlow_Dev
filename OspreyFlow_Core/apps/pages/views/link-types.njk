@@ -40,12 +40,13 @@
 {{ textarea({ name: "reason", label: words.reason, hint: words.reasonHint, value: view.typed.reason, rows: 4, error: view.problems.reason }) }}
 {{ button({ text: words.propose }) }}
 </form>
-<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% if view.toList %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>{% endif %}
 <p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
 {% elif view.kind == "refused" %}
-<h1>{{ words.newTitle }}</h1>
+{% if view.done %}{{ notification({ kind: "success", text: view.done }) }}{% endif %}
+<h1>{{ view.heading or words.newTitle }}</h1>
 {{ problem({ happened: view.happened, todo: view.todo }) }}
-<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% if view.toList %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>{% endif %}
 <p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>

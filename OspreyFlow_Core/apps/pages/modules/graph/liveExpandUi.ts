@@ -259,7 +259,10 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     if (!node || !menuBox || !menuHeading || !menuList) return;
     ctx.selectFirst(nodeId);
     // A drawn item is offered no expansion (ADR-143 C15, GG2g4): its types are not listed.
-    const offered = types && !ctx.isDrawn(nodeId) ? offeredOn(types, node.type) : [];
+    // A reader the page knows lacks the right to investigate is offered no expansion and sent no preview: the menu says which right
+    // instead (the N1 to N3 review's F3; REQ-044).
+    const noRight = ctx.investigates === false && !ctx.isDrawn(nodeId);
+    const offered = types && !ctx.isDrawn(nodeId) && !noRight ? offeredOn(types, node.type) : [];
     const previews = await Promise.all(offered.map((t) => calls.preview(nodeId, t.name, g?.order ?? 0)));
     if (!ctx.graph()?.hasNode(nodeId)) return;
     const { shown, folded } = menuOf(offered, Object.fromEntries(offered.map((t, i) => [t.name, previews[i]?.linkCount ?? "unavailable"])));
@@ -277,7 +280,8 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
     if (promptBox) promptBox.hidden = true;
     menuHeading.textContent = many ? SELECT_WORDS.selected(ctx.selected().length) : EXPAND_WORDS.menuHeading(node.type, ctx.nameOf(nodeId));
     menuList.replaceChildren(...actions, ...(many ? [] : shown.map(entry)));
-    if (types === undefined && !many && !ctx.isDrawn(nodeId)) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
+    if (noRight && !many) menuList.append(menuItem(EXPAND_WORDS.rightNeeded, () => undefined, false));
+    else if (types === undefined && !many && !ctx.isDrawn(nodeId)) menuList.append(menuItem(EXPAND_WORDS.noTypes, () => undefined, false));
     if (folded.length > 0 && !many) {
       // Folded into one line that opens in place (§3.1d), the focus on the first type it held.
       const line = menuItem(EXPAND_WORDS.folded(folded.length), () => {

@@ -252,6 +252,30 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     expect(hrefs).toContain(`/cases/graph?case=${CASE}`);
   });
 
+  it("B8S4: what the sweep found is said as the right, a 403, on each page whose own action needs it; no link to the link types list", async () => {
+    w = await world();
+    const words = (html: string): string => (new JSDOM(html).window.document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();
+    const RIGHT = "the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
+    const said: [string, string][] = [
+      [`/cases/connections?case=${CASE}&from_name=harbour&to_name=quay&step=match`, `Finding connections needs ${RIGHT}`],
+      [`/cases/risk?case=${CASE}&q=harbour`, `Finding an item needs ${RIGHT}`],
+      [`/cases/sites?case=${CASE}&site=site-north`, "You need the right “Investigate” to open this site plan."],
+      [`/cases/link-types?case=${CASE}`, `The case's link types need ${RIGHT}`],
+    ];
+    for (const [path, sentence] of said) {
+      const page = await w.get(path);
+      expect(page.status, path).toBe(403);
+      expect(words(page.html), path).toContain(sentence);
+    }
+    // The new link type's page (here its refusal: this reader does not hold the right to propose link types) offers the case's list of
+    // link types to no one without the right to investigate, and its way back is the graph.
+    const form = await w.get(`/cases/link-types?case=${CASE}&new=1`);
+    expect(form.status).toBe(403);
+    const hrefs = Array.from(new JSDOM(form.html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href"));
+    expect(hrefs).not.toContain(`/cases/link-types?case=${CASE}`);
+    expect(hrefs).toContain(`/cases/graph?case=${CASE}`);
+  });
+
   it("B8S2: the gates are read from the Conduit's own source: the expansion, the strength influencers and the connections are among them", () => {
     const gates = investigateGates(readFileSync(APP_PY, "utf8"));
     const gated = (method: string, path: string): boolean => gates.some((g) => g.method === method && g.path.test(path));

@@ -367,10 +367,9 @@ test.describe("a case's saved views with scripts", () => {
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      // The case's page is About this case, its name the caption above the heading (R54).
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
-      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
+      // The way back opens the case's graph, which every reader of the case may open (the sweep, B8S1).
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
     });
   });
   test("CK11 (CS84): Tab reaches the checked radio, an arrow key chooses another, and Enter on the button changes what the case reads", async ({ page }) => {

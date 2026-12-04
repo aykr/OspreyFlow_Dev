@@ -206,8 +206,11 @@ interface StepState {
   problem?: string;
 }
 
-async function readOne(conduit: Conduit, caseId: string, siteId: string): Promise<SiteRead | "refused"> {
+async function readOne(conduit: Conduit, caseId: string, siteId: string): Promise<SiteRead | "refused" | { right: string }> {
   const reply = await ask(conduit, { path: v1("investigations", caseId, "sites", siteId) });
+  // The route needs the right to investigate: a reader without it is told which, never sent to the 404 page (REQ-044; the sweep, B8S1).
+  const right = rightRequiredOf(reply);
+  if (right !== undefined) return { right };
   if (reply.status === 403 || reply.status === 404) return "refused";
   const site = reply.status === 200 ? readSite(reply.json, caseId) : undefined;
   if (site === undefined || site.id !== siteId) throw new Unreadable();
@@ -293,6 +296,7 @@ async function sitesGet(req: Request, res: Response): Promise<void> {
     if (siteId === undefined) return await drawList(res, conduit, caseId);
     const site = await readOne(conduit, caseId, siteId);
     if (site === "refused") return notFound(res);
+    if ("right" in site) return failedPage(res, caseId, 403, SITE_WORDS.siteNeedsRight(rightName(site.right)));
     return await drawSite(req, res, conduit, caseId, site);
   } catch (error) {
     if (error instanceof Ended) return endedPage(res);
@@ -396,6 +400,7 @@ async function changePost(req: Request, res: Response): Promise<void> {
   try {
     const site = await readOne(conduit, caseId, siteId);
     if (site === "refused") return notFound(res);
+    if ("right" in site) return failedPage(res, caseId, 403, SITE_WORDS.siteNeedsRight(rightName(site.right)));
     if (action === "grid") {
       const rows = gridSizeOf(fields["rows"]);
       const cols = gridSizeOf(fields["cols"]);

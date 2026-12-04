@@ -77,8 +77,9 @@ const toAbout = (html: string, id: string): string[] =>
 const toolsOf = (html: string): [string, string][] =>
   Array.from(doc(html).querySelectorAll("main nav.live-graph__tools a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
 const TOOLS_NEED_RIGHT =
-  "Where to start, the query builder, Explore the case and History and restore need the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
-const TOOLS_UNREAD = "Whether you may use Where to start, the query builder, Explore the case and History and restore could not be read just now, so they are not offered.";
+  "Where to start, the query builder, Explore the case, Find connections, Find paths, Add many items, Connection strength and History and restore need the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
+const TOOLS_UNREAD =
+  "Whether you may use Where to start, the query builder, Explore the case, Find connections, Find paths, Add many items, Connection strength and History and restore could not be read just now, so they are not offered.";
 /** The histogram's refusal for want of the right (the timeline under the graph). */
 const HISTOGRAM_NO_RIGHT: Answer = { request: "POST /v1/analytics/histogram", status: 403, body: { detail: { error: "right_required", right: "investigate" } } };
 /** "Back to the case" and "Back to this case" in the main landmark, as their addresses. */
@@ -293,7 +294,17 @@ describe("opening a case goes to its graph (R54)", () => {
 
   // The R54 fixes' review, N1: the graph is the way into a case, so what it offers is what its reader may open (REQ-044).
   it("B8O12: the graph offers its tools that need the right to investigate only to a holder, says which right otherwise, and links nowhere to About this case", async () => {
-    const needs = ["/cases/explore?case=c-quay#starters", "/cases/patterns?case=c-quay", "/cases/explore?case=c-quay", "/cases/history?case=c-quay"];
+    // The four of N1, and the four the sweep found (B8S1): each page reads, or its one action sends, a route that needs the right.
+    const needs = [
+      "/cases/explore?case=c-quay#starters",
+      "/cases/patterns?case=c-quay",
+      "/cases/explore?case=c-quay",
+      "/cases/history?case=c-quay",
+      "/cases/connections?case=c-quay",
+      "/cases/paths?case=c-quay",
+      "/cases/graph/add?case=c-quay",
+      "/connection-strength?case=c-quay",
+    ];
     const holder = await openPage(graphHref("c-quay"), { recording: QUAY() });
     expect(toolsOf(holder.html).map(([, href]) => href)).toEqual(expect.arrayContaining(needs));
     expect(holder.text).not.toContain(TOOLS_NEED_RIGHT);

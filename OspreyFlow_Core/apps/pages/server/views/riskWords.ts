@@ -21,6 +21,8 @@ export const RISK_WORDS = {
   tooLarge: (detail: string): string => `Not scored: ${detail.trim().replace(/\.$/, "")}.`,
   tooLargeTitle: "Neighbourhood risk not scored",
   needsRight: "You need the right to trace ownership to see a neighbourhood's risk.",
+  // The find (the case's suggest) needs the right to investigate (the sweep, B8S1).
+  needsInvestigate: "Finding an item needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
   unreadable: "The neighbourhood risk could not be read just now. Try again in a few minutes.",
   back: "Back to the case's live graph",
   again: "Score again",

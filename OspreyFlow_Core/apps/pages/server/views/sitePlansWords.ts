@@ -39,6 +39,8 @@ export const SITE_WORDS = {
   listUnavailable: "This service does not list a case's site plans yet. A site plan's page is reached from the address it was given when it was uploaded.",
   noSites: "This case has no site plan yet.",
   listFailed: "This case's site plans could not be read just now.",
+  // A site plan's own page needs the right to investigate (its route's gate): which, and whom to ask (REQ-044; the sweep, B8S1).
+  siteNeedsRight: (right: string): string => `You need the right “${right}” to open this site plan. Ask an administrator to give you the right, then try again.`,
   uploadHeading: "Upload a site plan",
   labelField: "Name",
   fileField: "Picture (PNG or JPEG)",

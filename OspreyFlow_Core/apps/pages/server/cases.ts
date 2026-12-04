@@ -382,7 +382,7 @@ interface SettingsOver {
  */
 async function drawSettings(req: Request, res: Response, conduit: Conduit, caseId: string, over?: SettingsOver): Promise<void> {
   const title = SETTINGS_WORDS.title;
-  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseHref(caseId) }));
+  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseGraphHref(caseId) }));
   const bodies = await readEach(
     res,
     conduit,

@@ -89,8 +89,10 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
 
 /** Batch 2 (0.7.5): the graph's own pages as links, each with the case, in the order a person reaches for them. The R54 fixes'
- * review (N1): Where to start, the query builder, Explore and History and restore read routes that need the right to investigate, and
- * their pages answer anyone else with the 404 page (CS7); they are offered only when the rights read shows it held (`investigates`). */
+ * review (N1) and the sweep (B8S1): every tool whose page reads, or whose one action sends, a route that needs the right to investigate
+ * (Where to start, the query builder, Explore, Find connections, Find paths, Add many items, Connection strength, History and restore)
+ * is offered only when the rights read shows the right held (`investigates`); several of their pages answer anyone else with the 404
+ * page (CS7). Saved views, the risk, and Define a new link type are answered on the case's level or their own right alone. */
 export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean; investigates?: boolean }): { text: string; href: string }[] {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
@@ -98,12 +100,10 @@ export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?:
   return [
     // REQ-035 (the owner's R24): Where to start, first, on every case (to a holder of the right).
     ...(holder ? [{ text: t.whereToStart, href: `/cases/explore${q}#starters` }, { text: t.patterns, href: `/cases/patterns${q}` }, { text: t.explore, href: `/cases/explore${q}` }] : []),
-    { text: t.connections, href: `/cases/connections${q}` },
-    { text: t.paths, href: `/cases/paths${q}` },
-    { text: t.add, href: `/cases/graph/add${q}` },
+    ...(holder ? [{ text: t.connections, href: `/cases/connections${q}` }, { text: t.paths, href: `/cases/paths${q}` }, { text: t.add, href: `/cases/graph/add${q}` }] : []),
     { text: t.views, href: `/cases/views${q}` },
     ...(may.mayTrace ? [{ text: t.risk, href: `/cases/risk${q}` }] : []),
-    { text: t.strength, href: `/connection-strength${q}` },
+    ...(holder ? [{ text: t.strength, href: `/connection-strength${q}` }] : []),
     ...(holder ? [{ text: t.history, href: historyHref(caseId) }] : []),
     ...(may.mayDefine ? [{ text: t.define, href: defineHref(caseId) }] : []),
   ];
@@ -176,8 +176,10 @@ declare module "express-session" {
   }
 }
 
+// The sweep (B8S1): the rights are not known here, so the way on is the graph again, which every reader of the case may open, never
+// About this case, which answers a reader without the right to investigate with the 404 page.
 const unreadable = (res: Response, caseId: string, status = 502): void =>
-  void res.status(status).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "unreadable", toCase: caseHref(caseId) }));
+  void res.status(status).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "unreadable", retry: graphHref(caseId) }));
 const ended = (res: Response): void => void res.status(401).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
 
 async function conduitAs(req: Request): Promise<Conduit | undefined> {
