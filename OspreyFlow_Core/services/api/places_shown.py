@@ -4,8 +4,8 @@ batch's S4): Admin › Places and views, behind Administer system.
 A deployment-wide choice, not a person's: no role or right changes, and a place or view not shown
 is hidden from everyone. Admin is never one of them: it is where the choice is made and undone, so
 it can never be hidden (`AdminAlwaysShownError`). The ids are the ones Admin › Places and views
-names (`apps/pages/server/views/adminPlacesWords.ts` `PLACE_NAMES`); any other is refused
-(`UnknownPlaceError`), so nothing the page cannot show is ever stored.
+names (batch 5's places words, their `PLACE_NAMES`); any other is refused (`UnknownPlaceError`),
+so nothing the page cannot show is ever stored.
 
 Only what is hidden is stored, one row per id; a fresh deployment shows everything. A change
 replaces the whole hidden set and writes its audit row in the same transaction
