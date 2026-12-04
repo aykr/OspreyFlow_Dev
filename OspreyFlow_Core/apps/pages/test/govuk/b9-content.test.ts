@@ -329,8 +329,11 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
     await checkPage(asked);
     const shown = await submit(asked, { button: "Show on the graph" }, {});
     expect([shown.status, shown.url]).toEqual([200, "/cases/graph?case=case-b9"]);
+    // Show on the graph writes once, exactly the matched items; then the case's graph is drawn, and sends one body of its own:
+    // batch 8's timeline strip, a read of the whole case by the day (`server/graphTimeline.ts`, from `liveGraph.ts`).
     expect(shown.conduit.sent.map((s) => [s.request, JSON.parse(s.body)])).toEqual([
       ["POST /v1/investigations/case-b9/working-set/add-by-ids", { node_ids: ["n-b9-phone", "n-b9-person", "n-b9-device"], link_ids: [] }],
+      ["POST /v1/analytics/histogram", { filter: { investigation_scope: "case-b9" }, bucketing: "fixed_interval", interval_seconds: 86400 }],
     ]);
     expect(shown.text).toContain("What the alert matched: 3 items put on the case's graph.");
   });

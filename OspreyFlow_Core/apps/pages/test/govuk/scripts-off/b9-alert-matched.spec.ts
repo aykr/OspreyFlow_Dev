@@ -33,7 +33,8 @@ test.describe("an alert's What matched with scripts switched off (batch 9)", () 
       await page.getByRole("button", { name: "Show on the graph" }).press("Enter");
       await expect(page).toHaveURL(/\/cases\/graph\?case=case-b9$/);
       await expect(page.getByText("What the alert matched: 3 items put on the case's graph.")).toBeVisible();
-      expect(conduit.sent.map((s) => s.request)).toEqual(["POST /v1/investigations/case-b9/working-set/add-by-ids"]);
+      // One write, then the graph page's own read (batch 8's timeline strip, `graphTimeline.ts`).
+      expect(conduit.sent.map((s) => s.request)).toEqual(["POST /v1/investigations/case-b9/working-set/add-by-ids", "POST /v1/analytics/histogram"]);
     } finally {
       await service.stop();
       await conduit.close();

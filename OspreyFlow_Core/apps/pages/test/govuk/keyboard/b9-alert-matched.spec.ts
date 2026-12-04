@@ -34,8 +34,10 @@ test.describe("an alert's What matched with scripts (batch 9)", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/cases\/graph\?case=case-b9$/);
       await expect(page.getByText("What the alert matched: 3 items put on the case's graph.")).toBeVisible();
+      // One write, exactly the matched items; then the graph page's own read (batch 8's timeline strip, `graphTimeline.ts`).
       expect(conduit.sent.map((s) => [s.request, JSON.parse(s.body) as unknown])).toEqual([
         ["POST /v1/investigations/case-b9/working-set/add-by-ids", { node_ids: ["n-b9-phone", "n-b9-person", "n-b9-device"], link_ids: [] }],
+        ["POST /v1/analytics/histogram", { filter: { investigation_scope: "case-b9" }, bucketing: "fixed_interval", interval_seconds: 86400 }],
       ]);
     } finally {
       await service.stop();
