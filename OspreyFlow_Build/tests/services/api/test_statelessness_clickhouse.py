@@ -60,6 +60,33 @@ def two_clickhouse_instances(
             instance.kill()  # the process if still running, and its log either way
 
 
+HANDLING = Handling(
+    classification="OFFICIAL", handling_code="P", owning_unit="unit-1", originator="unit-1"
+)
+
+
+def _events(case: str, count: int) -> list[EventRecord]:
+    """The case's events as an ingest run writes them, each end with a handling (ADR-010 Amendment 3
+    decision 5): an end not known is read by no one (decision 3), so events without them would be
+    counted by neither Conduit, and the two would agree on nothing. No graph here: each end at the
+    event's own marking."""
+    return [
+        EventRecord(
+            event_id=str(ULID()),
+            edge_id=f"e{n}",
+            edge_type="COMMUNICATED_WITH" if n % 2 else "MET",
+            source_id="a",
+            target_id="b",
+            occurred_at=datetime(2026, 1, 1 + n, 12, tzinfo=UTC),
+            investigation_scope=case,
+            handling=HANDLING,
+            source_handling=HANDLING,
+            target_handling=HANDLING,
+        )
+        for n in range(count)
+    ]
+
+
 def _load(database: str, case: str, count: int) -> None:
     """What an ingest run does: events into the case's scope, through the adapter's write path."""
 
@@ -67,26 +94,7 @@ def _load(database: str, case: str, count: int) -> None:
         client = ClickHouseClient(ClickHouseSettings.from_env(database))
         await create_tables(client)
         adapter = AnalyticsClickHouseAdapter(client, load_uk_le_scheme())
-        await adapter.load_events(
-            [
-                EventRecord(
-                    event_id=str(ULID()),
-                    edge_id=f"e{n}",
-                    edge_type="COMMUNICATED_WITH" if n % 2 else "MET",
-                    source_id="a",
-                    target_id="b",
-                    occurred_at=datetime(2026, 1, 1 + n, 12, tzinfo=UTC),
-                    investigation_scope=case,
-                    handling=Handling(
-                        classification="OFFICIAL",
-                        handling_code="P",
-                        owning_unit="unit-1",
-                        originator="unit-1",
-                    ),
-                )
-                for n in range(count)
-            ]
-        )
+        await adapter.load_events(_events(case, count))
         await client.aclose()
 
     asyncio.run(load())
