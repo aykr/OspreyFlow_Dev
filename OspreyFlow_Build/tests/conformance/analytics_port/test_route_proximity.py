@@ -506,3 +506,28 @@ async def test_a_read_by_a_hidden_end_moves_no_bound_at_the_route(
     with_it = await _shipped(factory, [*story, *hidden], NEAR, _near_body(), ends={"cam-secret": _secret()})
     assert without[0] == 200, without
     assert with_it == without
+
+
+async def test_seen_together_as_the_trail_asks_pairs_nothing_by_a_hidden_end(factory: AnalyticsAdapterFactory) -> None:
+    """Batch 7's trail asks without `edge_types`, in a window, with its own page (`caseMapTrail.ts`, `togetherOf`), so
+    every event whose source is a subject is read, a delivery to a SECRET depot as much as a camera's read. Neither a
+    hidden camera nor a hidden depot gives a pair, and the answer equals the one without them."""
+    window = {"valid_from": (T0 - timedelta(days=1)).isoformat(), "valid_to": (T0 + timedelta(days=3)).isoformat()}
+    body = {"sightings": {"investigation_scope": CASE, "window": window}, "subjects": ["van", "pickup"],
+            "tolerance_minutes": 15, "offset": 0, "limit": 50}  # fmt: skip
+    story = _story()
+    hidden = [
+        _at("cam-secret", "van", T0 + timedelta(days=1), "pa-t1"),
+        _at("cam-secret", "pickup", T0 + timedelta(days=1, minutes=2), "pa-t2"),
+        _event(occurred_at=T0 + timedelta(days=2), edge_type="delivered_to", source_id="van", target_id="depot-secret",
+               lat=10.07, lon=20.07, edge_id="dl-1", investigation_scope=CASE),
+        _event(occurred_at=T0 + timedelta(days=2, minutes=1), edge_type="delivered_to", source_id="pickup",
+               target_id="depot-secret", lat=10.07, lon=20.07, edge_id="dl-2", investigation_scope=CASE),
+    ]  # fmt: skip
+    ends = {"cam-secret": _secret(), "depot-secret": _secret()}
+    without = await _shipped(factory, story, TOGETHER, body)
+    with_them = await _shipped(factory, [*story, *hidden], TOGETHER, body, ends=ends)
+    assert without[0] == 200, without
+    assert with_them == without and with_them[1]["total"] == 1
+    cleared = await _shipped(factory, [*story, *hidden], TOGETHER, body, ends=ends, principal=CLEARED)
+    assert cleared[1]["total"] == 3
