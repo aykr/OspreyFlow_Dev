@@ -12,7 +12,7 @@ label: "VAST Challenge 2008 MC3: cell phone calls (synthetic)"
 connector:
   profile: generic-csv
   date_order: mdy
-ontology_version: 17
+ontology_version: 18
 pack_versions: {}
 
 defaults:

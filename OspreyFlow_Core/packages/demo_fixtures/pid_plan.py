@@ -306,25 +306,66 @@ REPORT_PATTERN: dict[str, Any] = {
 
 # --- Places and the map (spec 7) --------------------------------------------------------------
 
-_WING_F_POINT = (51.43000, -1.15000)
+#: Wing F stands at site A of the conductor's site report (`2026-12-03_1030_prison-site.md`), the
+#: south-east edge of Hungerford, where the owner moved Fenwick Moor on 3 December (R45). The prison
+#: stays invented (R40); its wall, wings and yards are drawn by the case's own shapes (`SITE_PLAN`).
+_WING_F_POINT = (51.40400, -1.53000)
 _M_PER_DEG_LAT = 111_320.0
 _M_PER_DEG_LON = _M_PER_DEG_LAT * math.cos(math.radians(_WING_F_POINT[0]))
+#: The site plan's own frame is turned 50 degrees anticlockwise on the map, so its east wall faces
+#: north-east, towards the A338. Read from the preview's tiles of 3 December: so turned, nothing
+#: lies under the wall (no building, road, water, housing, school, hospital or prison), the
+#: nearest building is 124 m from it, the nearest road 138 m and the nearest housing 336 m.
+#: Farm tracks and paths cross it.
+_SITE_TURN = math.radians(-50)
 
 
 def _offset(north_m: float, east_m: float) -> tuple[float, float]:
+    """A point given in metres north and east of Wing F in the site plan's own frame."""
+    north = north_m * math.cos(_SITE_TURN) - east_m * math.sin(_SITE_TURN)
+    east = north_m * math.sin(_SITE_TURN) + east_m * math.cos(_SITE_TURN)
     return (
-        round(_WING_F_POINT[0] + north_m / _M_PER_DEG_LAT, 6),
-        round(_WING_F_POINT[1] + east_m / _M_PER_DEG_LON, 6),
+        round(_WING_F_POINT[0] + north / _M_PER_DEG_LAT, 6),
+        round(_WING_F_POINT[1] + east / _M_PER_DEG_LON, 6),
     )
 
 
-#: Metres north and east of Wing F: the hotspots within 150 m of it, the other eight beyond 300 m
-#: from it and from every hotspot, all well inside `BASEMAP_EXTENT` and over 5 km from (51.5, -0.6).
+#: Metres north and east of Wing F in the site plan's frame: the hotspots within 150 m of it, by
+#: the east wall, the other eight to the west, beyond 300 m from it and from every hotspot (so a
+#: boundary 200 m round Wing F takes the 136 hotspot throw-overs and no other), all well inside
+#: `BASEMAP_EXTENT` and over 5 km from (51.5, -0.6). The hotspots keep their offsets of before the
+#: move. The other eight were spread round Wing F up to 600 m away in every direction, which put
+#: the hotspots in the middle of a prison 1.3 km across: at site A that wall would have crossed
+#: the A338 or a lane at every placing within 1 km of the ruled centre, and the hotspots could not
+#: lie by the east wall. The lane's report says so for the owner.
 _YARD_OFFSETS: dict[str, tuple[float, float]] = {
     "03": (100, 20), "04": (40, 110), "05": (-60, 90), "06": (-90, -50),
-    "01": (520, 0), "02": (390, 390), "07": (0, 560), "08": (-400, 400),
-    "09": (-560, 0), "10": (-420, -420), "11": (0, -600), "12": (430, -430),
+    "01": (340, -200), "02": (300, -420), "07": (-340, -260), "08": (-300, -480),
+    "09": (50, -380), "10": (-100, -560), "11": (110, -640), "12": (360, -650),
 }  # fmt: skip
+_YARD_HALF = 20  # metres: a yard is 40 m square, about its point
+#: Each wing's rectangle in the site plan's frame, (south-west corner, north-east corner), metres:
+#: Wing F at the centre of its four yards, the others beside the yards they use.
+_WING_RECTS: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {
+    "F": ((-50, -10), (50, 10)), "A": ((220, -400), (240, -240)),
+    "B": ((-240, -470), (-220, -290)), "C": ((100, -290), (200, -270)),
+    "D": ((-100, -470), (0, -450)), "E": ((160, -560), (320, -540)),
+}  # fmt: skip
+#: The outer wall, in the site plan's frame: every yard and wing at least 30 m inside it. Its edge
+#: from (60, 175) to (-110, 140) is the east wall, beside yards 04 and 05.
+_WALL_CORNERS: tuple[tuple[float, float], ...] = (
+    (-350, -530), (90, -705), (410, -700), (425, -630), (390, -150), (60, 175), (-110, 140),
+    (-405, -240),
+)  # fmt: skip
+_EAST_WALL_CORNERS = ((60, 175), (-110, 140))
+#: Wing F and its four yards, 15 m out: the zone the one pattern names.
+_ZONE_CORNERS: tuple[tuple[float, float], ...] = (
+    (-120, -80), (-70, -85), (135, 0), (130, 50), (60, 145), (-90, 120), (-125, -30),
+)  # fmt: skip
+#: Heights, metres: the wall a category B prison's 5.2 m, each wing three storeys.
+_WALL_HEIGHT_M = 5.2
+_WING_HEIGHT_M = 11.0
+
 #: Entity key -> (latitude, longitude) for Wing F, the zone, every yard of Fenwick Moor and the
 #: arrest site; stage 5 writes the map geometries from it, and every throw-over sits within its
 #: jitter of its yard's.
@@ -332,9 +373,88 @@ PLACE_POINTS: Mapping[str, tuple[float, float]] = {
     "wing:F": _WING_F_POINT,
     "zone:wing-f": _WING_F_POINT,
     **{f"yard:{code}": _offset(*off) for code, off in _YARD_OFFSETS.items()},
-    #: Where Jamie Pryce was arrested: inside the basemap, several kilometres from Wing F.
-    "place:arrest-site": (51.46, -1.05),
+    #: Where Jamie Pryce was arrested: on the A4, 3.3 km east of Wing F, in woodland and farmland
+    #: (the preview's tiles: no building within 450 m, no housing within 600 m, no home at it).
+    "place:arrest-site": (51.41487, -1.48648),
 }
+
+
+@dataclass(frozen=True)
+class SitePart:
+    """One of Fenwick Moor's shapes on the map (R40): the wall, a wing, a yard or the zone. `ref`
+    is the place's own reference (`site_ref`; the wall's is the establishment's), `ring` its
+    corners as (latitude, longitude), not repeating the first, and `height_m` its height above the
+    ground, `None` for a flat shape (a yard, the zone)."""
+
+    ref: str
+    kind: Literal["wall", "wing", "yard", "zone"]
+    name: str
+    height_m: float | None
+    ring: tuple[tuple[float, float], ...]
+
+
+def _rect(sw: tuple[float, float], ne: tuple[float, float]) -> tuple[tuple[float, float], ...]:
+    (s, w), (n, e) = sw, ne
+    return tuple(_offset(*corner) for corner in ((s, w), (s, e), (n, e), (n, w)))
+
+
+#: Fenwick Moor's own shapes, the site plan the case map draws flat and in 3D (R40): the shape the
+#: demo lane publishes for batch 7 (its first progress report). Stage 5 writes it as GeoJSON.
+SITE_PLAN: tuple[SitePart, ...] = (
+    SitePart(
+        "pid:est:fenwick-moor", "wall", ESTABLISHMENT_NAME, _WALL_HEIGHT_M,
+        tuple(_offset(*c) for c in _WALL_CORNERS),
+    ),
+    *(
+        SitePart(f"pid:est1:wing:{w}", "wing", f"Wing {w}", _WING_HEIGHT_M, _rect(*rect))
+        for w, rect in _WING_RECTS.items()
+    ),
+    *(
+        SitePart(
+            f"pid:est1:yard:{code}", "yard", f"Yard {code}", None,
+            _rect((n - _YARD_HALF, e - _YARD_HALF), (n + _YARD_HALF, e + _YARD_HALF)),
+        )
+        for code, (n, e) in sorted(_YARD_OFFSETS.items())
+    ),
+    SitePart(
+        "pid:est1:zone:wing-f", "zone", "Wing F and its yards", None,
+        tuple(_offset(*c) for c in _ZONE_CORNERS),
+    ),
+)  # fmt: skip
+
+
+def site_plan_geojson() -> dict[str, Any]:
+    """`SITE_PLAN` as a GeoJSON FeatureCollection (RFC 7946): one Polygon Feature per shape, its
+    ring closed and in (longitude, latitude) order, with `ref`, `kind`, `name` and `height_m`."""
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[lon, lat] for lat, lon in (*part.ring, part.ring[0])],
+                    ],
+                },
+                "properties": {
+                    "ref": part.ref,
+                    "kind": part.kind,
+                    "name": part.name,
+                    "height_m": part.height_m,
+                },  # fmt: skip
+            }
+            for part in SITE_PLAN
+        ],
+    }
+
+
+#: The east wall's two corners, (latitude, longitude): the perimeter camera by the hotspot yards
+#: covers it.
+EAST_WALL: tuple[tuple[float, float], tuple[float, float]] = (
+    _offset(*_EAST_WALL_CORNERS[0]),
+    _offset(*_EAST_WALL_CORNERS[1]),
+)
 _JITTER_MICRO = 49  # millionths of a degree; the spec allows 50
 
 #: Which wings use which yard of Fenwick Moor: Wing F the four hotspots, the others the rest.

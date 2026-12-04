@@ -12536,7 +12536,12 @@ async def read_dataset_ontology(
 
 @app.get(
     "/v1/datasets/{dataset_id}/pipelines/{pipeline_id}/store-commands",
-    dependencies=[Depends(require_right(Right.READ_STORE_COMMANDS))],
+    # ADR-003 Amendment 2 point 3: the reader must also be able to open the dataset map, whose
+    # pipelines are read with `edit_pipelines`.
+    dependencies=[
+        Depends(require_right(Right.READ_STORE_COMMANDS)),
+        Depends(require_right(Right.EDIT_PIPELINES)),
+    ],
 )
 async def read_store_commands(
     dataset_id: StudioDatasetDep,
@@ -23417,4 +23422,4 @@ async def stream(websocket: WebSocket, investigation_id: str) -> None:
         pass
     finally:
         await pubsub.unsubscribe(channel)
-        await pubsub.aclose()  # type: ignore[no-untyped-call]
+        await pubsub.aclose()

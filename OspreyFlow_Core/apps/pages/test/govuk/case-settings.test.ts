@@ -43,6 +43,7 @@ import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, accessOf, casesConduit, datasetOf, investigationOf, listingOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PATH = "/cases";
 const NOWHERE = "/nothing-is-served-here";
@@ -162,7 +163,8 @@ const OFFERED = (id: string): string[] => [...FOUR(id), "GET /v1/datasets"];
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const tidy = (text: string): string => text.replace(/\s+/g, " ").replace(/ ([:,.])/g, "$1").trim();
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
@@ -317,7 +319,8 @@ function scriptsOffProblems(html: string): string[] {
 }
 
 /** The settings page's stops: the skip link, the sign-out, back to the case, to the cases, Home. */
-const SETTINGS_STOPS = (id: string): string[] => ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", pageOf(id), PATH, "/", ...FOOTER_HREFS];
+// "Back to the case" opens the case's graph, which every reader of the case may open (the sweep, B8S1).
+const SETTINGS_STOPS = (id: string): string[] => ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", `/cases/graph?case=${id}`, PATH, "/", ...FOOTER_HREFS];
 function stopsProblems(html: string, expected: string[]): string[] {
   const got = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(got) === JSON.stringify(expected) ? [] : [`the stops are ${JSON.stringify(got)}, not ${JSON.stringify(expected)}`];
@@ -677,7 +680,9 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<table", '<table style="color: red"'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<a ", '<a onclick="x()" '))).not.toEqual([]);
-      expect(stopsProblems(real.replace(`<a href="${pageOf("c-harbour")}">`, `<a tabindex="-1" href="${pageOf("c-harbour")}">`), SETTINGS_STOPS("c-harbour"))).not.toEqual([]);
+      // The plant is on the way back as it is drawn, the case's graph (the sweep, B8S1); the page must still carry it, or the plant plants nothing.
+      expect(real).toContain('<a href="/cases/graph?case=c-harbour">');
+      expect(stopsProblems(real.replace('<a href="/cases/graph?case=c-harbour">', '<a tabindex="-1" href="/cases/graph?case=c-harbour">'), SETTINGS_STOPS("c-harbour"))).not.toEqual([]);
       const casePage = (await getAs(w, s, pageOf("c-harbour"))).text;
       const link = settingsOf("c-harbour").replace(/&/g, "&amp;");
       expect(casePage).toContain(link);

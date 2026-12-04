@@ -62,6 +62,7 @@ import hashlib
 import importlib
 import inspect
 import itertools
+import json
 import math
 import os
 import pkgutil
@@ -86,7 +87,7 @@ from adapters.compute_rustworkx.adapter import ComputeRustworkxAdapter
 from adapters.graph_arcadedb.access_filter import AccessFilter
 from adapters.graph_arcadedb.builders import MatchBuilder
 from adapters.graph_arcadedb.weight import compute_weight
-from demo_fixtures import pid_names, pid_plan
+from demo_fixtures import pid_chapter12, pid_names, pid_plan
 from knowledge_adapters.errors import NormalisationError
 from knowledge_adapters.imei import imei
 from knowledge_adapters.imsi import imsi
@@ -124,7 +125,12 @@ ZONE_REF = "pid:est1:zone:wing-f"
 WING_F_REF = "pid:est1:wing:F"
 LANDING_F1_REF = "pid:est1:landing:F1"
 LANDING_F2_REF = "pid:est1:landing:F2"
-WING_F_POINT = (51.43000, -1.15000)
+#: Site A of the conductor's site report of 3 December (`2026-12-03_1030_prison-site.md`), where
+#: the owner moved Fenwick Moor that day (R45): the south-east edge of Hungerford.
+WING_F_POINT = (51.40400, -1.53000)
+#: The arrest site: on the A4, 3.3 km east of Wing F, in woodland and farmland, read from the
+#: preview's tiles of 3 December (no building within 450 m, no housing area within 600 m).
+ARREST_SITE_POINT = (51.41487, -1.48648)
 EXTENT = (51.33, 51.60, -1.59, -0.55)  # lat min, lat max, lon min, lon max (the Berkshire extract)
 
 EXPECTED_YARDS = {
@@ -734,7 +740,8 @@ def test_the_map_points_sit_in_the_basemap_and_a_boundary_round_wing_f_takes_onl
     site = demo.site["pid:out:place:arrest-01"]
     lat, lon = place[site]
     assert lat_lo <= lat <= lat_hi and lon_lo <= lon <= lon_hi
-    assert _metres((lat, lon), WING_F_POINT) > 2_000
+    assert (lat, lon) == pytest.approx(ARREST_SITE_POINT)
+    assert 2_000 < _metres((lat, lon), WING_F_POINT) < 5_000  # a few kilometres (R45)
     assert site not in {
         lk.source for lk in demo.links("PART_OF") if lk.target == demo.site[ZONE_REF]
     }
@@ -747,6 +754,107 @@ def test_the_map_points_sit_in_the_basemap_and_a_boundary_round_wing_f_takes_onl
     for ent in demo.of_type("Location"):
         assert str(ent.properties["site_ref"]).startswith("pid:"), ent.key
         assert "geometry_ref" not in ent.properties, ent.key
+
+
+def _inside(point: tuple[float, float], ring: Sequence[tuple[float, float]]) -> bool:
+    """Even-odd: is (lat, lon) inside the ring of (lat, lon) corners?"""
+    lat, lon = point
+    hit = False
+    for (a_lat, a_lon), (b_lat, b_lon) in zip(ring, [*ring[1:], ring[0]], strict=True):
+        if (a_lat > lat) != (b_lat > lat) and lon < a_lon + (lat - a_lat) * (b_lon - a_lon) / (
+            b_lat - a_lat
+        ):
+            hit = not hit
+    return hit
+
+
+def _metres_to_segment(
+    p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]
+) -> float:
+    """On a flat local grid at `p`: ample for a few hundred metres."""
+    k = math.cos(math.radians(p[0])) * 111_320
+
+    def xy(q: tuple[float, float]) -> tuple[float, float]:
+        return ((q[1] - p[1]) * k, (q[0] - p[0]) * 111_320)
+
+    (ax, ay), (bx, by) = xy(a), xy(b)
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def test_the_site_plan_holds_the_wall_wings_and_yards_with_the_hotspots_by_the_east_wall(
+    demo: View,
+) -> None:
+    """R40 and R45: Fenwick Moor's wall, wings and yards are the case's own shapes (the site plan
+    batch 7 draws), at site A. Every yard and wing lies inside the wall, every yard's point and
+    every throw-over inside its own yard, the four hotspot yards by the east wall (the throw-over
+    story's "four yards by the east wall, beside Wing F") and no other yard near it. Whether a
+    shape lies on a real building is read from the tiles, which are not in the repository: the
+    lane's report records that reading."""
+    plan = pid_plan.SITE_PLAN
+    by_ref = {part.ref: part for part in plan}
+    assert len(by_ref) == len(plan), "one shape per place"
+    kinds = Counter(part.kind for part in plan)
+    assert kinds == {"wall": 1, "wing": 6, "yard": 12, "zone": 1}, kinds
+    wall = next(part for part in plan if part.kind == "wall")
+    assert wall.ref == "pid:est:fenwick-moor", "the wall is the establishment's own outline"
+    lat_lo, lat_hi, lon_lo, lon_hi = EXTENT
+    for part in plan:
+        assert len(part.ring) >= 4, part.ref
+        for lat, lon in part.ring:
+            assert lat_lo <= lat <= lat_hi and lon_lo <= lon <= lon_hi, part.ref
+        if part.kind != "wall":
+            assert demo.site.get(part.ref) is not None, f"{part.ref} names no place of the case"
+            for corner in part.ring:
+                assert _inside(corner, wall.ring), f"{part.ref} reaches outside the wall"
+        assert (part.height_m is None) == (part.kind in ("yard", "zone")), part.ref
+    # Every yard's point, and every throw-over, inside its own yard's shape.
+    place = pid_plan.PLACE_POINTS
+    for code in EXPECTED_YARDS:
+        ring = by_ref[f"pid:est1:yard:{code}"].ring
+        assert _inside(place[demo.site[f"pid:est1:yard:{code}"]], ring), code
+        for point in _throw_over_points(demo)[code]:
+            assert _inside(point, ring), (code, point)
+    assert _inside(WING_F_POINT, by_ref[WING_F_REF].ring)
+    # The east wall: the hotspots by it, Wing F beside them, every other yard far from it.
+    a, b = pid_plan.EAST_WALL
+    assert a in wall.ring and b in wall.ring, "the east wall is an edge of the wall"
+    for code in EXPECTED_YARDS:
+        far = _metres_to_segment(place[demo.site[f"pid:est1:yard:{code}"]], a, b)
+        if code in HOTSPOTS:
+            assert far <= 200, (code, far)
+        else:  # the plan's own separation: beyond 300 m of Wing F and of every hotspot
+            assert far > 300, (code, far)
+    assert (
+        min(_metres_to_segment(place[demo.site[f"pid:est1:yard:{c}"]], a, b) for c in HOTSPOTS)
+        <= 80
+    )
+    # Shown able to fail: a yard moved outside the wall is outside it.
+    far_out = (wall.ring[0][0] + 0.01, wall.ring[0][1])
+    assert not _inside(far_out, wall.ring)
+
+
+def test_the_site_plan_as_geojson_is_the_shape_batch_7_draws() -> None:
+    """The published shape (the lane's first progress report): a GeoJSON FeatureCollection, one
+    Polygon Feature per shape, its ring closed and in GeoJSON's (longitude, latitude) order, with
+    the place's reference, its kind, name and height."""
+    doc = pid_plan.site_plan_geojson()
+    assert doc["type"] == "FeatureCollection"
+    features = doc["features"]
+    assert len(features) == len(pid_plan.SITE_PLAN)
+    for feature, part in zip(features, pid_plan.SITE_PLAN, strict=True):
+        assert feature["type"] == "Feature"
+        assert feature["geometry"]["type"] == "Polygon"
+        (ring,) = feature["geometry"]["coordinates"]
+        assert ring[0] == ring[-1], "a GeoJSON ring is closed"
+        assert [tuple(c) for c in ring[:-1]] == [(lon, lat) for lat, lon in part.ring]
+        assert feature["properties"] == {
+            "ref": part.ref, "kind": part.kind, "name": part.name, "height_m": part.height_m,
+        }  # fmt: skip
+    # The text is stable: the same plan writes the same bytes.
+    again = pid_plan.site_plan_geojson()
+    assert json.dumps(doc, sort_keys=True) == json.dumps(again, sort_keys=True)
 
 
 # --- The reports: one pattern, the selection, the used reports (brief 5.5) ------------------------
@@ -1314,6 +1422,28 @@ def test_j5_principal_and_relay_4_are_two_degrees_apart_by_6_routes(demo: View) 
                 )
             found[kind] += 1
     assert set(found) == {"a", "b", "c", "d"}, found
+    # The fifth kind (R35), from chapter 12, which loads after chapter 11 and so after every figure
+    # above: (e) a cast member is the keeper of a story vehicle. Every chapter-12 link at the cast
+    # is of this kind, and there is exactly one: Pryce keeps the white pickup.
+    chapter_12 = pid_chapter12.build_chapter_12(demo.plan)
+    story = {pid_chapter12.CLEAR, pid_chapter12.WEAKER, pid_chapter12.REGULAR}
+
+    def fifth(link: pid_plan.PlanLink) -> str | None:
+        ends = {link.source, link.target}
+        if not ends & actors:
+            return None
+        if link.link_type == "KEEPER_OF" and link.source in CAST_PEOPLE and link.target in story:
+            return "e"
+        raise AssertionError(f"an uninvited chapter-12 link at the cast: {link}")
+
+    kinds = Counter(k for k in map(fifth, chapter_12.links) if k is not None)
+    assert kinds == {"e": 1}, kinds
+    # Shown able to fail: the coordinator's number read as a vehicle's keeper is refused.
+    planted = dataclasses.replace(
+        chapter_12.links[-1], link_type="USES", source="coordinator", target=pid_chapter12.CLEAR
+    )
+    with pytest.raises(AssertionError, match="uninvited chapter-12 link"):
+        fifth(planted)
     # The principal and relay_1..5 share cells with nobody but as the table says.
     table = {
         "principal": {"cellmate_1", "cellmate_2", "cellmate_3", "relay_2", "cellmate_4",

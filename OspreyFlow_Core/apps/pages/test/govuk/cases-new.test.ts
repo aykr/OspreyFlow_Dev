@@ -53,6 +53,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { DATASET_REFUSED, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration New case added to the package's
 // own type, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -187,7 +188,8 @@ const size = (c: CasesConduit): { cases: number; datasets: number } => ({ cases:
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const unescape = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const attr = (tag: string, name: string): string | undefined => {
   const found = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag)?.[1];
@@ -203,6 +205,8 @@ function mainOf(html: string): string {
 }
 const mainText = (html: string): string => said(mainOf(html));
 const h1sOf = (html: string): string[] => [...mainOf(html).matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => said(m[1] as string));
+/** The case a case's page is about: its name, the caption above About this case (R54). */
+const captionOf = (html: string): string[] => [...mainOf(html).matchAll(/<p\b[^>]*data-case-caption[^>]*>([\s\S]*?)<\/p>/g)].map((m) => said(m[1] as string));
 
 interface Control {
   type: string;
@@ -491,7 +495,8 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     expect(size(w.conduit)).toEqual({ cases: before.cases + 1, datasets: before.datasets + 1 });
     const made = await getAs(w, pageOf("c-made-1"));
     expect(made.status).toBe(200);
-    expect(h1sOf(made.text)).toEqual(["Harbour thefts"]);
+    expect(h1sOf(made.text)).toEqual(["About this case"]);
+    expect(captionOf(made.text)).toEqual(["Harbour thefts"]);
     expect(mainText(made.text)).toContain("Harbour 2026");
     expect(bannerProblems(made.text, studioOf("c-made-1"))).toEqual([]);
     // "Who made it" is left out for 0.7.0.
@@ -526,7 +531,9 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     const { res } = await submit(w, { type: { [SAID.caseName]: "  " } });
     expect(res.status).toBe(303);
     expect(bodyProblems(posts(w.conduit), { name: "Untitled case", new_dataset_name: "Untitled case", domains: [] })).toEqual([]);
-    expect(h1sOf((await getAs(w, pageOf("c-made-1"))).text)).toEqual(["Untitled case"]);
+    const madePage = (await getAs(w, pageOf("c-made-1"))).text;
+    expect(h1sOf(madePage)).toEqual(["About this case"]);
+    expect(captionOf(madePage)).toEqual(["Untitled case"]);
     // An existing dataset with no case name: the case is `Untitled case`.
     const second = await submit(w, { choose: [SAID.useExisting, "Gate camera log"] });
     expect(second.res.status).toBe(303);

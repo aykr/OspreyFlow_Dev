@@ -73,7 +73,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { BOARDS_WORDS, boardHref, cannotView, boardView, boardsHref, limitView, listView, madeBoardId, matchesView, mayMakeBoards, meIdOf, missingMakeRight, nameFits, newBoardForm, picturesView, promotionsView, refusesTheName, refusesTheView, rightRequired, startViewsOf, watchesOf, withWatches } from "./views/boardsWords.js";
 import type { BoardView, NewBoardForm, StartView } from "./views/boardsWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -143,7 +143,7 @@ async function conduitAs(req: Request, unreadable: (status?: number) => void): P
 function refusedRead(res: Response, caseId: string, reply: Reply): void {
   const right = reply.status === 403 ? rightRequired(reply.json) : undefined;
   if (right === undefined) return notFound(res);
-  res.status(403).render("boards", context(BOARDS_WORDS.cannotSee, { kind: "cannot", says: BOARDS_WORDS.cannotSee, todo: BOARDS_WORDS.needsRight(right), toCase: caseHref(caseId) }));
+  res.status(403).render("boards", context(BOARDS_WORDS.cannotSee, { kind: "cannot", says: BOARDS_WORDS.cannotSee, todo: BOARDS_WORDS.needsRight(right), toCase: caseGraphHref(caseId) }));
 }
 
 /** One board read and drawn as a view, or `undefined` once the page has answered that it cannot be (a 404, the cap's 409, a 502, a 401). */

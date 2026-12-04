@@ -60,6 +60,7 @@ import type { Clock, FirstSeenAnswer } from "./livePlayback.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
 import { attachInspector } from "./liveInspector.js";
+import { startTimeline } from "./liveTimeline.js";
 import type { Selected } from "./liveInspector.js";
 import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
 import type { LiveRoute } from "./livePaths.js";
@@ -69,7 +70,13 @@ interface PageData {
   case: string;
   /** GG3h: the timeline's window, as the page's address gave it. */
   window?: { from: string; to: string; fromWords: string; toWords: string };
-  words: LiveWords & { canvasLabel: string; connecting: string; noName: string };
+  /** Batch 8 (R50 D): the weekly grid's chosen cells, from the address. */
+  cells?: { weekday: number; hour: number }[];
+  /** Batch 8 (R50 D): the timeline's strip axis, and what is lit said in words when cells are chosen. */
+  timeline?: { t0: string; t1: string; litSays?: string };
+  words: LiveWords & { canvasLabel: string; connecting: string; noName: string; showBelow?: string; showBelowSays?: string };
+  /** The R54 fixes' review (N2): whether the reader holds the right to investigate, as the page read it; absent when it could not. */
+  investigates?: boolean;
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). */
@@ -104,6 +111,34 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLE
   return made;
 };
 
+/**
+ * Batch 8 (R50 E): *Hide this section* folds the sections under the graph in place, rather than drawing the page again: the sections are
+ * hidden, the control says how to bring them back, and the address says it too (`&below=hidden`), so a reload keeps it. With scripts off
+ * the link draws the page with none of them.
+ */
+function foldBelow(): void {
+  const hide = document.querySelector<HTMLAnchorElement>('a[data-action="hide-below"]');
+  const below = byId("graph-below");
+  if (!hide || !below) return;
+  const hideWords = hide.textContent ?? "";
+  const says = hide.nextSibling;
+  const hideSays = says?.textContent ?? "";
+  const folds = Array.from(below.querySelectorAll<HTMLDetailsElement>(":scope > details"));
+  const data = pageData();
+  hide.addEventListener("click", (event) => {
+    event.preventDefault();
+    const hiding = !folds[0]?.hidden;
+    for (const fold of folds) fold.hidden = hiding;
+    hide.textContent = hiding ? (data?.words.showBelow ?? hideWords) : hideWords;
+    if (says) says.textContent = hiding ? ` ${data?.words.showBelowSays ?? ""}` : hideSays;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("below");
+    if (hiding) url.searchParams.append("below", "hidden");
+    window.history.replaceState(null, "", url.toString());
+    hide.focus();
+  });
+}
+
 function start(): void {
   const data = pageData();
   const region = byId("live-graph");
@@ -111,6 +146,15 @@ function start(): void {
   const status = byId("live-graph-status");
   if (!data || !region || !canvas || !status) return;
   region.hidden = false;
+  // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
+  const toolbarCanvas = byId("live-graph-toolbar-canvas");
+  if (toolbarCanvas) toolbarCanvas.hidden = false;
+  // Batch 8 (R50 E): the matrix, under the graph in its own fold, is drawn from the live graph: its controls shown, its sentence hidden.
+  const matrixScripted = byId("live-matrix-scripted");
+  if (matrixScripted) matrixScripted.hidden = false;
+  byId("live-matrix-scripts-off")?.setAttribute("hidden", "");
+  foldBelow();
+  startTimeline(data.timeline);
   byId("live-graph-scripts-off")?.setAttribute("hidden", "");
   status.textContent = data.words.connecting;
   setCanvasHeight(canvas, CANVAS_HEIGHT_PX);
@@ -235,6 +279,7 @@ function start(): void {
   const expansion = attachExpansion({
     caseId: data.case,
     csrf,
+    investigates: typeof data.investigates === "boolean" ? data.investigates : null,
     canvas,
     region,
     graph: () => graph(),
@@ -439,10 +484,10 @@ function start(): void {
   // Batch 2 (REQ-006): the layouts, the bubbles' grouping and the playback speed are radios, short lists all (`choice.ts`).
   const layoutBox = byId("live-graph-layout");
   const layoutChoice = layoutBox ? choiceControl(layoutBox, "layout", ARRANGE_WORDS.layout) : null;
-  const gridButton = region.querySelector<HTMLButtonElement>('button[data-action="grid"]');
-  const previousButton = region.querySelector<HTMLButtonElement>('button[data-action="previous-positions"]');
+  const gridButton = document.querySelector<HTMLButtonElement>('button[data-action="grid"]');
+  const previousButton = document.querySelector<HTMLButtonElement>('button[data-action="previous-positions"]');
   const previousList = byId("live-graph-previous");
-  const clearButton = region.querySelector<HTMLButtonElement>('button[data-action="clear-graph"]');
+  const clearButton = document.querySelector<HTMLButtonElement>('button[data-action="clear-graph"]');
   const clearBox = byId("live-graph-clear");
   const clearAll = clearBox?.querySelector<HTMLButtonElement>('button[data-action="clear-all"]');
   let previous = new Map<string, { x: number; y: number }>();
@@ -736,7 +781,7 @@ function start(): void {
   // ------------------------------------------------------------------------------------------ exporting the chart (AE3)
   // The gate first, then the picture (`liveChart.ts`): offered to a holder of `export` at Editor; the picture is the live renderer's own
   // drawing at the moment the route clears it, and the route's mark is the one written on it.
-  const chartButton = region.querySelector<HTMLButtonElement>('button[data-action="export-chart"]');
+  const chartButton = document.querySelector<HTMLButtonElement>('button[data-action="export-chart"]');
   const exportBox = byId("live-graph-export");
   const exportStatus = byId("live-graph-export-status");
   const exportProblems = byId("live-graph-export-problems");
@@ -1121,8 +1166,8 @@ function start(): void {
       redraw();
     });
   };
-  region.querySelector<HTMLButtonElement>('button[data-action="sort-strength"]')?.addEventListener("click", () => askSort("strength"));
-  region.querySelector<HTMLButtonElement>('button[data-action="sort-rarity"]')?.addEventListener("click", () => askSort("rarity"));
+  document.querySelector<HTMLButtonElement>('button[data-action="sort-strength"]')?.addEventListener("click", () => askSort("strength"));
+  document.querySelector<HTMLButtonElement>('button[data-action="sort-rarity"]')?.addEventListener("click", () => askSort("rarity"));
 
   // ------------------------------------------------------------------------------------------ the Ranking section (GG4i2)
   // A row's item focused, selected and said as the canvas says it, then centred where it is drawn (`row-select-and-centre`).
@@ -1206,7 +1251,7 @@ function start(): void {
   });
 
   // ------------------------------------------------------------------------------------------ Labels (GG2h2)
-  const labelsButton = region.querySelector<HTMLButtonElement>('button[data-action="labels"]');
+  const labelsButton = document.querySelector<HTMLButtonElement>('button[data-action="labels"]');
   const labelsBox = byId("live-graph-labels");
   const pickersBox = byId("live-graph-labels-pickers");
   /** Names every drawn item again by the choice now in force, then the folded groups' stand-ins, the Matrix and the region. */
@@ -1298,8 +1343,9 @@ function start(): void {
 
   // ------------------------------------------------------------------------------------------ what is lit (GG3h)
   const litSaid = byId("live-graph-lit");
-  const selectLitButton = region.querySelector<HTMLButtonElement>('button[data-action="select-lit"]');
-  const litWindow = data.window ? litWindowOf(data.window) : null;
+  const selectLitButton = document.querySelector<HTMLButtonElement>('button[data-action="select-lit"]');
+  // Batch 8 (R50 D): cells chosen with no span light within the whole strip: the window is the strip's own, and the cells narrow it.
+  const litWindow = data.window ? litWindowOf(data.window) : data.cells && data.timeline ? { validFrom: data.timeline.t0, validTo: data.timeline.t1 } : null;
   let litNodes: Set<string> | null = null;
   let litAsked = false;
   const storeLinks = () => graph()?.mapEdges((id, _a, source, target) => ({ id, source, target })) ?? [];
@@ -1320,7 +1366,7 @@ function start(): void {
   };
   // The page's one first-seen read at load (GG3h's dimming and GG3i's playback ask the same filter: the case and the window), made once.
   let loadRead: Promise<FirstSeenAnswer | undefined> | null = null;
-  const firstSeenOnce = (): Promise<FirstSeenAnswer | undefined> => (loadRead ??= readFirstSeen(data.case, csrf, litWindow));
+  const firstSeenOnce = (): Promise<FirstSeenAnswer | undefined> => (loadRead ??= readFirstSeen(data.case, csrf, litWindow, undefined, data.cells));
   const askLit = (): void => {
     if (litWindow === null || litAsked || !graph()) return;
     litAsked = true;
@@ -1331,14 +1377,14 @@ function start(): void {
       if (!answer && noticeBox) noticeBox.textContent = LIT_WORDS.failed;
     });
   };
-  if (data.window && litSaid && selectLitButton) {
+  if (litWindow && litSaid && selectLitButton) {
     litSaid.hidden = false;
-    litSaid.textContent = LIT_WORDS.lit(data.window.fromWords, data.window.toWords);
+    litSaid.textContent = data.timeline?.litSays ?? (data.window ? LIT_WORDS.lit(data.window.fromWords, data.window.toWords) : "");
     selectLitButton.hidden = false;
     selectLitButton.addEventListener("click", () => {
       if (litWindow === null) return;
       const atPress = [...ring];
-      void readLitLive(data.case, csrf, litWindow, storeLinks()).then((read) => {
+      void readLitLive(data.case, csrf, litWindow, storeLinks(), undefined, data.cells).then((read) => {
         const outcome = lits.applied(atPress, ring, read, (id) => graph()?.hasNode(id) === true);
         if ("says" in outcome) {
           if (noticeBox) noticeBox.textContent = outcome.says;
@@ -1633,7 +1679,7 @@ function start(): void {
   });
 
   // Icons: one picker and one file control for each type on the canvas, kept in this browser only.
-  const iconsButton = region.querySelector<HTMLButtonElement>('button[data-action="icons"]');
+  const iconsButton = document.querySelector<HTMLButtonElement>('button[data-action="icons"]');
   const iconsBox = byId("live-graph-icons");
   const iconPickers = byId("live-graph-icons-pickers");
   const iconsSaid = byId("live-graph-icons-status");

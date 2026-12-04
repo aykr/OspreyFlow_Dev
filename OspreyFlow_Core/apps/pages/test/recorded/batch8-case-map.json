@@ -1,0 +1,80 @@
+{
+ "about": "Batch 8: the case map of one saved view with nothing on it, for an analyst holding investigate; no basemap, no gazetteer. Synthetic.",
+ "answers": [
+  {
+   "request": "GET /v1/investigations/c-quay/views/v-quay",
+   "status": 200,
+   "body": {
+    "view": {
+     "id": "v-quay",
+     "case_id": "c-quay",
+     "name": "Quay sketch",
+     "created_by": "acct-alex",
+     "created_at": "2026-11-10T09:30:00Z",
+     "shared": false,
+     "chosen": 0,
+     "first_item": null,
+     "filter": null,
+     "window": null,
+     "threshold": null,
+     "drawing": false,
+     "converted_from_case": null,
+     "merged_load": null
+    },
+    "nodes": [],
+    "edges": [],
+    "layout": {},
+    "missing": 0,
+    "annotations": []
+   }
+  },
+  {
+   "request": "GET /v1/ontology",
+   "status": 200,
+   "body": {
+    "entity_types": []
+   }
+  },
+  {
+   "request": "GET /v1/map/providers",
+   "status": 200,
+   "body": {
+    "default": null,
+    "providers": []
+   }
+  },
+  {
+   "request": "GET /v1/me/rights",
+   "status": 200,
+   "body": {
+    "rights": [
+     "investigate"
+    ]
+   }
+  },
+  {
+   "request": "GET /v1/investigations/c-quay/map/gazetteers",
+   "status": 200,
+   "body": {
+    "gazetteers": []
+   }
+  },
+  {
+   "request": "GET /v1/investigations/c-quay/datasets",
+   "status": 200,
+   "body": []
+  },
+  {
+   "request": "GET /v1/handling-scheme",
+   "status": 200,
+   "body": {
+    "name": "synthetic",
+    "classification": [
+     "OFFICIAL",
+     "OFFICIAL-SENSITIVE",
+     "SECRET"
+    ]
+   }
+  }
+ ]
+}

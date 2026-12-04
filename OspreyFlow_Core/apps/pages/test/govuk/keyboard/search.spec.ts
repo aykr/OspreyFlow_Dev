@@ -80,7 +80,7 @@ test.describe("the case search page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/$`));
       await openSearch(page, base);
-      await expect(page.getByRole("link", { name: "Back to this case" })).toHaveAttribute("href", "/cases?case=k-harbour");
+      await expect(page.getByRole("link", { name: "Back to this case" })).toHaveAttribute("href", "/cases/graph?case=k-harbour"); // the R54 fixes' review, N3
     });
   });
 });

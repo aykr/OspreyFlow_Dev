@@ -125,7 +125,8 @@ describe("the markers in an answer, as links (slice A3)", () => {
     const shown = await submit(chosen, { button: MARKER_WORDS.show }, {});
     expect(shown.url).toBe("/cases/graph?case=c-harbour");
     expect(shown.status).toBe(200);
-    expect(page.calls.filter((c) => c.startsWith("POST"))).toEqual(["POST /v1/investigations/c-harbour/working-set/add-by-ids"]);
+    // The one write; the graph page's timeline reads its histogram by a POST too (batch 8, R50 D), a read, named so the list stays exact.
+    expect(page.calls.filter((c) => c.startsWith("POST"))).toEqual(["POST /v1/investigations/c-harbour/working-set/add-by-ids", "POST /v1/analytics/histogram"]);
     expect(mainText(shown.html)).toContain(`${FACT}: 3 items put on the case's graph.`);
   }, 30_000);
 

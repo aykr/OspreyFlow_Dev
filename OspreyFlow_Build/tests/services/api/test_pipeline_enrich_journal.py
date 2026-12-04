@@ -79,7 +79,8 @@ async def test_a_recipe_run_hands_the_runner_its_alert_store(monkeypatch: pytest
 
     monkeypatch.setattr(recipe_run, "run_published_pipeline", runner)
     monkeypatch.setattr(recipe_run, "_rule_gate", no_gate)
-    recipe = SimpleNamespace(pipeline=object(), recipe_id="r")
+    # A recipe's `dataset_id` (B1: the run reads its dataset's live types), none here.
+    recipe = SimpleNamespace(pipeline=object(), recipe_id="r", dataset_id=None)
     with pytest.raises(_Stop):
         await recipe_run._execute_recipe_run(
             Deps(),  # type: ignore[arg-type]

@@ -47,6 +47,10 @@ test.describe("the Pipelines page with scripts switched off", () => {
       // Since slice IS4b a step opens its drawer, on the same page.
       await expect(page).toHaveURL(/&step=l#drawer$/);
       await expect(page.getByRole("complementary", { name: "The drawer of Load" })).toBeVisible();
+      // The browser goes to `#drawer` once the stylesheet is in, and the drawer (`tabindex="-1"`) takes focus there, so a keyboard
+      // user lands in it. Until then a focus given to another link is taken back by the drawer: on a loaded runner the link was
+      // focused first and Enter fell on the drawer (CI run 47194164105; shown here by delaying the stylesheet 3 s).
+      await expect(page.locator("aside#drawer")).toBeFocused();
       await page.getByRole("link", { name: "All pipelines of this dataset" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE}$`));

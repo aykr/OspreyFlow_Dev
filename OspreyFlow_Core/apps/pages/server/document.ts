@@ -60,7 +60,8 @@ import { CSRF_REFUSED, csrfDeferred, formKind } from "./csrf.js";
 import { FORM_UPLOAD_WORDS, translateFormUpload } from "./formUpload.js";
 import { MultipartRefusal } from "./multipart.js";
 import type { PageModule } from "./pages.js";
-import { ADD_RIGHT, ADD_WORDS, DOCUMENT_WORDS, addFormView, addedId, caseHref, documentHref, documentView, fieldProblems, levelAdds, markingsOffered, mayAddFiles, refusalOf } from "./views/documentWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
+import { ADD_RIGHT, ADD_WORDS, DOCUMENT_WORDS, addFormView, addedId, documentHref, documentView, fieldProblems, levelAdds, markingsOffered, mayAddFiles, refusalOf } from "./views/documentWords.js";
 import type { AddProblem } from "./views/documentWords.js";
 import { markGet, markPost } from "./documentDesignate.js";
 import { findingsGet, findingsHref, findingsPost, isFindingsPost } from "./documentFindings.js";
@@ -105,7 +106,7 @@ const refused = (reply: Reply): boolean => reply.status === 403 || reply.status 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 /** REQ-044: a refusal for want of a right, said with the right's name and what to do; true of the person whatever the case. */
 const needsRight = (res: Response, caseId: string, right: string, doing: string): void =>
-  void res.status(403).render("document", context(RIGHT_NEEDED_WORDS.title, { kind: "right" }, { needed: rightNeeded(right, doing, { text: DOCUMENT_WORDS.toCase, href: caseHref(caseId) }) }));
+  void res.status(403).render("document", context(RIGHT_NEEDED_WORDS.title, { kind: "right" }, { needed: rightNeeded(right, doing, { text: DOCUMENT_WORDS.toCase, href: caseGraphHref(caseId) }) }));
 
 async function documentGet(req: Request, res: Response): Promise<void> {
   if (req.query["add"] !== undefined) return addGet(req, res);
@@ -117,7 +118,7 @@ async function documentGet(req: Request, res: Response): Promise<void> {
   const documentId = req.query["document"];
   if (!plain(caseId) || !plain(documentId)) return notFound(res);
   const title = DOCUMENT_WORDS.about;
-  const unreadable = (status = 502): void => void res.status(status).render("document", context(title, { kind: "unreadable", caseHref: caseHref(caseId) }));
+  const unreadable = (status = 502): void => void res.status(status).render("document", context(title, { kind: "unreadable", caseHref: caseGraphHref(caseId) }));
   const ended = (body?: unknown): void => void res.status(401).render("document", context(title, { kind: "ended" }, { ended: refusalWords(401, body, "") }));
 
   const settings = req.app.locals["studio"] as Settings;
@@ -160,7 +161,7 @@ const FORM_FIELDS = new Set(["classification", "legal_basis"]);
 /** The form, offered or not: the reads that decide it, each once, and the markings offered; `undefined` once the page has answered. */
 async function offer(req: Request, res: Response, conduit: Conduit, caseId: string): Promise<string[] | undefined> {
   const title = ADD_WORDS.title;
-  const unreadable = (): void => void res.status(502).render("document", context(title, { kind: "add-unreadable", caseHref: caseHref(caseId) }));
+  const unreadable = (): void => void res.status(502).render("document", context(title, { kind: "add-unreadable", caseHref: caseGraphHref(caseId) }));
   const ended = (): void => void res.status(401).render("document", context(title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
   const bodies: unknown[] = [];
   for (const path of [v1("me", "rights"), v1("investigations"), v1("me"), v1("handling-scheme")]) {
@@ -199,7 +200,7 @@ async function addGet(req: Request, res: Response): Promise<void> {
 async function conduitOf(req: Request, res: Response, caseId: string): Promise<Conduit | undefined> {
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
-  const unreadable = (status = 502): void => void res.status(status).render("document", context(ADD_WORDS.title, { kind: "add-unreadable", caseHref: caseHref(caseId) }));
+  const unreadable = (status = 502): void => void res.status(status).render("document", context(ADD_WORDS.title, { kind: "add-unreadable", caseHref: caseGraphHref(caseId) }));
   if (!auth || !settings.forward) return void unreadable(503);
   try {
     return await conduitFor(settings.forward, auth, settings.log);
@@ -240,7 +241,7 @@ async function addPost(req: Request, res: Response): Promise<void> {
   const auth = req.session.auth;
   if (!auth || !settings.forward) {
     drain(req);
-    return void res.status(503).render("document", context(ADD_WORDS.title, { kind: "add-unreadable", caseHref: caseHref(caseId) }));
+    return void res.status(503).render("document", context(ADD_WORDS.title, { kind: "add-unreadable", caseHref: caseGraphHref(caseId) }));
   }
   const forward = settings.forward;
   // The person's token is asked for in `open`, once the form's token has been checked (review M1): never before, so that a forgery
@@ -326,7 +327,7 @@ async function addPost(req: Request, res: Response): Promise<void> {
     if (error instanceof SessionEnded) throw error;
     settings.log("pages: document: the person's access could not be prepared (502)");
     drain(req);
-    return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }));
+    return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseGraphHref(caseId) }));
   }
 
   const again = async (problems: AddProblem[], status: number): Promise<void> => {
@@ -341,7 +342,7 @@ async function addPost(req: Request, res: Response): Promise<void> {
     if (outcome.kind === "gone") return;
     if (outcome.kind === "stalled") {
       settings.log("pages: document: the browser stopped sending its file (408)");
-      res.status(408).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }, { failed: ADD_WORDS.stalled }));
+      res.status(408).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseGraphHref(caseId) }, { failed: ADD_WORDS.stalled }));
       if (res.writableFinished) req.destroy();
       else res.once("finish", () => req.destroy());
       return;
@@ -361,7 +362,7 @@ async function addPost(req: Request, res: Response): Promise<void> {
   const got = await answer;
   if (got === "unreachable" || got === "timeout") {
     settings.log(`pages: document: the Conduit ${got === "timeout" ? "gave no answer in time (504)" : "could not be reached (502)"}`);
-    return void res.status(got === "timeout" ? 504 : 502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }));
+    return void res.status(got === "timeout" ? 504 : 502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseGraphHref(caseId) }));
   }
   if (got.status === 401) return void res.status(401).render("document", context(ADD_WORDS.title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
   // The route's right, said naming it (REQ-044); its gate: the very page of a path nothing serves.
@@ -370,12 +371,12 @@ async function addPost(req: Request, res: Response): Promise<void> {
   if (got.status === 403 || got.status === 404) return notFound(res);
   if (got.status === 200) {
     const id = addedId(got.json);
-    if (id === undefined) return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }));
+    if (id === undefined) return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseGraphHref(caseId) }));
     req.session.documentAdded = id;
     return res.redirect(303, documentHref(caseId, id));
   }
   const refusal = refusalOf(got.status, got.json);
-  if (refusal === undefined) return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }));
+  if (refusal === undefined) return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseGraphHref(caseId) }));
   return again([refusal], got.status);
 }
 

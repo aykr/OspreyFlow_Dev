@@ -3,7 +3,10 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    # The owner, 3 December 2026: each landing branch is pushed first and runs the whole of CI, and main is pushed only
+    # once that run is green. workflow_dispatch lets a run be started by hand.
+    branches: ['away/v075-land-*']
+  workflow_dispatch:
 
 # A newer push to the same branch cancels the run it supersedes, so pushes do not queue full runs behind one
 # another (about ten queued on 13 November 2026 and held up v0.5.1's re-run). A pull request's runs are never
@@ -194,7 +197,8 @@ jobs:
       - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_doc_citations_check.py
 
   slice-line-check:
-    runs-on: ubuntu-latest
+    # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
+    runs-on: [self-hosted, osprey]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -472,7 +476,8 @@ jobs:
         working-directory: .
 
   conformance:
-    runs-on: ubuntu-latest
+    # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
+    runs-on: [self-hosted, osprey]
     # CO3d (the owner, 27 November 2026 about 11:15, item 3; 28 November about 07:20, item 2): the job runs in
     # two parts, so a lost runner (8de2b2a and 023d2f9 left no log at all) costs half the suite, not all of it.
     # Both parts stand up the same stores; `stores` runs the port suites and ingest, `services` the Conduit's
@@ -487,7 +492,7 @@ jobs:
       arcadedb:
         image: arcadedata/arcadedb:26.10.1
         ports:
-          - 2480:2480
+          - 127.0.0.1:12480:2480
         env:
           JAVA_OPTS: "-Darcadedb.server.rootPassword=playwithdata123 -Darcadedb.gremlin.engine=groovy"
           # Same heap override as deploy/compose/dev.yaml, for stack parity
@@ -507,7 +512,7 @@ jobs:
       clickhouse:
         image: clickhouse/clickhouse-server:25.8.33.6
         ports:
-          - 8123:8123
+          - 127.0.0.1:8123:8123
         env:
           CLICKHOUSE_USER: osprey
           CLICKHOUSE_PASSWORD: throwaway
@@ -520,7 +525,7 @@ jobs:
       valkey:
         image: valkey/valkey:8.0
         ports:
-          - 6379:6379
+          - 127.0.0.1:6379:6379
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s
@@ -529,7 +534,7 @@ jobs:
       postgres:
         image: postgres:16
         ports:
-          - 5432:5432
+          - 127.0.0.1:5432:5432
         env:
           POSTGRES_USER: osprey
           POSTGRES_PASSWORD: playwithdata123
@@ -544,7 +549,7 @@ jobs:
       opensearch:
         image: opensearchproject/opensearch:2.17.1
         ports:
-          - 9200:9200
+          - 127.0.0.1:9200:9200
         env:
           discovery.type: single-node
           DISABLE_SECURITY_PLUGIN: "true"
@@ -557,7 +562,7 @@ jobs:
           --health-retries 30
     env:
       ARCADEDB_HOST: localhost
-      ARCADEDB_HTTP_PORT: "2480"
+      ARCADEDB_HTTP_PORT: "12480"
       ARCADEDB_ROOT_PASSWORD: playwithdata123
       MINIO_ENDPOINT: "localhost:9000"
       CLICKHOUSE_HTTP_PORT: "8123"
@@ -597,13 +602,15 @@ jobs:
       # Azurite needs its own command line, which `services:` cannot give it.
       - name: Start Azurite
         run: |
-          docker run -d --name azurite -p 10000:10000 \
+          docker rm -f azurite 2>/dev/null || true
+          docker run -d --name azurite -p 127.0.0.1:10000:10000 \
             mcr.microsoft.com/azure-storage/azurite:3.35.0 \
             azurite-blob --blobHost 0.0.0.0 --loose=false
           for _ in $(seq 1 20); do curl -s http://localhost:10000/ >/dev/null && break; sleep 2; done
       - name: Start the object store (SeaweedFS)
         run: |
-          docker run -d --name objectstore -p 9000:8333 \
+          docker rm -f objectstore 2>/dev/null || true
+          docker run -d --name objectstore -p 127.0.0.1:9000:8333 \
             -e AWS_ACCESS_KEY_ID=minioadmin -e AWS_SECRET_ACCESS_KEY=minioadmin \
             -e WEED_MASTER_VOLUME_GROWTH_COPY_1=1 \
             chrislusf/seaweedfs:4.48 \
@@ -733,7 +740,6 @@ jobs:
           ../OspreyFlow_Build/tests/resolve/test_trigger.py
           ../OspreyFlow_Build/tests/scenarios/test_phase6a_glass_surfaces.py
           ../OspreyFlow_Build/tests/services/api/test_access.py
-          ../OspreyFlow_Build/tests/services/api/test_pid_access_control.py
           ../OspreyFlow_Build/tests/services/api/test_dossier_access_control.py
           ../OspreyFlow_Build/tests/services/api/test_prefetch.py
           ../OspreyFlow_Build/tests/services/api/test_review.py
@@ -869,6 +875,20 @@ jobs:
           ../OspreyFlow_Build/tests/test_stamp_datasets.py
           ../OspreyFlow_Build/tests/test_stamp_records.py
           ../OspreyFlow_Build/tests/test_seed_ledger_screening_rule.py
+      # The owner, 3 December 2026 (CI fix 3, option (a)): the Prison Intelligence module loads whole stores and is meant to run
+      # up to 30 minutes, so the 300-second stack dump (pytest.ini, the owner's ruling of 29 November) fires inside it, and in
+      # run 47139715048 the process crashed while writing that dump (exit 139). This one module runs with the dump off; every
+      # other test keeps 300 s. It runs even when the step before it failed, so the services part always reports it.
+      - name: Conformance, the services part (the Prison Intelligence module, without the stack dump)
+        if: ${{ !cancelled() && matrix.part == 'services' }}
+        env:
+          OSPREY_TEST_ARCADEDB_CONTAINER: ${{ job.services.arcadedb.id }}
+        run: >-
+          uv run pytest -c ../OspreyFlow_Build/pytest.ini -o faulthandler_timeout=0
+          ../OspreyFlow_Build/tests/services/api/test_pid_access_control.py
+      - name: Remove the hand-started containers (a self-hosted runner keeps them otherwise)
+        if: ${{ always() }}
+        run: docker rm -f azurite objectstore 2>/dev/null || true
 
   # `ModelPort`'s conformance suite (Phase 6 Stage 1) — needs a live LiteLLM
   # proxy in front of Ollama, pinned per spec/06_DECISIONS.md ADR-020. A
@@ -1052,7 +1072,8 @@ jobs:
       - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/conformance/model_port/test_suite_vision.py
 
   test:
-    runs-on: ubuntu-latest
+    # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
+    runs-on: [self-hosted, osprey]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -1064,6 +1085,13 @@ jobs:
       # with the synthetic identities its live test reads as (`test_s3_connector_live.py`, which this
       # job collects and which skips without `OSPREY_S3_STANDIN`). Not a `services:` entry: a service
       # container takes no command, and this one needs its identities file.
+      - name: Helm 3.16.3 (GitHub's runner image had Helm; the chart's policy tests render with it)
+        run: |
+          dir="$RUNNER_TEMP/helm-3.16.3" && mkdir -p "$dir" && cd "$dir"
+          curl -fsSLO https://get.helm.sh/helm-v3.16.3-linux-amd64.tar.gz
+          echo "f5355c79190951eed23c5432a3b920e071f4c00a64f75e077de0dd4cb7b294ea  helm-v3.16.3-linux-amd64.tar.gz" | sha256sum -c -
+          tar -xzf helm-v3.16.3-linux-amd64.tar.gz && echo "$dir/linux-amd64" >> "$GITHUB_PATH"
+      - run: docker rm -f s3-standin 2>/dev/null || true
       - run: >-
           docker run -d --name s3-standin -p 127.0.0.1:58333:8333
           -v ${{ github.workspace }}/OspreyFlow_Build/tests/connectors/golden/seaweedfs_s3.json:/etc/seaweedfs/s3.json:ro
@@ -1272,12 +1300,16 @@ jobs:
           ../OspreyFlow_Build/tests
       # The shared package's own unit tests (ADR-152 decision 6).
       - run: npm test --workspace packages/glass-shared
+      - name: Remove the S3 stand-in (a self-hosted runner keeps it otherwise)
+        if: ${{ always() }}
+        run: docker rm -f s3-standin 2>/dev/null || true
 
   # The page service's front-end tests (0.7.5, F5 and P4): its vitest suite with the kit (recorded Conduit answers,
   # accessibility, scripts off, the every-page rules), its type check, the GOV.UK scenario tests, and its Playwright keyboard
   # specs (R18 follow-up).
   test-pages:
-    runs-on: ubuntu-latest
+    # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
+    runs-on: [self-hosted, osprey]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -1286,7 +1318,8 @@ jobs:
       - run: uv sync
       - run: npm ci
       # The kit's contrast check (ruling R18) measures pages in Chromium.
-      - run: npx playwright install --with-deps chromium
+      # Chromium's system packages are installed once on the self-hosted server (the owner's admin step).
+      - run: npx playwright install chromium
         working-directory: OspreyFlow_Core/apps/pages
       - name: make test-pages
         working-directory: .

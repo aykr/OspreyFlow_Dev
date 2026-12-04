@@ -226,7 +226,8 @@ describe("Analyse networks' Continue (ruling R18)", () => {
     expect(opened.status).toBe(200);
     const after = await w.glass();
     expect(after?.lines).toEqual(["2 cases open to you", "Continue: Harbour watch"]);
-    expect(after?.links).toEqual([["Harbour watch", "/cases?case=k-harbour"]]);
+    // Continue opens the case, so its graph (R54).
+    expect(after?.links).toEqual([["Harbour watch", "/cases/graph?case=k-harbour"]]);
   });
 
   it("HC2b: access control: a last case no longer in the person's own list is not named", async () => {

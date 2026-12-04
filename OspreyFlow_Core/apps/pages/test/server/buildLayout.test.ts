@@ -134,6 +134,8 @@ describe("the build's GOV.UK tree steps (slice GR2a)", () => {
     expect(bareImports('import { HELP_TITLE } from "@ospreyflow/glass-shared";')).toEqual(["@ospreyflow/glass-shared"]);
     expect(bareImports('import x from "events";\nconst y = require("graphology");\nvoid import("zustand");')).toEqual(["events", "graphology", "zustand"]);
     expect(bareImports('const c = [{ key: "from", header: "From" }, { key: "import", n: "x" }];')).toEqual([]);
+    expect(bareImports('q.append("hour-from", String(c.from)); field === "hour-from" || x;')).toEqual([]);
+    expect(bareImports('import { a } from "left-pad";')).toEqual(["left-pad"]);
   });
 
   it("the built service, started for the govuk tree from where the workspace package cannot be found, serves /help, / and its error page", () => {
@@ -217,8 +219,9 @@ describe("the build's font list, which the map's glyph route reads (slice GG5b1)
 /** The package specifiers a built file imports that are not a path or a built-in: what a run-time stage with no workspace would lack. */
 function bareImports(code: string): string[] {
   // `from` as the keyword, never the end of a string or a property (slice GG2d: the Matrix's column key `"from"`, followed by the next
-  // string on the line, read as an import of `, header: `); `import` and `require` likewise.
-  return [...code.matchAll(/(?:(?<!["'\w.$])from\s*|(?<!["'\w.$])import\s*\(?\s*|(?<!["'\w.$])require\(\s*)["']([^"'./][^"']*)["']/g)]
+  // string on the line, read as an import of `, header: `); `import` and `require` likewise. Nor the end of a hyphened word (batch 8: the
+  // graph's timeline's field `"hour-from"`, read as an import of `, String(…`): no import follows a hyphen.
+  return [...code.matchAll(/(?:(?<![-"'\w.$])from\s*|(?<!["'\w.$])import\s*\(?\s*|(?<!["'\w.$])require\(\s*)["']([^"'./][^"']*)["']/g)]
     .map((match) => match[1] as string)
     .filter((specifier) => !specifier.startsWith("node:"));
 }

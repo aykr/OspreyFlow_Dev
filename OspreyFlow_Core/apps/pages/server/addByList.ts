@@ -158,7 +158,9 @@ async function addPost(req: Request, res: Response): Promise<void> {
   if (reply.status === 413) return stop(422, "said", { says: ADD_WORDS.tooMany(typeof answer?.received === "number" ? answer.received : MAX + 1) });
   const cap = reply.status === 409 ? capOf(reply.json) : undefined;
   if (cap !== undefined) return stop(409, "cap", { says: cap });
-  if (reply.status === 403) return stop(403, "said", { says: ADD_WORDS.editorNeeded });
+  // The route needs the right to investigate: that refusal is said as the right, not the Editor level (REQ-044; the N1 to N3 review, F2).
+  const wantsRight = (reply.json as { detail?: { error?: unknown } } | undefined)?.detail?.error === "right_required";
+  if (reply.status === 403) return stop(403, "said", { says: wantsRight ? ADD_WORDS.rightNeeded : ADD_WORDS.editorNeeded });
   if (reply.status >= 400) {
     delete req.session.addList;
     return notFound(res);

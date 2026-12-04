@@ -46,6 +46,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_THE_CREATOR, VIEW_NOT_FOUND, casesConduit, caseViewOf, meOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, View } from "./casesConduit.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PATH = "/cases";
 const NOWHERE = "/nothing-is-served-here";
@@ -185,7 +186,8 @@ const saveFields = (over: Record<string, string> = {}): Record<string, string> =
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 /** Text as a reader hears it: runs of space made one, and none before a colon (a visually hidden part of a name starts with one). */
 const tidy = (text: string): string => text.replace(/\s+/g, " ").replace(/ ([:,.])/g, "$1").trim();
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
@@ -413,7 +415,7 @@ function offerProblems(html: string, caseId: string, sent: string[]): string[] {
 /** What the boards sentence must be (CS49): said, with its link to the case's boards page. */
 const boardsProblems = (html: string, caseId: string): string[] => {
   const found: string[] = [];
-  if (!partText(html).includes("Drawing boards are not listed here.")) found.push("the boards sentence is not said");
+  if (!partText(html).includes("Whiteboards are not listed here.")) found.push("the boards sentence is not said");
   if (!focusable(partOf(html)).some((s) => s.href === boardsHrefOf(caseId))) found.push("the part has no link to the case's boards page");
   return found;
 };
@@ -575,7 +577,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     expect(idProblems(drawn.text)).toEqual([]);
   });
 
-  it("CS49: the part says drawing boards are not listed here, with a link to the case's boards page, and lists no board", async () => {
+  it("CS49: the part says whiteboards are not listed here, with a link to the case's boards page, and lists no board", async () => {
     const w = await world();
     const res = await getAs(w, pageOf("c-harbour"));
     expect(boardsProblems(res.text, "c-harbour")).toEqual([]);
@@ -1032,7 +1034,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
         expect(planted, to).not.toBe(real);
         expect(neverProblems(planted), to).not.toEqual([]);
       }
-      const noBoards = real.replace(/<p>Drawing boards are not listed here\. <a[^>]*>[^<]*<\/a><\/p>/, "");
+      const noBoards = real.replace(/<p>Whiteboards are not listed here\. <a[^>]*>[^<]*<\/a><\/p>/, "");
       expect(noBoards).not.toBe(real);
       expect(boardsProblems(real, "c-harbour")).toEqual([]);
       expect(boardsProblems(noBoards, "c-harbour")).not.toEqual([]);

@@ -38,6 +38,9 @@
 {% elif view.kind == "too-large" %}
 <h1>{{ words.tooLargeTitle }}</h1>
 <p>{{ view.said }}</p>
+{% elif view.kind == "needs-investigate" %}
+<h1>{{ words.title }}</h1>
+{{ problem({ happened: words.needsInvestigate, todo: "" }) }}
 {% elif view.kind == "needs-right" %}
 <h1>{{ words.title }}</h1>
 {{ problem({ happened: words.needsRight, todo: words.needsRightTodo }) }}

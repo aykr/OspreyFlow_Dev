@@ -45,7 +45,9 @@ describe("the map without a view chooses one (slice M1)", () => {
     expect(page.status).toBe(200);
     await checkPage(page);
     expect(page.text).toContain(MAP_CHOOSE_WORDS.noView);
-    expect(page.html).toContain('href="/cases?case=c-harbour"');
+    // How to make one: save a view on the case's page, where saving is; the way back opens the case's graph (the R54 fixes' review, N3).
+    expect(page.html).toContain('href="/cases?case=c-harbour#saved-views"');
+    expect(page.html).toContain('href="/cases/graph?case=c-harbour"');
   }, 30_000);
 
   it("MC3: a case the reader may not see, or none, is the page of a path nothing serves", async () => {

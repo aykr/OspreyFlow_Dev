@@ -86,7 +86,8 @@ describe("the form", () => {
     expect(page.status).toBe(200);
     await checkPage(page);
     const main = mainOf(page.html);
-    const form = main.querySelector("form");
+    // The page's own form: the case bar above it is the frame's (0.7.5 batch 8).
+    const form = main.querySelector("form:not([data-case-bar])");
     expect(form?.getAttribute("method")).toBe("post");
     expect(form?.querySelector("input[name='label'][type='text']")).not.toBeNull();
     for (const end of ["from", "to"]) {

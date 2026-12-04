@@ -84,12 +84,16 @@ async function findGet(req: Request, res: Response, caseId: string): Promise<voi
   const held = rights.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
   if (!Array.isArray(held)) return page(502, { kind: "unreadable" });
   if (!held.includes("trace_ownership")) return page(403, { kind: "needs-right" });
+  // The find is the case's suggest, which needs the right to investigate: without it the page says so and offers no search, never the
+  // 404 page (REQ-044; the sweep, B8S1). An item's risk itself needs only the right to trace ownership.
+  if (!held.includes("investigate")) return page(403, { kind: "needs-investigate" });
   const text = typeof typed === "string" ? typed.trim() : "";
   if (typed === undefined) return page(200, { kind: "find", typed: "" });
   if (text.length < SUGGEST_MIN_CHARS) return page(400, { kind: "find", typed: text, error: RISK_WORDS.tooShort });
   const found = await readAs(conduit, { method: "POST", path: v1("investigations", caseId, "suggest"), json: { query: text, limit: SUGGEST_LIMIT, mode: "contains", ignore_case: true } });
   if (found === "unreachable") return page(502, { kind: "unreadable" });
   if (found.status === 401) return page(401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  if (found.status === 403 && (found.json as { detail?: { error?: unknown } } | undefined)?.detail?.error === "right_required") return page(403, { kind: "needs-investigate" });
   if (found.status === 403 || found.status === 404) return notFound(res);
   const matches = found.status === 200 ? matchesOf(found.json) : undefined;
   if (matches === undefined) return page(502, { kind: "unreadable" });

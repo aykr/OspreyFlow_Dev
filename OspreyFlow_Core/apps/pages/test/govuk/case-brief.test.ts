@@ -34,6 +34,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { briefConduit, briefWorld } from "./caseBriefConduit.js";
 import type { BriefConduit, BriefConduitOptions, Call } from "./caseBriefConduit.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const CASE = "c-pier";
 const BRIEF = `/cases?case=${CASE}&brief=1`;
@@ -183,7 +184,8 @@ describe("a case's brief written by form (scenario CS, GR1g1)", () => {
     const w = await signedIn();
     const page = await getAs(w, BRIEF);
     expect(textOf(page.text)).toContain(BRIEF_WORDS.rule5);
-    expect(page.text).not.toMatch(/suggest/i);
+    // The brief's own words (the case bar's sentence that answers are suggested by AI is the frame's: 0.7.5 batch 8).
+    expect(withoutCaseBar(page.text)).not.toMatch(/suggest/i);
     w.conduit.calls.splice(0);
     await postAs(w, [["action", "brief-status"], ["requirement", "r-berth"], ["status", "answered"]]);
     expect(writeProblems(w.conduit.calls, "PUT", `${ROUTE}/requirements/r-berth/status`, { status: "answered" })).toEqual([]);

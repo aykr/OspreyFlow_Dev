@@ -183,6 +183,7 @@ export const CONNECTIONS_WORDS = {
   lookFurther: (degree: number): string => `Look for routes at ${plural(degree, "degree", "degrees")}`,
   toPaths: "Find paths",
   unreadable: `The connections could not be read just now. ${UNREADABLE_TAIL}`,
+  noRight: "Finding connections needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
   toCase: "Back to the case",
   back: "Back to Home",
 } as const;

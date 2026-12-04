@@ -33,8 +33,27 @@ import { ADD_WORDS } from "./batchWords.js";
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const COUNT = new Intl.NumberFormat("en-GB");
 
+/** Every answer's label, with the AI mark (0.7.5 batch 8; the owner's ruling R50 F), and the line under it. Exported for the graph page,
+ * which says the same of an answer it shows. */
+export const suggestedByAi = "Suggested by AI";
+export const checkAgainstCase = "Check it against the case before you rely on it.";
+
+/** Batch 8 (R50 B, F): Ask beside the graph, on the graph page. */
+export const ASK_BESIDE_WORDS = {
+  heading: "Ask AI about this case",
+  says: "Answers are suggested by AI. Check them against the case before you rely on them.",
+  latest: "The latest answer",
+  nobody: "Nobody has asked a question in this case yet.",
+  unread: "The case's conversation could not be read just now. Nothing has changed. Try again in a few minutes.",
+  whole: "The whole conversation, on the Ask page",
+  show: "Show on the graph",
+  askButton: "Ask",
+} as const;
+
 export const ASK_WORDS = {
   title: "Ask & Chat",
+  suggested: suggestedByAi,
+  checkIt: checkAgainstCase,
   lede: "The case's own conversation: each question and the model's answer to it, oldest first. This page only shows them.",
   noQuestions: "Nobody has asked a question in this case yet.",
   askedOn: (when: string): string => `Asked on ${when}`,
@@ -597,12 +616,14 @@ export function notShownOf(body: unknown): number | undefined {
   return body["not_shown"] as number;
 }
 
-export function askFields(posted: unknown): { question: string; action: AskAction } | undefined {
+export function askFields(posted: unknown): { question: string; action: AskAction; back?: "graph" } | undefined {
   if (!isObject(posted)) return undefined;
-  const { question, action, ...rest } = posted;
+  const { question, action, back, ...rest } = posted;
   if (Object.keys(rest).some((key) => key !== "_csrf")) return undefined;
   if (typeof question !== "string" || (action !== "check" && action !== "ask")) return undefined;
-  return { question, action };
+  // Batch 8 (R50 B): the form beside the graph says so, `back=graph`, and nothing else; anything else in `back` is not this form.
+  if (back !== undefined && back !== "graph") return undefined;
+  return back === "graph" ? { question, action, back } : { question, action };
 }
 
 export interface Problem {

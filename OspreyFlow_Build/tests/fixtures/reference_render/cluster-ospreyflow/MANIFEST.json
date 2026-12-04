@@ -42,8 +42,8 @@
     },
     {
       "path": "chart/templates/networkpolicies.yaml",
-      "sha256": "b6179532c249684b7830f6c594da9cdb6143d8a59ed650b0a08e8d046635bf87",
-      "size": 6866
+      "sha256": "1f25b8be550770386e63c326320c0c6b1413b4257c563a5d700e0ad8354d1816",
+      "size": 6942
     },
     {
       "path": "chart/templates/searchindex.yaml",

@@ -52,13 +52,14 @@ import type { PageModule } from "./pages.js";
 import { inside, readBoundary, ringOf } from "./views/batch6Boundary.js";
 import { BOUNDARY_WORDS, MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place } from "./views/caseMapWords.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readOpened, savedViewHref } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { saveOffer } from "./viewsList.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -178,12 +179,14 @@ function atHref(caseId: string, viewId: string, lat: number, lng: number, name: 
 }
 
 /**
- * The map with a case and no view (0.7.5 batch 6, slice M1): the case's saved views, each a link to its own map. Two reads as the person:
+ * The map with a case and no view (0.7.5 batch 6, slice M1): the case's saved views, each a link to its own map. Two reads as the person
+ * (and, for a case with none, a third, `GET /v1/me/rights`: the way to save one is offered only to a holder of the right to investigate,
+ * O1 of the sweep's review):
  * the views (`GET /v1/investigations/{id}/views`, behind the case's level) and `GET /v1/me` (whose each view is). A case the reader may
  * not see, or none, is the page of a path nothing serves, as a view's refusal is.
  */
 async function chooseView(req: Request, res: Response, caseId: string): Promise<void> {
-  const toCase = caseHref(caseId);
+  const toCase = caseGraphHref(caseId);
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
@@ -204,7 +207,13 @@ async function chooseView(req: Request, res: Response, caseId: string): Promise<
     const part = views.status === 200 && me.status === 200 ? viewsPart(caseId, views.json, me.json) : undefined;
     if (part === undefined) return unreadable();
     const rows = part.rows.map((row) => ({ name: row.name, who: row.shared ? MAP_CHOOSE_WORDS.shared : MAP_CHOOSE_WORDS.onlyYou, href: caseMapHref(caseId, row.id) }));
-    res.render("map-choose", { title: MAP_CHOOSE_WORDS.title, page: "case-map", words: MAP_CHOOSE_WORDS, view: { rows, toCase } });
+    // O1 (the sweep review): saving a view needs the right to investigate (About this case answers anyone else with the 404 page), so the
+    // way to save one is offered only to a holder; anyone else is told the right in words (REQ-044).
+    const rights = rows.length === 0 ? await conduit({ path: v1("me", "rights") }) : undefined;
+    if (rights?.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
+    const saving = saveOffer(rights);
+    const save = saving === "held" ? { saveHref: `${caseHref(caseId)}#saved-views` } : { saveSays: saving === "not held" ? MAP_CHOOSE_WORDS.noneNeedsRight : MAP_CHOOSE_WORDS.noneUnread };
+    res.render("map-choose", { title: MAP_CHOOSE_WORDS.title, page: "case-map", words: MAP_CHOOSE_WORDS, view: { rows, toCase, ...save } });
   } catch (error) {
     if (error instanceof ConduitUnreachable) return unreadable();
     throw error;
@@ -223,7 +232,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const insideField = req.query["inside"];
   if (!plain(caseId) || !plain(viewId) || !optional(find) || !optional(atField) || !optional(nameField) || !optional(cellField) || !optional(boundaryField) || !optional(insideField)) return notFound(res);
   const at = atField === undefined ? undefined : atOf(atField, nameField);
-  const toCase = caseHref(caseId);
+  const toCase = caseGraphHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
   const settings = req.app.locals["studio"] as Settings;
@@ -356,7 +365,7 @@ async function caseMapPost(req: Request, res: Response): Promise<void> {
   const gazetteerId = fields?.["gazetteer"];
   if (!plain(caseId) || !plain(viewId) || !plain(datasetId) || !plain(gazetteerId) || (action !== "add" && action !== "remove")) return notFound(res);
   const back = caseMapHref(caseId, viewId);
-  const failed = (status = 502): void => void res.status(status).render("case-map", context(PLACES_WORDS.changeFailed, { kind: "change-failed", toView: back, toCase: caseHref(caseId) }));
+  const failed = (status = 502): void => void res.status(status).render("case-map", context(PLACES_WORDS.changeFailed, { kind: "change-failed", toView: back, toCase: caseGraphHref(caseId) }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return failed(503);
@@ -375,7 +384,7 @@ async function caseMapPost(req: Request, res: Response): Promise<void> {
     throw error;
   }
   if (reply.status === 401) {
-    res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase: caseHref(caseId) }, { ended: refusalWords(401, undefined, "") }));
+    res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase: caseGraphHref(caseId) }, { ended: refusalWords(401, undefined, "") }));
     return;
   }
   const sentence = (PLACES_WORDS.refused as Record<number, string>)[reply.status];

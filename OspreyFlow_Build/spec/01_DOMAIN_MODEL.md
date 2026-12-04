@@ -13,8 +13,8 @@ bespoke application.
 The ontology is a YAML document validated against a JSON Schema at startup:
 
 ```yaml
-# ontology/default.yaml (abridged; version 17 is in force, ADR-127 Amendment 37)
-version: 17
+# ontology/default.yaml (abridged; version 18 is in force: the owner's ruling R48 of 3 December 2026)
+version: 18
 entity_types:
   - name: Person
     pole_class: person           # POLE upper class — see §1.1
@@ -49,6 +49,8 @@ entity_types:
     pole_class: location
     channel: ochre
     shape: pin
+    properties:
+      - {name: camera_kind, type: string, indexed: true}  # v18 (R48): a camera, and of which kind
   - name: Organisation
     pole_class: organisation
     channel: azure
@@ -73,6 +75,11 @@ entity_types:
     pole_class: object
     channel: jade
     shape: triangle
+    identifiers: [vrm]                            # v18 (R48): found by its registration mark
+    properties:
+      - {name: vrm, type: string, indexed: true}
+      - {name: colour, type: string}
+      - {name: body_type, type: string}
   - name: Asset
     pole_class: object
     channel: rose
@@ -88,7 +95,8 @@ entity_types:
 edge_types:
   - {name: COMMUNICATED_WITH, from: [Endpoint], to: [Endpoint], directed: true, temporal: true, basis: direct}
   - {name: USES,              from: [Person, Organisation], to: [Endpoint, Device], directed: true, basis: direct}  # Organisation from v16
-  - {name: PRESENT_AT,        from: [Person, Device, Vehicle], to: [Location], temporal: true, basis: direct}
+  - {name: PRESENT_AT,        from: [Person, Device, Vehicle], to: [Location], temporal: true, basis: direct}  # v18 (R48): optional lat, lon (float), where it was seen
+  - {name: KEEPER_OF,         from: [Person], to: [Vehicle], directed: true, basis: direct}  # v18 (R48): the keeper of a vehicle
   - {name: MENTIONED_IN,      from: ["*"], to: [Document], directed: true, basis: direct}
   - {name: VERIFIED_BY,       from: [Person, Organisation], to: [Document], directed: true, basis: direct}  # v16, ADR-109 phase F
   - {name: ALERTED_ON,        from: [Alert], to: ["*"], directed: true, basis: probabilistic, system: true}  # v15, ADR-109

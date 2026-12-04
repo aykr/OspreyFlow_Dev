@@ -146,9 +146,17 @@ export function saidEvery(ms: number, now: () => number): (say: () => void) => v
 }
 
 /** The one first-seen read: the case, and the window when the page has one. */
-export async function readFirstSeen(caseId: string, csrf: string, window: ClockWindow | null, fetcher: (url: string, init: RequestInit) => Promise<Response> = (u, i) => fetch(u, i)): Promise<FirstSeenAnswer | undefined> {
+export async function readFirstSeen(
+  caseId: string,
+  csrf: string,
+  window: ClockWindow | null,
+  fetcher: (url: string, init: RequestInit) => Promise<Response> = (u, i) => fetch(u, i),
+  cells?: readonly { weekday: number; hour: number }[],
+): Promise<FirstSeenAnswer | undefined> {
   try {
-    const filter = window ? { investigation_scope: caseId, window: { valid_from: window.validFrom, valid_to: window.validTo } } : { investigation_scope: caseId };
+    const base = window ? { investigation_scope: caseId, window: { valid_from: window.validFrom, valid_to: window.validTo } } : { investigation_scope: caseId };
+    // Batch 8 (R50 D): the weekly grid's chosen cells narrow the read, so what lights and what plays are the cells' (none: no key).
+    const filter = cells && cells.length > 0 ? { ...base, weekday_hours: cells.map((c) => ({ weekday: c.weekday, hour: c.hour })) } : base;
     const answer = await fetcher("/v1/analytics/first-seen", {
       method: "POST",
       credentials: "same-origin",

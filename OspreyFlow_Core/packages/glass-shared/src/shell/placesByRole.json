@@ -520,6 +520,13 @@
    "places": [],
    "answered_hidden": []
   },
+  "right:read_store_commands": {
+   "rights": [
+    "read_store_commands"
+   ],
+   "places": [],
+   "answered_hidden": []
+  },
   "right:record_assessment": {
    "rights": [
     "record_assessment"

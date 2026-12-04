@@ -21,6 +21,7 @@ import type { Assets } from "../helpServer.js";
 import { ALL_PAGES } from "../../../server/allPages.js";
 import { partTexts } from "../../support/caseParts.js";
 import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
+import { CASE_BAR_STOPS_BY_LABEL } from "../../support/caseBar.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -75,22 +76,25 @@ test.describe("the cases page with scripts", () => {
     });
   });
 
-  test("CK2: Enter on a case's name opens its page; its stops come in order; Enter on the way back returns to the list, and Home is Home", async ({ page }) => {
+  test("CK2: Enter on a case's name opens its graph, and on About this case its page (R54); its stops come in order; Enter on the way back returns to the list, and Home is Home", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base);
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
-      await page.getByRole("link", { name: "Harbour watch" }).focus();
+      // About this case, beside the case's name, opens the case's own page (R54). The name itself opens the graph: the last step.
+      // The hidden words name the case: "About this case for Harbour watch" (the R54 review's W4).
+      await page.getByRole("link", { name: "About this case for Harbour watch", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await expect(page.getByText("Which vessels berth after dark?")).toBeVisible();
       expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
       // The case's drawing boards (slice GG4a): Enter on the link opens the boards page of this case; the boards page's own walk is
       // `boards.spec.ts`. Back by the browser's history.
-      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour$`));
       await page.goBack();
@@ -119,13 +123,20 @@ test.describe("the cases page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+      // Opening a case opens its graph (R54); the graph's own walks are `live-graph.spec.ts` and `graph-batch8.spec.ts`. Last, after
+      // the case's own page.
+      await openCases(page, base);
+      await page.getByRole("link", { name: "Harbour watch", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
     });
   });
 
   test("CK4: Enter on each of the contents' links takes the reader to its part; the history is a table of the steps with no stop of its own", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      for (const [name, part] of [["About this case", "about"], ["Brief", "brief"]] as const) {
+      // The facts' part is Case details, the page itself About this case (R54).
+      for (const [name, part] of [["Case details", "about"], ["Brief", "brief"]] as const) {
         await page.getByRole("link", { name, exact: true }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
@@ -157,7 +168,7 @@ test.describe("the cases page with scripts", () => {
       await expect(page.getByRole("banner")).toHaveCount(1);
       await expect(page.getByRole("main")).toHaveCount(1);
       const table = page.getByRole("table", { name: "Your cases" });
-      await expect(table.getByRole("columnheader")).toHaveText(["Case", "Your level", "Domains", "Datasets", "Made"]);
+      await expect(table.getByRole("columnheader")).toHaveText(["Case", "Your level", "Domains", "Datasets", "Made", "Details"]);
       await expect(table.getByRole("rowheader")).toHaveText(["Harbour watch", /^Ferry routes\s*You closed this case's tab$/]);
     });
   });
@@ -215,7 +226,9 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "button: Create case");
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keyboard watch");
+        // The case's page is About this case, its name the caption above the heading (R54).
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+        await expect(page.locator("[data-case-caption]")).toHaveText("Keyboard watch");
         await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in Load data");
         await expect(page.getByRole("main")).toContainText("Quay ledger");
         await expect(page.getByRole("main")).toContainText("Financial fraud and AML (FIBO)");
@@ -242,14 +255,18 @@ test.describe("New case by keyboard", () => {
         await page.keyboard.type("Night berths");
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled case");
+        // The case's page is About this case, its name the caption above the heading (R54).
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+        await expect(page.locator("[data-case-caption]")).toHaveText("Untitled case");
         await tabTo(page, "a: Skip to main content");
         // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
         await tabTo(page, "a: Analyse networks");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
+        // The case bar (0.7.5 batch 8): the words box, Search and Ask.
+        for (const stop of CASE_BAR_STOPS_BY_LABEL) await tabTo(page, stop);
         await tabTo(page, "a: Open Load data for this case");
-        await tabTo(page, "a: About this case");
+        await tabTo(page, "a: Case details");
         await tabTo(page, "a: What you can do in this case");
         await tabTo(page, "a: Brief");
         await tabTo(page, "a: History");
@@ -258,7 +275,7 @@ test.describe("New case by keyboard", () => {
         // Every page the case has (slice C1), in the list's order.
         for (const words of partTexts("k-harbour", ALL_PAGES)) await tabTo(page, `a: ${words}`);
         await tabTo(page, "a: Change the brief");
-        await tabTo(page, "a: See this case's drawing boards");
+        await tabTo(page, "a: See this case's whiteboards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
         await tabTo(page, "a: Back to your cases");
       },
@@ -271,7 +288,7 @@ test.describe("a case's saved views with scripts", () => {
   test("CK7 (CS60): Tab and typing fill the save form, Enter saves the view, and the case's page says so and lists it", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      await page.getByRole("link", { name: "See this case's drawing boards" }).focus();
+      await page.getByRole("link", { name: "See this case's whiteboards" }).focus();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
       await page.keyboard.type("Spring arrivals");
@@ -350,8 +367,9 @@ test.describe("a case's saved views with scripts", () => {
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      // The way back opens the case's graph, which every reader of the case may open (the sweep, B8S1).
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
     });
   });
   test("CK11 (CS84): Tab reaches the checked radio, an arrow key chooses another, and Enter on the button changes what the case reads", async ({ page }) => {

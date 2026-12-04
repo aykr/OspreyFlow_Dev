@@ -4,7 +4,9 @@
 // `../keyboard/boards.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+// Told apart by the element, not its words: the case bar's words box and the new-board name are both "input: " (0.7.5 batch 8).
+import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
 import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
@@ -21,7 +23,7 @@ test.describe("the boards page with scripts switched off", () => {
   test("BO1: both pages are complete and their stops come in the same order", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base);
-      await expect(page.getByRole("table", { name: "Drawing boards in this case" }).getByRole("row")).toHaveCount(3);
+      await expect(page.getByRole("table", { name: "Whiteboards in this case" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
       await openBoards(page, base, QUAY_PATH);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
@@ -44,13 +46,15 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByText("No items are shown on this board.")).toBeVisible();
       await page.getByRole("link", { name: "Back to this case's boards" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
       await page.getByRole("link", { name: "Back to this case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
-      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      // The case's page is About this case, its name the caption above the heading (R54).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
+      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
       await page.getByRole("link", { name: "Back to Home" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");

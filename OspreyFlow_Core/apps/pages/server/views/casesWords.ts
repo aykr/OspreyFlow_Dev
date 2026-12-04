@@ -31,11 +31,14 @@ export { utcStampOf };
 
 export const CASES_WORDS = {
   listTitle: "Your cases",
-  lede: "The cases you hold a level on. Open a case to work on it: its name takes you to its page.",
+  lede: "The cases you hold a level on. Open a case to work on it: its name opens its graph.",
+  // Beside each case's name (R54): its own page, with its brief, history, saved views and settings. Its case is said to a screen reader.
+  aboutLink: "About this case",
   // REQ-064 (slice C3): beside the name of the case the person last opened.
   lastOpened: "You last opened this case",
   caption: "Your cases",
-  columns: ["Case", "Your level", "Domains", "Datasets", "Made"],
+  // The last column holds each case's About this case (R54), its own page: the name opens its graph.
+  columns: ["Case", "Your level", "Domains", "Datasets", "Made", "Details"],
   closed: "You closed this case's tab",
   noCases: "You have no cases to show.",
   // An empty list is said as none shown, never as "none": the route sends no dataset to a reader holding no right (ADR-099
@@ -58,8 +61,10 @@ export const CASES_WORDS = {
   attached: "Attached to it",
   contentsTitle: "Contents",
   // The case page's parts, in order: each an address on the page (its heading's id) and the words of its link.
+  // The page is titled About this case (R54), so the section of its facts is named for what it holds.
+  facts: "Case details",
   contents: [
-    { href: "#about", text: "About this case" },
+    { href: "#about", text: "Case details" },
     { href: "#parts", text: "What you can do in this case" },
     { href: "#brief", text: "Brief" },
     { href: "#history", text: "History" },
@@ -76,7 +81,7 @@ export const CASES_WORDS = {
   unreadableList: "Your cases could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   unreadableCase: "This case could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   // The case's drawing boards (slice GG4a; scenario BD): a link to the boards page, which reads the boards' own route.
-  boards: "Drawing boards in this case",
+  boards: "Whiteboards in this case",
   // The case's timeline (slice GG3c; scenario TL): a link to the timeline page, which reads the case's own counts.
   timeline: "The case's timeline",
   // The case's settings and access (slice GR1f1): a link with the case's facts, after its boards.
@@ -94,6 +99,10 @@ export const CASES_WORDS = {
   // ruled words (26 November 2026) and `spec/02`'s.
   newCase: "New case",
   rightsUnread: "Whether you can make cases could not be read just now, so New case is not offered.",
+  // The review's M1 (R54): About this case reads the case's brief, which needs the right to investigate; it is offered only to a holder
+  // of the right, and a reader without it is told which right (REQ-044). Said in the list and in the case bar alike.
+  aboutNeedsRight: "About this case needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
+  aboutUnread: "Whether you may read About this case could not be read just now, so it is not offered.",
   cannot: "You cannot make cases",
   caseName: "Case name",
   caseNameHint: `Left empty, the case is called ${UNTITLED_CASE}.`,
@@ -242,6 +251,8 @@ const isTime = (value: unknown): value is string => isText(value) && !Number.isN
 
 /** The address of a case's page: one page with the case in its query (a page's path is a plain path: `pages.ts`). */
 export const caseHref = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
+/** Where a case is opened (the owner's ruling R54, as in 0.7.0): its graph. The case's own page, `caseHref`, is About this case. */
+export const caseGraphHref = (id: string): string => `/cases/graph?case=${encodeURIComponent(id)}`;
 /** The address of a case's drawing boards (slice GG4a): the boards page, under the cases page, in the same query form. */
 export const caseBoardsHref = (id: string): string => `/cases/boards?case=${encodeURIComponent(id)}`;
 /** The address of a case's timeline (slice GG3c): the timeline page, under the cases page, in the same query form. */
@@ -288,7 +299,8 @@ export function listView(body: unknown): ListView | undefined {
   return {
     kind: "table",
     rows: listings.map((row) => ({
-      href: caseHref(row.id),
+      href: caseGraphHref(row.id),
+      aboutHref: caseHref(row.id),
       name: caseLabel(row),
       closed: row.tab_hidden,
       level: LEVEL_WORDS[row.level].name,

@@ -51,6 +51,7 @@ export const ADD_WORDS = {
   saveSmaller: "Save a smaller view…",
   fewer: "Add fewer at once",
   editorNeeded: "You need the Editor level on this case to change its graph. Nothing was added.",
+  rightNeeded: "Adding items to the graph needs the right to investigate, which your account does not hold. Ask an administrator to give it to you. Nothing was added.",
   failed: "The list could not be counted or added just now. Nothing was added. Try again in a few minutes.",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toGraph: "Back to the live graph",

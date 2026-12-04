@@ -19,8 +19,9 @@ CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 DOCS = CORE / "docs"
 PORTS = CORE / "packages" / "ports"
 FOUR = {"GraphPort", "AnalyticsPort", "ComputePort", "ModelPort"}
-#: GraphPort's own bulk loading path, in `ports/graph.py` beside it: not a port of its own to a reader.
-NOT_A_PORT_OF_ITS_OWN = {"BulkGraphLoader"}
+#: GraphPort's own optional capabilities, in `ports/graph.py` beside it: not ports of their own to a reader. The bulk loading path
+#: (ADR-058), and a graph adapter saying the commands it sends for one row (ADR-003 Amendment 2 point 6, 0.7.5 batch 1).
+NOT_A_PORT_OF_ITS_OWN = {"BulkGraphLoader", "DescribesLoads"}
 #: How the guides name each narrow port.
 NARROW_NAMES = {"MediaStore": "media store", "RecognisePort": "recognition port", "IndexFeedSource": "`IndexFeedSource`"}
 COUNTS = {2: "Two", 3: "Three", 4: "Four", 5: "Five"}

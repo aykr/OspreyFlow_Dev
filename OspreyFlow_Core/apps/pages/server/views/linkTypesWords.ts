@@ -60,6 +60,9 @@ export const LINK_TYPES_WORDS = {
   unreadable: "The case's link types could not be read just now. Try again in a few minutes.",
   failed: "The link type could not be proposed just now. Nothing was changed. Try again in a few minutes.",
   toList: "Back to the case's link types",
+  // The case's list of link types needs the right to investigate (its route's gate; the sweep, B8S1).
+  listTitle: "The case's link types",
+  listNeedsRight: "The case's link types need the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
   toGraph: "Back to the case's live graph",
   errorPrefix: "Error:",
 } as const;

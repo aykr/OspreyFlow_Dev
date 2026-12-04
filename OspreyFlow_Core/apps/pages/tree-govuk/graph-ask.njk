@@ -1,0 +1,35 @@
+{#- Ask beside the graph (batch 8, 0.7.5; the owner's R50 (B) and (F), sketch 0.3 keys B and F), drawn at the top of the graph page's
+    side column when the address says `&ask=open` (the case bar's "Ask AI about this case" on this page). Complete without a script: the
+    heading with the AI mark beside its words; the sentence that answers are suggested by AI; the latest answer, its question, its lines
+    and its label "Suggested by AI" with the line to check it; *Show on the graph* (the Ask page's own form, which marks the answer's items
+    on this graph) where the Ask page offers it; the question's form (the Ask page's own, sent to its address with `back=graph`, so the
+    answer comes back here) for a holder of `ask_model` at Editor or Author, else what it needs (REQ-044); and the whole conversation on
+    the Ask page. Read by `server/liveGraph.ts`'s `askBeside`; the words are `server/views/askWords.ts`'s. -#}
+{% from "ui/aiMark.njk" import aiMark %}
+{% from "ui/button.njk" import button %}
+{% from "ui/textarea.njk" import textarea %}
+{% macro graphAsk(a, csrfToken) %}
+{% set W = a.words %}
+<section class="graph-ask" id="graph-ask" aria-labelledby="graph-ask-heading">
+<h3 id="graph-ask-heading">{{ aiMark({ words: W.beside.heading }) }}</h3>
+<p>{{ W.beside.says }}</p>
+{% if a.unread %}<p role="alert">{{ W.beside.unread }}</p>
+{% elif a.latest %}{% set e = a.latest %}
+<h4>{{ W.beside.latest }}: {{ e.question }}</h4>
+{% for line in e.answer %}<p>{{ line }}</p>
+{% endfor %}<p data-ai-label>{{ aiMark({ words: W.suggested }) }}. {{ W.checkIt }}</p>
+{% if a.may and a.may.show and e.items %}<form method="post" action="{{ a.formAction }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ e.items.id }}">
+{{ button({ text: W.beside.show, kind: "secondary", name: "action", value: "show" }) }}
+</form>{% endif %}
+{% else %}<p>{{ W.beside.nobody }}</p>
+{% endif %}
+{% if a.may and a.may.ask %}<form method="post" action="{{ a.formAction }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="back" value="graph">
+{{ textarea({ id: "graph-ask-question", name: "question", label: W.form.label, hint: W.form.hint }) }}
+<p>{{ W.form.wait }}</p>
+{{ button({ text: W.beside.askButton, name: "action", value: "ask" }) }}
+</form>
+{% elif a.may %}{% for need in a.may.askNeeds %}<p>{{ need }}</p>{% endfor %}
+{% endif %}
+<p><a href="{{ a.conversationHref }}">{{ W.beside.whole }}</a></p>
+</section>
+{% endmacro %}

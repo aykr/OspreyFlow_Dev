@@ -70,7 +70,14 @@ from services.api.entity_pictures import PICTURE_TYPES
 from services.api.ingest_sources import UploadRefused, validate_upload_name
 from services.ingest.engine import dedup_key
 
-from demo_fixtures import pid_files, pid_monitoring, pid_pictures, pid_plan, pid_writes
+from demo_fixtures import (
+    pid_chapter12,
+    pid_files,
+    pid_monitoring,
+    pid_pictures,
+    pid_plan,
+    pid_writes,
+)
 from demo_fixtures.datasets import PID, PID_SCALE
 from geo.image_dimensions import image_dimensions
 from knowledge_adapters import REGISTRY
@@ -409,7 +416,9 @@ def _reports(row: dict[str, str]) -> Entities:
             "Document",
             row["report_ref"],
             {
-                "title": row["title"], "sent_at": row["submitted_at"], "media_kind": "text",
+                "title": row["title"],
+                "sent_at": row["submitted_at"],
+                "media_kind": "text",
                 "document_kind": row["category"],
             },
         )
@@ -627,9 +636,7 @@ class Reader:
                 )
             elif columns and row.get(columns[0], ""):
                 record.instants.append(datetime.fromisoformat(row[columns[0]]))
-            props = {
-                name: row[pid_plan.property_column(shape, name)] for name in shape.properties
-            }
+            props = {name: row[pid_plan.property_column(shape, name)] for name in shape.properties}
             if not record.props:
                 record.props = props
             elif record.props != props:
@@ -650,9 +657,7 @@ def _read_all(
     return reader
 
 
-def _correct_the_teaching_cell(
-    file: str, number: int, row: dict[str, str]
-) -> dict[str, str]:
+def _correct_the_teaching_cell(file: str, number: int, row: dict[str, str]) -> dict[str, str]:
     """What the engineer does after the dry run: the source cell is fixed and the file run again."""
     if file == REPORTS and row["phone_mentioned"] == pid_plan.PID_TEACHING_BAD_NUMBER:
         return {**row, "phone_mentioned": CORRECTED_NUMBER}
@@ -824,8 +829,10 @@ def _compare(
         problems.append(f"link in the plan but not read: {key}")
     for key in sorted(got_links.keys() & expected_links.keys()):
         rec, want = got_links[key], expected_links[key]
-        interval = rec.span if rec.span is not None else (
-            (min(rec.instants), max(rec.instants)) if rec.instants else None
+        interval = (
+            rec.span
+            if rec.span is not None
+            else ((min(rec.instants), max(rec.instants)) if rec.instants else None)
         )
         if rec.occurrences != want["occurrences"]:
             wanted = want["occurrences"]
@@ -941,7 +948,11 @@ def test_every_shape_has_a_file_and_the_chapter_9_batch_is_in_incoming(
     csvs = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.csv"))
     # ADR-127 Amendment 41: the demo's two monitoring batches beside batch 2, under `incoming/`.
     monitoring = [f"incoming/{s.file}" for s in pid_monitoring.MONITORING_STAGES]
-    assert csvs == sorted([*(_expected_name("demo", f) for f in _all_files()), *monitoring])
+    # R38: chapter 12's three files, under `incoming/` too.
+    chapter_12 = [f"incoming/{f}" for f in pid_chapter12.CHAPTER_12_FILES]
+    assert csvs == sorted(
+        [*(_expected_name("demo", f) for f in _all_files()), *monitoring, *chapter_12]
+    )
     assert "incoming/pid_seized_comms_batch2.csv" in csvs
     assert not (out / BATCH_2).exists()
     # The scale profile's files carry the prefix, and a shape with no rows has no file: the list is
@@ -949,9 +960,7 @@ def test_every_shape_has_a_file_and_the_chapter_9_batch_is_in_incoming(
     scale_csvs = sorted(
         p.relative_to(scale_out.out).as_posix() for p in scale_out.out.rglob("*.csv")
     )
-    with_rows = [
-        f for f in _all_files() if next(iter(pid_plan.rows_for(scale_out.plan, f)), None)
-    ]
+    with_rows = [f for f in _all_files() if next(iter(pid_plan.rows_for(scale_out.plan, f)), None)]
     assert scale_csvs == sorted(_expected_name("scale", f) for f in with_rows)
     assert all(name.startswith("scale_") for name in scale_csvs)
     for written in (demo_out, scale_out):
@@ -979,11 +988,13 @@ ENTITY_COLUMN_NAMES: dict[tuple[str, str], dict[str, str | None]] = {
     ("pid_soc_nominals.csv", "Organisation"): {"org_ref": "group_ref", "name": "group_name"},
     (THROW_OVERS, "Incident:throw_over"): {"category": None, "item": "item_type"},
 }  # fmt: skip
-for _label_name in ("Establishment", *(f"Location:{k}" for k in (
-    "wing", "landing", "cell", "yard", "zone", "hall", "place"
-))):
+for _label_name in (
+    "Establishment",
+    *(f"Location:{k}" for k in ("wing", "landing", "cell", "yard", "zone", "hall", "place")),
+):
     ENTITY_COLUMN_NAMES[(ESTATE, _label_name)] = {
-        "site_ref": "place_ref", "establishment_ref": "place_ref"
+        "site_ref": "place_ref",
+        "establishment_ref": "place_ref",
     }
 for _endpoint_label in ("Endpoint:msisdn", "Endpoint:handle", "Endpoint:imsi", "Endpoint:account"):
     for _file in _all_files():
@@ -1377,8 +1388,7 @@ def test_each_seized_files_imei_cell_is_the_plans_written_15_digit_value(
         planned = {
             str(e.properties["imei"])
             for e in demo.entities
-            if e.entity_type == "Device"
-            and (e.key == "handset:batch2") == (wanted == "batch2")
+            if e.entity_type == "Device" and (e.key == "handset:batch2") == (wanted == "batch2")
         }
         assert cells == planned, file
         assert cells and all(len(c) == 15 and c.isdigit() for c in cells), file
@@ -1569,9 +1579,7 @@ def _place_problems(
 def test_every_place_resolves_through_the_geometry_transform_and_every_throw_over_is_by_its_yard(
     demo: Any, demo_out: Written
 ) -> None:
-    points = {
-        _identifier(demo.entity(key)): point for key, point in pid_plan.PLACE_POINTS.items()
-    }
+    points = {_identifier(demo.entity(key)): point for key, point in pid_plan.PLACE_POINTS.items()}
     assert "pid:out:place:arrest-01" in points, "the outside arrest site has a point"
     assert _place_problems(demo_out.rows(ESTATE), demo_out.rows(THROW_OVERS), points) == []
     assert sum(1 for _ in demo_out.rows(THROW_OVERS)) == 262
@@ -1995,6 +2003,7 @@ def test_every_link_interval_is_the_one_link_instants_gives(demo: Any) -> None:
         want = _interval(demo, by_edge[edge.id])
         got = None if edge.interval is None else (edge.interval.valid_from, edge.interval.valid_to)
         assert got == want, (edge.type, by_edge[edge.id].key)
+
     # The cases each branch of the rule decides, by name (Amendment 10): a PIN account's calls are
     # placed week by week and still span the link's first day to its last; a carried link is dated
     # on its own day, at noon; an undated carried link has no interval; a custody is open.

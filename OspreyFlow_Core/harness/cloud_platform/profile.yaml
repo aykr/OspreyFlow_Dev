@@ -83,11 +83,16 @@ egress:
   # The managed stores' networks (RDS, ElastiCache): the pods that read a store's details.
   # The search index's rebuild and drift check reach the OpenSearch domain on these networks (3a).
   # The POC seed path's Job (ADR-148 Amendment 14) writes the case store.
-  # The page service (ADR-152 Amendment 3, rendered only when on) keeps its sessions in the cache.
+  # The page service (ADR-152 Amendment 3; ADR-148 Amendment 23) keeps its sessions in the cache.
   managed: [api, worker, report-sync, superset, litellm, search-rebuild, search-drift, seed, pages]
   # Their ports: RDS's PostgreSQL and ElastiCache's (the Terraform's own); the OpenSearch domain's
   # 443 is added when the deployment searches with it.
   managed_ports: [5432, 6379]
+  # A managed pod that reaches only some of those ports, and which: the page service holds no
+  # database and searches nothing, so it reaches ElastiCache alone, never RDS (the Glass reaches no
+  # store of ours: test_cp_egress_order.py::test_case_b_s_cases).
+  managed_ports_of:
+    pages: [6379]
   # Which of the namespace's own workloads each one calls, from the addresses its environment names
   # (the Glass the Conduit; the Conduit its stores, the identity provider, the gateway, the
   # recogniser and the dashboards; a store its own replicas). A workload not rendered is left out.

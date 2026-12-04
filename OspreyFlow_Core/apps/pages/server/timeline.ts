@@ -53,6 +53,7 @@ import {
   HOUR_SECONDS,
   MOST_PERIODS,
   TIMELINE_WORDS,
+  caseGraphHref,
   caseHref,
   cellsOf,
   densityBody,
@@ -180,7 +181,7 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   if (body === "empty") body = window === null ? await elsewhere(conduit, caseId) : { kind: "none", sentence: TIMELINE_WORDS.noEventsInWindow };
   if (body === "refused") return notFound(res);
   if (typeof body === "object" && "right" in body) {
-    const needed = rightNeeded(body.right, TIMELINE_WORDS.rightDoing, { text: TIMELINE_WORDS.toCase, href: caseHref(caseId) });
+    const needed = rightNeeded(body.right, TIMELINE_WORDS.rightDoing, { text: TIMELINE_WORDS.toCase, href: caseGraphHref(caseId) });
     return void res.status(403).render("timeline", context({ kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed }));
   }
   if (body === "ended") return ended();

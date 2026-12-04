@@ -159,9 +159,13 @@ def test_who_reaches_whom_is_the_rows_and_nothing_more(
         assert _reaches(docs, values, source, {"namespace": values["egress"]["dnsNamespace"],
                                                "port": 53}), source  # fmt: skip
         assert not _reaches(docs, values, source, {"ip": _internet(values), "port": 443}), source
-        assert _reaches(docs, values, source, {"ip": managed, "port": 5432}) == (
-            source in egress.managed
-        ), source
+        # Each managed port its row gives it, and no other: a pod named in `managed_ports_of` reaches those alone (the page
+        # service, the cache alone, never RDS: f6720e166), every other managed pod each of `managed_ports`.
+        own = egress.managed_ports_of.get(source, egress.managed_ports)
+        for port in egress.managed_ports:
+            assert _reaches(docs, values, source, {"ip": managed, "port": port}) == (
+                source in egress.managed and port in own
+            ), (source, port)
         # On their own ports alone (the final review's item 5): never another.
         assert not _reaches(docs, values, source, {"ip": managed, "port": 22}), source
         for host in values["egress"]["hosts"]:
