@@ -323,11 +323,15 @@ function editForm(status: number, engine: EngineView, error?: string): SectionOu
 function editedProvider(req: Request, engine: EngineView): Record<string, unknown> {
   const roles = Object.fromEntries(FORM_JOBS.map((j) => [j.role, text(req, `role_${j.role}`)] as const).filter(([, model]) => model !== ""));
   const contract = field(req.body, "privacy_contract") === "yes";
+  // The field shows the address without the parts that can hold a key (slice A12; AD3o): sent back unchanged, it keeps the address
+  // as the Conduit holds it; changed, it is the new address as typed.
+  const typed = text(req, "api_base");
+  const address = typed === engine.form.api_base ? engine.form.apiBaseHeld : typed;
   return {
     name: engine.name,
     label: text(req, "label") || null,
     roles,
-    api_base: engine.kind === "bedrock" ? null : text(req, "api_base") || null,
+    api_base: engine.kind === "bedrock" ? null : address || null,
     privacy_contract: contract,
     contract_reference: contract ? text(req, "contract_reference") || null : null,
     // A provider is sent as before ADR-135 Amendment 4; only the other two kinds name theirs, and how each signs in.
@@ -343,7 +347,7 @@ async function editEngine(req: Request, conduit: Conduit, engine: EngineView): P
   }
   const provider = editedProvider(req, engine);
   // What the Conduit checks first (the owner's ruling 19): a moved address, a new model name, or a key changed with it.
-  const moved = (provider["api_base"] ?? "") !== engine.form.api_base;
+  const moved = (provider["api_base"] ?? "") !== engine.form.apiBaseHeld;
   const held = new Set(Object.values(engine.form.roles));
   const checked = moved || (key !== undefined && key !== "") || Object.values(provider["roles"] as Record<string, string>).some((m) => !held.has(m));
   const reply = await write(conduit, { method: "PUT", path: v1("admin", "models", "engines", engine.name), json: withKey({ provider }, key) });

@@ -1,0 +1,134 @@
+{
+  "about": "Admin › datasets, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=datasets /admin?section=datasets&dataset=ds-suppliers /admin?section=datasets&dataset=ds-orders /admin?section=datasets&dataset=ds-joined /admin?section=datasets&dataset=ds-suppliers&owners=1 /admin?section=datasets&dataset=ds-orders&owners=1",
+  "answers": [
+    {
+      "request": "GET /v1/admin/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-suppliers",
+          "name": "Suppliers",
+          "owning_unit": "North unit",
+          "egress": "none",
+          "highest_marking": "OFFICIAL",
+          "kind": "source",
+          "promotion_policy": "author_promotes"
+        },
+        {
+          "id": "ds-orders",
+          "name": "Orders",
+          "owning_unit": "North unit",
+          "egress": "contracted",
+          "highest_marking": null,
+          "kind": "drawn",
+          "promotion_policy": "second_person_reviews"
+        },
+        {
+          "id": "ds-joined",
+          "name": "Joined orders",
+          "owning_unit": "North unit",
+          "egress": "any",
+          "highest_marking": null,
+          "kind": "composite",
+          "promotion_policy": "author_promotes"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/datasets/ds-joined/authors",
+      "status": 200,
+      "body": {
+        "dataset_id": "ds-joined",
+        "has_home_case": false,
+        "people": [],
+        "team": null
+      }
+    },
+    {
+      "request": "GET /v1/admin/datasets/ds-joined/cases",
+      "status": 200,
+      "body": {
+        "dataset_id": "ds-joined",
+        "cases": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/datasets/ds-orders/authors",
+      "status": 200,
+      "body": {
+        "dataset_id": "ds-orders",
+        "has_home_case": true,
+        "people": [
+          {
+            "id": "acct-ash",
+            "name": "Ash Example",
+            "approves": true
+          }
+        ],
+        "team": null
+      }
+    },
+    {
+      "request": "GET /v1/admin/datasets/ds-orders/cases",
+      "status": 200,
+      "body": {
+        "dataset_id": "ds-orders",
+        "cases": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/datasets/ds-suppliers/authors",
+      "status": 200,
+      "body": {
+        "dataset_id": "ds-suppliers",
+        "has_home_case": true,
+        "people": [
+          {
+            "id": "acct-ash",
+            "name": "Ash Example",
+            "approves": true
+          },
+          {
+            "id": "acct-bo",
+            "name": "Bo Sample",
+            "approves": true
+          }
+        ],
+        "team": null
+      }
+    },
+    {
+      "request": "GET /v1/admin/datasets/ds-suppliers/cases",
+      "status": 200,
+      "body": {
+        "dataset_id": "ds-suppliers",
+        "cases": []
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

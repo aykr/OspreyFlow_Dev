@@ -21,6 +21,11 @@ export const ADMIN_PERSON_WORDS = {
   roles: "Roles",
   roleFor: (label: string, name: string): string => `${label} for ${name}`,
   otherGrants: "Other grants (single rights, older roles) are kept as they are.",
+  // 0.7.5 batch 5 (slice A7): the preset is a GOV.UK checkbox group of its own.
+  presetLegend: "A preset",
+  // 0.7.5 batch 5 (slice A12; AD3e1 point 3): the identity store's refusals of a save, in words.
+  storeSetsThese: "This deployment's sign-in does not let these be set here: the organisation's identity service holds them.",
+  storeHoldsAccount: "The organisation's identity service holds this account: change it there.",
   presetFor: (name: string): string => `Super user for ${name} (Analyst, Data Engineer and Rule author together)`,
   presetLabel: "the Super user preset",
   saveRoles: "Save roles",
@@ -208,8 +213,11 @@ export function personRefusalOf(status: number, body: unknown): FieldError[] | u
     if (detail["error"] === "locks_out_administrators") return [{ field: "roles", words: ADMIN_PERSON_WORDS.locksOut }];
     if (detail["error"] === "lead_leaves_team") return [{ field: "roles", words: ADMIN_PERSON_WORDS.leadLeavesTeam }];
     if (detail["error"] === "service_account") return [{ field: "roles", words: ADMIN_PERSON_WORDS.serviceAccount }];
+    // 0.7.5 batch 5 (slice A12; AD3e1 point 3): the identity store's own refusals (`entra_people.py`), said, never the 404 page.
+    if (detail["error"] === "entra_holds_accounts") return [{ field: "form", words: ADMIN_PERSON_WORDS.storeHoldsAccount }];
     return undefined;
   }
+  if (status === 403 && isObject(detail) && detail["error"] === "setter_cannot_set") return [{ field: "form", words: ADMIN_PERSON_WORDS.storeSetsThese }];
   if (status === 403 && isObject(detail)) {
     if (detail["error"] === "above_your_clearance" && isText(detail["clearance"])) return [{ field: "clearance", words: ADMIN_INVITE_WORDS.aboveClearance(detail["clearance"]) }];
     if (detail["error"] === "handling_code_you_do_not_hold" && texts(detail["codes"])) return [{ field: "codes", words: ADMIN_INVITE_WORDS.codesNotHeld(detail["codes"]) }];

@@ -1,0 +1,1757 @@
+{
+  "about": "Admin › audit, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=audit /admin?section=audit&record=case_and_admin&offset=50 /admin?section=audit&record=case_and_admin&offset=0 /admin?section=audit&record=case_and_admin&offset=100",
+  "answers": [
+    {
+      "request": "GET /v1/admin/audit?offset=0&limit=50",
+      "status": 200,
+      "body": {
+        "entries": [
+          {
+            "recorded_at": "2026-11-28T12:00:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "rows": 40,
+              "dataset": "orders-synthetic"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:59:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": null,
+            "words_withheld": true,
+            "result_cardinality": 7
+          },
+          {
+            "recorded_at": "2026-11-28T11:58:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 2"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:57:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 3"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:56:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 4"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:55:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 5"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:54:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 6"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:53:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 7"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:52:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 8"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:51:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 9"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:50:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 10"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:49:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 11"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:48:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 12"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:47:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 13"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:46:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 14"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:45:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 15"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:44:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 16"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:43:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 17"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:42:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 18"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:41:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 19"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:40:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 20"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:39:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 21"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:38:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 22"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:37:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 23"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:36:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 24"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:35:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 25"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:34:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 26"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:33:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 27"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:32:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 28"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:31:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 29"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:30:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 30"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:29:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 31"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:28:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 32"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:27:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 33"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:26:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 34"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:25:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 35"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:24:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 36"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:23:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 37"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:22:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 38"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:21:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 39"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:20:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 40"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:19:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 41"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:18:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 42"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:17:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 43"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:16:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 44"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:15:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 45"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:14:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 46"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:13:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 47"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:12:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 48"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:11:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 49"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          }
+        ],
+        "total": 120,
+        "offset": 0,
+        "limit": 50,
+        "note": "Entries about another unit's cases are not shown.",
+        "people": [
+          "Ada Synthetic",
+          "Ben Synthetic"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/audit?offset=100&limit=50",
+      "status": 200,
+      "body": {
+        "entries": [
+          {
+            "recorded_at": "2026-11-28T10:20:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 100"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:19:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 101"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:18:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 102"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:17:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 103"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:16:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 104"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:15:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 105"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:14:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 106"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:13:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 107"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:12:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 108"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:11:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 109"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:10:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 110"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:09:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 111"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:08:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 112"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:07:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 113"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:06:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 114"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:05:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 115"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:04:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 116"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:03:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 117"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:02:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 118"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:01:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 119"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          }
+        ],
+        "total": 120,
+        "offset": 100,
+        "limit": 50,
+        "note": "Entries about another unit's cases are not shown.",
+        "people": [
+          "Ada Synthetic",
+          "Ben Synthetic"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/audit?offset=50&limit=50",
+      "status": 200,
+      "body": {
+        "entries": [
+          {
+            "recorded_at": "2026-11-28T11:10:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 50"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:09:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 51"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:08:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 52"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:07:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 53"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:06:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 54"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:05:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 55"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:04:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 56"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:03:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 57"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:02:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 58"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:01:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 59"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:00:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 60"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:59:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 61"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:58:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 62"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:57:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 63"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:56:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 64"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:55:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 65"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:54:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 66"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:53:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 67"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:52:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 68"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:51:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 69"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:50:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 70"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:49:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 71"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:48:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 72"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:47:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 73"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:46:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 74"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:45:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 75"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:44:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 76"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:43:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 77"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:42:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 78"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:41:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 79"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:40:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 80"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:39:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 81"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:38:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 82"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:37:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 83"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:36:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 84"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:35:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 85"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:34:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 86"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:33:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 87"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:32:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 88"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:31:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 89"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:30:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 90"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:29:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 91"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:28:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 92"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:27:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 93"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:26:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 94"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:25:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 95"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:24:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 96"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:23:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 97"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:22:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 98"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T10:21:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 99"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          }
+        ],
+        "total": 120,
+        "offset": 50,
+        "limit": 50,
+        "note": "Entries about another unit's cases are not shown.",
+        "people": [
+          "Ada Synthetic",
+          "Ben Synthetic"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

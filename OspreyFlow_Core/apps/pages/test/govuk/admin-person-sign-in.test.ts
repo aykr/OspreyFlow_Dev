@@ -30,6 +30,8 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
+import { choiceGroupsIn, choicesOf, fieldOf } from "../batch5/support/read.js";
 import { MANAGE_PEOPLE, ONE_TIME_CODE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
 
@@ -100,6 +102,8 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
 }
 
 describe("who can sign in, on Admin › People (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP51: access control: the arrivals are read after the people, and a reader the Conduit refuses gets the 404 page with the arrivals not asked", async () => {
     const w = await world();
     const res = await getAs(w, PEOPLE_PAGE);
@@ -108,7 +112,7 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(order.indexOf("/v1/admin/organisation-arrivals")).toBeGreaterThan(order.indexOf("/v1/admin/people"));
     const refused = await world({ reader: { rights: [] } });
     const answer = await getAs(refused, PEOPLE_PAGE);
-    expect(await isNotFound(refused, answer)).toBe(true);
+    expect(rightRefusalProblems(answer, "manage_people")).toEqual([]);
     expect(refused.conduit.calls.map((c) => c.url)).not.toContain("/v1/admin/organisation-arrivals");
   });
 
@@ -122,14 +126,17 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(main).toContain("Blake Sample");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP52: access control: on Entra ID the guests' setting is read behind the right; a reader without it gets the 404 page", async () => {
     const w = await world({ sign_in_kind: "entra", guests_admitted: true });
     const res = await getAs(w, PEOPLE_PAGE);
     expect(res.status).toBe(200);
-    expect(mainOf(res.text)).toMatch(/<input type="checkbox" id="admitted" name="admitted" value="yes" checked>/);
+    // 0.7.5 batch 5: read as facts from the pack's markup.
+    expect(choicesOf(res.text, "admitted").map((c) => ({ value: c.value, checked: c.checked }))).toEqual([{ value: "yes", checked: true }]);
     expect(mainOf(res.text)).not.toContain("someone-synthetic");
     const refused = await world({ sign_in_kind: "entra", reader: { rights: [] } });
-    expect(await isNotFound(refused, await getAs(refused, PEOPLE_PAGE))).toBe(true);
+    expect(rightRefusalProblems(await getAs(refused, PEOPLE_PAGE), "manage_people")).toEqual([]);
     // On Keycloak there is no guests' form and no read of it.
     const kc = await world();
     await getAs(kc, PEOPLE_PAGE);
@@ -244,6 +251,8 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(res.text).not.toContain("not_entra");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP62: access control: every write by a person without the right is the 404 page", async () => {
     for (const [kind, fields] of [
       ["keycloak", { action: "reset", person: "p-blake" }],
@@ -254,7 +263,7 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     ] as const) {
       const w = await world({ sign_in_kind: kind, reader: { rights: [] } });
       const res = await post(w, fields);
-      expect(await isNotFound(w, res), fields.action).toBe(true);
+      expect(rightRefusalProblems(res, "manage_people"), fields.action).toEqual([]);
       expect(writes(w.conduit), fields.action).toEqual([]);
     }
   });
@@ -272,12 +281,13 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     const w = await world();
     const list = mainOf((await getAs(w, PEOPLE_PAGE)).text);
     expect(list).not.toMatch(/<script|\son[a-z]+=/i);
-    expect(list).toMatch(/<label for="join-1">Join to<\/label>\s*<select id="join-1" name="person">/);
+    // A short list of people is radios (REQ-006): the choice is read whether it is radios or a select.
+    expect(choiceGroupsIn(list).filter((g) => g.name === "person")[0]?.label).toBe("Join to");
     const ask = mainOf((await getAs(w, RESET)).text);
     const stops = [...ask.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
     expect(stops).toEqual([ADMIN_SIGN_IN_WORDS.reset, ADMIN_SIGN_IN_WORDS.keep]);
     const entra = mainOf((await getAs(await world({ sign_in_kind: "entra" }), PEOPLE_PAGE)).text);
-    expect(entra).toMatch(/<label for="object_id">Entra object id<\/label>/);
-    expect(entra).toMatch(/<label for="admitted">Admit guest accounts<\/label>/);
+    expect(fieldOf(entra, "object_id")?.label).toBe("Entra object id");
+    expect(choicesOf(entra, "admitted").map((c) => c.label)).toEqual(["Admit guest accounts"]);
   });
 });

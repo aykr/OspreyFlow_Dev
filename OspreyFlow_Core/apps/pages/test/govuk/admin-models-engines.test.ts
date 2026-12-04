@@ -28,6 +28,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_MODELS_WORDS } from "../../server/views/adminModelsWords.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { CHECK_PASSED, CHECK_TOO_OLD, movedWithNoKey, refusedBy, viewBody } from "./adminModelsConduit.js";
 import type { Call, ModelsConduit } from "./adminModelsConduit.js";
 import { KEY, NOWHERE, SECTION, calls, formsOf, getAs, inputNamed, keyFoundIn, mainOf, modelsWorld, notFoundProblems, postAs, strip, writes } from "./adminModelsWorld.js";
@@ -101,7 +102,7 @@ describe("Admin › Models, an engine edited and a new engine added (the govuk t
     expect(mainOf((await getAs(w, BETA)).text)).toContain('href="/admin?section=models&amp;engine=pr-beta&amp;edit=1"');
 
     const refused = await world({ rights: ["administer_system"] });
-    expect(notFoundProblems(await getAs(refused, EDIT_BETA), await getAs(refused, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(refused, EDIT_BETA), "manage_models")).toEqual([]);
     expect(calls(refused.conduit)).toEqual(["GET /v1/admin/models"]);
     for (const path of [`${SECTION}&engine=pr-unknown&edit=1`, `${BETA}&edit=yes`, `${BETA}&edit=1&action=key`]) {
       expect(notFoundProblems(await getAs(w, path), await getAs(w, NOWHERE)), path).toEqual([]);
@@ -266,6 +267,8 @@ describe("Admin › Models, an engine edited and a new engine added (the govuk t
     expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain(ADMIN_MODELS_WORDS.checkCancelled("Provider Epsilon"));
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MO29: every write by a person without the right: the 404 page, nothing sent, the key nowhere", async () => {
     for (const [path, fields] of [
       [EDIT_BETA, betaForm({ api_base: "https://beta-new.example.test/v1", key: KEY })],
@@ -274,14 +277,15 @@ describe("Admin › Models, an engine edited and a new engine added (the govuk t
       [CANCEL, { check: "chk-1" }],
     ] as const) {
       const w = await world({ rights: ["administer_system"] });
-      expect(notFoundProblems(await postAs(w, path, fields), await getAs(w, NOWHERE)), path).toEqual([]);
+      // 0.7.5 batch 5 (slice A11; REQ-044): the right named, where it was the 404 page.
+      expect(rightRefusalProblems(await postAs(w, path, fields), "manage_models"), path).toEqual([]);
       expect(writes(w.conduit), path).toEqual([]);
       expect(calls(w.conduit), path).toEqual(["GET /v1/admin/models"]);
       expect(keyFoundIn(w, carriesKey)).toEqual([]);
     }
     // The add pages are reads too (rule 4).
     const r = await world({ rights: ["administer_system"] });
-    for (const path of [NEW, NEW_EPSILON]) expect(notFoundProblems(await getAs(r, path), await getAs(r, NOWHERE)), path).toEqual([]);
+    for (const path of [NEW, NEW_EPSILON]) expect(rightRefusalProblems(await getAs(r, path), "manage_models"), path).toEqual([]);
     const w = await world();
     for (const path of [`${NEW}&provider=pr_unknown`, `${NEW}&provider=pr_epsilon&provider=pr_iam`, `${SECTION}&new=yes`, ADD, CANCEL]) {
       expect(notFoundProblems(await getAs(w, path), await getAs(w, NOWHERE)), path).toEqual([]);

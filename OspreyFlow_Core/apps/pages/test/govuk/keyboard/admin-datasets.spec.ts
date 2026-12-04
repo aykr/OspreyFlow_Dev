@@ -85,7 +85,7 @@ test.describe("Admin › Datasets with scripts", () => {
       await expect(group.getByRole("radio", { name: "contracted — only to a provider under a privacy contract" })).toBeChecked();
       await page.getByRole("button", { name: "Save egress" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Suppliers: egress is now contracted." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Suppliers: egress is now contracted." })).toHaveCount(1);
     });
   });
 
@@ -98,7 +98,7 @@ test.describe("Admin › Datasets with scripts", () => {
       await expect(group.getByRole("radio", { name: "Second person reviews" })).toBeChecked();
       await page.getByRole("button", { name: "Save promotion policy" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Suppliers: Second person reviews." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Suppliers: Second person reviews." })).toHaveCount(1);
     });
   });
 
@@ -115,7 +115,7 @@ test.describe("Admin › Datasets with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Save owners" })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Suppliers's Authors are now Ash Example, Bo Sample." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Suppliers's Authors are now Ash Example, Bo Sample." })).toHaveCount(1);
     });
   });
 
@@ -142,7 +142,7 @@ test.describe("Admin › Datasets with scripts", () => {
       await page.getByRole("button", { name: "Delete Old orders review's layer now" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Suppliers");
-      await expect(page.getByRole("status").filter({ hasText: "Old orders review: The layer was deleted" })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Old orders review: The layer was deleted" })).toHaveCount(1);
     });
   });
 });

@@ -1,0 +1,130 @@
+{
+  "about": "Admin › roles, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=roles /admin?section=roles&role=new&copy=analyst /admin?section=roles&role=new&copy=data_engineer /admin?section=roles&role=new&copy=osprey-admin /admin?section=roles&role=new&copy=reports_viewer /admin?section=roles&role=new&copy=rule_author /admin?section=roles&role=new&copy=super_user /admin?section=roles&role=role-north&edit=1 /admin?section=roles&role=new&copy=role-north /admin?section=roles&role=role-north&versions=1 /admin?section=roles&role=role-north /admin?section=roles&role=new",
+  "answers": [
+    {
+      "request": "GET /v1/admin/roles",
+      "status": 200,
+      "body": {
+        "built_in": [
+          {
+            "id": "analyst",
+            "label": "Analyst",
+            "rights": [
+              "create_case",
+              "promote_to_dataset",
+              "record_assessment"
+            ],
+            "gives": []
+          },
+          {
+            "id": "data_engineer",
+            "label": "Data Engineer",
+            "rights": [
+              "edit_pipelines",
+              "review_promotions",
+              "run_pipelines"
+            ],
+            "gives": []
+          },
+          {
+            "id": "osprey-admin",
+            "label": "Admin",
+            "rights": [
+              "administer_system",
+              "manage_people",
+              "read_audit"
+            ],
+            "gives": []
+          },
+          {
+            "id": "reports_viewer",
+            "label": "Reports Viewer",
+            "rights": [
+              "read_reports"
+            ],
+            "gives": []
+          },
+          {
+            "id": "rule_author",
+            "label": "Rule author",
+            "rights": [
+              "author_rules"
+            ],
+            "gives": []
+          },
+          {
+            "id": "super_user",
+            "label": "Super user",
+            "rights": [
+              "author_rules",
+              "create_case",
+              "edit_pipelines",
+              "run_pipelines"
+            ],
+            "gives": [
+              "analyst",
+              "data_engineer",
+              "rule_author"
+            ]
+          }
+        ],
+        "custom": [
+          {
+            "id": "role-north",
+            "name": "Northern desk",
+            "version": 1,
+            "rights": [
+              "create_case",
+              "read_reports"
+            ],
+            "changed_by": "changer-0000-synthetic",
+            "changed_at": "2026-11-20T09:00:00Z",
+            "holders": 3,
+            "team": null
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/roles/role-north/versions",
+      "status": 200,
+      "body": [
+        {
+          "version": 1,
+          "name": "Northern desk",
+          "rights": [
+            "create_case",
+            "read_reports"
+          ],
+          "changed_by": "changer-0000-synthetic",
+          "changed_at": "2026-11-20T09:00:00Z"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

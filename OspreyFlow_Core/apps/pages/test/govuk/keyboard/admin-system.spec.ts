@@ -77,7 +77,7 @@ test.describe("Admin › System with scripts", () => {
       await expect(page.getByRole("radio", { name: "People only" })).toBeChecked();
       await page.getByRole("button", { name: "Save" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Dataset owners may now be: people only." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Dataset owners may now be: people only." })).toHaveCount(1);
       await expect(page.getByRole("radio", { name: "People only" })).toBeChecked();
     });
   });

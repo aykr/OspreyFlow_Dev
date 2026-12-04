@@ -25,6 +25,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_MAPS_WORDS } from "../../server/views/adminMapsWords.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { AREA_USES, BROWSER_FETCHED_KEY, DEFAULT_REMOVED, mapRefused } from "./adminMapsConduit.js";
 import type { Call, MapsConduit } from "./adminMapsConduit.js";
 import { KEY, NOWHERE, SECTION, calls, formsOf, getAs, inputNamed, keyFoundIn, mainOf, mapsWorld, notFoundProblems, postAs, strip, writes } from "./adminMapsWorld.js";
@@ -77,6 +78,8 @@ const newForm = (over: Record<string, string> = {}): Record<string, string> => (
 });
 
 describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MG9: a provider's page and its forms read the view first, as the person; a refusal or an unknown provider is the 404 page", async () => {
     const w = await world();
     const page = await getAs(w, HOSTED);
@@ -93,7 +96,7 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     const refused = await world({ rights: ["administer_system"] });
     for (const path of [HOSTED, EDIT_HOSTED, ADD, REMOVE_KEY_HOSTED, REMOVE_OGC]) {
       refused.conduit.calls.splice(0);
-      expect(notFoundProblems(await getAs(refused, path), await getAs(refused, NOWHERE)), path).toEqual([]);
+      expect(rightRefusalProblems(await getAs(refused, path), "manage_geospatial"), path).toEqual([]);
       expect(calls(refused.conduit), path).toEqual(["GET /v1/admin/maps"]);
     }
     for (const path of [`${SECTION}&provider=unknown`, `${HOSTED}&provider=local-streets`, `${HOSTED}&action=other`, KEY_HOSTED, DEFAULT_OGC, `${SECTION}&add=yes`]) {
@@ -268,6 +271,8 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     expect(res.text).not.toContain("Typed attribution synthetic");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MG18: every write by a person without the right: the 404 page, nothing sent, the key nowhere", async () => {
     for (const [path, fields] of [
       [ADD, newForm()],
@@ -278,7 +283,7 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
       [REMOVE_KEY_HOSTED, { confirm: "yes" }],
     ] as const) {
       const w = await world({ rights: ["administer_system"] });
-      expect(notFoundProblems(await postAs(w, path, fields), await getAs(w, NOWHERE)), path).toEqual([]);
+      expect(rightRefusalProblems(await postAs(w, path, fields), "manage_geospatial"), path).toEqual([]);
       expect(writes(w.conduit), path).toEqual([]);
       expect(calls(w.conduit), path).toEqual(["GET /v1/admin/maps"]);
       expect(keyFoundIn(w, carriesKey)).toEqual([]);

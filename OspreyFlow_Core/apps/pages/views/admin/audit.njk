@@ -1,0 +1,46 @@
+{#- Admin › Audit, read-only (slice AD3v; scenario AU): the filters as a plain GET form, the record's note, how many entries of how many,
+    the entries as React draws them (who by name; words, or that they are withheld), and Newer and Older as links. No script. The words
+    are `server/views/adminAuditWords.ts`'s.
+    0.7.5 batch 5 (slice A3): moved to `views/` on the design-system pack's named components; REQ-002: Show is the form's one green
+    button. The dates are text fields read as a year, month and day (`2026-11-27`), as the date fields sent them; a person's choice is
+    radios while it is short (REQ-006). -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block section %}
+{% if view.kind == "audit" %}
+{% set f = view.form %}{% if view.kindError %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.kindError, href: "#kind" }] }) }}
+{% elif view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
+{% endif %}<p>{{ words.lede }}</p>
+<form method="get" action="/admin">
+<input type="hidden" name="section" value="audit">
+{% set items = [] %}{% for r in records %}{% set items = (items.push({ value: r.value, text: r.label, checked: r.value == f.held_in }), items) %}{% endfor %}
+{{ radios({ name: "record", legend: words.recordLabel, items: items }) }}
+{% set items = [] %}{% for k in kinds %}{% set items = (items.push({ value: k.value, text: k.label, selected: k.value == f.kind }), items) %}{% endfor %}
+{{ select({ name: "kind", label: words.kindLabel, hint: words.kindHint, items: items, error: view.kindError }) }}
+{% set people = [{ value: "", text: words.anyone, selected: not f.who, checked: not f.who }] %}{% for name in view.people %}{% set people = (people.push({ value: name, text: name, selected: name == f.who, checked: name == f.who }), people) %}{% endfor %}
+{% if f.who and f.who not in view.people %}{% set people = (people.push({ value: f.who, text: f.who, selected: true, checked: true }), people) %}{% endif %}
+{% if people | length < 7 %}{{ radios({ name: "person", legend: words.personLabel, items: people }) }}{% else %}{{ select({ name: "person", label: words.personLabel, items: people }) }}{% endif %}
+{{ textField({ name: "case", label: words.caseLabel(f.held_in == "rules"), value: f.case, width: "medium" }) }}
+{{ textField({ name: "dataset", label: words.datasetLabel, value: f.dataset, width: "medium" }) }}
+{{ textField({ name: "from", label: words.fromLabel, hint: words.dateHint, value: f.since, width: "short" }) }}
+{{ textField({ name: "to", label: words.toLabel, hint: words.dateHint, value: f.until, width: "short" }) }}
+{{ button({ text: words.show }) }}
+</form>
+{% if view.total is defined %}{% if view.note %}<p>{{ view.note }}</p>
+{% endif %}<p role="status">{% if view.shown %}{{ view.shown }}{% else %}{{ words.noEntries }}{% endif %}</p>
+{% if view.rows | length %}{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in view.rows %}{% set cells = [] %}{% for cell in row %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}{% if view.newer or view.older %}<nav aria-label="{{ words.caption }}"><ul>{% if view.newer %}<li><a href="{{ view.newer }}">{{ words.newer }}</a></li>{% endif %}{% if view.older %}<li><a href="{{ view.older }}">{{ words.older }}</a></li>{% endif %}</ul></nav>
+{% endif %}{% endif %}{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

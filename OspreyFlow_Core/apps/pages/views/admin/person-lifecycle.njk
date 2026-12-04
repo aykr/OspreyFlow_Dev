@@ -1,0 +1,38 @@
+{#- Admin › People › a person › Disable or Remove (slice AD3e2; scenario AP, rows AP38 to AP50): the plan, one *Transfer to…* per item,
+    offering only those who may take it, posted with the anti-forgery token first; the removal's words with *Remove the account* and *Keep
+    it*; or a refusal in words. No script. The words are `server/views/adminLifecycleWords.ts`'s.
+    0.7.5 batch 5 (slice A7): moved to `views/` on the design-system pack's named components. REQ-002: the plan's button is its form's
+    green button, and removing the account is red; a short choice of who takes an item is radios (REQ-006, `choose.njk`). -#}
+{% extends "admin/frame.njk" %}
+{% from "admin/choose.njk" import choose %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/warning.njk" import warning %}
+{% block section %}
+{% if view.kind == "plan" %}
+{% if view.errors | length %}{% set list = [] %}{% for e in view.errors %}{% set list = (list.push({ text: e }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}
+{% endif %}<p>{{ view.plan.sentence }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="disable">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+{% for item in view.plan.items %}{% set items = [] %}{% for c in item.choices %}{% set items = (items.push({ value: c.value, text: c.label, chosen: c.selected }), items) %}{% endfor %}
+{{ choose({ name: item.name, id: "to-" + item.n, label: item.label, error: item.error, items: items }) }}
+{% endfor %}{% if view.plan.later %}<p>{{ view.plan.later }}</p>
+{% endif %}{{ button({ text: view.plan.button }) }}
+</form>
+<p><a href="{{ personHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "remove" %}
+{{ warning({ text: view.sentence }) }}
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="remove">
+<input type="hidden" name="person" value="{{ view.person.id }}">
+{{ button({ text: words.removeAccount, kind: "warning" }) }}
+</form>
+<p><a href="{{ personHref }}">{{ words.keepIt }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% endif %}
+{% endblock %}

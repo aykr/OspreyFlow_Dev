@@ -1,0 +1,13 @@
+{#- fieldGroup: legend; id; hint; error; html (the group's own fields, each drawn by a component). A set of fields answered together,
+    with one hint and one message for the set: the error summary's link goes to the group (its `id`), which shows the message
+    (REQ-008). Added by 0.7.5 batch 5 for Admin's lists of pairs (Themes' links). `html` is the page's own markup, already escaped where it holds data, as the table's cells are. -#}
+{% from "govuk/components/fieldset/macro.njk" import govukFieldset %}
+{% from "govuk/components/error-message/macro.njk" import govukErrorMessage %}
+{% from "govuk/components/hint/macro.njk" import govukHint %}
+{% macro fieldGroup(p) -%}
+{% set inner %}{% if p.hint %}{{ govukHint({ id: p.id + "-hint", text: p.hint }) }}{% endif %}{% if p.error %}{{ govukErrorMessage({ id: p.id + "-error", text: p.error }) }}{% endif %}{{ p.html | safe }}{% endset %}
+{% set described = ((p.id + "-hint") if p.hint else "") + ((" " + p.id + "-error") if p.error else "") %}
+<div class="govuk-form-group{% if p.error %} govuk-form-group--error{% endif %}">
+{{ govukFieldset({ legend: { text: p.legend, classes: "govuk-fieldset__legend--m" }, describedBy: described | trim if described else none, attributes: { id: p.id }, html: inner }) }}
+</div>
+{%- endmacro %}

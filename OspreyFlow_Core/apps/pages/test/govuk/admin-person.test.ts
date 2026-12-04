@@ -26,6 +26,8 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
+import { choicesOf } from "../batch5/support/read.js";
 import { BUILT_IN_RIGHTS, MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
 
@@ -90,16 +92,9 @@ const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(
 const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=|name="_csrf" value=)"[^"]*"/g, '$1"T"');
 const notFoundProblems = (a: { status: number; text: string }, b: { status: number; text: string }): string[] =>
   a.status === 404 && b.status === 404 && steady(a.text) === steady(b.text) ? [] : [`the answer (${a.status}) is not the page of a path nothing serves`];
+/** 0.7.5 batch 5: read as facts from the pack's markup (`test/batch5/support/read.ts`). */
 function boxes(html: string, name: string): { value: string; checked: boolean; disabled: boolean; label: string }[] {
-  const main = mainOf(html);
-  return [...main.matchAll(/<input\b([^>]*)>/g)]
-    .map((m) => m[1] as string)
-    .filter((a) => new RegExp(`\\sname="${name}"`).test(a) && /type="(?:checkbox|radio)"/.test(a))
-    .map((a) => {
-      const id = /id="([^"]*)"/.exec(a)?.[1] ?? "";
-      const label = new RegExp(`<label for="${id}">([^<]*)</label>`).exec(main)?.[1] ?? "";
-      return { value: /value="([^"]*)"/.exec(a)?.[1] ?? "", checked: /\schecked\b/.test(a), disabled: /\sdisabled\b/.test(a), label };
-    });
+  return choicesOf(html, name);
 }
 
 describe("a person's page (the govuk tree)", () => {
@@ -117,9 +112,11 @@ describe("a person's page (the govuk tree)", () => {
     }
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP26: a person without the right: the list refused, the 404 page, nothing more asked", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
-    expect(notFoundProblems(await getAs(w, BLAKE), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, BLAKE), "manage_people")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
   });
 
@@ -165,7 +162,7 @@ describe("a person's page (the govuk tree)", () => {
       const sent = await post(w, fields);
       expect(sent.status, words).toBe(409);
       const main = mainOf(sent.text);
-      expect(main).toContain('class="error-summary"');
+      expect(main).toContain('class="govuk-error-summary"');
       expect(textOf(main)).toContain(words);
       expect(main).not.toMatch(/beyond_your_rights|locks_out_administrators|lead_leaves_team|service_account|manage_people|administer_system/);
       expect(writes(w.conduit).length).toBe(1);
@@ -210,10 +207,11 @@ describe("a person's page (the govuk tree)", () => {
     expect(notFoundProblems(await post(v, { action: "access", clearance: "OFFICIAL" }), await getAs(v, NOWHERE))).toEqual([]);
   });
 
-  it("AP33: both writes by a person without the right are the 404 page", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): the right named, where it was the 404 page.
+  it("AP33: both writes by a person without the right name the right", async () => {
     for (const fields of [{ action: "roles", roles: ["analyst"] }, { action: "access", clearance: "OFFICIAL", org_unit: "unit-north" }] as Record<string, string | string[]>[]) {
       const w = await world({ reader: { rights: ["administer_system"] } });
-      expect(notFoundProblems(await post(w, fields), await getAs(w, NOWHERE)), String(fields["action"])).toEqual([]);
+      expect(rightRefusalProblems(await post(w, fields), "manage_people"), String(fields["action"])).toEqual([]);
       expect(writes(w.conduit)).toEqual([]);
     }
   });

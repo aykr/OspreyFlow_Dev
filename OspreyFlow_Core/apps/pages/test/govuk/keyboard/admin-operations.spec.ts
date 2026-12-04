@@ -94,7 +94,7 @@ test.describe("Admin › Operations with scripts", () => {
       await page.getByRole("button", { name: "Pause Harbour nightly" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
-      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly is paused." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Harbour nightly is paused." })).toHaveCount(1);
     });
   });
 
@@ -105,11 +105,11 @@ test.describe("Admin › Operations with scripts", () => {
       await page.goto(`${base}/admin?section=operations`);
       await page.getByRole("button", { name: "Pause Harbour nightly" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly is paused." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Harbour nightly is paused." })).toHaveCount(1);
       await page.getByRole("button", { name: "Resume Harbour nightly" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
-      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly runs on its schedule again." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Harbour nightly runs on its schedule again." })).toHaveCount(1);
       await expect(page.getByRole("button", { name: "Pause Harbour nightly" })).toHaveCount(1);
     });
   });
@@ -121,7 +121,7 @@ test.describe("Admin › Operations with scripts", () => {
       await page.getByRole("button", { name: "Run now: Harbour nightly" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
-      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly was run now." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Harbour nightly was run now." })).toHaveCount(1);
     });
   });
 
@@ -137,7 +137,7 @@ test.describe("Admin › Operations with scripts", () => {
       await page.keyboard.type("0 7 * * 1-5");
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=operations$`));
-      await expect(page.getByRole("status").filter({ hasText: "Harbour nightly now runs 0 7 * * 1-5 (Europe/London)." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Harbour nightly now runs 0 7 * * 1-5 (Europe/London)." })).toHaveCount(1);
     });
   });
 
@@ -145,15 +145,15 @@ test.describe("Admin › Operations with scripts", () => {
     await withOperations(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=operations`);
-      await page.getByRole("spinbutton", { name: "Alert the reviewers and administrators after N days" }).focus();
+      await page.getByRole("textbox", { name: "Alert the reviewers and administrators after N days" }).focus();
       await page.keyboard.type("6");
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Reviewers and administrators are now alerted after 6 days." })).toHaveCount(1);
-      await page.getByRole("spinbutton", { name: "Runs a day for Dataset harbour-extract" }).focus();
+      await expect(page.getByRole("alert").filter({ hasText: "Reviewers and administrators are now alerted after 6 days." })).toHaveCount(1);
+      await page.getByRole("textbox", { name: "Runs a day for Dataset harbour-extract" }).focus();
       await page.keyboard.press("ControlOrMeta+a");
       await page.keyboard.type("30");
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "harbour-extract may now start 30 runs a day." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "harbour-extract may now start 30 runs a day." })).toHaveCount(1);
     }, [OPERATE_SCHEDULES, ADMINISTER_SYSTEM]);
   });
 });

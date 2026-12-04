@@ -45,6 +45,11 @@ export interface AdminSection {
   order: number;
   /** The right the side navigation offers it to (an offer: the section's own reads decide). */
   right: string;
+  /**
+   * `false`: served at its address but not offered in the side navigation (0.7.5 batch 5, slice A13): a section built before its Conduit
+   * route exists, whose entry in `coming.ts` says so until the route lands.
+   */
+  offered?: false;
   get(req: Request, access: Access): Promise<SectionOutcome>;
   /** A section with no write leaves this out, and a POST to it is the page of a path nothing serves. */
   post?(req: Request, access: Access): Promise<SectionOutcome>;

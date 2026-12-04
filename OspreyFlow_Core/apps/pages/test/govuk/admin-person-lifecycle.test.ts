@@ -27,6 +27,8 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
+import { choiceGroupsIn } from "../batch5/support/read.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
 
@@ -107,23 +109,22 @@ const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="
 const notFoundProblems = (a: { status: number; text: string }, b: { status: number; text: string }): string[] =>
   a.status === 404 && b.status === 404 && steady(a.text) === steady(b.text) ? [] : [`the answer (${a.status}) is not the page of a path nothing serves`];
 /** Each select of the page: its label and its options' words. */
+/** 0.7.5 batch 5: each choice, radios while it is short and a select once it is long (REQ-006), read as facts (`test/batch5/support/read.ts`). */
 function selects(html: string): { label: string; options: string[] }[] {
-  const main = mainOf(html);
-  return [...main.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/g)].map((m) => {
-    const id = /id="([^"]*)"/.exec(m[1] as string)?.[1] ?? "";
-    return { label: textOf(new RegExp(`<label for="${id}">([^<]*)</label>`).exec(main)?.[1] ?? ""), options: [...(m[2] as string).matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map((o) => o[1] as string) };
-  });
+  return choiceGroupsIn(html).map((g) => ({ label: g.label, options: g.options }));
 }
 // Each select is named by its item (catch-up, 29 November 2026), never by its place.
 const TRANSFERS = { action: "disable", "to:investigation:case-estuary": "p-morgan", "to:view:view-harbour": "p-morgan", "to:board:board-ferry": "p-casey" };
 
 describe("disable, enable, remove and name an Author (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP38: Disable… on an enabled person's page opens the plan; a person without the right gets the 404 page", async () => {
     const w = await world();
     expect(mainOf((await getAs(w, BLAKE)).text)).toContain('href="/admin?section=people&amp;person=p-blake&amp;disable=plan"');
     expect((await getAs(w, PLAN)).status).toBe(200);
     const v = await world({ reader: { rights: ["administer_system"] } });
-    expect(notFoundProblems(await getAs(v, PLAN), await getAs(v, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(v, PLAN), "manage_people")).toEqual([]);
   });
 
   it("AP39: the plan in React's words, one Transfer to per item, only enabled people who clear its marking, and the kinds not listed", async () => {
@@ -133,8 +134,9 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     expect(text).toContain("Not listed here yet: dashboards.");
     const s = selects(res.text);
     expect(s.map((x) => x.label)).toEqual(["Transfer to, for Estuary (case)", "Transfer to, for Harbour view (view)", "Transfer to, for Ferry board (board)"]);
-    expect(s[0]?.options).toEqual(["Transfer to…", "Morgan Manager (morgan.manager)", "Casey Test (casey.test)"]);
-    expect(s[1]?.options).toEqual(["Transfer to…", "Morgan Manager (morgan.manager)"]);
+    // Radios, as the lists are short (REQ-006): no "Transfer to…" placeholder to choose.
+    expect(s[0]?.options).toEqual(["Morgan Manager (morgan.manager)", "Casey Test (casey.test)"]);
+    expect(s[1]?.options).toEqual(["Morgan Manager (morgan.manager)"]);
     expect(textOf(res.text)).not.toMatch(/p-morgan|p-casey|case-estuary/);
   });
 
@@ -160,7 +162,7 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     const plans = { "p-blake": { ...PLAN_ITEMS, items: [...PLAN_ITEMS.items] } };
     const w = await world({ plans });
     const page = await getAs(w, PLAN);
-    const fields = [...mainOf(page.text).matchAll(/<label for="([^"]+)">([^<]*)<\/label>[\s\S]*?<select id="\1" name="([^"]+)"/g)].map((m) => ({ label: m[2] as string, name: m[3] as string }));
+    const fields = choiceGroupsIn(page.text).map((g) => ({ label: g.label, name: g.name }));
     expect(fields.length).toBe(3);
     const chosen: Record<string, string> = { action: "disable" };
     for (const f of fields) chosen[f.name] = f.label.includes("Ferry") ? "p-casey" : "p-morgan";
@@ -287,10 +289,12 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     expect(mainOf(had.text)).not.toContain("has_an_author");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP48: every write here by a person without the right is the 404 page", async () => {
     for (const fields of [TRANSFERS, { action: "enable" }, { action: "remove" }, { action: "author", case: "case-moorland", account: "p-casey" }] as Record<string, string>[]) {
       const w = await world({ reader: { rights: ["administer_system"] } });
-      expect(notFoundProblems(await post(w, fields), await getAs(w, NOWHERE)), fields["action"]).toEqual([]);
+      expect(rightRefusalProblems(await post(w, fields), "manage_people"), fields["action"]).toEqual([]);
       expect(writes(w.conduit)).toEqual([]);
     }
   });

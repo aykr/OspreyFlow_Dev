@@ -1,0 +1,61 @@
+{#- Admin › System (slice AD3n; scenario SY): each component asked now, the models, the engines (a key said as present, Yes or No, and
+    never the key), the version and the update notice, the highest marking, the cases converted to views, Ask again as a link, and who
+    may answer for a dataset as a plain form. A component's own failure text is never drawn (O-A6 (a)). The words are
+    `server/views/adminSystemWords.ts`'s.
+    0.7.5 batch 5 (slice A2): moved to `views/` on the design-system pack's named components; REQ-002: Save is the form's one green
+    button. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/details.njk" import details %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% block section %}
+{% if view.kind == "system" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<h2>{{ words.components }}</h2>
+<ul>{% for c in view.components %}<li>{{ c.name }}: {{ c.said }}</li>{% endfor %}</ul>
+{% if view.modelNotice %}{{ inset({ text: view.modelNotice }) }}
+{% endif %}{% if view.models | length %}{% set rows = [] %}{% for m in view.models %}{% set modelCell %}{{ m.model }}{% if m.local %}<br>{{ m.local }}{% endif %}{% endset %}{% set rows = (rows.push([{ text: m.role }, { html: modelCell }, { text: m.runsAt }]), rows) %}{% endfor %}
+{% set head = [] %}{% for column in words.modelColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{{ table({ caption: words.models, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}{% if view.engines | length %}{% set rows = [] %}{% for row in view.engines %}{% set cells = [] %}{% for cell in row %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{% set head = [] %}{% for column in words.engineColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{{ table({ caption: words.engines, head: head, rows: rows, firstCellIsHeader: true }) }}
+<p>{{ words.enginesNote }}</p>
+{% endif %}<h2>{{ words.version }}</h2>
+{% if view.version %}<p>{{ words.versionLine(view.version) }}</p>
+{% endif %}<p{% if view.update.problem %} role="alert"{% endif %}>{{ view.update.headline }}</p>
+<p>{{ view.update.detail }}</p>
+{% if view.update.release %}<p><a href="{{ view.update.release.href }}">{{ view.update.release.label }}</a></p>
+{% endif %}{% if view.update.notes %}{% set notesHtml %}<div data-raw><pre>{{ view.update.notes.text }}</pre></div>{% endset %}{{ details({ summary: view.update.notes.summary, html: notesHtml }) }}
+{% endif %}{% if view.highestMarking %}<h2>{{ words.highestMarking }}</h2>
+<p>{{ view.highestMarking }}</p>
+<p>{{ words.highestMarkingNote(view.highestMarking) }}</p>
+{% endif %}{% if view.converted %}<h2>{{ words.converted }}</h2>
+{% for line in view.converted %}<p>{{ line }}</p>
+{% endfor %}{% endif %}<p><a href="{{ sectionHref }}">{{ words.askAgain }}</a></p>
+<h2>{{ words.owners }}</h2>
+<p>{{ words.ownersLede }}</p>
+<form method="post" action="{{ sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="owners">
+{% set items = [] %}{% for o in choices %}{% set items = (items.push({ value: o.value, text: o.label, checked: o.value == view.owners }), items) %}{% endfor %}
+{{ radios({ name: "owners_may_be", id: "owners", legend: words.ownersLegend, items: items }) }}
+{{ button({ text: words.save }) }}
+</form>
+{% elif view.kind == "owners-error" %}
+{{ errorSummary({ title: words.errorTitle, errors: [{ text: words.ownersWrong }] }) }}
+<p><a href="{{ sectionHref }}">{{ words.backToSystem }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ sectionHref }}">{{ words.backToSystem }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

@@ -28,6 +28,8 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
+import { bannerWords, buttonsIn, errorSummaryOf, fieldOf, legendOf } from "../batch5/support/read.js";
 import { ADMINISTER_SYSTEM, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
 
@@ -91,13 +93,15 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   const nowhere = await getAs(w, NOWHERE);
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
-const authorsList = (html: string): string[] => [...(/<ul class="list" aria-label="Authors of [^"]+">([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1] as string));
+const authorsList = (html: string): string[] => [...(/<ul aria-label="Authors of [^"]+">([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1] as string));
 const owners = (w: World, people: string) => post(w, { action: "owners", dataset: "ds-suppliers", people });
 
 describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS12: access control, the Authors' read: for a person the Conduit refuses the list, the dataset's page and its owners' form are the 404 page, and no Author is asked", async () => {
     const w = await world({ rights: ["manage_people"] });
-    for (const path of [SUPPLIERS, OWNERS]) expect(await isNotFound(w, await getAs(w, path)), path).toBe(true);
+    for (const path of [SUPPLIERS, OWNERS]) expect(rightRefusalProblems(await getAs(w, path), "administer_system"), path).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets"]);
     // A holder sees the Authors by name, never an id, and the link to change them.
     const holder = await world();
@@ -115,8 +119,9 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Change owner of Suppliers");
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights", ...FRAME_READS]);
     const main = mainOf(res.text);
-    expect(main).toContain(`<legend>Who answers for Suppliers?</legend>`);
-    expect(main).toContain(`<label for="people">New owners of Suppliers: people&#39;s account ids, separated by commas</label>`);
+    // 0.7.5 batch 5: the field and its legend read as facts from the pack's markup.
+    expect(legendOf(main, "people")).toBe("Who answers for Suppliers?");
+    expect(fieldOf(main, "people")?.label).toBe("New owners of Suppliers: people's account ids, separated by commas");
     // React fills the field with the present Authors' accounts, as React does.
     expect(main).toContain('value="acct-ash, acct-nameless"');
     expect(textOf(main)).toContain(W.ownersNote);
@@ -136,7 +141,7 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     expect(res.headers["location"]).toBe(SUPPLIERS);
     expect(writes(w.conduit)).toEqual([`PUT /v1/admin/datasets/ds-suppliers/owners ${JSON.stringify({ people: ["acct-bo", "acct-ash"] })}`]);
     const after = await getAs(w, SUPPLIERS);
-    expect(mainOf(after.text)).toContain('<div class="notification-banner" role="status"><p>Suppliers&#39;s Authors are now Ash Example, Bo Sample.</p></div>');
+    expect(bannerWords(after.text)).toEqual(["Suppliers's Authors are now Ash Example, Bo Sample."]);
     expect(authorsList(after.text)).toEqual(["Ash Example · can approve promotions", "Bo Sample"]);
     expect(textOf(mainOf((await getAs(w, SUPPLIERS)).text))).not.toContain("Authors are now");
   });
@@ -146,7 +151,7 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     for (const typed of ["", " , ,", "   "]) {
       const res = await owners(w, typed);
       expect(res.status, JSON.stringify(typed)).toBe(422);
-      expect(mainOf(res.text)).toMatch(/<div class="error-summary" role="alert" tabindex="-1"><h2>There is a problem<\/h2>/);
+      expect(errorSummaryOf(res.text)?.title).toBe("There is a problem");
       expect(textOf(mainOf(res.text))).toContain(W.ownersMissing);
     }
     expect(writes(w.conduit)).toEqual([]);
@@ -179,9 +184,11 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     expect(textOf(mainOf(res.text))).toContain("This dataset is not live yet: who answers for it is asked at its first Make live.");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS19: access control, the write: by a person without the right it is the 404 page and nothing is written; to another unit's dataset it is said in words and changes nothing", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await owners(w, "acct-ash"))).toBe(true);
+    expect(rightRefusalProblems(await owners(w, "acct-ash"), "administer_system")).toEqual([]);
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
     const other = await getAs(holder, `${DATASETS}&dataset=ds-deliveries&owners=1`);
@@ -206,9 +213,10 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     const w = await world();
     const main = mainOf((await getAs(w, OWNERS)).text);
     expect(main).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
-    expect(main).toMatch(/<fieldset id="owners">\n<legend>Who answers for Suppliers\?<\/legend>/);
-    expect(main).toMatch(/<input type="text" id="people" name="people" value="[^"]*" autocomplete="off" spellcheck="false">/);
-    expect(main).toMatch(/<button type="submit" class="btn">Save owners<\/button>/);
+    expect(main).toMatch(/<fieldset[^>]*id="owners"/);
+    expect(legendOf(main, "people")).toBe("Who answers for Suppliers?");
+    expect(fieldOf(main, "people")).toMatchObject({ name: "people", type: "text" });
+    expect(buttonsIn(main)).toEqual([{ words: "Save owners", kind: "main" }]);
     expect(main).toContain('<a href="/admin?section=datasets&amp;dataset=ds-suppliers">Cancel</a>');
   });
 });

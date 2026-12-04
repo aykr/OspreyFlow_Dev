@@ -25,7 +25,8 @@ import { conduitFor, conduitWhenAsked, v1 } from "../conduit.js";
 import type { Conduit } from "../conduit.js";
 import type { ForwardSettings } from "../config.js";
 import type { PageModule } from "../pages.js";
-import { ADMIN_GROUPS, ADMIN_WORDS } from "../views/adminWords.js";
+import { rightName, rightSays } from "@ospreyflow/glass-shared";
+import { ADMIN_GROUPS, ADMIN_WORDS, REFUSED_WORDS } from "../views/adminWords.js";
 import { NOT_FOUND } from "../views/notFoundWords.js";
 import { refusalWords } from "../views/studioWords.js";
 import { COMING } from "./coming.js";
@@ -69,7 +70,7 @@ export interface NavGroup {
 
 /** The side navigation for a person with `rights`: their sections in ADR-145's order (group, then place), whatever the list's lines. */
 export function navGroups(rights: readonly string[], current: string | undefined, sections: readonly AdminSection[] = SECTIONS): NavGroup[] {
-  const offered = [...sections, ...COMING]
+  const offered = [...sections.filter((s) => s.offered !== false), ...COMING]
     .filter((s) => rights.includes(s.right))
     .sort((a, b) => ADMIN_GROUPS.indexOf(a.group) - ADMIN_GROUPS.indexOf(b.group) || a.order - b.order);
   const groups: NavGroup[] = [];
@@ -128,6 +129,72 @@ async function accessFor(req: Request, options: { whenAsked?: boolean } = {}): P
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 
+/**
+ * The right a Conduit answer refuses for want of (0.7.5 batch 5, slice A11): only the Conduit's own `right_required` refusal, a 403
+ * whose detail names the right, as `require_right` words it (`services/api/app.py`). Any other refusal (an item the person may not see,
+ * another unit's dataset) names nothing, and stays what the section makes of it.
+ */
+function rightRefused(reply: { status: number; json: unknown }): string | undefined {
+  if (reply.status !== 403) return undefined;
+  const detail = (reply.json as { detail?: unknown } | null | undefined)?.detail as { error?: unknown; right?: unknown } | undefined;
+  return detail?.error === "right_required" && typeof detail.right === "string" && /^[a-z_]+$/.test(detail.right) ? detail.right : undefined;
+}
+
+/**
+ * The person's door to the Conduit, watched for a `right_required` refusal: the right the Conduit's LAST answer refused, if it was one,
+ * for a section that then answers "not found" (it stopped on that answer). A right refused earlier and passed over by the section names
+ * nothing: an item's 404 after it stays the 404 page (the review of slice A11; RF8). It reads nothing of its own and changes no answer.
+ */
+export function watched(access: Access): { access: Access; refusedRight: () => string | undefined } {
+  if (!("conduit" in access)) return { access, refusedRight: () => undefined };
+  let right: string | undefined;
+  const conduit: Conduit = async (call) => {
+    const reply = await access.conduit(call);
+    right = rightRefused(reply);
+    return reply;
+  };
+  return { access: { conduit }, refusedRight: () => right };
+}
+
+/** The way to ask an administrator (REQ-043): the deployment's own help with accounts, when it names one. */
+function accountHelp(req: Request): string | undefined {
+  const help = (req.app.locals["welcome"] as { accountHelp?: unknown } | undefined)?.accountHelp;
+  return typeof help === "string" ? help : undefined;
+}
+
+/** Admin refused for want of `right` at `place` (REQ-044): the right, what it lets a person do, how to ask. A 403, and nothing more asked. */
+function refusedForRight(req: Request, res: Response, place: string, right: string): void {
+  const help = accountHelp(req);
+  res.status(403).render("admin/refused", {
+    title: place,
+    page: "admin",
+    adminWords: ADMIN_WORDS,
+    refusal: {
+      happened: REFUSED_WORDS.needs(rightName(right), place),
+      todo: help === undefined ? REFUSED_WORDS.askWithout : REFUSED_WORDS.askWith,
+      next: help === undefined ? undefined : { text: REFUSED_WORDS.helpLink, href: help },
+      lets: REFUSED_WORDS.lets(rightSays(right)),
+      helpWords: REFUSED_WORDS.rightsHelp,
+    },
+  });
+}
+
+/** The index offered to nobody (REQ-044): Admin needs an administration right, and how to ask. A 403. */
+function refusedIndex(req: Request, res: Response): void {
+  const help = accountHelp(req);
+  res.status(403).render("admin/refused", {
+    title: ADMIN_WORDS.title,
+    page: "admin",
+    adminWords: ADMIN_WORDS,
+    refusal: {
+      happened: REFUSED_WORDS.index,
+      todo: help === undefined ? REFUSED_WORDS.indexAskWithout : REFUSED_WORDS.indexAsk,
+      next: help === undefined ? undefined : { text: REFUSED_WORDS.helpLink, href: help },
+      helpWords: REFUSED_WORDS.rightsHelp,
+    },
+  });
+}
+
 const indexContext = (view: Record<string, unknown>, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
   title: ADMIN_WORDS.title,
   page: "admin",
@@ -148,7 +215,8 @@ async function index(req: Request, res: Response): Promise<void> {
     return void res.status(502).render("admin/index", indexContext({ kind: "unreadable" }));
   }
   const groups = navGroups(rights.rights, undefined);
-  if (groups.length === 0) return notFound(res);
+  // 0.7.5 batch 5 (slice A11; REQ-044): a person offered no section is told Admin needs an administration right, never "not found".
+  if (groups.length === 0) return refusedIndex(req, res);
   res.render("admin/index", indexContext({ kind: "index" }, { nav: { kind: "sections", groups } }));
 }
 
@@ -181,12 +249,20 @@ async function adminPage(req: Request, res: Response): Promise<void> {
       drainBody(req);
       return void res.status(403).render("error", { title: "Request not carried out", message: UNCHECKED });
     }
-    const access = await accessFor(req, { whenAsked: formKind(req.headers["content-type"]) === "multipart" });
-    return draw(res, await section.post(req, access), access, section.id);
+    const door = watched(await accessFor(req, { whenAsked: formKind(req.headers["content-type"]) === "multipart" }));
+    const outcome = await section.post(req, door.access);
+    const right = door.refusedRight();
+    if (outcome.kind === "not-found" && right !== undefined) return refusedForRight(req, res, `${ADMIN_WORDS.title}: ${section.label}`, right);
+    return draw(res, outcome, door.access, section.id);
   }
   if (section === null) return index(req, res);
-  const access = await accessFor(req);
-  return draw(res, await section.get(req, access), access, section.id);
+  // 0.7.5 batch 5 (slice A11; REQ-044): a section the Conduit refused for want of a right says which right, and asks nothing more; a
+  // section that is "not found" for any other reason (an item the person may not see) stays the page of a path nothing serves.
+  const door = watched(await accessFor(req));
+  const outcome = await section.get(req, door.access);
+  const right = door.refusedRight();
+  if (outcome.kind === "not-found" && right !== undefined) return refusedForRight(req, res, `${ADMIN_WORDS.title}: ${section.label}`, right);
+  return draw(res, outcome, door.access, section.id);
 }
 
 export const admin: PageModule = {

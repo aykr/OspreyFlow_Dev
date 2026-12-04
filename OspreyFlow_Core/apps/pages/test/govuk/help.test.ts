@@ -682,7 +682,7 @@ describe("the canvas's keys on Help", () => {
     const { html } = await keysHelpPage();
     const section = keysOf(html) ?? "";
     expect(section).toContain(`<h2 id="keys">${CANVAS_KEYS_HEADING}</h2>`);
-    const pairs = [...section.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt><dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);
+    const pairs = [...section.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);
     expect(pairs).toEqual(CANVAS_KEYS.map(([key, what]) => [key.replace(/&/g, "&amp;"), what].map((t) => textOf(t))));
     expect(section).toContain(`<a href="/v1/guides/user">${GUIDE_FOR_PLACE.glass?.words}</a>`);
   });
