@@ -13583,7 +13583,6 @@ async def export_dataset_release(
     )
     return ReleaseExport(
         files={path: data.decode("utf-8") for path, data in result.files.items()},
-        left_out=result.left_out,
     )
 
 

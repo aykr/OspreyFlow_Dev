@@ -201,13 +201,17 @@ class ReleaseBundleInput(BaseModel):
 
 
 class ReleaseExport(BaseModel):
-    """*Export*'s answer: the bundle's files as text by path, and how many published pipelines
-    were left out, being marked above the exporter's view (rule 2: said, never silent)."""
+    """*Export*'s answer: the bundle's files as text by path, and nothing more. How many
+    published pipelines were left out, being marked above the exporter's view, is not said: a
+    count would tell the exporter of what they may not view (rule 3; the security batch's S9,
+    batch 1's item 3). Rule 2 is kept in words, the same whatever was left out: Studio ›
+    Releases and `ospreyflow release export` each say that any published pipeline marked above
+    what the person may view is not in the bundle. The export ledger, read by compliance alone,
+    still records whether any was (`withheld`)."""
 
     model_config = ConfigDict(extra="forbid")
 
     files: dict[str, str]
-    left_out: int = Field(default=0, ge=0)
 
 
 ALL_MODELS: list[type[BaseModel]] = [
