@@ -56,12 +56,22 @@ COPY packages/glass-shared/package.json ./packages/glass-shared/
 RUN npm ci --omit=dev --workspace apps/pages && npm cache clean --force \
     && rm -rf node_modules/govuk-frontend/dist/govuk/assets
 
+# Debian's CA bundle, read by the run-time stage's apt over HTTPS and never copied into it (lane APT).
+FROM python:3.12-slim AS debian-trust
+
 FROM node:22-slim
 
 # The day's stamp (`harness/upgrade_stamp.py`): every build passes today's date, so this upgrade's
 # layer is made again each day and a builder's cached copy cannot keep the distribution's old fixes.
 ARG OSPREY_UPGRADE_STAMP=
-RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" && apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+# Debian over HTTPS, and a failed fetch is an error (release gate B3b, 4 December 2026): `apt-get
+# update` only warns when it cannot reach an index, so on a builder that refuses outbound HTTP every
+# upgrade below ran on the image's old lists and upgraded nothing, in silence. node:22-slim carries no CA bundle,
+# so this step reads Debian's (`debian-trust`) through a bind mount, and none is left in the image.
+RUN --mount=type=bind,from=debian-trust,source=/etc/ssl/certs/ca-certificates.crt,target=/etc/ssl/certs/ca-certificates.crt \
+    echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" \
+    && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update --error-on=any && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # No npm at run time: the service and its health check run `node` alone, and the base image's npm (with
 # npx and corepack) carried every HIGH and CRITICAL advisory the image's first scan found, in npm's own

@@ -89,12 +89,19 @@ def test_the_model_gateway_runs_no_apt() -> None:
 
 
 @pytest.mark.parametrize("dockerfile", APT, ids=lambda p: str(p.relative_to(CORE)))
-def test_debian_is_reached_over_https_and_a_failed_fetch_is_an_error(dockerfile: Path) -> None:
+def test_debian_is_reached_over_https_and_a_failed_fetch_is_an_error(
+    dockerfile: Path,
+) -> None:
     assert apt_problems(_text(dockerfile)) == []
 
 
 def test_the_pages_update_reads_a_ca_bundle_it_does_not_ship() -> None:
-    runs = [run for stage in _stages(_text(PAGES)) for run in stage if "apt-get update" in run]
+    runs = [
+        run
+        for stage in _stages(_text(PAGES))
+        for run in stage
+        if "apt-get update" in run
+    ]
     assert runs and all(run.startswith(CA_MOUNT) for run in runs)
 
 
@@ -103,7 +110,9 @@ def test_the_pages_update_reads_a_ca_bundle_it_does_not_ship() -> None:
 
 @pytest.mark.parametrize("dockerfile", APT, ids=lambda p: str(p.relative_to(CORE)))
 def test_the_check_fails_for_an_update_that_only_warns(dockerfile: Path) -> None:
-    planted = _text(dockerfile).replace("apt-get update --error-on=any", "apt-get update", 1)
+    planted = _text(dockerfile).replace(
+        "apt-get update --error-on=any", "apt-get update", 1
+    )
     assert any("only warns" in p for p in apt_problems(planted))
 
 
@@ -133,5 +142,7 @@ def test_the_check_fails_for_a_switch_in_another_stage() -> None:
 def test_the_check_fails_for_a_pages_update_without_the_ca_bundle() -> None:
     planted = _text(PAGES).replace(f"RUN {CA_MOUNT} \\\n", "RUN ", 1)
     assert planted != _text(PAGES)
-    runs = [run for stage in _stages(planted) for run in stage if "apt-get update" in run]
+    runs = [
+        run for stage in _stages(planted) for run in stage if "apt-get update" in run
+    ]
     assert not all(run.startswith(CA_MOUNT) for run in runs)

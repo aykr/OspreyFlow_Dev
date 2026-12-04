@@ -791,8 +791,11 @@ rows:
     pin: "3.12-slim"
     ships: >-
       Default: the base of the api, ingest, worker, report-sync and ner images and of the harness (a
-      moving tag: the release build passes `--pull`).
+      moving tag: the release build passes `--pull`). In the pages image's build only, its CA bundle
+      is bind-mounted for apt's fetch over HTTPS (node:22-slim carries none); nothing of it ships
+      there (lane APT, 4 December 2026).
     named_in:
+      - apps/pages/Dockerfile
       - harness/Dockerfile
       - services/api/Dockerfile
       - services/ingest/Dockerfile

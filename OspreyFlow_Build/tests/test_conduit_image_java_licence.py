@@ -87,7 +87,8 @@ def test_the_final_stage_upgrades_before_the_code_and_as_root() -> None:
     # copy of the layer cannot keep the distribution's old fixes (`harness/upgrade_stamp.py`).
     assert instructions[1] == "ARG OSPREY_UPGRADE_STAMP=", instructions[1]
     assert instructions[2].startswith('RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP')
-    assert "&& apt-get update && apt-get upgrade -y" in instructions[2], instructions[2]
+    # 0.7.5, lane APT: a failed fetch is an error (`test_images_apt_reach_debian.py`).
+    assert "apt-get update --error-on=any && apt-get upgrade -y" in instructions[2]
     first_copy = next(n for n, i in enumerate(instructions) if i.startswith("COPY"))
     assert 2 < first_copy
     users = [i for i in instructions if i.startswith("USER")]

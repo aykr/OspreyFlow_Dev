@@ -11,7 +11,12 @@ WORKDIR /srv
 # The day's stamp (`harness/upgrade_stamp.py`): every build passes today's date, so this upgrade's
 # layer is made again each day and a builder's cached copy cannot keep the distribution's old fixes.
 ARG OSPREY_UPGRADE_STAMP=
-RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" && apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+# Debian over HTTPS, and a failed fetch is an error (release gate B3b, 4 December 2026): `apt-get
+# update` only warns when it cannot reach an index, so on a builder that refuses outbound HTTP every
+# upgrade below ran on the image's old lists and upgraded nothing, in silence.
+RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" \
+    && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update --error-on=any && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # Every package pinned by hash (requirements.txt, compiled from requirements.in for 3.13 on
 # manylinux_2_28): Laurium from PyPI's 0.6.0 artefacts, never its repository's main; spaCy's
