@@ -22,7 +22,6 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 from __future__ import annotations
 
 # ruff: noqa: F811 - `world` is a fixture, taken by name
-
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -35,7 +34,7 @@ from services.api.working_set.service import WorkingSetService
 
 from schemas.domain import Edge, Node, Principal
 
-from .test_case_views import CASE, PEOPLE, _Audit, _Investigations, _Resolver, _World, _in
+from .test_case_views import CASE, PEOPLE, _Audit, _in, _Investigations, _Resolver, _World
 from .working_set.fakes import FakeWorkingSetStore
 from .working_set.test_visible_link import SCHEME, edge, node
 

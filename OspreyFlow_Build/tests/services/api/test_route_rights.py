@@ -92,6 +92,9 @@ ROUTE_RIGHTS = {
     "open_case_view": None,
     "share_case_view": "investigate",
     "delete_case_view": "investigate",
+    # R68 (the owner, 4 December 2026): the working set as the reader may see it, behind the case's
+    # level alone, as the stream is: every reader of the case's graph reads it.
+    "working_set_members": None,
     # ADR-151: the cap's third choice. Starting one works the case (Editor, as `expand`); reading one
     # back is the case's level alone, as opening a view is.
     "start_batch_expansion": "investigate",

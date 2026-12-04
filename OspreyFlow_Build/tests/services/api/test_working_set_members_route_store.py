@@ -20,7 +20,6 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 from __future__ import annotations
 
 # ruff: noqa: F811 - `world` is a fixture, taken by name
-
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
