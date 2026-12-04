@@ -1405,9 +1405,15 @@ def own_certificate(config: OspreyConfig) -> tuple[str, str] | None:
     for warning in report.warnings:
         print(f"apply: warning: {warning}", file=sys.stderr)
     owner = Path(tls.key).stat()
+    # Its ids as the proxy's container sees them: 0 on rootless Docker (`local_ca.proxy_ids`).
+    try:
+        uid, gid = local_ca.proxy_ids(owner, local_ca.docker_is_rootless())
+    except local_ca.LocalCaRefused as refused:
+        raise ApplyFailed("certificate", str(refused)) from refused
     lines = (
-        "# The account that owns network.tls.key; the proxy runs as it (ADR-114 Amendment 33).\n"
-        f"OSPREY_PROXY_UID={owner.st_uid}\nOSPREY_PROXY_GID={owner.st_gid}\n"
+        "# The account that owns network.tls.key, as the proxy's container sees it; "
+        "the proxy runs as it (ADR-114 Amendment 33).\n"
+        f"OSPREY_PROXY_UID={uid}\nOSPREY_PROXY_GID={gid}\n"
     )
     assert report.fingerprint is not None
     return report.fingerprint, lines

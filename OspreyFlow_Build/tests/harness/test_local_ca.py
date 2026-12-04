@@ -311,3 +311,42 @@ def test_carried_through_the_stage_the_root_is_kept_and_the_modes_hold(tmp_path:
     for name, mode in local_ca.MODES.items():
         for folder in (stage / local_ca.FOLDER, installed / local_ca.FOLDER):
             assert stat.S_IMODE((folder / name).stat().st_mode) == mode, (folder, name)
+
+
+# ----- the proxy's account as its container sees it (group 1's CI run 47330105077, the self-hosted runner's rootless Docker).
+# The proxy runs as the account that owns the key, so the key stays 600. Under rootful Docker that account's host ids are the
+# container's. Under rootless Docker the container's uid 0 is the daemon's own user, and every other uid maps into that user's
+# subordinate range: a proxy started as the host uid there is someone else, and cannot open its own key.
+
+
+class _Owner:
+    def __init__(self, uid: int, gid: int) -> None:
+        self.st_uid, self.st_gid = uid, gid
+
+
+def test_on_rootful_docker_the_proxy_runs_as_the_key_owners_own_ids() -> None:
+    assert local_ca.proxy_ids(_Owner(1005, 1005), rootless=False) == (1005, 1005)
+
+
+def test_on_rootless_docker_the_proxy_runs_as_the_containers_root_which_is_the_key_owner() -> None:
+    import os
+
+    assert local_ca.proxy_ids(_Owner(os.getuid(), os.getgid()), rootless=True) == (0, 0)
+
+
+def test_on_rootless_docker_a_key_owned_by_another_account_is_refused_in_words() -> None:
+    import os
+
+    with pytest.raises(local_ca.LocalCaRefused, match="rootless Docker"):
+        local_ca.proxy_ids(_Owner(os.getuid() + 1, os.getgid()), rootless=True)
+
+
+def test_the_deployments_lines_name_the_ids_the_container_sees(tmp_path: Path) -> None:
+    import os
+
+    (tmp_path / local_ca.FOLDER).mkdir()
+    key = tmp_path / local_ca.FOLDER / local_ca.SITE_KEY
+    key.write_text("held", encoding="utf-8")
+    key.chmod(0o600)
+    assert "OSPREY_PROXY_UID=0\nOSPREY_PROXY_GID=0\n" in local_ca.owner_lines(tmp_path, rootless=True)
+    assert f"OSPREY_PROXY_UID={os.getuid()}\nOSPREY_PROXY_GID={os.getgid()}\n" in local_ca.owner_lines(tmp_path, rootless=False)

@@ -69,6 +69,10 @@ def lease(tmp_path: Path):
             "OSPREY_LEASE_DIR": str(lease_dir),
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         }
+        # The script sets DOCKER_HOST itself for a stack on another host, and leaves it alone for a local one: a caller's own
+        # (the self-hosted runner sets one, for its rootless Docker; group 1's CI run 47330105077) is not the script's to
+        # report, so each case runs as a caller with none.
+        env.pop("DOCKER_HOST", None)
         return subprocess.run(
             ["bash", str(SCRIPT), *args], cwd=REPO, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL
         )

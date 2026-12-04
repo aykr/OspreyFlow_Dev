@@ -70,12 +70,16 @@ def _rendered(files: Any, **network: Any) -> tuple[str, dict[str, Any]]:
 
 
 def _user(proxy: dict[str, Any]) -> str:
-    """The compose file's `user`, with the account that owns the key, as `apply` writes it."""
-    return (
-        str(proxy["user"])
-        .replace("${OSPREY_PROXY_UID:?}", str(os.getuid()))
-        .replace("${OSPREY_PROXY_GID:?}", str(os.getgid()))
-    )
+    """The compose file's `user`, with the account that owns the key (this test's own), as `apply` writes it: its
+    ids as the proxy's container sees them (`local_ca.proxy_ids`: 0 on rootless Docker, as on the self-hosted
+    runner; group 1's CI run 47330105077)."""
+    from types import SimpleNamespace
+
+    from harness import local_ca
+
+    me = SimpleNamespace(st_uid=os.getuid(), st_gid=os.getgid())
+    uid, gid = local_ca.proxy_ids(me, local_ca.docker_is_rootless())
+    return str(proxy["user"]).replace("${OSPREY_PROXY_UID:?}", str(uid)).replace("${OSPREY_PROXY_GID:?}", str(gid))
 
 
 def _handshake(port: int, name: str, ca: Path) -> tuple[str, bytes]:

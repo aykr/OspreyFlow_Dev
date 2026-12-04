@@ -51,11 +51,10 @@ def _user(proxy: dict[str, Any], folder: Path) -> list[str]:
     if "user" not in proxy:
         return []
     held = (folder / local_ca.FOLDER / local_ca.SITE_KEY).stat()
-    user = (
-        str(proxy["user"])
-        .replace("${OSPREY_PROXY_UID:?}", str(held.st_uid))
-        .replace("${OSPREY_PROXY_GID:?}", str(held.st_gid))
-    )
+    # Its ids as the proxy's container sees them (`local_ca.proxy_ids`: 0 on rootless Docker, as on the
+    # self-hosted runner; group 1's CI run 47330105077).
+    uid, gid = local_ca.proxy_ids(held, local_ca.docker_is_rootless())
+    user = str(proxy["user"]).replace("${OSPREY_PROXY_UID:?}", str(uid)).replace("${OSPREY_PROXY_GID:?}", str(gid))
     assert "$" not in user, f"a variable the test does not fill: {user}"
     return ["--user", user]
 

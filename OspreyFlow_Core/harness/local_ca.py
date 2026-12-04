@@ -389,12 +389,51 @@ def prepare(config: OspreyConfig, stage: Path, installed: Path | None) -> Issued
     return ensure(stage / FOLDER, names(config))
 
 
-def owner_lines(stage: Path) -> str:
+def docker_is_rootless() -> bool:
+    """Whether the Docker this deployment runs on is rootless: `docker info` names it among its
+    security options. A Docker that cannot be asked is taken as rootful, the ids as before."""
+    import subprocess
+
+    try:
+        done = subprocess.run(  # noqa: S603, S607
+            ["docker", "info", "--format", "{{json .SecurityOptions}}"],
+            capture_output=True, text=True, timeout=30, check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0 and "name=rootless" in done.stdout
+
+
+def proxy_ids(owner: object, rootless: bool) -> tuple[int, int]:
+    """The uid and gid the front proxy runs as, so it is the account that owns the key **as the
+    container sees it**, and the key can stay `600`. On rootful Docker those are the owner's own.
+    On rootless Docker the container's 0 is the daemon's own user, and every other id maps into that
+    user's subordinate range, so the owner, if it is the daemon's user, is 0; a key owned by any
+    other account cannot be read by any id the container has, and is refused in words."""
+    import os
+
+    uid, gid = owner.st_uid, owner.st_gid  # type: ignore[attr-defined]
+    if not rootless:
+        return uid, gid
+    if uid != os.getuid() or gid != os.getgid():
+        raise LocalCaRefused(
+            "the proxy's key must belong to the account that runs rootless Docker "
+            f"(uid {os.getuid()}), because no account inside its containers can be another one; it "
+            f"belongs to uid {uid}. Give it to that account, keeping it readable by its owner "
+            "alone (600)."
+        )
+    return 0, 0
+
+
+def owner_lines(stage: Path, rootless: bool | None = None) -> str:
     """The `deployment.env` lines naming the account that owns `site-key.pem`, which the front
     proxy runs as, so the key can stay `600` (as with the organisation's own certificate: ADR-114
-    Amendment 33 decision 3)."""
+    Amendment 33 decision 3): its ids as the proxy's container sees them (`proxy_ids`). `rootless`
+    left as None asks the Docker in use."""
     held = (stage / FOLDER / SITE_KEY).stat()
+    uid, gid = proxy_ids(held, docker_is_rootless() if rootless is None else rootless)
     return (
-        "# The account that owns pki/site-key.pem; the proxy runs as it (B20).\n"
-        f"OSPREY_PROXY_UID={held.st_uid}\nOSPREY_PROXY_GID={held.st_gid}\n"
+        "# The account that owns pki/site-key.pem, as the proxy's container sees it; "
+        "the proxy runs as it (B20).\n"
+        f"OSPREY_PROXY_UID={uid}\nOSPREY_PROXY_GID={gid}\n"
     )

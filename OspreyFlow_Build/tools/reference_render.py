@@ -177,8 +177,10 @@ def _pinned_owner_lines() -> Callable[[Path], str]:
 
     real = local_ca.owner_lines
 
-    def lines(stage: Path) -> str:
-        text = real(stage)
+    def lines(stage: Path, rootless: bool | None = None) -> str:
+        # The host ids, never the Docker in use: the reference is the same file on a rootful or a rootless machine (the
+        # self-hosted runner's), and its render asks no Docker. `local_ca.proxy_ids` has its own tests (test_local_ca.py).
+        text = real(stage, rootless=False)
         held = (stage / local_ca.FOLDER / local_ca.SITE_KEY).stat()
         for name, number in (("UID", held.st_uid), ("GID", held.st_gid)):
             text = text.replace(
