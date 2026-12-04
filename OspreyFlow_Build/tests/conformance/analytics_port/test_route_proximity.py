@@ -24,6 +24,10 @@ What a mistake here would do, and the case that catches it:
   read or an incident they may see, counted, ranked, timed, paired or counted toward the bound
   (security fix A1, ADR-010 Amendment 3; S2): the cases at the end of this file, asked of the
   routes as they ship.
+- an incident the person may not see (marked SECRET, or at a SECRET place) counted toward near's
+  incidents limit, so the route refuses, or refuses with a `would_be` moved, where a store without
+  it answers (the S2 review's W1:
+  `test_a_hidden_incident_adds_nothing_to_near_count_or_toward_its_limit_at_the_route`).
 """
 
 from __future__ import annotations
@@ -505,6 +509,68 @@ async def test_a_read_by_a_hidden_end_moves_no_bound_at_the_route(
     without = await _shipped(factory, story, NEAR, _near_body())
     with_it = await _shipped(factory, [*story, *hidden], NEAR, _near_body(), ends={"cam-secret": _secret()})
     assert without[0] == 200, without
+    assert with_it == without
+
+
+def _page_near_body() -> dict[str, Any]:
+    """Batch 7's `nearRequest` exactly (`batch7Near.ts`), with a window: the incidents in it, the reads in it widened
+    by the tolerance either side, the page's tolerance, `min_incidents` 1, and its own page of 50."""
+    start, end = T0 - timedelta(days=1), T0 + timedelta(days=8)
+    def iso(moment: datetime) -> str:
+        return moment.strftime("%Y-%m-%dT%H:%M:%SZ")  # `intervalOf`'s shape, to the second
+
+    return {
+        "incidents": {"investigation_scope": CASE, "edge_types": ["occurred_at"],
+                      "window": {"valid_from": iso(start), "valid_to": iso(end)}},
+        "sightings": {"investigation_scope": CASE, "edge_types": ["present_at"],
+                      "window": {"valid_from": iso(start - timedelta(minutes=15)),
+                                 "valid_to": iso(end + timedelta(minutes=15))}},
+        "boundary": SQUARE, "tolerance_minutes": 15, "min_incidents": 1, "offset": 0, "limit": 50,
+    }  # fmt: skip
+
+
+async def _shipped_bytes(
+    factory: AnalyticsAdapterFactory, events: list[EventRecord], body: dict[str, Any],
+    ends: dict[str, Any] | None = None, principal: Principal = ANALYST,
+) -> tuple[int, bytes]:  # fmt: skip
+    async with _as_shipped(factory, events, ends or {}, principal) as client:
+        response = await client.post(NEAR, json=body)
+    return response.status_code, response.content
+
+
+#: An incident the person may not see, inside the window and the boundary's day: marked SECRET itself (the review's
+#: SECRET-marked incident, W1), or OFFICIAL at a SECRET place (an end, A1).
+HIDDEN_INCIDENTS = {
+    "marked SECRET": (_incident(T0 + timedelta(days=3), "inc-secret", classification="SECRET"), {}),
+    "at a SECRET place": (
+        _event(occurred_at=T0 + timedelta(days=3), edge_type="occurred_at", source_id="inc-3",
+               target_id="yard-secret", edge_id="occ-3", investigation_scope=CASE),
+        {"yard-secret": _secret()},
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("hidden", list(HIDDEN_INCIDENTS), ids=list(HIDDEN_INCIDENTS))
+async def test_a_hidden_incident_adds_nothing_to_near_count_or_toward_its_limit_at_the_route(
+    factory: AnalyticsAdapterFactory, monkeypatch: pytest.MonkeyPatch, hidden: str
+) -> None:
+    """W1 of the S2 review: an incident the person may not see adds nothing to near's incidents count nor toward its
+    limit (rule 3). At the bound the answer is the one over a store without it, byte for byte, never refused; past the
+    bound the refusal is that store's, byte for byte, its `would_be` not moved. The SECRET reader's is refused at the
+    bound, so the case is not vacuous. Red with the incidents' count built without the access rule (review plant 4)."""
+    incident, ends = HIDDEN_INCIDENTS[hidden]
+    story, body = _story(), _page_near_body()
+    monkeypatch.setattr(proximity, "MAX_INCIDENTS", 2)  # the story's own two incidents: at the bound
+    without = await _shipped_bytes(factory, story, body)
+    with_it = await _shipped_bytes(factory, [*story, incident], body, ends=ends)
+    assert without[0] == 200, without
+    assert with_it == without
+    cleared = await _shipped_bytes(factory, [*story, incident], body, ends=ends, principal=CLEARED)
+    assert cleared[0] == 409 and b'"would_be":3' in cleared[1], cleared
+    monkeypatch.setattr(proximity, "MAX_INCIDENTS", 1)  # past the bound: refused, as without it
+    without = await _shipped_bytes(factory, story, body)
+    with_it = await _shipped_bytes(factory, [*story, incident], body, ends=ends)
+    assert without[0] == 409 and b'"would_be":2' in without[1], without
     assert with_it == without
 
 
