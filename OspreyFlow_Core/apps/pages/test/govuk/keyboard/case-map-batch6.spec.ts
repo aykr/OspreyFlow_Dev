@@ -4,7 +4,7 @@
 // forms and links are plain HTML, so the cases run with scripts off, as the page's other keyboard spec does.
 //
 // The hotspot case turns the analytics reads on (`switchReads`, the test seam of `analyticsGates.ts`) in this process, where the page service runs, and gives the fixture
-// Conduit the two analytics answers in the shape A1 will leave them; until A1 lands the page asks neither (map-heat.test.ts HM0).
+// Conduit the two analytics answers in the shape A1 leaves them; the page asks both by default since A1 (map-heat.test.ts HM0).
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 

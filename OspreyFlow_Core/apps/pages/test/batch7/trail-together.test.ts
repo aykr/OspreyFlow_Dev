@@ -3,9 +3,10 @@
  * `~/v075-reports/2026-12-03_0929_near-shape.md` §2 and its Revision 2). With two subjects chosen and the trail's reads on (A1), the page
  * asks `POST /v1/analytics/seen-together` with the slice, the two subjects and the person's tolerance (15 minutes unless changed, 1 to
  * 1440), and shows the tolerance the answer echoes beside the results, each pair's two times and its place named by position, and
- * "seen together" as inferred, in words. Until A1 the route refuses every reader holding `investigate` with 501 `not_available_yet`
- * (R47): the page says "not available yet", never an error and never nothing found. The trail's Conduit (`support/trailWorld.ts`)
- * answers that 501 by default, as the route does today; a case records what it answers once A1 lands.
+ * "seen together" as inferred, in words. Until A1 the route refused every reader holding `investigate` with 501 `not_available_yet`
+ * (R47), and the page says "not available yet" for it, never an error and never nothing found. Since A1 the route answers and no longer
+ * sends that 501; the trail's Conduit (`support/trailWorld.ts`) still answers it by default only because the page's handling of it stays
+ * until `ProximityNotAvailableBody` is removed after batch 7 lands (A1's report, section 4). Every case that needs an answer cans one.
  *
  * Reading recorded: while the trail's gate is off the page asks neither route (`trail-choose.test.ts` TC5); with it on, it asks this
  * route too and handles its 501, because A1 turns both on and the route's own refusal is not the page's safeguard.
@@ -33,7 +34,7 @@ import { checkPage } from "../kit/pageRules.js";
 import { switchReads } from "../support/analyticsSeam.js";
 import { CASE, CASE_NOT_FOUND, DOCK, HATCH, I_HATCH, I_VAN, KEEPER, NORTH, RIGHT_REFUSED, TOGETHER, VAN, answering, closeTrail, openTrail, trailPath, trailWorld } from "./support/trailWorld.js";
 
-beforeEach(() => switchReads({ trail: true }));
+beforeEach(() => switchReads({}));
 afterEach(async () => {
   switchReads({});
   await closeTrail();

@@ -46,15 +46,15 @@ describe("the way from a drawn boundary to who was near (batch 7, piece 4)", () 
   }, 30_000);
 
   it("NL2: no boundary, or a boundary that is not one, offers no way on", async () => {
-    const plain = await openPage(MAP_PATH, { recording: "map-depots" });
+    const plain = await openPage(MAP_PATH, { recording: "map-depots-heat" });
     expect(nearLinks(plain.html)).toEqual([]);
-    const bad = await openPage(`${MAP_PATH}&boundary=${encodeURIComponent("51.42, -1.142\n51.44, -1.142")}`, { recording: "map-depots" });
+    const bad = await openPage(`${MAP_PATH}&boundary=${encodeURIComponent("51.42, -1.142\n51.44, -1.142")}`, { recording: "map-depots-heat" });
     expect(nearLinks(bad.html)).toEqual([]);
   }, 30_000);
 
   it("NL3: the map page with the way on asks the Conduit nothing more", async () => {
-    const plain = await openPage(MAP_PATH, { recording: "map-depots" });
-    const drawn = await openPage(`${MAP_PATH}&boundary=${encodeURIComponent(BOUNDARY)}`, { recording: "map-depots" });
+    const plain = await openPage(MAP_PATH, { recording: "map-depots-heat" });
+    const drawn = await openPage(`${MAP_PATH}&boundary=${encodeURIComponent(BOUNDARY)}`, { recording: "map-depots-heat" });
     expect(nearLinks(drawn.html)).toHaveLength(1);
     expect(drawn.calls).toEqual([...plain.calls]);
   }, 30_000);

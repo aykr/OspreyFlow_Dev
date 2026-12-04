@@ -81,10 +81,11 @@ describe("drawing a boundary on the map with the pointer (batch 7, piece 4)", ()
   }, 30_000);
 
   it("DR3: the drawing part asks the Conduit nothing (a drawn boundary is sent as the typed form, MB6)", async () => {
-    const plain = await openPage(MAP, { recording: "map-depots" });
-    const drawn = await openPage(`${MAP}&boundary=${encodeURIComponent("51.42, -1.142\n51.44, -1.142\n51.44, -1.13")}`, { recording: "map-depots" });
+    const plain = await openPage(MAP, { recording: "map-depots-heat" });
+    const drawn = await openPage(`${MAP}&boundary=${encodeURIComponent("51.42, -1.142\n51.44, -1.142\n51.44, -1.13")}`, { recording: "map-depots-heat" });
     expect(drawn.calls).toEqual([...plain.calls]);
-    expect(plain.calls.filter((c) => !/geometries|views|ontology|providers|rights|gazetteers|datasets|handling-scheme/.test(c))).toEqual([]);
+    // The map's own reads, the heat layer's two since A1 among them; nothing the drawing part asks.
+    expect(plain.calls.filter((c) => !/geometries|geobins|histogram|views|ontology|providers|rights|gazetteers|datasets|handling-scheme/.test(c))).toEqual([]);
   }, 30_000);
 
   it("DL1: finished corners are written 'latitude, longitude' one to a line at 6 decimal places, read back by the typed form's reader unchanged", () => {

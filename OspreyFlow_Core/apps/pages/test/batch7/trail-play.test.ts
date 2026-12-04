@@ -39,17 +39,18 @@ const checked = (html: string): string[] =>
 
 describe("Play on the map (R32)", () => {
   it("TP1: `play` with a view chooses that vehicle or person by its index, says so, and the id is nowhere in the page", async () => {
+    switchReads({ trail: false });
     const page = await openTrail(`${MAP}&play=${VAN.id}`);
     expect(page.status).toBe(200);
     await checkPage(page);
     expect(checked(page.html)).toEqual(["1"]);
     expect(mainText(page.html)).toContain(TRAIL_WORDS.playChosen("ZZ26 VXA"));
     expect(page.html).not.toContain(VAN.id as string);
-    // Before A1: chosen, and not read.
+    // With the read off (as before A1): chosen, and not read.
     expect(mainText(page.html)).toContain(TRAIL_WORDS.notYet);
     expect(page.reads).toEqual([]);
-    // After A1: read as if chosen in the form.
-    switchReads({ trail: true });
+    // With the read on, the default since A1: read as if chosen in the form.
+    switchReads({});
     const read = await openTrail(`${MAP}&play=${VAN.id}`);
     expect(read.reads.filter((r) => r.request === SIGHTINGS).map((r) => (r.body as { filter: { node_ids: string[] } }).filter.node_ids)).toEqual([[VAN.id], [VAN.id]]);
     expect(read.html).not.toContain(VAN.id as string);

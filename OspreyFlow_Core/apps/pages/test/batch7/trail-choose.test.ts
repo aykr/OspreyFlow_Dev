@@ -11,7 +11,7 @@
  *  - more than two chosen accepted, or refused without words at the field and in an error summary                           -> TC2
  *  - a value that is not one of the list's indexes accepted or ignored unsaid                                               -> TC3
  *  - a trail field given twice used, or the page breaking on it                                                              -> TC4
- *  - the page asking the sightings or the seen-together route before A1 (the gate off), or saying nothing of it            -> TC5
+ *  - the page asking the sightings or the seen-together route with the gate off, or saying nothing of it            -> TC5
  *  - a trail drawn (a table, or sightings in the data block) while the reads are off                                       -> TC5
  *  - a view with no vehicle or person offering an empty form, or saying nothing                                             -> TC6
  *  - an item id in the page or its data block (rule 7, MP32)                                                                -> TC1, TC5
@@ -97,13 +97,14 @@ describe("the trail: whom to play (R32)", () => {
     expect(page.reads).toEqual([]);
   }, 30_000);
 
-  it("TC5: before A1 (the gate off) nothing is asked of the sightings or seen-together routes, the page says so, and no trail is drawn", async () => {
+  it("TC5: with the trail's read off (as before A1) nothing is asked of the sightings or seen-together routes, the page says so, and no trail is drawn", async () => {
+    switchReads({ trail: false });
     expect(readsOn("trail")).toBe(false);
     const page = await openTrail(trailPath({ trail: ["1", "2"], trail_from: "8 March 2026 07:00", trail_to: "8 March 2026 09:00" }), trailWorld());
     expect(page.status).toBe(200);
     await checkPage(page);
     expect(page.reads).toEqual([]);
-    expect(page.asked.filter((s) => s.request.startsWith("POST /v1/analytics/")).map((s) => s.request)).toEqual(["POST /v1/analytics/geometries"]);
+    expect(page.asked.filter((s) => /sightings|seen-together/.test(s.request))).toEqual([]);
     const text = mainText(page.html);
     expect(text).toContain(TRAIL_WORDS.notYet);
     expect(text).toContain(TRAIL_WORDS.togetherNotYet);

@@ -42,8 +42,10 @@ async function tabTo(page: Page, selector: string, limit = 80): Promise<void> {
 }
 
 test.describe("who was near by keyboard (batch 7, piece 6's page)", () => {
-  test("open-who-was-near-by-keyboard: from the boundary's result, Tab to the way on and Enter; until A1 the page says not available yet", async ({ page }) => {
-    await withCaseMap(assets, async ({ base, calls }) => {
+  test("open-who-was-near-by-keyboard: from the boundary's result, Tab to the way on and Enter; the page asks its route once and lists who was near", async ({ page }) => {
+    await withCaseMap(
+      assets,
+      async ({ base, calls }) => {
       await openMap(page, base, WITH_BOUNDARY);
       await expect(page.locator("#case-map-inside h2")).toContainText("inside the boundary");
       await tabTo(page, `#case-map-inside a[href^="/cases/map/near"]`);
@@ -51,20 +53,28 @@ test.describe("who was near by keyboard (batch 7, piece 6's page)", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/\/cases\/map\/near\?/);
       expect(new URL(page.url()).searchParams.get("boundary")).toBe(BOUNDARY);
-      await expect(page.locator("#near-results")).toContainText(NEAR_WORDS.notYet);
-      await expect(page.locator("#near-results table")).toHaveCount(0);
+      // Since A1 the route serves and the page asks it (`analyticsGates.ts`, `near`, on): one read, its answer listed.
+      await expect(page.locator("#near-results table tbody tr")).toHaveCount(1);
+      await expect(page.locator("#near-results")).not.toContainText(NEAR_WORDS.notYet);
       await expect(page.locator("[role='alert']")).toHaveCount(0);
-      // Until A1 the page asks its route nothing (`analyticsGates.ts`, `near`; batch 7 review M1 (b)).
-      expect(calls().filter((c) => c.url === "/v1/analytics/near-incidents")).toHaveLength(0);
+      expect(calls().filter((c) => c.url === "/v1/analytics/near-incidents")).toHaveLength(1);
       registerCovered(REGISTRY, "open-who-was-near-by-keyboard");
-    });
+      },
+      {
+        answers: {
+          "POST /v1/analytics/near-incidents": {
+            status: 200,
+            body: { state: "inferred", tolerance_minutes: 15, incidents: 3, total: 1, subjects: [{ node_id: "k-depot-0", incidents: 2, days: 2, matches: [] }] },
+          },
+        },
+      },
+    );
   });
 
   test("ask-who-was-near-by-keyboard: Tab to the minutes, type 30, tick more than once with Space, Tab to Find who was near and Enter", async ({ page }) => {
     await withCaseMap(
       assets,
       async ({ base, calls }) => {
-        // The route A1 turns on, switched on here through the test seam alone.
         switchReads({ near: true });
         await openMap(page, base, `/cases/map/near?case=k-depots&view=k-twelve&boundary=${encodeURIComponent(BOUNDARY)}`);
         await tabTo(page, "input[name='minutes']");

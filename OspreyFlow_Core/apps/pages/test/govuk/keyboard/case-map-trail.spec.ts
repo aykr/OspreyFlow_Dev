@@ -1,8 +1,8 @@
 // The case map's trail in a browser (0.7.5 batch 7, piece 5; R32, R37, R41; the brief's section 4). The pages server runs against the
 // case map's fixture Conduit (`caseMapConduit.ts`, which models the sightings route with its window and refusals, and the seen-together
-// route's 501 until A1), with a view of two invented cameras and two vehicles with invented "ZZ" plates (R36). The trail's reads wait for
-// security fix A1: each case here switches them on through the test seam alone (`switchReads`), and one case proves that, off, nothing is
-// asked. Every trail action the page offers is proved by keyboard alone (rule 13: `OFFERED_TRAIL_ACTIONS`, registered under
+// route's old 501, which the page still handles until A1's report's clean-up), with a view of two invented cameras and two vehicles with
+// invented "ZZ" plates (R36). The trail's reads are on in code since security fix A1; one case switches them off through the test seam
+// (`switchReads`) and proves that, off, nothing is asked. Every trail action the page offers is proved by keyboard alone (rule 13: `OFFERED_TRAIL_ACTIONS`, registered under
 // `CASE_MAP_TRAIL_ACTIONS`; the last case checks each was proved). The module reports what it draws on the map's container
 // (`data-trail-*`), read here, never a timer.
 //
@@ -13,7 +13,7 @@
 //    words on the unknown between missing                                                                   -> MT3
 //  - the speed or how long the trail stays not chosen by keyboard                                          -> MT4
 //  - the player shown, or the links hidden, with scripts off; the next link not working there               -> MT5
-//  - the sightings route asked before A1, or the trail drawn                                                -> MT6
+//  - the sightings route asked with the trail's read off, or the trail drawn                                                -> MT6
 //  - whom to play not chosen by keyboard: a vehicle not ticked by Space, or the form not sent by Enter (R32)  -> MT7
 //  - seen at the same camera's tolerance not sent by keyboard, or the minutes used not said, inferred (R33)  -> MT8
 import { expect, test } from "@playwright/test";
@@ -186,8 +186,9 @@ test.describe("the case map's trail (batch 7, piece 5)", () => {
     }, WORLD);
   });
 
-  test("MT6: before A1 the sightings route is not asked, the page says the trail is not available yet, and nothing is drawn", async ({ page }) => {
+  test("MT6: with the trail's read off (as before A1) the sightings route is not asked, the page says the trail is not available yet, and nothing is drawn", async ({ page }) => {
     await withCaseMap(assets, async ({ base, calls }) => {
+      switchReads({ trail: false });
       await openMap(page, base, PATH);
       await expect(page.locator(DRAWN)).toHaveCount(1, { timeout: 30_000 });
       await expect(page.locator("#case-map-trail-off")).toHaveText(TRAIL_WORDS.notYet);

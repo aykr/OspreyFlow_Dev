@@ -36,6 +36,8 @@ const switches = (d: Document): { value: string; label: string; checked: boolean
 
 describe("layers switched in place (batch 7, piece 3)", () => {
   it("RL1: inside the map region, one switch for each layer the map has, all on, and the page says what is shown", async () => {
+    // The heat layer's switch is RL2's; here it is off through the seam, so the list is the drawn layers alone.
+    switchReads({ heat: false });
     const page = await openPage(MAP, { recording: prisonWorld() });
     await checkPage(page);
     const d = doc(page.html);
@@ -54,10 +56,11 @@ describe("layers switched in place (batch 7, piece 3)", () => {
     expect(d.getElementById("case-map-layers-shown")?.getAttribute("aria-live")).toBe("polite");
   }, 30_000);
 
-  it("RL2: with no link or shape drawn, no switch for them; with the heat layer (after A1), a switch for it", async () => {
+  it("RL2: with no link or shape drawn, no switch for them; with the heat layer (on since A1), a switch for it", async () => {
+    switchReads({ heat: false });
     const plain = doc((await openPage(MAP, { recording: mapWorld() })).html);
     expect(switches(plain).map((s) => s.value)).toEqual(["places", "buildings", "names"]);
-    switchReads({ heat: true });
+    switchReads({});
     const heat = doc((await openPage(MAP, { recording: recording("map-depots-heat") })).html);
     expect(switches(heat).map((s) => s.value)).toEqual(["places", "buildings", "names", "heat"]);
     expect(switches(heat).find((s) => s.value === "heat")?.label).toBe(LAYER_WORDS.heat);

@@ -67,7 +67,7 @@ export interface WorldChange {
 
 /** Batch 6's depots recording with `change` added. */
 export function mapWorld(change: WorldChange = {}): Recording {
-  const base = recording("map-depots");
+  const base = recording("map-depots-heat");
   const answers = base.answers.map((a) => structuredClone(a));
   const view = answers.find((a) => a.request === VIEW)?.body as { nodes: unknown[]; edges: unknown[] };
   for (const item of change.items ?? []) view.nodes.push(nodeOf(item, UNIT));

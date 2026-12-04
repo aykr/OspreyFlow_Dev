@@ -1,7 +1,7 @@
 /**
  * The key, places sized by events, and crowded places grouped (0.7.5 batch 7, piece 3, parts 6 to 8; R31; brief §4: colour is never the
  * only signal). The key names each type on the map with its shape in words; a place's symbol is larger the more events it holds, where
- * the page has a count (today only batch 6's hotspot histogram, which waits for security fix A1: `readsOn("heat")`), and otherwise every
+ * the page has a count (today only batch 6's hotspot histogram, read since security fix A1: `readsOn("heat")`), and otherwise every
  * place is one size and the page says why; places close together on the screen are grouped by MapLibre's own clustering on the places
  * source, the group drawn with its count. Run with the kit against batch 6's recorded depots (and its recorded heat answers) and batch
  * 7's prison; `caseLayers` is the same function the module draws with.
@@ -10,7 +10,7 @@
  *  - a type on the map missing from the key, or named without its shape in words                              -> RK1
  *  - the key not saying how links, shapes and groups are drawn                                                 -> RK1
  *  - places sized with no count, or the page not saying they are not sized and why                            -> RK2
- *  - a read asked for the counts before A1 (no analytics read but the geometries')                            -> RK2
+ *  - a read asked for the counts with the heat read off (no analytics read but the geometries')                            -> RK2
  *  - with counts, places not sized by them, a place with more events not larger, or no "Larger" line in the key -> RK3
  *  - the counts not each place's own (a node id in the page, a count on the wrong place)                      -> RK3
  *  - the places source not clustered, a group drawn over its places, no count on a group, or `i` lost         -> RK4
@@ -78,7 +78,8 @@ describe("the key, places sized by events, and crowded places grouped (batch 7, 
     expect(plain).not.toContain(RESPOND_WORDS.legendShape);
   }, 30_000);
 
-  it("RK2: before A1, no counts are asked for, every place is one size, and the page says why", async () => {
+  it("RK2: with the heat read off (as before A1), no counts are asked for, every place is one size, and the page says why", async () => {
+    switchReads({ heat: false });
     const page = await openPage(MAP, { recording: mapWorld() });
     expect(page.calls.filter((c) => c.startsWith("POST /v1/analytics/"))).toEqual(["POST /v1/analytics/geometries"]);
     const data = dataOf(page.html);
@@ -90,8 +91,7 @@ describe("the key, places sized by events, and crowded places grouped (batch 7, 
     expect(new Set(sizes)).toEqual(new Set([1]));
   }, 30_000);
 
-  it("RK3: with counts (after A1), each place sized by its own events, a larger count larger, and the key says so", async () => {
-    switchReads({ heat: true });
+  it("RK3: with counts (the default since A1), each place sized by its own events, a larger count larger, and the key says so", async () => {
     const page = await openPage(MAP, { recording: recording("map-depots-heat") });
     expect(page.status).toBe(200);
     await checkPage(page);

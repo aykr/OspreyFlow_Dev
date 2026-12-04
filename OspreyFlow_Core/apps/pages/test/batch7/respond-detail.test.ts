@@ -21,9 +21,13 @@ import { RESPOND_WORDS } from "../../server/views/batch7RespondWords.js";
 import { closeAll, openPage } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
+import { switchReads } from "../support/analyticsSeam.js";
 import { MAP, PRISON, SHAPES, mapWorld, prisonWorld } from "./support/mapWorld.js";
 
-afterEach(closeAll);
+afterEach(async () => {
+  switchReads({});
+  await closeAll();
+});
 
 const doc = (html: string): Document => new JSDOM(html).window.document;
 const text = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -35,6 +39,8 @@ const dataOf = (html: string): { places: { name: string }[]; respond?: Respond }
 
 describe("press for detail, with scripts off (batch 7, piece 3)", () => {
   it("RD1: each row names its place as a link to its own detail; following one shows that place's detail and marks its row", async () => {
+    // The heat read off (as before A1): its hotspot cells would name "Depot C" too, and the place's events are RD6's.
+    switchReads({ heat: false });
     const page = await openPage(MAP, { recording: mapWorld() });
     await checkPage(page);
     const d = doc(page.html);
@@ -57,7 +63,7 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
     expect(pairs[0]).toEqual([RESPOND_WORDS.detailType, "Location"]);
     expect(pairs[1]?.[0]).toBe(RESPOND_WORDS.detailWhere);
     expect(pairs[1]?.[1]).toMatch(/^51\.\d+ N, 1\.\d+ W$/);
-    // No events before A1: the page has none, so it names none.
+    // No events with the heat read off: the page has none, so it names none.
     expect(pairs).toHaveLength(2);
     expect(text(detail)).toContain(RESPOND_WORDS.noLinks);
     // Its row marked, and only its row.
@@ -96,6 +102,7 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
   }, 60_000);
 
   it("RD4: the data block carries each place's detail and the chosen place, by index alone", async () => {
+    switchReads({ heat: false });
     const page = await openPage(`${MAP}&place=3`, { recording: prisonWorld() });
     const data = dataOf(page.html);
     expect(data.respond?.chosen).toBe(3);
@@ -103,7 +110,7 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
     const wing = data.places.findIndex((p) => p.name === "Wing F");
     expect(data.respond?.places[wing]?.links).toEqual(["Uses: Yard 04"]);
     expect(data.respond?.places[wing]?.where).toMatch(/^51\.\d+ N, 1\.\d+ W$/);
-    // No event counts before A1: the page has none.
+    // No event counts with the heat read off: the page has none.
     expect(data.respond?.places.every((p) => p.events === null)).toBe(true);
     for (const s of SHAPES) {
       expect(page.html).not.toContain(s.item.id);
@@ -126,5 +133,19 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
     expect(text(detail?.querySelector("h2"))).toBe("Wing F");
     expect(Array.from(detail?.querySelectorAll("li") ?? []).map((li) => text(li))).toEqual(["Uses: Yard 04"]);
     expect(doc(chosen.html).querySelectorAll("#case-map-places tbody tr").length).toBe(3);
+  }, 30_000);
+
+  it("RD6: with the heat read on (the default since A1), the chosen place's detail names its events, and the data block carries each place's count", async () => {
+    const page = await openPage(`${MAP}&place=2`, { recording: mapWorld() });
+    expect(page.status).toBe(200);
+    await checkPage(page);
+    const detail = doc(page.html).getElementById("case-map-detail");
+    expect(text(detail?.querySelector("h2"))).toBe("Depot C");
+    const pairs = Array.from(detail?.querySelectorAll("dt") ?? []).map((dt) => [text(dt), text(dt.nextElementSibling)]);
+    expect(pairs[2]).toEqual([RESPOND_WORDS.detailEvents, RESPOND_WORDS.events(14)]);
+    const data = dataOf(page.html);
+    expect(data.respond?.places[2]?.events).toBe(14);
+    // A place with no bucket in the histogram that was read has 0 events, never null.
+    expect(data.respond?.places.every((p) => typeof p.events === "number")).toBe(true);
   }, 30_000);
 });

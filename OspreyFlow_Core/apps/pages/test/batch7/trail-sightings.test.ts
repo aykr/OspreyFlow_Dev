@@ -1,6 +1,6 @@
 /**
- * The trail's sightings, once security fix A1 lands (0.7.5 batch 7, piece 5; R31, R32, R37, R41; the brief's section 4). The reads are
- * switched on here through the test seam alone (`switchReads({ trail: true })`, back off after each case), against the trail's Conduit
+ * The trail's sightings, read since security fix A1 (0.7.5 batch 7, piece 5; R31, R32, R37, R41; the brief's section 4). The reads are
+ * on in code (`ANALYTICS_READS.trail`); each case starts from the code's own (`switchReads({})`), against the trail's Conduit
  * (`support/trailWorld.ts`), which models the sightings route with its window, its order, its cap and its refusals (rule 15).
  *
  * Which test fails if it is broken (rule 12):
@@ -30,7 +30,7 @@ import { follow } from "../kit/scriptsOff.js";
 import { switchReads } from "../support/analyticsSeam.js";
 import { CAMERAS, CASE, DOCK, HATCH, I_HATCH, I_VAN, KEEPER, NORTH, NOWHERE, RIGHT_REFUSED, CASE_NOT_FOUND, SEEN, SIGHTINGS, VAN, answering, closeTrail, openTrail, trailPath, trailWorld, withReads } from "./support/trailWorld.js";
 
-beforeEach(() => switchReads({ trail: true }));
+beforeEach(() => switchReads({}));
 afterEach(async () => {
   switchReads({});
   await closeTrail();

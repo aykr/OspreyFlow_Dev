@@ -37,7 +37,7 @@ import { BOUNDARY, CASE, NEAR, NEAR_PATH, IDS, REFUSALS, answer200, closeNear, n
 
 // The page asks its route only once A1 is in (`analyticsGates.ts`, `near`; batch 7 review M1 (b)): each case switches it on through the
 // test seam, as A1 will in code, except AG4's, which proves that off, nothing is asked.
-beforeEach(() => switchReads({ near: true }));
+beforeEach(() => switchReads({}));
 
 afterEach(async () => {
   switchReads({});
@@ -231,8 +231,8 @@ describe("who was near (batch 7, piece 6's page)", () => {
     expect(doc(page.html).querySelectorAll("main li").length).toBe(3);
     expect(nearBodies(sent)).toEqual([]);
   }, 30_000);
-  it("AG4 (batch 7 review M1 (b)): with the near read off in code, as until A1, a whole form asks the route nothing and says not available yet, with no error and no results", async () => {
-    switchReads({});
+  it("AG4 (batch 7 review M1 (b)): with the near read off, as it was until A1, a whole form asks the route nothing and says not available yet, with no error and no results", async () => {
+    switchReads({ near: false });
     const { page, sent } = await openNear(NEAR_PATH, nearWorld([answer200()]));
     expect(page.status).toBe(200);
     await checkPage(page);
