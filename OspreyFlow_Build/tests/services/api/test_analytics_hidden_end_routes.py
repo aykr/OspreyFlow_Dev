@@ -173,12 +173,12 @@ def test_the_case_maps_requests_are_the_ones_these_cases_send() -> None:
 def _map_heat_precisions(words: str) -> list[str]:
     """Every `precision:` value in `MAP_HEAT`'s own frozen object in `batch6MapWords.ts`, in order.
 
-    Read from `export const MAP_HEAT` to the object's closing `});`, so a precision elsewhere in the file counts for nothing,
-    and whatever follows the number (`,` in batch 7's form with the `reads` getter, `}` in A1's one-line form) is allowed.
+    Read from `MAP_HEAT`'s `Object.freeze({` to its closing `});`, so neither its type (`precision: number`) nor a precision
+    elsewhere in the file counts, and whatever follows the number (`,` in batch 7's form with the `reads` getter, `}` in
+    A1's one-line form) is allowed.
     One property, its value exactly 9: a second precision, or 8 or 90, fails."""
-    start = words.index("export const MAP_HEAT:")
+    start = words.index("Object.freeze({", words.index("export const MAP_HEAT:"))
     body = words[start : words.index("});", start)]
-    assert "Object.freeze({" in body, body
     return re.findall(r"\bprecision:\s*([^\s,}]+)", body)
 
 
