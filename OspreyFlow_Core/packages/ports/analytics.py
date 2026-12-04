@@ -36,6 +36,10 @@ from schemas.analytics import (
     GeometryRecord,
     Histogram,
     HistogramRequest,
+    NearIncidentsRequest,
+    NearIncidentsResult,
+    SeenTogetherRequest,
+    SeenTogetherResult,
     Sighting,
     SightingRequest,
     TrendRequest,
@@ -51,6 +55,18 @@ class TrendLimitExceeded(Exception):
     def __init__(self, cap_kind: str, cap: int, would_be: int) -> None:
         super().__init__(f"the trend would have {would_be} {cap_kind}; the bound is {cap}")
         self.cap_kind, self.cap, self.would_be = cap_kind, cap, would_be
+
+
+class ProximityLimitExceeded(Exception):
+    """A "who was near" or "seen together" question past its bound (rule 2): more incidents, or
+    more reads, than one answer works through. Refused, never cut. `would_be` counts only what the
+    reader may see, so the refusal discloses nothing."""
+
+    def __init__(self, cap_kind: str, cap: int, would_be: int, options: Sequence[str] = ()) -> None:
+        super().__init__(f"the question would read {would_be} {cap_kind}; the bound is {cap}")
+        self.cap_kind, self.cap, self.would_be = cap_kind, cap, would_be
+        #: What would answer it instead, as `ProximityLimitExceededBody.options` names them.
+        self.options = list(options)
 
 
 #: What a field name may be, said whenever one is refused: the rule, never what was sent (spec 08's
@@ -109,6 +125,26 @@ class AnalyticsPort(Protocol):
         a disclosed gap. Ordered by `occurred_at` ascending; a row with
         no `lat`/`lon` is excluded, the same `lat IS NOT NULL AND lon IS NOT NULL` filter
         `geo_bins` already applies."""
+        ...
+
+    async def near_incidents(
+        self, req: NearIncidentsRequest, principal: Principal
+    ) -> NearIncidentsResult:
+        """Who was read inside `req.boundary` within `req.tolerance_minutes` of an incident (0.7.5
+        piece 6; the owner's rulings R30 and R33). `NearIncidentsRequest`'s docstring has the
+        meaning. Access control is in the query: the incidents and the reads are each read
+        through the same event filter and access predicate as every read here, so a read or an
+        incident the principal may not see is never matched, counted or used to rank, and the
+        answer equals the one over a store without it. Past the bound it raises
+        `ProximityLimitExceeded`, counted from what the principal may see — never a part answer."""
+        ...
+
+    async def seen_together(
+        self, req: SeenTogetherRequest, principal: Principal
+    ) -> SeenTogetherResult:
+        """When the two subjects were read at the same place within the tolerance of each other
+        (0.7.5 piece 6). Access control as `near_incidents`: a read the principal may not see is
+        never paired or counted. Past the bound it raises `ProximityLimitExceeded`."""
         ...
 
     async def geocode_events(

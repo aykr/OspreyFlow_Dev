@@ -2310,6 +2310,88 @@ cross-region density comparison reads wrong. Each row's own latitude sets its lo
 width; there is no single global one.
 
 ```python
+# Who was near, and seen together (0.7.5 piece 6; the owner's rulings R30 and R33, 3 December 2026)
+class BoundaryCorner(BaseModel):
+    lat: float                        # WGS84, as the map's typed form takes a corner
+    lon: float
+
+class NearIncidentsRequest(BaseModel):
+    incidents: EventFilter            # each event admitted is one incident, at its occurred_at
+    sightings: EventFilter            # each event admitted with a position is one read; its
+                                      # source end is the subject ("present at", vehicle to camera)
+    boundary: list[BoundaryCorner]    # 3..500 corners; a read inside or on the edge counts; a
+                                      # closing or doubled corner is dropped, three different
+                                      # corners must remain; one across the 180th meridian refused
+    tolerance_minutes: int = 15       # 1..1440, the person's (R33)
+    min_incidents: int = 1            # "more than once" is 2: asked of the store, never the page
+    offset: int = 0
+    limit: int = 50                   # 1..200
+    # both filters name one case
+
+class NearMatch(BaseModel):
+    incident_event_id: str
+    incident_node_id: NodeId          # the incident event's source end
+    incident_at: datetime
+    read_at: datetime                 # the subject's read nearest in time (the earlier on a tie)
+    lat: float
+    lon: float
+
+class NearSubject(BaseModel):
+    node_id: NodeId
+    incidents: int                    # distinct incidents it was read near
+    days: int                         # the UTC dates those incidents fell on
+    matches: list[NearMatch]          # one per incident, in incident time order
+
+class NearIncidentsResult(BaseModel):
+    state: Literal["inferred"] = "inferred"
+    tolerance_minutes: int            # the one used, echoed for the page to show
+    incidents: int                    # the incidents the reader may see
+    total: int                        # subjects near at least min_incidents
+    subjects: list[NearSubject]       # most incidents, then most days, then node_id
+
+class SeenTogetherRequest(BaseModel):
+    sightings: EventFilter            # node_ids empty: the subjects are named below
+    subjects: list[NodeId]            # exactly two, different
+    tolerance_minutes: int = 15
+    offset: int = 0
+    limit: int = 50
+
+class TogetherSighting(BaseModel):
+    first_at: datetime
+    second_at: datetime
+    lat: float                        # the first subject's read position; no camera id is sent
+    lon: float
+
+class SeenTogetherResult(BaseModel):
+    state: Literal["inferred"] = "inferred"
+    tolerance_minutes: int
+    subjects: list[NodeId]
+    total: int
+    together: list[TogetherSighting]  # earliest first
+```
+
+**Near is inferred and read as the reader.** A subject is near an incident when one of its reads
+lies inside the boundary or on its edge, within the tolerance of the incident's time, before or
+after, ends included; "seen together" is two reads at the same target (the camera) within the
+tolerance of each other. `AnalyticsPort.near_incidents` and `seen_together` read the incidents and
+the reads through the adapter's own event filter and access predicate, so a read or an incident the
+reader may not see is never matched, counted or used to rank, and the answer equals the one over a
+store without it. The exact shape, the pairing and the ranking are one module both adapters share
+(`adapters/analytics_duckdb/proximity.py`). Past 10,000 incidents or 200,000 reads the reader may
+see, or 100,000 pairs seen together, `ProximityLimitExceeded`: refused, never cut, a 409 whose
+`options` are only those that would answer it (seen together has no boundary and no incidents). A vehicle, person or camera hidden as an item,
+reached through a read the reader may see, is security fix A1's (SE9m), whose end filter these reads
+go through. Tests: `tests/conformance/analytics_port/test_suite_proximity.py` and
+`test_route_proximity.py`, over both adapters.
+
+**Off until A1 lands** (the owner's ruling R47, 3 December 2026). Until then both routes answer
+501 `ProximityNotAvailableBody` (`{"error": "not_available_yet"}`) to every reader holding
+`investigate`, the same whatever is asked, before the body, the case or any store is read; the
+page says the reads are not available yet. A1 turns them on (`services/api/app.py`
+`PROXIMITY_READS_ON`) in the change that lands it, with both routes in its tests. Test:
+`tests/services/api/test_proximity_until_a1.py`.
+
+```python
 class BaselineRequest(BaseModel):
     filter: EventFilter
     baseline_window: Interval

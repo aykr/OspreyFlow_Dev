@@ -18,6 +18,7 @@ Where ClickHouse differs, and what is done about it:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import struct
@@ -25,6 +26,7 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 
+from adapters.analytics_duckdb import proximity
 from adapters.analytics_duckdb.access_filter import (
     END_HANDLING_COLUMNS,
     MARKING_COLUMNS,
@@ -81,8 +83,12 @@ from schemas.analytics import (
     HistogramBucket,
     HistogramBucketing,
     HistogramRequest,
+    NearIncidentsRequest,
+    NearIncidentsResult,
     NodeActivity,
     NodeFrequency,
+    SeenTogetherRequest,
+    SeenTogetherResult,
     Sighting,
     SightingRequest,
     TrendInterval,
@@ -594,6 +600,62 @@ class AnalyticsClickHouseAdapter:
             [*predicate.params, self._MAX_SIGHTINGS],
         )
         return [Sighting(occurred_at=_time(t), lat=lat, lon=lon) for t, lat, lon in rows]
+
+    # --- who was near, and seen together (0.7.5 piece 6), as the DuckDB adapter's ---------------
+
+    async def near_incidents(
+        self, req: NearIncidentsRequest, principal: Principal
+    ) -> NearIncidentsResult:
+        found = self._predicate(req.incidents, principal)
+        proximity.refuse_past(
+            "incidents", await self._count(found), proximity.NEAR_INCIDENTS_OPTIONS
+        )
+        incidents = [
+            proximity.Incident(event_id=e, node_id=n, at=_time(t))
+            for e, n, t in await self._ch.rows(
+                f"SELECT event_id, source_id, occurred_at FROM events WHERE {found.where}",
+                found.params,
+            )
+        ]
+        if not incidents:
+            return proximity.empty_near(req)
+        bounds, bound_params = proximity.read_bounds(req, incidents)
+        reads = self._predicate(req.sightings, principal)
+        reads = SqlPredicate(f"({reads.where}) AND {bounds}", [*reads.params, *bound_params])
+        proximity.refuse_past(
+            "sightings", await self._count(reads), proximity.NEAR_SIGHTINGS_OPTIONS
+        )
+        found_reads = await self._reads(reads)
+        # Off the event loop: the matching is plain Python over up to the bound's reads.
+        return await asyncio.to_thread(proximity.near, req, incidents, found_reads)
+
+    async def seen_together(
+        self, req: SeenTogetherRequest, principal: Principal
+    ) -> SeenTogetherResult:
+        # The subjects go in as the filter's own `node_ids`, as every analytics read names a node,
+        # so security fix A1's check on a named node reaches this read too; the reads are then
+        # narrowed to those whose source end is a subject.
+        named = req.sightings.model_copy(update={"node_ids": list(req.subjects)})
+        reads = self._predicate(named, principal)
+        reads = SqlPredicate(
+            f"({reads.where}) AND source_id IN (?, ?) AND lat IS NOT NULL AND lon IS NOT NULL",
+            [*reads.params, *req.subjects],
+        )
+        proximity.refuse_past(
+            "sightings", await self._count(reads), proximity.TOGETHER_SIGHTINGS_OPTIONS
+        )
+        found_reads = await self._reads(reads)
+        return await asyncio.to_thread(proximity.together, req, found_reads)
+
+    async def _reads(self, predicate: SqlPredicate) -> list[proximity.Read]:
+        return [
+            proximity.Read(subject=s, place=p, at=_time(t), lat=float(lat), lon=float(lon))
+            for s, p, t, lat, lon in await self._ch.rows(
+                "SELECT source_id, target_id, occurred_at, lat, lon FROM events "
+                f"WHERE {predicate.where}",
+                predicate.params,
+            )
+        ]
 
     # --- containment ---------------------------------------------------------
 

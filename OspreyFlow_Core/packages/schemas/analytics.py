@@ -490,6 +490,189 @@ class CrossFilterRequest(BaseModel):
     dimensions: list[CrossFilterDimension] = Field(min_length=1)
 
 
+# --- Who was near, and seen together (0.7.5 piece 6; the owner's rulings R30 and R33) -----------
+#
+# The Conduit's matching of reads to incidents, so the page never filters (the owner's ruling of
+# 27 November 2026). The "convoy" family of `MotifType` (`schemas/compute.py`) names the pattern
+# over a graph `Subgraph`; this is the same idea over the analytics store's events, where the
+# reads and the incidents are, read through the same event filter as every other analytics read.
+
+#: R33: the person sets the tolerance, 15 minutes unless they choose another.
+DEFAULT_TOLERANCE_MINUTES = 15
+#: A minute to a day. A tolerance past a day is no longer "near in time".
+MAX_TOLERANCE_MINUTES = 24 * 60
+#: The most corners a boundary may have: a drawn shape, or the typed form's lines.
+MAX_BOUNDARY_CORNERS = 500
+
+
+class BoundaryCorner(BaseModel):
+    """One corner of a boundary, WGS84, as the map's typed form takes it: latitude, longitude."""
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+def _tolerance() -> Any:
+    return Field(default=DEFAULT_TOLERANCE_MINUTES, ge=1, le=MAX_TOLERANCE_MINUTES)
+
+
+class NearIncidentsRequest(BaseModel):
+    """Who was read inside `boundary` within `tolerance_minutes` of an incident.
+
+    Each event `incidents` admits is one incident, at its `occurred_at`. Each event `sightings`
+    admits that has a position is one read, whose **source** end is the subject (a vehicle or a
+    person "present at" a camera). A subject is near an incident when one of its reads lies inside
+    the boundary or on its edge, and its time is within the tolerance of the incident's, before or
+    after, ends included. Both filters are applied as every analytics read's filter is, with the
+    reader's own access in the adapter's `WHERE`, so a read or an incident the reader may not see
+    is never matched. Both name one case."""
+
+    incidents: EventFilter
+    sightings: EventFilter
+    boundary: list[BoundaryCorner] = Field(min_length=3, max_length=MAX_BOUNDARY_CORNERS)
+    tolerance_minutes: int = _tolerance()
+    #: Only subjects near at least this many incidents ("more than once" is 2), asked of the store
+    #: so the page never filters (the owner's ruling of 27 November 2026). `total` counts these.
+    min_incidents: int = Field(default=1, ge=1)
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=50, ge=1, le=200)
+
+    @field_validator("boundary")
+    @classmethod
+    def _the_shape_drawn(cls, corners: list[BoundaryCorner]) -> list[BoundaryCorner]:
+        """A closed boundary (the first corner again at the end) and a repeated corner (a double
+        press) are each dropped: a corner repeated is no edge. Three different corners must remain,
+        and the shape may not cross the 180th meridian, which a flat map of degrees cannot draw."""
+        shape: list[BoundaryCorner] = []
+        for corner in corners:
+            if not shape or corner != shape[-1]:
+                shape.append(corner)
+        while len(shape) > 1 and shape[-1] == shape[0]:
+            shape.pop()
+        if len(shape) < 3:
+            raise ValueError("a boundary needs at least three different corners")
+        if max(c.lon for c in shape) - min(c.lon for c in shape) > 180:
+            raise ValueError("a boundary may not cross the 180th meridian")
+        return shape
+
+    @model_validator(mode="after")
+    def _one_case(self) -> NearIncidentsRequest:
+        if self.incidents.investigation_scope != self.sightings.investigation_scope:
+            raise ValueError("the incidents and the reads must be of one case")
+        return self
+
+
+class NearMatch(BaseModel):
+    """One incident a subject was near, and the subject's read nearest in time to it (the earlier
+    read on a tie), with that read's position."""
+
+    incident_event_id: str
+    #: The incident event's source end: the incident itself, in the demo's shape.
+    incident_node_id: NodeId
+    incident_at: datetime
+    read_at: datetime
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class NearSubject(BaseModel):
+    node_id: NodeId
+    #: How many distinct incidents it was read near.
+    incidents: int = Field(ge=1)
+    #: On how many days those incidents fell, by each incident's UTC date.
+    days: int = Field(ge=1)
+    #: One per incident, in incident time order.
+    matches: list[NearMatch] = Field(default_factory=list)
+
+
+class NearIncidentsResult(BaseModel):
+    """`state` is always `inferred`: near in time and place is a reason to look, not evidence (the
+    brief's section 4). `tolerance_minutes` is the one used, for the page to show (R33).
+    `incidents` counts the incidents the reader may see; `total` the subjects near at least one;
+    `subjects` is the page asked for, most incidents first, then most days, then by id."""
+
+    state: Literal["inferred"] = "inferred"
+    tolerance_minutes: int
+    incidents: int = Field(ge=0)
+    total: int = Field(ge=0)
+    subjects: list[NearSubject] = Field(default_factory=list)
+
+
+class SeenTogetherRequest(BaseModel):
+    """When the two `subjects` were read at the same place (the same target: the camera) within
+    `tolerance_minutes` of each other. A subject's reads are the events `sightings` admits whose
+    source end it is, with a position. `sightings.node_ids` must be empty: the subjects are named
+    here, and only here."""
+
+    sightings: EventFilter
+    subjects: list[NodeId] = Field(min_length=2, max_length=2)
+    tolerance_minutes: int = _tolerance()
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=50, ge=1, le=200)
+
+    @model_validator(mode="after")
+    def _two_subjects_named_once(self) -> SeenTogetherRequest:
+        if self.subjects[0] == self.subjects[1]:
+            raise ValueError("the two subjects must be different")
+        if self.sightings.node_ids:
+            raise ValueError(
+                "the subjects are named in `subjects`; sightings.node_ids must be empty"
+            )
+        return self
+
+
+class TogetherSighting(BaseModel):
+    """A read of each subject at the same place within the tolerance: the first subject's time,
+    the second's, and the place (the first subject's read position). No camera id is sent: the
+    page names the place by the case's place at that position (R37)."""
+
+    first_at: datetime
+    second_at: datetime
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class SeenTogetherResult(BaseModel):
+    """`state` is always `inferred`. `total` counts every such pair the reader may see;
+    `together` is the page asked for, earliest first."""
+
+    state: Literal["inferred"] = "inferred"
+    tolerance_minutes: int
+    subjects: list[NodeId]
+    total: int = Field(ge=0)
+    together: list[TogetherSighting] = Field(default_factory=list)
+
+
+ProximityOption = Literal[
+    "narrow_the_window",
+    "draw_a_smaller_boundary",
+    "choose_fewer_incidents",
+    "choose_a_smaller_tolerance",
+]
+
+
+class ProximityLimitExceededBody(BaseModel):
+    """The 409 a question past its bound answers (rule 2): what was past it, the bound, how many the
+    reader may see, and what to do instead. Never a part answer."""
+
+    error: Literal["limit_exceeded"] = "limit_exceeded"
+    cap_kind: Literal["incidents", "sightings", "pairs"]
+    cap: int
+    would_be: int
+    #: Only what would answer this refusal: it depends on the question and on what was past its
+    #: bound (seen together has no boundary and no incidents).
+    options: list[ProximityOption]
+
+
+class ProximityNotAvailableBody(BaseModel):
+    """The 501 who was near and seen together answer until security fix A1 lands (the owner's
+    ruling R47, 3 December 2026): until an event carries its ends' marking, a read the reader may
+    see would name an item they may not. The same for every request, so it tells nothing of the
+    case or the body; the page says the reads are not available yet."""
+
+    error: Literal["not_available_yet"] = "not_available_yet"
+
+
 ALL_MODELS: tuple[type[BaseModel], ...] = (
     EventRecord,
     GeometryRecord,
@@ -511,6 +694,16 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     FirstSeenResult,
     EventListRequest,
     EventListResult,
+    BoundaryCorner,
+    NearIncidentsRequest,
+    NearMatch,
+    NearSubject,
+    NearIncidentsResult,
+    SeenTogetherRequest,
+    TogetherSighting,
+    SeenTogetherResult,
+    ProximityLimitExceededBody,
+    ProximityNotAvailableBody,
 )
 
 
