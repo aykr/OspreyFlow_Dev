@@ -190,3 +190,12 @@ async def test_the_case_gate_and_the_right(world: SimpleNamespace) -> None:
     assert no_right.json()["detail"] == {"error": "right_required", "right": "investigate"}
     elsewhere: Any = await ask(store, NO_RIGHT, case="no-such-case")
     assert (elsewhere.status_code, elsewhere.content) == (403, no_right.content)
+
+
+async def test_a_reader_with_no_unit_is_listed_no_plan(world: SimpleNamespace) -> None:
+    """The security batch's review, S7 "can wait": a reader with no unit asks `owning_unit = NULL`,
+    which holds no plan. The plant: the unit asked only when there is one (AD3h's shape)."""
+    store = await world.fresh()
+    no_unit = READER.model_copy(update={"id": "analyst-0", "org_unit": None})
+    got = await ask(store, no_unit)
+    assert (got.status_code, got.json()) == (200, [])
