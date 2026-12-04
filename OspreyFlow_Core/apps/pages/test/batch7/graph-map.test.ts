@@ -1,0 +1,189 @@
+/**
+ * The Graph | Map switch and the map's "the graph now" mode (the owner's ruling R68, 4 December 2026, option (b); the plan,
+ * `2026-12-04_0721_R68-graph-map-switch-plan.md`), and "Play on the map" from the graph (R32, R62). Through the kit, against recorded
+ * Conduit answers of the shape the routes send (`support/graphMapWorld.ts`).
+ *
+ * Which test fails if it is broken (rule 12):
+ *  - `graph=now` not reading the working set's members (or reading a view), its places not drawn, its items not all listed, an id
+ *    in the page                                                                                                         -> GM1
+ *  - a form of the page dropping `graph=now` (so the next page is a view's, or the 404), or keeping a `view`              -> GM2
+ *  - a reader without `investigate` refused the page, shown an empty map as if nothing had a place, or not told the right -> GM3
+ *  - a refusal of the case or of the members read told apart from a path nothing serves, a malformed `graph` accepted,
+ *    a 401 not "sign in again", a failure drawn as an empty graph (rule 2)                                               -> GM4
+ *  - the switch missing under the title of either page, not plain links, the wrong one marked as the page, the case bar lost -> GM5, GM6
+ *  - Graph -> Map -> Graph not walkable with scripts off                                                                  -> GM6
+ *  - "Play on the map" missing from an item's card with scripts off, or not choosing the subject on the graph's map      -> GM7
+ */
+import { JSDOM } from "jsdom";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { closeAll, openPage, recording } from "../kit/page.js";
+import type { Answer, Recording } from "../kit/page.js";
+import { checkPage } from "../kit/pageRules.js";
+import { follow, submit } from "../kit/scriptsOff.js";
+import { switchReads } from "../support/analyticsSeam.js";
+import { CASE, CASE_NAME, GRAPH_MAP, MEMBERS, forCase, graphMapWorld, graphMapWorldNoInvestigate, withGraphNow } from "./support/graphMapWorld.js";
+import { MAP as VIEW_MAP } from "./support/mapWorld.js";
+import { VAN, trailWorld } from "./support/trailWorld.js";
+
+afterEach(async () => {
+  switchReads({});
+  await closeAll();
+});
+
+const doc = (html: string): Document => new JSDOM(html).window.document;
+const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const mainText = (html: string): string => words(doc(html).querySelector("main"));
+const answering = (rec: Recording, ...extra: Answer[]): Recording => ({ ...rec, answers: [...rec.answers.filter((a) => !extra.some((e) => e.request === a.request)), ...extra] });
+const DEPOTS = Array.from({ length: 12 }, (_, i) => `Depot ${String.fromCharCode(65 + i)}`);
+/** The depots' view holds two more items with no place of their own (`map-depots-heat`). */
+const UNPLACED = ["Night driver", "Order 2042"];
+
+/** The switch: the nav straight after the page's h1, its two links' words, addresses and which is marked as the page. */
+function switchOf(html: string): { label: string; links: { text: string; href: string; current: string | null }[] } | undefined {
+  const d = doc(html);
+  const h1 = d.querySelector("main h1");
+  const next = h1?.nextElementSibling;
+  if (!next || next.tagName !== "NAV") return undefined;
+  return {
+    label: next.getAttribute("aria-label") ?? "",
+    links: Array.from(next.querySelectorAll("a")).map((a) => ({ text: words(a), href: a.getAttribute("href") ?? "", current: a.getAttribute("aria-current") })),
+  };
+}
+
+describe("the map's \"the graph now\" mode (R68)", () => {
+  it("GM1: reads the case and its working set's members, draws their places and lists every item, with no id in the page", async () => {
+    const page = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
+    expect(page.status).toBe(200);
+    await checkPage(page);
+    expect(page.calls).toContain(MEMBERS);
+    expect(page.calls).toContain(`GET /v1/investigations/${CASE}`);
+    expect(page.calls.some((c) => c.includes("/views/"))).toBe(false);
+    const d = doc(page.html);
+    expect(words(d.querySelector("main h1"))).toContain(CASE_NAME);
+    // The places, as a view's map draws them.
+    const places = Array.from(d.querySelectorAll("#case-map-places tbody tr th")).map(words);
+    expect(places).toEqual(expect.arrayContaining(DEPOTS));
+    // Every item on the graph now, placed or not, by name.
+    const items = Array.from(d.querySelectorAll("#case-map-items tbody tr th")).map(words);
+    expect(items.sort()).toEqual([...DEPOTS, ...UNPLACED].sort());
+    for (const id of ["k-depot-0", "k-person-1", "k-order-1", "k-g-0"]) expect(page.html).not.toContain(id);
+  }, 30_000);
+
+  it("GM2: every form of the page keeps `graph=now` and no view, so its answer is the graph's map again", async () => {
+    const page = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
+    const d = doc(page.html);
+    const forms = Array.from(d.querySelectorAll<HTMLFormElement>("main form[action='/cases/map']"));
+    expect(forms.length).toBeGreaterThanOrEqual(2);
+    for (const form of forms) {
+      expect(form.querySelector("input[name='graph']")?.getAttribute("value"), form.id).toBe("now");
+      expect(form.querySelector("input[name='view']"), form.id).toBeNull();
+    }
+    const drawn = await submit(page, { button: "Draw boundary" }, { boundary: "51.42 -1.17\n51.44 -1.17\n51.44 -1.13\n51.42 -1.13" });
+    expect(drawn.status).toBe(200);
+    expect(drawn.url.startsWith(`${GRAPH_MAP}&boundary=`)).toBe(true);
+    expect(drawn.calls).toContain(MEMBERS);
+  }, 30_000);
+
+  it("GM3: a reader without `investigate` sees the items, and is told in words which right draws the places", async () => {
+    const page = await openPage(GRAPH_MAP, { recording: graphMapWorldNoInvestigate() });
+    expect(page.status).toBe(200);
+    await checkPage(page);
+    const d = doc(page.html);
+    const items = Array.from(d.querySelectorAll("#case-map-items tbody tr th")).map(words);
+    expect(items.sort()).toEqual([...DEPOTS, ...UNPLACED].sort());
+    expect(words(d.querySelector("#case-map-no-places"))).toContain("Investigate");
+    expect(d.querySelector("#case-map-places")).toBeNull();
+    expect(page.text).not.toContain("You cannot see places on a map in this case");
+  }, 30_000);
+
+  it("GM4: refusals are the page of a path nothing serves; a failure is could not be read; a malformed `graph` is the 404", async () => {
+    const unknown = await openPage("/nothing-is-served-here", { recording: graphMapWorld() });
+    const same = (text: string): string => text.replace(/\s+/g, " ");
+    for (const refusal of [
+      answering(graphMapWorld(), { request: MEMBERS, status: 404, body: { detail: { error: "investigation_not_found" } } }),
+      answering(graphMapWorld(), { request: `GET /v1/investigations/${CASE}`, status: 404, body: { detail: { error: "investigation_not_found" } } }),
+    ]) {
+      const page = await openPage(GRAPH_MAP, { recording: refusal });
+      expect(page.status).toBe(404);
+      expect(same(page.text)).toBe(same(unknown.text));
+    }
+    const ended = await openPage(GRAPH_MAP, { recording: answering(graphMapWorld(), { request: MEMBERS, status: 401, body: { detail: "Not authenticated" } }) });
+    expect(ended.status).toBe(401);
+    for (const failure of [{ status: 500, body: {} }, { status: 200, body: { nodes: "many" } }, { status: 200, body: { nodes: [], edges: [], hidden: 2 } }]) {
+      const page = await openPage(GRAPH_MAP, { recording: answering(graphMapWorld(), { request: MEMBERS, ...failure }) });
+      expect(page.status, JSON.stringify(failure)).toBe(502);
+      expect(doc(page.html).querySelector("#case-map-items")).toBeNull();
+    }
+    for (const path of [`/cases/map?case=${CASE}&graph=later`, `/cases/map?case=${CASE}&graph=now&graph=now`, `/cases/map?case=${CASE}&graph=now&view=k-twelve`, `/cases/map?case=${CASE}&graph=`]) {
+      const page = await openPage(path, { recording: graphMapWorld() });
+      expect(page.status, path).toBe(404);
+      expect(same(page.text)).toBe(same(unknown.text));
+    }
+  }, 30_000);
+});
+
+describe("the Graph | Map switch (R68)", () => {
+  it("GM5: under the map's title, Graph and Map as plain links; the graph's map marked as the page; a view's map marks neither; the case bar kept", async () => {
+    const now = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
+    expect(switchOf(now.html)).toEqual({
+      label: "Show this case as",
+      links: [
+        { text: "Graph", href: `/cases/graph?case=${CASE}`, current: null },
+        { text: "Map", href: GRAPH_MAP, current: "page" },
+      ],
+    });
+    expect(doc(now.html).querySelector("[data-case-bar]")).not.toBeNull();
+    const viewMap = await openPage(VIEW_MAP, { recording: graphMapWorld() });
+    expect(viewMap.status).toBe(200);
+    expect(switchOf(viewMap.html)?.links).toEqual([
+      { text: "Graph", href: `/cases/graph?case=${CASE}`, current: null },
+      { text: "Map", href: GRAPH_MAP, current: null },
+    ]);
+    expect(doc(viewMap.html).querySelector("[data-case-bar]")).not.toBeNull();
+  }, 30_000);
+
+  it("GM6: under the graph's title, Graph marked as the page and Map; Graph -> Map -> Graph with scripts off", async () => {
+    const both = { answers: [...recording("graph").answers, ...forCase(graphMapWorld(), "c-harbour").answers] } as Recording;
+    const graph = await openPage("/cases/graph?case=c-harbour", { recording: both });
+    expect(graph.status).toBe(200);
+    expect(switchOf(graph.html)).toEqual({
+      label: "Show this case as",
+      links: [
+        { text: "Graph", href: "/cases/graph?case=c-harbour", current: "page" },
+        { text: "Map", href: "/cases/map?case=c-harbour&graph=now", current: null },
+      ],
+    });
+    expect(doc(graph.html).querySelector("[data-case-bar]")).not.toBeNull();
+    const map = await follow(graph, "Map");
+    expect(map.url).toBe("/cases/map?case=c-harbour&graph=now");
+    expect(map.status).toBe(200);
+    expect(map.calls).toContain("GET /v1/investigations/c-harbour/working-set/members");
+    const back = await follow(map, "Graph");
+    expect(back.url).toBe("/cases/graph?case=c-harbour");
+    expect(back.status).toBe(200);
+  }, 30_000);
+});
+
+describe("Play on the map from the graph's item card (R32, R62)", () => {
+  it("GM7: an item's card, with scripts off, links to the graph's map with the item to play, which chooses it there", async () => {
+    const card = await openPage("/cases/graph?case=c-harbour&node=b7-v-van", { recording: "graph" });
+    expect(card.status).toBe(200);
+    const play = Array.from(doc(card.html).querySelectorAll("a")).find((a) => words(a) === "Play on the map");
+    expect(play?.getAttribute("href")).toBe("/cases/map?case=c-harbour&graph=now&play=b7-v-van");
+    // On the graph's map, the subject is chosen by its index, and the id stops on the server (MP32).
+    switchReads({ trail: false });
+    const map = await openPage(`${GRAPH_MAP}&play=${VAN.id as string}`, { recording: withGraphNow(trailWorld()) });
+    expect(map.status).toBe(200);
+    const ticked = Array.from(doc(map.html).querySelectorAll<HTMLInputElement>('#case-map-trail input[name="trail"]')).filter((b) => b.hasAttribute("checked"));
+    // The members come sorted by id, so the subject's index is the graph's order, not the view's: one ticked, the van's.
+    expect(ticked).toHaveLength(1);
+    expect(words(doc(map.html).querySelector(`label[for="${ticked[0]?.id ?? ""}"]`))).toContain("ZZ26 VXA");
+    expect(mainText(map.html)).toContain("ZZ26 VXA");
+    expect(map.html).not.toContain(VAN.id as string);
+    // The trail's form keeps the graph's map too.
+    const form = doc(map.html).querySelector("#case-map-trail form");
+    expect(form?.querySelector("input[name='graph']")?.getAttribute("value")).toBe("now");
+    expect(form?.querySelector("input[name='view']")).toBeNull();
+  }, 30_000);
+});

@@ -37,6 +37,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/views/{view_id}"): V,
     ("POST", P + "/views/{view_id}/share"): V,
     ("DELETE", P + "/views/{view_id}"): V,
+    # R68: the working set as the reader may see it, read for the map's "the graph now" mode.
+    ("GET", P + "/working-set/members"): V,
     # ADR-143 decisions 4 to 7 (L3.3): reading a board needs a level (and `investigate`); drawing
     # needs Editor (and `draw_on_boards`), and only a board's creator draws on it.
     ("GET", P + "/boards"): V,

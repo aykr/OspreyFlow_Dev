@@ -240,6 +240,23 @@ export function readOpened(caseId: string, viewId: string, body: unknown): Opene
   return { name, nodes: nodesRead, edges: edgesRead, layout: places, missing };
 }
 
+/**
+ * The case's working set as the reader may see it (`GET /v1/investigations/{id}/working-set/members`, the owner's ruling R68: a
+ * `Subgraph`, `{nodes, edges}` and nothing else), read as strictly as a view's items and links, or `undefined` when it is not one: a
+ * field beside the two (a count of anything withheld would be one, rule 3), an item or link not of the models, an id twice, or a link
+ * whose end is not among the items.
+ */
+export function readMembers(body: unknown): { nodes: ItemRead[]; edges: LinkRead[] } | undefined {
+  if (!isObject(body) || Object.keys(body).length !== 2) return undefined;
+  const nodes = each(body["nodes"], nodeOf);
+  const edges = each(body["edges"], edgeOf);
+  if (nodes === undefined || edges === undefined) return undefined;
+  const ids = new Set(nodes.map((node) => node.id));
+  if (ids.size !== nodes.length || new Set(edges.map((edge) => edge.id)).size !== edges.length) return undefined;
+  for (const edge of edges) if (!ids.has(edge.source) || !ids.has(edge.target)) return undefined;
+  return { nodes, edges };
+}
+
 export interface LimitView {
   kind: "too-large";
   says: string;
