@@ -42836,7 +42836,7 @@ refused the full install on the very machine this record names as the minimum.
 **What would fail if it were broken.** `tests/harness/test_memory_floor_is_16_gb.py` (FLOOR1): a runtime reporting 15.6 GiB passes
 the local-lite check and one reporting 14.0 GiB fails it; the refusal says "16 GB"; the heap is 8 GiB; the cloud floors are 16 GiB.
 
-## ADR-153 — Core ontology version 18: a vehicle's plate, a camera's kind, a read's position, and keeper of — PROPOSED (the owner's ruling R48 of 3 December 2026; the number reserved by the conductor at demo12's landing)
+## ADR-153 — Core ontology version 18: a vehicle's plate, a camera's kind, a read's position, and keeper of — ACCEPTED (the owner's ruling R48 of 3 December 2026; approved by the owner on 4 December 2026; the number reserved by the conductor at demo12's landing)
 
 **Context.** Release 0.7.5 extends the Prison Intelligence demo with a chapter 12: throw-overs tied to
 vehicles and people seen on cameras (`THROW_OVER_DEMO_DATA_DESIGN.md` v0.2; R31, R34 to R38). Its
