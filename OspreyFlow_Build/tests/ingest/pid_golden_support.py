@@ -70,6 +70,10 @@ RECIPE_OF = {
     # ADR-127 Amendment 41: chapter 9's monitoring batches.
     "pid_visit_bookings.csv": "pid_visit_bookings_recipe.yaml",
     "pid_pin_new_contacts.csv": "pid_pin_new_contacts_recipe.yaml",
+    # Chapter 12 (R38): the cameras, the vehicles and the number-plate reads.
+    "pid_anpr_cameras.csv": "pid_anpr_cameras_recipe.yaml",
+    "pid_vehicles.csv": "pid_vehicles_recipe.yaml",
+    "pid_anpr_reads.csv": "pid_anpr_reads_recipe.yaml",
 }
 
 

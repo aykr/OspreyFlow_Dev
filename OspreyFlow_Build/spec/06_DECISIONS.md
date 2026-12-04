@@ -42835,3 +42835,46 @@ refused the full install on the very machine this record names as the minimum.
 
 **What would fail if it were broken.** `tests/harness/test_memory_floor_is_16_gb.py` (FLOOR1): a runtime reporting 15.6 GiB passes
 the local-lite check and one reporting 14.0 GiB fails it; the refusal says "16 GB"; the heap is 8 GiB; the cloud floors are 16 GiB.
+
+## ADR-153 — Core ontology version 18: a vehicle's plate, a camera's kind, a read's position, and keeper of — ACCEPTED (the owner's ruling R48 of 3 December 2026; approved by the owner on 4 December 2026; the number reserved by the conductor at demo12's landing)
+
+**Context.** Release 0.7.5 extends the Prison Intelligence demo with a chapter 12: throw-overs tied to
+vehicles and people seen on cameras (`THROW_OVER_DEMO_DATA_DESIGN.md` v0.2; R31, R34 to R38). Its
+three files cannot load against core version 17:
+- the core `Vehicle` declares no identifier and no property, so a second file cannot find a vehicle
+  by its plate;
+- the core `PRESENT_AT` declares no property, so a number-plate read cannot carry its position, and
+  an event takes its position from its link (as `OCCURRED_AT` has since ADR-120 Amendment 7); the
+  trail (`/v1/analytics/sightings`) and "who was near" read only events with a position;
+- the core `Location` cannot say it is a camera, and of which kind (R34);
+- no link runs from a person to a vehicle.
+
+A pack can only widen an existing link's ends (`packages/ontology/packs.py`), and a dataset's own
+model (ADR-140 Amendment 24, draft; backlog B1) adds properties only to its own new types. The owner
+chose the core (R48) over the prison dataset's own model.
+
+**Decision.**
+1. `Vehicle` gains the identifier `vrm` (string, indexed) and the properties `colour` and
+   `body_type` (string).
+2. `Location` gains `camera_kind` (string, indexed): a place that is a camera says so, and of which
+   kind ("number plate", "perimeter").
+3. `PRESENT_AT` gains `lat` and `lon` (float): where the subject was seen.
+4. A new link type `KEEPER_OF`, from `Person` to `Vehicle`, directed, Direct (a keeper register
+   records it).
+5. Additions only, all optional: nothing loaded under version 17 is refused under 18.
+6. The core moves to version 18. Every committed recipe pinned to 17 is re-pinned to 18 alongside
+   (54 files), and a published pipeline is flagged once to be reopened and published again, as for
+   versions 13 to 17. Release 0.7.5 is fresh install only (R19), so no deployment carries a
+   pipeline to republish; the flag applies to any published since.
+7. `spec/01_DOMAIN_MODEL.md` §1's abridged ontology shows version 18.
+
+**Tests.** `tests/ontology/test_core_ontology_v18.py` (red first): each addition, each optional, and
+`KEEPER_OF`'s ends refused the other way round. The re-pin is held by every recipe's own test
+(`test_pid_recipes_pass_rules.py` and the ingest and scenario suites), each red at 18 before it.
+
+**Consequences.**
+- Whether a path or "degrees of separation" question should leave sighting links out unless asked
+  is the owner's (OQ1). Chapter 12 changes no path between two members of the demo's cast
+  (`test_no_path_between_two_cast_members_changes_after_chapter_12`).
+- A vehicle's plate is personal data in a real deployment; this ADR changes no handling rule, and
+  every element is marked as its source marks it.

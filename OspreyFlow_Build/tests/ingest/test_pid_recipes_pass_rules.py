@@ -76,6 +76,10 @@ PID_RECIPES = [
     # ADR-127 Amendment 41: chapter 9's monitoring batches.
     ("pid_visit_bookings_recipe.yaml", "pid_visit_bookings.csv"),
     ("pid_pin_new_contacts_recipe.yaml", "pid_pin_new_contacts.csv"),
+    # Chapter 12 (R38): the cameras, the vehicles and the number-plate reads.
+    ("pid_anpr_cameras_recipe.yaml", "pid_anpr_cameras.csv"),
+    ("pid_vehicles_recipe.yaml", "pid_vehicles.csv"),
+    ("pid_anpr_reads_recipe.yaml", "pid_anpr_reads.csv"),
 ]
 
 
@@ -134,7 +138,7 @@ def test_the_recipe_is_pinned_to_the_ontology_and_pack_the_deployment_carries(
     file: str, source: str
 ) -> None:
     recipe = load(file)
-    assert recipe.ontology_version == 17 == ONTOLOGY.version
+    assert recipe.ontology_version == 18 == ONTOLOGY.version
     # Exactly what a Studio publish would stamp (ADR-127 Amendment 25): a pack the recipe neither
     # names nor writes a type of is not pinned, so a pack's version change flags only what it affects.
     # R9's file is the exception, open with the coordinator: it writes core types only, but its
@@ -291,7 +295,9 @@ def test_the_declared_units_cover_every_unit_the_file_holds(
     file with none: every element the plan writes from it is at the recipe's defaults."""
     import csv
 
-    with (written / pid_files.output_name("demo", source)).open(newline="", encoding="utf-8") as handle:
+    with (written / pid_files.output_name("demo", source)).open(
+        newline="", encoding="utf-8"
+    ) as handle:
         rows = list(csv.DictReader(handle))
     recipe = load(file)
     if _carries_handling(source):
