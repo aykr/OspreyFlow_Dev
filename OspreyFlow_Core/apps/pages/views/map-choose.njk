@@ -12,7 +12,7 @@
 {% for row in view.rows %}<li><a href="{{ row.href }}">{{ row.name }}</a> ({{ row.who }})</li>
 {% endfor %}</ul>
 {% else %}
-{{ emptyState({ text: words.noView, next: { text: words.noneNext, href: view.toCase } }) }}
+{{ emptyState({ text: words.noView, next: { text: words.noneNext, href: view.saveHref } }) }}
 {% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 {% endblock %}

@@ -52,7 +52,7 @@ import { conduitFor, v1 } from "./conduit.js";
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
 import {
   ENTITY_TYPES,
   OWNERSHIP_WORDS,
@@ -101,7 +101,7 @@ function draw(res: Response, caseId: string, d: Draw): void {
     words: OWNERSHIP_WORDS,
     caseId,
     findHref: ownershipHref(caseId),
-    caseHref: caseHref(caseId),
+    caseHref: caseGraphHref(caseId),
     // REQ-040: the next step for a find that matches nothing.
     searchHref: `/cases/search?case=${encodeURIComponent(caseId)}`,
     ...d.view,
@@ -110,7 +110,7 @@ function draw(res: Response, caseId: string, d: Draw): void {
 
 /** REQ-044: a refusal for want of a right, naming it; true of the person whatever the case, so it says nothing of the case. */
 function needsRight(res: Response, caseId: string, right: string): void {
-  draw(res, caseId, { status: 403, title: RIGHT_NEEDED_WORDS.title, view: { kind: "right", needed: rightNeeded(right, OWNERSHIP_WORDS.rightDoing, { text: OWNERSHIP_WORDS.toCase, href: caseHref(caseId) }) } });
+  draw(res, caseId, { status: 403, title: RIGHT_NEEDED_WORDS.title, view: { kind: "right", needed: rightNeeded(right, OWNERSHIP_WORDS.rightDoing, { text: OWNERSHIP_WORDS.toCase, href: caseGraphHref(caseId) }) } });
 }
 
 /** A read's refusal: the right named when it is one (REQ-044), otherwise the page of a path nothing serves. */

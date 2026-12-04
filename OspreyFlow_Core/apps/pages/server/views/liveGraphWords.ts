@@ -36,6 +36,10 @@ export const LIVE_WORDS = {
     history: "History and restore",
     define: "Define a new link type",
   },
+  // The R54 fixes' review (N1, REQ-044): the tools that need the right to investigate, named where they are not offered.
+  toolsNeedRight:
+    "Where to start, the query builder, Explore the case and History and restore need the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
+  toolsUnread: "Whether you may use Where to start, the query builder, Explore the case and History and restore could not be read just now, so they are not offered.",
   matrixEntry: "Matrix view: the graph as two tables",
   rankingEntry: "Ranking: measures such as betweenness",
   defineForLink: "Define a new link type for this link",

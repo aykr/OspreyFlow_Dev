@@ -95,7 +95,10 @@ export async function readGraphTimeline(conduit: Conduit, caseId: string, ask: T
   if (own === "ended") return "ended";
   const early = framed(null, ask.problem?.field === "compare" ? undefined : ask.problem).base;
   if (typeof own === "object" && "right" in own) {
-    return { ...early, state: "right", summary: W.summaryRight, needed: rightNeeded(own.right, W.rightDoing, { text: W.toCase, href: caseHref(caseId) }), pageData: {} };
+    // On the graph itself, the right named with no next link: "Back to the case" led to About this case, which needs the same right
+    // (the R54 fixes' review, N1).
+    const needed = { ...rightNeeded(own.right, W.rightDoing, { text: W.toCase, href: caseHref(caseId) }), next: undefined };
+    return { ...early, state: "right", summary: W.summaryRight, needed, pageData: {} };
   }
   if (own === "unreadable") return { ...early, state: "unreadable", summary: W.summaryUnread, pageData: {} };
   let base = early;

@@ -75,6 +75,8 @@ interface PageData {
   /** Batch 8 (R50 D): the timeline's strip axis, and what is lit said in words when cells are chosen. */
   timeline?: { t0: string; t1: string; litSays?: string };
   words: LiveWords & { canvasLabel: string; connecting: string; noName: string; showBelow?: string; showBelowSays?: string };
+  /** The R54 fixes' review (N2): whether the reader holds the right to investigate, as the page read it; absent when it could not. */
+  investigates?: boolean;
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). */
@@ -277,6 +279,7 @@ function start(): void {
   const expansion = attachExpansion({
     caseId: data.case,
     csrf,
+    investigates: typeof data.investigates === "boolean" ? data.investigates : null,
     canvas,
     region,
     graph: () => graph(),

@@ -34,7 +34,7 @@ import type { PageModule } from "./pages.js";
 import { UploadRefusal, drainBody, readUploadForm } from "./upload.js";
 import type { UploadedForm } from "./upload.js";
 import { basemapOf } from "./views/caseMapWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { CORNERS, SITE_WORDS, bearingOf, bearingSentence, carriedOf, gridLines, gridSizeOf, pixelOf, readSite, simplePlan, turnOf, whereOf } from "./views/sitePlansWords.js";
 import type { PointRecord, SiteRead } from "./views/sitePlansWords.js";
@@ -106,7 +106,7 @@ async function markingsOf(conduit: Conduit): Promise<string[] | undefined> {
 }
 
 function failedPage(res: Response, caseId: string, status: number, words: string = SITE_WORDS.changeFailed): void {
-  res.status(status).render("site-plans", context(words, { kind: "failed", says: words, toCase: caseHref(caseId) }));
+  res.status(status).render("site-plans", context(words, { kind: "failed", says: words, toCase: caseGraphHref(caseId) }));
 }
 
 function endedPage(res: Response): void {
@@ -125,7 +125,7 @@ async function drawList(res: Response, conduit: Conduit, caseId: string): Promis
   const edit = await mayEdit(conduit);
   const reply = await ask(conduit, { path: v1("investigations", caseId, "sites") });
   const right = rightRequiredOf(reply);
-  const base = { kind: "list", caseId, listWords: SITE_LIST_WORDS, toCase: caseHref(caseId), toMap: `/cases/map?case=${encodeURIComponent(caseId)}`, addHref: edit ? `${listHref(caseId)}&add=1` : undefined };
+  const base = { kind: "list", caseId, listWords: SITE_LIST_WORDS, toCase: caseGraphHref(caseId), toMap: `/cases/map?case=${encodeURIComponent(caseId)}`, addHref: edit ? `${listHref(caseId)}&add=1` : undefined };
   if (right !== undefined) {
     res.status(403).render("site-plans", context(SITE_WORDS.listTitle, { ...base, refused: { happened: SITE_LIST_WORDS.rightNeeded(rightName(right)), todo: SITE_LIST_WORDS.askAdmin } }));
     return;
@@ -187,7 +187,7 @@ function rightRequiredOf(reply: Reply): string | undefined {
  * here, at its field and in the summary.
  */
 async function drawAdd(res: Response, conduit: Conduit, caseId: string, over: { status?: number; typed?: { label: string; marking: string }; field?: "label" | "marking" | "image"; problem?: string } = {}): Promise<void> {
-  const base = { caseId, toList: listHref(caseId), toCase: caseHref(caseId) };
+  const base = { caseId, toList: listHref(caseId), toCase: caseGraphHref(caseId) };
   const render = (status: number, view: Record<string, unknown>): void => void res.status(status).render("site-add", { title: SITE_ADD_WORDS.title, page: "site-plans", words: SITE_WORDS, addWords: SITE_ADD_WORDS, view: { ...base, ...view } });
   if (!(await mayEdit(conduit))) return render(403, { refused: { happened: SITE_ADD_WORDS.needsEdit, todo: SITE_LIST_WORDS.askAdmin } });
   const markings = await markingsOf(conduit);
@@ -248,7 +248,7 @@ async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: s
     gridProblem: over.gridProblem,
     said,
     toList: listHref(caseId),
-    toCase: caseHref(caseId),
+    toCase: caseGraphHref(caseId),
   };
   // GG5e2: the plan's own bearing (or mirrored), and the turn the address asks for (0 to 359, 0 to 60; anything else said and ignored).
   const plan = site.points ? bearingOf(site.points) : undefined;
@@ -337,7 +337,7 @@ async function uploadPost(req: Request, res: Response): Promise<void> {
       res.status(403).render("error", { title: "Request not carried out", message: "This request could not be checked, so it was not carried out. Go back, reload the page and try again." });
       return;
     }
-    res.status(error.status).render("site-plans", context(error.words, { kind: "failed", says: error.words, toCase: plain(caseId) ? caseHref(caseId) : "/" }));
+    res.status(error.status).render("site-plans", context(error.words, { kind: "failed", says: error.words, toCase: plain(caseId) ? caseGraphHref(caseId) : "/" }));
     return;
   }
   const at = form.fields["case"];

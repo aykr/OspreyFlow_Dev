@@ -6,8 +6,9 @@
  * Where a case is opened (the reading taken, listed in the slice's report): a case's name in Your cases; the list's "You last opened
  * this case" (it marks the row whose case was last opened, now on its graph); Home's "Continue:" and its recent cases; a loaded demo
  * pack's case (Admin); and the cases that hold a case's events, named on the timeline page and on the graph's timeline. A way back to
- * the case from one of its own pages ("Back to the case") is not an opening and still reaches About this case; New case still lands on
- * About this case, which carries its "Case made" banner and next step.
+ * the case from one of its own pages ("Back to the case") is not an opening; it reaches About this case from the pages only a holder of
+ * the right to investigate is answered, and the case's graph from every page a reader without it can reach (the R54 fixes' review, N3:
+ * B8O13). New case still lands on About this case, which carries its "Case made" banner and next step.
  *
  * Which test fails if it is broken (rule 12):
  *  - a case's name in the list opening the case page, not its graph; no About link beside it                 -> B8O1
@@ -330,15 +331,19 @@ describe("opening a case goes to its graph (R54)", () => {
       ["timeline, no right", "/cases/timeline?case=c-harbour", "timeline-no-right", 403],
       ["assessment, no right", "/cases/assessment?case=c-supply", "assessment-no-right", 403],
       ["document, no right", "/cases/document?case=c-quay&document=d-gate", "document-no-right", 403],
+      ["ask, no right", "/cases/ask?case=c-harbour", "ask-no-investigate", 403],
+      ["sites, no right", "/cases/sites?case=c-harbour", "sites-list-no-investigate", 403],
+      ["map, no right", "/cases/map?case=k-depots&view=k-twelve", "map-depots-no-investigate", 403],
     ];
     for (const [name, path, rec, status] of pages) {
       const caseId = new URLSearchParams(path.slice(path.indexOf("?") + 1)).get("case") ?? "";
       const page = await openPage(path, { recording: rec });
       expect(page.status, name).toBe(status);
       expect(toAbout(page.html, caseId), name).toEqual([]);
-      const backs = backToCase(page.html);
-      expect(backs.length, `${name}: a way back to the case`).toBeGreaterThan(0);
-      for (const href of backs) expect(href, name).toBe(graphHref(caseId));
+      // A way back to the case, which is its graph (the saved views list's own "Open the case's live graph" is that, with no second link).
+      const hrefs = Array.from(doc(page.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"));
+      expect(hrefs, `${name}: a way back to the case`).toContain(graphHref(caseId));
+      for (const href of backToCase(page.html)) expect(href, name).toBe(graphHref(caseId));
     }
   });
 });

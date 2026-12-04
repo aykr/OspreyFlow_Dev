@@ -26,7 +26,8 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { SUGGEST_LIMIT, SUGGEST_MIN_CHARS, caseHref, matchesOf } from "./views/exploreWords.js";
+import { SUGGEST_LIMIT, SUGGEST_MIN_CHARS, matchesOf } from "./views/exploreWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
 import { DEFAULT_LINKS, DEFAULT_ROUTES, MOST_LINKS, MOST_ROUTES, PATHS_WORDS, figureOf, routesOf } from "./views/pathsWords.js";
 
 interface Settings {
@@ -92,7 +93,7 @@ async function pathsGet(req: Request, res: Response): Promise<void> {
   const { caseId } = q;
   const form = { caseId, fromName: q.fromName, toName: q.toName, links: q.links, routes: q.routes };
   const render = (view: Record<string, unknown>, status = 200): void =>
-    void res.status(status).render("paths", { title: PATHS_WORDS.title, page: "paths", words: PATHS_WORDS, view: { caseHref: caseHref(caseId), form, problems: [], ...view } });
+    void res.status(status).render("paths", { title: PATHS_WORDS.title, page: "paths", words: PATHS_WORDS, view: { caseHref: caseGraphHref(caseId), form, problems: [], ...view } });
   const unreadable = (status = 502): void => render({ kind: "unreadable" }, status);
   const ended = (): void => void res.status(401).render("paths", { title: PATHS_WORDS.title, page: "paths", words: PATHS_WORDS, view: { kind: "ended" }, ended: refusalWords(401, undefined, "") });
   const noRight = (): void => render({ kind: "no right" }, 403);

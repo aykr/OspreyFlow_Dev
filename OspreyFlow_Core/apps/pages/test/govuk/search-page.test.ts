@@ -302,7 +302,7 @@ describe("every action of the page with scripts off", () => {
     expect([fresh.status, fresh.url]).toEqual([200, FIRST]);
     const added = await addFirst(await openPage(RESULTS, { recording: "search-results" }));
     // The links that leave the page go to real addresses (the kit refuses `#` and `javascript:`); the pages they open are their own.
-    for (const [words, href] of [["Open the case's graph", `/cases/graph?case=${CASE}`], ["Back to this case", `/cases?case=${CASE}`], ["Back to Home", "/"]] as const) {
+    for (const [words, href] of [["Open the case's graph", `/cases/graph?case=${CASE}`], ["Back to this case", `/cases/graph?case=${CASE}`], ["Back to Home", "/"]] as const) {
       const link = Array.from(doc(added).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === words);
       expect(link?.getAttribute("href"), words).toBe(href);
     }

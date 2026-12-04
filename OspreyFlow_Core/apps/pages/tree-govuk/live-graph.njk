@@ -27,6 +27,7 @@
 <nav class="live-graph__tools" aria-labelledby="graph-tools-heading">
 <h2 id="graph-tools-heading">{{ words.toolsHeading }}</h2>
 <ul>{% for t in view.tools %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>{% endfor %}</ul>
+{% if view.toolsSay %}<p>{{ view.toolsSay }}</p>{% endif %}
 </nav>
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone,
     but for the Inspector, which GG3d1 draws (with scripts off, open from the address's `&link=` or `&node=`). -#}

@@ -119,7 +119,7 @@ import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, M
 import type { ActionKind, AskView, Problem, RefusedFor } from "./views/askWords.js";
 import { capOf } from "./views/batchWords.js";
 import { savedViewOf, viewNamed } from "./views/caseViewsWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -197,6 +197,8 @@ interface Extra {
    * posts to the page's own address without it (`formAction`), so any other action closes it (REQ-032). */
   marker?: { at: number; answerId: string; code: string; label: string; says: string };
   formAction?: string;
+  /** "Back to the case": About this case unless said otherwise (the graph, on a refusal for want of a right). */
+  caseHref?: string;
 }
 
 function render(res: Response, at: At, status: number, heading: string, view: AskView | { kind: string }, extra: Extra = {}): void {
@@ -238,7 +240,9 @@ const cannotSave = (res: Response, at: At): void => render(res, at, 403, ACTION_
 /** A refusal for want of a right (slice A2; REQ-044): the right by its name and who gives it, never "Page not found". The routes check the
  * right before the case's gate, so this says nothing of whether the case exists. */
 const needsRight = (res: Response, at: At, refused: RefusedFor, right: string): void =>
-  render(res, at, 403, RIGHT_WORDS[refused].title, { kind: "needs-right", ...needsRightWords(right, refused) } as { kind: string });
+  // "Back to the case" opens the case's graph: About this case needs the right to investigate, often the one wanted here (the R54
+  // fixes' review, N3).
+  render(res, at, 403, RIGHT_WORDS[refused].title, { kind: "needs-right", ...needsRightWords(right, refused) } as { kind: string }, { caseHref: caseGraphHref(at.caseId) });
 /** The right a reply's 403 names, in words, or `undefined`. */
 const rightOf = (reply: Reply): string | undefined => (reply.status === 403 ? rightRequired(reply.json) : undefined);
 

@@ -177,8 +177,9 @@ describe("the live graph page (scenario GW)", () => {
     expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, `GET /v1/investigations/${CASE}/resolution/threshold`, "POST /v1/analytics/histogram", "GET /v1/me/rights", ...FRAME_READS]);
     // Batch 8 (R50 D): the timeline under the canvas reads the case's histogram; this fixture answers none, so nothing more is read.
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
-    expect(Object.keys(data).sort()).toEqual(["case", "page", "words"]);
-    expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS });
+    // The R54 fixes' review (N2): and whether the reader holds the right to investigate, which the expansion's routes need.
+    expect(Object.keys(data).sort()).toEqual(["case", "investigates", "page", "words"]);
+    expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS, investigates: true });
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(res.text).toContain(`<script type="module" src="/assets/pages/live-graph.page-ABCD1234.js" nonce="${nonce}"></script>`);
     // GG2g3 adds the groups worker's address, from the page's own asset list; the region stays hidden until the module shows it.
