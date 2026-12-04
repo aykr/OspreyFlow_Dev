@@ -32,13 +32,15 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Protocol, cast
 
 from valkey.asyncio import Valkey
 
 from conduit_common.valkey_compat import reply
 from ports.graph import GraphPort
+from schemas.domain import OntologySchema
 
+from .dataset_types_graph import DatasetTypesGraph
 from .jobs import JobQueue
 
 logger = logging.getLogger(__name__)
@@ -60,12 +62,21 @@ class JobWorker:
     process, is deployment wiring, not additional logic to test)."""
 
     def __init__(
-        self, client: Valkey, jobs: JobQueue, graph: GraphPort, *, consumer_name: str = "worker-1"
+        self,
+        client: Valkey,
+        jobs: JobQueue,
+        graph: GraphPort,
+        *,
+        consumer_name: str = "worker-1",
+        before_each: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._client = client
         self._jobs = jobs
         self._graph = graph
         self._consumer_name = consumer_name
+        #: Run before each job's transaction opens: `worker_graph`'s, which learns every dataset's
+        #: live types, so a job after a *Make live* is judged against the new type.
+        self._before_each = before_each
         self._handlers: dict[str, JobHandler] = {}
         self._groups_ready: set[str] = set()
 
@@ -131,6 +142,8 @@ class JobWorker:
             )
             return
         await self._jobs.mark_running(job_id)
+        if self._before_each is not None:
+            await self._before_each()
         tx = await self._graph.begin_transaction()
         try:
             result = await handler(record.payload, graph=self._graph, tx=tx)
@@ -141,6 +154,30 @@ class JobWorker:
             return
         await self._graph.commit_transaction(tx)
         await self._jobs.mark_done(job_id, result)
+
+
+class _LiveModels(Protocol):
+    async def all_live(self) -> list[Any]: ...
+
+
+async def worker_graph(
+    inner: Any, ontology: OntologySchema, target_models: _LiveModels
+) -> tuple[GraphPort, Callable[[], Awaitable[None]]]:
+    """The worker's graph, as the Conduit's (`run_resources.build_run_resources`): wrapped in
+    `DatasetTypesGraph`, the ontology applied with every dataset's live types learnt at start, and
+    the step that learns them again, run before each job (the security batch's S9; batch 1's item
+    4; ADR-140 Amendment 24, draft, decision 6). Without it a worker started before a type's *Make
+    live* refused every job writing that type until it restarted. Learning what is already known
+    applies nothing (`DatasetTypesGraph.learn`)."""
+    graph = DatasetTypesGraph(inner)
+
+    async def learn_live() -> None:
+        for live in await target_models.all_live():
+            await graph.learn(live.dataset_id, live.extensions)
+
+    await learn_live()
+    await graph.apply_schema(ontology)
+    return cast(GraphPort, graph), learn_live
 
 
 def _decode(value: bytes | str) -> str:

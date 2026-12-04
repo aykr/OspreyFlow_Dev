@@ -21,12 +21,13 @@ import inspect
 from types import SimpleNamespace
 from typing import Any
 
-from ontology.loader import load_default_ontology
-from schemas.dataset_model import ModelExtension, TargetModelDraftInput
-from schemas.domain import OntologySchema, Principal
 from services.api import worker_main
 from services.api.target_models import CORE_TYPES_FOR_TESTS, InMemoryTargetModelStore
 from services.api.worker import JobWorker, worker_graph
+
+from ontology.loader import load_default_ontology
+from schemas.dataset_model import ModelExtension, TargetModelDraftInput
+from schemas.domain import OntologySchema, Principal
 
 ENGINEER = Principal(id="d.engineer", clearance="OFFICIAL", org_unit="unit-1")
 BERTH = ModelExtension(name="Berth", kind="entity_type", added_in=1, pole_class="location")
