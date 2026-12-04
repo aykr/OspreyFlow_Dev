@@ -196,3 +196,38 @@ async def test_the_choice_is_held_by_the_store(world: SimpleNamespace) -> None:
     assert got.json() == shown_except("reports", "documents")
     cleared = await call(world, ADMIN, "PUT", {"hidden": []})
     assert cleared.json() == ALL_SHOWN
+
+
+class _AuditThatFailsAfterWriting:
+    """Writes the real audit row through the connection it is given (as `AuditWriter` does), then
+    fails: the change's own transaction must take both back."""
+
+    def __init__(self, real: AuditWriter) -> None:
+        self.real = real
+
+    async def record(self, **kwargs: Any) -> None:
+        await self.real.record(**kwargs)
+        raise RuntimeError("the audit failed after its row was written")
+
+
+async def test_a_change_whose_audit_fails_is_not_kept_and_leaves_no_row(
+    world: SimpleNamespace,
+) -> None:
+    """The security batch's review, item 2 (spec 03; `places_shown.py`): the audit is written in
+    the change's own transaction. A failed audit leaves the hidden set as it was and no audit row
+    for a change that did not happen. The plant: the audit given no connection (`conn=None`), its
+    row committed on its own, and a row is left behind."""
+    failing = _AuditThatFailsAfterWriting(world.audit)
+    app.dependency_overrides[get_principal] = lambda: ADMIN
+    app.dependency_overrides[get_audit] = lambda: failing
+    app.dependency_overrides[get_places_shown] = lambda: world.store
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
+            with pytest.raises(RuntimeError, match="the audit failed"):
+                await client.put(ROUTE, json={"hidden": ["map"]})
+    finally:
+        app.dependency_overrides.clear()
+    assert await world.store.hidden() == []
+    assert await audited(world) == []
