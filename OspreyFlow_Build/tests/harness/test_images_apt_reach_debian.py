@@ -118,11 +118,26 @@ def test_debian_is_reached_over_https_and_a_failed_fetch_is_an_error(
 
 def trust_problems(text: str) -> list[str]:
     """What is wrong with the pages image's `debian-trust` stage: an update that does not mount its
-    CA bundle."""
+    CA bundle, or anything of it that ships (review R43, item 2): no instruction names the stage but
+    its own declaration and the update `RUN`s that mount it, and it is not the image's last stage."""
     problems: list[str] = []
     runs = [run for stage in _stages(text) for run in stage if UPDATE.search(run)]
     if not runs or not all(run.startswith(CA_MOUNT) for run in runs):
         problems.append("an update does not mount debian-trust's CA bundle")
+    instructions = _instructions(text)
+    declared = re.compile(r"FROM\s+\S+\s+AS\s+debian-trust", re.IGNORECASE)
+    for instruction in instructions:
+        if "debian-trust" not in instruction:
+            continue
+        word, _, rest = instruction.partition(" ")
+        mounting = (
+            word.upper() == "RUN" and rest.startswith(CA_MOUNT) and UPDATE.search(rest)
+        )
+        if not (declared.fullmatch(instruction) or mounting):
+            problems.append(f"something of debian-trust ships: {instruction}")
+    froms = [i for i in instructions if i.partition(" ")[0].upper() == "FROM"]
+    if froms and declared.fullmatch(froms[-1]):
+        problems.append("debian-trust ships: it is the image's last stage")
     return problems
 
 
@@ -220,3 +235,8 @@ def test_the_check_fails_for_a_pages_update_without_the_ca_bundle() -> None:
     assert planted != _text(PAGES)
     runs = [run for stage in _stages(planted) for run in stage if UPDATE.search(run)]
     assert not all(run.startswith(CA_MOUNT) for run in runs)
+
+
+def test_the_check_fails_for_debian_trust_as_the_last_stage() -> None:
+    planted = _text(PAGES) + "FROM python:3.12-slim AS debian-trust\n"
+    assert any("last stage" in p for p in trust_problems(planted))
