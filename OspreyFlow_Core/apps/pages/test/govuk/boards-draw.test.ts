@@ -48,6 +48,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardView } from "../../server/views/boardsWords.js";
 import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, NOT_FOUND_CASE, boardsConduit, openedOf, rightRefusal } from "./boardsConduit.js";
 import type { Assertion, Board, BoardsConduit, BoardsConduitOptions, Call, Item, Link, Reader } from "./boardsConduit.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // ------------------------------------------------------------------------------------------------ the words
 
@@ -162,7 +163,8 @@ const base = `/v1/investigations/${CASE}`;
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const unescape = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const attr = (tag: string, name: string): string | undefined => {
   const found = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
@@ -1094,8 +1096,8 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
         page.replace('for="item-label"', 'for="other"'),
         page.replace('for="item-marking"', 'for="other"'),
         // The form's own button, in the main landmark (the layout's sign-out comes first in the page, outside it).
-        // (The pack's button since 0.7.5, M4: the first button after the main landmark opens.)
-        page.replace(/(<main\b[\s\S]*?<button type="submit")/, '$1 tabindex="-1"'),
+        // (The pack's button since 0.7.5, M4: the first button after the page's heading, below the frame's case bar: batch 8.)
+        page.replace(/(<main\b[\s\S]*?<h1\b[\s\S]*?<button type="submit")/, '$1 tabindex="-1"'),
         page.replace(`name="_csrf" value="${w.csrf}">\n<input type="hidden" name="action" value="add-item"`, 'name="_csrf" value="">\n<input type="hidden" name="action" value="add-item"'),
         page.replace("</main>", '<script src="/x.js"></script></main>'),
         page.replace(/<legend\b[^>]*>[\s\S]*?<\/legend>/, ""),

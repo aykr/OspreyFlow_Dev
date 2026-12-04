@@ -320,9 +320,10 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "14 no internal id": ("BD115",),
 }
 
-#: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
+#: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario. "New whiteboard"
+#: was "New drawing board" until the owner's R50 (3 December 2026): the boards are "Whiteboards", and the glossary replaces the old word.
 RULED_WORDS = (
-    "New drawing board",
+    "New whiteboard",
     "Share with the case",
     "You cannot make boards in this case",
     "Delete this board?",

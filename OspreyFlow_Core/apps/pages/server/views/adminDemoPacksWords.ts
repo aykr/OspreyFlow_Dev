@@ -48,7 +48,7 @@ export function packsView(body: unknown): PackView[] | undefined {
       realData: p["real_data"] === true,
       licence: ADMIN_DEMO_PACKS_WORDS.licence(p["licence"], isString(p["attribution"]) ? p["attribution"] : null),
       // Named only where the Conduit says the reader can open the case: naming another would disclose that it exists.
-      loaded: isString(p["loaded_case_id"]) ? { words: ADMIN_DEMO_PACKS_WORDS.loaded(p["case_name"]), href: `/cases?case=${encodeURIComponent(p["loaded_case_id"])}` } : null,
+      loaded: isString(p["loaded_case_id"]) ? { words: ADMIN_DEMO_PACKS_WORDS.loaded(p["case_name"]), href: `/cases/graph?case=${encodeURIComponent(p["loaded_case_id"])}` } : null, // Opening a case opens its graph (R54).
       download: source === null ? null : { href: source, words: ADMIN_DEMO_PACKS_WORDS.download(p["title"].split(" ")[0] ?? p["title"], size, true) },
       command: p["command"],
     });

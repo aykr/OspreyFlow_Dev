@@ -25,7 +25,7 @@ export const ADMIN_OPERATIONS_WORDS = {
   waiting: "Promotions waiting for review",
   waitingColumns: ["Load", "Into", "Sent", "Waiting"],
   overdue: "Overdue",
-  notRecorded: "Promotions from drawing boards are not recorded yet, so none can wait. They are listed here, with their age, once analysts can promote.",
+  notRecorded: "Promotions from whiteboards are not recorded yet, so none can wait. They are listed here, with their age, once analysts can promote.",
   noneWaiting: "No promotion you may see is waiting for review.",
   runs: "Runs and what they cost",
   window: "Window",

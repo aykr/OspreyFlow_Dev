@@ -23,5 +23,6 @@
 {% else %}
 <h1>{{ words.unreadable }}</h1>
 {% endif %}
-<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
-{% endblock %}
+{#- The R54 fixes' review (N3): "Back to the case" opens the case's graph; the list's own graph link above is that already. -#}
+{% if view.kind != "list" %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% endif %}{% endblock %}

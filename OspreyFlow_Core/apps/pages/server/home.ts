@@ -193,7 +193,7 @@ function glassLines(inputs: HomeInputs, lastCaseId: string | null): SummaryLine[
   const [strong, text] = CARD_WORDS.casesOpen(inputs.cases.length);
   const lines: SummaryLine[] = [{ strong, text }];
   const last = lastCaseId === null ? undefined : inputs.cases.find((c) => c.id === lastCaseId);
-  if (last !== undefined) lines.push({ text: CARD_WORDS.continue, link: { text: last.name, href: `/cases?case=${encodeURIComponent(last.id)}` } });
+  if (last !== undefined) lines.push({ text: CARD_WORDS.continue, link: { text: last.name, href: `/cases/graph?case=${encodeURIComponent(last.id)}` } }); // Opening a case opens its graph (R54).
   return lines;
 }
 
@@ -377,7 +377,7 @@ export function homeHandler(served: ReadonlySet<string>) {
       inputs.cases === "unreadable"
         ? null
         : summary.recent.slice(0, 6).map((c) => ({
-            href: `/cases?case=${encodeURIComponent(c.id)}`,
+            href: `/cases/graph?case=${encodeURIComponent(c.id)}`, // Opening a case opens its graph (R54).
             name: c.name,
             level: c.level,
             entities: c.entities === null ? "—" : c.entities.toLocaleString("en-GB"),

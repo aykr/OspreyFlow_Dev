@@ -46,6 +46,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { SAVED_AT, askWorld, savedViewId } from "./askConduit.js";
 import type { Answer, AskConduit, AskConduitOptions, World } from "./askConduit.js";
 import { askConduits } from "./askServer.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`: these hold the two moved functions' declarations there to the
 // package's own types, both ways, so a shape the package changes fails `npm run typecheck`.
@@ -162,7 +163,8 @@ const answerOf = (answers: Answer[], id: string): Answer => {
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 const unescape = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";

@@ -38,7 +38,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
 import { ontologyTypes, smallerForm, viewOverCapPost } from "./viewOverCap.js";
 import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
 import { FIRST_SEEN_WORDS, firstSeenFilter, firstSeenNodesOf, firstSeenRows } from "./views/firstSeenWords.js";
@@ -103,7 +103,7 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
   if (plain(caseId) && Object.keys(req.query).length === 1) return viewsListGet(req, res, caseId);
   const query = matrixQuery(req.query);
   if (!plain(caseId) || !plain(viewId) || query === undefined) return notFound(res);
-  const toCase = caseHref(caseId);
+  const toCase = caseGraphHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("saved-view", context(SAVED_VIEW_WORDS.unreadable, { kind: "unreadable", toCase }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;

@@ -25,7 +25,7 @@ import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, savedViewHref } from "./views/savedViewWords.js";
 import { OVER_CAP_WORDS, readSmaller } from "./views/viewOverCapWords.js";
@@ -133,7 +133,7 @@ export async function viewOverCapPost(req: Request, res: Response): Promise<void
   if (!fields || !plain(caseId) || !KINDS.some((k) => k === kind) || !(back === "graph" || (back.startsWith("view:") && plain(back.slice(5))))) return notFound();
   const conduit = await conduitAs(req);
   const page = (status: number, form: SmallerForm): void =>
-    void res.status(status).render("saved-view", { title: OVER_CAP_WORDS.formTitle, page: "saved-view", words: SAVED_VIEW_WORDS, overCap: OVER_CAP_WORDS, view: { kind: "smaller", form, toCase: caseHref(caseId) } });
+    void res.status(status).render("saved-view", { title: OVER_CAP_WORDS.formTitle, page: "saved-view", words: SAVED_VIEW_WORDS, overCap: OVER_CAP_WORDS, view: { kind: "smaller", form, toCase: caseGraphHref(caseId) } });
   if (conduit === undefined) return page(502, smallerForm(caseId, kind as string, back, undefined, { error: OVER_CAP_WORDS.notSaved }));
   const one = fields.one;
   const from: [string, string, string] = [one["from-day"] ?? "", one["from-month"] ?? "", one["from-year"] ?? ""];
@@ -145,7 +145,7 @@ export async function viewOverCapPost(req: Request, res: Response): Promise<void
   // The filter in the route's own names, as the workspace sends it (`viewBody`).
   const json = viewBody({ name: asked.name, filter: { ...(asked.types.length > 0 ? { entityTypes: asked.types } : {}), ...(asked.from ? { validFrom: asked.from } : {}), ...(asked.to ? { validTo: asked.to } : {}) } });
   const saved = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "views"), json });
-  if (saved?.status === 401) return void res.status(401).render("saved-view", { title: SAVED_VIEW_WORDS.unreadable, page: "saved-view", words: SAVED_VIEW_WORDS, view: { kind: "ended", toCase: caseHref(caseId) }, ended: refusalWords(401, undefined, "") });
+  if (saved?.status === 401) return void res.status(401).render("saved-view", { title: SAVED_VIEW_WORDS.unreadable, page: "saved-view", words: SAVED_VIEW_WORDS, view: { kind: "ended", toCase: caseGraphHref(caseId) }, ended: refusalWords(401, undefined, "") });
   if (saved?.status === 404) return notFound();
   if (saved?.status === 403) return again(403, OVER_CAP_WORDS.rightNeeded);
   const made = saved?.status === 201 && typeof saved.json === "object" && saved.json !== null ? (saved.json as Record<string, unknown>)["id"] : undefined;

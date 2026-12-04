@@ -83,7 +83,7 @@ import {
   viewChoices,
 } from "./views/assessmentWords.js";
 import type { Action, Blocked, Evidence, ExportKind, Lists, Problem, Typed, ViewChoice } from "./views/assessmentWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -144,7 +144,7 @@ const unreadable = (res: Response, caseId: string, status = 502): void => void r
 /** REQ-044: a refusal for want of a right, naming it, with the way back to the case; true of the person whatever the case. */
 const needsRight = (res: Response, caseId: string, right: string): void => {
   const doing = (ASSESSMENT_WORDS.rightDoing as Record<string, string>)[right] ?? ASSESSMENT_WORDS.rightDoingOther;
-  res.status(403).render("assessment", context(caseId, { kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, doing, { text: ASSESSMENT_WORDS.toCase, href: caseHref(caseId) }) }));
+  res.status(403).render("assessment", context(caseId, { kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, caseHref: caseGraphHref(caseId), needed: rightNeeded(right, doing, { text: ASSESSMENT_WORDS.toCase, href: caseGraphHref(caseId) }) }));
 };
 /** A refusal: the right named when it is one (REQ-044), otherwise the page of a path nothing serves. */
 const refuse = (res: Response, caseId: string, reply: Reply): void => {

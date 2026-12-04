@@ -1,0 +1,47 @@
+/* The graph page's batch 8 parts (0.7.5; the owner's R50 (C), (D) and (E), sketch 0.3): the toolbar above the canvas, the timeline
+   under it, and the sections under the frame. The pages' stylesheet alone takes this file, through `panelFrame.css`. Every colour is a
+   token; the charts' colours are the timeline page's own (`primitives.css`, `.timeline-chart` and `.timeline-grid`). A rule that holds
+   only with scripts reads the `hidden` attribute the module sets, so a page with scripts off draws every part in the page's flow. */
+
+/* The toolbar: the main button first, the canvas's controls after it, on one wrapping row. */
+.live-graph__toolbar {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-8);
+  padding: var(--sp-8) var(--sp-16); background: var(--surface-sunken); border-bottom: 1px solid var(--border-subtle);
+}
+/* The pack's buttons keep their own space below; the row's gap is the space between them. No rule names a pack's class. */
+.live-graph__toolbar > *, .live-graph__toolbar-canvas > * { margin-top: 0; }
+.live-graph__toolbar-canvas { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-8); }
+.live-graph__toolbar-canvas[hidden] { display: none; }
+.live-graph__toolbar-canvas p, .live-graph__toolbar-canvas .live-graph__arrange { margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: flex-start; }
+.live-graph__toolbar + #graph-draw-hint { margin: var(--sp-4) var(--sp-16) var(--sp-8); }
+
+/* The timeline under the canvas: the folded strip beside its summary, the strip and the grid drawn as the timeline page draws them. */
+.graph-timeline { position: relative; padding: var(--sp-8) var(--sp-16); background: var(--surface-sunken); border-top: 1px solid var(--border-subtle); }
+.graph-timeline__mini { position: absolute; right: var(--sp-16); top: var(--sp-12); width: 7.5rem; height: 1rem; pointer-events: none; }
+.graph-timeline__mini rect { fill: var(--seq-4); }
+.graph-timeline:has(#graph-timeline-fold[open]) .graph-timeline__mini { display: none; }
+.graph-timeline__views { display: flex; gap: var(--sp-16); list-style: none; margin: 0 0 var(--sp-8); padding: 0; }
+.graph-timeline__view[hidden] { display: none; }
+.graph-timeline__strip { display: block; width: 100%; max-width: 60rem; height: auto; margin: var(--sp-8) 0; background: var(--surface-raised); border: 1px solid var(--border-subtle); touch-action: none; }
+.graph-timeline__bar { fill: var(--seq-4); }
+.graph-timeline__bar--compare { fill: var(--surface-raised); stroke: var(--text-primary); stroke-width: 1; }
+.graph-timeline__span { fill: var(--surface-hover); fill-opacity: 0.5; stroke: var(--text-primary); stroke-width: 3; pointer-events: none; }
+.graph-timeline__axis { fill: var(--text-secondary); font-size: var(--fs-11); }
+.graph-timeline__axis--end { text-anchor: end; }
+.graph-timeline__key { margin: 0 0 var(--sp-8); }
+.graph-timeline__grid { display: block; width: 100%; max-width: 32rem; height: auto; margin: var(--sp-8) 0; touch-action: none; }
+.graph-timeline__day { fill: var(--text-secondary); font-size: var(--fs-11); }
+.graph-timeline__hour { fill: var(--text-secondary); font-size: var(--fs-11); }
+.graph-timeline__cell { stroke: var(--border-subtle); stroke-width: 1; }
+.graph-timeline__cell--0 { fill: var(--surface-raised); }
+.graph-timeline__cell--1 { fill: var(--seq-2); }
+.graph-timeline__cell--2 { fill: var(--seq-3); }
+.graph-timeline__cell--3 { fill: var(--seq-4); }
+.graph-timeline__cell--4 { fill: var(--seq-5); }
+.graph-timeline__cell--5 { fill: var(--seq-6); }
+.graph-timeline__cell--chosen { stroke: var(--text-primary); stroke-width: 2.5; }
+.graph-timeline__scripted[hidden], .graph-timeline__unscripted[hidden] { display: none; }
+
+/* The sections under the frame: each a fold; "Hide this section" before them. */
+.live-graph__below { padding: var(--sp-16) var(--sp-24); }
+.live-graph__below > details[hidden] { display: none; }

@@ -106,7 +106,8 @@ describe("Admin › Demo packs (the govuk tree)", () => {
     const res = await getAs(await world(), SECTION);
     const cards = cardsOf(res.text);
     expect(textOf(cards[0] ?? "")).toContain(ADMIN_DEMO_PACKS_WORDS.loaded("Supplier orders demo"));
-    expect(cards[0]).toContain('href="/cases?case=case-supplier-orders"');
+    // Opening the case opens its graph (R54).
+    expect(cards[0]).toContain('href="/cases/graph?case=case-supplier-orders"');
     expect(textOf(cards[0] ?? "")).not.toContain("case-supplier-orders");
     expect(textOf(cards[1] ?? "")).toContain(ADMIN_DEMO_PACKS_WORDS.notLoaded);
     expect(textOf(cards[1] ?? "")).not.toContain("Depot mail demo");

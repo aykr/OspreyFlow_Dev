@@ -1,0 +1,27 @@
+{
+ "about": "Batch 8: a person holding manage_people, for Admin and Help, which read nothing of a case. Synthetic.",
+ "answers": [
+  {
+   "request": "GET /v1/me/rights",
+   "status": 200,
+   "body": {
+    "rights": [
+     "manage_people",
+     "investigate"
+    ]
+   }
+  },
+  {
+   "request": "GET /v1/handling-scheme",
+   "status": 200,
+   "body": {
+    "name": "synthetic",
+    "classification": [
+     "OFFICIAL",
+     "OFFICIAL-SENSITIVE",
+     "SECRET"
+    ]
+   }
+  }
+ ]
+}

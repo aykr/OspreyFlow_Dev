@@ -53,6 +53,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, askConduit, askWorld } from "./askConduit.js";
 import type { Answer, AskConduit, AskConduitOptions, World } from "./askConduit.js";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the page added to the package's
 // own, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -144,7 +145,8 @@ async function manyPages(first: unknown): Promise<(sent: unknown) => Promise<{ s
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 /** The two things that differ between two renders of the same thing: the script nonce and the session's anti-forgery token. */
 const steady = (html: string): string =>

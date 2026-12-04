@@ -1113,7 +1113,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
         expect(res.text).not.toContain("synthetic.csv");
       }
     }
-    expect(linkTo((await getAs(await world(), pageOf("c-harbour"))).text, "Back to this case")).toBe("/cases?case=c-harbour");
+    expect(linkTo((await getAs(await world(), pageOf("c-harbour"))).text, "Back to this case")).toBe("/cases/graph?case=c-harbour"); // the R54 fixes' review, N3
   });
 
   it("SP12: the panel is PL8's scripts-off frame: its hooks, the panel open in its normal state, no control and no inline style", async () => {

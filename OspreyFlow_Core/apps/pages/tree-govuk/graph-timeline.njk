@@ -1,0 +1,103 @@
+{#- The timeline on the graph page (batch 8, 0.7.5; the owner's R50 (D), sketch 0.3 key D), under the canvas in the graph's own column. It
+    is drawn by the server and complete without a script: a fold whose summary is the count and the date range (0.7.0's folded strip, the
+    small strip beside it for the eye alone); open, the two views, Over time and By day and hour, each a link to the page with that view
+    (the current one not a link); in Over time, play (shown by the module), what is shown said in words, the whole case's strip by the
+    day (the span outlined), "Choose dates" (a GET form of two plain dates) and "Compare with another case" (a GET form of the person's
+    other cases, radios for a short list); in By day and hour, the weekly grid (chosen cells outlined), what is chosen said in words,
+    "Weekends, all day", and "Choose cells" (a GET form of the days and the hours). Every form keeps every other choice in its hidden
+    fields. A case with no dated events says so and where its datasets' events are; a right not held is named (REQ-044). The module
+    (`modules/graph/liveTimeline.ts`) adds the drags. The words and the drawing are `server/views/graphTimelineWords.ts`'s, the reads
+    `server/graphTimeline.ts`'s. Each chart is role img, named by its own title and description, drawn with rect and text alone. -#}
+{% from "ui/details.njk" import details %}
+{% from "ui/button.njk" import button %}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% macro kept(fields) %}{% for f in fields %}<input type="hidden" name="{{ f.name }}" value="{{ f.value }}">{% endfor %}{% endmacro %}
+{% macro graphTimeline(t, playback) %}
+{% set W = t.words %}
+<section class="graph-timeline" id="graph-timeline" aria-label="{{ W.label }}">
+{% if t.mini %}<svg class="graph-timeline__mini" aria-hidden="true" focusable="false" viewBox="0 0 120 16">{% for b in t.mini %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.width }}" height="{{ b.height }}"></rect>{% endfor %}</svg>{% endif %}
+{% set body %}
+{% if t.state == "read" %}
+<nav aria-label="{{ W.views }}"><ul class="graph-timeline__views">
+{% for v in t.views %}<li>{% if v.current %}<strong aria-current="page">{{ v.text }}</strong>{% else %}<a href="{{ v.href }}">{{ v.text }}</a>{% endif %}</li>
+{% endfor %}</ul></nav>
+{% set T = t.time %}
+<div class="graph-timeline__view" id="graph-timeline-time"{% if t.view != "time" %} hidden{% endif %}>
+{{ playback | safe }}
+{% if T.counted %}<p>{{ T.counted }}</p>{% endif %}
+<p id="graph-timeline-shown" role="status" aria-live="polite">{{ T.shown }}{% if T.showWhole %} <a href="{{ T.showWhole }}">{{ W.showWhole }}</a>{% endif %}</p>
+<svg class="graph-timeline__strip" id="graph-timeline-strip" role="img" aria-labelledby="graph-timeline-strip-title graph-timeline-strip-desc" viewBox="{{ T.strip.viewBox }}">
+<title id="graph-timeline-strip-title">{{ T.strip.title }}</title>
+<desc id="graph-timeline-strip-desc">{{ W.chartDesc }}</desc>
+{% for bar in T.strip.bars %}<rect class="graph-timeline__bar{% if bar.compare %} graph-timeline__bar--compare{% endif %}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"><title>{{ bar.title }}</title></rect>
+{% endfor %}{% if T.strip.span %}<rect class="graph-timeline__span" x="{{ T.strip.span.x }}" y="0" width="{{ T.strip.span.width }}" height="92"></rect>
+{% endif %}<text class="graph-timeline__axis" x="10" y="{{ T.strip.axisY }}">{{ T.strip.first }}</text>
+<text class="graph-timeline__axis graph-timeline__axis--end" x="{{ T.strip.axisRight }}" y="{{ T.strip.axisY }}">{{ T.strip.last }}</text>
+</svg>
+{% if T.compare.key %}<ul class="graph-timeline__key">{% for k in T.compare.key %}<li>{{ k }}</li>{% endfor %}</ul>{% endif %}
+{% if T.compare.said %}<p id="graph-timeline-compared">{{ T.compare.said }}{% if T.compare.stop %} <a href="{{ T.compare.stop }}">{{ W.stopComparing }}</a>{% endif %}</p>{% endif %}
+<p class="graph-timeline__scripted" hidden>{{ W.dragSpan }}</p>
+<p class="graph-timeline__unscripted">{{ W.typeSpan }}</p>
+{% set datesHtml %}<form method="get" action="/cases/graph" novalidate>
+{{ kept(T.dates.kept) }}
+{{ textField({ id: "graph-timeline-from", name: "from", label: W.from, hint: W.datesHint, value: T.dates.from, width: "short", error: T.dates.fromError }) }}
+{{ textField({ id: "graph-timeline-to", name: "to", label: W.to, value: T.dates.to, width: "short", error: T.dates.toError }) }}
+{{ button({ text: W.datesShow }) }}
+</form>{% endset %}
+{{ details({ summary: W.chooseDates, html: datesHtml, open: T.dates.open, id: "graph-timeline-dates" }) }}
+{% set compareHtml %}{% if T.compare.noOther %}<p>{{ W.noOtherCase }}</p>{% else %}<form method="get" action="/cases/graph" novalidate>
+{{ kept(T.compare.kept) }}
+{% if T.compare.radios %}{{ radios({ id: "graph-timeline-compare-case", name: "compare", legend: W.compareLegend, items: T.compare.items, error: T.compare.error }) }}
+{% else %}{{ select({ id: "graph-timeline-compare-case", name: "compare", label: W.compareLegend, items: T.compare.items, error: T.compare.error }) }}
+{% endif %}{{ button({ text: W.compareShow, kind: "secondary" }) }}
+</form>{% endif %}{% endset %}
+{{ details({ summary: W.compare, html: compareHtml, open: T.compare.open, id: "graph-timeline-compare" }) }}
+<p><a href="{{ T.tablesHref }}">{{ W.asTables }}</a></p>
+</div>
+<div class="graph-timeline__view" id="graph-timeline-week"{% if t.view != "week" %} hidden{% endif %}>
+{% if t.week %}{% set K = t.week %}
+<p>{{ W.gridSays }}</p>
+<svg class="graph-timeline__grid" id="graph-timeline-grid" role="img" aria-labelledby="graph-timeline-grid-title graph-timeline-grid-desc" viewBox="{{ K.grid.viewBox }}">
+<title id="graph-timeline-grid-title">{{ K.grid.title }}</title>
+<desc id="graph-timeline-grid-desc">{{ K.grid.desc }}</desc>
+{% for hour in K.grid.hours %}<text class="graph-timeline__hour" x="{{ hour.x }}" y="14">{{ hour.text }}</text>
+{% endfor %}{% for day in K.grid.days %}<text class="graph-timeline__day" x="0" y="{{ day.y }}">{{ day.text }}</text>
+{% endfor %}{% for c in K.grid.cells %}<rect class="graph-timeline__cell graph-timeline__cell--{{ c.step }}{% if c.chosen %} graph-timeline__cell--chosen{% endif %}" x="{{ c.x }}" y="{{ c.y }}" width="15" height="15" data-weekday="{{ c.weekday }}" data-hour="{{ c.hour }}"><title>{{ c.title }}</title></rect>
+{% endfor %}</svg>
+<p id="graph-timeline-cells-chosen" role="status" aria-live="polite">{{ K.said }}{% if K.clear %} <a href="{{ K.clear }}">{{ W.clearCells }}</a>{% endif %}</p>
+<p class="graph-timeline__scripted" hidden>{{ W.dragCells }}</p>
+<p class="graph-timeline__unscripted">{{ W.typeCells }}</p>
+<p><a href="{{ K.weekends }}">{{ W.weekends }}</a></p>
+{% set cellsHtml %}<form method="get" action="/cases/graph" novalidate>
+{{ kept(K.choose.kept) }}
+{{ checkboxes({ id: "graph-timeline-day", name: "day", legend: W.days, items: K.choose.days, error: K.choose.dayError }) }}
+{{ select({ id: "graph-timeline-hour-from", name: "hour-from", label: W.hourFrom, items: K.choose.hourFrom, error: K.choose.hourFromError }) }}
+{{ select({ id: "graph-timeline-hour-to", name: "hour-to", label: W.hourTo, items: K.choose.hourTo, error: K.choose.hourToError }) }}
+{{ button({ text: W.cellsShow }) }}
+</form>{% endset %}
+{{ details({ summary: W.chooseCells, html: cellsHtml, open: K.choose.open, id: "graph-timeline-cells" }) }}
+<p><a href="{{ K.tablesHref }}">{{ W.asTables }}</a></p>
+{% else %}<p role="alert">{{ W.unreadable }}</p>
+{% endif %}
+</div>
+{% elif t.state == "none" %}
+{% if t.elsewhere %}<p>{{ t.elsewhere.lead }}{% for holder in t.elsewhere.cases %}<a href="{{ holder.href }}">{{ holder.name }}</a>{{ holder.after }}{% endfor %}</p>
+{% else %}{{ emptyState({ text: W.noEvents, next: { text: W.noEventsNext, href: t.loadHref } }) }}
+{% endif %}{{ playback | safe }}
+{% elif t.state == "right" %}
+{{ problem(t.needed) }}
+{{ playback | safe }}
+{% else %}
+<p role="alert">{{ W.unreadable }}</p>
+{#- A span in the address still lights the graph and plays (the first-seen read is its own): play and what is lit stay. -#}
+{{ playback | safe }}
+{% endif %}
+{% endset %}
+{{ details({ summary: t.summary, html: body, open: t.open, id: "graph-timeline-fold" }) }}
+</section>
+{% endmacro %}

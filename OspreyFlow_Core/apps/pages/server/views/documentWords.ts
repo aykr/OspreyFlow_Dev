@@ -336,7 +336,9 @@ export function addFormView(caseId: string, offered: readonly string[], kept: { 
     legal: kept.legal ?? "",
     problems,
     errors: problems.reduce<Record<string, string>>((at, p) => ({ [p.href.replace(/^#/, "")]: p.text, ...at }), {}),
-    caseHref: caseHref(caseId),
+    // Add a file is answered on the level and the add right alone: "Back to the case" opens the case's graph, which every reader of
+    // the case may open, not About this case, which needs the right to investigate (the R54 fixes' review, N3).
+    caseHref: `/cases/graph?case=${encodeURIComponent(caseId)}`,
   };
 }
 

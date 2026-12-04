@@ -42,6 +42,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, NOT_FOUND_CASE, boardsConduit, rightRefusal } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Call, Item, Reader } from "./boardsConduit.js";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // ------------------------------------------------------------------------------------------------ the owner's words
 
@@ -51,7 +52,7 @@ const ASK_DELETE = "Delete this board?";
 const STAYS = "What was drawn on it stays in the case.";
 const SHARE = "Share with the case";
 const NOT_UNDONE = "cannot be undone";
-const NEW_BOARD = "New drawing board";
+const NEW_BOARD = "New whiteboard";
 const PROBLEM = "There is a problem";
 
 // ------------------------------------------------------------------------------------------------ the world
@@ -156,7 +157,8 @@ const RIGHTS_READ = "GET /v1/me/rights";
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const unescape = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const attr = (tag: string, name: string): string | undefined => {
   const found = new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
@@ -321,7 +323,7 @@ function formProblems(html: string, csrf: string): string[] {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD)", () => {
-  it("BD18: New drawing board is offered when the person's rights hold both, from one more read; without draw_on_boards it is not", async () => {
+  it("BD18: New whiteboard is offered when the person's rights hold both, from one more read; without draw_on_boards it is not", async () => {
     const w = await world();
     const res = await getAs(w, listOf());
     expect(res.status).toBe(200);

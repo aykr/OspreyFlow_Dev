@@ -1,0 +1,18 @@
+{#- aiMark: the AI mark beside its words (0.7.5 batch 8; the owner's ruling R50 F; REQ-012). words (required: the mark is never drawn
+    alone, and draws nothing without them); href (drawn as a secondary button-styled link, the mark inside it beside its words).
+
+    A placeholder until a mark is chosen: the GOV.UK Design System has no AI icon, and the UK Intelligence Community Design System's AI
+    pattern pairs its icon with a label, as this does. The mark is the text "AI" in a box. It is hidden from a screen reader only where
+    its words already say AI (the word on its own, not inside another word), so it is never read twice and never left unsaid. -#}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% macro aiMark(p) -%}
+{%- if p.words -%}
+{%- set sayAi = r/(^|[^A-Za-z])AI([^A-Za-z]|$)/.test(p.words) -%}
+{%- set inner %}<span class="app-ai-mark" data-ai-mark{% if sayAi %} aria-hidden="true"{% endif %}>AI</span> {{ p.words }}{% endset -%}
+{%- if p.href -%}
+{{ govukButton({ html: inner | safe, href: p.href, classes: "govuk-button--secondary app-ai-button", attributes: p.attributes }) }}
+{%- else -%}
+<span class="app-ai-label">{{ inner | safe }}</span>
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}

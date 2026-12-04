@@ -16,7 +16,7 @@ import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { caseNameOf } from "./views/liveGraphWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
-import { caseHref } from "./views/casesWords.js";
+import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { VIEWS_LIST_WORDS } from "./views/viewsListWords.js";
@@ -37,8 +37,9 @@ async function readAs(conduit: Conduit, path: string): Promise<Reply | "unreacha
 
 /** The page, for a `case` already checked plain and nothing else in the address. */
 export async function viewsListGet(req: Request, res: Response, caseId: string): Promise<void> {
-  const toCase = caseHref(caseId);
-  const graph = `/cases/graph?case=${encodeURIComponent(caseId)}`;
+  // "Back to the case" opens its graph, which every reader of the case may open (the R54 fixes' review, N3).
+  const toCase = caseGraphHref(caseId);
+  const graph = caseGraphHref(caseId);
   const page = (status: number, title: string, view: Record<string, unknown>): void =>
     void res.status(status).render("saved-views", { title, page: "saved-views", words: VIEWS_LIST_WORDS, view: { toCase, graph, ...view } });
   const unreadable = (status = 502): void => page(status, VIEWS_LIST_WORDS.unreadable, { kind: "unreadable" });
@@ -66,5 +67,5 @@ export async function viewsListGet(req: Request, res: Response, caseId: string):
   const part = views.status === 200 && me.status === 200 ? viewsPart(caseId, views.json, me.json) : undefined;
   if (part === undefined) return unreadable();
   const rows = part.rows.map((row) => ({ name: row.name, href: row.href, who: row.who, shows: row.shows.join(" "), saved: row.saved }));
-  page(200, VIEWS_LIST_WORDS.title(name), { kind: "list", heading: VIEWS_LIST_WORDS.title(name), rows, saveHref: `${toCase}#saved-views` });
+  page(200, VIEWS_LIST_WORDS.title(name), { kind: "list", heading: VIEWS_LIST_WORDS.title(name), rows, saveHref: `${caseHref(caseId)}#saved-views` });
 }

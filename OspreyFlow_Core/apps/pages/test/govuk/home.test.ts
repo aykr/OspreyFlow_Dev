@@ -179,13 +179,13 @@ describe("the GOV.UK Home", () => {
     expect(res.text).not.toContain("boom");
   });
 
-  it("HO6: the recent cases are links to each case's page, newest first as the shared summary orders them, with no id in the visible text", async () => {
+  it("HO6: the recent cases are links to each case's graph (R54), newest first as the shared summary orders them, with no id in the visible text", async () => {
     const w = await world(["investigate"]);
     const main = mainOf((await home(w)).text);
     const rows = [...main.matchAll(/<th scope="row"[^>]*>\s*<a href="([^"]*)">([\s\S]*?)<\/a>\s*<\/th>/g)].map((m) => [m[1], textOf(m[2] as string)]);
     expect(rows).toEqual([
-      ["/cases?case=c-ferry-0002", "Ferry routes"],
-      ["/cases?case=c-quay-0001", "Quay watch"],
+      ["/cases/graph?case=c-ferry-0002", "Ferry routes"],
+      ["/cases/graph?case=c-quay-0001", "Quay watch"],
     ]);
     expect(textOf(main)).not.toMatch(/c-quay-0001|c-ferry-0002/);
   });

@@ -50,7 +50,8 @@ const RIGHT_WORDS: Readonly<Record<string, string>> = { investigate: "to investi
 
 export const dossierHref = (caseId: string, nodeId: string): string => `${DOSSIER_PATH}?case=${encodeURIComponent(caseId)}&node=${encodeURIComponent(nodeId)}`;
 const documentHref = (caseId: string, documentId: string): string => `/cases/document?case=${encodeURIComponent(caseId)}&document=${encodeURIComponent(documentId)}`;
-export const caseHrefOf = (caseId: string): string => `/cases?case=${encodeURIComponent(caseId)}`;
+/** "Back to the case": the case's graph, which every reader of the case may open (the sweep, B8S1). */
+export const caseHrefOf = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
 export const searchHrefOf = (caseId: string): string => `/cases/search?case=${encodeURIComponent(caseId)}`;
 
 export interface PassagePart {

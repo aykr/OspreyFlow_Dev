@@ -25,7 +25,7 @@
  */
 import { FROM_THE_DATASET, LEVEL_WORDS, caseLabel, datasetLabel, domainLabels } from "@ospreyflow/glass-shared";
 
-import { DATASET_KINDS, LEVELS, caseHref, caseSettingsHref, investigationOf, listingsOf } from "./casesWords.js";
+import { DATASET_KINDS, LEVELS, caseGraphHref, caseSettingsHref, investigationOf, listingsOf } from "./casesWords.js";
 /** The settings page's address, for the case's page's link and the page's own tests. */
 export const settingsHref = caseSettingsHref;
 
@@ -224,7 +224,8 @@ export function settingsView(caseId: string, investigation: unknown, list: unkno
   return {
     kind: "settings",
     name: caseLabel({ name: read.name, created_at: read.created_at }),
-    caseHref: caseHref(caseId),
+    // "Back to the case" opens the case's graph, which every reader of the case may open (the sweep, B8S1).
+    caseHref: caseGraphHref(caseId),
     datasets: reads.map((r) => r.label),
     readIds: reads.map((r) => r.id),
     author: listed.level === "author",

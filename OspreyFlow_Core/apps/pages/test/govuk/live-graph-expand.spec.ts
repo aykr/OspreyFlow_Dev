@@ -336,14 +336,26 @@ test.describe("expanding the live graph", () => {
         await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
         await onFirst(page);
         await page.keyboard.press("Enter");
-        // The preview is refused, so its size is not known: asked first, nothing sent.
-        await expect(prompt(page)).toContainText("The size of this expansion could not be counted.");
-        const refused = server.writes.filter((w) => w.path.endsWith("/expand/preview"));
-        expect(refused.length).toBeGreaterThan(0);
-        expect(server.writes.filter((w) => w.path.endsWith("/expand"))).toEqual([]);
-        await prompt(page).getByRole("button", { name: "Add all of them" }).focus();
-        await page.keyboard.press("Enter");
-        await expect(prompt(page)).toContainText("You need the Editor level on this case to change its graph.");
+        // The R54 fixes' review (N2, REQ-044): the page read the rights, so it names the right and sends nothing (it once sent the
+        // preview, was refused, asked about a size that "could not be counted", then said the Editor level was needed).
+        await expect(prompt(page)).toContainText("Expanding an item, or showing the links among the view, needs the right to investigate, which your account does not hold.");
+        await page.waitForTimeout(300);
+        expect(server.writes.filter((w) => /\/(expand|expand\/preview|links-among)$/.test(w.path))).toEqual([]);
+        await expect(drawn(page)).toHaveAttribute("data-drawn-items", "6");
+        // Each working-set route still refuses the reader 403 right_required, asked by hand as the page's own calls would ask it.
+        const post = (path: string, body: unknown) =>
+          page.evaluate(
+            async ({ path, body }) => {
+              const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
+              const answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
+              return { status: answer.status, body: (await answer.json()) as unknown };
+            },
+            { path, body },
+          );
+        for (const route of ["expand/preview", "expand"]) {
+          expect(await post(`/v1/investigations/${CASE}/${route}`, { request: { node_ids: ["a"], depth: 1 } }), route).toEqual({ status: 403, body: { detail: { error: "right_required", right: "investigate" } } });
+        }
+        expect(await post(`/v1/investigations/${CASE}/links-among`, { node_ids: null })).toEqual({ status: 403, body: { detail: { error: "right_required", right: "investigate" } } });
         await expect(drawn(page)).toHaveAttribute("data-drawn-items", "6");
       },
       { snapshots: [LINE], level: "editor", rights: [], world: { around: { a: { OWNS: 1 } } } },
