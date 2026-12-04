@@ -207,6 +207,7 @@ ROUTE_RIGHTS = {
     "retire_link_type_route": "manage_ontology",
     "link_history_route": "investigate",
     "link_ends_route": "investigate",
+    "item_documents_route": "investigate",
     "list_link_events_route": "investigate",
     "extract_email_route": "extract_files",
     "read_document_route": "investigate",

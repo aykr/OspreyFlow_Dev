@@ -124,8 +124,10 @@ def readable(n: int) -> list[str]:
 
 
 #: Every hidden or absent thing an item can cite: a document above the reader, one in data the case
-#: does not read, an id no Document has, and a file that is a source but not a Document.
-HIDDEN_CITES = [SECRET_DOC, OTHER_DOC, "doc-never-written", "files/calls.csv"]
+#: does not read, an id nothing has, a file that is a source but not a Document, and an item the
+#: reader may see that is not a Document.
+WITNESS = "n-witness"
+HIDDEN_CITES = [SECRET_DOC, OTHER_DOC, "doc-never-written", "files/calls.csv", WITNESS]
 
 
 @asynccontextmanager
@@ -168,6 +170,7 @@ async def seed(
         _asset(GHOST, "Ghost", [LOG], classification="SECRET"),
         _asset(STRAY, "Stray", [LOG], dataset=ELSEWHERE),
         _asset(HIDDEN_NAME, "Hidden", [LOG], classification="SECRET"),
+        _asset(WITNESS, "Witness", [LOG]),
     ]
     tx = await graph.begin_transaction()
     await graph.upsert_nodes([*documents, *items], tx)
@@ -321,4 +324,3 @@ async def test_the_case_gate_and_the_right() -> None:
         assert no_right.json()["detail"] == {"error": "right_required", "right": "investigate"}
         elsewhere = await ask(graph, candidates, NO_RIGHT, case="no-such-case")
         assert (elsewhere.status_code, elsewhere.content) == (403, no_right.content)
-

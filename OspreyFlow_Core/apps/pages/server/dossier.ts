@@ -4,9 +4,9 @@
  *
  *   GET  /cases/dossier?case=<case id>&node=<item id>    `GET /v1/investigations/{case}/nodes/{node}/documents`, once
  *
- * The read path is new and not yet in the Conduit: its shape is `views/dossierWords.ts`'s, and it is listed for the security batch with
- * A12 (the dossier document route returns a document's text whatever the case or clearance). The page is built against recorded
- * answers in that shape (`test/govuk/dossier.test.ts`).
+ * The read path is `views/dossierWords.ts`'s shape, built in the Conduit by the security batch's S6, which reads the item and every
+ * document it cites through the graph adapter as the person. The page is proved against recorded answers in that shape
+ * (`test/govuk/dossier.test.ts`).
  *
  * It reads through the same door a script's call takes (`conduit.ts`), as the person. The Conduit authorises the read (rules 3 and 4):
  * the page checks no level or right of its own, filters nothing after the answer and counts nothing it was not sent. Reached from each

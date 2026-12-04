@@ -23,10 +23,16 @@ import re
 
 from pydantic import BaseModel
 from services.api.access import narrow_to_visible
-from services.api.review import CandidateStatus, ExtractionCandidateStore
+from services.api.evidence_brief import display_name
+from services.api.review import CandidateStatus, DocumentNotFoundError, ExtractionCandidateStore
 
+from ontology.handling import sources_within_case
 from ports.graph import GraphPort
 from schemas.domain import NodeId, Principal, ProvenanceState
+
+#: The most documents one answer of `item_documents` carries; `more` counts the rest.
+ITEM_DOCUMENTS_CAP = 20
+DOCUMENT_TYPE = "Document"
 
 #: `services/extract/candidates.py`'s own `_locate` produces exactly this shape. Anything else —
 #: an audio timestamp, a row index — has no in-place text position to highlight; a locator this
@@ -94,3 +100,87 @@ async def get_document_view(
         )
     spans.sort(key=lambda span: span.start)
     return DocumentView(document_id=document_id, text=text, spans=spans)
+
+
+class ItemRef(BaseModel):
+    id: NodeId
+    label: str
+    entity_type: str
+
+
+class ItemDocument(BaseModel):
+    document_id: str
+    title: str | None
+    text: str
+    spans: list[MessageSpan]
+
+
+class ItemDocuments(BaseModel):
+    """`GET .../nodes/{node_id}/documents` (security batch S6; batch 3's shape): one item's
+    documents for the dossier page."""
+
+    node: ItemRef
+    sources_withheld: bool
+    documents: list[ItemDocument]
+    #: The documents past the first `ITEM_DOCUMENTS_CAP` that the caller may read (rule 2).
+    more: int
+
+
+class ItemNotFoundError(Exception):
+    """An item not there and one the caller may not see: one answer, a 404."""
+
+
+async def item_documents(
+    candidates: ExtractionCandidateStore,
+    graph: GraphPort,
+    node_id: str,
+    principal: Principal,
+) -> ItemDocuments:
+    """One item's documents, each judged in the graph adapter as the caller (rule 3), never by the
+    unit-only text store alone (A12).
+
+    The item is read through the adapter's access step with the caller's case-scoped principal:
+    one above them or in data the case does not read is `ItemNotFoundError`, as one not there.
+    Its sources are said only where every dataset it belongs to is one the case reads
+    (`sources_within_case`, ADR-130); otherwise `sources_withheld` and no document. The documents
+    it cites are read in one batched `get_nodes`, so a cite above the caller, in data the case does
+    not read, or naming no Document is simply not among them: the answer is the one for an item
+    that never cited it. Each kept document's text and spans are `get_document_view`'s, spans
+    naming an item the caller may not see already left out; a Document with no stored text is
+    sent with none."""
+    found = await graph.get_nodes([node_id], principal)
+    item = next((n for n in found if n.id == node_id), None)
+    if item is None:
+        raise ItemNotFoundError(node_id)
+    ref = ItemRef(id=item.id, label=display_name(item), entity_type=item.type)
+    if item.provenance.sources_withheld or not sources_within_case(item.datasets, principal):
+        return ItemDocuments(node=ref, sources_withheld=True, documents=[], more=0)
+    cited = list(dict.fromkeys(source.document_id for source in item.provenance.sources))
+    readable = (
+        {n.id: n for n in await graph.get_nodes(cited, principal) if n.type == DOCUMENT_TYPE}
+        if cited
+        else {}
+    )
+    ordered = [readable[d] for d in cited if d in readable]
+    documents: list[ItemDocument] = []
+    for document in ordered[:ITEM_DOCUMENTS_CAP]:
+        title = document.properties.get("title")
+        try:
+            view = await get_document_view(candidates, graph, document.id, principal)
+            text, spans = view.text, view.spans
+        except DocumentNotFoundError:
+            text, spans = "", []
+        documents.append(
+            ItemDocument(
+                document_id=document.id,
+                title=title if isinstance(title, str) else None,
+                text=text,
+                spans=spans,
+            )
+        )
+    return ItemDocuments(
+        node=ref,
+        sources_withheld=False,
+        documents=documents,
+        more=max(0, len(ordered) - ITEM_DOCUMENTS_CAP),
+    )

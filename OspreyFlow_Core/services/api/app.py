@@ -6534,6 +6534,28 @@ async def get_dossier_document_route(
     return view
 
 
+@app.get(
+    "/v1/investigations/{investigation_id}/nodes/{node_id}/documents",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def item_documents_route(
+    investigation: InvestigationViewerDep,
+    node_id: str,
+    principal: PrincipalDep,
+    graph: GraphDep,
+    extraction_candidates: ExtractionCandidatesDep,
+) -> dossier_module.ItemDocuments:
+    """One item's documents, for the dossier page (security batch S6; release gate F1; scenario
+    DS): the item and each document it cites read through the graph adapter as the caller, in
+    this case (rule 3). An item the caller may not see is the same 404 as one not there; a
+    document they may not read is left out with nothing to say it was there. Not audited, like the
+    other case reads here."""
+    try:
+        return await dossier_module.item_documents(extraction_candidates, graph, node_id, principal)
+    except dossier_module.ItemNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from None
+
+
 # --- confirm/retract ----------------------------------------------------------
 #
 # Bare, not nested under an investigation: `provenance.state` is a fact about the node/edge

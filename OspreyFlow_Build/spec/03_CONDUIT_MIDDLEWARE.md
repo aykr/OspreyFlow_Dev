@@ -916,6 +916,7 @@ type.
 
 ```
 GET    /v1/investigations/{id}/dossier/documents/{document_id}   a message, with its entity spans
+GET    /v1/investigations/{id}/nodes/{node_id}/documents        one item's documents (the dossier page, scenario DS): {node: {id, label, entity_type}, sources_withheld, documents: [{document_id, title, text, spans}], more}; investigate, Viewer; an item the caller may not see is the same 404 as one that is not there; only documents the caller may read in this case, spans narrowed as dossier/documents's; at most 20 documents, `more` counting the rest the caller may read (batch 3's shape of 2 December 2026, built by the security batch's S6: the item and every document it cites are read through the graph adapter as the caller, never by the text store alone)
 ```
 
 (B6) The Dossier's own read, backing `apps/workspace/src/dossier/` — "the
