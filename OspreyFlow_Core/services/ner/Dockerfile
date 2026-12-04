@@ -12,21 +12,24 @@ WORKDIR /srv
 ARG OSPREY_UPGRADE_STAMP=
 RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" && apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
-# The CPU build of the runtime: a fraction of the size of the default, which carries GPU libraries.
-# 2.6.0, not 2.5.1: CVE-2025-32434, a weights-only load that was not (the release scan, 15 October
-# 2026). setuptools brought up to date for the same scan (it and the jaraco.context it bundles).
-RUN pip install --upgrade setuptools==84.0.0 \
- && pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+# Every package pinned by hash, as Laurium's are (4 December 2026: with five pinned by name, a build took
+# whatever PyPI held that day, and opentelemetry-api 1.46.0 turned every request into a 500).
+# `requirements.txt` is compiled from `requirements.in` for 3.12 on manylinux_2_28, wheels only: the CPU
+# build of torch from PyTorch's own index (2.6.0 or later for CVE-2025-32434), the rest from PyPI.
 COPY services/ner/requirements.txt ./requirements.txt
-RUN pip install -r requirements.txt
+RUN pip install --require-hashes --only-binary :all: --no-deps \
+      --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt \
+ && pip check \
+ && rm requirements.txt
 # The licence register (`00_ARCHITECTURE.md` §7) for this image's own packages, which
 # `make licence-check` does not see: `licence_gate.py` fails the build on any GPL licence and on any
-# it cannot read. Stanza 1.11 and later require udtools (GPL-2.0-or-later); this found it.
-COPY services/ner/licence_gate.py ./licence_gate.py
-RUN pip install pip-licenses==5.5.5 \
+# it cannot read. Stanza 1.11 and later require udtools (GPL-2.0-or-later); this found it. Its own tool
+# is installed by hash too, and removed after the check.
+COPY services/ner/licence_gate.py services/ner/licence-gate.txt ./
+RUN pip install --require-hashes --only-binary :all: --no-deps -r licence-gate.txt \
  && python licence_gate.py \
  && pip uninstall -y pip-licenses prettytable wcwidth \
- && rm licence_gate.py
+ && rm licence_gate.py licence-gate.txt
 RUN python -c "import stanza; stanza.download('en', processors='tokenize,ner', model_dir='/models')"
 # The models are loaded with pickle, so a poisoned one runs code (CVE-2026-54499, which Stanza 1.12.2
 # fixes but which needs the GPL udtools; ADR-098 Amendment 5): every file downloaded must be the one

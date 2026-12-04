@@ -33,11 +33,15 @@ def test_every_pip_install_in_the_image_is_by_hash() -> None:
     installs = _installs((NER / "Dockerfile").read_text(encoding="utf-8"))
     assert installs
     for part in installs:
-        assert "--require-hashes" in part and "-r " in part and "--no-deps" in part, part
+        assert "--require-hashes" in part and "-r " in part and "--no-deps" in part, (
+            part
+        )
 
 
 def test_the_check_fails_for_an_install_by_name() -> None:
-    planted = (NER / "Dockerfile").read_text(encoding="utf-8") + "\nRUN pip install torch==2.14.1\n"
+    planted = (NER / "Dockerfile").read_text(
+        encoding="utf-8"
+    ) + "\nRUN pip install torch==2.14.1\n"
     assert any("--require-hashes" not in part for part in _installs(planted))
 
 
@@ -58,7 +62,16 @@ def _locked(name: str) -> dict[str, str]:
 
 def test_the_lock_holds_every_package_the_image_needs_by_hash() -> None:
     locked = _locked("requirements.txt")
-    for package in ("stanza", "fastapi", "starlette", "uvicorn", "filelock", "torch", "numpy", "protobuf"):
+    for package in (
+        "stanza",
+        "fastapi",
+        "starlette",
+        "uvicorn",
+        "filelock",
+        "torch",
+        "numpy",
+        "protobuf",
+    ):
         assert package in locked, package
     assert locked["torch"] == "2.14.1+cpu"
 
