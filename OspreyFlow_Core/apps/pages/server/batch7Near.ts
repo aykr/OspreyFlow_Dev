@@ -197,7 +197,7 @@ async function nearGet(req: Request, res: Response): Promise<void> {
     const chosen = window !== null && !("refused" in window) ? window : null;
     const more = moreField === "1";
 
-    // 2. Who was near: asked only once A1 is in (`analyticsGates.ts`, `near`); until then said as not available yet, as R47's 501 is.
+    // 2. Who was near: asked while its read is on (`analyticsGates.ts`, `near`, on since A1); off, said as not available yet, as R47's 501 was.
     if (!readsOn("near")) return render(200, NEAR_WORDS.title, { ...shown, notYet: NEAR_WORDS.notYet });
     const near = await call({ method: "POST", path: v1("analytics", "near-incidents"), json: nearRequest(caseId, read.corners, tolerance, more, chosen) });
     if (notAvailableYet(near.status, near.json)) return render(200, NEAR_WORDS.title, { ...shown, notYet: NEAR_WORDS.notYet });

@@ -157,7 +157,8 @@ async function togetherOf(
   const reply = await input.call({ method: "POST", path: v1("analytics", "seen-together"), json });
   if (reply.status === 401) input.ended();
   if (reply.status === 404) return { notFound: true };
-  // R47: refused until A1 lands; said as not yet, never as an error or as nothing found.
+  // R47's refusal, which the route sent until A1: said as not yet, never as an error or as nothing found. To go with
+  // `ProximityNotAvailableBody` once batch 7 has landed (A1's report, section 4).
   if (reply.status === 501 && isObject(reply.json) && reply.json["error"] === "not_available_yet") return { notYet: TRAIL_WORDS.togetherNotYet };
   const right = rightOf(reply);
   if (right !== undefined) return { problem: TRAIL_WORDS.togetherRight(rightName(right)) };

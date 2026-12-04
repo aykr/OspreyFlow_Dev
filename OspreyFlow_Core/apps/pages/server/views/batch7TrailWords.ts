@@ -143,7 +143,7 @@ export const TRAIL_WORDS = {
   backwards: "The slice must end after it starts.",
   badTolerance: "Type the tolerance as a whole number of minutes from 1 to 1440.",
   twice: "The address gave one of the trail's fields more than once, so the trail uses none of them. Choose again below.",
-  // The reads wait for security fix A1 (R41, R47): said in words, and nothing is asked.
+  // With the trail's read off (`analyticsGates.ts`; on since A1) or the route's old 501 (R47): said in words, and nothing is asked.
   notYet: "The trail is not available yet. It will be once a security fix to how sightings are read is in place.",
   togetherNotYet: "“Seen at the same camera” is not available yet. It will be once a security fix to how sightings are read is in place.",
   // The trail itself.

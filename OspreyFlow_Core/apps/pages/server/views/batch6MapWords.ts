@@ -28,7 +28,7 @@ export const MAP_CHOOSE_WORDS = {
  * pin it. It is a constant of the code, not a deployment's setting.
  */
 export const MAP_HEAT: Readonly<{ reads: boolean; precision: number }> = Object.freeze({
-  /** On only once A1 is in: `ANALYTICS_READS.heat` in `analyticsGates.ts` (batch 7, batch 6's review W4: no longer assignable). */
+  /** `ANALYTICS_READS.heat` in `analyticsGates.ts`, on since A1 (batch 7, batch 6's review W4: no longer assignable). */
   get reads(): boolean {
     return readsOn("heat");
   },
