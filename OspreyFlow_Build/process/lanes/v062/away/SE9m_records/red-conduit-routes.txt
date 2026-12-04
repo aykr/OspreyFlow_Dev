@@ -1,0 +1,82 @@
+$ cd OspreyFlow_Core && REPO=~/away-leak bash ~/osprey-d246/d246_ns.sh .venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q -p no:cacheprovider ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py -rA --tb=line
+FF.FFFFFFFFFFF                                                           [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert 'depot-secret' not in {'depot-secret', 'van-1', 'van-2'}
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:128: AssertionError: assert 'depot-secret' not in {'depot-secret', 'van-1', 'van-2'}
+E   AssertionError: assert 'depot-secret' not in {'depot-official', 'depot-secret'}
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:128: AssertionError: assert 'depot-secret' not in {'depot-official', 'depot-secret'}
+E   AssertionError: assert 'depot-secret' not in {'depot-official', 'depot-secret'}
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:165: AssertionError: assert 'depot-secret' not in {'depot-official', 'depot-secret'}
+E   AssertionError: assert (200, {'targe... 'total': 1}}) == (200, {'targe... 'total': 0}})
+      
+      At index 1 diff: {'target_id': {'bucketing': 'categorical', 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, 'label': 'depot-secret', 'count': 1}], 'total': 1}} != {'target_id': {'bucketing': 'categorical', 'buckets': [], 'total': 0}}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, {'targe... 'total': 1}}) == (200, {'targe... 'total': 0}})
+E   AssertionError: assert (200, {'targe... 'total': 1}}) == (200, {'targe... 'total': 0}})
+      
+      At index 1 diff: {'target_id': {'bucketing': 'categorical', 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, 'label': 'depot-secret', 'count': 1}], 'total': 1}} != {'target_id': {'bucketing': 'categorical', 'buckets': [], 'total': 0}}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, {'targe... 'total': 1}}) == (200, {'targe... 'total': 0}})
+E   AssertionError: assert (200, {'nodes...T04:00:00Z'}}) == (200, {'nodes... 'edges': {}})
+      
+      At index 1 diff: {'nodes': {'depot-secret': '2026-04-02T04:00:00Z', 'van-1': '2026-04-02T04:00:00Z'}, 'edges': {'e-hidden': '2026-04-02T04:00:00Z'}} != {'nodes': {}, 'edges': {}}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, {'nodes...T04:00:00Z'}}) == (200, {'nodes... 'edges': {}})
+E   AssertionError: assert (200, {'nodes...T04:00:00Z'}}) == (200, {'nodes... 'edges': {}})
+      
+      At index 1 diff: {'nodes': {'van-1': '2026-04-02T04:00:00Z', 'depot-secret': '2026-04-02T04:00:00Z'}, 'edges': {'e-hidden': '2026-04-02T04:00:00Z'}} != {'nodes': {}, 'edges': {}}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, {'nodes...T04:00:00Z'}}) == (200, {'nodes... 'edges': {}})
+E   AssertionError: assert (200, [{'cell... 'count': 1}]) == (200, [])
+      
+      At index 1 diff: [{'cell_id': '10:292:-1', 'centroid_lon': -0.1409268952803987, 'centroid_lat': 51.416015625, 'count': 1}] != []
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, [{'cell... 'count': 1}]) == (200, [])
+E   AssertionError: assert (200, [{'cell... 'count': 1}]) == (200, [])
+      
+      At index 1 diff: [{'cell_id': '10:292:-1', 'centroid_lon': -0.1409268952803987, 'centroid_lat': 51.416015625, 'count': 1}] != []
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, [{'cell... 'count': 1}]) == (200, [])
+E   AssertionError: assert (200, {'bucke..., 'total': 1}) == (200, {'bucke..., 'total': 0})
+      
+      At index 1 diff: {'bucketing': 'categorical', 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, 'label': 'depot-secret', 'count': 1}], 'total': 1} != {'bucketing': 'categorical', 'buckets': [], 'total': 0}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, {'bucke..., 'total': 1}) == (200, {'bucke..., 'total': 0})
+E   AssertionError: assert (200, {'bucke..., 'total': 1}) == (200, {'bucke..., 'total': 0})
+      
+      At index 1 diff: {'bucketing': 'categorical', 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, 'label': 'depot-secret', 'count': 1}], 'total': 1} != {'bucketing': 'categorical', 'buckets': [], 'total': 0}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, {'bucke..., 'total': 1}) == (200, {'bucke..., 'total': 0})
+E   AssertionError: assert (200, [{'occu...lon': -0.03}]) == (200, [])
+      
+      At index 1 diff: [{'occurred_at': '2026-04-02T04:00:00Z', 'lat': 51.43, 'lon': -0.03}] != []
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, [{'occu...lon': -0.03}]) == (200, [])
+E   AssertionError: assert (200, [{'occu...lon': -0.03}]) == (200, [])
+      
+      At index 1 diff: [{'occurred_at': '2026-04-02T04:00:00Z', 'lat': 51.43, 'lon': -0.03}] != []
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py:195: AssertionError: assert (200, [{'occu...lon': -0.03}]) == (200, [])
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ospreyflow_build/away-leak/OspreyFlow_Core/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_hotspot_panels_dimension_is_the_one_this_case_sends
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_histogram_route_names_no_hidden_end_as_a_bucket[source_id]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_histogram_route_names_no_hidden_end_as_a_bucket[target_id]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_hotspot_panels_request_draws_no_bar_for_a_hidden_location
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/cross-filter-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/cross-filter-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/first-seen-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/first-seen-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/geobins-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/geobins-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/histogram-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/histogram-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/sightings-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/sightings-value_filters]
+13 failed, 1 passed, 1 warning in 36.21s

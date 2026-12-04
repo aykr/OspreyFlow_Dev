@@ -347,6 +347,11 @@ async def explain_with_evidence(
         if len({e.event_id for e in cited_events}) < len(ids):
             # A cited transaction the reader cannot read: the alert is not theirs to see.
             raise AlertNotFoundError(alert_id)
+        if any(end not in nodes for e in cited_events for end in (e.source_id, e.target_id)):
+            # ADR-010 Amendment 3 decision 9 (SE9m row 10): an end no longer among the alert's
+            # current nodes (a referent corrected to a new revision since the transaction was
+            # stored) would be named by its superseded id: refused whole, as a missing alert.
+            raise AlertNotFoundError(alert_id)
         transactions = sorted(
             (
                 ExplainedTransaction(

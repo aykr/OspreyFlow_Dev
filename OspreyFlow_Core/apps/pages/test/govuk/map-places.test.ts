@@ -253,6 +253,9 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
       "GET /v1/ontology",
       "GET /v1/map/providers",
       "POST /v1/analytics/geometries",
+      // 0.7.5 batch 6: the heat layer's bins and the hotspot cells' histogram, read with the places since A1 (S3; lane a1).
+      "POST /v1/analytics/geobins",
+      "POST /v1/analytics/histogram",
       "GET /v1/me/rights",
       `GET /v1/investigations/${CASE}/map/gazetteers`,
       `GET /v1/investigations/${CASE}/datasets`,

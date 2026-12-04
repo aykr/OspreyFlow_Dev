@@ -1,0 +1,17 @@
+Lane a1, the A1 review's checks for M1 and M2 (review 2026-12-03_2145), each shown red. 2026-12-03T21:56:01Z. DuckDB, inside d246_ns.sh.
+
+## M1 at the real call sites, against the code before the must-fix (9a505ca15)
+E   assert (1, 1) == (0, 1)
+FAILED ../OspreyFlow_Build/tests/ingest/test_event_end_handlings.py::test_a_run_whose_matched_end_is_raised_before_its_events_load_reaches_the_raise_on_the_next_pass
+1 failed, 3 passed in 1.41s
+
+## M1 at head, the reconciliation left out of the DuckDB pass
+E   assert (1, 1) == (0, 1)
+FAILED ../OspreyFlow_Build/tests/ingest/test_event_end_handlings.py::test_a_run_whose_matched_end_is_raised_before_its_events_load_reaches_the_raise_on_the_next_pass
+1 failed, 3 passed in 1.40s
+
+## M2, the store refusing the failing node's own events update, with the per-node failure raised out of the pass
+E   OSError: planted: the store refused this node's events update
+~/away-v075-a1/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3517: OSError: planted: the store refused this node's events update
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_a_failing_node_stops_nothing_else_and_its_events_stay_hidden_until_it_is_applied[analytics_duckdb]
+1 failed, 355 deselected in 1.20s

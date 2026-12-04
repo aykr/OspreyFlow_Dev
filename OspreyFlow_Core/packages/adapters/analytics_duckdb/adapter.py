@@ -10,6 +10,7 @@ fetches broadly and filters after (`00_ARCHITECTURE.md` §2.2). There is no
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 from collections.abc import Sequence
@@ -34,6 +35,7 @@ from schemas.analytics import (
     BaselineResult,
     CountedHandling,
     CrossFilterRequest,
+    EndHandlingPass,
     EventFilter,
     EventListRequest,
     EventListResult,
@@ -52,8 +54,12 @@ from schemas.analytics import (
     HistogramBucket,
     HistogramBucketing,
     HistogramRequest,
+    NearIncidentsRequest,
+    NearIncidentsResult,
     NodeActivity,
     NodeFrequency,
+    SeenTogetherRequest,
+    SeenTogetherResult,
     Sighting,
     SightingRequest,
     TrendInterval,
@@ -62,9 +68,23 @@ from schemas.analytics import (
     TrendRequest,
     TrendResult,
 )
-from schemas.domain import Handling, Interval, Principal
+from schemas.domain import Handling, Interval, NodeId, Principal
 
-from .access_filter import AccessFilter, SqlPredicate
+from . import proximity
+from .access_filter import (
+    END_HANDLING_COLUMNS,
+    MARKING_COLUMNS,
+    NOT_WAITING,
+    AccessFilter,
+    SqlPredicate,
+    differs,
+    end_columns,
+    end_handling_of,
+    end_handling_values,
+    matching,
+    next_request_seq,
+    reconciled_end,
+)
 from .alert_facts import (
     FACT_COLUMNS,
     HANDLING_COLUMNS,
@@ -117,6 +137,7 @@ def _row_to_event(row: tuple[object, ...]) -> EventRecord:
         owning_unit,
         originator,
         load_id,
+        *ends,
     ) = row
     raw = properties
     parsed = json.loads(raw) if isinstance(raw, str) else (raw or {})
@@ -141,6 +162,8 @@ def _row_to_event(row: tuple[object, ...]) -> EventRecord:
             originator=cast(str, originator),
         ),
         load_id=cast(str | None, load_id),
+        source_handling=end_handling_of(ends[:4]),
+        target_handling=end_handling_of(ends[4:]),
     )
 
 
@@ -259,9 +282,11 @@ class AnalyticsDuckDBAdapter:
 
     def _predicate(self, event_filter: EventFilter, principal: Principal) -> SqlPredicate:
         filter_pred = self._event_filter_predicate(event_filter)
-        access_pred = self._access.predicate(principal)
+        # ADR-010 Amendment 3 decision 2: the event's own handling and both its ends'; decision 7:
+        # none naming a node whose re-mark is waiting.
+        access_pred = self._access.event_predicate(principal)
         return SqlPredicate(
-            f"({filter_pred.where}) AND ({access_pred.where})",
+            f"({filter_pred.where}) AND ({access_pred.where}) AND ({NOT_WAITING})",
             [*filter_pred.params, *access_pred.params],
         )
 
@@ -551,6 +576,56 @@ class AnalyticsDuckDBAdapter:
             for occurred_at, lat, lon in rows
         ]
 
+    # --- who was near, and seen together (0.7.5 piece 6; `proximity.py`) ----------------------
+
+    async def near_incidents(
+        self, req: NearIncidentsRequest, principal: Principal
+    ) -> NearIncidentsResult:
+        found = self._predicate(req.incidents, principal)
+        proximity.refuse_past("incidents", self._count(found), proximity.NEAR_INCIDENTS_OPTIONS)
+        incidents = [
+            proximity.Incident(event_id=e, node_id=n, at=_as_utc(t))
+            for e, n, t in self._con.execute(
+                f"SELECT event_id, source_id, occurred_at FROM events WHERE {found.where}",
+                found.params,
+            ).fetchall()
+        ]
+        if not incidents:
+            return proximity.empty_near(req)
+        bounds, bound_params = proximity.read_bounds(req, incidents)
+        reads = self._predicate(req.sightings, principal)
+        reads = SqlPredicate(f"({reads.where}) AND {bounds}", [*reads.params, *bound_params])
+        proximity.refuse_past("sightings", self._count(reads), proximity.NEAR_SIGHTINGS_OPTIONS)
+        found_reads = self._reads(reads)
+        # Off the event loop: the matching is plain Python over up to the bound's reads.
+        return await asyncio.to_thread(proximity.near, req, incidents, found_reads)
+
+    async def seen_together(
+        self, req: SeenTogetherRequest, principal: Principal
+    ) -> SeenTogetherResult:
+        # The subjects go in as the filter's own `node_ids`, as every analytics read names a node,
+        # so security fix A1's check on a named node reaches this read too; the reads are then
+        # narrowed to those whose source end is a subject.
+        named = req.sightings.model_copy(update={"node_ids": list(req.subjects)})
+        reads = self._predicate(named, principal)
+        reads = SqlPredicate(
+            f"({reads.where}) AND source_id IN (?, ?) AND lat IS NOT NULL AND lon IS NOT NULL",
+            [*reads.params, *req.subjects],
+        )
+        proximity.refuse_past("sightings", self._count(reads), proximity.TOGETHER_SIGHTINGS_OPTIONS)
+        found_reads = self._reads(reads)
+        return await asyncio.to_thread(proximity.together, req, found_reads)
+
+    def _reads(self, predicate: SqlPredicate) -> list[proximity.Read]:
+        return [
+            proximity.Read(subject=s, place=p, at=_as_utc(t), lat=lat, lon=lon)
+            for s, p, t, lat, lon in self._con.execute(
+                "SELECT source_id, target_id, occurred_at, lat, lon FROM events "
+                f"WHERE {predicate.where}",
+                predicate.params,
+            ).fetchall()
+        ]
+
     # --- containment (owner rulings R9 (c) and R10, round 13cf) -----------------
 
     async def geocode_events(
@@ -729,7 +804,8 @@ class AnalyticsDuckDBAdapter:
         rows = self._con.execute(
             "SELECT event_id, edge_id, edge_type, source_id, target_id, occurred_at, duration_s, "
             "cell_site, lat, lon, direction, properties, investigation_scope, "
-            "handling_classification, handling_code, owning_unit, originator, load_id "
+            "handling_classification, handling_code, owning_unit, originator, load_id, "
+            f"{', '.join(END_HANDLING_COLUMNS)} "
             f"FROM events WHERE {predicate.where} "
             "ORDER BY occurred_at DESC, event_id DESC LIMIT ? OFFSET ?",
             [*predicate.params, req.limit, req.offset],
@@ -891,7 +967,8 @@ class AnalyticsDuckDBAdapter:
             "INSERT INTO events (event_id, edge_id, edge_type, source_id, target_id, "
             "occurred_at, duration_s, cell_site, lat, lon, direction, properties, "
             "investigation_scope, handling_classification, handling_code, owning_unit, "
-            "originator, load_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"originator, load_id, {', '.join(END_HANDLING_COLUMNS)}) "
+            f"VALUES ({', '.join('?' for _ in range(26))})",
             [
                 [
                     r.event_id,
@@ -912,10 +989,132 @@ class AnalyticsDuckDBAdapter:
                     r.handling.owning_unit,
                     r.handling.originator,
                     r.load_id,
+                    *end_handling_values(r.source_handling),
+                    *end_handling_values(r.target_handling),
                 ]
                 for r in records
             ],
         )
+
+    # --- a node's later re-mark (ADR-010 Amendment 3 decision 7) ---------------------------------
+
+    async def request_end_handling(
+        self, requests: Sequence[tuple[NodeId, Handling | None]]
+    ) -> None:
+        if not requests:
+            return
+        self._con.executemany(
+            "INSERT INTO end_handling_requests (seq, node_id, handling_classification, "
+            "handling_code, owning_unit, originator) VALUES (?, ?, ?, ?, ?, ?)",
+            [[next_request_seq(), node_id, *end_handling_values(handling)]
+             for node_id, handling in requests],
+        )  # fmt: skip
+
+    async def apply_end_handling_requests(self) -> EndHandlingPass:
+        """`AnalyticsPort.apply_end_handling_requests`: each node's latest request carried in a
+        transaction of its own (`_carry`), then the reconciliation (`_reconcile`); a node that fails
+        is reported and kept, the rest done all the same."""
+        latest = self._con.execute(
+            "SELECT node_id, seq, handling_classification, handling_code, owning_unit, originator "
+            "FROM end_handling_requests QUALIFY row_number() OVER "
+            "(PARTITION BY node_id ORDER BY seq DESC) = 1 ORDER BY node_id"
+        ).fetchall()
+        done = EndHandlingPass()
+        for node_id, seq, *handling in latest:
+            try:
+                self._carry(node_id, seq, handling)
+                done.applied.append(node_id)
+            except Exception as e:  # noqa: BLE001 - one node's failure is reported, never the pass's
+                done.failed[node_id] = type(e).__name__
+        self._reconcile(done)
+        return done
+
+    def _carry(self, node_id: str, seq: int, handling: Sequence[object]) -> None:
+        """One node's request: its events at either end, set aside included, take the handling; it
+        is recorded as the node's marking; its requests up to this one are removed. One transaction:
+        a failure leaves the request, so the events stay read by no one."""
+        self._con.execute("BEGIN TRANSACTION")
+        try:
+            for table in ("events", "withdrawn_events"):
+                for end in ("source", "target"):
+                    columns = ", ".join(f"{column} = ?" for column in end_columns(end))
+                    self._con.execute(
+                        f"UPDATE {table} SET {columns} WHERE {end}_id = ?", [*handling, node_id]
+                    )
+            self._con.execute("DELETE FROM node_end_handlings WHERE node_id = ?", [node_id])
+            self._con.execute(
+                f"INSERT INTO node_end_handlings (seq, node_id, {', '.join(MARKING_COLUMNS)}) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                [seq, node_id, *handling],
+            )
+            self._con.execute(
+                "DELETE FROM end_handling_requests WHERE node_id = ? AND seq <= ?", [node_id, seq]
+            )
+        except Exception:
+            self._con.execute("ROLLBACK")
+            raise
+        self._con.execute("COMMIT")
+
+    def _reconcile(self, done: EndHandlingPass) -> None:
+        """Every event whose end differs from its node's recorded marking takes the join of the two
+        (`reconciled_end`), node by node; a pair already joined is left as it is. A node that fails
+        is given a request at its recorded marking, so its events are read by no one until a pass
+        carries it, and is reported."""
+        found: dict[str, set[tuple[str, str, tuple[object, ...], tuple[object, ...]]]] = {}
+        for table in ("events", "withdrawn_events"):
+            for end in ("source", "target"):
+                written_cols = [f"e.{c}" for c in end_columns(end)]
+                recorded_cols = [f"n.{c}" for c in MARKING_COLUMNS]
+                rows = self._con.execute(
+                    f"SELECT DISTINCT n.node_id, {', '.join([*recorded_cols, *written_cols])} "
+                    f"FROM {table} e JOIN node_end_handlings n ON e.{end}_id = n.node_id "
+                    f"WHERE {differs(written_cols, recorded_cols)}"
+                ).fetchall()
+                for node_id, *values in rows:
+                    if node_id in done.failed:
+                        continue
+                    found.setdefault(node_id, set()).add(
+                        (table, end, tuple(values[:4]), tuple(values[4:]))
+                    )
+        for node_id in sorted(found):
+            changes = [
+                (table, end, target, written)
+                for table, end, node, written in sorted(found[node_id], key=repr)
+                if (target := reconciled_end(node, written, self._scheme)) is not None
+            ]
+            if not changes:
+                continue
+            try:
+                self._reconcile_node(node_id, changes)
+                done.reconciled.append(node_id)
+            except Exception as e:  # noqa: BLE001 - one node's failure is reported, never the pass's
+                done.failed[node_id] = type(e).__name__
+                recorded = next(iter(found[node_id]))[2]
+                try:
+                    self._con.executemany(
+                        "INSERT INTO end_handling_requests (seq, node_id, handling_classification, "
+                        "handling_code, owning_unit, originator) VALUES (?, ?, ?, ?, ?, ?)",
+                        [[next_request_seq(), node_id, *recorded]],
+                    )
+                except Exception:  # noqa: BLE001, S110 - reported above; the store is away
+                    pass
+
+    def _reconcile_node(
+        self, node_id: str, changes: Sequence[tuple[str, str, list[object], tuple[object, ...]]]
+    ) -> None:
+        self._con.execute("BEGIN TRANSACTION")
+        try:
+            for table, end, target, written in changes:
+                columns = ", ".join(f"{column} = ?" for column in end_columns(end))
+                where, params = matching(end_columns(end), written)
+                self._con.execute(
+                    f"UPDATE {table} SET {columns} WHERE {end}_id = ? AND {where}",
+                    [*target, node_id, *params],
+                )
+        except Exception:
+            self._con.execute("ROLLBACK")
+            raise
+        self._con.execute("COMMIT")
 
     async def retract_load(self, load_id: str) -> int:
         """`AnalyticsPort.retract_load`: the rows this load wrote, by its id alone, those a refresh

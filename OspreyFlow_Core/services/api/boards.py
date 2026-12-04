@@ -90,6 +90,7 @@ from .case_views import CaseViewStore, StoredCaseView, ViewNotFound
 from .dataset_scope import analyst_writes_into
 from .datasets import COMPOSITE, DRAWN, Dataset, DatasetStore
 from .document_content import DOCUMENT_TYPE
+from .end_handling import request_after_write
 from .entity_pictures import DEPICTS, PICTURE_TYPES  # ADR-105's own names and formats
 from .evidence_brief import display_name
 from .working_set.models import LimitExceededError
@@ -172,6 +173,9 @@ class Boards:
     #: ADR-148 decision 10 (SE1): the deployment's highest marking. `None` is no deployment ceiling
     #: (a board built without one, as the unit tests do); the app always gives one.
     deployment_ceiling: DeploymentCeiling | None = None
+    #: ADR-010 Amendment 3 decision 7: where a drawn node's raised marking is requested for its
+    #: events. `None` only where a board is built without an analytics store (the unit tests).
+    analytics: Any = None
 
     # --- where drawing goes ---------------------------------------------------------------
 
@@ -775,6 +779,11 @@ class Boards:
                 )],
                 [],
             )  # fmt: skip
+            if handling != element.handling and self.analytics is not None:
+                # ADR-010 Amendment 3 decision 7: raised in place, never lowered and with the same
+                # units, so the store now holds exactly `handling`; its events take it in the
+                # background (`end_handling`), read at the old marking until then.
+                await request_after_write(self.analytics, [(element.id, handling)])
         else:
             # A link's second write of the same pair and audience merges into it (ADR-102), so
             # its body is the latest write's: the edit lands on the same link.

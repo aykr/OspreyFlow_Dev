@@ -87,7 +87,9 @@ def _moved(source: str, target: str, at: datetime, amount: float, kind: str = "T
     return EventRecord(event_id=f"ev-{_n:04d}", edge_id=f"e-{source}-{target}-{_n}", edge_type="TRANSACTED",
                        source_id=source, target_id=target, occurred_at=at,
                        properties={"amount": amount, "transaction_type": kind},
-                       investigation_scope=CASE, handling=_handling(marking))  # fmt: skip
+                       investigation_scope=CASE, handling=_handling(marking),
+                       # ADR-010 Amendment 3: both ends at the event's marking, as these cases mean.
+                       source_handling=_handling(marking), target_handling=_handling(marking))  # fmt: skip
 
 
 class _Graph:

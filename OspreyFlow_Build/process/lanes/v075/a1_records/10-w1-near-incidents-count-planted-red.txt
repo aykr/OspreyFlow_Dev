@@ -1,0 +1,16 @@
+# Lane a1, W1 (S2 review 2026-12-04_0727): the near route's hidden-incident case, rule 15.
+# 2026-12-04 08:19 UTC, head 1bea07548 plus the new case; DuckDB leg (ClickHouse is CI-only).
+# Plant 4 (the review's): in near_incidents, the incidents count built from the filter alone, without the access rule:
+#   self._count(found)  ->  self._count(self._event_filter_predicate(req.incidents)); the read left as is.
+# Script: plant_w1.sh, short run in the no-store namespace (d246_ns.sh). Restored from git after (a).
+
+planted: packages/adapters/analytics_duckdb/adapter.py
+## (a) plant 4: near's incidents count built without the access rule
+E   assert (409, b'{"err...incidents"]}') == (200, b'{"sta...":20.05}]}]}')
+E   assert (409, b'{"err...incidents"]}') == (200, b'{"sta...":20.05}]}]}')
+tests/conformance/analytics_port/test_route_proximity.py::test_a_hidden_incident_adds_nothing_to_near_count_or_toward_its_limit_at_the_route[marked SECRET-analytics_duckdb]
+tests/conformance/analytics_port/test_route_proximity.py::test_a_hidden_incident_adds_nothing_to_near_count_or_toward_its_limit_at_the_route[at a SECRET place-analytics_duckdb]
+2 failed, 3 passed, 49 deselected in 3.80s
+
+## (b) as shipped
+5 passed, 49 deselected in 4.05s

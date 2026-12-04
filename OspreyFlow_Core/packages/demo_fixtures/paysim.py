@@ -153,6 +153,10 @@ def to_event(row: PaysimRow, *, investigation_scope: str, handling: Handling) ->
         },
         investigation_scope=investigation_scope,
         handling=handling,
+        # ADR-010 Amendment 3 decision 5: every account is written at the dataset's one marking
+        # (`build_graph_writes`, the same `handling`), whether or not it is in the graph sample.
+        source_handling=handling,
+        target_handling=handling,
     )
 
 

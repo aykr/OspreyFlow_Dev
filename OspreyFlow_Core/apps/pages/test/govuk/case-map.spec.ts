@@ -70,6 +70,9 @@ test.describe("the case map with scripts", () => {
         "GET /v1/ontology",
         "GET /v1/map/providers",
         "POST /v1/analytics/geometries",
+        // 0.7.5 batch 6: the heat layer's bins and the hotspot cells' histogram, read with the places since A1 (S3; lane a1).
+        "POST /v1/analytics/geobins",
+        "POST /v1/analytics/histogram",
         // GG5d1's three reads for the place search's gazetteers.
         "GET /v1/me/rights",
         "GET /v1/investigations/k-depots/map/gazetteers",
@@ -78,8 +81,11 @@ test.describe("the case map with scripts", () => {
         "GET /v1/me/rights",
         "GET /v1/handling-scheme",
       ]);
-      // 0.7.5 batch 6: the heat layer and the hotspot cells ask nothing until the analytics fix A1 is in (map-heat.test.ts HM0).
-      expect(own.filter((c) => c === "POST /v1/analytics/geobins" || c === "POST /v1/analytics/histogram")).toEqual([]);
+      // 0.7.5 batch 6: the heat layer and the hotspot cells, read since the analytics fix A1 is in (map-heat.test.ts HM0; lane a1).
+      expect(own.filter((c) => c === "POST /v1/analytics/geobins" || c === "POST /v1/analytics/histogram")).toEqual([
+        "POST /v1/analytics/geobins",
+        "POST /v1/analytics/histogram",
+      ]);
       expect(refused).toEqual([]);
       await expect(page.locator("#case-map-status")).toHaveText("The map shows 12 places.");
     });

@@ -1,0 +1,25 @@
+$ (the same, -k "analytics_clickhouse and (...)")
+      1 22 failed, 316 deselected in 4.29s
+     22 E   httpcore.ConnectError: All connection attempts failed
+     22 E   httpx.ConnectError: All connection attempts failed
+     22 /home/ospreyflow_build/away-leak/OspreyFlow_Core/.venv/lib/python3.12/site-packages/httpx/_transports/default.py:118: httpx.ConnectError: All connection attempts failed
+      1 tests/conformance/analytics_port/test_suite.py::test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader[not-in-the-scheme-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader[not-known-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader[hidden-source-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader[hidden-target-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_is_no_sighting[analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_no_geo_bin[analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read[hidden-source-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read[hidden-target-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_a_refusal_is_the_same_for_a_hidden_end_as_for_a_missing_one[analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension[hidden-source-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension[hidden-target-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_source_id[hidden-source-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_source_id[hidden-target-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_target_id[hidden-source-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_target_id[hidden-target-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_in_first_seen[hidden-source-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_in_first_seen[hidden-target-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-source-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-target-analytics_clickhouse]: ClickHouse on port 59994
+      1 tests/conformance/analytics_port/test_suite.py::test_the_empty_answer_for_a_hidden_end_is_the_answer_for_a_missing_one[analytics_clickhouse]: ClickHouse on port 59994

@@ -178,7 +178,9 @@ def _event(source: str, target: str, at: datetime, *, edge_type: str = "COMMUNIC
            marking: str = "OFFICIAL", **properties: Any) -> EventRecord:  # fmt: skip
     return EventRecord(event_id=f"ev-{source}-{target}-{at.isoformat()}-{marking}", edge_id=f"e-{source}-{target}",
                        edge_type=edge_type, source_id=source, target_id=target, occurred_at=at,
-                       properties=properties, investigation_scope=CASE, handling=_handling(marking))  # fmt: skip
+                       properties=properties, investigation_scope=CASE, handling=_handling(marking),
+                       # ADR-010 Amendment 3: both ends at the event's marking, as these cases mean.
+                       source_handling=_handling(marking), target_handling=_handling(marking))  # fmt: skip
 
 
 @pytest.fixture

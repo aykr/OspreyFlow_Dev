@@ -39,6 +39,8 @@ from typing import IO
 
 import duckdb
 
+from .access_filter import END_HANDLING_COLUMNS
+
 #: DuckDB's own repository, over HTTPS. `version` is the library's (`v1.5.6`).
 SPATIAL_EXTENSION_URL = (
     "https://extensions.duckdb.org/{version}/{platform}/spatial.duckdb_extension.gz"
@@ -113,7 +115,15 @@ CREATE TABLE IF NOT EXISTS events (
     handling_code VARCHAR,
     owning_unit VARCHAR,
     originator VARCHAR,
-    load_id VARCHAR
+    load_id VARCHAR,
+    source_handling_classification VARCHAR,
+    source_handling_code VARCHAR,
+    source_owning_unit VARCHAR,
+    source_originator VARCHAR,
+    target_handling_classification VARCHAR,
+    target_handling_code VARCHAR,
+    target_owning_unit VARCHAR,
+    target_originator VARCHAR
 )
 """
 
@@ -122,12 +132,22 @@ CREATE TABLE IF NOT EXISTS events (
 #: does nothing to a store that has it (ADR-127 decision 6).
 ADD_EVENTS_LOAD_ID = "ALTER TABLE events ADD COLUMN IF NOT EXISTS load_id VARCHAR"
 
+#: ADR-010 Amendment 3 decision 1: each end's handling. 0.7.5 is installed fresh (R19), so every
+#: store it makes has them from the create; these only bring forward a store made before them, whose
+#: events then read as ends not known, so read by no one (decision 3): such a store goes dark, it
+#: never leaks. Nothing fills them in (the owner's reading of decision 6 under R19).
+ADD_EVENTS_END_HANDLINGS = tuple(
+    f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} VARCHAR"
+    for table in ("events", "withdrawn_events")
+    for column in END_HANDLING_COLUMNS
+)
+
 #: The columns of an event, named, so a move between `events` and `withdrawn_events` never rests on
 #: the order a store's columns were added in.
 EVENT_COLUMNS = (
     "event_id, edge_id, edge_type, source_id, target_id, occurred_at, duration_s, cell_site, lat, "
     "lon, direction, properties, investigation_scope, handling_classification, handling_code, "
-    "owning_unit, originator, load_id"
+    "owning_unit, originator, load_id, " + ", ".join(END_HANDLING_COLUMNS)
 )
 
 #: ADR-110 Amendment 8 point 1: the events of links a full snapshot withdrew, set aside with the
@@ -153,7 +173,15 @@ CREATE TABLE IF NOT EXISTS withdrawn_events (
     owning_unit VARCHAR,
     originator VARCHAR,
     load_id VARCHAR,
-    withdrawn_by_load VARCHAR
+    withdrawn_by_load VARCHAR,
+    source_handling_classification VARCHAR,
+    source_handling_code VARCHAR,
+    source_owning_unit VARCHAR,
+    source_originator VARCHAR,
+    target_handling_classification VARCHAR,
+    target_handling_code VARCHAR,
+    target_owning_unit VARCHAR,
+    target_originator VARCHAR
 )
 """
 
@@ -234,12 +262,45 @@ ADD_ALERT_FACT_SETS = (
 )
 
 
+#: ADR-010 Amendment 3 decision 7: a node's re-mark waiting to reach its events. `seq` orders
+#: requests for one node (the latest wins); an end not known is four `NULL`s.
+CREATE_END_HANDLING_REQUESTS_TABLE = """
+CREATE TABLE IF NOT EXISTS end_handling_requests (
+    seq BIGINT,
+    node_id VARCHAR,
+    handling_classification VARCHAR,
+    handling_code VARCHAR,
+    owning_unit VARCHAR,
+    originator VARCHAR
+)
+"""
+
+
+#: ADR-010 Amendment 3 decision 7, the reconciliation (the review's must-fix 1): each node's marking
+#: as its latest applied request recorded it, so a pass can find events written afterwards with an
+#: older end. One row a node.
+CREATE_NODE_END_HANDLINGS_TABLE = """
+CREATE TABLE IF NOT EXISTS node_end_handlings (
+    seq BIGINT,
+    node_id VARCHAR,
+    handling_classification VARCHAR,
+    handling_code VARCHAR,
+    owning_unit VARCHAR,
+    originator VARCHAR
+)
+"""
+
+
 def create_events_table(con: duckdb.DuckDBPyConnection) -> None:
     """The events table, and the alert facts beside it: every store that holds events can be asked
     for an alert trend, so the two are made together."""
     con.execute(CREATE_EVENTS_TABLE)
     con.execute(ADD_EVENTS_LOAD_ID)
     con.execute(CREATE_WITHDRAWN_EVENTS_TABLE)
+    for statement in ADD_EVENTS_END_HANDLINGS:
+        con.execute(statement)
+    con.execute(CREATE_END_HANDLING_REQUESTS_TABLE)
+    con.execute(CREATE_NODE_END_HANDLINGS_TABLE)
     con.execute(CREATE_ALERT_FACTS_TABLE)
     con.execute(CREATE_ALERT_FACT_HANDLINGS_TABLE)
     for statement in ADD_ALERT_FACT_SETS:

@@ -49,6 +49,7 @@ from schemas.domain import (
     SourceRef,
 )
 
+from .event_ends import with_stored_ends
 from .hmp_population import (
     PRINCIPAL_SUBJECT_INDEX,
     RELAY_GROUP_INDICES,
@@ -658,7 +659,9 @@ async def write_hmp_network(
                     handling=_handling(spec.classification),
                 )
             )
-    return events
+    # ADR-010 Amendment 3 decision 5: each end as the graph store holds it (the people another
+    # stage wrote, the phones and accounts written above).
+    return await with_stored_ends(events, graph, principal)
 
 
 # --- places on the map (ADR-117) ------------------------------------------------------------------

@@ -379,8 +379,20 @@ def event_records(
             properties=json.loads(properties),
             investigation_scope=scope,
             handling=handling,
+            # ADR-010 Amendment 3 decision 5: each end at the marking the plan writes its node at.
+            source_handling=_end_handling(source_id),
+            target_handling=_end_handling(target_id),
             load_id=load_id,
         )
+
+
+def _end_handling(node_id: str) -> Handling | None:
+    """A planned node's marking, from its id (`marking_of`); an id the plan does not write is not
+    known, so its event is read by no one (ADR-010 Amendment 3 decision 3)."""
+    try:
+        return _handling(marking_of(node_id).as_dict())
+    except (KeyError, IndexError):
+        return None
 
 
 # --- The stages ---------------------------------------------------------------------------------

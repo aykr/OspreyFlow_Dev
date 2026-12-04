@@ -1,0 +1,129 @@
+$ cd OspreyFlow_Core && REPO=~/away-leak bash ~/osprey-d246/d246_ns.sh .venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q -p no:cacheprovider ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py -k "analytics_duckdb and (hidden_end or test_an_end_whose or empty_answer_for_a_hidden or refusal_is_the_same)" -rf --tb=line
+FFFFFFFFFFFFFFFFFFFFFF                                                   [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+      
+      Omitting 1 identical items, use -vv to show
+      Differing items:
+      {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]} != {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]}
+      {'total': 3} != {'total': 2}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3045: AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+E   AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+      
+      Omitting 1 identical items, use -vv to show
+      Differing items:
+      {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]} != {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]}
+      {'total': 3} != {'total': 2}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3045: AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+E   AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+      
+      Omitting 1 identical items, use -vv to show
+      Differing items:
+      {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]} != {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]}
+      {'total': 3} != {'total': 2}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3063: AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+E   AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+      
+      Omitting 1 identical items, use -vv to show
+      Differing items:
+      {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]} != {'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}]}
+      {'total': 3} != {'total': 2}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3063: AssertionError: assert {'bucketing':...], 'total': 3} == {'bucketing':...], 'total': 2}
+E   AssertionError: assert {'to': {'buck..., 'total': 3}} == {'to': {'buck..., 'total': 2}}
+      
+      Differing items:
+      {'to': {'bucketing': <HistogramBucketing.CATEGORICAL: 'categorical'>, 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}], 'total': 3}} != {'to': {'bucketing': <HistogramBucketing.CATEGORICAL: 'categorical'>, 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}], 'total': 2}}
+      {'hour': {'bucketing': <HistogramBucketing.FIXED_INTERVAL: 'fixed_interval'>, 'buckets': [{'start': datetime.datetime(... datetime.datetime(2026, 4, 2, 11, 0, tzinfo=da...
+      
+      ...Full output truncated (3 lines hidden), use '-vv' to show
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3090: AssertionError: assert {'to': {'buck..., 'total': 3}} == {'to': {'buck..., 'total': 2}}
+E   AssertionError: assert {'to': {'buck..., 'total': 3}} == {'to': {'buck..., 'total': 2}}
+      
+      Differing items:
+      {'to': {'bucketing': <HistogramBucketing.CATEGORICAL: 'categorical'>, 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}, {'start': None, 'end': None, 'weekday': None, 'hour': None, ...}], 'total': 3}} != {'to': {'bucketing': <HistogramBucketing.CATEGORICAL: 'categorical'>, 'buckets': [{'start': None, 'end': None, 'weekday': None, 'hour': None, ...}], 'total': 2}}
+      {'hour': {'bucketing': <HistogramBucketing.FIXED_INTERVAL: 'fixed_interval'>, 'buckets': [{'start': datetime.datetime(... datetime.datetime(2026, 4, 2, 11, 0, tzinfo=da...
+      
+      ...Full output truncated (3 lines hidden), use '-vv' to show
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3090: AssertionError: assert {'to': {'buck..., 'total': 3}} == {'to': {'buck..., 'total': 2}}
+E   AssertionError: assert 'depot-secret' not in {'van-1': datetime.datetime(2026, 4, 2, 4, 0, tzinfo=datetime.timezone.utc), 'van-2': datetime.datetime(2026, 4, 2, 10... 0, tzinfo=datetime.timezone.utc), 'depot-official': datetime.datetime(2026, 4, 2, 9, 0, tzinfo=datetime.timezone.utc)}
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3107: AssertionError: assert 'depot-secret' not in {'van-1': datetime.datetime(2026, 4, 2, 4, 0, tzinfo=datetime.timezone.utc), 'van-2': datetime.datetime(2026, 4, 2, 10... 0, tzinfo=datetime.timezone.utc), 'depot-official': datetime.datetime(2026, 4, 2, 9, 0, tzinfo=datetime.timezone.utc)}
+E   AssertionError: assert 'depot-secret' not in {'van-2': datetime.datetime(2026, 4, 2, 10, 0, tzinfo=datetime.timezone.utc), 'depot-secret': datetime.datetime(2026, ... 4, 2, 9, 0, tzinfo=datetime.timezone.utc), 'van-1': datetime.datetime(2026, 4, 2, 4, 0, tzinfo=datetime.timezone.utc)}
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3107: AssertionError: assert 'depot-secret' not in {'van-2': datetime.datetime(2026, 4, 2, 10, 0, tzinfo=datetime.timezone.utc), 'depot-secret': datetime.datetime(2026, ... 4, 2, 9, 0, tzinfo=datetime.timezone.utc), 'van-1': datetime.datetime(2026, 4, 2, 4, 0, tzinfo=datetime.timezone.utc)}
+E   AssertionError: assert [{'cell_id': ..., 'count': 3}] == [{'cell_id': ..., 'count': 2}]
+      
+      At index 0 diff: {'cell_id': '10:292:-1', 'centroid_lon': -0.1409268952803987, 'centroid_lat': 51.416015625, 'count': 3} != {'cell_id': '10:292:-1', 'centroid_lon': -0.1409268952803987, 'centroid_lat': 51.416015625, 'count': 2}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3119: AssertionError: assert [{'cell_id': ..., 'count': 3}] == [{'cell_id': ..., 'count': 2}]
+E   AssertionError: assert [{'occurred_a...'lon': -0.12}] == [{'occurred_a...'lon': -0.12}]
+      
+      At index 0 diff: {'occurred_at': datetime.datetime(2026, 4, 2, 4, 0, tzinfo=datetime.timezone.utc), 'lat': 51.43, 'lon': -0.03} != {'occurred_at': datetime.datetime(2026, 4, 2, 9, 0, tzinfo=datetime.timezone.utc), 'lat': 51.5, 'lon': -0.12}
+      Left contains one more item: {'occurred_at': datetime.datetime(2026, 4, 2, 9, 0, tzinfo=datetime.timezone.utc), 'lat': 51.5, 'lon': -0.12}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3131: AssertionError: assert [{'occurred_a...'lon': -0.12}] == [{'occurred_a...'lon': -0.12}]
+E   AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: OFFICIAL reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: OFFICIAL reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: OFFICIAL reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: OFFICIAL reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   assert 3 == 2
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3278: assert 3 == 2
+E   AssertionError: assert 'depot-secret' not in {'depot-secret', 'van-1', 'van-2'}
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3277: AssertionError: assert 'depot-secret' not in {'depot-secret', 'van-1', 'van-2'}
+E   AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+    assert not ['account_activity', 'baseline', 'cross_filter source_id', 'cross_filter target_id', 'event_frequency', 'first_seen', ...]
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3181: AssertionError: reads that differ: account_activity, baseline, cross_filter source_id, cross_filter target_id, event_frequency, first_seen, geo_bins, geocode_events, histogram hour, histogram source_id, histogram target_id, list_events, sightings, trend by source_id, trend by target_id, trend sum
+E   AssertionError: assert {'trend, with...': 'answered'} == {'trend, with...': 'answered'}
+      
+      Omitting 2 identical items, use -vv to show
+      Differing items:
+      {'trend, with the hidden end': 'TrendLimitExceeded: the trend would have 2 series; the bound is 1'} != {'trend, with the hidden end': 'answered'}
+      {'frequency, with the hidden end': 'AmountTotalOutOfRange: A total of the declared amount reaches 10^28, past what is counted exactly, so nothing was answered. Check the amounts loaded for this case.'} != {'frequency, with the hidden end': 'answered'}
+      Use -v to get more diff
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:3336: AssertionError: assert {'trend, with...': 'answered'} == {'trend, with...': 'answered'}
+=========================== short test summary info ============================
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_target_id[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_target_id[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_source_id[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_source_id[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_in_first_seen[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_in_first_seen[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_no_geo_bin[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_is_no_sighting[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_value_filters_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_value_filters_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader[not-known-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader[not-in-the-scheme-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_the_empty_answer_for_a_hidden_end_is_the_answer_for_a_missing_one[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_a_refusal_is_the_same_for_a_hidden_end_as_for_a_missing_one[analytics_duckdb]
+22 failed, 316 deselected in 24.87s

@@ -356,6 +356,17 @@ class Finding:
     #: handlings it is stored with, so a reader not cleared for them is shown nothing of it.
     floor_handlings: tuple[Handling, ...] = ()
 
+    def __post_init__(self) -> None:
+        """ADR-010 Amendment 3 decision 9 (SE9m row 9): every end of every event it cites is among
+        its nodes, so a hidden end refuses the whole alert (ADR-039) whatever the analytics store
+        answers. Held where a finding is made, `dataclasses.replace` included, never assumed."""
+        nodes = set(self.node_ids)
+        outside = sorted({end for e in self.events for end in (e.source_id, e.target_id)} - nodes)
+        if outside:
+            raise ValueError(
+                "a finding cites events whose ends are not among its nodes: " + ", ".join(outside)
+            )
+
     @classmethod
     def from_hit(
         cls,

@@ -1,0 +1,14 @@
+# Lane a1: analytics conformance on DuckDB (ClickHouse deselected: no server here; CI's conformance (stores) job), A1's route, access-control and writer tests. Head 4027286b1, 2026-12-03 19:35 UTC, load 3.55.
+........................................................................ [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 88%]
+............................                                             [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ospreyflow_build/away-v075-a1/OspreyFlow_Core/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+244 passed, 4 warnings in 79.78s (0:01:19)

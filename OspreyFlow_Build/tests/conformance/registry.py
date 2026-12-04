@@ -29,7 +29,7 @@ discipline `GraphPort`/`AnalyticsPort` already established, not a fake.
 from __future__ import annotations
 
 import importlib.util
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from ports.model import ModelPort
     from ports.recognise import RecognisePort
     from schemas.analytics import EventRecord
+    from schemas.domain import Handling
 
 
 @dataclass(frozen=True)
@@ -70,15 +71,51 @@ def _graph_arcadedb_factories() -> list[GraphAdapterFactory]:
     return [GraphAdapterFactory(label="graph_arcadedb", dialect="gremlin", context=_context)]
 
 
+#: SE9m (ADR-010 Amendment 3, proposed in `process/lanes/v062/SE9m_ADR.diff`): what the Vault is told of the
+#: handling of an event's ends, by node id. A node a case names maps to its `Handling`, or to `None` for an end
+#: whose handling is not known. An end a case does not name takes the event's own handling, so every older case
+#: reads exactly as it did.
+EndHandlings = Mapping[str, "Handling | None"]
+
+
+def with_ends(events: Sequence[EventRecord], ends: EndHandlings | None) -> list[EventRecord]:
+    """The one place the suite's declared end handlings reach a store, for both adapters and for the Conduit's
+    own cases (`tests/services/api/test_analytics_hidden_end_routes.py`), so the hidden-end cases hold whichever
+    way an adapter stores what it is told.
+
+    Sets `source_handling` and `target_handling` (ADR-010 Amendment 3 decision 1; lane a1, R51) from `ends`: a
+    node named maps to its handling, or to `None` (not known); an end not named takes the event's own handling,
+    so every older case reads exactly as it did. An end the event already carries (a case that sets it on the
+    record itself) is kept."""
+    named = ends or {}
+
+    def end(node_id: str, carried: Handling | None, own: Handling) -> Handling | None:
+        if node_id in named:
+            return named[node_id]
+        return carried if carried is not None else own
+
+    return [
+        e.model_copy(
+            update={
+                "source_handling": end(e.source_id, e.source_handling, e.handling),
+                "target_handling": end(e.target_id, e.target_handling, e.handling),
+            }
+        )
+        for e in events
+    ]
+
+
 @dataclass(frozen=True)
 class AnalyticsAdapterFactory:
     """One conformance-testable `AnalyticsPort` adapter. `context()` takes
     the calling test's own `EventRecord` fixtures — there is no shared
     schema to apply once, the way `GraphAdapterFactory` applies an
-    ontology, since every test's event population is its own fixture."""
+    ontology, since every test's event population is its own fixture —
+    and, for SE9m's cases, `ends=`: the handling of the events' ends
+    (`EndHandlings`, through `with_ends`)."""
 
     label: str
-    context: Callable[[Sequence[EventRecord]], AbstractAsyncContextManager[AnalyticsPort]]
+    context: Callable[..., AbstractAsyncContextManager[AnalyticsPort]]
 
     def __str__(self) -> str:  # pytest parametrize id
         return self.label
@@ -91,9 +128,9 @@ def _analytics_duckdb_factories() -> list[AnalyticsAdapterFactory]:
     scheme = load_uk_le_scheme()
 
     def _context(
-        events: Sequence[EventRecord],
+        events: Sequence[EventRecord], ends: EndHandlings | None = None
     ) -> AbstractAsyncContextManager[AnalyticsPort]:
-        return duckdb_adapter(events, scheme)
+        return duckdb_adapter(with_ends(events, ends), scheme)
 
     return [AnalyticsAdapterFactory(label="analytics_duckdb", context=_context)]
 
@@ -107,9 +144,9 @@ def _analytics_clickhouse_factories() -> list[AnalyticsAdapterFactory]:
     scheme = load_uk_le_scheme()
 
     def _context(
-        events: Sequence[EventRecord],
+        events: Sequence[EventRecord], ends: EndHandlings | None = None
     ) -> AbstractAsyncContextManager[AnalyticsPort]:
-        return clickhouse_adapter(events, scheme)
+        return clickhouse_adapter(with_ends(events, ends), scheme)
 
     return [AnalyticsAdapterFactory(label="analytics_clickhouse", context=_context)]
 

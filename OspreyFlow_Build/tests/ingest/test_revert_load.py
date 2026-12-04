@@ -56,6 +56,7 @@ from tests.conformance.analytics_port.test_suite import (
     _a_and_b_and_unattributed,
     _everything_a_reader_can_ask,
 )
+from tests.conformance.registry import with_ends
 from tests.ingest.recipe_test_support import (  # noqa: F401 (the autouse fixture)
     MergingGraph,
     local_staging,
@@ -805,7 +806,8 @@ async def test_the_resets_revert_then_rerun_leaves_the_documents_readable_and_cr
 async def test_a_reverted_loads_events_are_gone_from_every_read() -> None:
     """Against the real DuckDB adapter: after the revert every read, for every reader, equals a
     store that never held the load's events (Amendment 5), `trend` and `cross_filter` included."""
-    events = _a_and_b_and_unattributed()
+    # Each end at its event's own marking, as the suite's own loads give them (ADR-010 Amendment 3).
+    events = with_ends(_a_and_b_and_unattributed(), None)
     survivors = [e for e in events if e.load_id != LOAD_A]
     readers = [OFFICIAL, CLEARED]
     async with duckdb_adapter(events, SCHEME) as adapter:

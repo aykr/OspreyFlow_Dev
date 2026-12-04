@@ -33,7 +33,13 @@ from services.api.app import (
     get_working_set,
 )
 
-from schemas.analytics import FirstSeenResult, Histogram, HistogramBucketing
+from schemas.analytics import (
+    FirstSeenResult,
+    Histogram,
+    HistogramBucketing,
+    NearIncidentsResult,
+    SeenTogetherResult,
+)
 from schemas.domain import Principal
 
 from .test_link_events import _Cases
@@ -51,6 +57,13 @@ BODIES: dict[str, dict[str, Any]] = {
     "/v1/analytics/first-seen": {"filter": FILTER},
     "/v1/analytics/geobins": {"filter": FILTER, "precision": 4},
     "/v1/analytics/sightings": {"filter": FILTER},
+    # 0.7.5 piece 6 (R30): two filters, each gated and each read as its case's own events.
+    "/v1/analytics/near-incidents": {
+        "incidents": FILTER,
+        "sightings": FILTER,
+        "boundary": [{"lat": 0, "lon": 0}, {"lat": 0, "lon": 1}, {"lat": 1, "lon": 1}],
+    },
+    "/v1/analytics/seen-together": {"sightings": FILTER, "subjects": ["a", "b"]},
 }
 
 
@@ -77,6 +90,16 @@ class _Analytics:
     async def list_sightings(self, req: Any, principal: Principal) -> list[Any]:
         self.filters.append(req.filter)
         return []
+
+    async def near_incidents(self, req: Any, principal: Principal) -> NearIncidentsResult:
+        self.filters.extend([req.incidents, req.sightings])
+        return NearIncidentsResult(tolerance_minutes=req.tolerance_minutes, incidents=0, total=0)
+
+    async def seen_together(self, req: Any, principal: Principal) -> SeenTogetherResult:
+        self.filters.append(req.sightings)
+        return SeenTogetherResult(
+            tolerance_minutes=req.tolerance_minutes, subjects=req.subjects, total=0
+        )
 
 
 class _WorkingSet:
@@ -116,7 +139,8 @@ def client() -> Any:
 def test_a_case_the_account_cannot_see_answers_not_found_and_reads_nothing(
     client: Any, route: str
 ) -> None:
-    body = {**BODIES[route], "filter": {"investigation_scope": "another-units-case"}}
+    hidden = {"investigation_scope": "another-units-case"}
+    body = {key: hidden if value is FILTER else value for key, value in BODIES[route].items()}
     response = client.post(route, json=body)
     assert response.status_code == 404
     assert client.analytics.filters == []
@@ -129,9 +153,10 @@ def test_a_case_made_from_another_reads_its_own_events_alone(client: Any, route:
     L3.2 and whose events the account may see."""
     response = client.post(route, json=BODIES[route])
     assert response.status_code == 200, response.text
-    (sent,) = client.analytics.filters
-    assert sent.investigation_scope == "branch-1"
-    assert sent.inherited is None
+    assert client.analytics.filters, "no filter reached the store"
+    for sent in client.analytics.filters:
+        assert sent.investigation_scope == "branch-1"
+        assert sent.inherited is None
 
 
 def test_a_case_that_is_not_a_branch_reads_its_own_events_only(client: Any) -> None:

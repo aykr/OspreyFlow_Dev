@@ -185,6 +185,11 @@ def generate_hmp_events(
                 properties={"yard": yard, "item_type": item_type},
                 investigation_scope=investigation_scope,
                 handling=handling,
+                # ADR-010 Amendment 3 decision 5: the fixture's one marking, its people's and yards'
+                # as well; `hmp_graph.build_hmp_graph` replaces the placeholder ids and then sets
+                # each end from the graph store (`with_stored_ends`).
+                source_handling=handling,
+                target_handling=handling,
             )
         )
     return events
