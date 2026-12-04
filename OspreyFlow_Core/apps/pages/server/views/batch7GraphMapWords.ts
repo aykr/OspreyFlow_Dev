@@ -28,6 +28,8 @@ export const GRAPH_MAP_WORDS = {
   noItems: "There are no items on this case's graph yet.",
   noPlaces: "You need the right “Investigate” to see where places are on a map, so no places are drawn. The graph's items are listed below.",
   playOnMap: "Play on the map",
+  /** The members read's refusal of a view past the cap (the review's M1b): the page's title; the figures and options are a view's. */
+  tooLargeTitle: "This case's graph is too large to show on a map",
 } as const;
 
 /** The case's live graph. */

@@ -175,7 +175,7 @@
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}
-<h1>{{ viewWords.tooLargeTitle }}</h1>
+<h1>{{ view.heading or viewWords.tooLargeTitle }}</h1>
 <p>{{ view.says }}</p>
 <h2>{{ viewWords.whatYouCanDo }}</h2>
 <ul>

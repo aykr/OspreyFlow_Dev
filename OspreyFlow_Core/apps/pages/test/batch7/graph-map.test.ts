@@ -13,10 +13,13 @@
  *  - the switch missing under the title of either page, not plain links, the wrong one marked as the page, the case bar lost -> GM5, GM6
  *  - Graph -> Map -> Graph not walkable with scripts off                                                                  -> GM6
  *  - "Play on the map" missing from an item's card with scripts off, or not choosing the subject on the graph's map      -> GM7
+ *  - the members read's refusal of a view past the cap (a 409 `limit_exceeded`, ADR-124 decision 2) said as "could not be read",
+ *    or as an empty or part graph, not in the cap's own words with its three options (rule 2; the review's M1b)        -> GM8
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { SAVED_VIEW_WORDS } from "../../server/views/savedViewWords.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Answer, Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
@@ -120,6 +123,23 @@ describe("the map's \"the graph now\" mode (R68)", () => {
       expect(page.status, path).toBe(404);
       expect(same(page.text)).toBe(same(unknown.text));
     }
+  }, 30_000);
+});
+
+describe("the graph's map past the cap (the review's M1b)", () => {
+  it("GM8: the members read's 409 is the too-large page: the reader's own figures, the cap and the three options in words, no map and no items", async () => {
+    const overCap = { error: "limit_exceeded", cap_kind: "nodes", cap: 2, would_be: 3, options: ["save_as_view", "filter", "promote_to_batch"] };
+    const page = await openPage(GRAPH_MAP, { recording: answering(graphMapWorld(), { request: MEMBERS, status: 409, body: overCap }) });
+    expect(page.status).toBe(409);
+    await checkPage(page);
+    const d = doc(page.html);
+    expect(words(d.querySelector("main h1"))).toBe("This case's graph is too large to show on a map");
+    expect(page.text).toContain(SAVED_VIEW_WORDS.tooLarge(3, "nodes", 2));
+    for (const option of Object.values(SAVED_VIEW_WORDS.optionWords)) expect(page.text).toContain(option);
+    expect(d.querySelector("#case-map-items")).toBeNull();
+    expect(d.querySelector("#case-map")).toBeNull();
+    // Nothing past the members read is asked: no places, no heat, no search.
+    expect(page.calls.some((c) => c.includes("/analytics/"))).toBe(false);
   }, 30_000);
 });
 

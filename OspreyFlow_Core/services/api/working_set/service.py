@@ -2029,6 +2029,14 @@ class WorkingSetService:
             )
         ]
 
+    async def view_breach(
+        self, investigation_id: str, principal: Principal
+    ) -> LimitExceeded | None:
+        """The cap `principal`'s own projected view of the case is past, or `None`: the check
+        `sync` runs before a snapshot (ADR-124 decision 2), for a plain read of the working set
+        (the members route, the owner's ruling R68), which refuses as the stream does."""
+        return await self._view_breach(investigation_id, principal)
+
     async def _view_breach(
         self, investigation_id: str, principal: Principal
     ) -> LimitExceeded | None:

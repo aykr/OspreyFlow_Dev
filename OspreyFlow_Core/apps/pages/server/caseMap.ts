@@ -297,6 +297,14 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (name === undefined) throw new Unreadable();
       const members = await call({ path: v1("investigations", caseId, "working-set", "members") });
       if (members.status === 401) throw new Ended();
+      // The reader's own view past the cap (ADR-124 decision 2; the review's M1): the cap's own words and its three options, as a view's
+      // map says them (rule 2), and nothing more is asked.
+      if (members.status === 409) {
+        const limit = limitView(members.json);
+        if (limit === undefined) throw new Unreadable();
+        res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase }));
+        return;
+      }
       if (refused(members)) return notFound(res);
       const read = members.status === 200 ? readMembers(members.json) : undefined;
       if (read === undefined) throw new Unreadable();
