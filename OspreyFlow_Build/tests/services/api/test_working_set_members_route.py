@@ -14,7 +14,10 @@ What a mistake here would do, and the case that catches it (rule 12):
   (`the_hidden_items_are_seen_under_the_plant`);
 - a reader with no level on the case told the case exists: `a_reader_without_the_case_is_answered_as_no_case`;
 - a reader of the graph refused for want of `investigate` (the graph page is theirs too, R68):
-  `a_reader_without_investigate_reads_it`.
+  `a_reader_without_investigate_reads_it`;
+- a view past the working-set cap sent whole, where the stream sends `DeltaViewOverCap` (ADR-124 decision 2: a shared case's stored
+  set may hold more than the cap; rule 2), or counted from anything but the reader's own view (rule 3):
+  `a_view_past_the_cap_is_refused_with_the_readers_own_figures` (the review's M1).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -30,6 +33,7 @@ from typing import Any
 import httpx
 import pytest
 from services.api.app import app
+from services.api.working_set import service as service_module
 from services.api.working_set.service import WorkingSetService
 
 from schemas.domain import Edge, Node, Principal
@@ -128,6 +132,28 @@ async def a_reader_without_investigate_reads_it(h: Harness) -> None:
     assert "elsewhere" not in read.text
 
 
+async def a_view_past_the_cap_is_refused_with_the_readers_own_figures(h: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cap lowered to two items. Bob (OFFICIAL) may see two of the four stored: his view is within it, and he is sent it. Rita
+    (SECRET) may see three: hers is past it, and she is refused as the stream refuses her (`DeltaViewOverCap`), with rule 2's typed
+    `limit_exceeded` and its three options, her own figure (3, never the stored 4) and no item."""
+    monkeypatch.setattr(service_module, "MAX_NODES", 2)
+    await h.hold(ALL_NODES, ALL_EDGES)
+    within = await h.as_("bob").get(members_path(h.case_id))
+    assert within.status_code == 200, within.text
+    assert [n["id"] for n in within.json()["nodes"]] == ["near", "open"]
+    past = await h.as_("rita").get(members_path(h.case_id))
+    assert past.status_code == 409, past.text
+    assert past.json() == {
+        "error": "limit_exceeded",
+        "cap_kind": "nodes",
+        "cap": 2,
+        "would_be": 3,
+        "options": ["save_as_view", "filter", "promote_to_batch"],
+    }
+    for held in ("open", "near", *HIDDEN):
+        assert held not in past.text
+
+
 # --- offline: the in-memory case and read set of `test_case_views.py` ---------------------------------------------------------
 
 
@@ -186,3 +212,9 @@ async def test_a_reader_without_the_case_is_answered_as_no_case(world: SimpleNam
 
 async def test_a_reader_without_investigate_reads_it(world: SimpleNamespace) -> None:
     await a_reader_without_investigate_reads_it(world.harness)
+
+
+async def test_a_view_past_the_cap_is_refused_with_the_readers_own_figures(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await a_view_past_the_cap_is_refused_with_the_readers_own_figures(world.harness, monkeypatch)

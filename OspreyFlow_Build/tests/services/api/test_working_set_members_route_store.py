@@ -44,6 +44,7 @@ from .test_working_set_members_route import (
     Harness,
     a_reader_without_investigate_reads_it,
     a_reader_without_the_case_is_answered_as_no_case,
+    a_view_past_the_cap_is_refused_with_the_readers_own_figures,
     the_hidden_items_are_absent_byte_for_byte,
     the_hidden_items_are_seen_under_the_plant,
 )
@@ -136,3 +137,9 @@ async def test_on_the_stores_a_reader_without_the_case_is_answered_as_no_case(wo
 
 async def test_on_the_stores_a_reader_without_investigate_reads_it(world: SimpleNamespace) -> None:
     await a_reader_without_investigate_reads_it(world.harness)
+
+
+async def test_on_the_stores_a_view_past_the_cap_is_refused_with_the_readers_own_figures(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await a_view_past_the_cap_is_refused_with_the_readers_own_figures(world.harness, monkeypatch)
