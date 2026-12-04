@@ -1119,6 +1119,48 @@ def test_deleting_a_layer_leaves_what_was_promoted_from_it(pw: SimpleNamespace) 
     assert _as("fred").post(f"/v1/admin/datasets/src/cases/{K}/delete").status_code == 403
 
 
+def _admin_delete(person: str, ds: str = "src") -> Any:
+    """Admin's Delete as the page makes it (the security batch's S8, AD3j): its dry run first, then
+    the delete naming that dry run's `confirm`."""
+    dry = _as(person).post(f"/v1/admin/datasets/{ds}/cases/{K}/delete/dry-run")
+    confirm = dry.json().get("confirm") if dry.status_code == 200 else "none"
+    return _as(person).post(f"/v1/admin/datasets/{ds}/cases/{K}/delete", json={"confirm": confirm})
+
+
+def test_an_administrators_delete_names_its_dry_run_or_is_refused_and_withdraws_nothing(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The security batch's S8 (AD3j): a hand-made POST deleted a layer with no dry run. The delete
+    now names the delete dry run's `confirm`, made for this dataset, case, layer and person; with
+    none, another, or one made by someone else, it is refused (409 `dry_run_first`, in words) and
+    nothing is withdrawn or audited as a delete."""
+    monkeypatch.setitem(PEOPLE, "ada", Principal(
+        id="ada", clearance="SECRET", org_unit=UNIT, roles=["osprey-admin"]
+    ))  # fmt: skip
+    monkeypatch.setitem(PEOPLE, "abe", Principal(
+        id="abe", clearance="SECRET", org_unit=UNIT, roles=["osprey-admin"]
+    ))  # fmt: skip
+    drawn = _item(_board())
+    pw.removed.add(K)
+    path = f"/v1/admin/datasets/src/cases/{K}/delete"
+    dry = _as("ada").post(f"{path}/dry-run")
+    assert dry.status_code == 200, dry.text
+    confirm = dry.json()["confirm"]
+    assert isinstance(confirm, str) and confirm
+    abes = _as("abe").post(f"{path}/dry-run").json()["confirm"]
+    for body in (None, {}, {"confirm": ""}, {"confirm": "0" * len(confirm)}, {"confirm": abes}):
+        refused = _as("ada").post(path, json=body)
+        assert refused.status_code == 409, (body, refused.text)
+        assert refused.json()["error"] == "dry_run_first"
+    assert not pw.graph.node(drawn["element_id"]).audit.reverted
+    assert "delete_layer" not in [r["action"] for r in pw.audit.records]
+    deleted = _as("ada").post(path, json={"confirm": confirm})
+    assert deleted.status_code == 200, deleted.text
+    assert pw.graph.node(drawn["element_id"]).audit.reverted
+    # A merge's dry run gives none: it is not a delete's.
+    assert "confirm" not in _as("ada").post(f"/v1/admin/datasets/src/cases/{K}/merge/dry-run").json()
+
+
 def test_an_administrator_deletes_a_removed_cases_layer_and_never_an_open_ones(
     pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1129,11 +1171,11 @@ def test_an_administrator_deletes_a_removed_cases_layer_and_never_an_open_ones(
     ))  # fmt: skip
     board = _board()
     drawn = _item(board)
-    refused = _as("ada").post(f"/v1/admin/datasets/src/cases/{K}/delete")
+    refused = _admin_delete("ada")
     assert refused.status_code == 404, refused.text
     assert not pw.graph.node(drawn["element_id"]).audit.reverted
     pw.removed.add(K)
-    deleted = _as("ada").post(f"/v1/admin/datasets/src/cases/{K}/delete")
+    deleted = _admin_delete("ada")
     assert deleted.status_code == 200, deleted.text
     assert set(deleted.json()) == {"investigation_id", "words"}
     assert pw.graph.node(drawn["element_id"]).audit.reverted
@@ -1154,7 +1196,7 @@ def test_a_layers_deletion_records_the_person_who_made_it_on_each_route(
     pw.removed.add(K)
     assert _as("dana").delete(f"/v1/datasets/src/removed-cases/{K}/layer").status_code == 200
     assert [(kind, by) for kind, by, _at in pw.graph.deleted_by] == [("layer", "dana")]
-    assert _as("ada").post(f"/v1/admin/datasets/src/cases/{K}/delete").status_code == 200
+    assert _admin_delete("ada").status_code == 200
     assert [(kind, by) for kind, by, _at in pw.graph.deleted_by] == [
         ("layer", "dana"), ("layer", "ada")
     ]
@@ -1172,8 +1214,8 @@ def test_admin_delete_is_scoped_to_the_datasets_unit(pw: SimpleNamespace) -> Non
         drawn = _item(board)
         pw.removed.add(K)
         assert _as("zed").post(f"/v1/admin/datasets/src/cases/{K}/delete").status_code == 403
-        other = _as("ada9").post(f"/v1/admin/datasets/src/cases/{K}/delete")
-        unknown = _as("ada9").post(f"/v1/admin/datasets/no-such/cases/{K}/delete")
+        other = _admin_delete("ada9")
+        unknown = _admin_delete("ada9", "no-such")
         assert other.status_code == unknown.status_code == 404
         assert other.json() == unknown.json()
         assert not pw.graph.node(drawn["element_id"]).audit.reverted
