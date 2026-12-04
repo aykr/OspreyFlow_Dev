@@ -339,15 +339,20 @@ def test_an_export_writes_its_ledger_row_with_no_case_and_the_marking_of_its_pip
     assert "pid-release" not in entry.model_dump_json(), "the name the person typed is not recorded"
 
 
-def test_a_pipeline_marked_above_the_exporter_is_left_out_and_counted(
+def test_a_pipeline_marked_above_the_exporter_is_left_out_and_never_counted(
     store: Path, ingest: Path
 ) -> None:
+    """Batch 1's item 3 (the security batch's S9): the answer says nothing of how many were left
+    out, which would count what the exporter may not view (rule 3); the page and the command say
+    the same words whatever was left out. The ledger, read only by compliance, still records it."""
     world = _World(ingest, handling={**_HANDLING, "classification": "SECRET"})
     answer = world.install(ENGINEER).get(
         "/v1/datasets/pid/release", params={"name": "pid-release", "version": "1"}
     )
     assert answer.status_code == 200, answer.text
-    assert answer.json()["left_out"] == 1
+    assert list(answer.json()) == ["files"]
+    (entry,) = world.ledger.entries
+    assert entry.withheld is True
     manifest = yaml.safe_load(answer.json()["files"][MANIFEST])
     assert manifest["spec"]["pipelines"] == []
 
@@ -884,7 +889,7 @@ def test_a_release_with_no_order_writes_none_and_a_pipeline_left_out_takes_its_l
     assert answer.status_code == 200, answer.text
     assert "run-order.yaml" not in answer.json()["files"]
     assert "rcp-s" not in "".join(answer.json()["files"].values())
-    assert answer.json()["left_out"] == 1
+    assert "left_out" not in answer.json()
 
 
 def test_an_import_whose_order_would_make_a_pipeline_run_after_itself_is_refused_and_writes_nothing(

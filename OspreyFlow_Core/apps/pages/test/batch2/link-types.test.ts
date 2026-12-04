@@ -6,8 +6,8 @@
  *   GET  /cases/link-types?case=<id>&new=1[&link=<id>]   the form; opened from a link, its ends' types are chosen already
  *   POST /cases/link-types?case=<id>                     one POST .../link-types, then a 303 to the list, which says it once
  *
- * The read of one link's ends (`GET .../links/{id}/ends`) does not exist in the Conduit: its answer's shape is written first, in
- * `test/recorded/link-types.json`, and the route is listed for the security batch. Opened with the kit against recorded answers.
+ * The read of one link's ends (`GET .../links/{id}/ends`, built by the security batch's S5 to the shape recorded first in
+ * `test/recorded/link-types.json`). Opened with the kit against recorded answers.
  *
  * Which test fails if it is broken (rule 12):
  *  - the list shows an internal type name, or no way to define one to a reader who may                     -> B2T1

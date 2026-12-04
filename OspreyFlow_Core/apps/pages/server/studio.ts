@@ -425,7 +425,7 @@ interface ReleaseView {
   mayImport: boolean;
   whyExport: string | null;
   whyImport: string | null;
-  exported: { count: number; leftOut: number; files: { path: string; href: string; download: string }[]; cli: string } | null;
+  exported: { count: number; files: { path: string; href: string; download: string }[]; cli: string } | null;
   problem: string | null;
   staged: { count: number } | null;
   check: { view: PlanView; clean: boolean; replacesOwn: boolean; confirmed: boolean } | null;
@@ -469,14 +469,15 @@ async function askExport(
   datasetId: string,
   name: string,
   version: string,
-): Promise<{ files: Record<string, string>; leftOut: number } | { problem: string }> {
+): Promise<{ files: Record<string, string> } | { problem: string }> {
   try {
     const reply = await conduit({ path: v1("datasets", datasetId, "release"), query: { name, version } });
-    const body = reply.json as { files?: unknown; left_out?: unknown } | undefined;
+    // The Conduit no longer says how many pipelines were left out (the security batch's S9): the page says the same words whatever.
+    const body = reply.json as { files?: unknown } | undefined;
     if (reply.status === 200 && body && typeof body.files === "object" && body.files !== null) {
       const files = body.files as Record<string, unknown>;
       if (Object.values(files).every((text) => typeof text === "string")) {
-        return { files: files as Record<string, string>, leftOut: typeof body.left_out === "number" ? body.left_out : 0 };
+        return { files: files as Record<string, string> };
       }
     }
     return { problem: refusalWords(reply.status === 200 ? 502 : reply.status, reply.json, "The export") };
@@ -539,7 +540,6 @@ async function releasesGet(req: Request, res: Response): Promise<void> {
     ...view,
     exported: {
       count: paths.length,
-      leftOut: answer.leftOut,
       files: paths.map((path) => ({ path, href: query(path), download: downloadName(path) })),
       cli: RELEASE_WORDS.cliHint(datasetId, name, version),
     },

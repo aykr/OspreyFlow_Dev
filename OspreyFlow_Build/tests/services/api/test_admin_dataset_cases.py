@@ -432,6 +432,9 @@ def test_a_dry_run_counts_and_writes_nothing(world: SimpleNamespace) -> None:
     # ADR-143 Amendment 5 decision 11 (L2.5c's review): the counts, never "would delete N".
     assert "withdraws those not promoted" in deleted.json()["would"]
     assert "Would delete" not in deleted.json()["would"]
+    # AD3j (the security batch's S8): a delete's dry run carries what Admin's Delete must name; a
+    # merge's carries none.
+    assert isinstance(deleted.json()["confirm"], str) and "confirm" not in body
     assert _state(world) == before
     # Each dry run counts the one layer it is about, not every case's.
     assert [asked for asked, _ in world.graph.asked] == [[world.layers["gone-1"]]] * 2
@@ -534,3 +537,72 @@ def test_an_unknown_action_is_refused_only_after_the_right(world: SimpleNamespac
     refused = world.client.post(path, headers=_as("analyst"))
     assert refused.status_code == 403 and refused.json()["detail"]["error"] == "right_required"
     assert world.client.post(path, headers=_as("admin")).status_code == 404
+
+
+def test_admin_delete_takes_only_this_cases_dry_run_of_the_layer_as_it_is_now(
+    world: SimpleNamespace,
+) -> None:
+    """The security batch's review, item 1 (AD3j; spec 03's admin delete line): the `confirm` is
+    made for this dataset, case, layer and its counts, not only the person. A dry run of another
+    removed case of the same dataset, with the same counts, is refused; so is this case's own once
+    its layer has changed since; this case's fresh one deletes. The plant: the digest cut to the
+    person alone, and the first two are accepted."""
+    import asyncio
+
+    from schemas.promotions import LayerDeleted
+
+    world.cases.seed("gone-2", "Op Plover", {"ana-1": AccessLevel.AUTHOR})
+    world.cases.removed.add("gone-2")
+    world.datasets.cases["gone-2"] = ["ds-a"]
+    other_layer = asyncio.run(_layer(world.datasets, "gone-2", "Op Plover"))
+    world.graph.held[other_layer] = world.graph.held[world.layers["gone-1"]]  # the same counts
+    deleted: list[str] = []
+
+    class _Promotions:
+        async def delete_layer(self, investigation_id: str, layer: str, *, by: str) -> Any:
+            deleted.append(investigation_id)
+            return LayerDeleted(investigation_id=investigation_id, words="The layer was deleted.")
+
+    app.dependency_overrides[app_module.get_promotions] = _Promotions
+    try:
+        path = "/v1/admin/datasets/ds-a/cases/gone-1/delete"
+
+        def delete(confirm: str) -> Any:
+            return world.client.post(path, json={"confirm": confirm}, headers=_as("admin"))
+
+        theirs = _dry(world, "admin", "gone-2", "delete").json()["confirm"]
+        refused = delete(theirs)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["error"] == "dry_run_first"
+        stale = _dry(world, "admin", "gone-1", "delete").json()["confirm"]
+        assert stale != theirs
+        world.graph.held[world.layers["gone-1"]] = DatasetFootprint(
+            nodes=6, edges=4, properties_bytes=2000, picture_bytes=48_000
+        )  # an item added to the layer after its dry run
+        refused = delete(stale)
+        assert (refused.status_code, refused.json()["error"]) == (409, "dry_run_first")
+        assert deleted == []
+        fresh = _dry(world, "admin", "gone-1", "delete").json()["confirm"]
+        done = delete(fresh)
+        assert done.status_code == 200, done.text
+        assert deleted == ["gone-1"]
+    finally:
+        app.dependency_overrides.pop(app_module.get_promotions, None)
+
+
+def test_a_confirm_that_is_not_ascii_is_refused_as_no_dry_run(world: SimpleNamespace) -> None:
+    """The review's AD3j "can wait" (a): `hmac.compare_digest` on a `str` raises for non-ASCII, so
+    `{"confirm": "é"}` was a 500. It is the same 409 as any confirm that is not the dry run's."""
+
+    class _Promotions:
+        async def delete_layer(self, *args: Any, **kwargs: Any) -> Any:
+            raise AssertionError("nothing is deleted")
+
+    app.dependency_overrides[app_module.get_promotions] = _Promotions
+    try:
+        refused = world.client.post(
+            "/v1/admin/datasets/ds-a/cases/gone-1/delete", json={"confirm": "é"}, headers=_as("admin")
+        )
+    finally:
+        app.dependency_overrides.pop(app_module.get_promotions, None)
+    assert (refused.status_code, refused.json()["error"]) == (409, "dry_run_first")

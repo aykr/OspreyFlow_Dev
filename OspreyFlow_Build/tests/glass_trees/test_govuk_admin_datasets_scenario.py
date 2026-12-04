@@ -53,10 +53,11 @@ SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 
 SECTION = "## Scenario DS —"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(DS\d+): """)
-#: DS1 to DS11 (slice AD3h), then DS12 to DS21 (slice AD3i, a dataset's owners), then DS22 to DS32 (slice AD3j, the linked cases).
-EXPECTED_IDS = [f"DS{n}" for n in range(1, 33)]
-#: The `admin` row's ids before DS's: AP1 to AP64, AX1 to AX15, then AR1 to AR22.
-BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)]
+#: DS1 to DS11 (slice AD3h), then DS12 to DS21 (slice AD3i, a dataset's owners), then DS22 to DS32 (slice AD3j, the linked cases),
+#: then DS33 (the security batch's S8, AD3j: the delete names its dry run).
+EXPECTED_IDS = [f"DS{n}" for n in range(1, 34)]
+#: The `admin` row's ids before DS's: AP1 to AP65 (AP65: the security batch's S8), AX1 to AX15, then AR1 to AR22.
+BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)]
 #: The keyboard and scripts-off cases each form needs (rule 13): words in a DS11 case's title.
 WALKED = ("Save egress", "promotion policy", "Change owner", "merge dry run", "Delete now")
 

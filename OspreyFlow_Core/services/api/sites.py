@@ -95,6 +95,28 @@ class Site(BaseModel):
         return self
 
 
+class SiteSummary(BaseModel):
+    """One line of `GET .../sites` (security batch S7): what the sites list shows, and nothing
+    else: not the image's object key, its control points or who made it."""
+
+    id: str
+    label: str
+    #: The site's own marking, or what a site stored before the marking reads as.
+    marking: str
+    calibrated: bool
+    grid_drawn: bool
+
+
+def summary(site: Site, scheme: HandlingScheme) -> SiteSummary:
+    return SiteSummary(
+        id=site.id,
+        label=site.label,
+        marking=site.marking if site.marking is not None else unmarked_reads_as(scheme),
+        calibrated=site.control_points is not None,
+        grid_drawn=site.grid_rows is not None,
+    )
+
+
 class SiteNotFoundError(Exception):
     """Also raised — deliberately, not a 403 — when the site exists but
     `principal.org_unit` does not match `owning_unit`, or its marking is above
@@ -250,6 +272,31 @@ class SiteStore:
         if row is None:
             raise SiteNotFoundError(site_id)
         return _row_to_site(row)
+
+    async def list_of_case(self, investigation_id: str, principal: Principal) -> list[Site]:
+        """The case's sites `principal` may see, oldest first (security batch S7, slice A11).
+        The owning unit and the marking are asked in the query's own `WHERE`, exactly as
+        `get_authorized` asks them (rule 3; ADR-010 Amendment 2 decision 4), so a site of another
+        unit, or marked above the reader, is never fetched, and nothing in the answer says it
+        was there."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT * FROM sites WHERE investigation_id = $1 AND owning_unit = $2 "
+                "AND COALESCE(marking, $3) = ANY($4::text[]) ORDER BY created_at, id",
+                investigation_id,
+                principal.org_unit,
+                unmarked_reads_as(self._scheme),
+                self._scheme.cleared_by(principal.clearance),
+            )
+        return [_row_to_site(row) for row in rows]
+
+    async def summaries_of_case(
+        self, investigation_id: str, principal: Principal
+    ) -> list[SiteSummary]:
+        """`list_of_case`, each as the list shows it."""
+        return [
+            summary(s, self._scheme) for s in await self.list_of_case(investigation_id, principal)
+        ]
 
     async def set_control_points(
         self, site_id: str, principal: Principal, control_points: ControlPointQuad

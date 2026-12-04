@@ -1,8 +1,9 @@
 /**
  * The words and the view of one item's documents, the dossier (0.7.5 batch 3, slice DS; the F1 look of 2 December 2026).
  *
- * The page reads one route, `GET /v1/investigations/{case}/nodes/{node}/documents`, which does not exist yet: its shape is proposed in
- * `2026-12-02_batch3-dossier-route.diff` and listed for the security batch with A12 (the dossier route's leak). It answers:
+ * The page reads one route, `GET /v1/investigations/{case}/nodes/{node}/documents`, built by the security batch's S6 to the shape of
+ * `2026-12-02_batch3-dossier-route.diff` (`services/api/dossier.py` `item_documents`; its access test at the route on ArcadeDB and
+ * Postgres, `tests/services/api/test_item_documents_route_store.py`). It answers:
  *
  *   { "node": { "id", "label", "entity_type" },
  *     "sources_withheld": bool,           ADR-130 Amendment 2: the item's sources are in data the case does not read; no documents

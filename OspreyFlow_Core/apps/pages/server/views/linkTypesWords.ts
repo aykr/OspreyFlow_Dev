@@ -8,9 +8,9 @@
  * words as the type's `label`. The route's refusals name the stored name ("KNOWN_TO is already offered…"): each is said here in words
  * that do not.
  *
- * **The read of one link's ends** (`GET /v1/investigations/{case}/links/{link}/ends`) does not exist in the Conduit (backlog B11). Its
- * answer's shape is written here first, and the page is built to it against a recorded answer; the route is listed for the security
- * batch, with its access-control test, and needs ADR-152 decision 11's amendment (a row X11). `LinkEnds`:
+ * **The read of one link's ends** (`GET /v1/investigations/{case}/links/{link}/ends`): the security batch's S5 built it to the shape
+ * written here first (`services/api/app.py` `link_ends_route`; its access-control test at the route,
+ * `tests/services/api/test_link_ends_route.py`, and on Valkey in its `_store` twin; ADR-152 decision 11 row X11, proposed). `LinkEnds`:
  *   { "link_id": "<the link's id, as asked>", "from_type": "<its source's entity type>", "to_type": "<its target's entity type>" }
  * Nothing else: not the link's own type, its ends' ids, names or markings. As every read of the case's graph, the Conduit answers it
  * as the person, the link and both its ends filtered in the adapter (rule 3): a link the reader may not see, or one with an end they may

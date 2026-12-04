@@ -33,12 +33,22 @@ def _conduit(handler: object) -> httpx.Client:
     return httpx.Client(base_url="http://conduit", transport=httpx.MockTransport(handler))  # type: ignore[arg-type]
 
 
-def test_export_writes_the_bundle_and_says_what_was_left_out(tmp_path: Path) -> None:
+#: What the command says after every export, the same words as Studio › Releases (batch 1's
+#: `studioWords.ts` `leftOut`): never how many were left out, which would count what the person
+#: may not view (rule 3; the security batch's S9, batch 1's item 3).
+_ALWAYS = "Any published pipeline marked above what you may view is not in it."
+
+
+@pytest.mark.parametrize("answer", [{"files": _FILES}, {"files": _FILES, "left_out": 3}])
+def test_export_writes_the_bundle_and_says_the_same_words_whatever_was_left_out(
+    tmp_path: Path, answer: dict[str, object]
+) -> None:
+    """An older Conduit still sending a count is not repeated: the words are the same."""
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json={"files": _FILES, "left_out": 1})
+        return httpx.Response(200, json=answer)
 
     said: list[str] = []
     out = tmp_path / "bundle"
@@ -50,7 +60,8 @@ def test_export_writes_the_bundle_and_says_what_was_left_out(tmp_path: Path) -> 
     assert (out / "release.yaml").read_text() == _FILES["release.yaml"]
     assert seen[0].url.path == "/v1/datasets/pid/release"
     assert seen[0].headers["Authorization"] == "Bearer tok"
-    assert any("1 published pipeline(s) are marked above" in s for s in said)
+    assert said[-1] == _ALWAYS
+    assert not any("3" in s for s in said[1:])
 
 
 def test_export_never_writes_into_a_folder_holding_files(tmp_path: Path) -> None:

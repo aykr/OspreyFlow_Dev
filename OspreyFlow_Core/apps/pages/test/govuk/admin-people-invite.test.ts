@@ -24,6 +24,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { ADMIN_INVITE_WORDS } from "../../server/views/adminInviteWords.js";
+import { ADMIN_PEOPLE_WORDS } from "../../server/views/adminPeopleWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -151,6 +152,25 @@ describe("inviting a person (the govuk tree)", () => {
     const sent = await post(w, VALID);
     expect(notFoundProblems(sent, await getAs(w, NOWHERE))).toEqual([]);
     expect(textOf(mainOf(sent.text))).not.toMatch(/right_required|manage_people/);
+    // The security batch's S8 (AD3d): the refusal is the Conduit's, so the invitation reached it, once, and nothing else was asked;
+    // a page that refused on its own (a rights check of its own before the post) is red here.
+    expect(calls(w.conduit).filter((c) => !c.startsWith("GET /v1/admin/sign-in"))).toEqual(["POST /v1/admin/people"]);
+  });
+
+  it("AP65: the sign-in kind's read (AD3d): refused, the People list is the 404 page; failing, the list is drawn with no invitation offered; failing on the form, its words", async () => {
+    const refusal = { status: 403, body: { detail: { error: "right_required", right: "manage_people" } } };
+    const refused = await world({ sign_in_answer: refusal });
+    expect(notFoundProblems(await getAs(refused, PEOPLE_PAGE), await getAs(refused, NOWHERE))).toEqual([]);
+    const failing = await world({ sign_in_answer: { status: 500, body: { detail: "Internal Server Error" } } });
+    const list = await getAs(failing, PEOPLE_PAGE);
+    expect(list.status).toBe(200);
+    expect(mainOf(list.text)).toContain("<table");
+    expect(textOf(mainOf(list.text))).not.toContain(ADMIN_INVITE_WORDS.link);
+    expect(mainOf(list.text)).not.toContain(FORM.replace("&", "&amp;"));
+    const form = await getAs(failing, FORM);
+    expect(form.status).toBe(502);
+    expect(textOf(mainOf(form.text))).toContain(ADMIN_PEOPLE_WORDS.unreadable);
+    expect(mainOf(form.text)).not.toMatch(/<form\b/);
   });
 
   it("AP16: delivered by email: one POST with exactly the invitation's fields, a 303 to People, and the banner once", async () => {

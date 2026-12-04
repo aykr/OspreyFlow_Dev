@@ -312,6 +312,7 @@ export type { AdminDatasetAuthors } from "./AdminDatasetAuthors";
 export type { AdminLinkedCase } from "./AdminLinkedCase";
 export type { AdminDatasetCases } from "./AdminDatasetCases";
 export type { LayerDryRun } from "./LayerDryRun";
+export type { LayerDeleteInput } from "./LayerDeleteInput";
 export type { BuiltInRole } from "./BuiltInRole";
 export type { TeamInput } from "./TeamInput";
 export type { TeamMember } from "./TeamMember";

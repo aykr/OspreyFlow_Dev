@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import hashlib
+import hmac
 import io
 import json
 import logging
@@ -198,6 +200,7 @@ from schemas.admin import (
     GuestSignInInput,
     InviteInput,
     LayerAction,
+    LayerDeleteInput,
     LayerDryRun,
     NeedsYou,
     NeedsYouProposals,
@@ -592,6 +595,7 @@ from . import model_admin as model_admin_module
 from . import model_usage as model_usage_module
 from . import needs_you as needs_you_module
 from . import ownership as ownership_module
+from . import places_shown as places_shown_module
 from . import promotion_ageing as promotion_ageing_module
 from . import readiness as readiness_module
 from . import reports as reports_module
@@ -1135,6 +1139,7 @@ from .sites import (
     SiteMarkingRefused,
     SiteNotFoundError,
     SiteStore,
+    SiteSummary,
     cell_marking,
 )
 from .source_refresh import StoredSourceWatches
@@ -1296,6 +1301,7 @@ from .working_set.models import (
     DeltaViewOverCap,
     ExpansionOutcome,
     LimitExceededError,
+    LinkEnds,
     LinksAmongOutcome,
     LinksAmongRequest,
     NodeNotInWorkingSetError,
@@ -1365,6 +1371,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     sites = await SiteStore.connect(config.postgres.dsn, handling_scheme)
     judgements_store = await JudgementStore.connect(config.postgres.dsn)
     link_notes_store = await LinkNoteStore.connect(config.postgres.dsn)
+    # REQ-075 (the security batch's S4): which places and views the deployment shows.
+    places_shown_store = await places_shown_module.PlacesShownStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
     case_brief_store = await CaseBriefStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
@@ -1509,6 +1517,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.dataset_load_tasks = set()
     app.state.judgements_store = judgements_store
     app.state.link_notes = LinkNoteService(link_notes_store, app.state.working_set)
+    app.state.places_shown = places_shown_store
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
     # store gives that reader (`case_brief_resolvers.py`); each kind keeps its own access rule.
     app.state.case_brief = CaseBriefService(
@@ -1851,6 +1860,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await sites.close()
         await judgements_store.close()
         await link_notes_store.close()
+        await places_shown_store.close()
         await case_brief_store.close()
         await link_changes_store.close()
         await link_type_store.close()
@@ -2591,6 +2601,10 @@ MapConfigDep = Annotated[MapConfig, Depends(get_map_config)]
 MapAdminDep = Annotated[map_admin_module.MapAdmin, Depends(get_map_admin)]
 
 
+def get_places_shown(request: Request) -> places_shown_module.PlacesShownStore:
+    return request.app.state.places_shown  # type: ignore[no-any-return]
+
+
 def get_link_notes(request: Request) -> LinkNoteService:
     return request.app.state.link_notes  # type: ignore[no-any-return]
 
@@ -2736,6 +2750,7 @@ def get_superset_embedder(request: Request) -> SupersetEmbedder | None:
 
 SupersetEmbedderDep = Annotated[SupersetEmbedder | None, Depends(get_superset_embedder)]
 LinkNotesDep = Annotated[LinkNoteService, Depends(get_link_notes)]
+PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_places_shown)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 
 
@@ -6575,6 +6590,28 @@ async def get_dossier_document_route(
     return view
 
 
+@app.get(
+    "/v1/investigations/{investigation_id}/nodes/{node_id}/documents",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def item_documents_route(
+    investigation: InvestigationViewerDep,
+    node_id: str,
+    principal: PrincipalDep,
+    graph: GraphDep,
+    extraction_candidates: ExtractionCandidatesDep,
+) -> dossier_module.ItemDocuments:
+    """One item's documents, for the dossier page (security batch S6; release gate F1; scenario
+    DS): the item and each document it cites read through the graph adapter as the caller, in
+    this case (rule 3). An item the caller may not see is the same 404 as one not there; a
+    document they may not read is left out with nothing to say it was there. Not audited, like the
+    other case reads here."""
+    try:
+        return await dossier_module.item_documents(extraction_candidates, graph, node_id, principal)
+    except dossier_module.ItemNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from None
+
+
 # --- confirm/retract ----------------------------------------------------------
 #
 # Bare, not nested under an investigation: `provenance.state` is a fact about the node/edge
@@ -8104,6 +8141,26 @@ async def link_history_route(
     and a link they cannot see answers as one that does not exist. Not audited, like the other
     case reads here."""
     return await link_changes.history(investigation.id, edge_id, principal)
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/links/{edge_id}/ends",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def link_ends_route(
+    investigation: InvestigationViewerDep,
+    edge_id: str,
+    principal: PrincipalDep,
+    working_set: WorkingSetDep,
+) -> LinkEnds:
+    """The entity types of one link's two ends, and nothing else (security batch S5; ADR-152
+    decision 11 row X11), for the link-type page to choose them. Judged as `visible_edge` judges
+    the link: one above the reader, one with an end above the reader, and one not in the case all
+    answer 404 `link_not_found`, alike. Not audited, like the other case reads here."""
+    types = await working_set.visible_link_end_types(investigation.id, edge_id, principal)
+    if types is None:
+        raise LinkNotFoundError(edge_id)
+    return LinkEnds(link_id=edge_id, from_type=types[0], to_type=types[1])
 
 
 @app.get(
@@ -10819,6 +10876,31 @@ async def _site_upload_marking(
     return marking
 
 
+@app.get(
+    "/v1/investigations/{investigation_id}/sites",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def list_sites(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    sites: SitesDep,
+    audit: AuditDep,
+) -> list[SiteSummary]:
+    """The case's site plans the caller may see, oldest first, each a summary alone (security
+    batch S7, slice A11). The owning unit and the marking are asked in the store's own `WHERE`, as
+    `get_authorized` asks them (rule 3), so a plan above the caller is never read. Audited as
+    `get_site` is."""
+    listed = await sites.summaries_of_case(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="list_sites",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=len(listed),
+    )
+    return listed
+
+
 @app.post(
     "/v1/investigations/{investigation_id}/sites",
     status_code=status.HTTP_201_CREATED,
@@ -11463,6 +11545,44 @@ async def list_ingest_connections(
             continue
         shown.append(c.model_copy(update={"settings": None, "datasets": []}))
     return shown
+
+
+@app.get("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def get_places_shown_route(
+    store: PlacesShownDep,
+) -> places_shown_module.PlacesShown:
+    """REQ-075 (the security batch's S4): each place and view this deployment names, shown or
+    not, for Admin › Places and views. Admin is never among them: it cannot be hidden."""
+    return places_shown_module.answer(await store.hidden())
+
+
+@app.put("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def put_places_shown_route(
+    body: places_shown_module.PlacesShownChange,
+    principal: PrincipalDep,
+    store: PlacesShownDep,
+    audit: AuditDep,
+) -> places_shown_module.PlacesShown:
+    """REQ-075: exactly `{"hidden": [ids]}`, the rest shown; answers as the `GET` does. `admin` is
+    refused (422 `admin_always_shown`), and so is an id the deployment does not name (422
+    `unknown_place`), with nothing changed. Each change is audited in its own transaction, with
+    what was hidden before."""
+    try:
+        hidden = await store.change(body.hidden, principal, audit)
+    except places_shown_module.AdminAlwaysShownError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "admin_always_shown",
+                "message": "Admin is always shown: it is where this choice is made and undone.",
+            },
+        ) from None
+    except places_shown_module.UnknownPlaceError as unknown:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "unknown_place", "message": f"No such place or view: {unknown}."},
+        ) from None
+    return places_shown_module.answer(hidden)
 
 
 @app.get("/v1/admin/connections", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
@@ -12592,6 +12712,19 @@ async def cancel_layer_merge(
     )
 
 
+def _layer_delete_confirm(
+    dataset_id: str, row: AdminLinkedCase, layer: str, principal: Principal
+) -> str:
+    """What Admin's *Delete* must name (the security batch's S8, AD3j): the delete dry run's, for
+    this dataset, this case, its layer (an id no answer carries) and its counts now, made by this
+    person. A dry run by another, of another case, or before the layer changed gives another."""
+    named = {
+        "dataset": dataset_id, "case": row.investigation_id, "layer": layer, "by": principal.id,
+        "items": row.items, "links": row.links, "size_bytes": row.size_bytes,
+    }  # fmt: skip
+    return hashlib.sha256(json.dumps(named, sort_keys=True).encode("utf-8")).hexdigest()[:24]
+
+
 async def _delete_layer(
     dataset_id: str,
     investigation_id: str,
@@ -12601,10 +12734,22 @@ async def _delete_layer(
     graph: GraphPort,
     promotions: Promotions,
     audit: AuditWriter,
+    *,
+    confirm: str | None = None,
 ) -> LayerDeleted:
-    _, _, layer = await _removed_case(
+    """`confirm` is Admin's alone: given, it must be the delete dry run's for the layer as it is
+    now (AD3j), checked after the case's own refusals and before anything is audited or written."""
+    _, row, layer = await _removed_case(
         dataset_id, investigation_id, principal, datasets, investigations, graph
     )
+    # As bytes: `compare_digest` on a `str` raises for non-ASCII, a 500 (the review's AD3j).
+    if confirm is not None and not hmac.compare_digest(
+        confirm.encode("utf-8"), _layer_delete_confirm(dataset_id, row, layer, principal).encode()
+    ):
+        raise LayerActionRefused(
+            409, "dry_run_first",
+            "Run the delete's dry run first, then delete from its page: nothing was deleted.",
+        )  # fmt: skip
     # Audited before anything is written (ADR-127 Amendment 23's order).
     await _audit_promotion(
         audit, principal, "delete_layer", investigation_id, 0, dataset_id=dataset_id,
@@ -12644,14 +12789,18 @@ async def admin_delete_removed_case_layer(
     graph: GraphDep,
     promotions: PromotionsDep,
     audit: AuditDep,
+    body: LayerDeleteInput | None = None,
 ) -> LayerDeleted:
     """*Delete* by an administrator (Admin › Datasets), after its dry run, of the dataset's own
     unit alone (the owner's ruling of 9 November 2026; ADR-143 Amendment 5): a destructive write
     with no undo. Another unit's administrator, or one with no unit, is answered as for a dataset
-    that does not exist, before anything is read (fails closed)."""
+    that does not exist, before anything is read (fails closed). The security batch's S8 (AD3j):
+    it names the delete dry run's `confirm` (`_layer_delete_confirm`), or is refused 409
+    `dry_run_first` with nothing deleted: a hand-made POST no longer deletes unseen."""
     await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     return await _delete_layer(dataset_id, investigation_id, principal, datasets, investigations,
-                               graph, promotions, audit)  # fmt: skip
+                               graph, promotions, audit,
+                               confirm=body.confirm if body is not None else "")  # fmt: skip
 
 
 @app.get("/v1/datasets/{dataset_id}/model", dependencies=_EDITS_THE_MODEL)
@@ -13508,7 +13657,6 @@ async def export_dataset_release(
     )
     return ReleaseExport(
         files={path: data.decode("utf-8") for path, data in result.files.items()},
-        left_out=result.left_out,
     )
 
 
@@ -22719,12 +22867,18 @@ async def set_promotion_alert_days(
 
 
 @app.get("/v1/admin/datasets", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
-async def admin_datasets_route(datasets: DatasetsDep) -> list[AdminDataset]:
-    """ADR-136 decision 2: every dataset of the deployment, with the unit that holds it and its
-    egress, for the administrator who sets where each may go. Names and settings only: nothing of
-    what a dataset holds, and no count. ADR-145 Amendment 4 decision 6: its kind and, decision 8,
-    its promotion policy."""
-    return [_admin_dataset(d) for d in await datasets.list_all()]
+async def admin_datasets_route(
+    datasets: DatasetsDep, principal: PrincipalDep
+) -> list[AdminDataset]:
+    """ADR-136 decision 2: the datasets of the administrator's own unit, with their egress, for the
+    administrator who sets where each may go. Names and settings only: nothing of what a dataset
+    holds, and no count. ADR-145 Amendment 4 decision 6: its kind and, decision 8, its promotion
+    policy. The security batch's S8 (AD3h): cut to the unit, as every route on one dataset already
+    is (SE4c, `_admin_dataset_of_own_unit`), the unit asked in the store's read; an administrator
+    with no unit is listed none."""
+    if principal.org_unit is None:
+        return []
+    return [_admin_dataset(d) for d in await datasets.list_of_unit(principal.org_unit)]
 
 
 def _admin_dataset(d: Dataset) -> AdminDataset:
@@ -23074,6 +23228,8 @@ def _size_words(size: int) -> str:
 @app.post(
     "/v1/admin/datasets/{dataset_id}/cases/{investigation_id}/{action}/dry-run",
     dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))],
+    # A merge's dry run carries no `confirm` at all (AD3j).
+    response_model_exclude_none=True,
 )
 async def layer_action_dry_run_route(
     dataset_id: str,
@@ -23157,9 +23313,12 @@ async def layer_action_dry_run_route(
         resolved_query={"dataset_id": dataset_id, "action": action},
         result_cardinality=row.items + row.links,
     )
+    # AD3j (the security batch's S8): a delete's dry run gives what Admin's *Delete* must name.
+    layer = await datasets.layer_of_case(investigation_id) if action == "delete" else None
     return LayerDryRun(
         investigation_id=investigation_id, action=action, items=row.items, links=row.links,
         size_bytes=row.size_bytes, would=would,
+        confirm=_layer_delete_confirm(dataset_id, row, layer, principal) if layer else None,
     )  # fmt: skip
 
 

@@ -265,6 +265,8 @@ class DatasetStore(Protocol):
     ) -> Dataset: ...
     # ADR-136 decision 2: every dataset, for the Admin area; the egress of some; setting it.
     async def list_all(self) -> list[Dataset]: ...
+    #: The security batch's S8 (AD3h): the datasets one unit holds, the unit asked in the read.
+    async def list_of_unit(self, unit: str) -> list[Dataset]: ...
     async def egress_of(self, dataset_ids: Sequence[str]) -> dict[str, Dataset]: ...
     async def set_egress(
         self, dataset_id: str, egress: DatasetEgress
@@ -719,6 +721,9 @@ class InMemoryDatasetStore:
 
     async def list_all(self) -> list[Dataset]:
         return sorted(self._offered(), key=lambda d: (d.owning_unit, d.name))
+
+    async def list_of_unit(self, unit: str) -> list[Dataset]:
+        return sorted((d for d in self._offered() if d.owning_unit == unit), key=lambda d: d.name)
 
     async def egress_of(self, dataset_ids: Sequence[str]) -> dict[str, Dataset]:
         held = {d: self.datasets[d] for d in dataset_ids if d in self.datasets}
@@ -1329,6 +1334,17 @@ class PostgresDatasetStore:
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 f"SELECT {_COLUMNS} FROM datasets d WHERE {_OFFERED} ORDER BY d.owning_unit, d.name"
+            )
+        return [_row(r) for r in rows]
+
+    async def list_of_unit(self, unit: str) -> list[Dataset]:
+        """`list_all`, of one unit: the unit asked in the query's own `WHERE` (rule 3), so another
+        unit's dataset is never read (the security batch's S8, AD3h)."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT {_COLUMNS} FROM datasets d WHERE d.owning_unit = $1 AND {_OFFERED} "
+                "ORDER BY d.name",
+                unit,
             )
         return [_row(r) for r in rows]
 

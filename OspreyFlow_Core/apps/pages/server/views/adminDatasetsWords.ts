@@ -201,11 +201,14 @@ export function casesOf(raw: unknown): LinkedCase[] | undefined {
 }
 
 /** `LayerDryRun`, strictly: its counts and its `would`. */
-export function dryRunOf(raw: unknown): { action: "merge" | "delete"; would: string } | undefined {
+export function dryRunOf(raw: unknown): { action: "merge" | "delete"; would: string; confirm: string | null } | undefined {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
   if (!one(r["action"], ["merge", "delete"] as const) || !isString(r["would"]) || !count(r["items"]) || !count(r["links"]) || !count(r["size_bytes"])) return undefined;
-  return { action: r["action"], would: r["would"] };
+  // The security batch's S8 (AD3j): a delete's dry run carries what the delete must name; a merge's none.
+  const confirm = r["confirm"] === undefined ? null : isString(r["confirm"]) && /^[0-9a-f]{1,64}$/.test(r["confirm"]) ? r["confirm"] : undefined;
+  if (confirm === undefined) return undefined;
+  return { action: r["action"], would: r["would"], confirm };
 }
 
 /** `LayerDeleted`, strictly: its words. */

@@ -133,6 +133,12 @@ export interface AdminConduitOptions {
   me_answer?: Canned;
   scheme_answer?: Canned;
   sign_in_answer?: Canned;
+  /**
+   * The reader's right is withdrawn between the page's reads and its write (the security batch's S8, AD3d): every read is answered,
+   * and `PUT …/roles` and `…/access` are refused by the right, as the real route checks it first on each request. The one way a test
+   * reaches the write's own 403, which a reader without the right never does (the list read refuses first).
+   */
+  rights_withdrawn_before_write?: boolean;
   /** On Entra ID, the values Admin › People sets itself (`administrator_sets`). */
   administrator_sets?: string[];
   /** Custom roles that are teams, and who leads or covers each (`role:<id>` → person ids). */
@@ -340,7 +346,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "Not authenticated" });
-      if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+      if (!reader.rights.includes(MANAGE_PEOPLE) || options.rights_withdrawn_before_write === true) return send(403, REFUSAL);
       let sent: Record<string, unknown>;
       try {
         const parsed: unknown = JSON.parse(text);

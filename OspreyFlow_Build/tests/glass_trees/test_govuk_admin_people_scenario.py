@@ -70,7 +70,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin"
 #: AP1 to AP11 (slice AD3a), then the invite's AP12 to AP24 (slice AD3d), proved by its own page test.
-EXPECTED_IDS = [f"AP{n}" for n in range(1, 65)]
+EXPECTED_IDS = [f"AP{n}" for n in range(1, 66)]  # AP65: the security batch's S8 (AD3d)
 INVITE_TEST = PAGES / "test" / "govuk" / "admin-people-invite.test.ts"
 #: A person's page, their roles and access (slice AD3e1: AP25 to AP37), proved by its own page test.
 PERSON_TEST = PAGES / "test" / "govuk" / "admin-person.test.ts"
@@ -105,6 +105,8 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "each check is red against the real page with one thing changed": ("AP11",),
     "inviting a person on Keycloak: the form, the offer, the write, the one-time code, the refusals": (
         "AP12", "AP13", "AP14", "AP15", "AP16", "AP17", "AP18", "AP19", "AP20", "AP21", "AP22", "AP23", "AP24",
+        # The security batch's S8 (AD3d): the sign-in kind's read, its own access case.
+        "AP65",
     ),
     "a person's page: their roles and their access changed, the offer the shared rule's, the Conduit deciding": (
         "AP25", "AP26", "AP27", "AP28", "AP29", "AP30", "AP31", "AP32", "AP33", "AP34", "AP35", "AP36", "AP37",
