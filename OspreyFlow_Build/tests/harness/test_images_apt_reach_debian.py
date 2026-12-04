@@ -116,11 +116,18 @@ def test_debian_is_reached_over_https_and_a_failed_fetch_is_an_error(
     assert apt_problems(_text(dockerfile)) == []
 
 
+def trust_problems(text: str) -> list[str]:
+    """What is wrong with the pages image's `debian-trust` stage: an update that does not mount its
+    CA bundle."""
+    problems: list[str] = []
+    runs = [run for stage in _stages(text) for run in stage if UPDATE.search(run)]
+    if not runs or not all(run.startswith(CA_MOUNT) for run in runs):
+        problems.append("an update does not mount debian-trust's CA bundle")
+    return problems
+
+
 def test_the_pages_update_reads_a_ca_bundle_it_does_not_ship() -> None:
-    runs = [
-        run for stage in _stages(_text(PAGES)) for run in stage if UPDATE.search(run)
-    ]
-    assert runs and all(run.startswith(CA_MOUNT) for run in runs)
+    assert trust_problems(_text(PAGES)) == []
 
 
 # --- each refusal planted in a real Dockerfile's own text (rule 15) -----------------------------------
@@ -187,6 +194,25 @@ def test_the_check_fails_for_a_switch_in_another_stage() -> None:
     """The builder stage's switch does nothing for the stage that ships."""
     planted = f"FROM python:3.12-slim AS builder\nRUN {SWITCH}\nFROM python:3.12-slim\nRUN apt-get update --error-on=any\n"  # fmt: skip
     assert any("over HTTPS" in p for p in apt_problems(planted))
+
+
+@pytest.mark.parametrize(
+    "shipped",
+    [
+        # E (review R43, item 2): the bundle copied into the image that ships.
+        "COPY --from=debian-trust /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt\n",
+        # The trust stage as a later stage's base.
+        "FROM debian-trust AS shipped\n",
+    ],
+    ids=["COPY --from", "FROM"],
+)
+def test_the_check_fails_for_debian_trust_shipped(shipped: str) -> None:
+    """Nothing of `debian-trust` ships (B13a's `ships`, and the pages Dockerfile's own comment)."""
+    planted = _text(PAGES).replace(
+        "USER 10001:10001\n", shipped + "USER 10001:10001\n", 1
+    )
+    assert planted != _text(PAGES)
+    assert any("ships" in p for p in trust_problems(planted))
 
 
 def test_the_check_fails_for_a_pages_update_without_the_ca_bundle() -> None:
