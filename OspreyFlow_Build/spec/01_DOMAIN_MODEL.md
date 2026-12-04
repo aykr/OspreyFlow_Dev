@@ -2379,17 +2379,18 @@ reader may not see is never matched, counted or used to rank, and the answer equ
 store without it. The exact shape, the pairing and the ranking are one module both adapters share
 (`adapters/analytics_duckdb/proximity.py`). Past 10,000 incidents or 200,000 reads the reader may
 see, or 100,000 pairs seen together, `ProximityLimitExceeded`: refused, never cut, a 409 whose
-`options` are only those that would answer it (seen together has no boundary and no incidents). A vehicle, person or camera hidden as an item,
-reached through a read the reader may see, is security fix A1's (SE9m), whose end filter these reads
-go through. Tests: `tests/conformance/analytics_port/test_suite_proximity.py` and
-`test_route_proximity.py`, over both adapters.
+`options` are only those that would answer it (seen together has no boundary and no incidents). A vehicle, person,
+camera or incident item hidden as an item, reached through a read or an incident the reader may see, is
+never matched, counted, timed, paired or counted toward the bound: each read and each incident is read
+only if the reader may read its own marking and both its ends' (security fix A1, ADR-010 Amendment 3),
+and an end whose marking is not known is read by no one. Tests:
+`tests/conformance/analytics_port/test_suite_proximity.py` and `test_route_proximity.py` (its hidden-end
+cases asked of the routes as they ship), over both adapters.
 
-**Off until A1 lands** (the owner's ruling R47, 3 December 2026). Until then both routes answer
-501 `ProximityNotAvailableBody` (`{"error": "not_available_yet"}`) to every reader holding
-`investigate`, the same whatever is asked, before the body, the case or any store is read; the
-page says the reads are not available yet. A1 turns them on (`services/api/app.py`
-`PROXIMITY_READS_ON`) in the change that lands it, with both routes in its tests. Test:
-`tests/services/api/test_proximity_until_a1.py`.
+**On since A1** (the owner's ruling R47, 3 December 2026). The routes answered 501 `not_available_yet`
+until security fix A1 landed; A1 turned them on (S2) in the change that holds the hidden-end cases
+above. `ProximityNotAvailableBody` stays in the schemas, answered by no route, until the page that may
+name it (batch 7) has landed; it is then removed.
 
 ```python
 class BaselineRequest(BaseModel):

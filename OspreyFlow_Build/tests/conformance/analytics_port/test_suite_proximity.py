@@ -21,10 +21,10 @@ What a mistake here would do, and the case that catches it:
   (`test_past_the_bound_the_answer_is_refused_never_cut`);
 - another case's reads or incidents used (`test_another_cases_events_are_never_used`).
 
-A vehicle, person or camera the reader may not see *as an item*, reached through a read they may
-see, is security fix A1's (slice SE9m): these methods read through the same `_predicate` A1
-changes, so A1's end filter covers them. That case belongs to A1's set, beside the sightings
-route's (R41), and is listed for the security batch.
+A vehicle, person, camera or incident item the reader may not see *as an item*, reached through a
+read they may see, is security fix A1's (ADR-010 Amendment 3): these methods read through the
+adapter's own `_predicate`, which carries A1's end rule; its cases are asked at the route, over both
+adapters (`test_route_proximity.py`, the end of the file; S2).
 """
 
 from __future__ import annotations

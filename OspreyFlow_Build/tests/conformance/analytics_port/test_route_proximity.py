@@ -20,9 +20,10 @@ What a mistake here would do, and the case that catches it:
 - a read not audited as the other analytics reads are (`test_each_read_is_audited`);
 - a part answer past the bound, or a 500 (`test_past_the_bound_the_route_refuses_in_words`).
 
-A vehicle, person or camera the person may not see *as an item*, reached through a read they may
-see, is security fix A1's (slice SE9m): these routes read through the `_predicate` A1 changes. Its
-case belongs in A1's set, beside the sightings route's (R41); listed for the security batch.
+- a vehicle, person, camera or incident item the person may not see *as an item*, reached through a
+  read or an incident they may see, counted, ranked, timed, paired or counted toward the bound
+  (security fix A1, ADR-010 Amendment 3; S2): the cases at the end of this file, asked of the
+  routes as they ship.
 """
 
 from __future__ import annotations
@@ -41,7 +42,6 @@ from services.api.app import (
     get_investigations,
     get_principal,
     get_working_set,
-    proximity_reads_on,
 )
 
 from adapters.analytics_duckdb import proximity
@@ -137,8 +137,6 @@ async def _route(
     audit = _Audit()
     async with factory.context(events) as adapter:
         counting = _Counting(adapter)
-        # On, as A1 will turn them (R47): what they answer then is what these cases hold.
-        app.dependency_overrides[proximity_reads_on] = lambda: None
         app.dependency_overrides[get_principal] = lambda: principal
         app.dependency_overrides[get_analytics] = lambda: counting
         app.dependency_overrides[get_audit] = lambda: audit
