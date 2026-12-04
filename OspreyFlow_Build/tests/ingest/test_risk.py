@@ -52,7 +52,9 @@ PROV = Provenance(state=ProvenanceState.ASSERTED, first_seen=NOW,
 
 
 def _handling(classification: str = "OFFICIAL") -> Handling:
-    return Handling(classification=classification, handling_code="P", originator="u", owning_unit="u")
+    return Handling(
+        classification=classification, handling_code="P", originator="u", owning_unit="u"
+    )
 
 
 def _person(name: str, classification: str = "OFFICIAL") -> NodeWrite:
@@ -88,12 +90,29 @@ async def _alert(store: AlertStore, case: str, on: NodeWrite, *, age_days: int =
     ))  # fmt: skip
 
 
-async def _risk(graph, alerts: AlertStore, case: str, target: NodeWrite, reader: Principal,  # type: ignore[no-untyped-def]
-                analytics=NO_TRANSACTIONS):  # type: ignore[no-untyped-def]
-    return await neighbourhood_risk(graph, ComputeRustworkxAdapter(), alerts, analytics, case, target.id, reader, today=NOW.date())
+async def _risk(
+    graph,
+    alerts: AlertStore,
+    case: str,
+    target: NodeWrite,
+    reader: Principal,  # type: ignore[no-untyped-def]
+    analytics=NO_TRANSACTIONS,
+):  # type: ignore[no-untyped-def]
+    return await neighbourhood_risk(
+        graph,
+        ComputeRustworkxAdapter(),
+        alerts,
+        analytics,
+        case,
+        target.id,
+        reader,
+        today=NOW.date(),
+    )
 
 
-async def test_a_hidden_alerted_neighbour_leaves_the_score_as_if_it_were_absent(alerts: AlertStore) -> None:
+async def test_a_hidden_alerted_neighbour_leaves_the_score_as_if_it_were_absent(
+    alerts: AlertStore,
+) -> None:
     case, bare = f"case-{new_id()}", f"case-{new_id()}"
     target, seen, hidden = _person("Target"), _person("Seen"), _person("Hidden", "SECRET")
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
@@ -170,9 +189,16 @@ async def test_risk_never_travels_through_a_node_the_reader_cannot_see(alerts: A
         assert (await _risk(graph, alerts, case, target, SECRET)).score == 0.25
 
 
-async def test_an_alert_past_its_ninety_days_or_closed_false_counts_nothing(alerts: AlertStore) -> None:
+async def test_an_alert_past_its_ninety_days_or_closed_false_counts_nothing(
+    alerts: AlertStore,
+) -> None:
     case = f"case-{new_id()}"
-    target, old, cleared, live = _person("Target"), _person("Old"), _person("Cleared"), _person("Live")
+    target, old, cleared, live = (
+        _person("Target"),
+        _person("Old"),
+        _person("Cleared"),
+        _person("Live"),
+    )
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
         await _write(graph, [target, old, cleared, live],
                      [_knows(target, old), _knows(target, cleared), _knows(target, live)])  # fmt: skip
@@ -193,6 +219,8 @@ async def test_a_neighbourhood_too_large_is_refused_not_scored_in_part(
     case = f"case-{new_id()}"
     target, a, b, c = _person("Target"), _person("A"), _person("B"), _person("C")
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
-        await _write(graph, [target, a, b, c], [_knows(target, a), _knows(target, b), _knows(target, c)])
+        await _write(
+            graph, [target, a, b, c], [_knows(target, a), _knows(target, b), _knows(target, c)]
+        )
         with pytest.raises(NeighbourhoodTooLarge):
             await _risk(graph, alerts, case, target, OFFICIAL)

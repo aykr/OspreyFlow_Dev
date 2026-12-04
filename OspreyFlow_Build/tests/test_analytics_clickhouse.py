@@ -91,9 +91,7 @@ def test_bind_makes_each_placeholder_a_typed_parameter_and_keeps_values_out_of_t
     sql, values = bind(
         "SELECT ? , ?, ?, ?", ["x' OR 1=1 --", 3, datetime(2026, 1, 1, tzinfo=UTC), ["a", "b'c"]]
     )
-    assert sql == (
-        "SELECT {p0:String} , {p1:Int64}, {p2:DateTime64(6, 'UTC')}, {p3:Array(String)}"
-    )
+    assert sql == ("SELECT {p0:String} , {p1:Int64}, {p2:DateTime64(6, 'UTC')}, {p3:Array(String)}")
     assert "OR 1=1" not in sql
     assert values["param_p0"] == "x' OR 1=1 --"
     assert values["param_p2"] == "2026-01-01 00:00:00.000000"
@@ -267,7 +265,9 @@ async def test_a_store_made_before_load_id_is_brought_forward_and_keeps_its_rows
         await client.aclose()
 
 
-async def test_a_store_made_before_the_alert_facts_sets_is_brought_forward_and_keeps_its_rows() -> None:
+async def test_a_store_made_before_the_alert_facts_sets_is_brought_forward_and_keeps_its_rows() -> (
+    None
+):
     """ADR-146 Amendment 7 (the orchestrator's review, item 6), on a real server: `alert_facts` and
     `alert_fact_handlings` made before `fact_id` and `grp` get them, each old row read as its own
     set (`fact_id` its alert's, group 0), and a second start changes nothing. The fake's counterpart
@@ -276,13 +276,16 @@ async def test_a_store_made_before_the_alert_facts_sets_is_brought_forward_and_k
     client = ClickHouseClient(ClickHouseSettings.from_env(database))
     await client.command(create_database(database, client.cluster), database=None)
     try:
-        await client.command(CREATE_ALERT_FACTS_TABLE.replace(",\n    fact_id String DEFAULT alert_id", ""))
+        await client.command(
+            CREATE_ALERT_FACTS_TABLE.replace(",\n    fact_id String DEFAULT alert_id", "")
+        )
         await client.command(CREATE_ALERT_FACT_HANDLINGS_TABLE.replace(
             ",\n    fact_id String DEFAULT alert_id,\n    grp UInt8 DEFAULT 0", ""))  # fmt: skip
 
         async def columns(table: str) -> set[str]:
             rows = await client.rows(
-                "SELECT name FROM system.columns WHERE database = ? AND table = ?", [database, table]
+                "SELECT name FROM system.columns WHERE database = ? AND table = ?",
+                [database, table],
             )
             return {row[0] for row in rows}
 
