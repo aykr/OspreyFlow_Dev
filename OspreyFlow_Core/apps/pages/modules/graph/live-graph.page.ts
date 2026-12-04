@@ -64,6 +64,7 @@ import { startTimeline } from "./liveTimeline.js";
 import type { Selected } from "./liveInspector.js";
 import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
 import type { LiveRoute } from "./livePaths.js";
+import { GRAPH_MAP_WORDS, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
 
 interface PageData {
   page: string;
@@ -288,7 +289,8 @@ function start(): void {
     selected: () => ring,
     isDrawn: (id) => isDrawn(dataOf(id) as never),
     // The item's own entries: the pathfinder (GG4g2), the suppression mark (GG2g4), Set picture… (GG2h1), then why its group is shown as one (GG4i3), last.
-    nodeItems: (id) => [...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
+    // Batch 7 (R32, R62): *Play on the map* on a vehicle or a person, before why its group is shown as one.
+    nodeItems: (id) => [...pathItems(id), ...markItems(id), ...pictureItems(id), ...playItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -297,6 +299,14 @@ function start(): void {
     },
     selectionActions: () => selectionNow().map((action) => ({ says: SELECTION_WORDS[action], act: () => doAction(action) })),
   });
+  /** Batch 7 (R32, R62): *Play on the map* on a vehicle or a person not drawn by hand: the graph's map (R68) with the item to play, a
+   * plain address, so the trail chooses it there by its index and the id stops on the server. */
+  const caseOfPage = data.case;
+  const playItems = (id: string): { says: string; act: () => void }[] => {
+    const item = dataOf(id) as { type?: unknown } | undefined;
+    if (typeof item?.type !== "string" || !playable(item.type) || isDrawn(item as never)) return [];
+    return [{ says: GRAPH_MAP_WORDS.playOnMap, act: () => window.location.assign(playOnGraphMapHref(caseOfPage, id)) }];
+  };
   // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
   const hiddenLinks = new Set<string>();
   const showHidden = region.querySelector<HTMLButtonElement>('button[data-action="show-hidden-links"]');
