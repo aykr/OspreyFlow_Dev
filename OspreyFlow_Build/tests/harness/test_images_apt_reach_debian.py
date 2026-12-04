@@ -1,0 +1,137 @@
+"""Every image of ours reaches Debian over HTTPS and fails on a fetch it cannot make (0.7.5, lane APT,
+4 December 2026), as the Superset image already does (release gate B3b, its own test).
+
+`apt-get update` only warns when it cannot fetch an index, and goes on with the image's old lists. The
+build server refuses outbound HTTP (port 80), so on it every image's distribution fixes (`apt-get
+update && apt-get upgrade`) upgraded nothing, in silence: the release rehearsal found trivy refusing
+six images for fixable Debian HIGHs the skipped upgrade would have brought up. So in every stage that
+runs `apt-get update`, Debian is switched to `https://deb.debian.org` in
+`/etc/apt/sources.list.d/debian.sources` before the first one (every base we build on, bookworm and
+trixie alike, has that file and no `/etc/apt/sources.list`), and every `apt-get update` makes a failed
+fetch an error (`--error-on=any`: apt 2.6 in node:22-slim, 3.0 in python:3.12-slim and 3.13-slim).
+
+node:22-slim carries no CA bundle, so the pages image's update reads one from a Debian stage through
+a bind mount, which leaves nothing behind in the image.
+
+The Dockerfiles are `test_dockerfiles_numeric_user.py`'s `OURS`, read with `make licence-check`'s own
+parser (continued lines joined, comments left out), stage by stage, since each `FROM` starts afresh.
+The model gateway is Wolfi (`apk`) and runs no `apt-get`; Superset is held by its own test."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from tools.licence_check import _instructions
+
+CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
+OURS = sorted(  # `test_dockerfiles_numeric_user.py`'s own list
+    p
+    for p in CORE.rglob("Dockerfile*")
+    if p.is_file() and not {"node_modules", ".venv"} & set(p.parts)
+)
+SOURCES = "/etc/apt/sources.list.d/debian.sources"
+SWITCH = f"sed -i 's|http://deb.debian.org|https://deb.debian.org|g' {SOURCES}"
+SUPERSET = CORE / "deploy" / "superset" / "Dockerfile"
+PAGES = CORE / "apps" / "pages" / "Dockerfile"
+CA_MOUNT = "--mount=type=bind,from=debian-trust,source=/etc/ssl/certs/ca-certificates.crt,target=/etc/ssl/certs/ca-certificates.crt"  # fmt: skip
+
+
+def _text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _stages(text: str) -> list[list[str]]:
+    """Each stage's `RUN` arguments, in order."""
+    stages: list[list[str]] = []
+    for instruction in _instructions(text):
+        word, _, rest = instruction.partition(" ")
+        if word.upper() == "FROM":
+            stages.append([])
+        elif word.upper() == "RUN" and stages:
+            stages[-1].append(rest)
+    return stages
+
+
+def apt_problems(text: str) -> list[str]:
+    """What is wrong: an `apt-get update` that only warns, or a stage whose first update comes before
+    Debian is switched to HTTPS (in an earlier `RUN` of the stage, or earlier in the same one)."""
+    problems: list[str] = []
+    for runs in _stages(text):
+        first = next((i for i, run in enumerate(runs) if "apt-get update" in run), None)
+        if first is None:
+            continue
+        before = " ".join(runs[: first + 1]).split("apt-get update")[0]
+        if SWITCH not in before:
+            problems.append(f"Debian is not reached over HTTPS before: {runs[first]}")
+        for run in runs:
+            for part in run.split("apt-get update")[1:]:
+                if not part.lstrip().startswith("--error-on=any"):
+                    problems.append(f"an apt-get update that only warns: {run}")
+    return problems
+
+
+APT = [p for p in OURS if p != SUPERSET and "apt-get update" in _text(p)]
+
+
+def test_every_debian_image_is_found() -> None:
+    names = {str(p.relative_to(CORE)) for p in APT}
+    assert {
+        "services/api/Dockerfile", "services/ingest/Dockerfile", "services/ner/Dockerfile",
+        "services/worker/Dockerfile", "services/report_sync/Dockerfile", "services/laurium/Dockerfile",
+        "apps/pages/Dockerfile", "harness/Dockerfile",
+    } <= names  # fmt: skip
+
+
+def test_the_model_gateway_runs_no_apt() -> None:
+    litellm = _text(CORE / "deploy" / "litellm" / "Dockerfile")
+    assert "apt-get" not in "\n".join(_instructions(litellm))
+
+
+@pytest.mark.parametrize("dockerfile", APT, ids=lambda p: str(p.relative_to(CORE)))
+def test_debian_is_reached_over_https_and_a_failed_fetch_is_an_error(dockerfile: Path) -> None:
+    assert apt_problems(_text(dockerfile)) == []
+
+
+def test_the_pages_update_reads_a_ca_bundle_it_does_not_ship() -> None:
+    runs = [run for stage in _stages(_text(PAGES)) for run in stage if "apt-get update" in run]
+    assert runs and all(run.startswith(CA_MOUNT) for run in runs)
+
+
+# --- each refusal planted in a real Dockerfile's own text (rule 15) -----------------------------------
+
+
+@pytest.mark.parametrize("dockerfile", APT, ids=lambda p: str(p.relative_to(CORE)))
+def test_the_check_fails_for_an_update_that_only_warns(dockerfile: Path) -> None:
+    planted = _text(dockerfile).replace("apt-get update --error-on=any", "apt-get update", 1)
+    assert any("only warns" in p for p in apt_problems(planted))
+
+
+@pytest.mark.parametrize("dockerfile", APT, ids=lambda p: str(p.relative_to(CORE)))
+def test_the_check_fails_for_debian_over_http(dockerfile: Path) -> None:
+    planted = _text(dockerfile).replace(f"    && {SWITCH} \\\n", "", 1)
+    assert planted != _text(dockerfile)
+    assert any("over HTTPS" in p for p in apt_problems(planted))
+
+
+def test_the_check_fails_for_a_switch_after_the_update() -> None:
+    planted = _text(PAGES).replace(
+        f"    && {SWITCH} \\\n    && apt-get update --error-on=any",
+        f"    && apt-get update --error-on=any && {SWITCH}",
+        1,
+    )
+    assert planted != _text(PAGES)
+    assert any("over HTTPS" in p for p in apt_problems(planted))
+
+
+def test_the_check_fails_for_a_switch_in_another_stage() -> None:
+    """The builder stage's switch does nothing for the stage that ships."""
+    planted = f"FROM python:3.12-slim AS builder\nRUN {SWITCH}\nFROM python:3.12-slim\nRUN apt-get update --error-on=any\n"  # fmt: skip
+    assert any("over HTTPS" in p for p in apt_problems(planted))
+
+
+def test_the_check_fails_for_a_pages_update_without_the_ca_bundle() -> None:
+    planted = _text(PAGES).replace(f"RUN {CA_MOUNT} \\\n", "RUN ", 1)
+    assert planted != _text(PAGES)
+    runs = [run for stage in _stages(planted) for run in stage if "apt-get update" in run]
+    assert not all(run.startswith(CA_MOUNT) for run in runs)
