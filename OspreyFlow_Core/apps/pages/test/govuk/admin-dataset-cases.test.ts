@@ -212,7 +212,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
 
   it("DS33: a delete posted by hand with no confirm, or with another dry run's, is the Conduit's refusal in words, and the layer is kept (AD3j)", async () => {
     const w = await world();
-    for (const fields of [{}, { confirm: "0".repeat(24) }]) {
+    for (const fields of [{}, { confirm: "0".repeat(24) }] as Record<string, string>[]) {
       const res = await post(w, { action: "delete-layer", dataset: "ds-suppliers", case: "c-gone", ...fields });
       expect(res.status, JSON.stringify(fields)).toBe(409);
       expect(textOf(mainOf(res.text))).toContain("Run the delete's dry run first, then delete from its page: nothing was deleted.");
@@ -269,7 +269,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     const result = mainOf((await dry(w, "ds-suppliers", "c-gone", "delete")).text);
     for (const main of [page, result]) expect(main).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
     expect(page).toMatch(/<input type="hidden" name="action" value="dry-run">\n<input type="hidden" name="dataset" value="ds-suppliers">\n<input type="hidden" name="case" value="c-gone">\n<input type="hidden" name="which" value="delete">\n<button type="submit" class="btn">Delete Old orders review&#39;s layer \(dry run\)<\/button>/);
-    expect(result).toMatch(/<input type="hidden" name="action" value="delete-layer">\n<input type="hidden" name="dataset" value="ds-suppliers">\n<input type="hidden" name="case" value="c-gone">\n<button type="submit" class="btn btn--warning">/);
+    expect(result).toMatch(/<input type="hidden" name="action" value="delete-layer">\n<input type="hidden" name="dataset" value="ds-suppliers">\n<input type="hidden" name="case" value="c-gone">\n<input type="hidden" name="confirm" value="[0-9a-f]{24}">\n<button type="submit" class="btn btn--warning">/);
     expect(result).toContain('<a href="/admin?section=datasets&amp;dataset=ds-suppliers">Back to Suppliers</a>');
   });
 });

@@ -377,6 +377,18 @@ class LayerDryRun(BaseModel):
     size_bytes: int = Field(ge=0)
     #: What the action would do, in words.
     would: str
+    #: A delete's alone (the security batch's S8, AD3j): what Admin's *Delete* must name, made for
+    #: this dataset, case, layer, its counts and the person who ran the dry run. Absent for a merge.
+    confirm: str | None = None
+
+
+class LayerDeleteInput(BaseModel):
+    """`POST /v1/admin/datasets/{dataset_id}/cases/{investigation_id}/delete`: the delete dry run's
+    `confirm` (the security batch's S8, AD3j). Anything else is refused as no dry run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confirm: str = ""
 
 
 class DatasetEgressInput(BaseModel):
@@ -883,7 +895,7 @@ ALL_MODELS: list[type[BaseModel]] = [
     ModelRoleStatus, EngineStatus, ScheduleRunView, AdminSchedule, PauseScheduleInput, DataFeed,
     ChangeScheduleInput, AdminDataset, DatasetEgressInput, OrganisationArrival,
     OrganisationLinkInput, DatasetPromotionPolicyInput, DatasetAuthor, AdminDatasetAuthors,
-    AdminLinkedCase, AdminDatasetCases, LayerDryRun,
+    AdminLinkedCase, AdminDatasetCases, LayerDryRun, LayerDeleteInput,
     BuiltInRole, TeamInput, TeamMember, Team, CustomRoleInput, CustomRoleVersion, CustomRole,
     RolesCatalogue, TeamLeadInput, TeamCoverInput, OwnedItem, DisablePlan, OwnedTransfer,
     DisableInput, PersonCaseLevel, AdminPersonRow, CaseWithoutAuthor, AdminPeopleRows,

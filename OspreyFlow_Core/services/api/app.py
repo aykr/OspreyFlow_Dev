@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import hashlib
+import hmac
 import io
 import json
 import logging
@@ -198,6 +200,7 @@ from schemas.admin import (
     GuestSignInInput,
     InviteInput,
     LayerAction,
+    LayerDeleteInput,
     LayerDryRun,
     NeedsYou,
     NeedsYouProposals,
@@ -12667,6 +12670,19 @@ async def cancel_layer_merge(
     )
 
 
+def _layer_delete_confirm(
+    dataset_id: str, row: AdminLinkedCase, layer: str, principal: Principal
+) -> str:
+    """What Admin's *Delete* must name (the security batch's S8, AD3j): the delete dry run's, for
+    this dataset, this case, its layer (an id no answer carries) and its counts now, made by this
+    person. A dry run by another, of another case, or before the layer changed gives another."""
+    named = {
+        "dataset": dataset_id, "case": row.investigation_id, "layer": layer, "by": principal.id,
+        "items": row.items, "links": row.links, "size_bytes": row.size_bytes,
+    }  # fmt: skip
+    return hashlib.sha256(json.dumps(named, sort_keys=True).encode("utf-8")).hexdigest()[:24]
+
+
 async def _delete_layer(
     dataset_id: str,
     investigation_id: str,
@@ -12676,10 +12692,21 @@ async def _delete_layer(
     graph: GraphPort,
     promotions: Promotions,
     audit: AuditWriter,
+    *,
+    confirm: str | None = None,
 ) -> LayerDeleted:
-    _, _, layer = await _removed_case(
+    """`confirm` is Admin's alone: given, it must be the delete dry run's for the layer as it is
+    now (AD3j), checked after the case's own refusals and before anything is audited or written."""
+    _, row, layer = await _removed_case(
         dataset_id, investigation_id, principal, datasets, investigations, graph
     )
+    if confirm is not None and not hmac.compare_digest(
+        confirm, _layer_delete_confirm(dataset_id, row, layer, principal)
+    ):
+        raise LayerActionRefused(
+            409, "dry_run_first",
+            "Run the delete's dry run first, then delete from its page: nothing was deleted.",
+        )  # fmt: skip
     # Audited before anything is written (ADR-127 Amendment 23's order).
     await _audit_promotion(
         audit, principal, "delete_layer", investigation_id, 0, dataset_id=dataset_id,
@@ -12719,14 +12746,18 @@ async def admin_delete_removed_case_layer(
     graph: GraphDep,
     promotions: PromotionsDep,
     audit: AuditDep,
+    body: LayerDeleteInput | None = None,
 ) -> LayerDeleted:
     """*Delete* by an administrator (Admin › Datasets), after its dry run, of the dataset's own
     unit alone (the owner's ruling of 9 November 2026; ADR-143 Amendment 5): a destructive write
     with no undo. Another unit's administrator, or one with no unit, is answered as for a dataset
-    that does not exist, before anything is read (fails closed)."""
+    that does not exist, before anything is read (fails closed). The security batch's S8 (AD3j):
+    it names the delete dry run's `confirm` (`_layer_delete_confirm`), or is refused 409
+    `dry_run_first` with nothing deleted: a hand-made POST no longer deletes unseen."""
     await _admin_dataset_of_own_unit(datasets, dataset_id, principal)
     return await _delete_layer(dataset_id, investigation_id, principal, datasets, investigations,
-                               graph, promotions, audit)  # fmt: skip
+                               graph, promotions, audit,
+                               confirm=body.confirm if body is not None else "")  # fmt: skip
 
 
 @app.get("/v1/datasets/{dataset_id}/model", dependencies=_EDITS_THE_MODEL)
@@ -23154,6 +23185,8 @@ def _size_words(size: int) -> str:
 @app.post(
     "/v1/admin/datasets/{dataset_id}/cases/{investigation_id}/{action}/dry-run",
     dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))],
+    # A merge's dry run carries no `confirm` at all (AD3j).
+    response_model_exclude_none=True,
 )
 async def layer_action_dry_run_route(
     dataset_id: str,
@@ -23237,9 +23270,12 @@ async def layer_action_dry_run_route(
         resolved_query={"dataset_id": dataset_id, "action": action},
         result_cardinality=row.items + row.links,
     )
+    # AD3j (the security batch's S8): a delete's dry run gives what Admin's *Delete* must name.
+    layer = await datasets.layer_of_case(investigation_id) if action == "delete" else None
     return LayerDryRun(
         investigation_id=investigation_id, action=action, items=row.items, links=row.links,
         size_bytes=row.size_bytes, would=would,
+        confirm=_layer_delete_confirm(dataset_id, row, layer, principal) if layer else None,
     )  # fmt: skip
 
 

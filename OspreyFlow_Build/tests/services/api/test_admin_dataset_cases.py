@@ -432,6 +432,9 @@ def test_a_dry_run_counts_and_writes_nothing(world: SimpleNamespace) -> None:
     # ADR-143 Amendment 5 decision 11 (L2.5c's review): the counts, never "would delete N".
     assert "withdraws those not promoted" in deleted.json()["would"]
     assert "Would delete" not in deleted.json()["would"]
+    # AD3j (the security batch's S8): a delete's dry run carries what Admin's Delete must name; a
+    # merge's carries none.
+    assert isinstance(deleted.json()["confirm"], str) and "confirm" not in body
     assert _state(world) == before
     # Each dry run counts the one layer it is about, not every case's.
     assert [asked for asked, _ in world.graph.asked] == [[world.layers["gone-1"]]] * 2

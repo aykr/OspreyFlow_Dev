@@ -6,6 +6,7 @@ export type Items = number;
 export type Links = number;
 export type SizeBytes = number;
 export type Would = string;
+export type Confirm = string | null;
 
 /**
  * A removed case's *Merge into the dataset* or *Delete*, run dry: what it would touch, in
@@ -18,4 +19,5 @@ export interface LayerDryRun {
   links: Links;
   size_bytes: SizeBytes;
   would: Would;
+  confirm?: Confirm;
 }

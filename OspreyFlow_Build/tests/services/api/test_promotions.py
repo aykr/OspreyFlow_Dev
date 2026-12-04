@@ -1157,8 +1157,6 @@ def test_an_administrators_delete_names_its_dry_run_or_is_refused_and_withdraws_
     deleted = _as("ada").post(path, json={"confirm": confirm})
     assert deleted.status_code == 200, deleted.text
     assert pw.graph.node(drawn["element_id"]).audit.reverted
-    # A merge's dry run gives none: it is not a delete's.
-    assert "confirm" not in _as("ada").post(f"/v1/admin/datasets/src/cases/{K}/merge/dry-run").json()
 
 
 def test_an_administrator_deletes_a_removed_cases_layer_and_never_an_open_ones(
