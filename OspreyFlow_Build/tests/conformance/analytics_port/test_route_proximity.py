@@ -368,3 +368,143 @@ async def test_a_malformed_question_is_refused_before_a_read(
         response = await client.post(route, json=body)
     assert response.status_code == 422
     assert counting.asked == 0
+
+
+# --- S2 (security list row S2; R47): an end the person may not see, at the route, the routes on -----------------
+#
+# Security fix A1 (ADR-010 Amendment 3): an event is read only by a person who may read its own marking and both its
+# ends'. Here the read or the incident is OFFICIAL, and one of its ends (the subject, the camera, the incident item or
+# its place) is SECRET in the graph store, given through the conformance seam (`ends=`). Asked as the routes really
+# receive it, with the routes as they ship: no switch overridden, so these answer only once A1 turns them on. A hidden
+# end never changes a count, a time apart, a position, a ranking or a "seen together" pair: the answer equals the one
+# over a store without the events naming it. The SECRET reader's answer differs, so no case is vacuous.
+
+
+def _secret() -> Any:
+    from schemas.domain import Handling
+
+    return Handling(classification="SECRET", handling_code="P", owning_unit="unit-1", originator="unit-1")
+
+
+@asynccontextmanager
+async def _as_shipped(
+    factory: AnalyticsAdapterFactory, events: list[EventRecord], ends: dict[str, Any], principal: Principal
+) -> AsyncIterator[httpx.AsyncClient]:
+    async with factory.context(events, ends=ends) as adapter:
+        app.dependency_overrides[get_principal] = lambda: principal
+        app.dependency_overrides[get_analytics] = lambda: adapter
+        app.dependency_overrides[get_audit] = lambda: _Audit()
+        app.dependency_overrides[get_investigations] = lambda: _Cases({CASE})
+        app.dependency_overrides[get_working_set] = lambda: _WorkingSet()
+        try:
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://conduit") as client:
+                yield client
+        finally:
+            app.dependency_overrides.clear()
+
+
+async def _shipped(
+    factory: AnalyticsAdapterFactory, events: list[EventRecord], route: str, body: dict[str, Any],
+    ends: dict[str, Any] | None = None, principal: Principal = ANALYST,
+) -> tuple[int, Any]:  # fmt: skip
+    async with _as_shipped(factory, events, ends or {}, principal) as client:
+        response = await client.post(route, json=body)
+    return response.status_code, response.json()
+
+
+def _at(camera: str, subject: str, at: datetime, edge: str, lat: float = 10.05, lon: float = 20.05) -> EventRecord:
+    return _event(
+        occurred_at=at, edge_type="present_at", source_id=subject, target_id=camera, lat=lat, lon=lon,
+        edge_id=edge, investigation_scope=CASE,
+    )  # fmt: skip
+
+
+def _hidden_end_story(end: str) -> tuple[list[EventRecord], str]:
+    """OFFICIAL events naming one SECRET end, by the end hidden. Each would change the near answer if counted: a
+    hidden car at the top; the van's nearest read moved nearer, to another position; a third incident for the van."""
+    day3 = T0 + timedelta(days=14)
+    if end == "subject":
+        return [_at("cam-east", "car-secret", T0, "pa-cs1"), _at("cam-east", "car-secret", T0 + timedelta(days=7),
+                "pa-cs2"), _at("cam-east", "car-secret", T0 + timedelta(minutes=1), "pa-cs3")], "car-secret"  # fmt: skip
+    if end == "camera":
+        return [_at("cam-secret", "van", T0 - timedelta(minutes=1), "pa-vs", lat=10.09, lon=20.09)], "cam-secret"
+    if end == "incident item":
+        return [_incident(day3, "inc-secret"), _at("cam-east", "van", day3, "pa-v3")], "inc-secret"
+    return [_event(occurred_at=day3, edge_type="occurred_at", source_id="inc-3", target_id="yard-secret",
+                   edge_id="occ-3", investigation_scope=CASE), _at("cam-east", "van", day3, "pa-v3")], "yard-secret"
+
+
+ENDS_HIDDEN = ["subject", "camera", "incident item", "incident place"]
+
+
+@pytest.mark.parametrize("end", ENDS_HIDDEN)
+async def test_near_counts_ranks_and_times_no_read_or_incident_by_an_end_the_person_cannot_see(
+    factory: AnalyticsAdapterFactory, end: str
+) -> None:
+    """Red while the route is off (501). With the event predicate cut back to the event's own marking, red for the
+    leak itself: the hidden car ranked first, the van's match moved nearer, or a third incident counted."""
+    hidden, node = _hidden_end_story(end)
+    story = _story()
+    without = await _shipped(factory, story, NEAR, _near_body())
+    with_it = await _shipped(factory, [*story, *hidden], NEAR, _near_body(), ends={node: _secret()})
+    assert without[0] == 200, without
+    assert with_it == without
+    assert node not in str(with_it[1])
+    assert [(s["node_id"], s["incidents"], s["days"]) for s in with_it[1]["subjects"]] == [("van", 2, 2), ("pickup", 1, 1)]
+    cleared = await _shipped(factory, [*story, *hidden], NEAR, _near_body(), ends={node: _secret()}, principal=CLEARED)
+    assert cleared != without
+
+
+async def test_an_end_not_known_is_read_by_no_one_at_the_near_route(factory: AnalyticsAdapterFactory) -> None:
+    """Fail closed (decision 3): an end whose marking is not known is read by no one, the most cleared included."""
+    hidden, node = _hidden_end_story("subject")
+    story = _story()
+    for principal in (ANALYST, CLEARED):
+        without = await _shipped(factory, story, NEAR, _near_body(), principal=principal)
+        with_it = await _shipped(factory, [*story, *hidden], NEAR, _near_body(), ends={node: None}, principal=principal)
+        assert without[0] == 200, without
+        assert with_it == without
+
+
+@pytest.mark.parametrize("end", ["camera", "subject"])
+async def test_seen_together_pairs_no_read_by_an_end_the_person_cannot_see(
+    factory: AnalyticsAdapterFactory, end: str
+) -> None:
+    """The van and the pickup at a SECRET camera, two minutes apart: no pair, and the total is unchanged. With the
+    pickup itself SECRET, naming it answers exactly as naming a subject no store holds."""
+    story = _story()
+    if end == "camera":
+        hidden = [_at("cam-secret", "van", T0 + timedelta(days=1), "pa-x1"),
+                  _at("cam-secret", "pickup", T0 + timedelta(days=1, minutes=2), "pa-x2")]  # fmt: skip
+        without = await _shipped(factory, story, TOGETHER, _together_body())
+        with_it = await _shipped(factory, [*story, *hidden], TOGETHER, _together_body(), ends={"cam-secret": _secret()})
+        assert without[0] == 200, without
+        assert with_it == without and with_it[1]["total"] == 1
+        cleared = await _shipped(factory, [*story, *hidden], TOGETHER, _together_body(),
+                                 ends={"cam-secret": _secret()}, principal=CLEARED)  # fmt: skip
+        assert cleared[1]["total"] == 2
+        return
+    named = await _shipped(factory, story, TOGETHER, _together_body(), ends={"pickup": _secret()})
+    nowhere = await _shipped(factory, story, TOGETHER, _together_body(subjects=["van", "pickup-nowhere"]))
+    assert named[0] == nowhere[0] == 200, (named, nowhere)
+    assert {k: v for k, v in named[1].items() if k != "subjects"} == {
+        k: v for k, v in nowhere[1].items() if k != "subjects"
+    }
+    assert named[1]["total"] == 0
+    cleared = await _shipped(factory, story, TOGETHER, _together_body(), ends={"pickup": _secret()}, principal=CLEARED)
+    assert cleared[1]["total"] == 1
+
+
+async def test_a_read_by_a_hidden_end_moves_no_bound_at_the_route(
+    factory: AnalyticsAdapterFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """At the bound, reads at a SECRET camera are not counted toward it: answered as without them, never refused
+    (a refusal's count that moved with what is hidden would tell the person it is there)."""
+    monkeypatch.setattr(proximity, "MAX_SIGHTINGS", 3)
+    story = _story()
+    hidden = [_at("cam-secret", "van", T0, "pa-b1"), _at("cam-secret", "bike", T0, "pa-b2")]
+    without = await _shipped(factory, story, NEAR, _near_body())
+    with_it = await _shipped(factory, [*story, *hidden], NEAR, _near_body(), ends={"cam-secret": _secret()})
+    assert without[0] == 200, without
+    assert with_it == without
