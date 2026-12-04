@@ -207,6 +207,8 @@ const STARTS = [
   `/cases/link-types?case=${CASE}&new=1`,
   `/cases/document?case=${CASE}&add=1`,
   `/cases/dossier?case=${CASE}&node=n-crane`,
+  // O2 of the sweep's review: Connection strength is no longer offered to this reader, but its address may be typed by hand.
+  `/connection-strength?case=${CASE}`,
 ];
 
 /** The walk: from every start, every way on, each address opened once; what lands on Page not found, and what no recording answers. */

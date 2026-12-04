@@ -156,8 +156,19 @@ describe("connection strength on the GOV.UK tree", () => {
     expect(res.text).not.toContain("influencer_refused");
   });
 
-  it("CN5: access control, the read: without investigate, with no level, or a case not there: the unknown path's page, byte for byte", async () => {
-    for (const [reader, path] of [["strength-no-right", PAGE], ["strength-outsider", PAGE], ["strength-outsider", "/connection-strength?case=no-such-case"]] as [string, string][]) {
+  it("CN5: access control, the read: without investigate, the right named in words, a 403, and nothing of the case; with no level, or a case not there: the unknown path's page, byte for byte", async () => {
+    // O2 of the sweep's review (REQ-044): the address typed by hand by a reader without the right, answered as the real Conduit answers
+    // it (the golden's 403 `right_required` naming `investigate`), names the right; never Page not found, never the route's words.
+    const nr = await visit("strength-no-right");
+    const refused = await nr.get(PAGE);
+    expect(refused.status).toBe(403);
+    expect(words(refused.text)).toContain("Connection strength needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.");
+    expect(refused.text).not.toContain("right_required");
+    expect(refused.text).not.toMatch(/<title>\s*Page not found/);
+    // Nothing of the case: no influencer, no form; the way on is the case's graph.
+    expect(mainOf(refused.text)).not.toMatch(/<table|<form/i);
+    expect(mainOf(refused.text)).toContain(`href="/cases/graph?case=${CASE}"`);
+    for (const [reader, path] of [["strength-outsider", PAGE], ["strength-outsider", "/connection-strength?case=no-such-case"]] as [string, string][]) {
       const v = await visit(reader);
       const res = await v.get(path);
       expect(res.status, reader).toBe(404);
