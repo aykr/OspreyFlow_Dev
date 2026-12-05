@@ -744,6 +744,7 @@ from .dataset_scope import (
     scope_to_dataset,
     unit_datasets,
 )
+from .dataset_twins import register_dataset_twins
 from .dataset_types_graph import DatasetTypesGraph
 from .datasets import (
     DRAWN,
@@ -3152,6 +3153,19 @@ def require_right_recording_refusal(right: Right) -> Any:
 
 
 InvestigationViewerDep = Annotated[Investigation, Depends(_authorized_at(AccessLevel.VIEWER))]
+
+
+def _case_of(investigation: Investigation | None) -> str:
+    """The case a pipeline route records: none (`""`) through a dataset twin (`dataset_twins.py`;
+    ADR-140 Amendment 25 draft, decision 3), whose rule gate then reads the deployment's rules
+    alone."""
+    return investigation.id if investigation is not None else ""
+
+
+def _schedule_case_of(investigation: Investigation | None) -> str | None:
+    """The case a schedule (or an orchestrator's ownership) keeps: none through a dataset twin,
+    whose scheduled runs scope the owner to the pipeline's own dataset (decision 3)."""
+    return investigation.id if investigation is not None else None
 
 
 _AT_EDITOR = _authorized_at(AccessLevel.EDITOR)
@@ -13481,7 +13495,7 @@ async def start_dataset_load(
         await audit.record(
             principal=principal,
             action="refuse_dataset_load",
-            investigation_id=investigation.id,
+            investigation_id=_case_of(investigation),
             resolved_query={"dataset_id": dataset_id, "reason": "not_found"},
             result_cardinality=0,
         )
@@ -13489,7 +13503,7 @@ async def start_dataset_load(
     try:
         load, recipes = await plan_a_load(
             dataset_id=dataset_id,
-            investigation_id=investigation.id,
+            investigation_id=_case_of(investigation),
             starter=principal,
             expected_order_version=body.expected_order_version,
             listing=await studio_recipes.list_all(principal),
@@ -13502,7 +13516,7 @@ async def start_dataset_load(
         await audit.record(
             principal=principal,
             action="refuse_dataset_load",
-            investigation_id=investigation.id,
+            investigation_id=_case_of(investigation),
             resolved_query={"dataset_id": dataset_id, "reason": refused.reason},
             result_cardinality=0,
         )
@@ -13510,7 +13524,7 @@ async def start_dataset_load(
     await audit.record(
         principal=principal,
         action="start_dataset_load",
-        investigation_id=investigation.id,
+        investigation_id=_case_of(investigation),
         resolved_query={
             "dataset_id": dataset_id,
             "load_id": load.load_id,
@@ -13529,7 +13543,7 @@ async def start_dataset_load(
         await audit.record(
             principal=principal,
             action="finish_dataset_load",
-            investigation_id=investigation.id,
+            investigation_id=_case_of(investigation),
             resolved_query={
                 "dataset_id": dataset_id,
                 "load_id": done.load_id,
@@ -15212,7 +15226,7 @@ async def _studio_dry_run(
     # load, each as its author, through a gate whose alert store, quarantine and signature set
     # refuse every call — Verify writes nothing.
     gate = await _rule_gate(
-        investigation.id, loader=principal, graph=graph, analytics=analytics, scheme=scheme,
+        _case_of(investigation), loader=principal, graph=graph, analytics=analytics, scheme=scheme,
         typology_rules=typology_rules, principal_resolver=principal_resolver,
         screening=screening_lists, compute=compute, patterns=patterns_store,
         hotlists=hotlists_store, ontology=ontology, recipe_id=recipe.recipe_id,
@@ -15238,7 +15252,7 @@ async def _studio_dry_run(
         graph,
         ontology,
         row_keys=recipe_runs,
-        investigation_id=investigation.id,
+        investigation_id=_case_of(investigation),
         checks=judge_checks,
         locations=locations,
         staging=StagedTestInputs(
@@ -15363,7 +15377,7 @@ async def preview_studio_recipe_graph(
     await audit.record(
         principal=principal,
         action="preview_studio_recipe_graph",
-        investigation_id=investigation.id,
+        investigation_id=_case_of(investigation),
         resolved_query={"recipe_id": recipe.recipe_id, "would_raise": len(report.would_raise)},
         result_cardinality=len(report.nodes) + len(report.edges),
     )
@@ -15387,11 +15401,11 @@ async def read_load_checks(
 ) -> LoadChecksView:
     """The pipeline's "Checks on load" step: the case's and the deployment's load-time rules the
     engineer may attach, read within their reach, and what has been chosen."""
-    rules = await typology_rules.list_for_case(investigation.id, principal)
+    rules = await typology_rules.list_for_case(_case_of(investigation), principal)
     record = await typology_rules.load_checks(recipe.recipe_id)
     view = checks_view(recipe.recipe_id, rules, record, ontology)
     await audit.record(principal=principal, action="read_load_checks",
-                       investigation_id=investigation.id,
+                       investigation_id=_case_of(investigation),
                        resolved_query={"recipe_id": recipe.recipe_id},
                        result_cardinality=len(view.available))  # fmt: skip
     return view
@@ -15414,7 +15428,7 @@ async def set_load_checks(
     It names rules, never carries one — engineers attach rules, they do not author analyst rules
     (decision 6). A rule not offered, or a hold on a rule that runs after commit, is refused in
     words. Audited."""
-    rules = await typology_rules.list_for_case(investigation.id, principal)
+    rules = await typology_rules.list_for_case(_case_of(investigation), principal)
     try:
         checks = check_choice(body.checks, rules)
     except ChecksRefused as refused:
@@ -15423,7 +15437,7 @@ async def set_load_checks(
         ) from refused
     record = await typology_rules.set_load_checks(recipe.recipe_id, checks, principal)
     await audit.record(principal=principal, action="load_checks_set",
-                       investigation_id=investigation.id,
+                       investigation_id=_case_of(investigation),
                        resolved_query={"recipe_id": recipe.recipe_id,
                                        "checks": [c.model_dump() for c in checks]},
                        result_cardinality=len(checks))  # fmt: skip
@@ -15567,7 +15581,7 @@ async def publish_studio_recipe(
         schedule_watch=body.schedule_watch,
         now=datetime.now(UTC),
         schedule_timezone=body.schedule_timezone,
-        schedule_case=investigation.id,
+        schedule_case=_schedule_case_of(investigation),
     )
     await audit.record(
         principal=principal,
@@ -15619,7 +15633,7 @@ async def update_studio_recipe_schedule(
         schedule_cron=body.schedule_cron,
         schedule_watch=body.schedule_watch,
         schedule_timezone=body.schedule_timezone,
-        schedule_case=investigation.id,
+        schedule_case=_schedule_case_of(investigation),
     )
     await _commit_schedule(updated, repo_root)
     await audit.record(
@@ -15880,7 +15894,7 @@ async def run_studio_recipe(
         ),
         principal=principal,
         recipe=recipe,
-        investigation_id=investigation.id,
+        investigation_id=_case_of(investigation),
         source_location=body.source_location,
         trigger="manual",
     )
@@ -20552,7 +20566,7 @@ async def mark_pipeline_owned_externally(
         recipe.recipe_id,
         client_id=body.client_id,
         owner=principal.id,
-        case=investigation.id,
+        case=_schedule_case_of(investigation),
         now=datetime.now(UTC),
     )
     await audit.record(
@@ -23821,3 +23835,12 @@ async def stream(websocket: WebSocket, investigation_id: str) -> None:
     finally:
         await pubsub.unsubscribe(channel)
         await pubsub.aclose()
+
+
+# ADR-140 Amendment 25 (draft, decision 2): every pipeline route of a case has its dataset twin,
+# made last, from the routes as they stand.
+DATASET_TWINS = register_dataset_twins(
+    app,
+    gate=StudioDatasetDep,
+    instead={refuse_loading_in_a_composite_case: refuse_loading_a_composite},
+)

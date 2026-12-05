@@ -593,6 +593,13 @@ NOT_BY_THE_ROUTE = {
     # rejected[its-kind]`. The dry run writes nothing.
     "/v1/datasets/{dataset_id}/merges",
     "/v1/datasets/{dataset_id}/merges/dry-run",
+    # The same five through a dataset, with no case (ADR-140 Amendment 25 draft, decision 2): each
+    # its case route's twin, writing nothing for the same reason.
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/verify",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/preview-graph",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/map/handling-preview",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/staging-preview",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/sql-check",
     # IS6a (ADR-141 Amendment 2): the stored order the dataset's pipelines run in. It writes one
     # row of the order, loads nothing and runs nothing, and its entries are the pipelines the
     # saver sees that are the path's dataset's own (a composite has none, so its order can only

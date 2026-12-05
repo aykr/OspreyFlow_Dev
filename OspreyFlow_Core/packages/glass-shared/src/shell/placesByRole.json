@@ -94,10 +94,14 @@
    "answered_hidden": [
     "add_dataset_gazetteer_route",
     "read_pipeline_quota",
+    "read_pipeline_quota_of_dataset",
     "recipe_runs_route",
+    "recipe_runs_route_of_dataset",
     "remove_dataset_gazetteer_route",
     "run_studio_recipe",
-    "start_dataset_load"
+    "run_studio_recipe_of_dataset",
+    "start_dataset_load",
+    "start_dataset_load_of_dataset"
    ]
   },
   "none": {
@@ -133,6 +137,7 @@
     "list_deployment_list_imports",
     "list_deployment_lists",
     "read_pipeline_owned_externally",
+    "read_pipeline_owned_externally_of_dataset",
     "refresh_deployment_list",
     "set_deployment_list_schedule"
    ]
@@ -451,7 +456,8 @@
    ],
    "places": [],
    "answered_hidden": [
-    "publish_studio_recipe"
+    "publish_studio_recipe",
+    "publish_studio_recipe_of_dataset"
    ]
   },
   "right:read_alert_queue": {
@@ -589,10 +595,14 @@
    "answered_hidden": [
     "add_dataset_gazetteer_route",
     "read_pipeline_quota",
+    "read_pipeline_quota_of_dataset",
     "recipe_runs_route",
+    "recipe_runs_route_of_dataset",
     "remove_dataset_gazetteer_route",
     "run_studio_recipe",
-    "start_dataset_load"
+    "run_studio_recipe_of_dataset",
+    "start_dataset_load",
+    "start_dataset_load_of_dataset"
    ]
   },
   "right:schedule_pipelines": {
@@ -601,7 +611,8 @@
    ],
    "places": [],
    "answered_hidden": [
-    "read_pipeline_owned_externally"
+    "read_pipeline_owned_externally",
+    "read_pipeline_owned_externally_of_dataset"
    ]
   },
   "right:share_case": {
@@ -636,7 +647,9 @@
    "places": [],
    "answered_hidden": [
     "preview_studio_recipe_graph",
-    "verify_studio_recipe"
+    "preview_studio_recipe_graph_of_dataset",
+    "verify_studio_recipe",
+    "verify_studio_recipe_of_dataset"
    ]
   },
   "right:write_sql_transforms": {
@@ -645,7 +658,8 @@
    ],
    "places": [],
    "answered_hidden": [
-    "check_studio_recipe_sql"
+    "check_studio_recipe_sql",
+    "check_studio_recipe_sql_of_dataset"
    ]
   },
   "rule_author": {
@@ -668,12 +682,19 @@
    "places": [],
    "answered_hidden": [
     "clear_pipeline_owned_externally",
+    "clear_pipeline_owned_externally_of_dataset",
     "mark_pipeline_owned_externally",
+    "mark_pipeline_owned_externally_of_dataset",
     "pause_recipe_schedule",
+    "pause_recipe_schedule_of_dataset",
     "publish_studio_recipe",
+    "publish_studio_recipe_of_dataset",
     "read_pipeline_owned_externally",
+    "read_pipeline_owned_externally_of_dataset",
     "resume_recipe_schedule",
-    "update_studio_recipe_schedule"
+    "resume_recipe_schedule_of_dataset",
+    "update_studio_recipe_schedule",
+    "update_studio_recipe_schedule_of_dataset"
    ]
   },
   "source_author": {

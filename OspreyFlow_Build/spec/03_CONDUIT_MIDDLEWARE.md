@@ -789,6 +789,45 @@ POST   /v1/investigations/{id}/ingest/recipes/{recipe_id}/publish               
 POST   /v1/investigations/{id}/ingest/recipes/{recipe_id}/versions                Publish: reopen a published recipe as a new draft version
 PATCH  /v1/investigations/{id}/ingest/recipes/{recipe_id}/schedule                Publish: change a published recipe's schedule
 (ADR-099 Amendment 3: every route above is the case's, a recipe the dataset's of the case it was made in, found, listed, verified, published and run only in a case reading it; reads at Viewer, changes at Editor, each on top of its Studio role. The connector and transform catalogues stay global: they describe the system, not data.)
+
+Load data on a dataset, with no case (FC14; R90, R102; ADR-140 Amendment 25 draft, for the owner, decisions 2 to 4):
+each route above, and the dataset map's load, has a dataset twin. The same handler, asking the same rights, behind
+the dataset's own gate (a dataset of the reader's unit; another unit's, a case's layer and a missing one are one 404)
+in place of the case's level (`services/api/dataset_twins.py`). Through a twin a run records no case, a schedule
+keeps none (its scheduled runs scope the owner to the pipeline's dataset) and the checks offered on load are the
+deployment's alone. `test_dataset_studio_routes.py` holds each twin to its case route.
+GET    /v1/datasets/{dataset_id}/ingest/recipe-registry
+GET    /v1/datasets/{dataset_id}/ingest/recipes
+POST   /v1/datasets/{dataset_id}/ingest/recipes
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}
+PATCH  /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks
+PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/map/handling-preview
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/map/sample-rows/{row_index}
+DELETE /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/owned-externally
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/owned-externally
+PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/owned-externally
+PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/pipeline
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/pipeline/yaml
+PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/pipeline/yaml
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/preview-graph
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/profile
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/publish
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/quota
+PUT    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/row-template
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/run
+GET    /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/runs
+PATCH  /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/schedule
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/schedule/pause
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/schedule/resume
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/sql-check
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/staging-preview
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/verify
+POST   /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/versions
+GET    /v1/datasets/{dataset_id}/ingest/source-files
+POST   /v1/datasets/{dataset_id}/ingest/source-files
+POST   /v1/datasets/{dataset_id}/loads
 ```
 
 **Connect (`POST`/`GET`/`PATCH .../recipes`) is `SOURCE_AUTHOR`-gated**, the studio role that also

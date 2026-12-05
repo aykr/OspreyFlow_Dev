@@ -10,7 +10,8 @@ is a function carrying `@app.<method>("/…")` (or `@router.…`). Route files e
 (`OTHER_ROUTE_FILES`: each with the reason it sends nothing out of the product), so a new route file
 anywhere fails until it is weighed. The runtime app's own routes are compared with the scan's
 (`test_the_scan_sees_every_route_the_app_serves`), so a route registered in a way the syntax cannot
-see (`add_api_route`, an included router) fails too.
+see (`add_api_route`, an included router) fails too, but for a dataset twin, judged as the case route's
+handler it calls (`dataset_twins.py`).
 
 **What it asks**, in three steps, each a test with its planted fault red:
 
@@ -374,7 +375,9 @@ def test_the_scan_sees_every_route_the_app_serves(handlers: list[Handler]) -> No
     from fastapi.routing import APIRoute
     from services.api.app import app
 
-    served = {r.endpoint.__name__ for r in app.routes if isinstance(r, APIRoute)}
+    # A dataset twin (`dataset_twins.py`, ADR-140 Amendment 25 draft) is its case route's own handler, called with no
+    # case: the scan judges it as that handler. Any other route the syntax cannot see still fails here.
+    served = {getattr(r.endpoint, "twin_of", r.endpoint).__name__ for r in app.routes if isinstance(r, APIRoute)}
     scanned = {h.name for h in handlers if h.file == "app.py"}
     assert served - scanned == set(), (
         f"served but not found by the scan: {sorted(served - scanned)}"

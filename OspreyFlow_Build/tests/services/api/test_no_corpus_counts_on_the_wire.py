@@ -620,6 +620,9 @@ NON_JSON_ROUTES: dict[str, str] = {
     "DELETE /v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/owned-externally": (
         "204, no body"
     ),
+    "DELETE /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/owned-externally": (
+        "204, no body (the case route's dataset twin, ADR-140 Amendment 25 draft)"
+    ),
     "PUT /v1/investigations/{investigation_id}/access": "204, no body",
     "PUT /v1/investigations/{investigation_id}/access/grants/{account_id}": "204, no body",
     "DELETE /v1/investigations/{investigation_id}/access/grants/{account_id}": "204, no body",
