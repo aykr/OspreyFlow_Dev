@@ -105,6 +105,7 @@
           "investigate",
           "load_screening_lists",
           "merge_datasets",
+          "merge_submitted",
           "operate_schedules",
           "propose_link_type",
           "publish_pipelines",

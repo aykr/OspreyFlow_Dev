@@ -22,6 +22,7 @@
           "load_screening_lists",
           "manage_strength_influencers",
           "merge_datasets",
+          "merge_submitted",
           "operate_schedules",
           "promote_to_dataset",
           "propose_link_type",
@@ -40,9 +41,11 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
+          "submit_data",
           "trace_ownership",
           "triage_alerts",
           "verify_pipelines",
+          "verify_submitted",
           "work_cases"
         ]
       },
@@ -277,6 +280,7 @@
           "load_screening_lists",
           "manage_strength_influencers",
           "merge_datasets",
+          "merge_submitted",
           "operate_schedules",
           "promote_to_dataset",
           "propose_link_type",
@@ -295,9 +299,11 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
+          "submit_data",
           "trace_ownership",
           "triage_alerts",
           "verify_pipelines",
+          "verify_submitted",
           "work_cases"
         ]
       },
@@ -531,6 +537,7 @@
           "load_screening_lists",
           "manage_strength_influencers",
           "merge_datasets",
+          "merge_submitted",
           "operate_schedules",
           "promote_to_dataset",
           "propose_link_type",
@@ -549,9 +556,11 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
+          "submit_data",
           "trace_ownership",
           "triage_alerts",
           "verify_pipelines",
+          "verify_submitted",
           "work_cases"
         ]
       },

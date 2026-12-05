@@ -202,7 +202,12 @@ ADMINISTRATION_RIGHTS = frozenset({
 
 #: A right whose name on screen is not its id with spaces (RIGHT_NAMES in the Glass's
 #: `packages/glass-shared/src/help/roles.ts`).
-RIGHT_NAMES: dict[str, str] = {"edit_target_model": "Edit domain model"}
+RIGHT_NAMES: dict[str, str] = {
+    "edit_target_model": "Edit domain model",
+    # R94's own names for them.
+    "verify_submitted": "Verify submitted data",
+    "merge_submitted": "Merge submitted data",
+}
 
 
 def right_name(right: Right | str) -> str:

@@ -161,3 +161,12 @@ def test_the_administration_rights_are_the_a_rights() -> None:
     assert {r.value for r in ADMINISTRATION_RIGHTS} == {
         "administer_system", "manage_people", "manage_dashboards", "operate_schedules",
         "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"}  # fmt: skip
+
+
+def test_r94_s_rights_are_named_as_r94_says_them() -> None:
+    """R94 names them *Submit data*, *Verify submitted data* and *Merge submitted data*: the last two are not their ids
+    with spaces, so `RIGHT_NAMES` holds them (its Glass copy is held to it by `test_people_section_words.py`)."""
+    from schemas.rights import right_name
+
+    assert [right_name(r) for r in (Right.SUBMIT_DATA, Right.VERIFY_SUBMITTED, Right.MERGE_SUBMITTED)] == [
+        "Submit data", "Verify submitted data", "Merge submitted data"]  # fmt: skip

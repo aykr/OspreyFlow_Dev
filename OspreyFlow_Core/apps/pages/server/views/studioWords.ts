@@ -249,7 +249,11 @@ export function stripRows(items: readonly string[]): { key: string; value: strin
 // -------------------------------------------------------------------------------------------------- the rights gate
 
 /** The screens' name for a right: `edit_target_model` is "Edit domain model"; any other is its words capitalised. */
-const RIGHT_NAMES: Record<string, string> = { edit_target_model: "Edit domain model" };
+const RIGHT_NAMES: Record<string, string> = {
+  edit_target_model: "Edit domain model",
+  verify_submitted: "Verify submitted data",
+  merge_submitted: "Merge submitted data",
+};
 
 export function rightName(right: string): string {
   const named = RIGHT_NAMES[right];
