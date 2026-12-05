@@ -17,7 +17,8 @@
  *    strip, raised as the module draws, is `test/govuk/live-graph-marking.spec.ts`'s
  *  - a layer drawn in the wrong colours (black service navigation, blue footer rule, a black strip)       -> FX1 (L)
  *  - a page of a place with its place not current, or "Where you are" not naming it (review M1)          -> FX1 (L)
- *  - a case's page that has read its case (or the case list) whose "Where you are" does not end with its name (S2) -> FX1 (L)
+ *  - a case's page whose "Where you are" does not end with its name (S2 (ii): the frame reads the person's case list) -> FX1 (L)
+ *  - a case the person cannot open named, or the list read with anything but the person's own, once           -> S2
  *  - Ask AI outside a case, or missing inside one                                                         -> FX1 (L)
  *  - a context bar box with no label one can see (review S1), or a layer off the sketch's height (S7)     -> FX1 (L)
  *  - each check shown red on a real page with one thing changed, in the shape the defect takes (rule 15)  -> FX0
@@ -27,7 +28,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { builtStylesheet } from "./contrast.js";
 import { frameProblems } from "./frameChecks.js";
-import { closeAll, openPage } from "./page.js";
+import { closeAll, openPage, recording } from "./page.js";
 
 afterEach(closeAll);
 
@@ -45,15 +46,15 @@ export const ROUTES: readonly (readonly [string, string, string, boolean, string
   ["Your cases", "/cases", "batch8-cases-list", false, AN],
   ["About this case", "/cases?case=c-quay", "case-page", true, AN, "Quay lights"],
   ["The graph", "/cases/graph?case=c-harbour", "graph", true, AN, "Harbour inquiry"],
-  // The map, Sites, the whiteboards, the timeline and Ask read neither the case nor the case list, so "Where you are" names the place alone
-  // there (HM2's question 2 (a): the frame reads nothing for it). The one-read alternative is the conductor's to rule (review S2).
-  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN],
+  // The map, Sites, the whiteboards, the timeline and Ask read neither the case nor the case list: the frame reads the person's own case
+  // list for them, so "Where you are" ends with the case's name on every case page (the owner's answer of 12:21, S2 (ii)).
+  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN, "Quay lights"],
   ["Search this case", "/cases/search?case=c-quay&q=harbour", "search-results", true, AN, "Quay lights"],
-  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN],
+  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN, "Harbour inquiry"],
   // The review's other case pages (S2): Ask, the whiteboards, the timeline, risk and saved views.
-  ["Ask", "/cases/ask?case=c-harbour", "ask-editor", true, AN],
-  ["Whiteboards", "/cases/boards?case=c-quay", "batch8-boards", true, AN],
-  ["The timeline", "/cases/timeline?case=c-quay", "timeline-days", true, AN],
+  ["Ask", "/cases/ask?case=c-harbour", "ask-editor", true, AN, "Harbour watch"],
+  ["Whiteboards", "/cases/boards?case=c-quay", "batch8-boards", true, AN, "Quay lights"],
+  ["The timeline", "/cases/timeline?case=c-quay", "timeline-days", true, AN, "Quay lights"],
   ["Alerts, every case", "/alert-queue", "b4-queue-one-alert", false, RA],
   ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", false, RA],
   // This reader holds investigate and read_alert_queue alone: no Rules and alerts link (as Figures, below), so nothing can be current.
@@ -89,6 +90,39 @@ describe("N1: a page's own thing is never named as its case (frame recheck N1; t
     const where = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(page)?.[1] ?? "";
     expect(where, "the context bar draws Where you are").toMatch(/Where you are/);
     expect(where.replace(/<[^>]+>/g, "")).not.toContain("Quay sketch");
+  }, 60_000);
+});
+
+describe("S2: the case's name, from the person's own case list (the owner's answer of 12:21, S2 (ii); rule 3)", () => {
+  const where = (page: string): string => (/<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(page)?.[1] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  /** The whiteboards' world, its case list answered with `rows` instead (the Conduit's own list: only the cases the person holds a level on). */
+  const boardsWith = (rows: unknown[]) => {
+    const rec = recording("batch8-boards");
+    return { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/investigations" ? { ...a, body: rows } : a)) };
+  };
+
+  it("S2a: a case page whose page reads no case reads the person's own case list once and names the case from it", async () => {
+    const page = await openPage("/cases/boards?case=c-quay", { recording: "batch8-boards", app: { frame: PREVIEW_FRAME } });
+    expect(page.status).toBe(200);
+    expect(where(page.html)).toBe("Where you are: Analyse networks › , Quay lights");
+    expect(page.calls.filter((c) => c === "GET /v1/investigations")).toHaveLength(1);
+  }, 60_000);
+
+  it("S2b: a case not in the person's list (one they cannot open) is never named: the crumb is the place alone", async () => {
+    const other = { id: "c-ferry", name: "Ferry routes", level: "viewer", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", domains: [], tab_hidden: false, datasets: [], dataset_ids: [] };
+    const page = await openPage("/cases/boards?case=c-quay", { recording: boardsWith([other]), app: { frame: PREVIEW_FRAME } });
+    expect(page.status).toBe(200);
+    expect(where(page.html)).toBe("Where you are: Analyse networks");
+    expect(page.html).not.toContain("Ferry routes");
+  }, 60_000);
+
+  it("S2c: the list refused (a 403) names nothing and leaves the frame drawn", async () => {
+    const rec = recording("batch8-boards");
+    const refused = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/investigations" ? { request: a.request, status: 403, body: { error: "forbidden" } } : a)) };
+    const page = await openPage("/cases/boards?case=c-quay", { recording: refused, app: { frame: PREVIEW_FRAME } });
+    expect(page.status).toBe(200);
+    expect(where(page.html)).toBe("Where you are: Analyse networks");
+    expect(page.html).toContain('class="govuk-service-navigation__item govuk-service-navigation__item--active"');
   }, 60_000);
 });
 
