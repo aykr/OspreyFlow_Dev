@@ -33,10 +33,10 @@ export const handOverHref = (id: string): string => `${caseSettingsHref(id)}&edi
 export const SETTINGS_WORDS = {
   title: "Case settings",
   domainsFrom: "These come from the dataset's domain model, and change there, in Load data.",
-  caseIs: (name: string): string => `Case: ${name}`,
+  // The prototype's screen: the case's name alone above the heading.
+  caseIs: (name: string): string => name,
   /** The case's page's link to this page. */
   link: "Case settings",
-  detailsCaption: "This case",
   name: "Name",
   readsDataset: "Reads dataset",
   unit: "Unit",
@@ -47,13 +47,11 @@ export const SETTINGS_WORDS = {
   /** The actions' words for a screen reader alone: "Change name", "Hand over the case". */
   changeHidden: "name",
   handOverHidden: "the case",
-  yourLevel: "Your level",
   datasetsHeading: "Data this case reads",
   // An empty list is said as none shown, never as "none": the route sends no dataset to a reader holding no right (ADR-099
   // Amendment 11), so the page cannot tell a case that reads none from one whose datasets are withheld (GR1a's words).
   noDatasets: "None shown",
   composite: (members: number): string => `a composite of ${members} datasets`,
-  domainsHeading: "Domain models",
   // R90's "Who can work this case", in the prototype's words.
   whoHeading: "Who can work this case",
   who: (unit: string): string =>

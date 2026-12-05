@@ -1,8 +1,8 @@
 {#- A case's settings (slice GR1f1, and the owner's ruling R90; scenario CS's rows CS62 to CS85), drawn on the server and complete without
     a script. A summary of the case (its name, the dataset it reads, its unit and its Author), with Change and Hand over for the case's
     Author holding `work_cases`; who can work the case, in words (R90: by unit and role, never one person at a time); the data it reads and
-    its one change form (slice GR1f3, the same Author), the pack's radios posted to `/cases` with the anti-forgery token; its domain models;
-    and its history, a table in the Conduit's order. A change done is said once (role status). The rename and the Hand over are pages of
+    its one change form (slice GR1f3, the same Author), the pack's radios posted to `/cases` with the anti-forgery token; and its
+    history, a table in the Conduit's order. A change done is said once (role status). The rename and the Hand over are pages of
     their own (`case-settings-edit.njk`). The words are `server/views/caseSettingsWords.ts`'s. -#}
 {% from "ui/button.njk" import button %}
 {% from "ui/errorSummary.njk" import errorSummary %}
@@ -13,13 +13,11 @@
 <h1>{{ settingsWords.title }}</h1>
 {% if notice %}<p role="status">{{ notice }}</p>
 {% endif %}{% if problem %}{{ errorSummary({ title: settingsWords.problem, errors: [{ text: problem.text, href: "#dataset" if (problem.choice and change and change.radios.length) else none }] }) }}
-{% endif %}<h2 id="details">{{ settingsWords.detailsCaption }}</h2>
-{{ summaryList({ rows: [
+{% endif %}{{ summaryList({ rows: [
   { key: settingsWords.name, value: view.rawName, action: { href: renameHref, text: settingsWords.change, hidden: settingsWords.changeHidden } if mayChange else none },
   { key: settingsWords.readsDataset, value: (view.datasets | join(", ")) if view.datasets.length else settingsWords.noDatasets },
   { key: settingsWords.unit, value: view.unit },
-  { key: settingsWords.author, value: (view.authors | join(", ")) if view.authors.length else settingsWords.noAuthor, action: { href: handOverHref, text: settingsWords.handOver, hidden: settingsWords.handOverHidden } if mayChange else none },
-  { key: settingsWords.yourLevel, value: view.level }
+  { key: settingsWords.author, value: (view.authors | join(", ")) if view.authors.length else settingsWords.noAuthor, action: { href: handOverHref, text: settingsWords.handOver, hidden: settingsWords.handOverHidden } if mayChange else none }
 ] }) }}
 <h2 id="who">{{ settingsWords.whoHeading }}</h2>
 <p>{{ view.who }}</p>
@@ -39,9 +37,6 @@
 {% elif rightsUnread %}
 <p>{{ settingsWords.rightsUnread }}</p>
 {% endif %}
-<h2 id="domains">{{ settingsWords.domainsHeading }}</h2>
-<p>{{ view.domains }}</p>
-<p>{{ view.domainsFrom }}</p>
 <h2 id="history">{{ settingsWords.historyHeading }}</h2>
 {% if view.history.length %}
 {% set head = [] %}{% for column in settingsWords.historyColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}

@@ -331,7 +331,7 @@ test.describe("a case's saved views with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Case settings");
       // The page's own headings, in its main (R90's Case settings): the frame's are outside it.
-      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["This case", "Who can work this case", "Domain models", "History"]);
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Who can work this case", "History"]);
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");

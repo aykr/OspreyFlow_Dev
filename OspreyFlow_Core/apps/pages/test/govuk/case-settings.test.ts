@@ -171,6 +171,10 @@ function mainOf(html: string): string {
 const mainText = (html: string): string => tidy(unescape(textOf(mainOf(html))));
 
 /** The summary list's rows, as "key: value [action]". */
+/** The page's own second-level headings, in order (the frame's are outside its main). */
+const headingsOf = (html: string): string[] => [...mainOf(html).matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => tidy(unescape(textOf(m[1] ?? ""))));
+/** The words above the page's heading: the case's name. */
+const captionOf = (html: string): string => tidy(unescape(textOf(/([\s\S]*?)<h1\b/.exec(mainOf(html))?.[1] ?? "")));
 const summaryOf = (html: string): string[] =>
   [...mainOf(html).matchAll(/<div class="govuk-summary-list__row[^"]*">([\s\S]*?)<\/div>\s*(?=<div class="govuk-summary-list__row|<\/dl>)/g)].map((m) => {
     const row = m[1] as string;
@@ -250,8 +254,15 @@ describe("A case's settings on the GOV.UK tree (scenario CS, R90)", () => {
       `Reads dataset: ${datasetLabel(SHORT_ID, "Quay ledger")}`,
       `Unit: ${UNIT}`,
       `Author: Avery Author [Hand over the case ${settingsOf("c-harbour")}&edit=author]`,
-      `Your level: ${LEVEL_WORDS.author.name}`,
     ]);
+    // The prototype's screen: the case's name alone above the heading; then the summary, who can work it, and the history last.
+    expect(captionOf(res.text)).toBe("Wharf watch");
+    const h2 = headingsOf(res.text);
+    expect(h2[0]).toBe("Who can work this case");
+    expect(h2[h2.length - 1]).toBe("History");
+    expect(h2).not.toContain("This case");
+    expect(h2).not.toContain("Domain models");
+    expect(mainText(res.text)).not.toContain("Your level");
     expect(whoProblems(res.text, UNIT)).toEqual([]);
     expect(historyRows(res.text)).toEqual([
       "1 August 2026 | Avery Author | Created the case",
@@ -269,7 +280,9 @@ describe("A case's settings on the GOV.UK tree (scenario CS, R90)", () => {
       const res = await getAs(w, s, settingsOf("c-harbour"));
       expect(res.status, who).toBe(200);
       const rows = summaryOf(res.text);
-      expect(rows.slice(0, 4), who).toEqual(["Name: Wharf watch", `Reads dataset: ${datasetLabel(SHORT_ID, "Quay ledger")}`, `Unit: ${UNIT}`, "Author: Avery Author"]);
+      expect(rows, who).toEqual(["Name: Wharf watch", `Reads dataset: ${datasetLabel(SHORT_ID, "Quay ledger")}`, `Unit: ${UNIT}`, "Author: Avery Author"]);
+      // With no change form, the page's own headings are the prototype's two that have landed (purpose and the case record come later).
+      expect(headingsOf(res.text), who).toEqual(["Who can work this case", "History"]);
       expect(whoProblems(res.text, UNIT), who).toEqual([]);
       expect(mainOf(res.text), who).not.toMatch(/<form\b/);
       expect(calls(w.conduit), who).toEqual([...FIVE("c-harbour"), ...FRAME_READS]);

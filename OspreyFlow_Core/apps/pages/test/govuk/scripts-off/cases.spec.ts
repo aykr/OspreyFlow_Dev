@@ -161,8 +161,10 @@ test.describe("the cases page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Case settings");
-      await expect(page.getByText("These come from the dataset's domain model, and change there, in Load data.")).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Who can work this case" })).toBeVisible();
+      // The prototype's screen: no domain models and no level here; who can work it, then the history.
+      await expect(page.getByText("These come from the dataset's domain model, and change there, in Load data.")).toHaveCount(0);
+      await expect(page.getByRole("main").getByText("Your level")).toHaveCount(0);
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Who can work this case", "History"]);
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");

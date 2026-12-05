@@ -407,11 +407,11 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
     }
   });
 
-  it("CS79: the domain models are said and never offered; no call carries domains", async () => {
+  it("CS79: the domain models are never offered here, nor said (the prototype's screen: the case's About page says them); no call carries domains", async () => {
     const w = await world();
     const s = await w.as("author");
     const res = await getAs(w, s, settingsOf("c-harbour"));
-    expect(mainText(res.text)).toContain(SETTINGS_WORDS.domainsFrom);
+    expect(mainText(res.text)).not.toContain(SETTINGS_WORDS.domainsFrom);
     expect(mainOf(res.text)).not.toMatch(/name="domains?"|value="(fibo|niem|stix)"/);
     for (const form of formsOf(res.text)) expect(Object.keys(form.hidden)).not.toContain("domains");
     await postAs(w, s, { ...changeOf("ds-logs"), domains: "stix" });
@@ -541,11 +541,10 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
     const refused = await postAs(w, s, changeOf(undefined));
     expect(pageProblems(refused.text)).toEqual([]);
     expect(headings(mainOf(page.text)).map((h) => `${h.level} ${h.text}`)).toEqual([
+      // The prototype's screen: the summary under the heading, who can work it, then the history (the change form between, for now).
       `1 ${SETTINGS_WORDS.title}`,
-      `2 ${SETTINGS_WORDS.detailsCaption}`,
       `2 ${SETTINGS_WORDS.whoHeading}`,
       `2 ${SETTINGS_WORDS.changeHeading}`,
-      `2 ${SETTINGS_WORDS.domainsHeading}`,
       `2 ${SETTINGS_WORDS.historyHeading}`,
     ]);
   });
