@@ -333,7 +333,7 @@ and choices fit it). Every pack stays available to the cases you create.
 
 | Starter | The demonstration cases it brings | The cases' domain |
 | --- | --- | --- |
-| `…-crime` | Prison Intelligence Dataset (synthetic demo); HMP fixture (synthetic demo) | NIEM |
+| `…-crime` | Fenwick Moor throw-overs; HMP fixture (synthetic demo) | NIEM |
 | `…-aml` | Operation Ledger (synthetic demo), with its synthetic screening lists | FIBO |
 | `…-fraud` | Fixture Corp (synthetic demo); PaySim only if your administrator downloads and adds it | FIBO |
 | `…-cyber` | Cyber intrusion (synthetic demo): a STIX 2.1 threat case | STIX |

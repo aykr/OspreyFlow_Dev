@@ -126,7 +126,7 @@ _DESCRIPTIONS: dict[str, _Description] = {
         "Prison Intelligence Dataset (synthetic)",
         "A fictional category C jail's records as an intelligence team receives them, loaded "
         "through the Ingest Studio from source files, each source with its own marking.",
-        "Prison Intelligence Dataset (synthetic demo)",
+        "Fenwick Moor throw-overs",
     ),
     # ADR-138: the cyber starter's demo.
     "cyber-intrusion": _Description(
