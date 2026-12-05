@@ -66,7 +66,7 @@ export const SOURCES_TAB_ORDER = [
   "a: Register a source",
   "a: Screening lists",
   "a: Start a pipeline from a file",
-  "a: Add files",
+  // (No "Add files": that form is a case's, and Load data reads no case: R102, FC14.)
   ...FOOTER_TAB_STOPS,
 ];
 
