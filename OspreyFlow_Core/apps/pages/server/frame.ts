@@ -76,6 +76,8 @@ export const ABOUT_PATH = "/about";
 export interface FrameView {
   /** The header's first name: the organisation's, else the service's, else OspreyFlow. */
   name: string;
+  /** The service's name the pages' words say (B2 FC17; R102): the deployment's service name, else the product's own. */
+  service: string;
   /** The service's name after it, when it is set, the organisation is set, and the two differ. */
   serviceName: string | null;
   /** The page title's last part: the service's name, else the organisation's, else none. Never the product's (REQ-062). */
@@ -145,6 +147,7 @@ export function frameView(settings: FrameSettings = { phase: "none" }, identityS
   const phaseTag = settings.phase === "alpha" ? "Alpha" : settings.phase === "beta" ? "Beta" : null;
   return {
     name: organisation ?? service ?? PRODUCT_NAME,
+    service: service ?? PRODUCT_NAME,
     serviceName: organisation !== null && service !== null && service !== organisation ? service : null,
     titleName: service ?? organisation,
     headerName: service ?? organisation,

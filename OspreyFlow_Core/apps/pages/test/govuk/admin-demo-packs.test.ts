@@ -11,6 +11,7 @@
  *  - a Copy or Add button                                                                                              -> DP5
  *  - a stop out of order, or a script                                                                                  -> DP6
  */
+import { withService } from "../../server/serviceName.js";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -119,7 +120,7 @@ describe("Admin › Demo packs (the govuk tree)", () => {
   it("DP5: no form, no button and no control in the main landmark: the page runs nothing", async () => {
     const res = await getAs(await world(), SECTION);
     expect(mainOf(res.text)).not.toMatch(/<(form|input|button|select|textarea)\b/);
-    expect(textOf(mainOf(res.text))).toContain(ADMIN_DEMO_PACKS_WORDS.lede);
+    expect(textOf(mainOf(res.text))).toContain(withService(ADMIN_DEMO_PACKS_WORDS.lede, "OspreyFlow"));
     for (const packs of [{ status: 500, body: {} }, { status: 200, body: [{ id: "x" }] }]) {
       const failed = await getAs(await world({ packs }), SECTION);
       expect(failed.status, JSON.stringify(packs)).toBe(502);

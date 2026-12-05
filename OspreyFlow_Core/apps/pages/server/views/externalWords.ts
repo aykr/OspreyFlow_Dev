@@ -5,6 +5,8 @@
  * one neutral file for the whole dataset, whose run route is not built).
  */
 
+import { SERVICE } from "../serviceName.js";
+
 const runs = (n: number): string => `${n} run${n === 1 ? "" : "s"}`;
 
 /** The quota as `RunQuotaUse` serialises it: the limit, today's runs (to an administrator of the system alone), and whether used. */
@@ -37,7 +39,7 @@ export const EXTERNAL_WORDS = {
   title: "Load data · External orchestration and quota",
   heading: "External orchestration and quota",
   intro:
-    "An orchestrator such as Airflow may trigger a deployed pipeline through OspreyFlow's run API. It signs in as a service identity, and each run acts as the person who marks the pipeline owned externally.",
+    `An orchestrator such as Airflow may trigger a deployed pipeline through ${SERVICE}'s run API. It signs in as a service identity, and each run acts as the person who marks the pipeline owned externally.`,
   choose: "Choose a deployed pipeline:",
   noneDeployed: "No pipeline of this dataset is deployed yet. Test one on the Pipelines tab, then deploy it.",
   noDataset: "This case loads into no dataset, so it has no pipelines.",

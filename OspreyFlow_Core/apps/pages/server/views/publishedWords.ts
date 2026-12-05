@@ -5,6 +5,7 @@
  * `packItemWords.ts`, the one reader the Packs page uses. Who published is named as the route sends the name, "someone" otherwise,
  * never the id. Nothing here is a call or a right. Plain words, British English.
  */
+import { SERVICE } from "../serviceName.js";
 import { WITHHELD_ITEMS_SENTENCE, formatDay } from "@ospreyflow/glass-shared";
 
 import { itemsOf } from "./packItemWords.js";
@@ -35,7 +36,7 @@ export const EXPORT_WORDS = {
   exportPdf: "Export PDF",
   ready: "The export is ready. Use your browser's Print to save it as a PDF.",
   noReload: "Do not reload this page: that would export the pack again.",
-  cover: (by: string, day: string, level: string, entry: string): string => `Exported by ${by} on ${day}; handling level ${level}; OspreyFlow export ${entry}`,
+  cover: (by: string, day: string, level: string, entry: string): string => `Exported by ${by} on ${day}; handling level ${level}; ${SERVICE} export ${entry}`,
   version: (version: number, day: string, by: string): string => `Version ${version}, published on ${day} by ${by}.`,
   needsOverride: "These items need a justification before they can be exported. Say why, and give the originator reference.",
   someoneMayOverride: "Someone who may override must export this pack.",
