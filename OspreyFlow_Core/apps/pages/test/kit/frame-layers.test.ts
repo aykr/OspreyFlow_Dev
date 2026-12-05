@@ -16,6 +16,7 @@
  *  - the strip saying PUBLIC on a page showing an OFFICIAL item                                           -> FX1 (C6); the live graph's
  *    strip, raised as the module draws, is `keyboard/live-graph-marking.spec.ts`'s
  *  - a layer drawn in the wrong colours (black service navigation, blue footer rule, a black strip)       -> FX1 (L)
+ *  - a page of a place with its place not current, or "Where you are" not naming it (review M1)          -> FX1 (L)
  *  - Ask AI outside a case, or missing inside one                                                         -> FX1 (L)
  *  - each check shown red on a real page with one thing changed, in the shape the defect takes (rule 15)  -> FX0
  *  - a page of the route table left out of the run                                                        -> FX2
@@ -31,26 +32,32 @@ afterEach(closeAll);
 /** The preview's frame settings (its `deployment.env`'s words, synthetic). */
 export const PREVIEW_FRAME = { phase: "beta" as const, serviceName: "OspreyFlow preview", organisation: "Preview organisation", bannerText: "Preview: synthetic data only.", marking: "OFFICIAL" };
 
-/** Every page family the kit holds a recording for: `[name, path, recording, a case's page]`. Load data's pages are Studio servers
+const AN = "Analyse networks";
+const RA = "Rules and alerts";
+/** Every page family the kit holds a recording for: `[name, path, recording, a case's page, its place]`. The place is the service
+ * navigation's current item and the first word of "Where you are", or null for a page in no place. Load data's pages are Studio servers
  * of their own (`studioServer.ts`), measured with the Load data step; Help is `helpServer.ts`'s. */
-export const ROUTES: readonly (readonly [string, string, string, boolean])[] = [
-  ["Home", "/", "home", false],
-  ["Home, with Load data", "/", "home-load-data", false],
-  ["Your cases", "/cases", "batch8-cases-list", false],
-  ["About this case", "/cases?case=c-quay", "case-page", true],
-  ["The graph", "/cases/graph?case=c-harbour", "graph", true],
-  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true],
-  ["Search this case", "/cases/search?case=c-quay&q=harbour", "search-results", true],
-  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true],
-  ["Alerts, every case", "/alert-queue", "b4-queue-one-alert", false],
-  ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", false],
-  ["An alert", "/alerts?alert=alert-b9-s1", "b9-alert", false],
-  ["Alert rules", "/rules?case=case-b9", "b9-rules", false],
-  ["Hotlists", "/watches?case=case-b9", "b9-hotlists", false],
-  ["Figures", "/reports?case=case-wing", "reports-figures", false],
-  ["Admin", "/admin", "admin-index", false],
-  ["Admin, a person", "/admin?section=people&person=p-alex", "admin-people", false],
-  ["Your account", "/account", "account", false],
+export const ROUTES: readonly (readonly [string, string, string, boolean, string | null])[] = [
+  ["Home", "/", "home", false, null],
+  ["Home, with Load data", "/", "home-load-data", false, null],
+  ["Your cases", "/cases", "batch8-cases-list", false, AN],
+  ["About this case", "/cases?case=c-quay", "case-page", true, AN],
+  ["The graph", "/cases/graph?case=c-harbour", "graph", true, AN],
+  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN],
+  ["Search this case", "/cases/search?case=c-quay&q=harbour", "search-results", true, AN],
+  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN],
+  ["Alerts, every case", "/alert-queue", "b4-queue-one-alert", false, RA],
+  ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", false, RA],
+  // This reader holds investigate and read_alert_queue alone: no Rules and alerts link (as Figures, below), so nothing can be current.
+  ["An alert", "/alerts?alert=alert-b9-s1", "b9-alert", false, null],
+  ["Alert rules", "/rules?case=case-b9", "b9-rules", false, RA],
+  ["Hotlists", "/watches?case=case-b9", "b9-hotlists", false, RA],
+  // This reader holds read_alert_queue but neither author_rules nor triage_alerts, so the places table (ADR-145/146) draws them no Rules and
+  // alerts link: nothing in the navigation can be current, though "Where you are" names the place the page is in.
+  ["Figures", "/reports?case=case-wing", "reports-figures", false, null],
+  ["Admin", "/admin", "admin-index", false, "Admin"],
+  ["Admin, a person", "/admin?section=people&person=p-alex", "admin-people", false, "Admin"],
+  ["Your account", "/account", "account", false, null],
 ];
 
 let css = "";
@@ -112,6 +119,14 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
     expect((await frameProblems(planted, css)).filter((p) => p.startsWith("C6"))).toEqual([expect.stringMatching(/the strip says "PUBLIC" on a page showing OFFICIAL/)]);
   }, 60_000);
 
+  it("L: a page of a place with nothing current in the service navigation (M1's shape) is found", async () => {
+    const real = await html("/alert-queue?case=case-b4", "b4-queue-one-alert");
+    // As the frame draws a page `placeOfPath` puts in no place: the item drawn as an ordinary link, nothing current.
+    const planted = real.replace(" govuk-service-navigation__item--active", "").replace(' aria-current="page"', "");
+    expect(planted).not.toBe(real);
+    expect((await frameProblems(planted, css, { place: "Rules and alerts" })).filter((p) => p.startsWith("L"))).toContain('L: the service navigation marks no place current, not "Rules and alerts"');
+  }, 60_000);
+
   it("L: the service navigation drawn inverse (the earlier black row), and Ask AI outside a case, are found", async () => {
     const real = await html("/", "home");
     const planted = real.replace("govuk-service-navigation app-service-navigation", "govuk-service-navigation govuk-service-navigation--inverse");
@@ -122,10 +137,10 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
 });
 
 describe("FX1: every page of the route table holds the frame", () => {
-  it.each(ROUTES.flatMap(([name, path, rec, inCase]) => [1280, 1440].map((width) => [name, width, path, rec, inCase] as const)))(
-    "%s at %ipx: the seven layers in order and colours, no blue band, one primary per area, 19px and 16px text, link-blue links, the marking",
-    async (_name, width, path, rec, inCase) => {
-      expect(await frameProblems(await html(path, rec), css, { width, inCase })).toEqual([]);
+  it.each(ROUTES.flatMap(([name, path, rec, inCase, place]) => [1280, 1440].map((width) => [name, width, path, rec, inCase, place] as const)))(
+    "%s at %ipx: the seven layers in order and colours, its place current, no blue band, one primary per area, 19px and 16px text, link-blue links, the marking",
+    async (_name, width, path, rec, inCase, place) => {
+      expect(await frameProblems(await html(path, rec), css, { width, inCase, place })).toEqual([]);
     },
     60_000,
   );

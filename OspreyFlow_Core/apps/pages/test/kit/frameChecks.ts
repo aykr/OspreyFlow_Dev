@@ -21,7 +21,8 @@
  *  - **C6 marking**: the strip never says a marking lower than one the page shows for an item (PUBLIC beside OFFICIAL): a marking word as
  *    an element's whole text, outside a form's choices, and not a person's clearance (its row's key or column's heading says Clearance).
  *  - **L (the layers' own look, section 2)**: the strip white with bold black words; the Generic header black; the service navigation
- *    light grey, the current place bold and black with a 4px black underline; the phase banner's own tag and no link; the context bar
+ *    light grey, the page's own place current (when the caller names it), bold and black with a 4px black underline, and first in "Where
+ *    you are"; the phase banner's own tag and no link; the context bar
  *    says "Where you are:"; the footer light grey with no blue rule.
  *
  * The checks read only what the browser computed and the markup's own classes, so a planted page of a defect's shape fails them the
@@ -45,6 +46,9 @@ export interface FrameOptions {
   phase?: boolean;
   /** The scheme's markings, lowest first. */
   order?: readonly string[];
+  /** The place the page is in, as the service navigation names it (Rules and alerts, …), or null for a page in no place (Home, Your
+   * account). Given, check L holds that place current in the navigation and first in "Where you are"; left out, it reads neither. */
+  place?: string | null;
 }
 
 /** The page with its stylesheet links replaced by `sheet` and its scripts left out: what the page is with scripts off. */
@@ -63,7 +67,7 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.setContent(styledPage(html, sheet), { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    const args = { inCase: options.inCase ?? false, phase: options.phase ?? true, order: [...(options.order ?? ["PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"])], SIZES, LINK_BLUE, VISITED, BLACK, WHITE, GREY };
+    const args = { place: options.place, inCase: options.inCase ?? false, phase: options.phase ?? true, order: [...(options.order ?? ["PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"])], SIZES, LINK_BLUE, VISITED, BLACK, WHITE, GREY };
     return await page.evaluate((a) => {
       const found: string[] = [];
       const say = (check: string, what: string): void => void found.push(`${check}: ${what}`);
@@ -231,6 +235,14 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       if (nav !== null) {
         if (getComputedStyle(nav).backgroundColor !== a.GREY) say("L", `the service navigation's ground is ${getComputedStyle(nav).backgroundColor}, not light grey`);
         const current = nav.querySelector(".govuk-service-navigation__item--active");
+        // The page's place is current (M1: Rules and alerts' own pages were in no place, so nothing was marked and the check, reading the
+        // marker only when one was drawn, passed); a page in no place marks none.
+        if (a.place !== undefined) {
+          const named = current === null ? null : text(current);
+          if (named !== a.place) say("L", `the service navigation marks ${named === null ? "no place" : `"${named}"`} current, not ${a.place === null ? "none" : `"${a.place}"`}`);
+          const crumb = text(document.querySelector(".app-context-bar__where"));
+          if (a.place !== null && !crumb.startsWith(`Where you are: ${a.place}`)) say("L", `"Where you are" says "${crumb}", not the place "${a.place}"`);
+        }
         if (current !== null) {
           const link = current.querySelector("a") ?? current;
           const ls = getComputedStyle(link);
