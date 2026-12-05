@@ -111,6 +111,9 @@ describe("Rules and alerts' tree, as the walkthrough draws it", () => {
     expect(words(h1)).toBe("Alerts");
     expect(words(h1?.previousElementSibling)).toBe("Rules and alerts");
     expect(h1?.previousElementSibling?.className).toContain("govuk-caption-l");
+    // The caption is the queue's alone, as the final prototype draws it (step 1; step 6, All alert rules, has none: G4-RA review S-a).
+    const rules = doc((await openPage("/rules?case=case-b9", { recording: "b9-rules" })).html);
+    expect(rules.querySelector("main .govuk-caption-l")).toBeNull();
     // The final prototype draws the tree's pages the window's width, the tree at its edge.
     expect(d.querySelector(".govuk-width-container.app-width-container--full main")).not.toBeNull();
   });
