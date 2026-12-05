@@ -124,3 +124,41 @@ async def test_another_units_dataset_is_answered_as_none(world: SimpleNamespace)
     assert (theirs.status_code, theirs.content) == (missing.status_code, missing.content)
     assert (theirs.status_code, theirs.json()) == (422, REFUSED)
     assert await counts(world) == before
+
+
+ENGINEER = Principal(id="de-1", clearance="OFFICIAL", org_unit="unit-north", roles=["data_engineer"])
+
+
+async def make(w: SimpleNamespace, who: Principal, path: str, body: dict[str, Any]) -> httpx.Response:
+    app.dependency_overrides[get_principal] = lambda: who
+    app.dependency_overrides[get_audit] = _Audit
+    app.dependency_overrides[get_datasets] = lambda: w.datasets
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
+            return await client.post(path, json=body)
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_only_a_data_engineer_makes_a_dataset(world: SimpleNamespace) -> None:
+    """C2 (R101; R86: datasets come only through Load data): making a dataset or a composite is the
+    Load data right's, a Data engineer's; an Analyst is refused before anything is read, and a
+    composite of another unit's dataset is refused as one that does not exist."""
+    before = await counts(world)
+    for path, body in (("/v1/datasets", {"name": "Analyst's data"}),
+                       ("/v1/datasets/composites", {"name": "Mix", "member_ids": ["pid"]})):
+        refused = await make(world, ANALYST, path, body)
+        assert refused.status_code == 403, (path, refused.text)
+        assert refused.json()["detail"] == {"error": "right_required", "right": "edit_pipelines"}
+    assert await counts(world) == before
+    made = await make(world, ENGINEER, "/v1/datasets", {"name": "Engineer's data"})
+    assert made.status_code == 201, made.text
+    theirs = await make(world, ENGINEER, "/v1/datasets/composites",
+                        {"name": "Mix", "member_ids": ["pid", "south"]})  # fmt: skip
+    missing = await make(world, ENGINEER, "/v1/datasets/composites",
+                         {"name": "Mix", "member_ids": ["pid", "no-such"]})  # fmt: skip
+    assert (theirs.status_code, theirs.content) == (missing.status_code, missing.content) == (
+        422, b'{"error":"dataset_refused"}',
+    )  # fmt: skip
