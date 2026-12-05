@@ -97,7 +97,7 @@ const inside = (inner: Box, outer: Box): boolean =>
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
 const side = (page: Page): Locator => page.locator('[data-panel-frame="side"]');
 
-async function open(page: Page, width: number, height: number, body: (page: Page) => Promise<void>): Promise<void> {
+async function open(page: Page, width: number, height: number, body: (page: Page) => Promise<void>, world: { snapshot?: unknown; rights?: string[] } = {}): Promise<void> {
   await page.setViewportSize({ width, height });
   await withLive(
     assets,
@@ -106,8 +106,17 @@ async function open(page: Page, width: number, height: number, body: (page: Page
       await expect(page.locator(READY)).toHaveCount(1);
       await body(page);
     },
-    { snapshots: [SNAPSHOT], level: "editor", histogram: HISTOGRAM },
+    { snapshots: [world.snapshot ?? SNAPSHOT], level: "editor", histogram: HISTOGRAM, ...(world.rights ? { rights: world.rights } : {}) },
   );
+}
+
+/** The drawing's extent on the canvas, labels included, as the module says it (`data-drawn-extent`: left, top, right, bottom, in the
+ * canvas's pixels; no id). */
+async function drawnExtent(page: Page): Promise<{ left: number; top: number; right: number; bottom: number }> {
+  const said = (await canvasOf(page).getAttribute("data-drawn-extent")) ?? "";
+  const [left, top, right, bottom] = said.split(",").map(Number);
+  if ([left, top, right, bottom].some((n) => n === undefined || Number.isNaN(n))) throw new Error(`no drawn extent: "${said}"`);
+  return { left: left as number, top: top as number, right: right as number, bottom: bottom as number };
 }
 
 for (const width of [1280, 1440]) {
@@ -159,6 +168,63 @@ for (const width of [1280, 1440]) {
     });
   });
 
+  // The review's M1: an absolute bar at left 50% shrank to half the stage, and at 1280 its last action ran past it, white on the canvas.
+  test(`GLB3b at ${width}: the selection bar holds every action of the fullest selection inside it`, async ({ page }) => {
+    await open(
+      page,
+      width,
+      900,
+      async () => {
+        await canvasOf(page).focus();
+        // A second item into the selection: walk to the next item and add it with Space (two items offer the most actions).
+        await page.keyboard.press("Control+Shift+ArrowRight");
+        await page.keyboard.press("Space");
+        await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
+        const bar = page.locator("#live-graph-selection");
+        await expect(bar.getByRole("button", { name: "Mark as not the same" })).toBeVisible();
+        expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        const barBox = await box(bar);
+        const actions = bar.locator("button");
+        expect(await actions.count()).toBeGreaterThanOrEqual(6);
+        for (let i = 0; i < (await actions.count()); i += 1) expect(inside(await box(actions.nth(i)), barBox), await actions.nth(i).innerText()).toBe(true);
+        expect(inside(barBox, await box(canvasOf(page)))).toBe(true);
+      },
+      { rights: ["investigate", "resolve_entities"] },
+    );
+  });
+
+  // The review's S1: the legend covered labels at 1280. The drawing, labels included, keeps clear of the legend's box.
+  test(`GLB3c at ${width}: no item or label of the drawing lies under the legend`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      const canvas = await box(canvasOf(page));
+      const legend = await box(page.locator("#live-graph-legend"));
+      const drawn = await drawnExtent(page);
+      // In the page's pixels: the drawing's right edge, its labels' ends included, is left of the legend's left edge.
+      expect(canvas.x + drawn.right).toBeLessThanOrEqual(legend.x);
+      // Fit to view keeps it so.
+      await page.getByRole("button", { name: "Fit to view" }).click();
+      await page.waitForTimeout(400);
+      expect(canvas.x + (await drawnExtent(page)).right).toBeLessThanOrEqual(legend.x);
+    });
+  });
+
+  // The review's S5: an empty graph showed a blank grid with an empty legend box. It says what to do, and shows no legend.
+  test(`GLB3d at ${width}: an empty graph says on the canvas how to start, and shows no legend`, async ({ page }) => {
+    await open(
+      page,
+      width,
+      900,
+      async () => {
+        const empty = page.locator("#live-graph-empty");
+        await expect(empty).toBeVisible();
+        await expect(empty).toContainText("Nothing is on this case's graph yet.");
+        expect(inside(await box(empty), await box(canvasOf(page)))).toBe(true);
+        await expect(page.locator("#live-graph-legend")).toBeHidden();
+      },
+      { snapshot: { seq: 1, op: "snapshot", withheld: false, nodes: [], edges: [] } },
+    );
+  });
+
   test(`GLB4 at ${width}: the chosen item is at the top of the side column's Inspector, with its Provenance`, async ({ page }) => {
     await open(page, width, 900, async () => {
       await canvasOf(page).focus();
@@ -186,6 +252,24 @@ for (const width of [1280, 1440]) {
       expect(Math.abs(column.y)).toBeLessThanOrEqual(1);
       expect(canvas.y).toBeLessThan(0);
       expect(await side(page).evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+    });
+  });
+
+  // The review's S3: a style that says "auto" proves nothing when nothing is long enough to scroll. With an item chosen, the Inspector
+  // is longer than its box: its box scrolls, and the page does not move.
+  test(`GLB5b at ${width}: the side column's Inspector scrolls on its own, and the page does not`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      await canvasOf(page).focus();
+      await expect(page.locator('#inspector [data-part="provenance"]')).toBeVisible();
+      await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      const body = page.locator('[data-panel-body="inspector"]');
+      const moved = await body.evaluate((el) => {
+        const before = window.scrollY;
+        const longer = el.scrollHeight > el.clientHeight + 1;
+        el.scrollTop = 120;
+        return { longer, scrolled: el.scrollTop > 0, pageStill: window.scrollY === before };
+      });
+      expect(moved).toEqual({ longer: true, scrolled: true, pageStill: true });
     });
   });
 
