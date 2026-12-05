@@ -2406,9 +2406,11 @@ async def _with_declared_unit(app_: FastAPI, identity: Principal) -> Principal:
     """R89 as the owner ruled it (his answer to Q5; ADR-145 Amendment 21): a person whose unit is
     not on the organisation's declared list opens nothing. Marked here, once per request, and read
     by the one unit helper (`schemas.units.units_of`), so every case, dataset and record check that
-    goes through it answers them as for things that do not exist (rule 3)."""
+    goes through it answers them as for things that do not exist (rule 3). With no units store to
+    ask (an app that started without its lifespan), it fails closed: nobody's unit is declared (the
+    14:37 recheck's N3)."""
     units = getattr(app_.state, "org_units", None)
-    if units is None or await units.is_declared(identity.org_unit):
+    if units is not None and await units.is_declared(identity.org_unit):
         return identity
     return identity.model_copy(update={"org_unit_declared": False})
 

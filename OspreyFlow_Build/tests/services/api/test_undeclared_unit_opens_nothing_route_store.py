@@ -29,7 +29,7 @@ from services.api.app import app
 from services.api.config import PostgresConfig
 from services.api.datasets import Dataset, PostgresDatasetStore
 from services.api.investigations import InvestigationStore
-from services.api.org_units import InMemoryOrgUnitStore
+from services.api.org_units import InMemoryOrgUnitStore, OrgUnitStore
 from services.api.target_models import InMemoryTargetModelStore
 
 from conduit_common.identity import new_id
@@ -84,7 +84,7 @@ async def world() -> AsyncIterator[SimpleNamespace]:
     saved = {k: getattr(app.state, k, None) for k in state}
     for key, value in state.items():
         setattr(app.state, key, value)
-    w = SimpleNamespace(case=case.id, units=units, datasets=datasets)
+    w = SimpleNamespace(case=case.id, units=units, datasets=datasets, dsn=dsn)
     try:
         yield w
     finally:
@@ -142,3 +142,40 @@ async def test_declared_the_same_people_open_it(world: SimpleNamespace) -> None:
     listed = await ask("analyst", "GET", "/v1/datasets")
     assert [d["id"] for d in listed.json()] == ["theirs"]
     assert (await ask("engineer", "POST", "/v1/datasets", {"name": "New data"})).status_code == 201
+
+
+async def test_with_no_units_store_nobody_opens_anything(world: SimpleNamespace) -> None:
+    """The 14:37 recheck's N3: an app with no units store to ask fails closed, so even a declared
+    unit's people open nothing (the missing case's answer), rather than everyone opening everything."""
+    await world.units.add(OFF_THE_LIST, PEOPLE["analyst"], _Audit())
+    saved = app.state.org_units
+    app.state.org_units = None
+    try:
+        theirs = await ask("reader", "GET", f"/v1/investigations/{world.case}")
+        assert (theirs.status_code, theirs.json()) == (404, MISSING)
+        assert (await ask("analyst", "GET", "/v1/datasets")).json() == []
+    finally:
+        app.state.org_units = saved
+
+
+async def test_the_real_units_store_decides_through_the_real_sign_in(world: SimpleNamespace) -> None:
+    """The 14:37 recheck's N1: the deployment's own `OrgUnitStore` on Postgres, asked by the real
+    `get_principal`. Its first list holds the units data belongs to ("Intel North", where the case
+    and dataset are); a unit spelt differently by case or spacing, or not listed, is not declared,
+    so its people open nothing."""
+    real = await OrgUnitStore.connect(world.dsn)
+    saved = app.state.org_units
+    app.state.org_units = real
+    try:
+        assert await real.is_declared(OFF_THE_LIST)
+        opened = await ask("reader", "GET", f"/v1/investigations/{world.case}")
+        assert opened.status_code == 200, opened.text
+        for spelt in ("intel north", "Intel  North", "Intel North "):
+            PEOPLE["respelt"] = PEOPLE["reader"].model_copy(update={"org_unit": spelt})
+            assert not await real.is_declared(spelt), spelt
+            theirs = await ask("respelt", "GET", f"/v1/investigations/{world.case}")
+            assert (theirs.status_code, theirs.json()) == (404, MISSING), spelt
+    finally:
+        PEOPLE.pop("respelt", None)
+        app.state.org_units = saved
+        await real.close()
