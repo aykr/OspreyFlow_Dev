@@ -9,7 +9,7 @@
  *  - a role the giver cannot give offered, other grants dropped by a save, the preset sent short                        -> AP27, AP28, AP30
  *  - a refusal shown by its code or a right's identifier, the answers lost                                              -> AP29, AP31
  *  - on Entra ID, a field the deployment does not set drawn or sent                                                     -> AP32
- *  - a write by a person without the right told anything but the unknown path's page, or done without the token        -> AP33, AP35
+ *  - a write by a person without the right told anything but a page naming the right, or done without the token        -> AP33, AP35
  *  - a read asked twice                                                                                                 -> AP34
  */
 import type { Express } from "express";
@@ -119,9 +119,8 @@ describe("a person's page (the govuk tree)", () => {
     }
   });
 
-  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
-  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
-  it("AP26: a person without the right: the list refused, the 404 page, nothing more asked", async () => {
+  // AX16 (0.7.5 batch 5, slice A11; REQ-044): a refusal for want of a right names the right (rightRefusalProblems).
+  it("AP26: a person without the right: the list refused, the missing right named, nothing more asked", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
     expect(rightRefusalProblems(await getAs(w, BLAKE), "manage_people")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
@@ -221,11 +220,11 @@ describe("a person's page (the govuk tree)", () => {
       expect(rightRefusalProblems(await post(w, fields), "manage_people"), String(fields["action"])).toEqual([]);
       expect(writes(w.conduit)).toEqual([]);
       // The security batch's S8 (AD3d): the write's own refusal, reached. The right withdrawn after the reads, the PUT is sent and refused
-      // by the Conduit, and that too is the 404 page; a page that said it in words is red here.
+      // by the Conduit, and that too names the right (batch 5's A11); the form drawn again, or the 404 page, is red here.
       const late = await world({ rights_withdrawn_before_write: true });
       const refused = await post(late, fields);
       expect(writes(late.conduit).map((c) => c.split(" ")[0]), String(fields["action"])).toEqual([`/v1/admin/people/p-blake/${String(fields["action"])}`]);
-      expect(notFoundProblems(refused, await getAs(late, NOWHERE)), String(fields["action"])).toEqual([]);
+      expect(rightRefusalProblems(refused, "manage_people"), String(fields["action"])).toEqual([]);
     }
   });
 

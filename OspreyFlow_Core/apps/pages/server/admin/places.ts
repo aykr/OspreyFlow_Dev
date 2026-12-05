@@ -5,8 +5,9 @@
  *   GET   /admin?section=places                 GET /v1/admin/places-shown: each place and view, shown or not
  *   POST  /admin?section=places  action=save    PUT /v1/admin/places-shown with exactly {"hidden": [ids]}, then a 303 and a banner said once
  *
- * The route is proposed, not built (the security batch's, with its access-control test; Administer system; the Conduit audits each change):
- * while it does not exist (404 or 405) the section says the choice is not available yet, with no form. A refusal for want of the right is
+ * The route is the security batch's S4 (`test_places_shown_route_store.py`: Administer system; Admin never hideable; each change audited in
+ * its own transaction), and the section is offered in the side navigation since it landed. A Conduit without it (404 or 405) is still said
+ * in words: the choice is not available yet, with no form. A refusal for want of the right is
  * named by the Admin page (slice A11). Hiding a place in the frame and on Home is a later change: this page records the choice only.
  */
 import type { Request } from "express";
@@ -92,8 +93,6 @@ export const places: AdminSection = {
   group: "Running",
   order: 6,
   right: "administer_system",
-  // Not offered in the side navigation until its Conduit route lands: `coming.ts` names it until then (one change flips both).
-  offered: false,
   get: placesGet,
   post: placesPost,
 };

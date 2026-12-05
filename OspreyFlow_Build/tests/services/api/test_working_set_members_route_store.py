@@ -93,6 +93,9 @@ async def world(dsn: str) -> AsyncIterator[SimpleNamespace]:
             "graph": graph,
             "working_set": WorkingSetService(graph, working, SCHEME),
             "target_models": None,
+            # None, and restored after: a file before this one in the session (`test_reports.py`) runs the app's lifespan,
+            # which leaves its closed alerts store on `app.state`, and the route's purge then failed with "pool is closed".
+            "alerts_store": None,
         }
         saved = {k: getattr(app.state, k, None) for k in state}
         for key, value in state.items():

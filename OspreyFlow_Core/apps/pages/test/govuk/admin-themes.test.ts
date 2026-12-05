@@ -314,7 +314,7 @@ describe("Admin › Themes (the govuk tree)", () => {
     const res = await getAs(w, "/admin");
     const nav = /<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(res.text)?.[0] ?? "";
     const running = /<h2 class="admin-nav__group">Running<\/h2>\s*<ul class="admin-nav__list">([\s\S]*?)<\/ul>/.exec(nav)?.[1] ?? "";
-    expect([...running.matchAll(/<li>(?:<a [^>]*>)?([^<]+)/g)].map((m) => m[1])).toEqual(["Operations", "System", "Models", "Maps", "Themes", "Places and views "]);
+    expect([...running.matchAll(/<li>(?:<a [^>]*>)?([^<]+)/g)].map((m) => m[1])).toEqual(["Operations", "System", "Models", "Maps", "Themes", "Places and views"]);
     expect(nav).toContain('href="/admin?section=themes"');
     const other = await getAs(await world({ rights: ["manage_geospatial", "manage_models"] }), "/admin");
     expect(other.text).not.toContain("section=themes");

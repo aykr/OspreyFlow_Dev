@@ -512,16 +512,26 @@ def _app_client() -> Iterator[TestClient]:
     The key of a kept count holds the principal and no store or database, which is right for one
     store per deployment. These tests share one Valkey across databases, so a count left here is
     served to whichever file's case asks next (seen: `test_explore_routes.py` run after this file,
-    7 failed). Every route test in this file goes through this."""
+    7 failed). Every route test in this file goes through this.
+
+    `app.state` is put back as it was once the lifespan has ended: the lifespan sets every store on
+    the module's one `app` and closes their pools at shutdown, and a later file's case that swaps in
+    only some stores then met the closed ones (`test_working_set_members_route.py` after this file,
+    4 failed, "pool is closed")."""
     from services.api.app import app
 
-    with TestClient(app) as client:
-        assert client.portal is not None
-        client.portal.call(app.state.explore_cache.invalidate_prefix)
-        try:
-            yield client
-        finally:
+    before = dict(app.state._state)
+    try:
+        with TestClient(app) as client:
+            assert client.portal is not None
             client.portal.call(app.state.explore_cache.invalidate_prefix)
+            try:
+                yield client
+            finally:
+                client.portal.call(app.state.explore_cache.invalidate_prefix)
+    finally:
+        app.state._state.clear()
+        app.state._state.update(before)
 
 
 def test_the_view_and_the_feed_agree_and_the_feed_is_recorded(

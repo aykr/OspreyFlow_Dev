@@ -2683,22 +2683,28 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
     seeded_endpoint = _find(analyst, B6_SHARED_ENDPOINT)
     investigation = _new_investigation(analyst)
 
-    document_id = ""
+    # A12, the owner's ruling (a) of 5 December 2026: the Dossier sends a document's text only
+    # where the reader can read a Document node for it in the case. The transcript is added to the
+    # case as a Document first, by the product's own upload, and extracted under that Document's id.
+    uploaded = analyst.post(
+        f"/v1/investigations/{investigation}/documents",
+        params={"name": "b6-transcript.txt", "classification": "OFFICIAL",
+                "legal_basis": "RIPA s22 acquisition — authorisation 2026/0114"},
+        content=B6_TRANSCRIPT.encode(),
+    )  # fmt: skip
+    assert uploaded.status_code == 200, uploaded.text
+    document_id = str(uploaded.json()["document_id"])
+
     candidate: dict | None = None
-    for attempt in range(B6_EXTRACTION_ATTEMPTS):
-        document_id = f"b6-transcript-{attempt}"
+    for _attempt in range(B6_EXTRACTION_ATTEMPTS):
         extracted = analyst.post(
             f"/v1/investigations/{investigation}/ingest/extract",
             json={
                 "document_id": document_id,
                 "text": B6_TRANSCRIPT,
                 "profile": {"entity_types": ["Endpoint"]},
-                "handling": {
-                    "classification": "OFFICIAL",
-                    "handling_code": "P",
-                    "originator": "unit-1",
-                    "owning_unit": "unit-1",
-                },
+                # No marking: the findings take the uploaded Document's own (the review of 5
+                # December 2026 on group 3's gate; a different one is refused).
                 "model": "qwen2.5:0.5b-instruct",
             },
         )

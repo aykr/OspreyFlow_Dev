@@ -100,7 +100,14 @@ from services.ingest.watermark import RefreshRead
 
 from conduit_common.identity import new_node_id
 from knowledge_adapters import REGISTRY
-from ontology.handling import HandlingScheme, sources_in_full, without_legal_basis
+from ontology.errors import HandlingSchemeError
+from ontology.handling import (
+    HandlingScheme,
+    is_restricted,
+    merge_handling,
+    sources_in_full,
+    without_legal_basis,
+)
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
 from ports.media import MediaStore
@@ -242,6 +249,24 @@ async def _created_nodes_of_type(
     return nodes, withheld
 
 
+def queues_above(document: Handling, override: Handling, scheme: HandlingScheme) -> bool:
+    """Whether findings queued at `override` under a Document marked `document` would be marked
+    above it (the recheck of 5 December 2026): a higher classification or a narrower handling
+    code (what `merge_handling` would raise), or a restricted code kept for another unit or
+    originator. The review queue lets a reader of the Document to its findings, so a finding must
+    never be marked above it there. Action and sanitisation codes do not decide who reads."""
+    raised = merge_handling(document, override, scheme)
+    if (raised.classification, raised.handling_code) != (
+        document.classification,
+        document.handling_code,
+    ):
+        return True
+    return is_restricted(override.handling_code, scheme) and (
+        override.owning_unit,
+        override.originator,
+    ) != (document.owning_unit, document.originator)
+
+
 async def _run_extract_stage(
     node: PipelineNode,
     *,
@@ -253,6 +278,7 @@ async def _run_extract_stage(
     recogniser_for: RecogniserFor,
     candidates: ExtractionCandidateStore | None,
     media: MediaStore | None,
+    scheme: HandlingScheme,
 ) -> tuple[ExtractStageReport, list[str]]:
     """One extract node's run. Returns the stage report and the node ids written `inferred`
     (empty for `review_queue` output)."""
@@ -324,6 +350,28 @@ async def _run_extract_stage(
         # Amendment 2).
         marked = without_legal_basis(document.handling)
         handling = override if override is not None else marked
+        try:
+            above = (
+                output == "review_queue"
+                and override is not None
+                and queues_above(marked, override, scheme)
+            )
+        except HandlingSchemeError:
+            # A code the scheme does not define cannot be judged against the document's, so it
+            # is not queued either.
+            above = True
+        if above:
+            # The recheck of 5 December 2026: a reader of the Document is let through to its
+            # findings in the review queue, so none is queued marked above it. A raising override
+            # stays allowed for `inferred_graph`, where the adapter's own access reads each node.
+            report.refusals.append(
+                f"document '{document.properties.get('title', document.id)}': the handling "
+                "override is above the document's own marking, and findings for the review queue "
+                "are kept at or below their document's marking, so none were queued from it. "
+                "Write them to the graph (output inferred_graph), where the override applies, or "
+                "give an override no higher than the document's"
+            )
+            continue
         # Rule 3, ADR-127 Amendment 26: what the stage read is at the document's marking and what
         # it wrote at `handling` (the override where there is one): the counts include both.
         report.markings = distinct_markings(report.markings, [marked, handling])
@@ -787,6 +835,7 @@ async def run_published_pipeline(
                 recogniser_for=recogniser_for,
                 candidates=candidates,
                 media=media,
+                scheme=scheme,
             )
             report.extracts.append(extract_stage)
             report.created_node_ids.extend(written)

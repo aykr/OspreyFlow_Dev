@@ -210,3 +210,6 @@ tests/glass_trees/test_pages_image_ships_no_npm.py	-	reads apps/pages/Dockerfile
 tests/cp_policy_check/test_pages_secret_keys.py	-	the whole-secret rule's own function over a hand-built Deployment; walks no folder (it imports tools.cp_policy_check, whose fixture glob it never calls)
 tests/test_event_writers_set_their_ends.py	OspreyFlow_Core/	scans Core's Python for writers of analytics events, each setting both ends' handling (A1, ADR-010 Amendment 3 decision 5)
 tests/test_node_handling_writes_request.py	OspreyFlow_Core/services/	scans the services' Python for upsert_nodes callers, each with a verdict on its events' re-mark (A1, decision 7)
+tests/services/test_ner_image_lock.py	-	Named Dockerfile and lock files only (the recogniser image's lock, 4 December 2026)
+tests/harness/test_superset_apt_reaches_debian.py	-	Named Dockerfile only (release gate B3b, 4 December 2026)
+tests/harness/test_images_apt_reach_debian.py	OspreyFlow_Core/	walks all Dockerfiles in Core: each Debian image's apt over HTTPS, a failed fetch an error (lane APT, 4 December 2026)

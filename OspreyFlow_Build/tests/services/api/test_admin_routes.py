@@ -80,7 +80,7 @@ class _Identity:
                                                    enabled=True, roles=invite.roles, must_set_password=True),
                               delivery="one_time_code", one_time_code="ABCD-EFGH-JKLM-NPQR")  # fmt: skip
 
-    async def set_access(self, user_id: str, access: AccessInput) -> PersonAccount:
+    async def set_access(self, user_id: str, access: AccessInput, *, givable: Any = None) -> PersonAccount:
         self.made.append(("access", user_id))
         return PersonAccount(id=user_id, username="x", name="x", enabled=True, roles=[], clearance=access.clearance)
 
