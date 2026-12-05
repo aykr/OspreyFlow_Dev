@@ -119,9 +119,8 @@ describe("a person's page (the govuk tree)", () => {
     }
   });
 
-  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
-  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
-  it("AP26: a person without the right: the list refused, the 404 page, nothing more asked", async () => {
+  // AX16 (0.7.5 batch 5, slice A11; REQ-044): a refusal for want of a right names the right (rightRefusalProblems).
+  it("AP26: a person without the right: the list refused, the missing right named, nothing more asked", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
     expect(rightRefusalProblems(await getAs(w, BLAKE), "manage_people")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
