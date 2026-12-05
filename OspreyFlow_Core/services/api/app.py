@@ -4946,25 +4946,34 @@ async def get_investigation_access_history(
     return await investigations.access_history(investigation.id)
 
 
+async def _author_candidates(request: Request, case: Investigation) -> list[PersonAccount]:
+    """Who may be a case's Author (R90): each person who can sign in (enabled, no service account,
+    a unit read recently enough on Entra ID), in the case's unit (`schemas.units`), holding
+    `work_cases` (an Analyst or a Data engineer), by name."""
+    custom = await request.app.state.custom_roles.current_rights()
+    return sorted(
+        (
+            p
+            for p in await get_identity_admin(request).list_people()
+            if p.enabled
+            and not p.system_account
+            and access_current(p)
+            and unit_among(case.owning_unit, p)
+            and Right.WORK_CASES in rights_for(p.roles, custom)
+        ),
+        key=lambda p: (p.name.casefold(), p.id),
+    )
+
+
 async def _may_be_the_author(
     request: Request, case: Investigation, account_id: str
 ) -> PersonAccount:
-    """Who may be a case's Author (R90): a person who can sign in (enabled, no service account, a
-    unit read recently enough on Entra ID), in the case's unit (`schemas.units`), holding
-    `work_cases` (an Analyst or a Data engineer). Anyone else is refused in words (409
+    """`account_id` is one of `_author_candidates`; anyone else is refused in words (409
     `cannot_be_the_author`), naming the account only by the id the caller gave."""
-    people = {p.id: p for p in await get_identity_admin(request).list_people()}
-    custom = await request.app.state.custom_roles.current_rights()
-    person = people.get(account_id)
-    may = (
-        person is not None
-        and person.enabled
-        and not person.system_account
-        and access_current(person)
-        and unit_among(case.owning_unit, person)
-        and Right.WORK_CASES in rights_for(person.roles, custom)
+    person = next(
+        (p for p in await _author_candidates(request, case) if p.id == account_id), None
     )
-    if person is None or not may:
+    if person is None:
         # The account id as given, never a directory name: another unit's person and an account no
         # directory holds get the same words (rule 3; review S2).
         raise HTTPException(
@@ -4976,6 +4985,34 @@ async def _may_be_the_author(
             },
         )
     return person
+
+
+class AuthorCandidate(BaseModel):
+    id: str
+    name: str
+
+
+async def _candidates_besides_the_authors(
+    request: Request, investigations: InvestigationStore, case: Investigation
+) -> list[AuthorCandidate]:
+    authors = set(await investigations.authors(case.id))
+    return [
+        AuthorCandidate(id=p.id, name=p.name)
+        for p in await _author_candidates(request, case)
+        if p.id not in authors
+    ]
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/author-candidates",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def author_candidates_route(
+    request: Request, investigation: InvestigationAuthorDep, investigations: InvestigationsDep
+) -> list[AuthorCandidate]:
+    """Hand over's choice (the access pages review M1): the people who may be the case's Author,
+    by account id and name, other than its Author; to its Author holding `work_cases`."""
+    return await _candidates_besides_the_authors(request, investigations, investigation)
 
 
 async def _not_a_home_case(datasets: DatasetStore, case: Investigation) -> None:
@@ -19590,6 +19627,23 @@ async def people_rows_route(
         result_cardinality=len(rows.rows),
     )
     return rows
+
+
+@app.get(
+    "/v1/admin/cases/{case_id}/author-candidates",
+    dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))],
+)
+async def admin_author_candidates_route(
+    case_id: str, request: Request, principal: PrincipalDep, investigations: InvestigationsDep
+) -> list[AuthorCandidate]:
+    """Change Author's choice (the access pages review M1): the people who may be the Author of a
+    case of the administrator's own unit, by account id and name, other than its Author; another
+    unit's case is the missing case's 404. Reads nothing of the case."""
+    try:
+        case = await investigations.get_for_access_admin(case_id, principal)
+    except InvestigationNotFoundError:
+        raise HTTPException(status_code=404, detail={"error": "case_not_found"}) from None
+    return await _candidates_besides_the_authors(request, investigations, case)
 
 
 @app.put(

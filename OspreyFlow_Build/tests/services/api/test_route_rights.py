@@ -576,6 +576,9 @@ ROUTE_RIGHTS = {
     "name_an_author_route": "administer_system",
     # R90: the case's Author hands it over from Case settings.
     "hand_over_case_route": "work_cases",
+    # The access pages review M1: who may be the Author, for Hand over and Change Author.
+    "author_candidates_route": "work_cases",
+    "admin_author_candidates_route": "administer_system",
     "list_schedules_route": "operate_schedules",
     "schedule_runs_route": "operate_schedules",
     "pause_schedule_route": "operate_schedules",

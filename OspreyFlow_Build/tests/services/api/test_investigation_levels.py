@@ -327,6 +327,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/access/history"): V,
     # R90: Hand over, the case's Author's.
     ("PUT", P + "/author/{account_id}"): A,
+    ("GET", P + "/author-candidates"): A,
     # Trends, event holders and report packs (spec 03's routes list gives each level; added
     # 15 October 2026, when CI first ran this table against routes built without a row here).
     ("GET", P + "/events/holders"): V,
