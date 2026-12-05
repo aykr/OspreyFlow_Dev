@@ -45,12 +45,11 @@ describe("the service navigation: a section for whoever can open a page in it (o
     expect(linkOf(["investigate", "read_alert_queue", "triage_alerts"], RULES)?.href).toBe("/alert-queue");
   });
 
-  it("NS1: the Figures reader, who holds no gate but can read Figures, has Rules and alerts, leading to Figures", () => {
-    expect(linkOf(["read_alert_queue", "read_reports"], RULES)?.href).toBe("/reports");
-  });
-
-  it("NS1: an analyst who can make trends but holds no gate has Rules and alerts, leading to Trends", () => {
-    expect(linkOf(["investigate", "run_analysis"], RULES)?.href).toBe("/reports/trends");
+  it("NS1: Reports is the case's, under Analyse networks (owner, 14:55): a Figures reader or a Trends maker with no gate has no Rules and alerts", () => {
+    expect(linkOf(["read_alert_queue", "read_reports"], RULES)).toBeUndefined();
+    expect(linkOf(["investigate", "run_analysis"], RULES)).toBeUndefined();
+    expect(linkOf(["read_alert_queue", "read_reports"], "glass")?.href).toBe("/cases");
+    expect(TABLE.sections.find((s) => s.place === RULES)?.pages.map((p) => p.path)).toEqual(["/alert-queue", "/alerts", "/rules", "/watches"]);
   });
 
   it("NS2: a reader who can open no page of Rules and alerts sees no link to it: the queue's read alone, or a watch keeper with no gate", () => {

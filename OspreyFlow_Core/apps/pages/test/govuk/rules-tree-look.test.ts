@@ -30,6 +30,21 @@ const withRights = (name: string, rights: string[]): Recording => {
   return { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights } } : a)) };
 };
 
+describe("Reports out of Rules and alerts (owner, 5 December 2026, 14:55; the final prototype's reports screen)", () => {
+  it("RT5: the tree has no Reports group; a Reports page is Analyse networks', with the Reports pages as a tab row, Figures current", async () => {
+    const queue = doc((await openPage("/alert-queue?case=case-b4", { recording: "b4-queue-one-alert" })).html);
+    expect(groups(queue)).toEqual(["Alert rules", "Alerts"]);
+    const page = await openPage("/reports?case=case-wing", { recording: "reports-figures" });
+    const d = doc(page.html);
+    expect(words(d.querySelector(".govuk-service-navigation__item--active"))).toBe("Analyse networks");
+    expect(nav(d), "no Rules and alerts tree on a Reports page").toBeNull();
+    const tabs = d.querySelector("nav.app-sub-tabs[aria-label='Reports']");
+    expect(words(tabs?.querySelector("[aria-current='page']"))).toBe("Figures");
+    expect(Array.from(tabs?.querySelectorAll("li") ?? []).map((li) => words(li))).toEqual(expect.arrayContaining(["Figures", "Trends", "Published", "Data feeds"]));
+    expect(page.html).not.toContain("Alert rules");
+  });
+});
+
 describe("Rules and alerts' tree, as the walkthrough draws it", () => {
   it("RT1: the all-cases queue, where the navigation lands, draws the tree with Open alerts current; a leaf that needs a case is words", async () => {
     const page = await openPage("/alert-queue", { recording: "b4-queue-one-alert" });
