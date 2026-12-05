@@ -71,6 +71,7 @@ test.describe("Admin › Demo packs with scripts on", () => {
         "a: Connections",
         "a: System",
         "a: Themes",
+        "a: Places and views",
         "a: Grading scheme",
         "a: Demo packs",
         "a: Loaded, in “Supplier orders demo”.",
