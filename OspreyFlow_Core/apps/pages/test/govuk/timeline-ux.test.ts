@@ -81,7 +81,7 @@ describe("the timeline page and the UX rows (batch 3)", () => {
     const page = await openPage(PAGE, { recording: "timeline-empty" });
     expect(page.text).toContain(TIMELINE_WORDS.noEvents);
     const next = Array.from(dom(page.html).querySelectorAll("main a")).find((a) => a.textContent === TIMELINE_WORDS.noEventsNext);
-    expect(next?.getAttribute("href")).toBe(`/studio?case=${CASE}`);
+    expect(next?.getAttribute("href")).toBe("/studio"); // Load data carries no case (R102, FC14)
   });
 
   it("TX5: a wrong window is in the error summary, linked to its field, and said at that field", async () => {
@@ -117,7 +117,7 @@ describe("the timeline page and the UX rows (batch 3)", () => {
     const week = await follow(page, TIMELINE_WORDS.byWeek);
     expect(week.url).toBe(`${PAGE}&view=week`);
     const empty = await openPage(PAGE, { recording: "timeline-empty" });
-    expect((await follow(empty, TIMELINE_WORDS.noEventsNext)).url).toBe(`/studio?case=${CASE}`);
+    expect((await follow(empty, TIMELINE_WORDS.noEventsNext)).url).toBe("/studio");
   });
 
   it("TX7: the template is in views/, on the pack's components", () => {

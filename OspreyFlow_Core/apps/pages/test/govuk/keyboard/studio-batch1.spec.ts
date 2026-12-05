@@ -10,7 +10,7 @@ import type { Assets } from "../helpServer.js";
 import { openStudio, withStudio } from "../studioServer.js";
 import { MODEL_PERSON, openModel, seedModel } from "../studioModelWalk.js";
 import { PANEL_PERSON } from "../studioDatasetMapWalk.js";
-import { CASE_ID, DATASET } from "../../support/studioWorld.js";
+import { DATASET } from "../../support/studioWorld.js";
 import { PIPELINE_ID, startEditorService } from "../../support/pipelineEditorConduit.js";
 import { FILES_CONNECTION, seedRegister } from "../sourceRegisterConduit.js";
 import { SOURCES } from "../studioSourcesConduit.js";

@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
-import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
+import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -38,8 +38,9 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Switch dataset" })).toBeFocused();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio?case=${OTHER_CASE}`);
-      await expect(page.getByText("Working through the case “Other work”")).toBeVisible();
+      // The switch is a GET form keyed by the dataset (FC14, R102): no case is carried or read.
+      await page.waitForURL(`${base}/studio?dataset=${OTHER_DATASET}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${OTHER_DATASET_NAME}`);
     });
   });
 
@@ -56,7 +57,7 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
     });
   });
 
-  test("GF4 (SF6, SF5): Enter on a place follows it; on the GOV.UK tree it goes to the workspace's Studio on the same case", async ({ page }) => {
+  test("GF4 (SF6, SF5): Enter on a place follows it, on the same dataset", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       // Sources is a page of this tree since slice IS5b1 (as Pipelines since IS4a and Runs since IS5d1): Enter on its tab opens it.
@@ -64,7 +65,7 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}`);
       await openStudio(page, base);
-      // Model is a page of this tree since slice GS1: Enter on its tab opens it, on the same case, and asks the workspace nothing.
+      // Model is a page of this tree since slice GS1: Enter on its tab opens it, on the same dataset, and asks the workspace nothing.
       await page.getByRole("link", { name: "1 Model · 2 proposed" }).focus();
       await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/studio/model?dataset=${DATASET}`);

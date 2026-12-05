@@ -71,7 +71,8 @@ const FORM = "/cases?new=1";
 const NOWHERE = "/nothing-is-served-here";
 const pageOf = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
 // 0.7.5 (slice D5): the banner opens the GOV.UK Studio's own page for the case; there is no workspace.
-const studioOf = (id: string): string => `/studio?case=${encodeURIComponent(id)}`;
+// Load data carries no case (R102, FC14): the made case's banner links to Load data, which opens on the unit's first dataset.
+const studioOf = (_id: string): string => "/studio";
 
 /** The owner's ruled words, written out here and not read from the page's own list. */
 const SAID = {

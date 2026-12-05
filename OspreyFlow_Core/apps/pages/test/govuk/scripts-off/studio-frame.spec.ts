@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
-import { CASE_ID, FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
+import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {

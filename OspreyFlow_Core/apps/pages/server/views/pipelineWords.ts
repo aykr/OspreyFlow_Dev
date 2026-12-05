@@ -48,7 +48,7 @@ export const DRAWER_WORDS = {
   itemKind: "Item",
   linkKind: "Link",
   /** `NodeDrawer.tsx`'s Load panel and button. */
-  loadWrites: (dataset: string) => `Writes into the dataset ${dataset}, idempotent and revertible by load.`,
+  loadWrites: (dataset: string) => `Writes into this case's dataset, ${dataset}, idempotent and revertible by load.`,
   loadRules: "Open load rules",
   loadRulesElsewhere: "Its load rules are set in the Studio in the workspace.",
   /** `NodeDrawer.tsx`'s Profile and Map panels. */

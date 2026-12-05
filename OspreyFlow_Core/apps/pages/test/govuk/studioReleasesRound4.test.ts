@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
-import { CASE_ID, person, textOf, world } from "../support/studioWorld.js";
+import { CASE_ID, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World, WorldOptions } from "../support/studioWorld.js";
 
 const open: World[] = [];
@@ -60,7 +60,7 @@ function uploadFiles(w: World, files: { path: string; data: string }[]) {
   const boundary = `----OspreyRound4${generateSecret(16)}`;
   const parts = [
     `Content-Disposition: form-data; name="_csrf"\r\n\r\n${w.signed.csrf}`,
-    `Content-Disposition: form-data; name="case"\r\n\r\n${CASE_ID}`,
+    `Content-Disposition: form-data; name="dataset"\r\n\r\n${DATASET}`,
     `Content-Disposition: form-data; name="action"\r\n\r\nupload`,
     ...files.map((f) => `Content-Disposition: form-data; name="folder"; filename="${f.path}"\r\nContent-Type: application/octet-stream\r\n\r\n${f.data}`),
   ];

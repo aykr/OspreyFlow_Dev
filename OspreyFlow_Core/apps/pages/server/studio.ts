@@ -224,6 +224,8 @@ export async function loadFrame(
     tabs: [],
     reminder: null,
   };
+  // A form that names no dataset is refused by its page with nothing read: a POST never opens on one it did not name.
+  if (asked === null && req.method !== "GET") return empty;
   let conduit: Conduit;
   try {
     conduit = await conduitFor(st.forward, auth, st.log);
