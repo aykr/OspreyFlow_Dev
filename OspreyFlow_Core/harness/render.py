@@ -1213,6 +1213,10 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             # (ADR-095) and a hosted engine's, each the operator's to set in the env file.
             for name, seconds in MODEL_TIMEOUTS.items():
                 api_environment[name] = "${" + name + ":-" + seconds + "}"
+            # R89: the units a fresh install's own accounts are given, declared at the Conduit's
+            # first start (`services/api/org_units.py`, `STARTING_UNITS_SETTING`). The installer's
+            # fact, not the operator's: in the Conduit's own environment, not the env file.
+            api_environment["OSPREY_INITIAL_UNITS"] = json.dumps(list(STARTING_UNITS), separators=(",", ":"))
             # ADR-095 Amendment 2: where to ask whether the models have arrived (`/v1/readiness`).
             api_environment["OSPREY_OLLAMA_URL"] = "http://ollama:11434"
             # ADR-098 decision 2: the fast recogniser. Not in `depends_on` below: without it the
@@ -2089,9 +2093,6 @@ def job_worker_place(profile: str) -> str:
 def _render_env(config: OspreyConfig) -> str:
     lines = [
         f"OSPREY_PROFILE={config.profile.value}",
-        # R89: the units a fresh install's own accounts are given, declared at the Conduit's first
-        # start (`services/api/org_units.py`, `STARTING_UNITS_SETTING`); a JSON list, no quoting.
-        "OSPREY_INITIAL_UNITS=" + json.dumps(list(STARTING_UNITS), separators=(",", ":")),
         f"OSPREY_JOB_WORKER={job_worker_place(config.profile.value)}",
         f"OSPREY_RELEASE_VERSION={release_version(config)}",
         f"OSPREY_STATE_DIR={STATE_CONTAINER_PATH}",

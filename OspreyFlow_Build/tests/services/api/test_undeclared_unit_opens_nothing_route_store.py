@@ -193,14 +193,14 @@ async def test_the_real_units_store_decides_through_the_real_sign_in(
 async def test_a_fresh_install_opens_its_demo_units_data(world: SimpleNamespace) -> None:
     """The conductor's ruling of 20:43: a fresh render, then the demo accounts open their unit's
     data. A schema of its own with nothing in it, as a fresh install's Postgres; its units store
-    opened with the env file a fresh render writes, as the Conduit opens it at its first start."""
+    opened with the environment a fresh render gives the Conduit, as it opens it at its first start."""
+    import yaml
     from harness.render import render
 
     from schemas.deployment import OspreyConfig
 
     rendered = render(OspreyConfig(), allow_unpinned=True)
-    env_file = next(t for p, t in rendered.artefacts.items() if p.endswith("deployment.env"))
-    env = dict(line.split("=", 1) for line in env_file.splitlines() if "=" in line and not line.startswith("#"))
+    env = yaml.safe_load(rendered.artefacts["compose.yaml"])["services"]["api"]["environment"]
     base = PostgresConfig.from_env().dsn
     schema = f"fresh_{new_id().lower()}"
     admin = await asyncpg.connect(base)

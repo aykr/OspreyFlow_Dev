@@ -1,15 +1,16 @@
 """A fresh install declares its starting units (R89, ADR-145 Amendment 21; the conductor's ruling of 5 December 2026, 20:43): the
 units the installer's own accounts are given, so its verify and demo accounts and its first administrator open their unit's data
-from the first start. The render puts them in the Conduit's environment as `OSPREY_INITIAL_UNITS`, a JSON list (a unit's name may
-hold a comma), in the one env file every installer renders from: compose's `deployment.env`, and the cluster's and the cloud
-platform's environment built from it.
+from the first start. The render puts them in the Conduit's own environment as `OSPREY_INITIAL_UNITS`, a JSON list (a unit's name
+may hold a comma): the installer's fact, not a line of the operator's env file. Every installer renders the Conduit from the same
+service: compose's, and the cluster's and the cloud platform's containers translated from it.
 
 Each invariant and the case that fails without it:
-- a fresh render's env file names exactly the units the installer's accounts hold, the arrivals' "unassigned" never
+- a fresh render's Conduit names exactly the units the installer's accounts hold, the arrivals' "unassigned" never
   (`test_a_fresh_render_declares_the_installers_units`);
-- the cloud platform's render carries the same setting (`test_the_cloud_platform_render_carries_them`);
+- the cluster's and the cloud platform's Conduit carry the same setting
+  (`test_the_cluster_render_carries_them`, `test_the_cloud_platform_render_carries_them`);
 - each value is one the Conduit reads: a JSON list of unit names
-  (`test_the_rendered_setting_is_what_the_conduit_reads`).
+  (`test_the_rendered_setting_is_what_the_conduit_reads`);
 - the Conduit opens its units store with the setting from its environment, at its start
   (`test_the_conduit_opens_its_units_with_the_setting`).
 
@@ -18,10 +19,14 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 
 from __future__ import annotations
 
+import ast
 import json
+from pathlib import Path
+from typing import Any
 
 import harness.first_admin as first_admin
 import harness.realm as realm
+import services.api.app as conduit
 import yaml
 from harness.render import render
 from ontology.handling import load_uk_le_scheme
@@ -30,10 +35,7 @@ from tools.cp_policy_check import FIXTURES
 
 from schemas.deployment import OspreyConfig
 from tests.harness.test_cloud_platform_render import _values as _cloud_values
-
-
-def _env(text: str) -> dict[str, str]:
-    return dict(line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#"))
+from tests.harness.test_cluster_render import cluster_config, values_for
 
 
 def _accounts_units() -> set[str]:
@@ -49,37 +51,47 @@ def _accounts_units() -> set[str]:
     return units
 
 
+def _compose_conduit_environment() -> dict[str, str]:
+    compose = yaml.safe_load(render(OspreyConfig(), allow_unpinned=True).artefacts["compose.yaml"])
+    return dict(compose["services"]["api"]["environment"])
+
+
+def _conduit_container_value(values: dict[str, Any]) -> str:
+    """The setting in the chart values' Conduit container (`api`), the one container that carries it."""
+    found = [
+        entry["value"]
+        for pod in [*values["workloads"], *values.get("jobs", [])]
+        for container in pod.get("containers", [])
+        for entry in container.get("env") or []
+        if isinstance(entry, dict) and entry.get("name") == STARTING_UNITS_SETTING
+    ]
+    assert len(found) == 1, found
+    return str(found[0])
+
+
 def test_a_fresh_render_declares_the_installers_units() -> None:
-    rendered = render(OspreyConfig(), allow_unpinned=True)
-    env_files = [text for path, text in rendered.artefacts.items() if path.endswith("deployment.env")]
-    assert len(env_files) == 1, sorted(rendered.artefacts)
-    named = json.loads(_env(env_files[0])[STARTING_UNITS_SETTING])
+    named = json.loads(_compose_conduit_environment()[STARTING_UNITS_SETTING])
     assert sorted(named) == sorted(_accounts_units()) == sorted(realm.STARTING_UNITS)
     assert "verify" in named and "administration" in named
     # A person arriving through the organisation's provider is meant to open nothing until an administrator gives them a unit.
     assert realm.ORGANISATION_ARRIVAL_ATTRIBUTES["org_unit"] not in named
 
 
+def test_the_cluster_render_carries_them() -> None:
+    assert json.loads(_conduit_container_value(values_for(cluster_config()))) == list(realm.STARTING_UNITS)
+
+
 def test_the_cloud_platform_render_carries_them() -> None:
     raw = yaml.safe_load((FIXTURES / "development.yaml").read_text(encoding="utf-8"))
-    environment = _cloud_values(OspreyConfig.model_validate(raw))["environment"]
-    assert json.loads(environment[STARTING_UNITS_SETTING]) == list(realm.STARTING_UNITS)
+    assert json.loads(_conduit_container_value(_cloud_values(OspreyConfig.model_validate(raw)))) == list(realm.STARTING_UNITS)
 
 
 def test_the_rendered_setting_is_what_the_conduit_reads() -> None:
-    rendered = render(OspreyConfig(), allow_unpinned=True)
-    text = next(t for p, t in rendered.artefacts.items() if p.endswith("deployment.env"))
-    assert starting_units_from(_env(text)) == realm.STARTING_UNITS
-
+    assert starting_units_from(_compose_conduit_environment()) == realm.STARTING_UNITS
 
 
 def test_the_conduit_opens_its_units_with_the_setting() -> None:
     """The one call that opens the deployment's units store passes `starting_units_from(os.environ)`."""
-    import ast
-    from pathlib import Path
-
-    import services.api.app as conduit
-
     tree = ast.parse(Path(conduit.__file__).read_text(encoding="utf-8"))
     opened = [
         node for node in ast.walk(tree)
