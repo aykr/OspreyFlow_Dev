@@ -1,0 +1,15 @@
+{
+  "params": {
+    "id": "case-bar-q",
+    "name": "q",
+    "label": "Search this case",
+    "hint": "Names, places, numbers or words in its documents",
+    "value": "harbour",
+    "button": "Search"
+  },
+  "shows": [
+    "Search this case",
+    "Names, places, numbers or words in its documents",
+    "Search"
+  ]
+}

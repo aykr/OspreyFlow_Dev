@@ -15,6 +15,7 @@
       description (`packages/themes/govuk/frame.njk`).
 
     A GET form needs no script and gives a search an address. -#}
+{% from "ui/barSearch.njk" import barSearch %}
 {%- set where = framePlaces.where if framePlaces else none -%}
 <div class="app-context-bar" role="region" aria-label="Where you are" data-context-bar>
 <div class="app-frame-bar app-context-bar__inner">
@@ -22,15 +23,13 @@
 {#- On a case's page the place is a parent crumb, a link; elsewhere it is where the page is, and is not (the sketch: "Analyse networks ›
     ‹case›" on the graph, "Home" on Home). The case's name follows where the page's own view names it. -#}
 {%- if where.place.href and (where.inCase or where.here) %}<a href="{{ where.place.href }}">{{ where.place.name }}</a>{% else %}{{ where.place.name }}{% endif -%}
-{%- if where.caseName %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="govuk-visually-hidden">, </span>{{ where.caseName }}{% endif -%}
+{%- if where.caseName %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="visually-hidden">, </span>{{ where.caseName }}{% endif -%}
 {#- On a page of a place's side tree, its own leaf last (the final prototype: "Rules and alerts › Open alerts"; hold review S2). -#}
-{%- if where.here %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="govuk-visually-hidden">, </span>{{ where.here }}{% endif -%}
+{%- if where.here %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="visually-hidden">, </span>{{ where.here }}{% endif -%}
 {%- else %}{{ title }}{% endif %}</p>
 {% if caseBar and caseBar.caseId %}{% include "case-bar.njk" %}
 {% else %}<form class="app-context-bar__search-form" method="get" action="/cases" role="search" aria-label="Your cases">
-<label class="app-context-bar__label" for="context-bar-q">Search your cases</label>
-<input class="govuk-input app-context-bar__input" id="context-bar-q" name="q" type="text"{% if contextQ %} value="{{ contextQ }}"{% endif %} autocomplete="off">
-<button type="submit" class="govuk-button govuk-button--secondary app-context-bar__search" data-module="govuk-button">Search</button>
+{{ barSearch({ id: "context-bar-q", name: "q", label: "Search your cases", value: contextQ, button: "Search" }) }}
 </form>
 {% endif %}</div>
 </div>
