@@ -6,7 +6,7 @@ named tests; rules 3 and 4; the lane review of L1.7, item 1):
   deployed one is 409 in words; a granted trigger reaches the run as the pipeline's owner, the
   person who marked it, never as the identity;
 - *Owned externally*: marked only on a deployed pipeline with no schedule of its own (409 in words
-  otherwise), the marker its owner in their case; read and taken back; the schedule's own route
+  otherwise), the marker its owner, in no case; read and taken back; the schedule's own route
   refuses a schedule while it is owned externally;
 - the Runs tab's quota bar reads the dataset's quota and today's count, and nothing else.
 
@@ -45,7 +45,7 @@ from ontology.handling import load_uk_le_scheme
 from schemas.domain import Principal
 from schemas.ingest import StudioRecipeDraft, StudioRecipeStatus
 from schemas.operations import ExternalRunStatus, RunQuota
-from tests.services.api.any_case import AnyCase
+from tests.services.api.any_case import AnyCase, reaching, unreached
 from tests.services.api.test_app import _FakeAudit
 
 APPROVER = Principal(
@@ -144,7 +144,7 @@ def _install(recipes: _Recipes, *, client: str | None = "airflow-prod") -> TestC
     app.state.service_identities = _Verifier(client)
     app.state.external_runs = set()
     app.dependency_overrides.update({
-        get_principal: lambda: APPROVER,
+        get_principal: lambda: reaching(APPROVER, "pid"),
         get_studio_recipes: lambda: recipes,
         get_investigations: AnyCase,
         get_audit: lambda: _FakeAudit(),
@@ -225,7 +225,8 @@ def test_a_persons_token_is_refused_by_the_run_api(started: list[dict[str, Any]]
     assert answer.status_code == 403 and started == []
 
 
-_OWNED = "/v1/investigations/inv-1/ingest/recipes/rcp-1/owned-externally"
+#: ADR-140 Amendment 25: the pipeline's routes are its dataset's (`pid`), never a case's.
+_OWNED = "/v1/datasets/pid/ingest/recipes/rcp-1/owned-externally"
 
 
 def test_a_pipeline_is_marked_owned_externally_by_its_marker_read_and_taken_back() -> None:
@@ -234,7 +235,7 @@ def test_a_pipeline_is_marked_owned_externally_by_its_marker_read_and_taken_back
     assert client.get(_OWNED).json() is None
     answer = client.put(_OWNED, json={"client_id": "airflow-prod"})
     assert answer.status_code == 200, answer.text
-    assert recipes.owner == ExternalOwner("rcp-1", "airflow-prod", "approver-1", "inv-1")
+    assert recipes.owner == ExternalOwner("rcp-1", "airflow-prod", "approver-1", None)
     assert client.get(_OWNED).json() == {"client_id": "airflow-prod"}
     assert "approver-1" not in client.get(_OWNED).text
     assert client.delete(_OWNED).status_code == 204 and recipes.owner is None
@@ -270,18 +271,19 @@ def test_another_units_pipeline_is_never_marked_or_read() -> None:
 def test_the_schedule_route_refuses_a_schedule_while_owned_externally() -> None:
     recipes = _Recipes(_deployed(), _GRANT)
     answer = _install(recipes).patch(
-        "/v1/investigations/inv-1/ingest/recipes/rcp-1/schedule",
+        "/v1/datasets/pid/ingest/recipes/rcp-1/schedule",
         json={"schedule_cron": "0 6 * * *"},
     )
     assert answer.status_code == 409, answer.text
     assert "owned externally" in answer.text
 
 
-_QUOTA = "/v1/investigations/inv-1/ingest/recipes/rcp-1/quota"
-
-
 def _quota_bar(
-    principal: Principal, recipe: StudioRecipeDraft | None = None, runs: object = None
+    principal: Principal,
+    recipe: StudioRecipeDraft | None = None,
+    runs: object = None,
+    *,
+    through: str = "pid",
 ) -> Any:
     import asyncio
 
@@ -293,7 +295,7 @@ def _quota_bar(
     app.dependency_overrides[get_principal] = lambda: principal
     if runs is not None:
         app.dependency_overrides[get_recipe_runs] = lambda: runs
-    return client.get(_QUOTA)
+    return client.get(f"/v1/datasets/{through}/ingest/recipes/rcp-1/quota")
 
 
 def test_the_quota_bar_gives_todays_count_to_a_system_administrator_alone() -> None:
@@ -324,20 +326,22 @@ class _RunsToday:
 
 
 @pytest.mark.parametrize(
-    ("principal", "recipe", "status"),
+    ("principal", "through", "recipe", "status"),
     [
-        (APPROVER.model_copy(update={"datasets": ["another"]}), None, 422),
-        (APPROVER.model_copy(update={"datasets": []}), None, 422),
-        (APPROVER.model_copy(update={"datasets": ["pid"]}), _deployed(owning_unit="unit-2"), 404),
+        (reaching(APPROVER, "another"), "another", None, 422),
+        (unreached(APPROVER), "pid", None, 404),
+        (reaching(APPROVER, "pid"), "pid", _deployed(owning_unit="unit-2"), 404),
     ],
-    ids=["a-case-reading-another-dataset", "outside-any-dataset", "another-units-recipe"],
+    ids=["through-another-dataset", "a-dataset-the-gate-does-not-reach", "another-units-recipe"],
 )
-def test_the_quota_bar_is_withheld_from_a_case_not_reading_the_dataset(
-    principal: Principal, recipe: StudioRecipeDraft | None, status: int
+def test_the_quota_bar_is_withheld_but_through_the_recipes_own_dataset(
+    principal: Principal, through: str, recipe: StudioRecipeDraft | None, status: int
 ) -> None:
-    """Rule 4: the bar reads the recipe's dataset, so only a case that reads it is told (as Test
-    and Preview are refused, in the drawer's words), and another unit's recipe is not found."""
-    answer = _quota_bar(principal, recipe)
+    """Rule 4: the bar reads the recipe's dataset, so it is told only through that dataset (as
+    Test and Preview are refused through another, in the drawer's words); a person the dataset's
+    gate does not reach is answered as for no dataset (ADR-140 Amendment 25), and another unit's
+    recipe is not found."""
+    answer = _quota_bar(principal, recipe, through=through)
     assert answer.status_code == status, answer.text
     assert "runs_today" not in answer.text and "runs_per_day" not in answer.text
     if status == 422:

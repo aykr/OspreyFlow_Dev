@@ -15,11 +15,11 @@ check, each is shown holding with the other removed, and the write made only wit
 - accepting and rejecting a finding (`review.accept_candidate`, `reject_candidate`: every accept
   path's shared write), and a finding the reader cannot read still answering not found;
 - email extraction (`EmailExtractionService.extract`), with nothing written and nothing stored;
-- the case's loading routes (`ingest/recipes/{recipe}/run`) and the Studio's own routes of a
-  composite (`POST /v1/datasets/{dataset}/sources`), with a non-member of the case, and another
-  unit's person on the composite's own route, still answered 404
-  (`test_someone_the_case_is_not_for_is_answered_404_not_409`), and a person of the composite's
-  unit with no case refused in words
+- the Studio's loading routes of a composite (`ingest/recipes/{recipe}/run`, its schedule and
+  upload, and `POST /v1/datasets/{dataset}/sources`: the dataset's since ADR-140 Amendment 25),
+  with another unit's person still answered 404
+  (`test_someone_the_composite_is_not_for_is_answered_404_not_409`), and a person of the
+  composite's unit with no case refused in words
   (`test_someone_of_the_composites_unit_with_no_case_is_refused_in_words`);
 - the stamping graph's last word: a write naming no dataset in a composite case, and one naming a
   composite's id as the Studio would;
@@ -753,15 +753,15 @@ async def test_the_email_is_extracted_with_both_its_checks_removed(
     assert graph.nodes and candidates.records
 
 
-# --- the case's loading routes and the Studio's -----------------------------------------------
+# --- the Studio's loading routes, the dataset's ------------------------------------------------
 
 
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("POST", "/v1/investigations/{case}/ingest/recipes/r-1/run"),
-        ("PATCH", "/v1/investigations/{case}/ingest/recipes/r-1/schedule"),
-        ("POST", "/v1/investigations/{case}/ingest/source-files"),
+        ("POST", "/v1/datasets/{dataset}/ingest/recipes/r-1/run"),
+        ("PATCH", "/v1/datasets/{dataset}/ingest/recipes/r-1/schedule"),
+        ("POST", "/v1/datasets/{dataset}/ingest/source-files"),
         ("POST", "/v1/datasets/{dataset}/sources"),
     ],
 )
@@ -784,17 +784,17 @@ class _RecipesReached:
 
 
 async def test_the_run_routes_dependency_alone_holds_it() -> None:
-    """With the case's loading dependency alone removed, the run goes on to read its recipe, the
+    """With the dataset's loading dependency alone removed, the run goes on to read its recipe, the
     first of its own work; with it, 409 before that (above)."""
-    from services.api.app import get_studio_recipes, refuse_loading_in_a_composite_case
+    from services.api.app import get_studio_recipes, refuse_loading_a_composite
 
     with pytest.raises(_Reached):
         await _http(
             "POST",
-            "/v1/investigations/{case}/ingest/recipes/r-1/run",
+            "/v1/datasets/{dataset}/ingest/recipes/r-1/run",
             FakeGraphPort(Subgraph(nodes=[], edges=[])),
             {get_studio_recipes: _RecipesReached},
-            without_dependency=refuse_loading_in_a_composite_case,
+            without_dependency=refuse_loading_a_composite,
         )
 
 
@@ -827,20 +827,18 @@ async def test_the_studios_dependency_alone_holds_its_routes() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "unit"),
+    "path",
     [
-        # A case's route is the case's members' alone, whatever their unit: one of the same unit.
-        ("/v1/investigations/{case}/ingest/recipes/r-1/run", None),
-        # A dataset's route is reached by every person of its unit, case or none (R90, R102), so
-        # the person it is not for is another unit's.
-        ("/v1/datasets/{dataset}/sources", "unit-9"),
+        # A dataset's route is reached by every person of its unit, case or none (R90, R102;
+        # ADR-140 Amendment 25 moved the run here from the case), so the person it is not for is
+        # another unit's.
+        "/v1/datasets/{dataset}/ingest/recipes/r-1/run",
+        "/v1/datasets/{dataset}/sources",
     ],
 )
-async def test_someone_the_case_is_not_for_is_answered_404_not_409(
-    path: str, unit: str | None
-) -> None:
+async def test_someone_the_composite_is_not_for_is_answered_404_not_409(path: str) -> None:
     answer = await _http(
-        "POST", path, FakeGraphPort(Subgraph(nodes=[], edges=[])), {}, member=False, unit=unit
+        "POST", path, FakeGraphPort(Subgraph(nodes=[], edges=[])), {}, member=False, unit="unit-9"
     )
     assert answer.status_code == 404, answer.text
     assert WORDS not in answer.text

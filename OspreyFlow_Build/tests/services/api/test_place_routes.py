@@ -101,13 +101,11 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # Studio's dataset gate); the map is the pages service's own. Without this row the catch-all put it in the Glass.
     (r"^/v1/datasets/\{dataset_id\}/pipelines/\{pipeline_id\}/store-commands$", frozenset({"ingest"}),
      "the Studio's dataset map's database commands (apps/pages/server/datasetMap.ts)"),
-    # IS6b1: a whole-dataset load, started from the dataset map with Run now's right (`run_pipelines`, the Studio's); the
-    # map is the pages service's own, so no workspace call reaches it.
-    (r"^/v1/investigations/\{investigation_id\}/datasets/\{dataset_id\}/loads$", frozenset({"ingest"}),
-     "the Studio's dataset map's load (apps/pages/server/datasetMap.ts)"),
-    # IS6b2: the load's report, read with the map's right (`edit_pipelines`).
+    # IS6b1: a whole-dataset load, started from the dataset map with Run now's right (`run_pipelines`, the Studio's), on the
+    # dataset since ADR-140 Amendment 25; IS6b2: the load's report, read with the map's right (`edit_pipelines`). The map
+    # is the pages service's own (apps/pages/server/datasetMap.ts), so no workspace call reaches either.
     (r"^/v1/datasets/\{dataset_id\}/loads(/\{load_id\})?$", frozenset({"ingest"}),
-     "the Studio's dataset load report (IS6b3's page)"),
+     "the Studio's dataset map's load and its report (IS6b3's page)"),
     # ADR-147 Amendment 2: a dataset's gazetteers, a load into it (`run_pipelines`, the Studio's
     # right). The Glass's map changes them too, beside its place search (platform-b's P6,
     # `map/gazetteers.ts`), bound in `App.tsx`, which this scan places nowhere, so it does not see
@@ -441,9 +439,13 @@ def test_the_schedule_preview_reads_no_store() -> None:
     assert _checks(route) == {"schedule_pipelines"}
 
 
-def test_a_schedule_an_administrator_owns_still_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("case", ["case-1", None], ids=["set-in-a-case", "set-on-the-dataset"])
+def test_a_schedule_an_administrator_owns_still_runs(
+    monkeypatch: pytest.MonkeyPatch, case: str | None
+) -> None:
     """`scheduler.py`'s own run check (`ScheduleExecutor._owner`) refuses a schedule whose owner
-    lacks `schedule_pipelines`: an administrator's schedule passes it, an analyst's is refused."""
+    lacks `schedule_pipelines`: an administrator's schedule passes it, an analyst's is refused,
+    whether it was set in a case or, keeping none, on the dataset (ADR-140 Amendment 25)."""
     import asyncio
     from types import SimpleNamespace
 
@@ -463,12 +465,16 @@ def test_a_schedule_an_administrator_owns_still_runs(monkeypatch: pytest.MonkeyP
     async def check_case(owner: Principal, case: str) -> Principal:
         return owner
 
+    async def check_dataset(owner: Principal, dataset: str) -> Principal:
+        return owner
+
     executor._resolve = resolve  # type: ignore[method-assign]
     executor.check_case = check_case
+    executor.check_dataset = check_dataset
     executor.scheme = None  # type: ignore[assignment]
 
     def run(owner: str) -> object:
-        recipe = SimpleNamespace(schedule_owner=owner, schedule_case="case-1")
+        recipe = SimpleNamespace(schedule_owner=owner, schedule_case=case, dataset_id="ds-1")
         return asyncio.run(executor._owner(recipe))  # type: ignore[arg-type]
 
     assert run("adm-1")[0].id == "adm-1"  # type: ignore[index]

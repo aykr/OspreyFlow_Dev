@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 from schemas.ingest import RowTemplate
 from services.api.app import app, get_principal, get_recipes_repo_root
 
+from tests.services.api.any_case import reaching
 from tests.services.api.test_studio_recipe_routes import SOURCE_APPROVER, _ready_draft
 from tests.services.api.test_studio_verify_routes import (  # noqa: F401  (fixtures)
     _create_only_row_template,
@@ -32,7 +33,7 @@ from tests.services.api.test_studio_verify_routes import (  # noqa: F401  (fixtu
 
 # ruff: noqa: F811  (the imported fixtures are every test's own same-named parameters)
 
-RECIPE = "/v1/investigations/inv-1/ingest/recipes/recipe-1"
+RECIPE = "/v1/datasets/ds-1/ingest/recipes/recipe-1"
 WORDS = "This pipeline writes nothing: it must finish in at least one item or link of the domain model."
 
 
@@ -59,7 +60,7 @@ def test_a_pipeline_that_writes_nothing_is_never_marked_verified(graph_client: T
 def test_a_pipeline_that_writes_nothing_is_refused_at_deploy(graph_client: TestClient, tmp_path: Path) -> None:
     # Verified before its template was emptied: the deploy's own gate is what must refuse it.
     _nothing(graph_client, tmp_path, verified_at=datetime(2026, 11, 29, tzinfo=UTC))
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
     app.dependency_overrides[get_recipes_repo_root] = lambda: Path("/tmp/never-written")
     response = graph_client.post(f"{RECIPE}/publish", json={})
     assert response.status_code == 422, response.text
