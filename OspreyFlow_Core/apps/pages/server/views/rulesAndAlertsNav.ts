@@ -77,7 +77,8 @@ export const TREE: readonly LeafGroup[] = [
     heading: "Alerts",
     leaves: [leaf("alerts-open", "Open alerts", "/alert-queue"), leaf("alerts-closed", "Closed alerts", "/alert-queue", "&status=closed")],
   },
-  { heading: "Reports", leaves: REPORTS_LEAVES },
+  // Reports was the tree's third group (R52) until the owner's word of 5 December 2026, 14:55: Reports belongs to a case, under Analyse
+  // networks (the final prototype's `reports` screen), drawn as its own tab row (`reportsNav.ts`).
 ];
 
 export interface TreeItem {
@@ -90,6 +91,8 @@ export interface TreeItem {
 /** What the pack's side navigation draws (`ui/sideNav.njk`): its name and its groups, each with a heading and its leaves. */
 export interface PlaceTree {
   label: string;
+  /** `tabs`: drawn as a tab row over the page (a case's Reports pages), not a side tree. */
+  layout?: "tabs";
   /** Over the tree, and over the page's heading (the walkthrough v0.4, step 1; gap row 13). */
   title: string;
   caption: string;

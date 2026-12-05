@@ -1,5 +1,5 @@
 // Rules and alerts' tree with scripts switched off (0.7.5 batch 9, part T; R52; ADR-152 decision 6 and invariant I4; `CLAUDE.md` rule
-// 13): from the queue, a person follows Open alerts' neighbour Closed alerts, then All alert rules, Screening lists and Figures, each a
+// 13): from the queue, a person follows Open alerts' neighbour Closed alerts, then All alert rules and Screening lists, each a
 // plain link carrying the case, each page marking its own leaf. `../keyboard/b9-tree.spec.ts` is the same tree with scripts on.
 import { expect, test } from "@playwright/test";
 
@@ -17,7 +17,7 @@ test.beforeEach(async ({ context }) => {
 test.use({ javaScriptEnabled: false });
 
 test.describe("Rules and alerts' tree with scripts switched off", () => {
-  test("B9TO1: Open alerts, then Closed alerts, All alert rules, Screening lists and Figures, each followed by Enter", async ({ page }) => {
+  test("B9TO1: Open alerts, then Closed alerts, All alert rules and Screening lists, each followed by Enter", async ({ page }) => {
     await withTree(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${QUEUE}`);
@@ -27,7 +27,6 @@ test.describe("Rules and alerts' tree with scripts switched off", () => {
         ["Closed alerts", `/alert-queue?case=${TREE_CASE}&status=closed`, "Alerts"],
         ["All alert rules", `/rules?case=${TREE_CASE}`, "All alert rules"],
         ["Screening lists", `/rules?case=${TREE_CASE}&part=screening`, "Screening lists"],
-        ["Figures", `/reports?case=${TREE_CASE}`, null],
       ] as const) {
         await tree.getByRole("link", { name: leaf, exact: true }).focus();
         await page.keyboard.press("Enter");

@@ -1,5 +1,5 @@
 {
-  "//": "The service navigation's sections and the pages in each (0.7.5 group 4; the owner's answer of 5 December 2026, 12:21, point 3): a section's link is shown to a person who can open at least one page in it, and leads to the first such page the tree serves. Each page names the Conduit read its first screen makes and the checks that read declares (`checks`: a right, or `place:rules`, the Rules and alerts gate of `places.json`, rights and needs). `place` entries are the place's own entry as `places.json` records it, whose rights `test_place_routes.py` holds to exactly the single rights that open the place. The Rules and alerts pages are listed one by one, because its Reports pages (since the frame review's M1) open for rights the gate does not hold; `test_nav_sections_routes.py` holds each to its route's declared checks. Presentation only, never a gate: each page's own read decides, and the Conduit refuses whatever it refuses.",
+  "//": "The service navigation's sections and the pages in each (0.7.5 group 4; the owner's answer of 5 December 2026, 12:21, point 3): a section's link is shown to a person who can open at least one page in it, and leads to the first such page the tree serves. Each page names the Conduit read its first screen makes and the checks that read declares (`checks`: a right, or `place:rules`, the Rules and alerts gate of `places.json`, rights and needs). `place` entries are the place's own entry as `places.json` records it, whose rights `test_place_routes.py` holds to exactly the single rights that open the place. The Rules and alerts pages are listed one by one (its Reports pages left it for Analyse networks: owner, 5 December 2026, 14:55); `test_nav_sections_routes.py` holds each to its route's declared checks. Presentation only, never a gate: each page's own read decides, and the Conduit refuses whatever it refuses.",
   "sections": [
     { "place": "glass", "pages": [{ "path": "/cases", "entry": "place" }] },
     { "place": "ingest", "pages": [{ "path": "/studio", "entry": "place" }] },
@@ -9,13 +9,7 @@
         { "path": "/alert-queue", "read": "GET /v1/investigations/{investigation_id}/alert-queue", "checks": ["read_alert_queue", "place:rules"], "rows": true },
         { "path": "/alerts", "read": "GET /v1/alerts/{alert_id}", "checks": ["read_alert_queue", "place:rules"] },
         { "path": "/rules", "read": "GET /v1/investigations/{investigation_id}/rules", "checks": ["read_alert_queue", "place:rules"] },
-        { "path": "/watches", "read": "GET /v1/investigations/{investigation_id}/monitors", "checks": ["keep_watches", "place:rules"] },
-        { "path": "/reports", "read": "GET /v1/investigations/{investigation_id}/reports", "checks": ["read_reports"] },
-        { "path": "/reports/trends", "read": "GET /v1/investigations/{investigation_id}/trends", "checks": ["run_analysis"] },
-        { "path": "/packs", "read": "GET /v1/investigations/{investigation_id}/packs", "checks": ["record_assessment"] },
-        { "path": "/reports/published", "read": "GET /v1/investigations/{investigation_id}/published", "checks": ["read_reports"] },
-        { "path": "/reports/data-feeds", "read": "GET /v1/investigations/{investigation_id}/data-feeds", "checks": ["read_data_feeds"] },
-        { "path": "/reports/dashboards", "read": "GET /v1/reports/dashboards", "checks": ["read_reports"] }
+        { "path": "/watches", "read": "GET /v1/investigations/{investigation_id}/monitors", "checks": ["keep_watches", "place:rules"] }
       ]
     },
     { "place": "admin", "pages": [{ "path": "/admin", "entry": "place" }, { "path": "/admin/people", "entry": "place" }] }

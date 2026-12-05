@@ -56,8 +56,9 @@ const PLACE_OF_PATH: readonly [string, PlaceId][] = [
   ["/alerts", "rules"],
   ["/rules", "rules"],
   ["/watches", "rules"],
-  ["/reports", "rules"],
-  ["/packs", "rules"],
+  // Reports belongs to a case, under Analyse networks (owner, 5 December 2026, 14:55).
+  ["/reports", "glass"],
+  ["/packs", "glass"],
   ["/admin", "admin"],
 ];
 

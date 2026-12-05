@@ -30,7 +30,6 @@ test.describe("Rules and alerts' tree by keyboard", () => {
   for (const [leaf, address, heading] of [
     ["One kind of item", `/rules?case=${TREE_CASE}&new=1`, null],
     ["Closed alerts", `/alert-queue?case=${TREE_CASE}&status=closed`, "Alerts"],
-    ["Figures", `/reports?case=${TREE_CASE}`, null],
   ] as const) {
     test(`B9TK1: from the queue, Tab reaches ${leaf} and Enter follows it`, async ({ page }) => {
       await withTree(assets, async (base) => {

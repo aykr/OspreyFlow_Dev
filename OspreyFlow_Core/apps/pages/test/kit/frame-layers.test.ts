@@ -62,9 +62,8 @@ export const ROUTES: readonly (readonly [string, string, string, boolean, string
   ["An alert", "/alerts?alert=alert-b9-s1", "b9-alert", false, RA],
   ["Alert rules", "/rules?case=case-b9", "b9-rules", false, RA],
   ["Hotlists", "/watches?case=case-b9", "b9-hotlists", false, RA],
-  // This reader holds no gate but can read Figures (read_reports), so Rules and alerts is drawn and current (the owner's answer of 12:21,
-  // point 3: a section for whoever can open a page in it).
-  ["Figures", "/reports?case=case-wing", "reports-figures", false, RA],
+  // Reports belongs to a case, under Analyse networks (owner, 5 December 2026, 14:55): Figures is Analyse networks'.
+  ["Figures", "/reports?case=case-wing", "reports-figures", false, AN],
   ["Admin", "/admin", "admin-index", false, "Admin"],
   ["Admin, a person", "/admin?section=people&person=p-alex", "admin-people", false, "Admin"],
   ["Your account", "/account", "account", false, null],

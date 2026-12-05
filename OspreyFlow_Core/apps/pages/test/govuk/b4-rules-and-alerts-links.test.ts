@@ -46,17 +46,12 @@ const PLACES = (current: string): [string, string | null][] =>
       ["All alert rules", RULES],
       ["Open alerts", QUEUE],
       ["Closed alerts", `${QUEUE}&status=closed`],
-      ["Figures", "/reports?case=case-b4"],
-      ["Trends", "/reports/trends?case=case-b4"],
-      ["Packs", "/packs?case=case-b4"],
-      ["Published", "/reports/published?case=case-b4"],
-      ["Data feeds", "/reports/data-feeds?case=case-b4"],
-      ["Dashboards", "/reports/dashboards?case=case-b4"],
+      // Reports left the place: it belongs to the case, under Analyse networks (owner, 5 December 2026, 14:55).
     ] as [string, string][]
   ).map(([text, href]) => [text, text === current ? null : href]);
 
 describe("batch 4: Rules and alerts' pages link to each other", () => {
-  it("B4L1: the alert queue links to every alert rule's page, the closed alerts and the reports, with the case", async () => {
+  it("B4L1: the alert queue links to every alert rule's page and the closed alerts, with the case", async () => {
     const page = await openPage(QUEUE, { recording: REC });
     expect(page.status).toBe(200);
     expect(placesOf(page.html)).toEqual(PLACES("Open alerts"));

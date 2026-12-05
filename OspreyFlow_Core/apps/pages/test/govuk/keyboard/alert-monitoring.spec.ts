@@ -10,7 +10,7 @@
 // page is slice RM1c's (`/alerts?alert=<id>`): until it is in the service the address answers as a path nothing serves, and these
 // cases prove the link is reached and followed, which is this page's part.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
-import { NO_GATE, treeStops } from "../../support/placeTree.js";
+import { reportTabStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -39,11 +39,11 @@ const TAB_ORDER = [
   // The frame's place for this reader (HM2).
   "a: Analyse networks",
   // Rules and alerts: this reader can open a Reports page, a page of it (the owner's answer of 5 December 2026, 12:21, point 3).
-  "a: Rules and alerts",
   "a: Your account", "button: Sign out", "input: ", "button: Search",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served. Batch 9: the places are Rules and alerts' tree, Figures
   // current, the Reports leaves this reader's rights hold (Dashboards merged with the dashboards builder).
-  ...treeStops(CASE, "figures", ["published", "feeds", "dashboards"], NO_GATE),
+  // the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts').
+  ...reportTabStops(CASE, "figures", ["published", "feeds", "dashboards"]),
   // 0.7.5 batch 4 (REQ-006): three rule groups and Every rule are radios, one stop for the group (the chosen one).
   "input: ",
   "button: Show",

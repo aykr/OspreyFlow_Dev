@@ -12,7 +12,7 @@
  * drawn where their pages are served, as on every page of the place.
  */
 
-import { REPORTS_LEAVES, placeTree } from "./rulesAndAlertsNav.js";
+import { REPORTS_LEAVES, leafHref } from "./rulesAndAlertsNav.js";
 import type { LeafId, PlaceTree } from "./rulesAndAlertsNav.js";
 
 /** The Reports places: each leaf's id, words, path and the right it needs (`null` for Figures). */
@@ -36,6 +36,16 @@ export function rightsOf(body: unknown): ReadonlySet<string> | undefined {
  * The tree for a person on the Reports page `current`, for `caseId`: Figures always; each other Reports leaf where its page is served
  * (`served`, the tree's page paths) and `rights` hold its right. `rights` `undefined` (not read) draws no Reports leaf but Figures.
  */
+/**
+ * A case's Reports pages as a tab row (the final prototype's `reports` screen; owner, 5 December 2026, 14:55: Reports belongs to the case,
+ * under Analyse networks, not to Rules and alerts): Figures always, and each other page where it is served and the person's rights hold its
+ * right (rights unread: Figures alone); the current page always, said and not linked.
+ */
 export function placesFor(served: ReadonlySet<string>, rights: ReadonlySet<string> | undefined, caseId: string, current: LeafId): PlaceTree {
-  return placeTree(served, caseId, current, { rights });
+  const items = REPORTS_LEAVES.filter((l) => l.id === current || l.right === null || (served.has(l.path) && rights?.has(l.right) === true)).map((l) => ({
+    text: l.text,
+    href: l.id === current ? null : leafHref(l, caseId),
+    current: l.id === current,
+  }));
+  return { label: "Reports", layout: "tabs", title: "", caption: "", groups: [{ heading: "Reports", items }] };
 }

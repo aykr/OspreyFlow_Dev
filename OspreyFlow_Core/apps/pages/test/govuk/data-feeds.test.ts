@@ -251,9 +251,8 @@ describe("data feeds (the govuk tree)", () => {
 
   it("DF8: the Reports places are drawn beside it, Data feeds the place the person is on", async () => {
     const v = await visit("official-editor");
-    // Batch 9: the Reports places are the last group of Rules and alerts' tree, its list labelled "Reports" (`b9-tree.test.ts`).
-    const nav = /<nav\b[^>]*aria-label="Rules and alerts"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf((await v.get(page())).text))?.[1] ?? "";
-    const reports = /<p\b[^>]*id="([^"]+)"[^>]*>Reports<\/p>\s*<ul\b[^>]*aria-labelledby="\1"[^>]*>([\s\S]*?)<\/ul>/.exec(nav)?.[2] ?? "";
+    // The Reports places: the case's Reports tab row (owner, 14:55: Reports is the case's, not Rules and alerts'; `b9-tree.test.ts` B9T11).
+    const reports = /<nav\b[^>]*aria-label="Reports"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf((await v.get(page())).text))?.[1] ?? "";
     expect([...reports.matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (/href="([^"]*)"/.exec(m[2] as string)?.[1] ?? "") : "current"} ${m[3] as string}`)).toEqual([
       `/reports?case=${MAIN} Figures`,
       // GR6a1: the Published place, for the Reports Viewer, once its page is served (it comes before Data feeds, in React's order).
