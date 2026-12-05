@@ -110,7 +110,12 @@ function expectAsk(bar: Element, href: string, name: string): void {
   const mark = ask?.querySelector("[data-ai-mark]");
   expect(words(mark)).toBe("AI");
   expect(mark?.getAttribute("aria-hidden")).toBe("true");
-  expect(words(bar)).toContain(SENTENCE);
+  // The sentence that answers are suggested by AI is off the context bar (the owner's answer of 5 December 2026, 12:21, point 2) and still
+  // describes the Ask link for a screen reader: the link's description is an element outside the bar that says it.
+  expect(words(bar), `${name}: the sentence in the context bar`).not.toContain(SENTENCE);
+  const said = (ask?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id !== "").map((id) => bar.ownerDocument.getElementById(id));
+  expect(said.map((el) => words(el)), `${name}: the Ask link's description`).toEqual([SENTENCE]);
+  expect(said[0]?.closest(".app-context-bar"), `${name}: the description inside the context bar`).toBeNull();
 }
 
 describe("the case bar on every case page (R50 B)", () => {

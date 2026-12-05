@@ -15,7 +15,7 @@
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { checkAgainstCase, suggestedByAi } from "../../server/views/askWords.js";
+import { ASK_BESIDE_WORDS, checkAgainstCase, suggestedByAi } from "../../server/views/askWords.js";
 import { rightName } from "../../server/views/helpWords.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
@@ -38,6 +38,21 @@ describe("Ask beside the graph (R50 B, F)", () => {
     const page = await openPage(GRAPH, { recording: "batch8-graph-ask" });
     const ask = Array.from(docOf(page.html).querySelectorAll("a")).find((a) => words(a).endsWith("Ask AI about this case"));
     expect(ask?.getAttribute("href")).toBe("/cases/graph?case=c-harbour&ask=open#graph-ask");
+  });
+
+  it("B8G-AI: opened, the panel draws the sentence that answers are suggested by AI, and the bar's Ask link is described by it (owner, 12:21, point 2)", async () => {
+    const page = await openPage(OPEN, { recording: "batch8-graph-ask" });
+    expect(page.status).toBe(200);
+    const doc = docOf(page.html);
+    const link = Array.from(doc.querySelectorAll(".app-context-bar a")).find((a) => words(a).endsWith("Ask AI about this case"));
+    const ids = (link?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id !== "");
+    expect(ids).toHaveLength(1);
+    const said = doc.getElementById(ids[0] ?? "");
+    expect(said?.closest("#graph-ask"), "the description is the panel's own sentence").not.toBeNull();
+    expect(said?.closest(".govuk-visually-hidden"), "the panel's sentence is drawn").toBeNull();
+    expect(words(said)).toBe(ASK_BESIDE_WORDS.says);
+    // Said once on the page: no hidden copy beside the panel's.
+    expect(Array.from(doc.querySelectorAll("p")).filter((el) => words(el) === ASK_BESIDE_WORDS.says)).toHaveLength(1);
   });
 
   it("B8G2: opened, Ask is in the side column, beside the graph, its latest answer labelled 'Suggested by AI' with the line to check it", async () => {
