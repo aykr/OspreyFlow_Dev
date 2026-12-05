@@ -199,3 +199,20 @@ def test_page_numbers_are_read_after_the_list_of_figures_not_where_its_words_fir
         "2. Second more text",
     ]
     assert docs_pdf.locate(pages, markdown) == {"s1": 5, "s2": 6, "f1": 5}
+
+
+def test_page_numbers_are_read_through_a_printed_ligature() -> None:
+    """Printed on a Linux server, Chromium set the guides in DejaVu Sans, which joins "fi" into one
+    glyph; the PDF's text then read "List of ﬁgures" and "1. ﬁrst", so `--write` refused every
+    guide with "no list of figures to start after" (5 December 2026). The Mac's Helvetica never
+    joined them, so only a printing on another machine showed it."""
+    markdown = "# G\n\nWho.\n\n" + _control() + "## 1. First\n\n![A figure](x.png)\n\n## 2. Second\n"
+    pages = [
+        "OSPREYFLOW G",
+        "Document control",
+        "Contents 1. First 000 2. Second 000",
+        "List of ﬁgures Figure 1 — A ﬁgure 000",
+        "1. ﬁrst text Figure 1. A ﬁgure",
+        "2. Second more text",
+    ]
+    assert docs_pdf.locate(pages, markdown) == {"s1": 5, "s2": 6, "f1": 5}
