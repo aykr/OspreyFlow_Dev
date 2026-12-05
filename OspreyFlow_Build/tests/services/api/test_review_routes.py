@@ -317,7 +317,6 @@ def test_run_extraction_returns_candidates_and_audits(fakes) -> None:
             "document_id": "doc-1",
             "text": "Statement of: Dana MERCER.",
             "profile": {"entity_types": ["Person"]},
-            "handling": _handling().model_dump(),
             "model": "qwen2.5:0.5b-instruct",
         },
     )
@@ -326,6 +325,8 @@ def test_run_extraction_returns_candidates_and_audits(fakes) -> None:
     body = response.json()
     assert len(body) == 1
     assert body[0]["status"] == "pending"
+    # The review of 5 December 2026 on group 3's gate: the findings take doc-1's own marking.
+    assert (body[0]["document_id"], body[0]["handling"]["owning_unit"]) == ("doc-1", "unit-1")
     assert audit.records[-1]["action"] == "run_extraction"
 
 
@@ -339,7 +340,6 @@ def test_run_extraction_denies_a_principal_in_a_different_org_unit(fakes) -> Non
             "document_id": "doc-1",
             "text": "x",
             "profile": {"entity_types": ["Person"]},
-            "handling": _handling().model_dump(),
             "model": "m",
         },
     )

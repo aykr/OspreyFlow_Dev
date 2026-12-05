@@ -2703,12 +2703,8 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
                 "document_id": document_id,
                 "text": B6_TRANSCRIPT,
                 "profile": {"entity_types": ["Endpoint"]},
-                "handling": {
-                    "classification": "OFFICIAL",
-                    "handling_code": "P",
-                    "originator": "unit-1",
-                    "owning_unit": "unit-1",
-                },
+                # No marking: the findings take the uploaded Document's own (the review of 5
+                # December 2026 on group 3's gate; a different one is refused).
                 "model": "qwen2.5:0.5b-instruct",
             },
         )
