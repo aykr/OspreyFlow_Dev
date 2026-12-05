@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.46** · 2026-12-02 · For OspreyFlow v0.7.0 · Issued
+**Version 1.47** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.47 | 2026-12-05 | §9.1: Load data's routes (the ingest folder, pipelines, their runs and schedules, a dataset's loads) are under `/v1/datasets/{dataset_id}`, behind the dataset's own gate in place of a case level (ADR-140 Amendment 25, the owner's ruling of 5 December 2026). Version set at merge. |
 | 1.46 | 2026-12-02 | §9: an `osprey.yaml` saved whole is one the guided page of a release before 0.7.5 wrote; 0.7.5 has no guided page (R12, the owner's ruling of 2 December 2026). Version set at merge. |
 | 1.45 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 1.44 | 2026-11-21 | §1: the lead-in to the tiers and ports no longer says everything between the tiers crosses one of four ports. It says what crosses the four ports, that three narrower ports sit beside them, and that the relational store, the working-set store and the search index are not behind a port (DC1c round 7). PDF made again. |
@@ -865,9 +866,12 @@ local real-data exceptions name its dataset. A match reaches the graph only as a
 
 ### 9.1 The API
 
-Every route is under `/v1`; a case's routes are under `/v1/investigations/{investigation_id}`. A
-missing right is refused with `403` and the right's name; a case you have no level on answers as if
-it did not exist.
+Every route is under `/v1`; a case's routes are under `/v1/investigations/{investigation_id}`. Load
+data's routes (the ingest folder, pipelines, their runs and schedules, and a dataset's loads) are a
+dataset's, under `/v1/datasets/{dataset_id}`, never a case's: they ask no level on a case but the
+dataset's own gate, which lets in a dataset of your unit, or the one a case of yours loads into. A
+missing right is refused with `403` and the right's name; a case you have no level on, or a dataset
+the gate does not let you into, answers as if it did not exist.
 
 **The OpenAPI document** describes every route: `GET /v1/openapi.json` at the deployment's own address,
 signed in like every other route. Its `info.version` is the release the deployment runs (for example
@@ -876,16 +880,17 @@ signed in like every other route. Its `info.version` is the release the deployme
 | Method and path | Needs |
 | --- | --- |
 | `GET /v1/ingest/connectors`, `/v1/ingest/packs`, `/v1/ingest/transforms` | Signed in |
-| `GET`, `POST …/ingest/source-files` | `add_ingest_files` (upload: Editor) |
-| `POST …/ingest/recipes`; `PATCH`, `GET …/ingest/recipes/{recipe_id}`; `GET …/ingest/recipes` | `edit_pipelines` |
-| `PUT …/ingest/recipes/{recipe_id}/pipeline` | `edit_pipelines`, Editor |
-| `GET …/ingest/recipes/{recipe_id}/profile` | `edit_pipelines` |
-| `PUT …/row-template`; `GET …/map/sample-rows/{row_index}`; `POST …/map/handling-preview` | `edit_pipelines` |
-| `POST …/ingest/recipes/{recipe_id}/verify` | `verify_pipelines`, Editor |
-| `POST …/ingest/recipes/{recipe_id}/publish`; `POST …/versions` | `publish_pipelines` / `edit_pipelines`, Editor |
-| `POST …/ingest/recipes/{recipe_id}/run` | `run_pipelines`, Editor |
-| `PATCH …/schedule`; `POST …/schedule/pause`, `…/resume`; `POST /v1/ingest/schedule-preview` | `schedule_pipelines` |
-| `GET …/ingest/recipes/{recipe_id}/runs`; `GET …/data-feeds` | `read_data_feeds`, Viewer |
+| `GET`, `POST /v1/datasets/{dataset_id}/ingest/source-files` | `add_ingest_files`, the dataset's own gate |
+| `POST /v1/datasets/{dataset_id}/ingest/recipes`; `PATCH`, `GET …/ingest/recipes/{recipe_id}`; `GET …/ingest/recipes` | `edit_pipelines`, the dataset's own gate |
+| `PUT /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/pipeline` | `edit_pipelines`, the dataset's own gate |
+| `GET /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/profile` | `edit_pipelines`, the dataset's own gate |
+| `PUT …/row-template`; `GET …/map/sample-rows/{row_index}`; `POST …/map/handling-preview` | `edit_pipelines`, the dataset's own gate |
+| `POST /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/verify` | `verify_pipelines`, the dataset's own gate |
+| `POST /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/publish`; `POST …/versions` | `publish_pipelines` / `edit_pipelines`, the dataset's own gate |
+| `POST /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/run`; `POST /v1/datasets/{dataset_id}/loads` | `run_pipelines`, the dataset's own gate |
+| `PATCH …/schedule`; `POST …/schedule/pause`, `…/resume`; `POST /v1/ingest/schedule-preview` | `schedule_pipelines` (a pipeline's, the dataset's own gate) |
+| `GET /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/runs` | `run_pipelines`, the dataset's own gate |
+| `GET …/data-feeds` | `read_data_feeds`, Viewer |
 | `GET …/held-rows` | `read_held_rows`, Editor |
 | `POST …/ingest/recipes/{recipe_id}/held-rows/release`; `POST …/held-rows/reject` | `decide_held_rows`, Author |
 | `GET /v1/admin/schedules` and its actions | `operate_schedules` |
