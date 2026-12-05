@@ -184,6 +184,13 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     expect(textOf(main)).toContain(W.dryNote);
     // The dry run deleted nothing.
     expect(w.conduit.datasets.find((d) => d.id === "ds-suppliers")?.cases?.find((c) => c.id === "c-gone")?.items).toBe(5);
+    // AD3j, kept at the batch 5 join (the join's review, S3): Delete now only when the dry run gave a confirm. A case with no layer is
+    // answered with no confirm, and its result page draws no delete form, no Delete … now and no warning.
+    const bare = await dry(w, "ds-suppliers", "c-bare", "delete");
+    expect(bare.status).toBe(200);
+    expect(mainOf(bare.text)).not.toContain('name="action" value="delete-layer"');
+    expect(buttonsIn(mainOf(bare.text))).toEqual([]);
+    expect(textOf(mainOf(bare.text))).not.toContain(W.cannotUndo);
   });
 
   it("DS26: a merge dry run is its result and where the merge is done; no merge is offered here; a composite's removed case offers its delete dry run only, with React's sentence", async () => {

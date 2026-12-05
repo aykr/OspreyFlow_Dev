@@ -453,10 +453,7 @@ ANALYST = Principal(id="analyst-PERSON-PLANT-2", clearance="OFFICIAL", org_unit=
 def _extract_as_analyst(client: TestClient) -> httpx.Response:
     return client.post("/v1/investigations/inv-1/ingest/extract", json={
         "document_id": SOURCE_ID, "text": f"{PROMPT}: {SOURCE_ID}",
-        "profile": {"entity_types": ["Person"]},
-        "handling": {"classification": "OFFICIAL", "handling_code": "O", "originator": "u",
-                     "owning_unit": "u"},
-        "model": "qwen2.5:7b-instruct",
+        "profile": {"entity_types": ["Person"]}, "model": "qwen2.5:7b-instruct",
     })  # fmt: skip
 
 
@@ -489,6 +486,16 @@ def analyst_route(client: TestClient, world: World) -> Iterator[TestClient]:
     app.dependency_overrides[get_ontology] = lambda: ONTOLOGY
     app.dependency_overrides[get_audit] = _FakeAudit
     app.dependency_overrides[get_investigations] = _FakeInvestigations
+    # The document the analyst extracts, a Document of the case (the review of 5 December 2026 on
+    # group 3's gate): marked O, a code the deployment sends to a hosted engine, as the request was.
+    from services.api.app import get_graph
+
+    from tests.services.api.test_review_routes import _FakeGraphPort, _held_document
+
+    held = _held_document()
+    held = held.model_copy(update={"id": SOURCE_ID, "handling": held.handling.model_copy(
+        update={"handling_code": "O", "originator": "u"})})  # fmt: skip
+    app.dependency_overrides[get_graph] = lambda: _FakeGraphPort({SOURCE_ID: held})
     yield client
 
 

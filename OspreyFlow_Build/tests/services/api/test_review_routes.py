@@ -263,11 +263,30 @@ class _FakeInvestigations:
         return investigation
 
 
+def _held_document() -> Node:
+    """`doc-1` as a Document node of the case: the review queue lists and accepts only findings of
+    a Document the caller can read in the case (the owner's ruling (b) of 5 December 2026)."""
+    return Node(
+        id="doc-1",
+        type="Document",
+        properties={"title": "Statement"},
+        provenance=Provenance(
+            state=ProvenanceState.ASSERTED,
+            sources=[SourceRef(document_id="upload:Statement.txt", locator="whole file",
+                               excerpt_hash="")],  # fmt: skip
+            first_seen=datetime(2026, 1, 1, tzinfo=UTC),
+        ),
+        handling=Handling(classification="OFFICIAL", handling_code="P", originator="u",
+                          owning_unit="unit-1"),  # fmt: skip
+        audit=AuditStub(created_at=datetime(2026, 1, 1, tzinfo=UTC), created_by="analyst-1"),
+    )
+
+
 @pytest.fixture
 def fakes():
     model = _FakeModelPort()
     candidates = _FakeExtractionCandidates()
-    graph = _FakeGraphPort()
+    graph = _FakeGraphPort({"doc-1": _held_document()})
     audit = _FakeAudit()
 
     app.dependency_overrides[get_principal] = lambda: PRINCIPAL
@@ -298,7 +317,6 @@ def test_run_extraction_returns_candidates_and_audits(fakes) -> None:
             "document_id": "doc-1",
             "text": "Statement of: Dana MERCER.",
             "profile": {"entity_types": ["Person"]},
-            "handling": _handling().model_dump(),
             "model": "qwen2.5:0.5b-instruct",
         },
     )
@@ -307,6 +325,8 @@ def test_run_extraction_returns_candidates_and_audits(fakes) -> None:
     body = response.json()
     assert len(body) == 1
     assert body[0]["status"] == "pending"
+    # The review of 5 December 2026 on group 3's gate: the findings take doc-1's own marking.
+    assert (body[0]["document_id"], body[0]["handling"]["owning_unit"]) == ("doc-1", "unit-1")
     assert audit.records[-1]["action"] == "run_extraction"
 
 
@@ -320,7 +340,6 @@ def test_run_extraction_denies_a_principal_in_a_different_org_unit(fakes) -> Non
             "document_id": "doc-1",
             "text": "x",
             "profile": {"entity_types": ["Person"]},
-            "handling": _handling().model_dump(),
             "model": "m",
         },
     )

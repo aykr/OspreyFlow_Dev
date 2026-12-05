@@ -83,9 +83,12 @@ GRAPH_IDS = [f"MP{n}" for n in range(77, 92)]
 #: GG5b1's two rows of its second round on the Mac (the built glyph list, no glyph installed), written as MP20 and MP21 there
 #: and renumbered after GG5f's at EXT1's catch-up (30 November 2026); they are GG5b1's, with MP1 to MP19.
 GLYPH_IDS = ["MP92", "MP93"]
-#: 0.7.5 batch 6's rows (the map and the site plans, 2 December 2026), its own block after GG5b1's later rows: the section's
-#: newest, so its last. Applied at batch 6's landing from the batch's diff.
+#: 0.7.5 batch 6's rows (the map and the site plans, 2 December 2026), its own block after GG5b1's later rows. Applied at batch
+#: 6's landing from the batch's diff.
 BATCH6_IDS = [f"MP{n}" for n in range(94, 106)]
+#: 0.7.5 batch 7's rows (the owner's rulings R68, the Graph | Map switch and the graph's map, and R32/R62, Play on the map; spec
+#: commit 7ea28096c), their own block after batch 6's: the section's newest, so its last.
+R68_IDS = [f"MP{n}" for n in range(106, 110)]
 GRAPH_TESTS = {
     "case-map-graph.test.ts": PAGES / "test" / "govuk" / "case-map-graph.test.ts",
     "keyboard/case-map-camera.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "case-map-camera.spec.ts",
@@ -270,13 +273,17 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     for row_id in sorted(titled_sites - set(sites)):
         found.append(f"a case of GG5e1's tests is titled {row_id}, which is no row of GG5e1's")
     batch6 = [r for r in rows if r in BATCH6_IDS]
-    first = len(rows) - len(ids) - len(later) - len(sites) - len(graph) - len(GLYPH_IDS) - len(batch6)
+    r68 = [r for r in rows if r in R68_IDS]
+    first = len(rows) - len(ids) - len(later) - len(sites) - len(graph) - len(GLYPH_IDS) - len(batch6) - len(r68)
     if list(rows)[:first] != [f"MP{n}" for n in range(1, 20)]:
         found.append("GG5b1's rows MP1 to MP19 no longer come first")
-    if list(rows)[len(rows) - len(batch6) - len(GLYPH_IDS) : len(rows) - len(batch6)] != GLYPH_IDS:
+    end = len(rows) - len(r68)
+    if list(rows)[end - len(batch6) - len(GLYPH_IDS) : end - len(batch6)] != GLYPH_IDS:
         found.append(f"GG5b1's later rows {GLYPH_IDS} are not the last before batch 6's")
-    if batch6 != BATCH6_IDS or list(rows)[len(rows) - len(batch6) :] != BATCH6_IDS:
-        found.append(f"batch 6's rows are {batch6}, not {BATCH6_IDS} as the section's last")
+    if batch6 != BATCH6_IDS or list(rows)[end - len(batch6) : end] != BATCH6_IDS:
+        found.append(f"batch 6's rows are {batch6}, not {BATCH6_IDS} as the last before R68's")
+    if r68 != R68_IDS or list(rows)[end:] != R68_IDS:
+        found.append(f"R68's rows are {r68}, not {R68_IDS} as the section's last")
     for behaviour, row_id in BRIEF.items():
         if row_id not in rows:
             found.append(f"the brief's case {behaviour!r} has no row {row_id}")
@@ -491,6 +498,17 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
     return plant
 
 
+def _swap_rows(first: str, second: str) -> Callable[[dict[str, Any]], None]:
+    def plant(data: dict[str, Any]) -> None:
+        lines = data["spec_08"].splitlines()
+        a = next(i for i, line in enumerate(lines) if line.startswith(f"| {first} |"))
+        b = next(i for i, line in enumerate(lines) if line.startswith(f"| {second} |"))
+        lines[a], lines[b] = lines[b], lines[a]
+        data["spec_08"] = "\n".join(lines)
+
+    return plant
+
+
 def _row(**changes: Any) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
         row = next(r for r in data["functions"] if r.get("id") == ROW)
@@ -515,6 +533,9 @@ PLANTS: dict[str, tuple[Callable[[dict[str, Any]], list[str]], Callable[[dict[st
     "a GG5d1 row taken out": (scenario_problems, _without_row("MP42")),
     "a GG5e1 row taken out": (scenario_problems, _without_row("MP55")),
     "a batch 6 row taken out": (scenario_problems, _without_row("MP100")),
+    "an R68 row taken out": (scenario_problems, _without_row("MP107")),
+    "an R68 row before batch 6's last": (scenario_problems, _swap_rows("MP105", "MP106")),
+    "batch 6's rows after R68's": (scenario_problems, _swap_rows("MP94", "MP109")),
     "GG5d1's keyboard cases retitled": (scenario_problems, _every("places_keyboard", 'test("MP48: ', 'test("MP-48: ')),
     "a GG5d1 case retitled to no row": (scenario_problems, _replace("places_test", 'it("MP36: ', 'it("MP93: ')),
     "the row without GG5d1": (function_problems, _row(slice="GG5, GG5b2")),

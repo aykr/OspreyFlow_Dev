@@ -66,9 +66,10 @@ SECTION = "## Scenario AX"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AX\d+): """)
 PAGE_TEST_NAME = "admin-index.test.ts"
 PATH = "/admin"
-EXPECTED_IDS = [f"AX{n}" for n in range(1, 16)]
-#: Scenario AP's ids: AP1 to AP11, the invite's AP12 to AP24 (slice AD3d), and AD3e1 to AD3e3's AP25 to AP64.
-AP_IDS = [f"AP{n}" for n in range(1, 65)]
+EXPECTED_IDS = [f"AX{n}" for n in range(1, 17)]
+#: Scenario AP's ids: AP1 to AP11, the invite's AP12 to AP24 (slice AD3d), AD3e1 to AD3e3's AP25 to AP64,
+#: and the security batch's S8 AP65 (AD3d, the sign-in kind's read).
+AP_IDS = [f"AP{n}" for n in range(1, 66)]
 GROUPS = ["People", "Data", "Running", "Policies", "Audit", "Demo packs"]
 
 

@@ -40,6 +40,7 @@ from services.api.entra_people import (
     open_people_store,
     first_administrator_access_from_env,
 )
+from services.api.identity_admin import codes_kept
 
 from ontology.handling import load_uk_le_scheme
 from principal_auth import StoredPerson
@@ -79,10 +80,15 @@ class _Store:
         target = self.rows.get((self.tenant_id, oid))
         if target is None:
             raise NoSuchPerson(f"{oid} is not in People and roles here")
-        check_administrator_access(self.by_administrator, self.rows.get((self.tenant_id, by.id)), access, classification)
+        setter = self.rows.get((self.tenant_id, by.id))
+        check_administrator_access(self.by_administrator, setter, access, classification)
+        codes = access.receivable_handling_codes
+        if codes is not None and setter is not None:  # AD3e1 point 1 (a), as the real store
+            codes = codes_kept(codes, _person(target, self.by_administrator).receivable_handling_codes,
+                               _person(setter, self.by_administrator).receivable_handling_codes)  # fmt: skip
         after = dict(target)
         for column, value in (("admin_clearance", access.clearance), ("admin_org_unit", access.org_unit),
-                              ("admin_codes", access.receivable_handling_codes)):  # fmt: skip
+                              ("admin_codes", codes)):  # fmt: skip
             if value is not None:
                 after[column] = value
         self.rows[(self.tenant_id, oid)] = after

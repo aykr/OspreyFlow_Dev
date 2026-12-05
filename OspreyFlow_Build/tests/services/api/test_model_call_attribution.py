@@ -69,6 +69,7 @@ from services.api.app import (
     get_document_content,
     get_email_extraction,
     get_extraction_candidates,
+    get_graph,
     get_investigations,
     get_model,
     get_ontology,
@@ -97,7 +98,8 @@ from adapters.model_litellm.errors import (
     ModelUnavailableError,
     TranscriptionFailedError,
 )
-from schemas.domain import Principal
+from conduit_common.identity import now_utc
+from schemas.domain import AuditStub, Node, Principal, Provenance, ProvenanceState, SourceRef
 from schemas.model import (
     ExtractionRequest,
     ExtractionResult,
@@ -374,8 +376,7 @@ PATHS: dict[str, Scenario] = {
              lambda: {**ANSWER, "answer": f"{ANSWER['answer']} {PROMPT}", "entities": []}),
         Scenario("run_extraction", f"{BASE}/ingest/extract", "run_extraction",
              lambda: {"document_id": "doc-1", "text": f"Statement of: Dana MERCER. {PROMPT}",
-                      "profile": {"entity_types": ["Person"]},
-                      "handling": HANDLING.model_dump(), "model": "caller-named-model"},
+                      "profile": {"entity_types": ["Person"]}, "model": "caller-named-model"},
              [("extract", "extraction")],
              lambda: {"Person": [{"family_name": "MERCER", "confidence": 0.9}]}),
         Scenario("email", f"{BASE}/links/e1/events/ev-1/extract", "extract_email",
@@ -395,6 +396,23 @@ PATHS: dict[str, Scenario] = {
              lambda: _two_visited()),
     )
 }  # fmt: skip
+
+
+class _OneDocument:
+    """The graph for the review queue's extraction: `doc-1`, a Document of the case marked as the
+    extraction was (the review of 5 December 2026 on group 3's gate: extract reads the Document as
+    the caller and takes its marking)."""
+
+    async def get_nodes(self, node_ids: list[str], principal: Principal) -> list[Node]:
+        doc = Node(
+            id="doc-1", type="Document", datasets=["ds-1"], properties={"title": "Statement"},
+            provenance=Provenance(
+                state=ProvenanceState.ASSERTED, first_seen=now_utc(),
+                sources=[SourceRef(document_id="upload:Statement.txt", locator="whole file", excerpt_hash="")],
+            ),
+            handling=HANDLING, audit=AuditStub(created_at=now_utc(), created_by="analyst-1"),
+        )  # fmt: skip
+        return [doc] if "doc-1" in node_ids else []
 
 
 class Run:
@@ -469,6 +487,7 @@ class Run:
                 get_model: lambda: self.routed,
                 get_extraction_candidates: lambda: InMemoryCandidates(),
                 get_ontology: lambda: ONTOLOGY,
+                get_graph: _OneDocument,
             }
         elif name == "email":
             email = asyncio.run(_email_service())[0]
