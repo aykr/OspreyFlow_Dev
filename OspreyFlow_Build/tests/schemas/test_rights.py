@@ -43,6 +43,9 @@ TABLE: dict[str, set[str]] = {
     "edit_target_model": {D},
     # ADR-112 Amendment 4 (D9): a promotion's second person, the developer.
     "review_promotions": {D},
+    # R94 (the draft ADR-112 Amendment 10): submitted data. The two-person rule is the submission
+    # store's, per item, so no pair is forbidden for these.
+    "submit_data": {A}, "verify_submitted": {A}, "merge_submitted": {D},
     # ADR-112 Amendment 8 (D12): the expert steps, granted singly by an administrator; no role.
     "write_sql_transforms": set(),
     # ADR-003 Amendment 2 (D13; rulings R6 and R22): the database commands view, granted singly; no role.
@@ -56,12 +59,13 @@ TABLE: dict[str, set[str]] = {
 }  # fmt: skip
 
 
-def test_there_are_fifty_four_rights_and_the_table_names_each_once() -> None:
+def test_there_are_fifty_seven_rights_and_the_table_names_each_once() -> None:
     """Fifty-two until L3.2 removed `branch_case` with its routes (ADR-144 Amendment 1); fifty-two
     again with `write_sql_transforms` (ADR-112 Amendment 8, phase 8); fifty-three with
     `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5); fifty-four with R90's
-    `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9)."""
-    assert len(Right) == 54
+    `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9); fifty-seven with
+    R94's `submit_data`, `verify_submitted` and `merge_submitted` (the draft ADR-112 Amendment 10)."""
+    assert len(Right) == 57
     assert set(TABLE) == {r.value for r in Right}
 
 

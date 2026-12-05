@@ -55,6 +55,11 @@ class Right(StrEnum):
     DRAW_ON_BOARDS = "draw_on_boards"  # I11, Editor
     PROMOTE_TO_DATASET = "promote_to_dataset"  # I12, Author
     PROPOSE_TYPES = "propose_types"  # I13, Editor
+    # R94 (the draft ADR-112 Amendment 10): submitted data. Submit an item, relationship, new type or
+    # "same as" from the board; verify another person's, with a comment. The two-person rule is the
+    # submission store's, per item (`services/api/submissions.py`), not a pair of rights.
+    SUBMIT_DATA = "submit_data"  # I14, Editor
+    VERIFY_SUBMITTED = "verify_submitted"  # I15, Editor
     # Alerts and AML
     READ_ALERT_QUEUE = "read_alert_queue"  # L1, Viewer
     TRIAGE_ALERTS = "triage_alerts"  # L2, Editor
@@ -91,6 +96,9 @@ class Right(StrEnum):
     # ADR-112 Amendment 5 decision 1: merge a drawn dataset into another in the Studio (ADR-143
     # Amendment 2). Held by the Data Engineer; its route arrives with the merge (L3.4).
     MERGE_DATASETS = "merge_datasets"  # D11
+    # R94: merge a verified item into its dataset from Load data, never one the holder added or
+    # verified (the submission store refuses it, per item).
+    MERGE_SUBMITTED = "merge_submitted"  # D14
     # ADR-140 decision 3 (the redesign's phase 8): write the expert steps, a SQL transform and a
     # fuzzy match, in expert mode. Granted by an administrator, singly
     # (`right:write_sql_transforms`) or in a custom role; no built-in role holds it (ADR-112
@@ -125,7 +133,7 @@ ANALYST = frozenset({
     R.DRAW_ON_BOARDS, R.PROMOTE_TO_DATASET, R.PROPOSE_TYPES,
     R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS,
     R.DECIDE_HELD_ROWS, R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
-    R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS,
+    R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS, R.SUBMIT_DATA, R.VERIFY_SUBMITTED,
 })  # fmt: skip
 DATA_ENGINEER = frozenset({
     R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
@@ -134,7 +142,7 @@ DATA_ENGINEER = frozenset({
     R.EDIT_PIPELINES, R.VERIFY_PIPELINES, R.PUBLISH_PIPELINES, R.RUN_PIPELINES,
     R.SCHEDULE_PIPELINES, R.ADD_INGEST_FILES, R.REVERT_LOADS, R.EDIT_TARGET_MODEL,
     R.REVIEW_PROMOTIONS, R.ACCEPT_TYPES, R.MERGE_DATASETS, R.READ_REPORTS, R.READ_DATA_FEEDS,
-    R.OPERATE_SCHEDULES,
+    R.OPERATE_SCHEDULES, R.MERGE_SUBMITTED,
 })  # fmt: skip
 ADMIN = frozenset({
     R.REMOVE_CASE, R.READ_RULE_AUDIT, R.LOAD_SCREENING_LISTS, R.SCHEDULE_PIPELINES,
