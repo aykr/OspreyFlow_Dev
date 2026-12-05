@@ -31,7 +31,7 @@
  *
  * Nothing is drawn for a session that is not signed in.
  */
-import { caseTabsFor } from "./caseTabs.js";
+import { caseTabsFor, datesOf } from "./caseTabs.js";
 import type { RequestHandler } from "express";
 
 import { CASE_BAR_WORDS } from "./views/caseBarWords.js";
@@ -124,7 +124,7 @@ export function caseBarInFrame(): RequestHandler {
       const askPanelOpen = shown?.kind === "live" && shown.ask !== undefined && shown.ask !== null;
       // FE2: the case's own navigation (views as tabs, This case's links), on the same pages as the bar, drawn by the frame.
       const served = (req.app?.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
-      const tabs = caseTabsFor(req.path, bar.caseId, served);
+      const tabs = caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined));
       render(view, { ...opts, caseBar: { ...bar, askHref, askPanelOpen, tabs, ...about } }, cb);
     }) as typeof res.render;
     next();

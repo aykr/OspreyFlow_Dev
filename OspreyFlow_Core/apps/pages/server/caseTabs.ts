@@ -50,12 +50,26 @@ const MORE: readonly { text: string; path: string; needs?: string }[] = [
   { text: "The case's history", path: "/cases/history", needs: "investigate" },
 ];
 
-/** The case's navigation for a page at `path` in case `caseId`, with the paths the tree serves. */
-export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<string>): CaseTabs {
+/** The views that share the dates chosen (G4 GRAPH e, D): the graph's timeline and the map read the same `from` and `to`. */
+const DATED = new Set(["/cases/graph", "/cases/map"]);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The dates a page was asked for, as the Graph and Map tabs carry them: both, each a plain day, or none. The page's own read decides
+ * whether they are taken; the tabs only pass them on, as the Graph | Map switch did. */
+export function datesOf(query: Record<string, unknown> | undefined): { from: string; to: string } | null {
+  const from = query?.["from"];
+  const to = query?.["to"];
+  return typeof from === "string" && typeof to === "string" && DAY.test(from) && DAY.test(to) ? { from, to } : null;
+}
+
+/** The case's navigation for a page at `path` in case `caseId`, with the paths the tree serves, and the dates chosen, if any, which the
+ * Graph and Map tabs carry (the switch they replaced did: G4 GRAPH e, D). */
+export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<string>, dates?: { from: string; to: string } | null): CaseTabs {
   const q = `?case=${encodeURIComponent(caseId)}`;
+  const kept = dates && DAY.test(dates.from) && DAY.test(dates.to) ? `&from=${dates.from}&to=${dates.to}` : "";
   const views = VIEWS.filter((v) => served.has(v.path)).map((v) => {
     const current = path === v.path || (v.also ?? []).includes(path);
-    return { text: v.text, href: current ? null : `${v.path}${q}${v.tail ?? ""}`, current };
+    return { text: v.text, href: current ? null : `${v.path}${q}${v.tail ?? ""}${DATED.has(v.path) ? kept : ""}`, current };
   });
   const links = [
     ...(served.has("/cases/explore") ? [{ text: "Where to start", href: `/cases/explore${q}#starters`, needs: "investigate" }] : []),
