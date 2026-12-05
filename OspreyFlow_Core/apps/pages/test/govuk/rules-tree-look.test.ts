@@ -10,6 +10,7 @@
  *  - a gate holder's tree losing a leaf they can open                                                                  -> RT4
  *  - Reports in the tree, or a Reports page not Analyse networks' with its tab row (owner, 14:55)                    -> RT5
  *  - Figures linking alerts or the queue for a reader the alert pages refuse (hold review S3)                        -> RT7
+ *  - the queue's lede not the prototype's, or "Watched pattern" left over (R52)                                       -> RT8
  *  - a tree page's crumb not naming its leaf after the place (S2; the final prototype: "Rules and alerts › Open alerts") -> RT6
  */
 import { JSDOM } from "jsdom";
@@ -59,6 +60,16 @@ describe("Figures for a reader without the gate (hold review S3)", () => {
     const links = Array.from(withGate.querySelector("main")?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
     expect(links.some((h) => h.startsWith("/alerts?alert="))).toBe(true);
     expect(links).toContain("/alert-queue?case=case-wing");
+  });
+});
+
+describe("R52's words, as the final prototype says them", () => {
+  it("RT8: the queue's lede is the prototype's (a hotlist's value: R53); a watched pattern's alert is Several items, as the tree says", async () => {
+    const d = doc((await openPage("/alert-queue?case=case-b4", { recording: "b4-queue-one-alert" })).html);
+    const main = words(d.querySelector("main"));
+    expect(main).toContain("A rule raises an alert when the case's data matches a pattern. A watch checks a pattern on a schedule. A hotlist raises an alert when a value you are watching appears.");
+    expect(main).not.toContain("Watched pattern");
+    expect(Array.from(d.querySelectorAll("table tbody tr td")).map((td) => words(td))).toContain("Several items");
   });
 });
 
