@@ -16,4 +16,6 @@ from tests.test_guides_cloud_platform import USER
 
 def test_the_old_navigation_s_screenshots_are_marked_for_a_new_capture() -> None:
     marked = re.findall(r"<!-- needs a new capture[^>]*-->\n!\[[^\]]*\]\((images/user/[^)]+)\)", USER)
-    assert sorted(m.split("/")[-1][:2] for m in marked) == ["04", "05", "06", "12", "16"]
+    # Amendment 15's five stay marked; 0.7.5's pages marked more since (the guides lane, `2627cd48a`, `7411e812e`).
+    missing = {"04", "05", "06", "12", "16"} - {m.split("/")[-1][:2] for m in marked}
+    assert not missing, f"no longer marked for a new capture: {sorted(missing)}"
