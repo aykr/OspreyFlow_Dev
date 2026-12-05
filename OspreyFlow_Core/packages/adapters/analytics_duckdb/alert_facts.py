@@ -32,6 +32,7 @@ from collections.abc import Sequence
 from schemas.analytics import AlertFact, AlertTrendRequest
 from schemas.domain import Principal
 from schemas.rights import teams_of
+from schemas.units import units_of
 
 from .access_filter import AccessFilter, SqlPredicate
 
@@ -71,12 +72,18 @@ def alert_predicate(
         if teams
         else ""
     )
+    # R89: a unit-wide alert (audience 'team', `team` its unit) is read when its unit is among the
+    # reader's units (`schemas.units`); none when they have none.
+    units = units_of(principal)
+    unit_wide = (
+        f"OR (audience = 'team' AND team IN ({','.join('?' for _ in units)}))" if units else ""
+    )
     clauses.append(
         "((audience = 'case' AND investigation_scope = ?) "
         "OR (audience IN ('team', 'owner') AND owner_id = ?) "
-        f"OR (audience = 'team' AND team = ?) {routed})"
+        f"{unit_wide} {routed})"
     )
-    params += [req.investigation_scope, principal.id, principal.org_unit]
+    params += [req.investigation_scope, principal.id, *units]
     if teams:
         params += [req.investigation_scope, *teams]
     if principal.datasets is not None:

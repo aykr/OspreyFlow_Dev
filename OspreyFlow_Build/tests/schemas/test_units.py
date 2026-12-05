@@ -1,5 +1,5 @@
-"""A person's units (R89): a list held to exactly one, and the one check every unit test goes through
-(`schemas.units`, `06_DECISIONS.md` ADR-145 Amendment 21)."""
+"""A person's units (R89): a list held to exactly one, and the one check every unit test goes
+through (`schemas.units`, `06_DECISIONS.md` ADR-145 Amendment 21)."""
 
 from __future__ import annotations
 
