@@ -9,6 +9,7 @@
  *  - a leaf drawn to a page the reader cannot open, on a page that reads no rights (hold review S4)                   -> RT4, RT4b
  *  - a gate holder's tree losing a leaf they can open                                                                  -> RT4
  *  - Reports in the tree, or a Reports page not Analyse networks' with its tab row (owner, 14:55)                    -> RT5
+ *  - a tree page's crumb not naming its leaf after the place (S2; the final prototype: "Rules and alerts › Open alerts") -> RT6
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -43,6 +44,20 @@ describe("Reports out of Rules and alerts (owner, 5 December 2026, 14:55; the fi
     expect(words(tabs?.querySelector("[aria-current='page']"))).toBe("Figures");
     expect(Array.from(tabs?.querySelectorAll("li") ?? []).map((li) => words(li))).toEqual(expect.arrayContaining(["Figures", "Trends", "Published", "Data feeds"]));
     expect(page.html).not.toContain("Alert rules");
+  });
+});
+
+describe("Where you are on a page of the tree (hold review S2; the final prototype's rules screen)", () => {
+  const crumb = (d: Document): string => words(d.querySelector(".app-context-bar__where"));
+  it("RT6: a tree page's crumb names the place, a link to its first page, then the page's own leaf; a page that is no leaf names the place alone", async () => {
+    const queue = doc((await openPage("/alert-queue?case=case-b4", { recording: "b4-queue-one-alert" })).html);
+    expect(crumb(queue)).toBe("Where you are: Rules and alerts › , Open alerts");
+    expect(queue.querySelector(".app-context-bar__where a")?.getAttribute("href")).toBe("/alert-queue");
+    const rules = doc((await openPage("/rules?case=case-b9", { recording: "b9-rules" })).html);
+    expect(crumb(rules)).toBe("Where you are: Rules and alerts › , All alert rules");
+    // An alert is no leaf of the tree: the place alone, not a link.
+    const alert = doc((await openPage("/alerts?alert=alert-b9-s1", { recording: "b9-alert" })).html);
+    expect(crumb(alert)).toBe("Where you are: Rules and alerts");
   });
 });
 
