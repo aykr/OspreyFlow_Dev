@@ -1,6 +1,6 @@
 /**
  * The fake Conduit's answer to a pipeline's load rules (slice CK1; scenario CH), `GET` and `PUT
- * /v1/investigations/{id}/ingest/recipes/{recipe_id}/checks` as `read_load_checks` and `set_load_checks` (`services/api/app.py`) and
+ * /v1/datasets/{id}/ingest/recipes/{recipe_id}/checks` as `read_load_checks` and `set_load_checks` (`services/api/app.py`) and
  * `checks_view` and `check_choice` (`services/api/load_checks.py`) answer them. It refuses as the real routes do, in their order
  * (rule 15), which FastAPI fixes: the route's own `dependencies` in the order listed, then the handler's parameters as declared,
  * then the body, then the handler:

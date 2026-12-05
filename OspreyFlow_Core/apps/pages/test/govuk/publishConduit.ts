@@ -2,10 +2,10 @@
  * The fake Conduit's answer to a pipeline's draft read, its deploy and its run (slice IS5e1; scenario PB), as `services/api/app.py`
  * answers them:
  *
- *   GET  /v1/investigations/{id}/ingest/recipes/{rid}            `get_studio_recipe_draft` (the highest version)
- *   POST /v1/investigations/{id}/ingest/recipes/{rid}/publish    `publish_studio_recipe` (Deploy)
- *   POST /v1/investigations/{id}/ingest/recipes/{rid}/run        `run_studio_recipe` (Run now)
- *   POST /v1/investigations/{id}/ingest/recipes/{rid}/versions   `create_studio_recipe_version` (Reopen for editing, slice IS5e3)
+ *   GET  /v1/datasets/{id}/ingest/recipes/{rid}            `get_studio_recipe_draft` (the highest version)
+ *   POST /v1/datasets/{id}/ingest/recipes/{rid}/publish    `publish_studio_recipe` (Deploy)
+ *   POST /v1/datasets/{id}/ingest/recipes/{rid}/run        `run_studio_recipe` (Run now)
+ *   POST /v1/datasets/{id}/ingest/recipes/{rid}/versions   `create_studio_recipe_version` (Reopen for editing, slice IS5e3)
  *
  * It refuses as the real routes do, in their order (rule 15), which FastAPI fixes: the route's own `dependencies` in the order
  * listed, then the handler's parameters as declared, then the body, then the handler:

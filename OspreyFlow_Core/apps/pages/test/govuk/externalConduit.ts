@@ -2,10 +2,10 @@
  * The fake Conduit's answer to a deployed pipeline's external orchestration and quota (slice IS5d5; scenario XO), as
  * `services/api/app.py` answers it:
  *
- *   GET    /v1/investigations/{id}/ingest/recipes/{rid}/owned-externally   `read_pipeline_owned_externally`
- *   PUT    /v1/investigations/{id}/ingest/recipes/{rid}/owned-externally   `mark_pipeline_owned_externally`
- *   DELETE /v1/investigations/{id}/ingest/recipes/{rid}/owned-externally   `clear_pipeline_owned_externally` (204)
- *   GET    /v1/investigations/{id}/ingest/recipes/{rid}/quota              `read_pipeline_quota`
+ *   GET    /v1/datasets/{id}/ingest/recipes/{rid}/owned-externally   `read_pipeline_owned_externally`
+ *   PUT    /v1/datasets/{id}/ingest/recipes/{rid}/owned-externally   `mark_pipeline_owned_externally`
+ *   DELETE /v1/datasets/{id}/ingest/recipes/{rid}/owned-externally   `clear_pipeline_owned_externally` (204)
+ *   GET    /v1/datasets/{id}/ingest/recipes/{rid}/quota              `read_pipeline_quota`
  *
  * It refuses as the real routes do, in their order (rule 15): the right (`schedule_pipelines` for owned externally, `run_pipelines` for
  * the quota); then the case's gate (the viewer's level for a read, the editor's for a write, then the composite refusal); then the recipe's

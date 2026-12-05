@@ -7,12 +7,16 @@
  *    query is ignored, so refused as missing;
  *  - a dataset or a case the person's own cases do not read is 404 `{"detail": "Not Found"}`, whatever the person's rights
  *    (the Conduit answers a thing a person may not see exactly as one that does not exist);
- *  - the recipe registry (`GET /v1/investigations/{id}/ingest/recipe-registry`) answers only what the case's datasets reach, as the
- *    real route's `reach_clause` does (`services/api/dataset_scope.py`): a recipe whose `dataset_id` is one of the case's datasets,
+ *  - Load data's pipeline routes are the dataset twins (`/v1/datasets/{id}/ingest/…` and `POST /v1/datasets/{id}/loads`; FC14,
+ *    R102): each asks its right first, then the dataset's own gate (`twinCase`: a dataset of the person's unit, `GET /v1/datasets`,
+ *    and not in `datasetsDenied`), 404 `{"detail": "not_found"}` for any other dataset exactly as for one that does not exist; no
+ *    case level is asked. The case routes they twin are not answered at all: no page asks them;
+ *  - the recipe registry (`GET /v1/datasets/{id}/ingest/recipe-registry`) answers only what the dataset reaches, as the
+ *    real route's `reach_clause` does (`services/api/dataset_scope.py`): a recipe whose `dataset_id` is the dataset,
  *    or none (made before the datasets were stamped); never another dataset's. `registryScope: "none"` models a Conduit that did
  *    not, to show the page keeps its own filter (slice IS3);
- *  - one pipeline's own read (`GET /v1/investigations/{id}/ingest/recipes/{recipe_id}`, slice IS4a) asks `edit_pipelines`, then
- *    the case, then the pipeline: another unit's, one of a dataset the case does not read and one that does not exist are one 404;
+ *  - one pipeline's own read (`GET /v1/datasets/{id}/ingest/recipes/{recipe_id}`, slice IS4a) asks `edit_pipelines`, then
+ *    the dataset, then the pipeline: another unit's, one of another dataset and one that does not exist are one 404;
  *    a pipeline kept without a graph is answered as its chain of stages. The registry too holds the person's own unit's alone;
  *  - the readiness strip's three reads need a right each, checked before the case or the dataset (a route's dependency runs
  *    before its handler): the pipelines `edit_pipelines`, a pipeline's runs `run_pipelines`, a dataset's sources
@@ -43,9 +47,9 @@
  *    (the store's words, "read it again"). A read shows only the links among the pipelines the person may see, and no entry left
  *    with none (the real `view_of`);
  *  - a whole-dataset load (slices IS6b1 and IS6b2), in the order the real routes run. The start
- *    (`POST /v1/investigations/{case}/datasets/{dataset}/loads`): `run_pipelines` first (403 `{"detail": {"error": "right_required"}}`),
- *    then the case (404, as for one that does not exist; 403 at viewer level), then the dataset must be one the case reads (404
- *    `{"detail": "not_found"}`, the same for one that does not exist), then the body (`expected_order_version`, a whole number of 0
+ *    (`POST /v1/datasets/{dataset}/loads`, the twin): `run_pipelines` first (403 `{"detail": {"error": "right_required"}}`),
+ *    then the dataset's gate (404 `{"detail": "not_found"}`, the same for one that does not exist), then a composite or drawn
+ *    dataset (409), then the body (`expected_order_version`, a whole number of 0
  *    or more and nothing else: FastAPI's 422, `detail` a list), then the stored order's number (409 `run_order_refused`, "read it
  *    again before loading the dataset"), then any refusal a test plants (`nextLoadRefusal`: the one hidden-pipeline sentence, a
  *    cycle, a load already running, as the real start answers them); then 202 `{load_id, status: "running"}`. The reads
@@ -100,6 +104,11 @@ export interface Person {
   /** The role ids the Conduit resolved for this person (`GET /v1/me`). */
   roles?: string[];
   cases: CaseRow[];
+  /**
+   * The datasets of the person's unit (`GET /v1/datasets`; FC14, R102): Load data's own reach, and the dataset twins' gate. When left
+   * out, the first dataset of each of the person's cases, once each, so a test written before FC14 keeps its data.
+   */
+  unitDatasets?: { id: string; name: string }[];
   /** The proposals the Conduit counts for this person, as it counted them (never above their clearance). */
   proposals?: { dataset_id: string; dataset_name: string; to_decide: number }[];
   pipelines?: Record<string, unknown>[];
@@ -388,6 +397,40 @@ function canonicalChain(recipe: Record<string, unknown>): unknown {
   return { nodes, edges: nodes.slice(1).map((n, i) => ({ source: (nodes[i] as { id: string }).id, target: n.id })) };
 }
 
+/**
+ * The datasets of the person's unit, as `GET /v1/datasets` answers them (`DatasetStore.list_for`): by name, and none to a person
+ * holding no right. `unitDatasets` when given; else the first dataset of each of the person's cases, once each.
+ */
+export function unitDatasetsOf(person: Person): { id: string; name: string }[] {
+  if (person.rights.length === 0) return [];
+  if (person.unitDatasets !== undefined) return [...person.unitDatasets].sort((a, b) => a.name.localeCompare(b.name));
+  const seen = new Map<string, { id: string; name: string }>();
+  for (const c of person.cases) {
+    const id = c.dataset_ids?.[0];
+    if (id !== undefined && !seen.has(id)) seen.set(id, { id, name: c.datasets?.[0] ?? id });
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The dataset twins' gate (`require_studio_dataset` on `/v1/datasets/{id}/ingest/…` and `…/loads`; FC14): a dataset of the person's
+ * unit, not one denied them. Answered as the case the twin's handler is given in place of one: the dataset alone, at no case level
+ * (the twin asks none), so a route's case checks here read it as a case loading into that dataset. `undefined` for any other dataset,
+ * which the route answers 404 as one that does not exist, after its right.
+ */
+export function twinCase(person: Person, dataset: string): CaseRow | undefined {
+  if ((person.datasetsDenied ?? []).includes(dataset)) return undefined;
+  const held = unitDatasetsOf(person).find((d) => d.id === dataset);
+  if (held === undefined) return undefined;
+  return { id: dataset, name: held.name, level: "author", created_at: "", created_by: "", datasets: [held.name], dataset_ids: [dataset] };
+}
+
+/** Whether a dataset route of the Studio opens this dataset for the person: one of their unit's, or one a case of theirs reads; never one denied. */
+export function readsDataset(person: Person, dataset: string): boolean {
+  if ((person.datasetsDenied ?? []).includes(dataset)) return false;
+  return unitDatasetsOf(person).some((d) => d.id === dataset) || person.cases.some((c) => c.dataset_ids?.includes(dataset));
+}
+
 export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
   const fake: FakeConduit = {
     url: "",
@@ -451,9 +494,11 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     }
     const path = target.pathname;
     const method = req.method ?? "GET";
-    const visibleCase = (id: string): CaseRow | undefined => person.cases.find((c) => c.id === id);
-    const visibleDataset = (id: string): boolean =>
-      !(person.datasetsDenied ?? []).includes(id) && person.cases.some((c) => c.dataset_ids?.includes(id));
+    // Load data's pipeline routes are the dataset twins (FC14, R102): `/v1/datasets/{id}/ingest/…`, behind the dataset's gate in place
+    // of a case's. The routes below were the case's; each now reads its dataset through `twinCase`, as the real twin hands its handler
+    // no case. The case routes themselves are not answered: no page of this app asks them any more, so a page that did fails here.
+    const visibleCase = (dataset: string): CaseRow | undefined => twinCase(person, dataset);
+    const visibleDataset = (id: string): boolean => readsDataset(person, id);
     const has = (...rights: string[]): boolean => rights.every((r) => person.rights.includes(r));
 
     if (path === "/v1/me" && method === "GET") {
@@ -485,6 +530,14 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       return json(res, 200, own === undefined ? FAKE_ONTOLOGY : { ...FAKE_ONTOLOGY, entity_types: [...FAKE_ONTOLOGY.entity_types, ...own.entity_types], edge_types: [...FAKE_ONTOLOGY.edge_types, ...own.edge_types] });
     }
     if (path === "/v1/investigations" && method === "GET") return json(res, 200, person.cases);
+    // The datasets of the person's unit (`list_datasets_route`): Load data's list to open on (FC14, R102).
+    if (path === "/v1/datasets" && method === "GET") {
+      return json(
+        res,
+        200,
+        unitDatasetsOf(person).map((d) => ({ id: d.id, name: d.name, owning_unit: "unit-1", created_at: "2026-11-01T09:00:00Z", created_by: "admin-1", egress: "none", kind: "source", members: [], layer_of: null, highest_marking: null, promotion_policy: "author_promotes" })),
+      );
+    }
     if (path === "/v1/me/needs-you" && method === "GET") {
       return json(res, 200, {
         promotions_overdue: [],
@@ -495,12 +548,12 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     }
     // `StudioRecipeStore.list_all` and `get_authorized` read the person's own unit's pipelines (`/v1/me`'s), in the query itself.
     const inUnit = (r: Record<string, unknown>): boolean => r["owning_unit"] === undefined || r["owning_unit"] === "unit-1";
-    let found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipe-registry$/.exec(path);
+    let found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipe-registry$/.exec(path);
     if (found && method === "GET") {
       // The right first: the real route's dependency runs before its handler, so a person without it learns nothing of the case.
       if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });
       const opened = visibleCase(decodeURIComponent(found[1] as string));
-      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      if (!opened) return json(res, 404, { detail: "not_found" });
       const reach = new Set(opened.dataset_ids ?? []);
       const recipes = (person.pipelines ?? []).filter(inUnit);
       return json(
@@ -511,17 +564,17 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
           : recipes.filter((r) => r["dataset_id"] === undefined || r["dataset_id"] === null || reach.has(String(r["dataset_id"]))),
       );
     }
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/runs$/.exec(path);
+    found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)\/runs$/.exec(path);
     if (found && method === "GET") {
       if (!has("run_pipelines")) return json(res, 403, { detail: "Missing right: run_pipelines" });
       const opened = visibleCase(decodeURIComponent(found[1] as string));
-      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      if (!opened) return json(res, 404, { detail: "not_found" });
       // The pipeline's own gate (`get_authorized_studio_recipe`): none, or another unit's, is refused alike (catch-up, 29 November 2026).
       const pipeline = decodeURIComponent(found[2] as string);
       if (!(person.pipelines ?? []).some((r) => r["recipe_id"] === pipeline)) return json(res, 404, { error: "studio_recipe_not_found" });
       return json(res, 200, person.runs?.[pipeline] ?? []);
     }
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
+    found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
     // A pipeline's load rules, read and saved, in the real routes' order (slice CK1).
     if (
       found &&
@@ -537,7 +590,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     )
       return;
     // A pipeline's Test, in the real route's order (slice IS5g1).
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/verify$/.exec(path);
+    found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)\/verify$/.exec(path);
     if (
       found &&
       answerVerify(res, {
@@ -551,7 +604,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     )
       return;
     // A deployed pipeline's external orchestration and its dataset's quota, in the real routes' order (slice IS5d5).
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(owned-externally|quota)$/.exec(path);
+    found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)\/(owned-externally|quota)$/.exec(path);
     if (
       found &&
       answerExternal(res, {
@@ -568,7 +621,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       return;
     // A deployed pipeline's schedule, its pause and resume, and the schedule's preview, in the real routes' order (slice IS5e2).
     if (path === "/v1/ingest/schedule-preview" && answerPreview(res, method, body, has)) return;
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/schedule(?:\/(pause|resume))?$/.exec(path);
+    found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)\/schedule(?:\/(pause|resume))?$/.exec(path);
     if (
       found &&
       answerSchedule(res, {
@@ -583,7 +636,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       })
     )
       return;
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
+    found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
     if (found && method === "GET" && seedOf(person).drafts.length === 0 && connectWorldOf(person).drafts[decodeURIComponent(found[2] as string)] === undefined) {
       // (The merge of IS4a and IS5g1: a person seeded with publish drafts, `publishConduit.ts`, is answered by `answerPublish` below;
       // and of IS4a and IS5f1, EDIT1's catch-up of 30 November 2026: a Connect draft, `connectConduit.ts`, by `answerConnect`.)
@@ -591,7 +644,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       // another unit's, one of a dataset the case does not read and one that does not exist are all 404.
       if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });
       const opened = visibleCase(decodeURIComponent(found[1] as string));
-      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      if (!opened) return json(res, 404, { detail: "not_found" });
       const id = decodeURIComponent(found[2] as string);
       const reach = new Set(opened.dataset_ids ?? []);
       const versions = [...(person.pipelines ?? []), ...(person.writtenSinceList ?? [])]
@@ -602,7 +655,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!latest || (person.recipesDenied ?? []).includes(id)) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, { ...latest, pipeline: latest["pipeline"] ?? canonicalChain(latest) });
     }
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run|versions))?$/.exec(path);
+    found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run|versions))?$/.exec(path);
     // A pipeline's draft read, its deploy, its run (slice IS5e1) and its reopening as a new version (slice IS5e3), in the real routes' order.
     if (
       found &&
@@ -692,7 +745,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     )
       return;
     // Connect: the connectors, the case's files on the server, and a pipeline draft's own settings, in the real routes' order (IS5f1).
-    if (answerConnect(res, { method, path, body, query: target.searchParams, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
+    if (answerConnect(res, { method, path, body, query: target.searchParams, person, has, visibleCase: (id) => visibleCase(id) !== undefined, compositeWords: COMPOSITE_WORDS })) return;
     // The Model page's lists fake (IS2c2, below) answers three of the same real routes as IS5c2's and IS5b4's fakes, with the same
     // refusals in the same order: a dataset seeded in it is answered by it, and every other by theirs.
     const listsPath = /^\/v1\/datasets\/([^/]+)\/(?:reference-lists|source-files)/.exec(path);
@@ -1040,19 +1093,15 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     if (answerMakeLive(res, { ...asked, models: fake.models, live: fake.makeLive })) return;
     // A dataset's reference lists (slice IS2c2), refused in the real routes' order: `modelLiveConduit.ts`.
     if (answerModelLists(res, { ...asked, models: fake.models, live: fake.makeLive, lists: fake.lists })) return;
-    found = /^\/v1\/investigations\/([^/]+)\/datasets\/([^/]+)\/loads$/.exec(path);
+    // The whole-dataset load's start, as its dataset twin (`POST /v1/datasets/{dataset}/loads`; FC14): `run_pipelines`, then the
+    // dataset's own gate (404 `not_found`, another unit's as one that does not exist), then its composite and drawn refusals.
+    found = /^\/v1\/datasets\/([^/]+)\/loads$/.exec(path);
     if (found && method === "POST") {
       if (!has("run_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "run_pipelines" } });
-      // The real route's `NoLoadingInACompositeCase`, its next dependency (catch-up, 29 November 2026; rule 15).
+      const dataset = decodeURIComponent(found[1] as string);
+      if (visibleCase(dataset) === undefined) return json(res, 404, { detail: "not_found" });
       if (person.datasetKind === "composite") return json(res, 409, { error: "composite_read_only", detail: COMPOSITE_WORDS });
       if (person.datasetKind === "drawn") return json(res, 409, { error: "drawn_not_loaded", detail: DRAWN_WORDS });
-      const opened = visibleCase(decodeURIComponent(found[1] as string));
-      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
-      if (opened.level === "viewer") return json(res, 403, { detail: "this action needs the editor level on the case" });
-      const dataset = decodeURIComponent(found[2] as string);
-      if (!(opened.dataset_ids ?? []).includes(dataset) || (person.datasetsDenied ?? []).includes(dataset)) {
-        return json(res, 404, { detail: "not_found" });
-      }
       let parsed: unknown;
       try {
         parsed = JSON.parse(body);

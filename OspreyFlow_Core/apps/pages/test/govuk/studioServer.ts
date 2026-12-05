@@ -18,6 +18,7 @@ import type { Assets } from "./helpServer.js";
 
 export const OTHER_CASE = "case-other";
 export const OTHER_DATASET_NAME = "Second dataset (synthetic)";
+export const OTHER_DATASET = "second-ds";
 
 /** The frame's stops, in the page's own order: the skip link, the sign-out, the switch, the help, the reminder, the five places. */
 export const FRAME_TAB_ORDER = [
@@ -52,7 +53,7 @@ export async function withStudio(
   over: Partial<Person> = {},
 ): Promise<void> {
   const me = person({
-    cases: [caseRow(), caseRow({ id: OTHER_CASE, name: "Other work", datasets: [OTHER_DATASET_NAME], dataset_ids: ["second-ds"] })],
+    cases: [caseRow(), caseRow({ id: OTHER_CASE, name: "Other work", datasets: [OTHER_DATASET_NAME], dataset_ids: [OTHER_DATASET] })],
     proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }],
     roles: ["data_engineer"],
     ...over,

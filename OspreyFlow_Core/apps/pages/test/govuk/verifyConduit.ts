@@ -1,7 +1,7 @@
 /**
  * The fake Conduit's answer to a pipeline's Test (slice IS5g1; scenario VF), as `services/api/app.py` answers it:
  *
- *   POST /v1/investigations/{id}/ingest/recipes/{rid}/verify    `verify_studio_recipe`
+ *   POST /v1/datasets/{id}/ingest/recipes/{rid}/verify    `verify_studio_recipe`
  *
  * It refuses as the real route does, in its order (rule 15): the right, `verify_pipelines`; the case's gate at the editor's level
  * (`InvestigationEditorDep`: 404 for a case not theirs, 403 in words for a viewer); the recipe's gate (404, alike for none and another

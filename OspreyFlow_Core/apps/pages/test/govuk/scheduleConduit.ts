@@ -1,9 +1,9 @@
 /**
  * The fake Conduit's answer to a deployed pipeline's schedule (slice IS5e2; scenario PB), as `services/api/app.py` answers it:
  *
- *   PATCH /v1/investigations/{id}/ingest/recipes/{rid}/schedule          `update_studio_recipe_schedule`
- *   POST  /v1/investigations/{id}/ingest/recipes/{rid}/schedule/pause    `pause_recipe_schedule`
- *   POST  /v1/investigations/{id}/ingest/recipes/{rid}/schedule/resume   `resume_recipe_schedule`
+ *   PATCH /v1/datasets/{id}/ingest/recipes/{rid}/schedule          `update_studio_recipe_schedule`
+ *   POST  /v1/datasets/{id}/ingest/recipes/{rid}/schedule/pause    `pause_recipe_schedule`
+ *   POST  /v1/datasets/{id}/ingest/recipes/{rid}/schedule/resume   `resume_recipe_schedule`
  *   POST  /v1/ingest/schedule-preview                                    `schedule_preview_route`
  *
  * It refuses as the real routes do, in their order (rule 15), which FastAPI fixes: the route's own `dependencies` in the order

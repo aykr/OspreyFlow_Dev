@@ -5,8 +5,8 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { DATASET_NAME } from "../../support/studioWorld.js";
-import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
+import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
+import { CASE_ID, FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -28,19 +28,20 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
     });
   });
 
-  test("GO2 (SF2): with no script, choosing a dataset and pressing Enter on Switch dataset switches to the case that serves it", async ({ page }) => {
+  test("GO2 (SF2): with no script, choosing a dataset and pressing Enter on Switch dataset opens Load data on it, keyed by the dataset (FC14, R102)", async ({ page }) => {
     await withStudio(assets, async (base) => {
-      await openStudio(page, base);
+      await openStudio(page, base, `/studio?dataset=${DATASET}`);
       // The datasets are radios (batch 1, slice 14; REQ-006): the arrow keys choose the other.
       await page.getByRole("radio", { name: DATASET_NAME }).focus();
       await page.keyboard.press("ArrowRight");
       await expect(page.getByRole("radio", { name: OTHER_DATASET_NAME })).toBeChecked();
-      // Nothing happens on its own with no script: the page is still the open case's.
-      expect(page.url()).toBe(`${base}/studio?case=${CASE_ID}`);
+      // Nothing happens on its own with no script: the page is still the open dataset's.
+      expect(page.url()).toBe(`${base}/studio?dataset=${DATASET}`);
       await page.getByRole("button", { name: "Switch dataset" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio?case=${OTHER_CASE}`);
-      await expect(page.getByText("Working through the case “Other work”")).toBeVisible();
+      // The switch is a GET form: its own address names the dataset, and no case is read or carried.
+      await page.waitForURL(`${base}/studio?dataset=${OTHER_DATASET}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${OTHER_DATASET_NAME}`);
     });
   });
 
