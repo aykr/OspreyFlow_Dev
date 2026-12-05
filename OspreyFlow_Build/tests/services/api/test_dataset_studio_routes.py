@@ -299,6 +299,28 @@ def test_each_route_answers_another_unit_as_for_a_missing_dataset(
     assert (theirs.status_code, theirs.json()) == (missing.status_code, missing.json())
 
 
+class _StrangersCase:
+    """The stranger (unit-2) holds a case, `case-s`, reading unit-1's `ds-a`: as a case may read another unit's
+    dataset for analysis."""
+
+    async def list_for(self, principal: Principal) -> list[tuple[Any, str]]:
+        return [(SimpleNamespace(id="case-s"), "editor")] if principal.id == "str-1" else []
+
+
+@pytest.mark.parametrize("method,path", [(m, r.path) for m, r in _moved()])
+def test_a_case_reading_the_dataset_reaches_none_of_its_load_data_routes(
+    world: SimpleNamespace, method: str, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Amendment 25 decision 1 and WP-DS item 1: Load data asks no case. Someone of another unit whose case reads the
+    dataset is answered at each loading route as for a dataset that does not exist: the case gives no reach into its
+    loading (rule 3). Reached through the case, the stranger would see and run unit-1's pipelines."""
+    monkeypatch.setattr(app.state, "investigations", _StrangersCase(), raising=False)
+    app.state.datasets.cases["case-s"] = ["ds-a"]
+    theirs = world.client.request(method, _concrete(path, "ds-a"), headers=_as("stranger"), json={})
+    missing = world.client.request(method, _concrete(path, "no-such"), headers=_as("stranger"), json={})
+    assert (theirs.status_code, theirs.json()) == (missing.status_code, missing.json()), theirs.text
+
+
 def test_the_list_through_a_dataset_is_that_datasets_and_needs_no_case(
     world: SimpleNamespace,
 ) -> None:
