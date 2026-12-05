@@ -9,7 +9,7 @@
  * Which test fails if it is broken (rule 12):
  *  - a layer missing, twice, or out of order; a link in the Generic header; the service navigation not starting with the service's name
  *    or not ending with Your account and Sign out                                                         -> FX1 (C1), on every page
- *  - "Where you are" as a notification banner, or any link-blue band                                      -> FX1 (C2)
+ *  - "Where you are" as a notification banner, or any link-blue band, a side stripe included               -> FX1 (C2)
  *  - two primary buttons in a working area, or a primary Search in the context bar                        -> FX1 (C3)
  *  - reading text not 19px, or any text at a size outside 16px and GOV.UK's heading sizes (14, 15, 13)    -> FX1 (C4)
  *  - a link not link blue, or the Atkinson or GDS Transport face asked for                                -> FX1 (C5)
@@ -94,6 +94,20 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
     const planted = real.replace("govuk-button govuk-button--secondary app-context-bar__search", "govuk-button app-context-bar__search");
     expect(planted).not.toBe(real);
     expect((await frameProblems(planted, css, { inCase: true })).filter((p) => p.startsWith("C3"))).toEqual(["C3: the context bar has a primary button: \"Search\"", "C3: the context bar's Search is not secondary"]);
+  }, 60_000);
+
+  it("C3: two primary buttons in one working area (a second green button beside New case, the review's plant) are found", async () => {
+    const real = await html("/cases", "batch8-cases-list");
+    // The list's own working area is `main`; a second primary beside the page's own, drawn as GOV.UK draws one.
+    const planted = real.replace("</main>", '<p><a href="/cases?new=1" role="button" draggable="false" class="govuk-button" data-module="govuk-button">Start a case</a> <a href="/cases?new=1" role="button" draggable="false" class="govuk-button" data-module="govuk-button">Start another</a></p></main>');
+    expect(planted).not.toBe(real);
+    expect((await frameProblems(planted, css)).filter((p) => p.startsWith("C3")).some((p) => /main#main has [2-9] primary buttons/.test(p))).toBe(true);
+  }, 60_000);
+
+  it("C2: a link-blue side stripe on a card (ruling 4: side stripes are the cards' top rule now) is found", async () => {
+    const real = await html("/", "home");
+    const planted = real.replace("</body>", "<style>.app-tile{border-left:5px solid #1d70b8}</style></body>");
+    expect((await frameProblems(planted, css)).filter((p) => p.startsWith("C2")).some((p) => /5px link-blue rule/.test(p))).toBe(true);
   }, 60_000);
 
   it("C4: the design files' type tokens at the workspace's sizes (11px to 14px), the defect's own shape, are found", async () => {
