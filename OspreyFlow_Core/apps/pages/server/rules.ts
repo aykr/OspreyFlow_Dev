@@ -29,7 +29,6 @@ import { answerRefusal } from "./rulesRefused.js";
 import { FILTERED, RULES_PATH, RULES_WORDS, filtered, readLists, readSources, rulesHref } from "./views/rulesWords.js";
 import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { heldGet, heldPost } from "./heldRows.js";
 import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import { aboutOf } from "./rulesAbout.js";
 import type { LeafId } from "./views/rulesAndAlertsNav.js";
@@ -88,11 +87,8 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   // Batch 9: Rules and alerts' tree on every view of the page. The new-rule editor is One kind of item and the inventory All alert rules;
   // held rows, a draft, a rule and the changes are no leaf of their own. Presentation only: each view asks its own reads.
   showRulesAndAlerts(req, res, caseId, currentLeaf(req));
-  // RM6: held rows, the one view that writes.
-  if (req.query["held"] !== undefined) {
-    if (req.query["held"] !== "1") return notFound(res);
-    return req.method === "POST" ? heldPost(req, res, caseId) : heldGet(req, res, caseId);
-  }
+  // Held rows left Rules and alerts for Load data > the dataset > Runs (WP-DS item 3, Q1): the old view is a path nothing serves.
+  if (req.query["held"] !== undefined) return notFound(res);
   // RM2b1: a new rule's frame, and its draft, each of which saves.
   if (req.query["new"] !== undefined || req.query["draft"] !== undefined) {
     if (req.query["new"] !== undefined && req.query["new"] !== "1") return notFound(res);

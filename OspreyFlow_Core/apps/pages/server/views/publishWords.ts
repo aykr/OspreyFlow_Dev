@@ -52,7 +52,8 @@ export const DEPLOY_WORDS = {
   runFailed: "The run",
   bannerTitle: "Success",
   withheld: "Counts withheld — some of what it loaded is above your clearance or restricted to another unit",
-  held: (n: number) => `Rows held for review: ${n} — a reviewer releases or rejects them on the Runs tab or in Monitoring › Held rows`,
+  // Held rows are the dataset's (WP-DS item 3, Q1): released or rejected in Load data > the dataset > Runs > the run.
+  held: (n: number) => `Rows held for review: ${n} — a reviewer releases or rejects them on the Runs tab, from the run that held them`,
   notUnderstood: "That request was not understood.",
   // Reopen for editing (slice IS5e3). The store supersedes the deployed version and makes a draft one version ahead holding no
   // schedule (`studio_recipes.py` `create_new_version`), so the banner says so: never that the deployed version keeps running.

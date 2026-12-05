@@ -225,6 +225,8 @@ export const RUNS_WORDS = {
   runOrScheduleOne: (label: string, version: string) => `Run now or schedule ${label} (${version})`,
   readAgain: "Read the runs again",
   promotions: "Analyst promotions",
+  /** A run that held rows: the way to them, in Load data (WP-DS item 3, Q1). */
+  heldRows: "Review its held rows",
   drawnMerge: "Merge this drawing into a dataset",
   external: "External orchestration and quota",
   externalOne: (label: string) => `External orchestration and quota for ${label}`,

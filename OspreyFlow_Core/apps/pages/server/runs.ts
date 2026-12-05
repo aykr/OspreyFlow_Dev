@@ -20,6 +20,7 @@ import type { Request, Response } from "express";
 
 import { ConduitUnreachable, v1 } from "./conduit.js";
 import type { PageModule } from "./pages.js";
+import { heldHref } from "./heldRows.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
 import { mapRows } from "./views/datasetMapWords.js";
@@ -56,7 +57,13 @@ interface RunsView {
   promotions: string | null;
   /** Merge this drawing into a dataset (slice IS5d4): for a drawn dataset the reader may merge, as the route says; null otherwise. */
   drawnMerge: string | null;
-  chosen: { heading: string; lines: { text: string; command: string | null }[]; empty: string | null; revert: { sentence: string | null; why: string | null } } | null;
+  chosen: {
+    heading: string;
+    /** `held`: for a run that held rows, the way to them (WP-DS item 3, Q1: released in Load data > the dataset > Runs > the run). */
+    lines: { text: string; command: string | null; held: string | null }[];
+    empty: string | null;
+    revert: { sentence: string | null; why: string | null };
+  } | null;
   readAgain: string;
 }
 
@@ -173,6 +180,7 @@ async function runsGet(req: Request, res: Response): Promise<void> {
             lines: cell.runs.map((r) => ({
               text: runLine(r),
               command: mayRevert && r.load_id !== null ? revertCommand(frame.datasetId, r.load_id, null) : null,
+              held: (r.rows_held ?? 0) > 0 ? heldHref(datasetId) : null,
             })),
             empty: cell.runs.length > 0 ? null : cell.state === "scheduled" ? RUNS_WORDS.scheduledToday : RUNS_WORDS.noRunThatDay,
             revert: {
