@@ -152,7 +152,7 @@ export function answerLoadRules(res: ServerResponse, asked: LoadRulesAsked): boo
   const seen = new Set<string>();
   for (const check of checks) {
     const rule = byId.get(check.rule_id);
-    if (rule === undefined) return json(res, 422, { detail: { error: "checks_refused", message: `There is no rule “${check.rule_id}” in this case to attach.` } });
+    if (rule === undefined) return json(res, 422, { detail: { error: "checks_refused", message: `There is no rule “${check.rule_id}” to attach to this pipeline.` } });
     if (check.on_hit === "hold" && rule.trigger !== "pre_commit") {
       return json(res, 422, { detail: { error: "checks_refused", message: `“${rule.name}” runs after the load commits, so a hit cannot hold its rows.` } });
     }

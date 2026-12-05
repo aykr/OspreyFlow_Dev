@@ -383,7 +383,7 @@ async def test_dl1_every_pipeline_runs_in_the_stored_order_as_the_starter(world:
     rows = list(world.ledger.rows.values())
     assert {r["trigger"] for r in rows} == {"dataset_load"}
     # A run records no case (ADR-140 Amendment 25).
-    assert {r["run_as"] for r in rows} == {"ash"} and {r["investigation_id"] for r in rows} == {""}
+    assert {r["run_as"] for r in rows} == {"ash"} and {r["investigation_id"] for r in rows} == {"ds-supplier-deliveries"}
     assert [s.run_id for s in load.steps] == list(world.ledger.rows)
 
 
@@ -771,7 +771,7 @@ async def test_dl18_every_run_is_given_the_starters_own_principal_scoped_to_the_
         who: Principal = call["principal"]
         assert (who.id, who.org_unit, who.roles, who.clearance) == ("ash", "north", ["loader"], "OFFICIAL-SENSITIVE")
         assert who.datasets == [DATASET]
-        assert call["investigation_id"] == "" and call["trigger"] == "dataset_load"
+        assert call["investigation_id"] == "ds-supplier-deliveries" and call["trigger"] == "dataset_load"
 
 
 # ------------------------------------------------------------------------------------------------- the audit

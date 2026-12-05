@@ -632,7 +632,8 @@ class ScheduleExecutor:
     ) -> tuple[Principal, str]:
         """A slot with no case (ADR-140 Amendment 25 draft, decision 3): the owner, resolved afresh,
         still holding `schedule_pipelines`, still reaching the dataset as Load data does, and still
-        cleared for the source; the run records no case (`""`)."""
+        cleared for the source; the run's scope is the dataset, never a case (WP-DS item 4), so its
+        kept rows, watermarks and fingerprints are the dataset's."""
         assert self.check_dataset is not None
         owner = await self._resolve(owner_id)
         if Right.SCHEDULE_PIPELINES not in rights_for(owner.roles):
@@ -654,7 +655,7 @@ class ScheduleExecutor:
                 f"the source is marked above the clearance of the schedule's owner, {owner_id}",
                 kind="refused_rights",
             )
-        return scoped, ""
+        return scoped, dataset
 
     async def _case_into(self, owner_id: str, case: str | None, dataset: str) -> str | None:
         owner = await self._resolve(owner_id)

@@ -344,7 +344,7 @@ def test_verify_counts_the_rows_already_kept_for_the_drafts_own_deduplicate(
     assert (body["rows_read"], body["rows_already_loaded"]) == (3, 2)
     (asked,) = graph_client.fake_runs.asked  # type: ignore[attr-defined]
     # ADR-140 Amendment 25: a run records no case, so its keys are kept, and asked, under none.
-    assert asked[0] == "recipe-1" and asked[1] == "", "this recipe, under no case"
+    assert asked[0] == "recipe-1" and asked[1] == "ds-1", "this recipe, kept under its dataset, never a case"
     assert body["entities_by_type"]["Endpoint"]["created"] == 1, "only the new row is simulated"
 
 

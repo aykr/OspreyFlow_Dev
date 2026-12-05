@@ -13462,12 +13462,12 @@ async def start_dataset_load(
     repo_root: RecipesRepoRootDep,
     audit: AuditDep,
 ) -> DatasetLoadStarted:
-    """Starts a load of the dataset as the person, from the case (ADR-141 Amendment 4; the owner's
-    word of 29 November 2026): every pipeline of the dataset they can see, at its deployed version,
-    one at a time in the stored order, each run as Run now runs one, as them, with the trigger
-    `dataset_load`. Run now's gates, in its order: `run_pipelines`, no load in a case reading a
-    composite, the case at editor level, the Loader role; then the dataset must be one the case
-    reads, or the answer is 404 in the words for a dataset that does not exist.
+    """Starts a load of the dataset as the person (ADR-141 Amendment 4; the owner's word of 29
+    November 2026; ADR-140 Amendment 25: on the dataset, never a case): every pipeline of the
+    dataset they can see, at its deployed version, one at a time in the stored order, each run as
+    Run now runs one, as them, with the trigger `dataset_load`. Its gates, in order:
+    `run_pipelines`, the dataset's own gate (another unit's dataset and a missing one are one 404),
+    no load into a composite or a drawn dataset, the Loader role.
 
     Refused before anything runs, in words and with no load recorded: an order whose number has
     moved on (409 `run_order_refused`); an order through a pipeline the starter cannot see (409
@@ -13487,7 +13487,7 @@ async def start_dataset_load(
     try:
         load, recipes = await plan_a_load(
             dataset_id=dataset_id,
-            investigation_id="",
+            investigation_id=dataset_id,
             starter=principal,
             expected_order_version=body.expected_order_version,
             listing=await studio_recipes.list_all(principal),
@@ -15175,6 +15175,7 @@ async def preview_studio_recipe_element_handling(
 
 async def _studio_dry_run(
     *,
+    dataset_id: str,
     recipe: StudioRecipeDraft,
     principal: Principal,
     scheme: HandlingScheme,
@@ -15206,7 +15207,7 @@ async def _studio_dry_run(
     # load, each as its author, through a gate whose alert store, quarantine and signature set
     # refuse every call — Verify writes nothing.
     gate = await _rule_gate(
-        "", loader=principal, graph=graph, analytics=analytics, scheme=scheme,
+        dataset_id, loader=principal, graph=graph, analytics=analytics, scheme=scheme,
         typology_rules=typology_rules, principal_resolver=principal_resolver,
         screening=screening_lists, compute=compute, patterns=patterns_store,
         hotlists=hotlists_store, ontology=ontology, recipe_id=recipe.recipe_id,
@@ -15232,7 +15233,7 @@ async def _studio_dry_run(
         graph,
         ontology,
         row_keys=recipe_runs,
-        investigation_id="",
+        investigation_id=dataset_id,
         checks=judge_checks,
         locations=locations,
         staging=StagedTestInputs(
@@ -15289,7 +15290,7 @@ async def verify_studio_recipe(
     if writes_nothing(recipe):
         return writes_nothing_refusal()  # type: ignore[return-value]
     report, checked = await _studio_dry_run(
-        recipe=recipe, principal=principal, scheme=scheme, graph=graph,
+        dataset_id=dataset_id, recipe=recipe, principal=principal, scheme=scheme, graph=graph,
         ontology=ontology, recipe_runs=recipe_runs, typology_rules=typology_rules,
         analytics=analytics, principal_resolver=principal_resolver, patterns_store=patterns_store,
         hotlists_store=hotlists_store, screening_lists=screening_lists, compute=compute,
@@ -15347,7 +15348,7 @@ async def preview_studio_recipe_graph(
     alone (`test_studio_preview_routes.py`, shown red against `verify`, 7 November 2026)."""
     # `studio_recipes` is taken only so the route's dependencies match Test's; nothing is written.
     report, _ = await _studio_dry_run(
-        recipe=recipe, principal=principal, scheme=scheme, graph=graph,
+        dataset_id=dataset_id, recipe=recipe, principal=principal, scheme=scheme, graph=graph,
         ontology=ontology, recipe_runs=recipe_runs, typology_rules=typology_rules,
         analytics=analytics, principal_resolver=principal_resolver, patterns_store=patterns_store,
         hotlists_store=hotlists_store, screening_lists=screening_lists, compute=compute,
@@ -15871,7 +15872,7 @@ async def run_studio_recipe(
         ),
         principal=principal,
         recipe=recipe,
-        investigation_id="",
+        investigation_id=dataset_id,
         source_location=body.source_location,
         trigger="manual",
     )

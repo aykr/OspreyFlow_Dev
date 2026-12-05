@@ -165,7 +165,7 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     const refused = await save(racing, [["apply", "rule-dupe"], ["hit-rule-dupe", "hold"]]);
     expect(puts(racing)).toHaveLength(1);
     expect(refused.status).toBe(422);
-    expect(summaryOf(refused.text)).toBe("There is no rule “rule-dupe” in this case to attach.");
+    expect(summaryOf(refused.text)).toBe("There is no rule “rule-dupe” to attach to this pipeline.");
     expect(textOf(refused.text)).not.toContain("Try again");
     const kept = rowsOf(placeOf(refused.text));
     expect(kept.map((r) => box(r).includes(" checked"))).toEqual([true, false, true]);

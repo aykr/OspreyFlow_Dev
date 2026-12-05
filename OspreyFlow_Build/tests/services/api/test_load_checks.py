@@ -307,10 +307,10 @@ def test_an_engineer_attaches_rules_but_cannot_write_one_here(studio: TestClient
     for body, words in (
         ({"checks": [{"rule_id": "r-wide", "sentence": LISTED}]}, None),
         ({"checks": [], "rule": {"name": "n", "sentence": LISTED}}, None),
-        ({"checks": [{"rule_id": "r-new"}]}, "There is no rule “r-new” in this case to attach."),
-        ({"checks": [{"rule_id": "r-mine"}]}, "There is no rule “r-mine” in this case to attach."),
+        ({"checks": [{"rule_id": "r-new"}]}, "There is no rule “r-new” to attach to this pipeline."),
+        ({"checks": [{"rule_id": "r-mine"}]}, "There is no rule “r-mine” to attach to this pipeline."),
         # A case's rule: not the dataset's to attach (ADR-140 Amendment 25).
-        ({"checks": [{"rule_id": "r-case"}]}, "There is no rule “r-case” in this case to attach."),
+        ({"checks": [{"rule_id": "r-case"}]}, "There is no rule “r-case” to attach to this pipeline."),
         ({"checks": [{"rule_id": "r-wide", "on_hit": "hold"}]},
          "“Listed people, everywhere” runs after the load commits, so a hit cannot hold its rows."),
     ):  # fmt: skip
