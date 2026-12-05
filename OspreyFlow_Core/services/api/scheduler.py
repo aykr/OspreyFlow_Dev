@@ -336,6 +336,11 @@ class ScheduleExecutor:
     #: Amendment 6 point 6: a case of the owner's that loads into a dataset (`scope_to_dataset`'s
     #: reach), for a pipeline whose own case does not.
     case_for_dataset: Callable[[Principal, str], Awaitable[str | None]] | None = None
+    #: ADR-140 Amendment 25 draft, decision 3: a schedule set through Load data on a dataset keeps no
+    #: case; its slot runs as the owner scoped to the pipeline's own dataset by Load data's reach
+    #: (`scope_to_dataset`), `None` when they no longer reach it. Raises `CompositeReadOnlyError` for a
+    #: composite, as `check_case` does for a case reading one.
+    check_dataset: Callable[[Principal, str], Awaitable[Principal | None]] | None = None
 
     async def tick(self, now: datetime) -> None:
         by_source: set[str] = set()
@@ -580,6 +585,7 @@ class ScheduleExecutor:
         pipeline's own case when that case loads into the dataset, else through a case of the
         owner's that does, else is refused."""
         owner_id, case = recipe.schedule_owner, recipe.schedule_case
+        in_dataset = recipe.dataset_id
         if dataset is not None:
             if owner_id is None:
                 raise _Refused(
@@ -587,6 +593,9 @@ class ScheduleExecutor:
                     kind="refused_rights",
                 )
             case = await self._case_into(owner_id, case, dataset)
+            in_dataset = dataset
+        if owner_id is not None and case is None and self.check_dataset and in_dataset:
+            return await self._owner_in_dataset(recipe, owner_id, in_dataset)
         if owner_id is None or case is None:
             raise _Refused(
                 "the schedule has no owner; set it again from the case it runs in",
@@ -618,7 +627,36 @@ class ScheduleExecutor:
             )
         return owner, case
 
-    async def _case_into(self, owner_id: str, case: str | None, dataset: str) -> str:
+    async def _owner_in_dataset(
+        self, recipe: StudioRecipeDraft, owner_id: str, dataset: str
+    ) -> tuple[Principal, str]:
+        """A slot with no case (ADR-140 Amendment 25 draft, decision 3): the owner, resolved afresh,
+        still holding `schedule_pipelines`, still reaching the dataset as Load data does, and still
+        cleared for the source; the run records no case (`""`)."""
+        assert self.check_dataset is not None
+        owner = await self._resolve(owner_id)
+        if Right.SCHEDULE_PIPELINES not in rights_for(owner.roles):
+            raise _Refused(
+                f"the schedule's owner, {owner_id}, no longer holds schedule_pipelines",
+                kind="refused_rights",
+            )
+        try:
+            scoped = await self.check_dataset(owner, dataset)
+        except CompositeReadOnlyError as error:
+            raise _Refused(_COMPOSITE_CASE, kind="refused_reach") from error
+        if scoped is None:
+            raise _Refused(
+                f"the schedule's owner, {owner_id}, no longer reaches the pipeline's dataset",
+                kind="refused_rights",
+            )
+        if not principal_may_view(resolve_source_handling(recipe), scoped, self.scheme):
+            raise _Refused(
+                f"the source is marked above the clearance of the schedule's owner, {owner_id}",
+                kind="refused_rights",
+            )
+        return scoped, ""
+
+    async def _case_into(self, owner_id: str, case: str | None, dataset: str) -> str | None:
         owner = await self._resolve(owner_id)
         if case is not None:
             try:
@@ -630,6 +668,10 @@ class ScheduleExecutor:
                 # owner's that loads into the source's dataset may (ADR-110 Amendment 6 point 6).
                 pass
         found = await self.case_for_dataset(owner, dataset) if self.case_for_dataset else None
+        if found is None and self.check_dataset is not None:
+            # No case of theirs loads into it: the refresh runs in the dataset itself, by Load
+            # data's reach (ADR-140 Amendment 25 draft, decision 3), refused there if not reached.
+            return None
         if found is None:
             raise _Refused(
                 f"the refresh's owner, {owner_id}, has no case that loads into the source's "
