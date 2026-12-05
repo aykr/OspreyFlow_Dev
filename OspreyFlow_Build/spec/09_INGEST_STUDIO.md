@@ -976,7 +976,7 @@ saying nothing.
 
 **Owner ruling R6, 27 September 2026.** "Where the data is" was, until this ruling, a path the
 analyst had to already know and type, and in a rendered deployment there was no path that worked:
-`POST /v1/ingest/recipes` (now `/v1/investigations/{id}/ingest/recipes`) takes a `source_location` the
+`POST /v1/ingest/recipes` (now `/v1/datasets/{id}/ingest/recipes`) takes a `source_location` the
 *Conduit's own container* must be able to read, and nothing was mounted there — making eight acceptance rows (B1–B3, B6–B8, B13–B18)
 unperformable through the analyst's own door, not because they were hard but because there was no
 door.
@@ -987,11 +987,11 @@ read-only into the Conduit for every profile**. Connect's "where the data is" is
 *selection*, not a typed path:
 
 ```
-GET /v1/investigations/{id}/ingest/source-files
+GET /v1/datasets/{id}/ingest/source-files
 ```
 
-- **Datasets (ADR-099 Amendment 3):** asked of a case. Besides the root and `uploaded/`, it lists the
-  flat folder of each of the case's datasets, under the root (`<root>/<dataset>/`, an operator's
+- **Datasets (ADR-099 Amendment 3):** asked of a dataset (ADR-140 Amendment 25: never a case).
+  Besides the root and `uploaded/`, it lists the flat folder of that dataset, under the root (`<root>/<dataset>/`, an operator's
   drop) and under `uploaded/` (where an upload made in the case lands), each file marked with its
   dataset. The root's and `uploaded/`'s own files are those placed before the amendment, in no
   dataset; they are offered to every case, marked so, until an operator moves one into a dataset's
@@ -1020,7 +1020,7 @@ milestone. The owner has since asked for it, so Connect now has a **Choose file�
 the system's own file picker and uploads the chosen file:
 
 ```
-POST /v1/investigations/{id}/ingest/source-files
+POST /v1/datasets/{id}/ingest/source-files
 ```
 
 - **Request:** the file's bytes as the raw request body (`application/octet-stream`), its name in the
