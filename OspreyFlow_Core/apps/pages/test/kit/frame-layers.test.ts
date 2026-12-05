@@ -14,7 +14,7 @@
  *  - reading text not 19px, or any text at a size outside 16px and GOV.UK's heading sizes (14, 15, 13)    -> FX1 (C4)
  *  - a link not link blue, or the Atkinson or GDS Transport face asked for                                -> FX1 (C5)
  *  - the strip saying PUBLIC on a page showing an OFFICIAL item                                           -> FX1 (C6); the live graph's
- *    strip, raised as the module draws, is `keyboard/live-graph-marking.spec.ts`'s
+ *    strip, raised as the module draws, is `test/govuk/live-graph-marking.spec.ts`'s
  *  - a layer drawn in the wrong colours (black service navigation, blue footer rule, a black strip)       -> FX1 (L)
  *  - a page of a place with its place not current, or "Where you are" not naming it (review M1)          -> FX1 (L)
  *  - Ask AI outside a case, or missing inside one                                                         -> FX1 (L)
