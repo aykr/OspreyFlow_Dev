@@ -23,6 +23,7 @@ from services.api.link_types import LinkTypeService
 
 from ontology.loader import load_default_ontology
 from schemas.domain import Principal
+from schemas.rights import ANALYST, Right
 
 from .test_investigation_access_routes import _Audit, _Store
 from .test_link_type_service import Graph, MemoryStore, WorkingSet
@@ -32,9 +33,13 @@ from .test_link_type_service import Graph, MemoryStore, WorkingSet
 ALICE = Principal(
     id="alice", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"], datasets=["ds-1"]
 )
+#: R90 (ADR-052 Amendment 13): a level comes from the role, so the case's Viewer holds every Analyst
+#: right but `work_cases`, with `read_cases`.
 BOB = Principal(
-    id="bob", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"], datasets=["ds-1"]
-)
+    id="bob", clearance="OFFICIAL", org_unit="unit-1", datasets=["ds-1"],
+    roles=[f"right:{r.value}" for r in sorted(ANALYST) if r is not Right.WORK_CASES]
+    + ["right:read_cases"],
+)  # fmt: skip
 ADMIN = Principal(id="admin-1", clearance="OFFICIAL", org_unit="unit-1", roles=["osprey-admin"])
 OTHER_ADMIN = Principal(
     id="admin-9", clearance="OFFICIAL", org_unit="unit-9", roles=["osprey-admin"]

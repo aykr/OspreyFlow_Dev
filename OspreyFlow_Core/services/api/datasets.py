@@ -1345,9 +1345,9 @@ class PostgresDatasetStore:
         unit's dataset is never read (the security batch's S8, AD3h)."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                f"SELECT {_COLUMNS} FROM datasets d WHERE d.owning_unit = $1 AND {_OFFERED} "
-                "ORDER BY d.name",
-                unit,
+                f"SELECT {_COLUMNS} FROM datasets d WHERE d.owning_unit = ANY($1::text[]) "
+                f"AND {_OFFERED} ORDER BY d.name",
+                [unit],
             )
         return [_row(r) for r in rows]
 

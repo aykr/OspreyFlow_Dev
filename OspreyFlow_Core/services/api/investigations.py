@@ -16,7 +16,7 @@ grant its case's Author gave it.
 
 **`owning_unit` is the investigation-level authorization boundary** —
 the divergence-review fix: every investigation-scoped route in `app.py`
-now checks `principal.org_unit == investigation.owning_unit` before doing
+now checks that the case's unit is among the person's units (`schemas.units`) before doing
 anything else. Deliberately shaped like `Handling.owning_unit`
 (`01_DOMAIN_MODEL.md` §2.2) rather than a new concept, and deliberately
 *not* `clearance`-gated — a shared investigation is exactly the case this

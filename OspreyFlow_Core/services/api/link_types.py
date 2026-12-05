@@ -45,6 +45,7 @@ from adapters.graph_arcadedb.naming import STORAGE_SEPARATOR
 from conduit_common.identity import new_id
 from ontology.handling import HandlingScheme
 from schemas.domain import EdgeTypeDef, OntologySchema, Principal
+from schemas.units import unit_among
 
 from .dataset_scope import analyst_layer, refuse_in_a_composite_case
 from .investigations import InvestigationStore
@@ -540,7 +541,7 @@ class LinkTypeService:
                 # A proposal naming a dataset is its Model tab's alone (ADR-090 Amendment 4).
                 if (
                     other.dataset_id is None
-                    and other.owning_unit == principal.org_unit
+                    and unit_among(other.owning_unit, principal)
                     and _fits(other, promoted)
                 ):
                     await self._decide(

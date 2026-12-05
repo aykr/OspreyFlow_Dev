@@ -70,6 +70,7 @@ from pydantic import BaseModel
 
 from ports.graph import GraphPort
 from schemas.domain import Assumption, IntelligenceGap, Judgement, Principal
+from schemas.units import units_of
 
 _BOOTSTRAP_SQL = """
 CREATE TABLE IF NOT EXISTS judgements (
@@ -261,9 +262,9 @@ class JudgementStore:
         own per-citation hide rule is a separate, second check (`judgement_visible_to` below)."""
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT * FROM judgements WHERE id = $1 AND owning_unit = $2",
+                "SELECT * FROM judgements WHERE id = $1 AND owning_unit = ANY($2::text[])",
                 judgement_id,
-                principal.org_unit,
+                units_of(principal),
             )
         if row is None:
             raise JudgementNotFoundError(judgement_id)
@@ -276,10 +277,11 @@ class JudgementStore:
         per-citation hide rule is layered on top by `list_visible_judgements`, not here."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT * FROM judgements WHERE investigation_id = $1 AND owning_unit = $2 "
+                "SELECT * FROM judgements WHERE investigation_id = $1 "
+                "AND owning_unit = ANY($2::text[]) "
                 "ORDER BY created_at",
                 investigation_id,
-                principal.org_unit,
+                units_of(principal),
             )
         return [_row_to_judgement(row) for row in rows]
 
@@ -349,9 +351,9 @@ class IntelligenceGapStore:
     async def get_authorized(self, gap_id: str, principal: Principal) -> IntelligenceGap:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT * FROM intelligence_gaps WHERE id = $1 AND owning_unit = $2",
+                "SELECT * FROM intelligence_gaps WHERE id = $1 AND owning_unit = ANY($2::text[])",
                 gap_id,
-                principal.org_unit,
+                units_of(principal),
             )
         if row is None:
             raise GapNotFoundError(gap_id)
@@ -362,10 +364,11 @@ class IntelligenceGapStore:
     ) -> list[IntelligenceGap]:
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = $2 "
+                "SELECT * FROM intelligence_gaps WHERE investigation_id = $1 "
+                "AND owning_unit = ANY($2::text[]) "
                 "ORDER BY created_at",
                 investigation_id,
-                principal.org_unit,
+                units_of(principal),
             )
         return [_row_to_gap(row) for row in rows]
 
@@ -406,9 +409,9 @@ class AssumptionStore:
     async def get_authorized(self, assumption_id: str, principal: Principal) -> Assumption:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT * FROM assumptions WHERE id = $1 AND owning_unit = $2",
+                "SELECT * FROM assumptions WHERE id = $1 AND owning_unit = ANY($2::text[])",
                 assumption_id,
-                principal.org_unit,
+                units_of(principal),
             )
         if row is None:
             raise AssumptionNotFoundError(assumption_id)
@@ -419,10 +422,11 @@ class AssumptionStore:
     ) -> list[Assumption]:
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT * FROM assumptions WHERE investigation_id = $1 AND owning_unit = $2 "
+                "SELECT * FROM assumptions WHERE investigation_id = $1 "
+                "AND owning_unit = ANY($2::text[]) "
                 "ORDER BY created_at",
                 investigation_id,
-                principal.org_unit,
+                units_of(principal),
             )
         return [_row_to_assumption(row) for row in rows]
 

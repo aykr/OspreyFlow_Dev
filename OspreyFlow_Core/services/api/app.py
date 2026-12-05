@@ -23386,7 +23386,7 @@ async def _admin_dataset_of_own_unit(
     dataset for an administrator with no unit, is answered exactly as for no dataset (the same 404),
     so its existence is not told (rule 3); the caller reads and changes nothing before this."""
     dataset = await _admin_dataset_of(datasets, dataset_id)
-    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
+    if not unit_among(dataset.owning_unit, principal):
         raise UnknownDatasetEgressError(dataset_id)
     return dataset
 
