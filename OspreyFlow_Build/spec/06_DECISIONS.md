@@ -40389,6 +40389,29 @@ two lines, at 1,440 wide on Linux; a client's Windows or smaller screen would se
   at 700 (at 900 the folded bar fits on one line on macOS). The red record is
   `process/lanes/case/gates/topbar-fold-reds.<head>.log`.
 
+### ADR-115, Amendment 8 (5 December 2026) — inside a case, a strip whose items could not be read is never the floor
+
+Status: accepted 5 December 2026, the owner's ruling through the conductor (10:37: "NEVER the floor. Use the highest marking
+the person is cleared for, if you can do it cheaply… Otherwise use the scheme's highest marking"). Built by the group 4 graph
+builder. Decision 2 is unchanged for a page with no case data, and for a page that read what it draws.
+
+1. **Found first (0.7.5 group 4, point f).** The GOV.UK graph and case map never handed the strip what they draw, so the PID
+   case's OFFICIAL items stood under its PUBLIC floor. Both now pass the classifications of what they read for the person as
+   `view.markings`: the working set's members (R69 (b)), or the saved view.
+2. **When those items are unread** (the members or view read past the cap, 409, or failing), the page says
+   `view.markingsUnread`. The strip is then the person's own clearance, read once as them (`GET /v1/me`, only on this path),
+   never below the floor. With that unread too, it is the scheme's highest. With neither the person nor the scheme read, the
+   clearance cannot be known; the floor is what is left. A clearance the scheme does not know is shown as itself (as SB6).
+3. **Where it applies.** The graph's page (drawn 200, its items unread), and the map's too-large (409) and could-not-be-read
+   (502) pages. A 401, 403 or 404 never reads the person: the 404 page stays the floor alone, the same for every reader (SB4).
+   An empty graph was read, so it is the floor.
+4. **Tests** (each red first): `apps/pages/test/batch8/graph-marking.test.ts` GK3a–GK3e, and
+   `apps/pages/test/batch7/map-marking.test.ts` MK3a–MK3c. These cover the cap, the failed read, `/v1/me` failing, never below
+   the floor, and no read on a refused case's 404 page. Planted: the flag ignored (four red); the scheme's lowest in place of
+   its highest (two red).
+5. **Still to build (the owner's answer 2):** the strip is set when the page is drawn. An item that arrives later through the
+   stream raises it in the graph module, with group 4's part 2.
+
 ### ADR-135, Amendment 13 (14 November 2026) — a hosted engine's refusals and its slowness said in words, a hosted engine's own time bound, and the Glass's backstop
 
 Status: written 14 November 2026 by the studio lane under the orchestrator's reservation (route D2, v0.5.2). It
