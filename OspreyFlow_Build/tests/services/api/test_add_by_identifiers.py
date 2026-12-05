@@ -146,7 +146,9 @@ async def test_mixed_kinds_resolve_through_the_access_filtered_lookup() -> None:
     graph = _graph()
     typed = ["Z1234ZZ, QQ123456A\n07700900123 SYN-70417", "Z9999ZZ", "hello"]
     result = await resolve_identifiers(graph, typed, ANALYST)
-    assert result.counts == IdentifierCounts(read=6, found=4, matched_nothing=2, repeated=0, records=4)
+    assert result.counts == IdentifierCounts(
+        read=6, found=4, matched_nothing=2, repeated=0, records=4, unread=1
+    )
     assert [n.id for n in result.nodes] == ["p1", "p2", "e1", "e2"]
     assert ("Person", "prison_number", "Z1234ZZ") in graph.calls
     assert ("Person", "nino", "QQ123456A") in graph.calls
@@ -160,7 +162,9 @@ async def test_three_spellings_of_one_number_count_once() -> None:
         graph, ["+447700900123\n07700 900123\n0044 7700 900123"], ANALYST
     )
     assert [n.id for n in result.nodes] == ["e1"]
-    assert result.counts == IdentifierCounts(read=3, found=3, matched_nothing=0, repeated=2, records=1)
+    assert result.counts == IdentifierCounts(
+        read=3, found=3, matched_nothing=0, repeated=2, records=1
+    )
     assert graph.calls == [("Endpoint", "value_normalised", "+447700900123")]
 
 
@@ -172,7 +176,9 @@ async def test_a_repeated_identifier_adds_one_node() -> None:
 
 async def test_a_repeat_of_an_identifier_that_matched_nothing_is_still_repeated() -> None:
     result = await resolve_identifiers(_graph(), ["Z9999ZZ", "Z9999ZZ"], ANALYST)
-    assert result.counts == IdentifierCounts(read=2, found=0, matched_nothing=2, repeated=1, records=0)
+    assert result.counts == IdentifierCounts(
+        read=2, found=0, matched_nothing=2, repeated=1, records=0
+    )
 
 
 async def test_a_person_found_by_two_identifiers_is_added_once() -> None:
@@ -188,14 +194,18 @@ async def test_records_is_how_many_different_records_were_found_and_what_is_adde
     added", because `found` counts each identifier that resolved, a repeat included, and the add is
     of records, once each. `records` says how many different records were found, which is what the
     add puts in the view."""
-    result = await resolve_identifiers(_graph(), ["Z1234ZZ", "QQ123456A", "z1234zz", "Z9999ZZ"], ANALYST)
+    result = await resolve_identifiers(
+        _graph(), ["Z1234ZZ", "QQ123456A", "z1234zz", "Z9999ZZ"], ANALYST
+    )
     assert (result.counts.found, result.counts.repeated, result.counts.records) == (3, 1, 2)
     assert result.counts.records == len(result.nodes)
 
 
 async def test_an_endpoint_of_another_kind_is_not_a_match() -> None:
     result = await resolve_identifiers(_graph(), ["PIN-Z2345ZZ"], ANALYST)
-    assert result.counts == IdentifierCounts(read=1, found=0, matched_nothing=1, repeated=0, records=0)
+    assert result.counts == IdentifierCounts(
+        read=1, found=0, matched_nothing=1, repeated=0, records=0
+    )
     assert result.nodes == []
 
 
@@ -220,7 +230,9 @@ async def test_a_hidden_identifier_and_a_made_up_one_give_the_same_counts_and_wo
 async def test_an_unreadable_identifier_matches_nothing_and_is_never_looked_up() -> None:
     graph = _graph()
     result = await resolve_identifiers(graph, ["hello, 12345"], ANALYST)
-    assert result.counts == IdentifierCounts(read=2, found=0, matched_nothing=2, repeated=0)
+    assert result.counts == IdentifierCounts(
+        read=2, found=0, matched_nothing=2, repeated=0, unread=2
+    )
     assert graph.calls == []
 
 
@@ -254,7 +266,9 @@ async def test_an_account_is_found_when_a_pin_handle_holds_the_same_text() -> No
     graph = _Graph(handle, account)
     result = await resolve_identifiers(graph, ["SYN-70417"], ANALYST)
     assert [n.id for n in result.nodes] == ["e-account"]
-    assert result.counts == IdentifierCounts(read=1, found=1, matched_nothing=0, repeated=0, records=1)
+    assert result.counts == IdentifierCounts(
+        read=1, found=1, matched_nothing=0, repeated=0, records=1
+    )
     reversed_order = _Graph(account, handle)
     again = await resolve_identifiers(reversed_order, ["SYN-70417"], ANALYST)
     assert [n.id for n in again.nodes] == ["e-account"]
@@ -308,17 +322,18 @@ async def test_the_fake_refuses_as_the_adapter_does() -> None:
 
 
 async def test_text_that_is_no_identifier_this_reads_is_counted_as_unread() -> None:
-    """ADR-128 Amendment (5 December 2026): a name or an entity id pasted into the list is none
-    of the four kinds this reads, so it is counted as `unread`, part of `matched_nothing`, and
-    never looked up. Decided by its shape alone: a right-shaped prison number that is hidden, or
-    held nowhere, is a plain miss, never `unread` (rule 3), and the same for both."""
+    """ADR-128 Amendment 7 (5 December 2026): a name pasted into the list is none of the four
+    kinds this reads, so it is counted as `unread`, part of `matched_nothing`, and never looked
+    up. Decided by its shape alone: a record id has an account reference's shape, so it is looked
+    up as one and is a plain miss; and a right-shaped prison number that is hidden, or held
+    nowhere, is a plain miss, never `unread` (rule 3), and the same for both."""
     graph = _graph()
     typed = ["Vance Callum", "01M8TNJ6KGZ666J2C3PDDZBX9X", "Z5555ZZ", "Z9999ZZ", "Z1234ZZ"]
     result = await resolve_identifiers(graph, typed, ANALYST)
     assert result.counts.read == 6
     assert result.counts.found == 1
     assert result.counts.matched_nothing == 5
-    assert result.counts.unread == 3
+    assert result.counts.unread == 2
     assert ("Person", "prison_number", "Z5555ZZ") in graph.calls
     assert all(value not in ("Vance", "Callum") for _, _, value in graph.calls)
     hidden = await resolve_identifiers(_graph(), ["Z5555ZZ"], ANALYST)

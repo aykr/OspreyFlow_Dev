@@ -15,6 +15,7 @@
 <p><a href="{{ view.startAgain }}">{{ words.startAgain }}</a></p>
 {% else %}
 <p>{{ words.lede }}</p>
+<p>{{ words.notRead }}</p>
 <form method="post" action="{{ view.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="step" value="count">

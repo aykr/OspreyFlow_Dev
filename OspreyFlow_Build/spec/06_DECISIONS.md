@@ -24661,6 +24661,30 @@ node"), while the add puts each record in the view once. Nothing was lost; the w
   two identifiers name one record"); `AddFromList.test.tsx`; the keyboard cases in `keyboard/explore.spec.ts`
   and `keyboard/shell.spec.ts`. Red first (`red/s18c_d7_*`).
 
+### ADR-128, Amendment 7 (5 December 2026) — add many from a list says which kinds it reads, and what it did not
+
+Status: accepted 5 December 2026 by the group 4 graph builder (R79's design pass found "the add-by-list
+page finds nothing for entity ids or names"); recorded so it can be overruled. What is read is unchanged.
+
+- **The cause.** Not the lookup: on the preview's PID case six synthetic identifiers of the four kinds
+  (prison number, National Insurance number, private-cash account, phone number) counted "6 read, 6
+  found". Decision 1 reads those four kinds only, and the page said "Paste identifiers" without naming
+  them; a name, the text it was given, is none of them, and was counted as "matched nothing you can see",
+  the words for a search miss.
+- **The page names the four kinds** in its first line, and says "A name or a record id finds nothing
+  here: to add a person by name, search this case." Reading names is not added; it would be its own
+  decision (a name is not an identifier, and search already finds people by name).
+- **`IdentifierCounts.unread`:** of `matched_nothing`, how many are none of the four kinds by their shape
+  (`identifier_reading` reads them as `unknown`) and so were never looked up; said as "N of those are not
+  a prison number, National Insurance number, phone number or account reference, so they were not looked
+  up." It is decided by the typed text alone, never by the store, so a right-shaped identifier that is
+  hidden and one held nowhere stay one answer (rule 3). A record id has an account reference's shape, so
+  it is looked up as one and is a plain miss.
+- **Tests that would fail (rule 12).** `tests/services/api/test_add_by_identifiers.py::
+  test_text_that_is_no_identifier_this_reads_is_counted_as_unread` (with a hidden and an absent prison
+  number giving the same counts); `apps/pages/test/govuk/add-by-list.test.ts`'s two G4 GRAPH cases (the
+  form's words; the sentence with `unread`). Each red first.
+
 ### ADR-111, Amendment 8 (3 November 2026) — the Outcomes figures count every closing reason (build order step 18c, D12)
 
 Found at the 3 November rehearsal: the viewer's Figures read Open, Claimed, True and False only.
