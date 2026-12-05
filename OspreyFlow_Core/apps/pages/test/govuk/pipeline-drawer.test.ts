@@ -2,9 +2,9 @@
  * A pipeline step's drawer on the GOV.UK tree, read (slice IS4b, the first part of the editor chain; ADR-140 Amendments 22 and 23;
  * `spec/09_INGEST_STUDIO.md` §1.5; Scenario PD of `spec/08_ACCEPTANCE_SCENARIOS.md`):
  *
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&step=<step id>   the pipeline, with that step's drawer beside its steps
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&item=<n>         … with the drawer of the n-th item it makes
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&link=<n>         … with the drawer of the n-th link it makes
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>&step=<step id>   the pipeline, with that step's drawer beside its steps
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>&item=<n>         … with the drawer of the n-th item it makes
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>&link=<n>         … with the drawer of the n-th link it makes
  *
  * Each case's id is a scenario row, and `tests/glass_trees/test_govuk_pipeline_drawer_scenario.py` holds the two in step.
  *
@@ -30,7 +30,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PAGES } from "../../server/pageList.js";
 import { request } from "../support/http.js";
 import { CASE_ID, EDITOR_DATASET_NAME, PIPELINE_ID, STEPS, TEMPLATE, editor, editorCase, node, supplierOrders } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World, WorldOptions } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -46,7 +46,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const stepUrl = (id: string): string => `${PIPELINE}&step=${encodeURIComponent(id)}`;
 
 const NOT_IN_PIPELINE = "That step is not in this pipeline.";
@@ -113,7 +113,7 @@ function loadProblems(html: string, linked: boolean): string[] {
   const found: string[] = [];
   const rows = rowsOf(html);
   if (rows["Dataset"] !== EDITOR_DATASET_NAME) found.push(`the dataset reads ${rows["Dataset"]}`);
-  const link = asideOf(html).includes(`href="/studio/load-rules?case=${CASE_ID}&amp;pipeline=${PIPELINE_ID}"`);
+  const link = asideOf(html).includes(`href="/studio/load-rules?dataset=${DATASET}&amp;pipeline=${PIPELINE_ID}"`);
   if (link !== linked) found.push(linked ? "no link to the load rules" : "a link to a load rules page the tree does not serve");
   if (!linked && rows["Load rules"] !== "Its load rules are set in the Studio in the workspace.") found.push("the load rules not said in words");
   return found;
@@ -272,29 +272,29 @@ describe("a pipeline step's drawer on the GOV.UK tree (Scenario PD)", () => {
     }
   });
 
-  it("PD7: access control on the recipe read: no right, no case, another dataset's and none at all are the page of a path nothing serves", async () => {
+  it("PD7: access control on the recipe read: no right, a dataset the Conduit no longer opens, another dataset's and none at all are the page of a path nothing serves", async () => {
     const without = await make(editor({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") }));
     const noRight = await without.get(stepUrl("join_suppliers"));
     expect([noRight.status, textOf(noRight.text)]).toEqual([404, expect.stringContaining(NOT_FOUND)]);
     expect(leakProblems(noRight.text)).toEqual([]);
 
-    const noCase = await make(editor({ cases: [editorCase({ id: "case-other" })] }));
+    const noCase = await make(editor({ datasetsDenied: [DATASET] }));
     const notTheirs = await noCase.get(stepUrl("join_suppliers"));
     expect(notTheirs.status).toBe(404);
     expect(leakProblems(notTheirs.text)).toEqual([]);
-    // A case not theirs is never asked about.
-    expect(noCase.conduit.calls.map((c) => c.path)).not.toContain(`/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`);
+    // A dataset the Conduit no longer opens: its pipeline is never asked about.
+    expect(noCase.conduit.calls.map((c) => c.path)).not.toContain(`/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}`);
 
     const elsewhere = await make(editor({ pipelines: [supplierOrders({ dataset_id: "another-dataset" })] }));
     const otherSet = await elsewhere.get(stepUrl("join_suppliers"));
-    const missing = await elsewhere.get(`/studio/pipelines?case=${CASE_ID}&pipeline=r-none&step=join_suppliers`);
+    const missing = await elsewhere.get(`/studio/pipelines?dataset=${DATASET}&pipeline=r-none&step=join_suppliers`);
     expect([otherSet.status, missing.status]).toEqual([404, 404]);
     expect(leakProblems(otherSet.text)).toEqual([]);
     expect(alikeProblems(otherSet.text, missing.text)).toEqual([]);
 
     // Another unit's pipeline is another dataset's in all but name: refused alike.
     const unit = await make(editor({ pipelines: [supplierOrders({ owning_unit: "unit-9" })] }));
-    const unitsNone = await unit.get(`/studio/pipelines?case=${CASE_ID}&pipeline=r-none&step=join_suppliers`);
+    const unitsNone = await unit.get(`/studio/pipelines?dataset=${DATASET}&pipeline=r-none&step=join_suppliers`);
     expect(alikeProblems((await unit.get(stepUrl("join_suppliers"))).text, unitsNone.text)).toEqual([]);
 
     // Signed out: the sign-in, with nothing of the pipeline.
@@ -312,7 +312,7 @@ describe("a pipeline step's drawer on the GOV.UK tree (Scenario PD)", () => {
       delete body[field];
       // The list still holds it (the registry row is the whole pipeline but for the field), so its own read is what fails.
       const w = await make(editor({ pipelines: [field === "recipe_id" || field === "status" || field === "version" ? supplierOrders() : body] }));
-      if (field === "recipe_id" || field === "status" || field === "version") w.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`, { status: 200, body });
+      if (field === "recipe_id" || field === "status" || field === "version") w.conduit.planted.set(`/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}`, { status: 200, body });
       const res = await w.get(stepUrl("join_suppliers"));
       expect(res.status, field).toBe(502);
       expect(asideOf(res.text), field).toBe("");
@@ -320,12 +320,12 @@ describe("a pipeline step's drawer on the GOV.UK tree (Scenario PD)", () => {
     }
   });
 
-  it("PD9: a page with a drawer reads the cases, the case's pipelines and the one pipeline, once each, and nothing per step", async () => {
+  it("PD9: a page with a drawer reads the unit's datasets, the dataset's pipelines and the one pipeline, once each, and nothing per step", async () => {
     const w = await make();
     await w.get(stepUrl("join_suppliers"));
-    const asked = w.conduit.calls.filter((c) => c.path.startsWith("/v1/investigations")).map((c) => `${c.method} ${c.path}`);
+    const asked = w.conduit.calls.filter((c) => c.path.startsWith("/v1/investigations") || c.path.startsWith("/v1/datasets")).map((c) => `${c.method} ${c.path}`);
     expect(asked.sort()).toEqual(
-      [`GET /v1/investigations`, `GET /v1/investigations/${CASE_ID}/ingest/recipe-registry`, `GET /v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`].sort(),
+      [`GET /v1/datasets`, `GET /v1/datasets/${DATASET}/ingest/recipe-registry`, `GET /v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}`].sort(),
     );
   });
 

@@ -33,7 +33,7 @@
 {% for line in card.lines %}<p class="govuk-body">{{ line }}</p>
 {% endfor %}{% if card.form %}{% set fm = card.form %}<form method="post" action="/studio/model/proposals" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="proposal" value="{{ fm.id }}">
 <input type="hidden" name="decide" value="{{ fm.decision }}">
 <div class="govuk-form-group{% if fm.wrong == 'reason' %} govuk-form-group--error{% endif %}">

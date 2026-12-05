@@ -17,7 +17,7 @@ import { FILES_CONNECTION, seedRegister } from "./sourceRegisterConduit.js";
 import { openStudio } from "./studioServer.js";
 import { SOURCES, seed, source } from "./studioSourcesConduit.js";
 
-export const PATH = `/studio/sources?case=${CASE_ID}`;
+export const PATH = `/studio/sources?dataset=${DATASET}`;
 
 /** One case, no proposals (so no reminder), and two registered sources of its dataset. */
 export const SOURCES_PERSON: Partial<Person> = { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES() };
@@ -115,7 +115,7 @@ export async function reprofilesAndOpensInAPipeline(page: Page, base: string, co
   await tabTo(page, "a: Open in a pipeline");
   await page.keyboard.press("Enter");
   // The Pipelines place is a page of the GOV.UK tree since IS4a, and its tab since the owner's ruling of 30 November 2026 (STU1).
-  await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?dataset=${DATASET}$`));
 }
 
 /** A watched refresh paused with why, then resumed, by keyboard; each says so in a banner. */

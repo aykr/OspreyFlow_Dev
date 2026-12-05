@@ -36,7 +36,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PAGE = `/studio/releases?case=${CASE_ID}`;
+const PAGE = `/studio/releases?dataset=${DATASET}`;
 const MARKER = `BUNDLE-MARKER-${generateSecret(12)}`;
 const DRAFTS = "Everything imported is a draft. Make the model live in 1 Model when it is ready.";
 const REFUSED_BODY = (what: string): string => `${what} is not available to you: it needs rights you do not hold, or the dataset is not one of yours.`;
@@ -71,7 +71,7 @@ function multipart(parts: FormPart[]): { type: string; body: Buffer } {
 function upload(w: World, parts: Part[] = FOLDER, options: { csrf?: string | false; tokenFirst?: boolean; session?: string } = {}) {
   const token = options.csrf === undefined ? w.signed.csrf : options.csrf;
   const fields: FormPart[] = [
-    { name: "case", value: CASE_ID },
+    { name: "dataset", value: DATASET },
     { name: "action", value: "upload" },
   ];
   const proof: FormPart[] = token === false ? [] : [{ name: "_csrf", value: token }];
@@ -93,14 +93,14 @@ const importCalls = (w: World) => w.conduit.calls.filter((c) => c.path.endsWith(
 const staged = (w: World): string[] => w.store.keys().filter((k) => k.startsWith("pages-staged:"));
 
 async function checked(w: World, token: string, extra: Record<string, string> = {}) {
-  return w.post("/studio/releases", { case: CASE_ID, staged: token, action: "check", ...extra });
+  return w.post("/studio/releases", { dataset: DATASET, staged: token, action: "check", ...extra });
 }
 
 describe("Releases: the page (Scenario S, Releases)", () => {
-  it("SR1: a case that loads into no dataset says there is nothing to release; otherwise the intro says what a release carries and never carries", async () => {
+  it("SR1: a unit with no dataset has nothing to release; otherwise the intro says what a release carries and never carries", async () => {
     const bare = await make(person({ cases: [caseRow({ datasets: [], dataset_ids: [] })] }));
-    const none = await bare.get(PAGE);
-    expect(textOf(none.text)).toContain("This case loads into no dataset, so there is nothing to release.");
+    const none = await bare.get("/studio/releases");
+    expect(textOf(none.text)).toContain("Your unit has no dataset to load data into yet.");
     expect(none.text).not.toContain('name="export"');
     const w = await make();
     const res = await w.get(PAGE);
@@ -181,7 +181,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
   it("SR5: each file downloads from a route of the page, re-asked of the Conduit, as an attachment named by its path; a name the release does not hold is not served", async () => {
     const w = await make();
     const page = await w.get(`${PAGE}&name=wing&version=1&export=1`);
-    expect(page.text).toContain(`href="/studio/releases?case=${CASE_ID}&amp;name=wing&amp;version=1&amp;download=pipelines%2Fvisits.yaml"`);
+    expect(page.text).toContain(`href="/studio/releases?dataset=${DATASET}&amp;name=wing&amp;version=1&amp;download=pipelines%2Fvisits.yaml"`);
     expect(page.text).toMatch(/<a [^>]*download="pipelines__visits\.yaml"[^>]*>pipelines\/visits\.yaml<\/a>/);
     const res = await w.get(`${PAGE}&name=wing&version=1&download=pipelines%2Fvisits.yaml`);
     expect(res.status).toBe(200);
@@ -256,12 +256,12 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     expect(/<button\b[^>]*>\s*Import as drafts\s*<\/button>/.exec(first.text)?.[0]).toMatch(/\bdisabled\b/);
     expect(textOf(first.text)).toContain("Check the folder first: the import is offered once the check finds nothing wrong.");
     // Forced before a check: refused in words, the Conduit never asked to write.
-    const forced = await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" });
+    const forced = await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" });
     expect(textOf(forced.text)).toContain("Check the folder first: the import is offered once the check finds nothing wrong.");
     expect(importCalls(w)).toEqual([]);
     const clean = await checked(w, token);
     expect(/<button\b[^>]*>\s*Import as drafts\s*<\/button>/.exec(clean.text)?.[0]).not.toMatch(/\bdisabled\b/);
-    const done = await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" });
+    const done = await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" });
     const write = importCalls(w).at(-1);
     expect(write?.query.get("dry_run")).toBe("false");
     expect(write?.query.has("replace_own_draft")).toBe(false);
@@ -272,7 +272,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     expect(w.conduit.written).toHaveLength(1);
     // Import is not offered a second time for what was written.
     expect(done.text).not.toMatch(/<button\b[^>]*>\s*Import as drafts\s*<\/button>/);
-    const again = await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" });
+    const again = await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" });
     expect(w.conduit.written).toHaveLength(1);
     expect(textOf(again.text)).toContain("That folder is no longer held. Choose the folder again.");
   });
@@ -292,7 +292,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     expect(/<button\b[^>]*>\s*Import as drafts\s*<\/button>/.exec(first.text)?.[0]).toMatch(/\bdisabled\b/);
     expect(importCalls(w)[0]?.query.has("replace_own_draft")).toBe(false);
     // A forced import is refused before the Conduit is asked: the check was not clean.
-    await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import", replace: "1" });
+    await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import", replace: "1" });
     expect(w.conduit.written).toEqual([]);
     const second = await checked(w, token, { replace: "1" });
     expect(importCalls(w).at(-1)?.query.get("dry_run")).toBe("true");
@@ -300,7 +300,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     expect(textOf(second.text)).toContain("Would write Wing phone calls as the draft, in place of the one open now.");
     expect(second.text).toMatch(/<input class="govuk-checkboxes__input" id="release-replace" type="checkbox" name="replace" value="1"[^>]* checked/);
     expect(/<button\b[^>]*>\s*Import as drafts\s*<\/button>/.exec(second.text)?.[0]).not.toMatch(/\bdisabled\b/);
-    await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" });
+    await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" });
     expect(importCalls(w).at(-1)?.query.get("dry_run")).toBe("false");
     expect(importCalls(w).at(-1)?.query.get("replace_own_draft")).toBe("3");
     expect(w.conduit.written[0]?.replace).toBe("3");
@@ -310,7 +310,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     const w = await make();
     const token = stagedOf((await upload(w)).text);
     await checked(w, token);
-    expect((await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import", replace: "1" })).status).toBe(200);
+    expect((await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import", replace: "1" })).status).toBe(200);
     expect(importCalls(w).at(-1)?.query.has("replace_own_draft")).toBe(false);
     const other = await make(person({ ownDraft: 3 }));
     const held = stagedOf((await upload(other)).text);
@@ -324,7 +324,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     const token = stagedOf((await upload(w)).text);
     await checked(w, token);
     w.conduit.refuseNextWrite = ["the domain model has an in-progress draft (version 3) by analyst-7: an import never replaces another person's draft"];
-    const refused = await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" });
+    const refused = await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" });
     expect(refused.text).toMatch(/<h2 class="govuk-error-summary__title">Nothing was written, because:<\/h2>/);
     expect(textOf(refused.text)).toContain("an import never replaces another person's draft");
     expect(textOf(refused.text)).not.toContain(DRAFTS);
@@ -350,7 +350,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     // What a browser sends for a folder input with nothing chosen: one file part with an empty name and no bytes.
     const empty = multipart([
       { name: "_csrf", value: w.signed.csrf },
-      { name: "case", value: CASE_ID },
+      { name: "dataset", value: DATASET },
       { name: "action", value: "upload" },
       { name: "folder", filename: "", data: Buffer.alloc(0) },
     ]);
@@ -380,7 +380,7 @@ describe("Releases: rights and anti-forgery on every route (rules 3 and 4)", () 
     expect(textOf(up.text)).toContain("Importing needs Edit domain model and Edit pipelines.");
     expect(staged(w)).toEqual([]);
     for (const action of ["check", "import"]) {
-      const res = await w.post("/studio/releases", { case: CASE_ID, staged: "x".repeat(43), action });
+      const res = await w.post("/studio/releases", { dataset: DATASET, staged: "x".repeat(43), action });
       expect(res.status, action).toBe(403);
       expect(textOf(res.text)).toContain("Importing needs Edit domain model and Edit pipelines.");
     }
@@ -406,9 +406,9 @@ describe("Releases: rights and anti-forgery on every route (rules 3 and 4)", () 
     expect(late.status).toBe(403);
     expect(staged(w)).toEqual([]);
     for (const action of ["check", "import"]) {
-      const none = await w.post("/studio/releases", { case: CASE_ID, staged: "x".repeat(43), action }, false);
+      const none = await w.post("/studio/releases", { dataset: DATASET, staged: "x".repeat(43), action }, false);
       expect(none.status, action).toBe(403);
-      const wrong = await w.post("/studio/releases", { case: CASE_ID, staged: "x".repeat(43), action }, "wrong-token");
+      const wrong = await w.post("/studio/releases", { dataset: DATASET, staged: "x".repeat(43), action }, "wrong-token");
       expect(wrong.status, action).toBe(403);
     }
     // A token sent in the query string is not a token.
@@ -416,7 +416,7 @@ describe("Releases: rights and anti-forgery on every route (rules 3 and 4)", () 
       .post(`/studio/releases?_csrf=${w.signed.csrf}`)
       .set("Cookie", w.signed.cookie)
       .type("form")
-      .send({ case: CASE_ID, action: "check", staged: "x".repeat(43) });
+      .send({ dataset: DATASET, action: "check", staged: "x".repeat(43) });
     expect(inQuery.status).toBe(403);
     // A multipart post to a page that takes no upload is refused as before.
     const odd = multipart([
@@ -468,7 +468,7 @@ describe("Releases: the staged bundle (the session holds it; nothing else does)"
       .post("/studio/releases")
       .set("Cookie", otherCookie)
       .type("form")
-      .send({ _csrf: csrf, case: CASE_ID, staged: token, action: "check" });
+      .send({ _csrf: csrf, dataset: DATASET, staged: token, action: "check" });
     expect(textOf(stolen.text)).toContain("That folder is no longer held. Choose the folder again.");
     expect(importCalls(w)).toEqual([]);
     // A made-up token and a token for another key prefix read the same.
@@ -482,7 +482,7 @@ describe("Releases: the staged bundle (the session holds it; nothing else does)"
     const w = await make();
     const done = stagedOf((await upload(w)).text);
     await checked(w, done);
-    await w.post("/studio/releases", { case: CASE_ID, staged: done, action: "import" });
+    await w.post("/studio/releases", { dataset: DATASET, staged: done, action: "import" });
     expect(staged(w)).toEqual([]);
     await upload(w);
     await upload(w);
@@ -512,7 +512,7 @@ describe("Releases: the staged bundle (the session holds it; nothing else does)"
     const token = stagedOf(up.text);
     keep(await checked(w, token));
     keep(await w.get(PAGE));
-    keep(await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" }));
+    keep(await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" }));
     keep(await w.get(`${PAGE}&staged=${token}`));
     for (const call of w.conduit.calls) urls.push(call.url);
     const seen: Observations = { responses, logs: [...w.logs, out.text()], keys: w.store.keys(), urls };
@@ -528,7 +528,7 @@ describe("Releases: the staged bundle (the session holds it; nothing else does)"
     expect(JSON.stringify(responses.map((r) => r.headers["set-cookie"] ?? ""))).not.toContain(MARKER);
     // Planted faults, in the shape the code would emit each (rule 15): the same check finds them.
     expect(findLeaks(MARKER, { ...seen, logs: [...seen.logs, `pages: studio: import failed for ${MARKER}`] })).toEqual([`log line ${seen.logs.length}`]);
-    expect(findLeaks(MARKER, { ...seen, urls: [...seen.urls, `/studio/releases?case=${CASE_ID}&files=${encodeURIComponent(MARKER)}`] })).toHaveLength(1);
+    expect(findLeaks(MARKER, { ...seen, urls: [...seen.urls, `/studio/releases?dataset=${DATASET}&files=${encodeURIComponent(MARKER)}`] })).toHaveLength(1);
     expect(findLeaks(MARKER, { ...seen, responses: [...seen.responses, { text: `<script type="application/json" id="page-data">{"files":"${MARKER}"}</script>`, headers: {} }] })).toHaveLength(1);
     expect(findLeaks(MARKER, { ...seen, responses: [...seen.responses, { text: "", headers: { "set-cookie": [`staged=${MARKER}; Path=/`] } }] })).toHaveLength(1);
     expect(findLeaks(MARKER, { ...seen, keys: [...seen.keys, `pages-staged:${MARKER}`] })).toHaveLength(1);
@@ -540,7 +540,7 @@ describe("Releases: the staged bundle (the session holds it; nothing else does)"
     const token = stagedOf((await upload(w)).text);
     w.conduit.failing.add("/release/import");
     await checked(w, token);
-    await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" });
+    await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" });
     const lines = [...w.logs, out.text()];
     out.restore();
     expect(importCalls(w).length).toBeGreaterThan(0); // the failing calls were really made
@@ -572,7 +572,7 @@ describe("Releases: words and the page's shape", () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.text).toMatch(/<form method="post" action="\/studio\/releases" enctype="multipart\/form-data">/);
-    expect(res.text).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">\s*<input type="hidden" name="case"/);
+    expect(res.text).toMatch(/<input type="hidden" name="_csrf" value="[^"]+">\s*<input type="hidden" name="dataset"/);
     expect(res.text).toMatch(/<label class="govuk-label" for="release-folder">The release's folder<\/label>\s*<input class="govuk-file-upload" id="release-folder" type="file" name="folder" multiple webkitdirectory>/);
     expect(res.text).toMatch(/<button\b[^>]*>\s*Read the folder\s*<\/button>/);
   });
@@ -618,9 +618,9 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
     const stranger = person({ id: "analyst-2", cases: [caseRow({ id: "case-x", name: "Not yours", datasets: ["Their dataset"], dataset_ids: ["their-ds"] })] });
     const w = await make(person(), [stranger]);
     const page = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="-"').split("their-ds").join("ID").split("no-such-ds").join("ID");
-    const theirs = await w.get(`${PAGE}&dataset=their-ds`);
-    const nowhere = await w.get(`${PAGE}&dataset=no-such-ds`);
-    expect(theirs.status).toBe(200);
+    const theirs = await w.get("/studio/releases?dataset=their-ds");
+    const nowhere = await w.get("/studio/releases?dataset=no-such-ds");
+    expect(theirs.status).toBe(404);
     expect(nowhere.status).toBe(theirs.status);
     expect(page(theirs.text)).toBe(page(nowhere.text));
     expect(theirs.text).not.toContain("Their dataset");

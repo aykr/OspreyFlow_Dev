@@ -20,7 +20,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, PIPELINE_ID, editor, editorConduit, refuseAction, supplierOrders } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, csrfFromPage, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, csrfFromPage, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -34,11 +34,11 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const EDIT = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
-const RECIPE = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`;
+const EDIT = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
+const RECIPE = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}`;
 const ALL = [...ALL_RIGHTS, "verify_pipelines"];
 const verified = (over: Record<string, unknown> = {}): Person => editor({ pipelines: [supplierOrders({ verified_at: "2026-11-29T10:00:00Z", ...over })] });
-const press = (w: World, action: string) => w.post("/studio/pipelines", { case: CASE_ID, pipeline: PIPELINE_ID, action });
+const press = (w: World, action: string) => w.post("/studio/pipelines", { dataset: DATASET, pipeline: PIPELINE_ID, action });
 const writes = (w: World): string[] => w.conduit.calls.filter((c) => c.method === "POST" && /\/(verify|publish|run)$/.test(c.path)).map((c) => `POST ${c.path.replace(RECIPE, "")}`);
 const actionsOf = (html: string): string => /<div class="pipeline-actions" id="actions"[\s\S]*?<\/div>\s*<!-- actions -->/.exec(html)?.[0] ?? "";
 const buttons = (html: string): string[] => [...actionsOf(html).matchAll(/<button[^>]*name="action" value="([^"]+)"/g)].map((m) => m[1] as string);
@@ -86,7 +86,7 @@ describe("Test, Load now and Deploy from the GOV.UK editor (Scenario PE, IS4e)",
     const w = await make();
     const page = (await w.get(EDIT)).text;
     const field = (name: string) => decode(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`).exec(page)?.[1] ?? "");
-    const edited = await w.post("/studio/pipelines", { case: CASE_ID, pipeline: PIPELINE_ID, working: field("working"), base: field("base"), template: field("template"), baseTemplate: field("baseTemplate"), changes: "0", action: "remove:dedupe_orders" });
+    const edited = await w.post("/studio/pipelines", { dataset: DATASET, pipeline: PIPELINE_ID, working: field("working"), base: field("base"), template: field("template"), baseTemplate: field("baseTemplate"), changes: "0", action: "remove:dedupe_orders" });
     expect(buttons(edited.text)).toEqual([]);
     expect(textOf(actionsOf(edited.text))).toContain("Save the pipeline first: Test and Deploy use what is saved.");
     expect(w.conduit.calls.some((c) => c.method === "PUT")).toBe(false);
@@ -134,9 +134,9 @@ describe("Test, Load now and Deploy from the GOV.UK editor (Scenario PE, IS4e)",
     fromEditor.conduit.calls.splice(0);
     await press(fromEditor, "deploy-run");
     const fromPage = await make(verified());
-    const deployPage = await fromPage.get(`/studio/publish?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+    const deployPage = await fromPage.get(`/studio/publish?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
     fromPage.conduit.calls.splice(0);
-    await fromPage.post("/studio/publish", { case: CASE_ID, pipeline: PIPELINE_ID, action: "deploy-run" }, csrfFromPage(deployPage.text));
+    await fromPage.post("/studio/publish", { dataset: DATASET, pipeline: PIPELINE_ID, action: "deploy-run" }, csrfFromPage(deployPage.text));
     // What the press writes, and its bodies: each page makes its own reads first (the editor its pipeline's, the Deploy page its frame's).
     const sent = (w: World) => w.conduit.calls.filter((c) => c.method !== "GET" && c.path.startsWith(RECIPE)).map((c) => `${c.method} ${c.path.replace(RECIPE, "")} ${c.body}`);
     expect(sent(fromEditor)).toEqual(sent(fromPage));

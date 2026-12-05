@@ -38,8 +38,8 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const edit = (what: string, id = "src-calls"): string => `/studio/sources?case=${CASE_ID}&source=${id}&edit=${what}`;
-const sourcePage = `/studio/sources?case=${CASE_ID}&source=src-calls`;
+const edit = (what: string, id = "src-calls"): string => `/studio/sources?dataset=${DATASET}&source=${id}&edit=${what}`;
+const sourcePage = `/studio/sources?dataset=${DATASET}&source=src-calls`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
@@ -60,7 +60,7 @@ const FORM = {
   refresh_watermark: "",
 };
 const post = (w: World, action: string, fields: Record<string, string>, csrf?: string | false) =>
-  w.post("/studio/sources", { case: CASE_ID, source: "src-calls", action, ...fields }, csrf);
+  w.post("/studio/sources", { dataset: DATASET, source: "src-calls", action, ...fields }, csrf);
 
 describe("A source's governance and default marking by form (Scenario SN)", () => {
   it("SN23: a handling part the form does not show (the per-row marking columns) is sent back as stored, never erased by a save", async () => {
@@ -191,7 +191,7 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
       expect(plain(elsewhere.text), what).toBe(plain(nowhere.text));
       expect(textOf(placeOf(nowhere.text))).toBe("Reading the sources is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
     }
-    const forged = await w.post("/studio/sources", { case: CASE_ID, source: "src-none", action: "governance", ...FORM });
+    const forged = await w.post("/studio/sources", { dataset: DATASET, source: "src-none", action: "governance", ...FORM });
     expect(forged.status).toBe(404);
     expect(textOf(placeOf(forged.text))).toBe("Changing this source is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
     const denied = await make({ datasetsDenied: [DATASET] });

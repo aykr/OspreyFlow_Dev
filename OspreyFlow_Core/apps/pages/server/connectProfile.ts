@@ -2,12 +2,12 @@
  * Connect's Profile step on the GOV.UK tree (slice IS5f2; `spec/09_INGEST_STUDIO.md` §3, "Profile. Automatic, and the studio does not let
  * you map until it has run"; scenario CN, rows CN15 to CN22). Part of `studioConnect.ts`'s page:
  *
- *   GET /studio/connect?case=<case>&pipeline=<id>&step=profile   the draft's source profiled, as the person
+ *   GET /studio/connect?dataset=<dataset>&pipeline=<id>&step=profile   the draft's source profiled, as the person
  *
  * It reads, side by side, the draft (for its label only) and `GET …/ingest/recipes/{id}/profile`, which reads the sample inline and
  * masks its values by the person's own clearance: the page draws the values exactly as the route sends them and reads no file of its
  * own. A table with React's five columns, the masked notice in React's words when `values_masked` is set, and the anomalies under "What
- * will hurt later". Each refusal of the profile is its React sentence, with the way back to Connect; the right, the case's gate and
+ * will hurt later". Each refusal of the profile is its React sentence, with the way back to Connect; the right, the dataset's gate and
  * the draft (another unit's, or none, alike) are the one sentence. A profile the page cannot read whole is said, never drawn in part.
  */
 import type { Request, Response } from "express";
@@ -46,8 +46,8 @@ function render(req: Request, res: Response, frame: Frame, view: ProfileView, st
 
 export async function showProfile(req: Request, res: Response, frame: Frame, recipeId: string, back: string): Promise<void> {
   const conduit = frame.conduit as Conduit;
-  const caseId = frame.caseId as string;
-  const base = v1("investigations", caseId, "ingest", "recipes", recipeId);
+  const datasetId = frame.datasetId as string;
+  const base = v1("datasets", datasetId, "ingest", "recipes", recipeId);
   const [draftReply, profileReply] = await Promise.all([ask(conduit, { path: base }), ask(conduit, { path: `${base}/profile` })]);
   const bare = (kind: ProfileView["kind"], problem: string | null): ProfileView => ({ kind, problem, heading: PROFILE_WORDS.heading(""), back, profile: null, rows: [], anomalies: [], sampled: "" });
   const said = profileReply?.json as { error?: unknown } | undefined;

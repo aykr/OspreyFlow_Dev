@@ -77,10 +77,10 @@ test.describe("batch 1's Studio actions by keyboard", () => {
     await withStudio(
       assets,
       async (base) => {
-        await openStudio(page, base, `/studio/dataset-map?case=${CASE_ID}`);
+        await openStudio(page, base, `/studio/dataset-map?dataset=${DATASET}`);
         await tabTo(page, page.locator("figure.dataset-map-drawing [data-key='add:pipeline']"));
         await page.keyboard.press("Enter");
-        await page.waitForURL(`${base}/studio/connect?case=${CASE_ID}`);
+        await page.waitForURL(`${base}/studio/connect?dataset=${DATASET}`);
       },
       PANEL_PERSON,
     );
@@ -90,7 +90,7 @@ test.describe("batch 1's Studio actions by keyboard", () => {
     await withStudio(
       assets,
       async (base, conduit) => {
-        await openStudio(page, base, `/studio/dataset-map?case=${CASE_ID}&dataset=${DATASET}&chosen=pipeline:r-supplier-orders#detail`);
+        await openStudio(page, base, `/studio/dataset-map?dataset=${DATASET}&chosen=pipeline:r-supplier-orders#detail`);
         const panel = page.getByRole("complementary", { name: "Supplier orders" });
         // The pages start no GOV.UK Frontend script: each tab is a link to its own panel, every panel shown (as with scripts off).
         await tabTo(page, panel.getByRole("link", { name: "Database commands", exact: true }));
@@ -120,10 +120,10 @@ test.describe("batch 1's Studio actions by keyboard", () => {
             files: { [DATASET]: [{ name: "calls_2026.csv", source_location: "ingest/calls_2026.csv" }, { name: "visits.csv", source_location: "ingest/visits.csv" }] },
           });
         }
-        await openStudio(page, base, `/studio/sources?case=${CASE_ID}`);
+        await openStudio(page, base, `/studio/sources?dataset=${DATASET}`);
         await tabTo(page, page.getByRole("link", { name: "Register these files" }));
         await page.keyboard.press("Enter");
-        await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}&register=files`);
+        await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}&register=files`);
         // The second file is not registered this time: its tick taken off by Space.
         await tabTo(page, page.getByRole("group", { name: "Register visits.csv?" }).getByLabel("Register this file"));
         await page.keyboard.press("Space");
@@ -140,7 +140,7 @@ test.describe("batch 1's Studio actions by keyboard", () => {
         await page.keyboard.type("Synthetic test basis");
         await tabTo(page, page.getByRole("button", { name: "Register the files" }));
         await page.keyboard.press("Enter");
-        await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}`);
+        await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}`);
         await expect(page.getByRole("alert")).toContainText("Registered 1 source: calls_2026.csv.");
         await expect(page.getByRole("region", { name: "Files loaded but not registered" }).getByRole("listitem")).toHaveText(["visits.csv"]);
       },
@@ -171,7 +171,7 @@ test.describe("batch 1's Studio actions by keyboard", () => {
   test("PW6 (KB8): a step's window opened by Enter shows its preview, and its folded definition opens by Enter to the definition's link", async ({ page }) => {
     const service = await startEditorService(assets);
     try {
-      await openStudio(page, service.base, `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`);
+      await openStudio(page, service.base, `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`);
       await page.locator("#editor .pipeline-editor__steps button[value='open:filter_open']").focus();
       await page.keyboard.press("Enter");
       const box = page.locator("aside.pipeline-drawer#drawer");
@@ -191,7 +191,7 @@ test.describe("batch 1's Studio actions by keyboard", () => {
   test("KB5 (PE-B1): Enter on Back to the dataset map in the editor returns to the map, the pipeline chosen", async ({ page }) => {
     const service = await startEditorService(assets);
     try {
-      await openStudio(page, service.base, `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`);
+      await openStudio(page, service.base, `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`);
       await tabTo(page, page.getByRole("link", { name: "Back to the dataset map" }));
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/studio/dataset-map\\?.*chosen=pipeline%3A${PIPELINE_ID}#detail$`));

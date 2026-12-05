@@ -37,14 +37,14 @@
 <td class="govuk-table__cell">{% if r.subscribed %}{{ lw.subscribedWord }}{% else %}{{ lw.notSubscribedWord }}{% endif %}
 <form method="post" action="/studio/screening-lists" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="list" value="{{ r.id }}">
 {% if r.subscribed %}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" name="action" value="unsubscribe"{% if lv.why %} disabled aria-describedby="why-list-{{ loop.index }}"{% endif %}>{{ lw.stop }}<span class="govuk-visually-hidden">{{ lw.of(r.name) }}</span></button>
 {% else %}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" name="action" value="subscribe"{% if lv.why %} disabled aria-describedby="why-list-{{ loop.index }}"{% endif %}>{{ lw.subscribe }}<span class="govuk-visually-hidden">{{ lw.to(r.name) }}</span></button>
 {% endif %}{% if lv.why %}<p id="why-list-{{ loop.index }}" class="govuk-hint" data-why-not>{{ lv.why }}</p>{% endif %}
 </form></td>{% if lv.manage %}<td class="govuk-table__cell"><form method="post" action="/studio/screening-lists" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="list" value="{{ r.id }}">
 <button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-1" name="action" value="refresh">{{ mw.refreshNow }}<span class="govuk-visually-hidden">: {{ r.name }}</span></button>
 </form>

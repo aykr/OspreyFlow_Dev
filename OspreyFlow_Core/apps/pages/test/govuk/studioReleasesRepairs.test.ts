@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
-import { CASE_ID, person, textOf, world } from "../support/studioWorld.js";
+import { CASE_ID, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World, WorldOptions } from "../support/studioWorld.js";
 
 const open: World[] = [];
@@ -29,7 +29,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PAGE = `/studio/releases?case=${CASE_ID}`;
+const PAGE = `/studio/releases?dataset=${DATASET}`;
 const TOO_LARGE = "That folder is larger than the Studio holds for a check (2 MB).";
 const TOO_MANY = "That folder has more files than the Studio holds for a check (200).";
 
@@ -81,7 +81,7 @@ function multipart(parts: { name: string; value?: string; filename?: string; dat
 function uploadFiles(w: World, files: { path: string; data: string }[]) {
   const form = multipart([
     { name: "_csrf", value: w.signed.csrf },
-    { name: "case", value: CASE_ID },
+    { name: "dataset", value: DATASET },
     { name: "action", value: "upload" },
     ...files.map((f) => ({ name: "folder", filename: f.path, data: f.data })),
   ]);

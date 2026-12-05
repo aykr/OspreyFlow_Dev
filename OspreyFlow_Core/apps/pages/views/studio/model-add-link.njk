@@ -13,7 +13,7 @@
 {% if linkEnds.unread %}<p role="alert">{{ linkWords.endsUnread }}</p>{% endif %}
 <form method="post" action="/studio/model" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="add-link-type">
 <input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
 <input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">

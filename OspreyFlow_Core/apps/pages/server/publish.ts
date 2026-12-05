@@ -2,9 +2,9 @@
  * Deploy (the Studio's Publish), as a page of the GOV.UK tree (slice IS5e1; `spec/09_INGEST_STUDIO.md` §6; ADR-140 decisions 2, 14 and
  * 16; ADR-152 decisions 6, 7 and 12; FUNCTIONS row `studio-publish`; scenario PB). The route, and what it draws:
  *
- *   GET  /studio/publish?case=<case>                    the dataset's pipelines, each a link
- *   GET  /studio/publish?case=<case>&pipeline=<id>      the pipeline: a draft's Deploy as vN and Deploy and run now, a deployed one's Run now
- *   POST /studio/publish                                 an action: `case`, `pipeline`, `action` (deploy, deploy-run or run)
+ *   GET  /studio/publish?dataset=<dataset>                    the dataset's pipelines, each a link
+ *   GET  /studio/publish?dataset=<dataset>&pipeline=<id>      the pipeline: a draft's Deploy as vN and Deploy and run now, a deployed one's Run now
+ *   POST /studio/publish                                 an action: `dataset`, `pipeline`, `action` (deploy, deploy-run or run)
  *   POST /studio/publish  (action schedule-continue, schedule-preview, schedule, pause or resume)   a deployed pipeline's schedule
  *   POST /studio/publish  (action reopen)                a deployed pipeline reopened for editing as a new draft version
  *
@@ -61,7 +61,7 @@ import { refusalWords, whyNot } from "./views/studioWords.js";
 declare module "express-session" {
   interface SessionData {
     /** An action just carried out: the page says so once, at its next view of that pipeline (slice IS5e1). */
-    deploySaid?: { caseId: string; pipeline: string; lines: string[] };
+    deploySaid?: { datasetId: string; pipeline: string; lines: string[] };
   }
 }
 
@@ -114,8 +114,8 @@ interface PageView {
   action: string;
 }
 
-const listHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}`;
-const pipelineHref = (caseId: string, pipeline: string): string => `${PATH}?${new URLSearchParams({ case: caseId, pipeline }).toString()}`;
+const listHref = (datasetId: string): string => `${PATH}?dataset=${encodeURIComponent(datasetId)}`;
+const pipelineHref = (datasetId: string, pipeline: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId, pipeline }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
@@ -143,7 +143,7 @@ function bare(frame: Frame, kind: PageView["kind"], problem: string | null = nul
     status: "",
     why: { deploy: null, deployRun: null, run: null, reopen: null },
     schedule: null,
-    back: listHref(frame.caseId ?? ""),
+    back: listHref(frame.datasetId ?? ""),
     test: "",
     action: PATH,
   };
@@ -155,7 +155,7 @@ function render(req: Request, res: Response, frame: Frame, view: PageView, statu
 
 /** The dataset's pipelines, from the registry the frame read: the dataset map's filter (DM7), as CK1's chooser. */
 function showPipelines(req: Request, res: Response, frame: Frame): void {
-  if (frame.caseId === null) {
+  if (frame.datasetId === null) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -175,10 +175,10 @@ function showPipelines(req: Request, res: Response, frame: Frame): void {
     );
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   render(req, res, frame, {
     ...bare(frame, "pipelines"),
-    pipelines: mapRows(registry.list, frame.datasetId).map((row) => ({ text: `${row.name} — ${row.status} (${row.version})`, href: pipelineHref(caseId, row.id) })),
+    pipelines: mapRows(registry.list, frame.datasetId).map((row) => ({ text: `${row.name} — ${row.status} (${row.version})`, href: pipelineHref(datasetId, row.id) })),
   });
 }
 
@@ -219,7 +219,7 @@ async function showPipeline(
     owned?: boolean;
   } = {},
 ): Promise<void> {
-  if (frame.caseId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -227,7 +227,7 @@ async function showPipeline(
     render(req, res, frame, bare(frame, "refused", refusalWords(404, undefined, DEPLOY_WORDS.readWhat)), 404);
     return;
   }
-  const reply = over.read ?? (await ask(frame.conduit, { path: v1("investigations", frame.caseId, "ingest", "recipes", pipeline) }));
+  const reply = over.read ?? (await ask(frame.conduit, { path: v1("datasets", frame.datasetId, "ingest", "recipes", pipeline) }));
   const refused = refusedStatus(reply);
   if (refused !== null) {
     render(req, res, frame, bare(frame, "refused", refusalWords(refused, undefined, DEPLOY_WORDS.readWhat)), refused);
@@ -240,7 +240,7 @@ async function showPipeline(
   }
   const held = req.session.deploySaid;
   if (held !== undefined) delete req.session.deploySaid;
-  const banner = over.banner ?? (held !== undefined && held.caseId === frame.caseId && held.pipeline === pipeline ? held.lines : null);
+  const banner = over.banner ?? (held !== undefined && held.datasetId === frame.datasetId && held.pipeline === pipeline ? held.lines : null);
   render(
     req,
     res,
@@ -249,15 +249,15 @@ async function showPipeline(
       ...bare(frame, "pipeline", over.problem ?? null),
       banner,
       pipelineId: pipeline,
-      test: `/studio/verify?${new URLSearchParams({ case: frame.caseId, pipeline }).toString()}`,
+      test: `/studio/verify?${new URLSearchParams({ dataset: frame.datasetId, pipeline }).toString()}`,
       draft: d,
       status: statusLabel(d.status),
       why: {
         deploy: whyNot(frame.rights, DEPLOY_NEEDS),
         deployRun: whyNot(frame.rights, BOTH_NEEDS),
         run: whyNot(frame.rights, RUN_NEEDS),
-        // Reopening writes, at the editor's level in the case: a viewer is told so (words only; the Conduit decides).
-        reopen: whyNot(frame.rights, REOPEN_NEEDS) ?? (frame.servingCase?.level === "viewer" ? DEPLOY_WORDS.reopenAsViewer : null),
+        // Reopening writes: through the dataset's own route there is no case level, so the rights alone are said (the Conduit decides).
+        reopen: whyNot(frame.rights, REOPEN_NEEDS),
       },
       schedule: scheduleView(frame, d, over.form, over.preview, over.owned === true),
     },
@@ -269,8 +269,7 @@ async function deployGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "pipelines",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   const asked = req.query["pipeline"];
@@ -343,8 +342,8 @@ export type Deployed =
   | { kind: "gate"; words: string; status: number }
   | { kind: "unread"; read: Reply | undefined }
   | { kind: "refused"; words: string; status: number; banner?: string[] };
-export async function deployPipeline(conduit: Conduit, caseId: string, pipeline: string, andRun: boolean): Promise<Deployed> {
-  const base = v1("investigations", caseId, "ingest", "recipes", pipeline);
+export async function deployPipeline(conduit: Conduit, datasetId: string, pipeline: string, andRun: boolean): Promise<Deployed> {
+  const base = v1("datasets", datasetId, "ingest", "recipes", pipeline);
   const read = await ask(conduit, { path: base });
   const d = read?.status === 200 ? readDraft(read.json) : undefined;
   if (d === undefined) return { kind: "unread", read };
@@ -366,11 +365,11 @@ export async function deployPipeline(conduit: Conduit, caseId: string, pipeline:
 
 async function deployPost(req: Request, res: Response): Promise<void> {
   const fields = fieldsOf(req);
-  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", dataset: fields["dataset"] });
   if (frame === "sent") return;
   const pipeline = plainId(fields["pipeline"]);
   const action = asAction(fields["action"]);
-  if (frame.caseId === null || frame.conduit === undefined || pipeline === null) {
+  if (frame.datasetId === null || frame.conduit === undefined || pipeline === null) {
     await showPipeline(req, res, frame, pipeline);
     return;
   }
@@ -378,11 +377,11 @@ async function deployPost(req: Request, res: Response): Promise<void> {
     await showPipeline(req, res, frame, pipeline, { problem: DEPLOY_WORDS.notUnderstood, status: 400 });
     return;
   }
-  const caseId = frame.caseId;
-  const base = v1("investigations", caseId, "ingest", "recipes", pipeline);
+  const datasetId = frame.datasetId;
+  const base = v1("datasets", datasetId, "ingest", "recipes", pipeline);
   const done = (lines: string[]): void => {
-    req.session.deploySaid = { caseId, pipeline, lines };
-    res.redirect(303, pipelineHref(caseId, pipeline));
+    req.session.deploySaid = { datasetId, pipeline, lines };
+    res.redirect(303, pipelineHref(datasetId, pipeline));
   };
   const run = (): Promise<Reply | undefined> => ask(frame.conduit as Conduit, { method: "POST", path: `${base}/run`, json: { source_location: null } });
 
@@ -424,7 +423,7 @@ async function deployPost(req: Request, res: Response): Promise<void> {
   }
 
   // A deploy carries the schedule the draft holds, so the draft is read for it, as the person (the action is `deployPipeline`).
-  const outcome = await deployPipeline(frame.conduit, caseId, pipeline, action === "deploy-run");
+  const outcome = await deployPipeline(frame.conduit, datasetId, pipeline, action === "deploy-run");
   if (outcome.kind === "done") {
     done(outcome.lines);
     return;

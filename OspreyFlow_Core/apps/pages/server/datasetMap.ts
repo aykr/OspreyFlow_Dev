@@ -3,7 +3,7 @@
  * ADR-152 decisions 6, 7 and 12), and the place the order pipelines run in is set (slice IS6a; ADR-141 Amendment 2 point 6; the
  * owner's rulings of 24 November 2026). The route, and the view model its template draws:
  *
- *   GET  /studio/dataset-map?case=<case>[&dataset=<dataset>]   the table of the pipelines that load the dataset, and the order form
+ *   GET  /studio/dataset-map?dataset=<dataset>   the table of the pipelines that load the dataset, and the order form
  *   POST /studio/dataset-map                                    the form: the order as ticked, with the number of the order read
  *
  * The path is under `/studio` because decision 7 sends the Studio's paths (`/studio/…`) to this service on the default theme.
@@ -102,7 +102,7 @@ export interface OrderRead {
 
 /** What the page draws, and the status it is sent with, from what the frame read and the order's read. */
 export function viewOf(frame: Frame, read?: OrderRead, typed?: ReadonlySet<string>): { view: MapView; status: number } {
-  if (frame.casesProblem !== null) return { view: { kind: "none" }, status: 200 };
+  if (frame.datasetsProblem !== null) return { view: { kind: "none" }, status: 200 };
   // A dataset asked for that no case of the person's loads into, a case that is not theirs or loads into none: one answer.
   if (frame.switchProblem !== null || frame.datasetId === null) return { view: { kind: "refused" }, status: 200 };
   const registry = frame.registry;
@@ -142,7 +142,7 @@ export function viewOf(frame: Frame, read?: OrderRead, typed?: ReadonlySet<strin
 function loadSection(frame: Frame, rows: readonly MapRow[], expected: number | null): LoadSection {
   const mayRun = frame.rights === null || frame.rights.has("run_pipelines");
   const anyDeployed = rows.some((row) => row.deployed);
-  const query = new URLSearchParams({ case: frame.caseId ?? "", dataset: frame.datasetId ?? "", view: "loads" });
+  const query = new URLSearchParams({ dataset: frame.datasetId ?? "", view: "loads" });
   return {
     form: mayRun && anyDeployed && expected !== null ? { expected } : null,
     noneDeployed: mayRun && !anyDeployed,
@@ -213,7 +213,7 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
   if ((view.kind === "table" || view.kind === "empty") && req.app.locals["tree"] === "govuk" && frame.registry?.list !== undefined && frame.datasetId !== null) {
     const datasetId = frame.datasetId;
     const pipelines = frame.registry.list.filter((p) => p.dataset_id === datasetId && p.status !== "superseded") as DrawnPipeline[];
-    const here = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: datasetId }).toString()}`;
+    const here = `/studio/dataset-map?${new URLSearchParams({ dataset: datasetId }).toString()}`;
     // The filter on the pipelines' column (slice 4): the drawing holds those whose name holds the words; the table below, every one.
     const typed = (one(req.query["pipelines"]) ?? "").trim().slice(0, 80);
     const drawn = typed === "" ? pipelines : pipelines.filter((p) => String(p.label ?? "").toLowerCase().includes(typed.toLowerCase()));
@@ -222,12 +222,12 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
     const model = frame.domainModel !== undefined ? frame.domainModel : frame.conduit === undefined ? null : await readDomainModel(frame.conduit, datasetId);
     view.modelUnread = model === null;
     // Add a pipeline (slice 3): a new pipeline's Connect form, offered to a holder of Edit pipelines (or where rights are unknown).
-    const addHref = frame.rights === null || frame.rights.has("edit_pipelines") ? `/studio/connect?${new URLSearchParams({ case: frame.caseId ?? "" }).toString()}` : null;
+    const addHref = frame.rights === null || frame.rights.has("edit_pipelines") ? `/studio/connect?${new URLSearchParams({ dataset: frame.datasetId ?? "" }).toString()}` : null;
     // The detail panel (slice DM2): from what the map read, nothing more.
     const chosen = over.chosen !== undefined ? over.chosen : one(req.query["chosen"]) ?? null;
     view.drawing = mapDrawingOf(drawn, { here, registered: registeredSources(frame), model, addHref, chosen, runs: frame.runsByPipeline });
     view.drawnTable = mapTableOf(pipelines);
-    const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.kind === "table" ? view.rows : [], drawsOrder: view.kind === "table" ? view.drawsOrder : false, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here, addHref });
+    const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.kind === "table" ? view.rows : [], drawsOrder: view.kind === "table" ? view.drawsOrder : false, runs: frame.runsByPipeline, rights: frame.rights, datasetId: frame.datasetId ?? "", here, addHref });
     view.panel = panel === "notOnMap" ? null : panel;
     // The database commands tab (ADR-003 Amendment 2): offered to a holder of read_store_commands alone (rights unread: not
     // offered, since the tab shows the store's own commands); read only when the person asks, each time (`&commands=1`).
@@ -263,12 +263,10 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
 }
 
 async function datasetMapGet(req: Request, res: Response): Promise<void> {
-  const wanted = one(req.query["dataset"]);
   const frame = await loadFrame(req, res, {
     path: "/studio/dataset-map",
     place: "dataset-map",
-    caseId: one(req.query["case"]),
-    ...(wanted === undefined ? {} : { wantsDataset: wanted }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   await draw(req, res, frame);
@@ -303,14 +301,14 @@ function orderWords(reply: Reply): string {
 
 async function datasetMapPost(req: Request, res: Response): Promise<void> {
   const { fields, links } = fieldsOf(req);
-  const frame = await loadFrame(req, res, { path: "/studio/dataset-map", place: "dataset-map", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: "/studio/dataset-map", place: "dataset-map", dataset: fields["dataset"] });
   if (frame === "sent") return;
   frame.pipelinesProblem = null;
-  if (frame.caseId === null) {
+  if (frame.datasetId === null) {
     res.status(422).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "none" }, mapWords: DATASET_MAP_WORDS, loadWords: DATASET_LOAD_WORDS, problem: null, notice: null }));
     return;
   }
-  if (frame.casesProblem !== null) {
+  if (frame.datasetsProblem !== null) {
     res.status(502).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "none" }, mapWords: DATASET_MAP_WORDS, loadWords: DATASET_LOAD_WORDS, problem: null, notice: null }));
     return;
   }
@@ -336,7 +334,7 @@ async function datasetMapPost(req: Request, res: Response): Promise<void> {
       await draw(req, res, frame, { status: 400, problem: DATASET_MAP_WORDS.notUnderstood });
       return;
     }
-    const outcome = await runAction(conduit, frame.caseId, pipelineId, action);
+    const outcome = await runAction(conduit, frame.datasetId, pipelineId, action);
     await draw(req, res, frame, { status: outcome.kind === "report" ? 200 : outcome.status, chosen, outcome });
     return;
   }

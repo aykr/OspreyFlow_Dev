@@ -2,7 +2,7 @@
  * Registering a source on the GOV.UK tree's Sources place, as steps by form (slice IS5b4; ADR-140 decision 7 and Amendments 4 and 13;
  * FUNCTIONS row `studio-sources`; scenario SN, rows SN33 to SN46). Part of `studioSources.ts`'s page:
  *
- *   GET  /studio/sources?case=<case>&register=1&step=<step>&…   a step: connection, file (or what to read), governance, check
+ *   GET  /studio/sources?dataset=<dataset>&register=1&step=<step>&…   a step: connection, file (or what to read), governance, check
  *   POST /studio/sources   `action` register                     one `POST /v1/datasets/{d}/sources` of exactly `RegisterSourceInput`
  *
  * React's wizard (`RegisterSourceWizard.tsx`) as GOV.UK steps. Each step is a form whose earlier answers travel as hidden fields (the
@@ -85,11 +85,11 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
 }
 
 const idOf = (prefix: string, value: string): string => `${prefix}-${value.replace(/[^A-Za-z0-9-]/g, "-")}`;
-const listHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}`;
+const listHref = (datasetId: string): string => `${PATH}?dataset=${encodeURIComponent(datasetId)}`;
 
 /** A step's address, carrying every answer given: what Back and *Change* link to. */
-export function stepHref(caseId: string, step: Step, answers: Answers): string {
-  const q = new URLSearchParams({ case: caseId, register: "1", step });
+export function stepHref(datasetId: string, step: Step, answers: Answers): string {
+  const q = new URLSearchParams({ dataset: datasetId, register: "1", step });
   for (const key of ANSWER_FIELDS) if ((answers[key] ?? "") !== "") q.set(key, answers[key] as string);
   return `${PATH}?${q.toString()}`;
 }
@@ -151,7 +151,7 @@ function bare(frame: Frame, kind: RegisterView["kind"], step: Step, problem: str
     carried: [],
     answers: {},
     back: "",
-    cancel: listHref(frame.caseId ?? ""),
+    cancel: listHref(frame.datasetId ?? ""),
     connections: [],
     through: false,
     readKind: "",
@@ -180,7 +180,6 @@ export async function showStep(
 ): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const datasetId = frame.datasetId as string;
-  const caseId = frame.caseId as string;
   // The dataset's sources first, every step: the right, the dataset's gate and the role, before anything of a connection is drawn.
   const [sourcesReply, connectionsReply] = await Promise.all([
     ask(conduit, { path: v1("datasets", datasetId, "sources") }),
@@ -219,7 +218,7 @@ export async function showStep(
     steps: STEPS.map((s) => ({ label: s === "file" && through ? names.read : names[s], current: s === step })),
     carried: ANSWER_FIELDS.filter((k) => !STEP_FIELDS[step].includes(k) && (answers[k] ?? "") !== "").map((k) => [k, answers[k] as string]),
     answers,
-    back: step === "connection" ? "" : stepHref(caseId, STEPS[STEPS.indexOf(step) - 1] as Step, answers),
+    back: step === "connection" ? "" : stepHref(datasetId, STEPS[STEPS.indexOf(step) - 1] as Step, answers),
     connections: connections.map((c) => ({
       value: c.id,
       label: c.kind === "files" ? REGISTER_WORDS.aFile : c.name,
@@ -277,14 +276,14 @@ export async function showStep(
     const read = through ? readOf(kind ?? "", answers) : null;
     const handling = [form.classification, form.handling_code, form.originator.trim(), form.owning_unit.trim()].filter(Boolean).join(", ");
     view.summary = [
-      { key: k.connection, value: connection === null ? "" : connection.kind === "files" ? REGISTER_WORDS.aFile : connection.name, change: stepHref(caseId, "connection", answers) },
+      { key: k.connection, value: connection === null ? "" : connection.kind === "files" ? REGISTER_WORDS.aFile : connection.name, change: stepHref(datasetId, "connection", answers) },
       through
-        ? { key: k.read, value: read === null ? "" : readWords(read), change: stepHref(caseId, "file", answers) }
-        : { key: k.file, value: (answers["location"] ?? "").split(/[\\/]/).pop() ?? "", change: stepHref(caseId, "file", answers) },
-      { key: k.name, value: (answers["name"] ?? "").trim(), change: stepHref(caseId, "governance", answers) },
-      { key: k.marking, value: handling, change: stepHref(caseId, "governance", answers) },
-      { key: k.legalBasis, value: form.legal_basis.trim(), change: stepHref(caseId, "governance", answers) },
-      { key: k.refresh, value: form.refresh_trigger === "watch" ? `${GOVERNANCE_WORDS.watch}: ${form.refresh_pattern.trim()}` : GOVERNANCE_WORDS.byHand, change: stepHref(caseId, "governance", answers) },
+        ? { key: k.read, value: read === null ? "" : readWords(read), change: stepHref(datasetId, "file", answers) }
+        : { key: k.file, value: (answers["location"] ?? "").split(/[\\/]/).pop() ?? "", change: stepHref(datasetId, "file", answers) },
+      { key: k.name, value: (answers["name"] ?? "").trim(), change: stepHref(datasetId, "governance", answers) },
+      { key: k.marking, value: handling, change: stepHref(datasetId, "governance", answers) },
+      { key: k.legalBasis, value: form.legal_basis.trim(), change: stepHref(datasetId, "governance", answers) },
+      { key: k.refresh, value: form.refresh_trigger === "watch" ? `${GOVERNANCE_WORDS.watch}: ${form.refresh_pattern.trim()}` : GOVERNANCE_WORDS.byHand, change: stepHref(datasetId, "governance", answers) },
     ];
     view.why = whyNot(frame.rights, REGISTER_NEEDS);
   }
@@ -304,7 +303,6 @@ function readWords(read: Record<string, unknown>): string {
 export async function registerPost(req: Request, res: Response, frame: Frame, answers: Answers): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const datasetId = frame.datasetId as string;
-  const caseId = frame.caseId as string;
   // The connection's kind, read again as the person: a file's location is the file chosen; a connection's is its name's file. A read
   // refused or failed decides nothing: the registration is posted all the same, as a file's, and the route judges it.
   const connectionsReply = await ask(conduit, { path: "/v1/ingest/connections" });
@@ -314,7 +312,7 @@ export async function registerPost(req: Request, res: Response, frame: Frame, an
   const made = reply?.status === 201 ? (reply.json as { id?: unknown; name?: unknown } | undefined) : undefined;
   if (made !== undefined && typeof made.id === "string") {
     req.session.sourceChanged = { datasetId, sourceId: made.id, words: REGISTER_WORDS.registered(typeof made.name === "string" ? made.name : (answers["name"] ?? "").trim()) };
-    res.redirect(303, `${PATH}?${new URLSearchParams({ case: caseId, source: made.id }).toString()}`);
+    res.redirect(303, `${PATH}?${new URLSearchParams({ dataset: datasetId, source: made.id }).toString()}`);
     return;
   }
   const said = reply?.json as { detail?: unknown } | undefined;

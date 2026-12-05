@@ -12,7 +12,7 @@ import { CASE_ID, DATASET, DATASET_NAME, caseRow } from "../support/studioWorld.
 import { openStudio } from "./studioServer.js";
 
 const ME = "alice-1";
-export const PATH = `/studio/model?case=${CASE_ID}`;
+export const PATH = `/studio/model?dataset=${DATASET}`;
 const DRAFT_TABLE = `Types in the draft of ${DATASET_NAME}`;
 
 export const VESSEL = {

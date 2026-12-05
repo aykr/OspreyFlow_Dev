@@ -268,8 +268,8 @@ export type TypesMapped = { mapped: number; of: number } | "unread" | null;
 
 /**
  * Load data's count (ruling R18): the dataset map's own (`typesMapped`, batch 1 slice 2), for the dataset of the person's most recent
- * case, read as the person with the right the map asks (Edit pipelines). `null` for a person without it, or with no case reading a
- * dataset; `"unread"` when a read did not work, never a count of nothing.
+ * case, read as the person with the right the map asks (Edit pipelines), through the dataset's own routes (R102, FC14: no case's).
+ * `null` for a person without it, or with no case reading a dataset; `"unread"` when a read did not work, never a count of nothing.
  */
 async function typesMappedForHome(conduit: Conduit, rights: ReadonlySet<string> | null, cases: HomeInputs["cases"], lastCaseId: string | null): Promise<TypesMapped> {
   if (rights === null || !rights.has("edit_pipelines") || cases === "unreadable") return null;
@@ -277,7 +277,6 @@ async function typesMappedForHome(conduit: Conduit, rights: ReadonlySet<string> 
   const reading = listing.filter((c) => typeof c.id === "string" && Array.isArray(c.dataset_ids) && typeof c.dataset_ids[0] === "string");
   const chosen = reading.find((c) => c.id === lastCaseId) ?? [...reading].sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))[0];
   if (chosen === undefined) return null;
-  const caseId = chosen.id as string;
   const datasetId = (chosen.dataset_ids as string[])[0] as string;
   const read = async (path: string): Promise<unknown> => {
     try {
@@ -287,7 +286,7 @@ async function typesMappedForHome(conduit: Conduit, rights: ReadonlySet<string> 
       return undefined;
     }
   };
-  const registry = await read(v1("investigations", caseId, "ingest", "recipe-registry"));
+  const registry = await read(v1("datasets", datasetId, "ingest", "recipe-registry"));
   const model = domainModelOf(await read(v1("datasets", datasetId, "ontology")));
   if (!Array.isArray(registry) || model === null) return "unread";
   const pipelines = (registry as DrawnPipeline[]).filter((p) => (p as { dataset_id?: unknown }).dataset_id === datasetId && p.status !== "superseded");

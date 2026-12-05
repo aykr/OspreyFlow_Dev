@@ -12,7 +12,7 @@ import { CASE_ID, DATASET, DATASET_NAME, caseRow } from "../support/studioWorld.
 // (A control is named by its label here, so the dataset select is "Dataset".)
 import { openStudio } from "./studioServer.js";
 
-export const PATH = `/studio/dataset-map?case=${CASE_ID}`;
+export const PATH = `/studio/dataset-map?dataset=${DATASET}`;
 
 const graph = (kinds: string[]): { nodes: { id: string; kind: string }[]; edges: { source: string; target: string }[] } => ({
   nodes: kinds.map((kind, i) => ({ id: `n${i}`, kind })),

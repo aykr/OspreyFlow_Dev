@@ -119,7 +119,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { CASE_PARTS_WORDS, casePartLinks } from "./views/casePartsWords.js";
 import { OWNERSHIP_WORDS, mayTrace, ownershipHref } from "./views/ownershipWords.js";
 import { investigates } from "./views/patternsWords.js";
-import { refusalWords, studioHomeHref } from "./views/studioWords.js";
+import { STUDIO_HOME, refusalWords } from "./views/studioWords.js";
 
 /** What a saved view's form did, said once on the case's page the reader is sent back to (the session's, never the address's: a link
  * cannot forge it). */
@@ -307,7 +307,7 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   // The made case's banner: said once, by that case's page, and only when the page is drawn.
   const madeHeld = req.method === "GET" && req.session.caseMade?.id === caseId ? req.session.caseMade : undefined;
   if (madeHeld !== undefined) delete req.session.caseMade;
-  const made = madeHeld === undefined ? undefined : { studio: madeHeld.newDataset ? studioHomeHref(caseId) : undefined };
+  const made = madeHeld === undefined ? undefined : { studio: madeHeld.newDataset ? STUDIO_HOME : undefined };
   // What a saved view's form did, said once: taken from the session as it is drawn.
   const done = req.session.casesDone;
   let notice: string | undefined;

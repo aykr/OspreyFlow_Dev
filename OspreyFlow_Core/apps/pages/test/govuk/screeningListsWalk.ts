@@ -15,7 +15,7 @@ import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 import { SOURCES } from "./studioSourcesConduit.js";
 
-export const PATH = `/studio/screening-lists?case=${CASE_ID}`;
+export const PATH = `/studio/screening-lists?dataset=${DATASET}`;
 
 /** One case, its sources, and the deployment's two synthetic lists, the first subscribed. */
 export function listsPerson(): Partial<Person> {
@@ -39,7 +39,7 @@ const banner = (page: Page) => page.locator("main .govuk-notification-banner__co
 /** From Sources, Tab to Screening lists and press Enter: the table of the deployment's lists, as this dataset reads them. */
 export async function opensTheListsByKeyboard(page: Page, base: string, conduit: FakeConduit): Promise<void> {
   seed(conduit);
-  await openStudio(page, base, `/studio/sources?case=${CASE_ID}`);
+  await openStudio(page, base, `/studio/sources?dataset=${DATASET}`);
   await tabTo(page, "a: Screening lists");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${base}${PATH}`);

@@ -5,9 +5,9 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { CASE_ID, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, DATASET, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
 
-const EDIT = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
+const EDIT = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
 
 /** Focus a control and press a key on it (no pointer). */
 async function pressOn(page: Page, control: ReturnType<Page["locator"]>, key = "Enter"): Promise<void> {
@@ -50,7 +50,7 @@ export async function mapStepWalk(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("region", { name: "Map: delivery (Delivery)" }).getByRole("status")).toContainText("this item is marked OFFICIAL");
 }
 
-const MAP_DELIVERY = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=map&item=delivery`;
+const MAP_DELIVERY = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=map&item=delivery`;
 
 /**
  * The drawn row template by keyboard (slice IS4m2a; scenario MF26; `CLAUDE.md` rule 13): Tab reaches the drawing, the arrow keys

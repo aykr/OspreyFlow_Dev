@@ -54,7 +54,7 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       // Sources is a page of this tree since slice IS5b1 (as Pipelines since IS4a and Runs since IS5d1): Enter on its tab opens it.
       await page.getByRole("link", { name: "2 Sources" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}`);
+      await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}`);
     });
   });
 });

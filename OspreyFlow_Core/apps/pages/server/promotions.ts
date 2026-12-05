@@ -2,10 +2,10 @@
  * Analyst promotions, as a page of the GOV.UK tree (slice IS5d3a; ADR-143 decision 10, C9, Amendment 2 decision 1; ADR-152 decisions 6,
  * 7 and 12; FUNCTIONS row `studio-runs-promotions`; scenario RP). The route, and what it draws:
  *
- *   GET  /studio/runs/promotions?case=<case>                           every promotion into the dataset, as a table
- *   GET  /studio/runs/promotions?case=<case>&promotion=<id>            a promotion's details, and its decision where the reader may make it
- *   GET  /studio/runs/promotions?case=<case>&promotion=<id>&reject=yes the same, with the reason's form
- *   POST /studio/runs/promotions                                       a decision: `case`, `promotion`, `action` (approve or reject), `reason`
+ *   GET  /studio/runs/promotions?dataset=<dataset>                           every promotion into the dataset, as a table
+ *   GET  /studio/runs/promotions?dataset=<dataset>&promotion=<id>            a promotion's details, and its decision where the reader may make it
+ *   GET  /studio/runs/promotions?dataset=<dataset>&promotion=<id>&reject=yes the same, with the reason's form
+ *   POST /studio/runs/promotions                                       a decision: `dataset`, `promotion`, `action` (approve or reject), `reason`
  *
  * In the Studio's frame with Runs as the open place; it names no place of its own (the Runs place is IS5d1's page, which links here).
  * Every read and write is made as the person and the Conduit authorises each (rules 3 and 4): the page draws what the route sends this
@@ -41,10 +41,10 @@ import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
   interface SessionData {
-    /** A decision just made: the list says so once, at its next view for that case (slice IS5d3a). */
-    promotionSaid?: { caseId: string; lines: string[] };
+    /** A decision just made: the list says so once, at its next view for that dataset (slice IS5d3a). */
+    promotionSaid?: { datasetId: string; lines: string[] };
     /** A removed case's layer whose Delete… dry run ran: Delete the layer is sent only for it (slice IS5d3b). */
-    layerDeleteAsked?: { caseId: string; datasetId: string; removed: string; name: string };
+    layerDeleteAsked?: { datasetId: string; removed: string; name: string };
   }
 }
 
@@ -118,10 +118,10 @@ interface View {
   action: string;
 }
 
-const listHref = (caseId: string): string => `${PATH}?${new URLSearchParams({ case: caseId }).toString()}`;
-const sheetHref = (caseId: string, grant: string): string => `${PATH}?${new URLSearchParams({ case: caseId, sheet: grant }).toString()}`;
-const oneHref = (caseId: string, id: string, extra: Record<string, string> = {}): string =>
-  `${PATH}?${new URLSearchParams({ case: caseId, promotion: id, ...extra }).toString()}`;
+const listHref = (datasetId: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId }).toString()}`;
+const sheetHref = (datasetId: string, grant: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId, sheet: grant }).toString()}`;
+const oneHref = (datasetId: string, id: string, extra: Record<string, string> = {}): string =>
+  `${PATH}?${new URLSearchParams({ dataset: datasetId, promotion: id, ...extra }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
@@ -135,7 +135,7 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
 }
 
 function bare(frame: Frame, kind: View["kind"], problem: string | null = null): View {
-  const caseId = frame.caseId ?? "";
+  const datasetId = frame.datasetId ?? "";
   return {
     kind,
     problem,
@@ -144,8 +144,8 @@ function bare(frame: Frame, kind: View["kind"], problem: string | null = null): 
     details: null,
     layers: null,
     layerSheet: null,
-    back: listHref(caseId),
-    runs: `/studio/runs?${new URLSearchParams({ case: caseId }).toString()}`,
+    back: listHref(datasetId),
+    runs: `/studio/runs?${new URLSearchParams({ dataset: datasetId }).toString()}`,
     action: PATH,
   };
 }
@@ -163,7 +163,7 @@ function gateRefusal(reply: Reply | undefined, what: string): { words: string; s
   return reply.status === 403 || reply.status === 404 ? { words: refusalWords(reply.status, undefined, what), status: reply.status } : null;
 }
 
-function rowOf(caseId: string, p: PromotionRow, mayRevert: boolean): RowView {
+function rowOf(datasetId: string, p: PromotionRow, mayRevert: boolean): RowView {
   return {
     load: p.load_id,
     layer: p.trigger === "layer_merge",
@@ -175,7 +175,7 @@ function rowOf(caseId: string, p: PromotionRow, mayRevert: boolean): RowView {
     by: p.reviewed_by_name ? PROMOTIONS_WORDS.by(p.reviewed_by_name) : "",
     because: p.reason ? PROMOTIONS_WORDS.because(p.reason) : "",
     action: p.may_review ? PROMOTIONS_WORDS.review : PROMOTIONS_WORDS.details,
-    href: oneHref(caseId, p.id),
+    href: oneHref(datasetId, p.id),
     whyNot: p.status === "awaiting_review" && !p.may_review ? p.why_not : null,
     // The route sends the command only to a holder of `revert_loads`; the page builds none of its own.
     revert: mayRevert && p.revert_command ? p.revert_command : null,
@@ -209,7 +209,7 @@ async function showList(
   frame: Frame,
   over: { problem?: string; status?: number; asking?: { removed: string; would: string } } = {},
 ): Promise<void> {
-  if (frame.caseId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -234,7 +234,7 @@ async function showList(
     render(req, res, frame, bare(frame, "unreadable", PROMOTIONS_WORDS.unreadable), 502);
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   const held = req.session.promotionSaid;
   if (held !== undefined) delete req.session.promotionSaid;
   const mayRevert = frame.rights !== null && frame.rights.has("revert_loads");
@@ -244,8 +244,8 @@ async function showList(
     frame,
     {
       ...bare(frame, "list", over.problem ?? null),
-      banner: held !== undefined && held.caseId === caseId ? held.lines : null,
-      rows: (list as PromotionRow[]).map((p) => rowOf(caseId, p, mayRevert)),
+      banner: held !== undefined && held.datasetId === datasetId ? held.lines : null,
+      rows: (list as PromotionRow[]).map((p) => rowOf(datasetId, p, mayRevert)),
       layers: await layersOf(frame, over.asking ?? null),
     },
     over.status ?? 200,
@@ -260,7 +260,7 @@ async function showDetails(
   id: string | null,
   over: { rejecting?: boolean; reason?: string; problem?: string | null; reasonError?: boolean; status?: number } = {},
 ): Promise<void> {
-  if (frame.caseId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -289,7 +289,7 @@ async function showDetails(
     render(req, res, frame, bare(frame, "unreadable", PROMOTIONS_WORDS.detailsUnreadable), 502);
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   const p = d.promotion;
   render(
     req,
@@ -309,8 +309,8 @@ async function showDetails(
         rejecting: p.may_review && (over.rejecting ?? false),
         reason: over.reason ?? "",
         reasonError: over.reasonError ?? false,
-        rejectHref: oneHref(caseId, p.id, { reject: "yes" }),
-        keepHref: oneHref(caseId, p.id),
+        rejectHref: oneHref(datasetId, p.id, { reject: "yes" }),
+        keepHref: oneHref(datasetId, p.id),
       },
     },
     over.status ?? 200,
@@ -319,7 +319,7 @@ async function showDetails(
 
 /** A layer's merge sheet, read through its open grant (`GET …/layer-merges/{grant}`), which opens nothing; refused as a write's read is. */
 async function showLayerSheet(req: Request, res: Response, frame: Frame, grant: string | null): Promise<void> {
-  if (frame.caseId === null || frame.conduit === undefined || frame.datasetId === null || grant === null) {
+  if (frame.datasetId === null || frame.conduit === undefined || frame.datasetId === null || grant === null) {
     await showList(req, res, frame);
     return;
   }
@@ -347,8 +347,7 @@ async function promotionsGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "runs",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   const sheetAsked = req.query["sheet"];
@@ -375,7 +374,7 @@ function fieldsOf(req: Request): Record<string, string> {
 
 async function promotionsPost(req: Request, res: Response): Promise<void> {
   const fields = fieldsOf(req);
-  const frame = await loadFrame(req, res, { path: PATH, place: "runs", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: PATH, place: "runs", dataset: fields["dataset"] });
   if (frame === "sent") return;
   const id = plainId(fields["promotion"]);
   const action = fields["action"];
@@ -384,7 +383,7 @@ async function promotionsPost(req: Request, res: Response): Promise<void> {
     await layerPost(req, res, frame, action, fields);
     return;
   }
-  if (frame.caseId === null || frame.conduit === undefined || frame.datasetId === null || id === null) {
+  if (frame.datasetId === null || frame.conduit === undefined || frame.datasetId === null || id === null) {
     await showDetails(req, res, frame, id);
     return;
   }
@@ -401,13 +400,13 @@ async function promotionsPost(req: Request, res: Response): Promise<void> {
     await showDetails(req, res, frame, id, { rejecting: true, reason: fields["reason"] ?? "", problem: PROMOTIONS_WORDS.tooLong, reasonError: true, status: 400 });
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   const body = action === "approve" ? { approve: true } : { approve: false, reason };
   const reply = await ask(frame.conduit, { method: "POST", path: v1("datasets", frame.datasetId, "promotions", id, "decision"), json: body });
   const decided = reply?.status === 200 ? readPromotion(reply.json) : undefined;
   if (decided !== undefined) {
-    req.session.promotionSaid = { caseId, lines: [action === "approve" ? PROMOTIONS_WORDS.approved(decided.load_id) : PROMOTIONS_WORDS.rejected(decided.load_id)] };
-    res.redirect(303, listHref(caseId));
+    req.session.promotionSaid = { datasetId, lines: [action === "approve" ? PROMOTIONS_WORDS.approved(decided.load_id) : PROMOTIONS_WORDS.rejected(decided.load_id)] };
+    res.redirect(303, listHref(datasetId));
     return;
   }
   const gate = gateRefusal(reply, PROMOTIONS_WORDS.decideWhat);
@@ -458,18 +457,17 @@ function layerSheetView(sheet: LayerSheet, ticked: Set<string>): LayerSheetView 
  * A refusal by the right or the dataset is one sentence; one the route words is said in its words above the list.
  */
 async function layerPost(req: Request, res: Response, frame: Frame, action: string, fields: Record<string, string>): Promise<void> {
-  if (frame.caseId === null || frame.conduit === undefined || frame.datasetId === null) {
+  if (frame.datasetId === null || frame.conduit === undefined || frame.datasetId === null) {
     await showList(req, res, frame);
     return;
   }
-  const caseId = frame.caseId;
   const datasetId = frame.datasetId;
   const conduit = frame.conduit;
   const removed = plainId(fields["removed"]);
   const grant = plainId(fields["grant"]);
   const said = (lines: string[]): void => {
-    req.session.promotionSaid = { caseId, lines };
-    res.redirect(303, listHref(caseId));
+    req.session.promotionSaid = { datasetId, lines };
+    res.redirect(303, listHref(datasetId));
   };
   const refuse = async (reply: Reply | undefined): Promise<void> => {
     const code = (reply?.json as { error?: unknown } | undefined)?.error;
@@ -494,7 +492,7 @@ async function layerPost(req: Request, res: Response, frame: Frame, action: stri
     if (sheet !== undefined) {
       // Post, then a 303 to the sheet as a GET read through the grant: a reload or Back reads it again and opens no second grant
       // (the brief: "a render, a prefetch or a back button must never open one"; catch-up, 29 November 2026).
-      res.redirect(303, sheetHref(caseId, sheet.grant_id));
+      res.redirect(303, sheetHref(datasetId, sheet.grant_id));
       return;
     }
     await refuse(reply);
@@ -538,7 +536,7 @@ async function layerPost(req: Request, res: Response, frame: Frame, action: stri
     const would = reply?.status === 200 ? (reply.json as { would?: unknown } | undefined)?.would : undefined;
     if (typeof would === "string") {
       const named = (await layersOf(frame, null))?.rows.find((r) => r.id === removed)?.name ?? "";
-      req.session.layerDeleteAsked = { caseId, datasetId, removed, name: named };
+      req.session.layerDeleteAsked = { datasetId, removed, name: named };
       await showList(req, res, frame, { asking: { removed, would } });
       return;
     }
@@ -547,7 +545,7 @@ async function layerPost(req: Request, res: Response, frame: Frame, action: stri
   }
   if (action === "layer-delete" && removed !== null) {
     const asked = req.session.layerDeleteAsked;
-    if (asked === undefined || asked.caseId !== caseId || asked.datasetId !== datasetId || asked.removed !== removed) {
+    if (asked === undefined || asked.datasetId !== datasetId || asked.datasetId !== datasetId || asked.removed !== removed) {
       await showList(req, res, frame, { problem: PROMOTIONS_WORDS.askFirst, status: 409 });
       return;
     }

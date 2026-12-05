@@ -51,7 +51,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const LIST = `/studio/publish?case=${CASE_ID}`;
+const LIST = `/studio/publish?dataset=${DATASET}`;
 const page = (id: string): string => `${LIST}&pipeline=${id}`;
 const REFUSED = "Reading this pipeline is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const NOT_TESTED = "This draft hasn't passed Test since its last edit — run Test again before deploying.";
@@ -61,7 +61,7 @@ const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summ
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const buttonsOf = (html: string): string[] => [...placeOf(html).matchAll(/<button type="submit" class="govuk-button"[^>]*>([^<]*)<\/button>/g)].map((m) => m[1] as string);
 const writes = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && /\/ingest\/recipes\/[^/]+\/(publish|run)$/.test(c.path));
-const act = (w: World, pipeline: string, action: string, csrf?: string | false) => w.post("/studio/publish", { case: CASE_ID, pipeline, action }, csrf);
+const act = (w: World, pipeline: string, action: string, csrf?: string | false) => w.post("/studio/publish", { dataset: DATASET, pipeline, action }, csrf);
 
 describe("Publish on the GOV.UK tree (Scenario PB)", () => {
   it("PB1: a draft offers Deploy as vN and Deploy and run now; a deployed pipeline says deploying neither runs nor schedules, and offers Run now", async () => {
@@ -88,8 +88,8 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     const list = await w.get(LIST);
     const links = [...placeOf(list.text).matchAll(/<li><a class="govuk-link" href="([^"]*)">([^<]*)<\/a><\/li>/g)].map((m) => [m[1], m[2]]);
     expect(links).toEqual([
-      [`/studio/publish?case=${CASE_ID}&amp;pipeline=r1`, "Calls into events — draft (v3)"],
-      [`/studio/publish?case=${CASE_ID}&amp;pipeline=r2`, "Subscribers — deployed (v2)"],
+      [`/studio/publish?dataset=${DATASET}&amp;pipeline=r1`, "Calls into events — draft (v3)"],
+      [`/studio/publish?dataset=${DATASET}&amp;pipeline=r2`, "Subscribers — deployed (v2)"],
     ]);
     expect(list.text).toMatch(/aria-current="page">3 Pipelines<\/a>/);
   });
@@ -98,9 +98,9 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     const w = await make();
     const done = await act(w, "r1", "deploy");
     expect(done.status).toBe(303);
-    expect(done.headers["location"]).toBe(`/studio/publish?case=${CASE_ID}&pipeline=r1`);
+    expect(done.headers["location"]).toBe(`/studio/publish?dataset=${DATASET}&pipeline=r1`);
     expect(writes(w).map((c) => [c.path, JSON.parse(c.body)])).toEqual([
-      [`/v1/investigations/${CASE_ID}/ingest/recipes/r1/publish`, { schedule_cron: null, schedule_watch: null, schedule_timezone: null }],
+      [`/v1/datasets/${DATASET}/ingest/recipes/r1/publish`, { schedule_cron: null, schedule_watch: null, schedule_timezone: null }],
     ]);
     expect(writes(w)[0]?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
     const after = await w.get(page("r1"));
@@ -136,8 +136,8 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     const w = await make();
     const done = await act(w, "r2", "run");
     expect(done.status).toBe(303);
-    expect(writes(w).map((c) => [c.path, JSON.parse(c.body)])).toEqual([[`/v1/investigations/${CASE_ID}/ingest/recipes/r2/run`, { source_location: null }]]);
-    expect(done.headers["location"]).toBe(`/studio/publish?case=${CASE_ID}&pipeline=r2`);
+    expect(writes(w).map((c) => [c.path, JSON.parse(c.body)])).toEqual([[`/v1/datasets/${DATASET}/ingest/recipes/r2/run`, { source_location: null }]]);
+    expect(done.headers["location"]).toBe(`/studio/publish?dataset=${DATASET}&pipeline=r2`);
     const said = bannerOf((await w.get(page("r2"))).text);
     expect(said).toBe(
       "Ran: load load-7. Rows read: 120 Nodes created: 40 Nodes referenced: 12 Edges created: 75 Rows rejected: 1 Rows held for review: 2 — a reviewer releases or rejects them on the Runs tab or in Monitoring › Held rows Repeated caller held 2 rows for review.",
@@ -255,11 +255,7 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     const plain = (html: string): string =>
       html.replace(/nonce="[^"]*"/g, "").replace(/<meta name="csrf-token" content="[^"]*">/, "").replace(/name="_csrf" value="[^"]*"/g, "").split("r-elsewhere").join("r-none");
     expect(plain(elsewhere.text)).toBe(plain(nowhere.text));
-    // A viewer of the case: the draft reads, and a deploy posted is refused by the Conduit.
-    const viewer = await make({ cases: [caseRow({ level: "viewer" })] });
-    const asViewer = await act(viewer, "r1", "deploy");
-    expect(writes(viewer)).toHaveLength(1);
-    expect(asViewer.status).toBe(403);
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
   });
 
   it("PB9: an action without its anti-forgery token is refused, and the Conduit is never asked", async () => {

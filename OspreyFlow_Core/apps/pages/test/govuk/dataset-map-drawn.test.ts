@@ -26,7 +26,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DEPOT_VISITS, HIDDEN_RETURNS, SUPPLIER_ORDERS, item, node, reader, recipe } from "../support/datasetMapFixture.js";
-import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, DATASET, NOT_THE_UNITS, caseRow, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 import { submit } from "../kit/scriptsOff.js";
@@ -43,7 +43,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PATH = `/studio/dataset-map?case=${CASE_ID}`;
+const PATH = `/studio/dataset-map?dataset=${DATASET}`;
 const REFUSED = "The dataset map is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const EMPTY = "No pipeline loads this dataset yet.";
 
@@ -85,7 +85,7 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     const orders = drawn.find((b) => b.key === "pipeline:r-supplier-orders");
     // Deployed and never run: said so (batch 1, slice 16).
     expect(orders?.title).toBe("Pipeline: Supplier orders (deployed), not run");
-    expect(orders?.href).toBe(`/studio/dataset-map?case=${CASE_ID}&dataset=${DATASET}&chosen=pipeline:r-supplier-orders#detail`);
+    expect(orders?.href).toBe(`/studio/dataset-map?dataset=${DATASET}&chosen=pipeline:r-supplier-orders#detail`);
   });
 
   it("DM25b: a source with no file recorded is its pipeline's own box, said as not recorded: two are never drawn as one", async () => {
@@ -113,7 +113,7 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     // A pipeline of another of the case's datasets reaches the page; it is that dataset's map, not this one's.
     const elsewhere = recipe("r-elsewhere", "Elsewhere", "published", [{ id: "e", label: "E", file: "elsewhere.csv" }], { entities: [item("doc", "Document", "Object")], edges: [] }, { dataset_id: "other-dataset" });
     const v = await make(reader({ cases: [caseRow({ datasets: ["Supplier deliveries (synthetic)", "Other (synthetic)"], dataset_ids: [DATASET, "other-dataset"] })], pipelines: [SUPPLIER_ORDERS, elsewhere] }));
-    const other = (await v.get(`${PATH}&dataset=${DATASET}`)).text;
+    const other = (await v.get(PATH)).text;
     expect(boxes(other).map((b) => b.key)).toContain("pipeline:r-supplier-orders");
     for (const name of ["Elsewhere", "elsewhere.csv", "type:Document"]) expect(figureOf(other) + tableOf(other)).not.toContain(name);
   });
@@ -201,7 +201,7 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
   });
 
   it("DM34: every refusal is DM8's one sentence, with no box, no line and no name", async () => {
-    for (const me of [reader({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") }), reader({ casesDenied: [CASE_ID] })]) {
+    for (const me of [reader({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") }), reader({ datasetsDenied: [DATASET] })]) {
       const w = await make(me);
       const html = (await w.get(PATH)).text;
       expect(textOf(html)).toContain(REFUSED);
@@ -209,16 +209,17 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
       for (const name of ["Supplier orders", "orders.csv", "Organisation"]) expect(html).not.toContain(name);
     }
     const w = await make(reader());
+    // A dataset not of the unit's is the frame's one refusal (R102, FC14), with no drawing.
     for (const dataset of ["not-theirs", "no-such-dataset"]) {
-      const html = (await w.get(`${PATH}&dataset=${dataset}`)).text;
-      expect(textOf(html)).toContain(REFUSED);
+      const html = (await w.get(`/studio/dataset-map?dataset=${dataset}`)).text;
+      expect(textOf(html)).toContain(NOT_THE_UNITS);
       expect(html).not.toContain("dataset-map-drawing");
     }
   });
 
   it("DM35: a registry read that failed is the alert, and no drawing", async () => {
     const w = await make(reader());
-    w.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipe-registry`, { status: 503, body: { detail: "down" } });
+    w.conduit.planted.set(`/v1/datasets/${DATASET}/ingest/recipe-registry`, { status: 503, body: { detail: "down" } });
     const html = (await w.get(PATH)).text;
     expect(html).toMatch(/role="alert"/);
     expect(html).not.toContain("dataset-map-drawing");
@@ -299,7 +300,7 @@ describe("the whole domain model on the map (batch 1, slice 2; gaps rows 16 and 
 });
 
 describe("Add a pipeline on the map (batch 1, slice 3; gaps rows 18 and 20)", () => {
-  const CONNECT = `/studio/connect?case=${CASE_ID}`;
+  const CONNECT = `/studio/connect?dataset=${DATASET}`;
   const addBox = (html: string) => boxes(html).find((b) => b.key === "add:pipeline");
 
   it("DM54: Add a pipeline closes the pipeline column, a link to a new pipeline's Connect form, said in words", async () => {
@@ -372,7 +373,7 @@ describe("the drawing leads the map, its detail beside it (batch 1, slice 4; gap
     const drawn = boxes(html).filter((b) => b.key.startsWith("pipeline:")).map((b) => b.key);
     expect(drawn).toEqual(["pipeline:r-supplier-orders"]);
     expect(textOf(html)).toContain("Showing 1 of the 2 pipelines you can see: those whose name holds “orders”.");
-    expect(html).toMatch(/<a[^>]*href="[^"]*dataset-map\?case=[^"]*"[^>]*>Show every pipeline<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="[^"]*dataset-map\?dataset=[^"]*"[^>]*>Show every pipeline<\/a>/);
     expect([...tableOf(html).matchAll(/<th scope="row"/g)]).toHaveLength(2);
     // Unfiltered, nothing is said of a filter.
     expect(textOf((await w.get(PATH)).text)).not.toContain("Showing");
@@ -403,7 +404,7 @@ describe("after a load, each pipeline says how it went (batch 1, slice 16; gaps 
 
   it("DM69: a run the reader may not read is not said either way", async () => {
     const w = await make(reader({ runs: { "r-supplier-orders": [{ run_id: "x", started_at: "2026-12-02T09:05:00Z", outcome: "failed" }] } }));
-    w.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipes/r-supplier-orders/runs`, { status: 403, body: { detail: "Missing right" } });
+    w.conduit.planted.set(`/v1/datasets/${DATASET}/ingest/recipes/r-supplier-orders/runs`, { status: 403, body: { detail: "Missing right" } });
     expect(titleOf((await w.get(PATH)).text, "pipeline:r-supplier-orders")).toBe("Pipeline: Supplier orders (deployed)");
   });
 });

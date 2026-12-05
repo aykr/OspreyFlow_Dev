@@ -30,7 +30,7 @@
 </table>
 {% if not vv.draftOpen and not vv.readOnly %}{% for row in vv.rows %}{% if row.previous %}<form method="post" action="/studio/model" class="revert">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="revert">
 <input type="hidden" name="version" value="{{ row.version }}">
 <button type="submit" class="govuk-button govuk-button--secondary">{{ liveWords.openFrom(row.version) }}</button>

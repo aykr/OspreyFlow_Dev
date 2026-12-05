@@ -23,7 +23,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { TEMPLATE, mapper, row } from "../support/mapStepFixture.js";
 import { CASE_ID, PIPELINE_ID, editorConduit, node } from "../support/pipelineEditorConduit.js";
-import { textOf, world } from "../support/studioWorld.js";
+import { DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -39,7 +39,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const MAP = (ref: string): string => `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=map&item=${ref}`;
+const MAP = (ref: string): string => `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=map&item=${ref}`;
 
 interface Drawn {
   page: string;
@@ -262,11 +262,11 @@ describe("binding by drag and by keyboard on the drawn row template (Scenario MF
   it("MF35: the Map step's own route opens the pipeline's Map step and reads nothing itself", async () => {
     const w = await make(mapper());
     const before = w.conduit.calls.length;
-    const res = await w.get(`/studio/pipelines/map?case=${CASE_ID}&pipeline=${PIPELINE_ID}&item=delivery`);
+    const res = await w.get(`/studio/pipelines/map?dataset=${DATASET}&pipeline=${PIPELINE_ID}&item=delivery`);
     expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=map&item=delivery#map`);
+    expect(res.headers["location"]).toBe(`/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=map&item=delivery#map`);
     expect(w.conduit.calls.length).toBe(before);
-    expect((await w.get(`/studio/pipelines/map?case=${CASE_ID}&pipeline=${PIPELINE_ID}`)).headers["location"]).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+    expect((await w.get(`/studio/pipelines/map?dataset=${DATASET}&pipeline=${PIPELINE_ID}`)).headers["location"]).toBe(`/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit#editor`);
     expect((await w.get("/studio/pipelines/map?case=..%2F&pipeline=x")).headers["location"]).toBe("/studio/pipelines");
   });
 

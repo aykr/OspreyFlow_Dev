@@ -20,7 +20,7 @@
 {% endif %}
 <form method="post" action="/studio/sources" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="source" value="{{ ev.sourceId }}">
 {% if ev.kind == "governance" %}{{ governanceFields(ev.form, ev.markings, ev.codes, gw) }}
 <p class="govuk-body">{{ gw.saveNote }}</p>

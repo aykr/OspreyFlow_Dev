@@ -7,9 +7,10 @@
  * query fields, the file part's name becomes `?name=`, and the file's bytes are sent raw, streamed as they arrive and never held. The
  * Conduit is unchanged.
  *
- * THE ALLOW-LIST. `UPLOAD_ROUTES` is the Conduit's four raw upload routes (an ingest source file, a board node's picture, a node's
- * picture, a document). A form is translated for those routes and no others; a form for any other path is refused (415, or 403 when the
- * form's token is still to be checked, so anti-forgery is said first). The forwarder streams a raw upload to the same four.
+ * THE ALLOW-LIST. `UPLOAD_ROUTES` is the Conduit's raw upload routes (an ingest source file, through a case or its dataset twin; a
+ * board node's picture; a node's picture; a document). A form is translated for those routes and no others; a form for any other path is
+ * refused (415, or 403 when the form's token is still to be checked, so anti-forgery is said first). The forwarder streams a raw upload
+ * to the same routes.
  *
  * ANTI-FORGERY. When the form's token is its only proof (`pending`: `csrf.ts` deferred it), the token must be the form's FIRST part and
  * right, or nothing is read: no field is taken and no byte of a file is read without it, and the session is not renewed before it (the
@@ -38,6 +39,8 @@ import type { SessionRecord } from "./sessionPolicy.js";
  */
 export const UPLOAD_ROUTES: ReadonlyArray<{ method: "POST" | "PUT"; path: RegExp }> = [
   { method: "POST", path: /^\/v1\/investigations\/[^/]+\/ingest\/source-files$/ },
+  // Its dataset twin (FC14, R102): Load data's Connect uploads through the dataset, with no case.
+  { method: "POST", path: /^\/v1\/datasets\/[^/]+\/ingest\/source-files$/ },
   { method: "PUT", path: /^\/v1\/investigations\/[^/]+\/boards\/[^/]+\/nodes\/[^/]+\/picture$/ },
   { method: "PUT", path: /^\/v1\/investigations\/[^/]+\/nodes\/[^/]+\/picture$/ },
   { method: "POST", path: /^\/v1\/investigations\/[^/]+\/documents$/ },

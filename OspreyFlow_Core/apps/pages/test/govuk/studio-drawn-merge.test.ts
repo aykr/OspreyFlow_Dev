@@ -81,14 +81,14 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PAGE = `/studio/runs/drawn-merge?case=${CASE_ID}`;
+const PAGE = `/studio/runs/drawn-merge?dataset=${DATASET}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const calls = (w: World, route: string) => w.conduit.calls.filter((c) => c.path === `/v1/datasets/${DATASET}/${route}`);
 const MAPPED = { "type:node:Vehicle": "Vehicle", "type:node:Note": "" };
 const step = (w: World, action: string, fields: Record<string, string | string[]> = {}, csrf?: string | false) => {
-  const pairs: [string, string][] = [["case", CASE_ID], ["action", action]];
+  const pairs: [string, string][] = [["dataset", DATASET], ["action", action]];
   for (const [k, v] of Object.entries(fields)) for (const x of Array.isArray(v) ? v : [v]) pairs.push([k, x]);
   return w.postPairs("/studio/runs/drawn-merge", pairs, csrf);
 };
@@ -108,7 +108,7 @@ describe("Merge a drawn dataset on the GOV.UK tree (Scenario DW)", () => {
     expect(p).toMatch(/<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="open">Map and match<\/button>/);
     expect(calls(w, "merge-targets")).toHaveLength(1);
     // The Runs place links here for a drawn dataset.
-    expect(placeOf((await w.get(`/studio/runs?case=${CASE_ID}`)).text)).toContain(`<a class="govuk-link" href="/studio/runs/drawn-merge?case=${CASE_ID}">Merge this drawing into a dataset</a>`);
+    expect(placeOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text)).toContain(`<a class="govuk-link" href="/studio/runs/drawn-merge?dataset=${DATASET}">Merge this drawing into a dataset</a>`);
   });
 
   it("DW2: no target: the route's why-none in React's words, and no further step", async () => {
@@ -120,7 +120,7 @@ describe("Merge a drawn dataset on the GOV.UK tree (Scenario DW)", () => {
     // A dataset that is not drawn: the route's words, and no link from Runs.
     const notDrawn = await make({}, { ...SEED(), drawn: false });
     expect(textOf(placeOf((await notDrawn.get(PAGE)).text))).toContain(NOT_DRAWN_WORDS);
-    expect(placeOf((await notDrawn.get(`/studio/runs?case=${CASE_ID}`)).text)).not.toContain("Merge this drawing");
+    expect(placeOf((await notDrawn.get(`/studio/runs?dataset=${DATASET}`)).text)).not.toContain("Merge this drawing");
   });
 
   it("DW3: Map the models: a select per drawn type; the sheet is read again with the mapping; a mapping the route refuses is said on its step", async () => {

@@ -2,8 +2,8 @@
  * The Studio's Runs place, as a page of the GOV.UK tree (slice IS5d1; `spec/09_INGEST_STUDIO.md` §6; ADR-140 decision 16; ADR-152
  * decisions 6, 7 and 12; FUNCTIONS row `studio-runs`; scenario RN). The route, and what it draws:
  *
- *   GET /studio/runs?case=<case>                                    each deployed pipeline's runs over the last nine days, as a table
- *   GET /studio/runs?case=<case>&pipeline=<id>&day=<YYYY-MM-DD>     the same, with that cell's day's runs listed under it
+ *   GET /studio/runs?dataset=<dataset>                                    each deployed pipeline's runs over the last nine days, as a table
+ *   GET /studio/runs?dataset=<dataset>&pipeline=<id>&day=<YYYY-MM-DD>     the same, with that cell's day's runs listed under it
  *
  * The Runs place of the GOV.UK tree (`place`), in the Studio's frame. Its runs are the ones the frame's readiness strip already read,
  * as the person, kept on the frame (`runsByPipeline`), so none is read twice; the pipelines are the frame's registry, filtered to the
@@ -60,7 +60,7 @@ interface RunsView {
   readAgain: string;
 }
 
-const pageHref = (caseId: string, extra: Record<string, string> = {}): string => `${PATH}?${new URLSearchParams({ case: caseId, ...extra }).toString()}`;
+const pageHref = (datasetId: string, extra: Record<string, string> = {}): string => `${PATH}?${new URLSearchParams({ dataset: datasetId, ...extra }).toString()}`;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function bare(frame: Frame, kind: RunsView["kind"], problem: string | null = null): RunsView {
@@ -72,10 +72,10 @@ function bare(frame: Frame, kind: RunsView["kind"], problem: string | null = nul
     rows: [],
     links: [],
     external: [],
-    promotions: frame.caseId !== null && frame.datasetId !== null ? `/studio/runs/promotions?${new URLSearchParams({ case: frame.caseId }).toString()}` : null,
+    promotions: frame.datasetId !== null ? `/studio/runs/promotions?${new URLSearchParams({ dataset: frame.datasetId }).toString()}` : null,
     drawnMerge: null,
     chosen: null,
-    readAgain: pageHref(frame.caseId ?? ""),
+    readAgain: pageHref(frame.datasetId ?? ""),
   };
 }
 
@@ -89,11 +89,11 @@ function render(req: Request, res: Response, frame: Frame, view: RunsView, statu
  * hold it; a refusal or a failure draws no link and changes nothing else.
  */
 async function drawnMergeLink(frame: Frame): Promise<string | null> {
-  if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) return null;
+  if (frame.datasetId === null || frame.conduit === undefined) return null;
   if (frame.rights !== null && !frame.rights.has("merge_datasets")) return null;
   try {
     const reply = await frame.conduit({ path: v1("datasets", frame.datasetId, "merge-targets") });
-    return reply.status === 200 ? `/studio/runs/drawn-merge?${new URLSearchParams({ case: frame.caseId }).toString()}` : null;
+    return reply.status === 200 ? `/studio/runs/drawn-merge?${new URLSearchParams({ dataset: frame.datasetId }).toString()}` : null;
   } catch (error) {
     if (error instanceof ConduitUnreachable) return null;
     throw error;
@@ -109,11 +109,10 @@ async function runsGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "runs",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
-  if (frame.caseId === null) {
+  if (frame.datasetId === null) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -133,7 +132,7 @@ async function runsGet(req: Request, res: Response): Promise<void> {
     );
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   const byId = new Map(registry.list.filter(isDeployed).map((p) => [String(p.recipe_id ?? ""), p]));
   const deployed = mapRows(registry.list, frame.datasetId).filter((row) => row.deployed && byId.has(row.id));
   if (deployed.length === 0) {
@@ -185,7 +184,7 @@ async function runsGet(req: Request, res: Response): Promise<void> {
         return {
           text: STATE_WORDS[cell.state],
           hidden: RUNS_WORDS.cellName(row.name, dayInWords(cell.day)),
-          href: pageHref(caseId, { pipeline: row.id, day: cell.day }),
+          href: pageHref(datasetId, { pipeline: row.id, day: cell.day }),
           current,
         };
       }),
@@ -198,10 +197,10 @@ async function runsGet(req: Request, res: Response): Promise<void> {
     drawnMerge: await drawnMergeLink(frame),
     days: days.map(dayInWords),
     rows,
-    links: deployed.map((row) => ({ text: RUNS_WORDS.runOrScheduleOne(row.name, row.version), href: `/studio/publish?${new URLSearchParams({ case: caseId, pipeline: row.id }).toString()}` })),
-    external: deployed.map((row) => ({ text: RUNS_WORDS.externalOne(row.name), href: `/studio/runs/external?${new URLSearchParams({ case: caseId, pipeline: row.id }).toString()}` })),
+    links: deployed.map((row) => ({ text: RUNS_WORDS.runOrScheduleOne(row.name, row.version), href: `/studio/publish?${new URLSearchParams({ dataset: datasetId, pipeline: row.id }).toString()}` })),
+    external: deployed.map((row) => ({ text: RUNS_WORDS.externalOne(row.name), href: `/studio/runs/external?${new URLSearchParams({ dataset: datasetId, pipeline: row.id }).toString()}` })),
     chosen: picked.chosen,
-    readAgain: valid ? pageHref(caseId, { pipeline: askedPipeline, day: askedDay }) : pageHref(caseId),
+    readAgain: valid ? pageHref(datasetId, { pipeline: askedPipeline, day: askedDay }) : pageHref(datasetId),
   });
 }
 

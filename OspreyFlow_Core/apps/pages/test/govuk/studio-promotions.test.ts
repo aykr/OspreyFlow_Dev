@@ -75,7 +75,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const LIST = `/studio/runs/promotions?case=${CASE_ID}`;
+const LIST = `/studio/runs/promotions?dataset=${DATASET}`;
 const one = (id: string, extra = ""): string => `${LIST}&promotion=${id}${extra}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
@@ -87,7 +87,7 @@ const rowsOf = (html: string): string[][] =>
 const decisions = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/decision"));
 const detailReads = (w: World) => w.conduit.calls.filter((c) => c.method === "GET" && /\/promotions\/[^/]+$/.test(c.path));
 const decide = (w: World, id: string, action: string, reason?: string, csrf?: string | false) =>
-  w.post("/studio/runs/promotions", { case: CASE_ID, promotion: id, action, ...(reason === undefined ? {} : { reason }) }, csrf);
+  w.post("/studio/runs/promotions", { dataset: DATASET, promotion: id, action, ...(reason === undefined ? {} : { reason }) }, csrf);
 const plain = (html: string, a: string, b: string): string =>
   html.replace(/nonce="[^"]*"/g, "").replace(/<meta name="csrf-token" content="[^"]*">/, "").replace(/name="_csrf" value="[^"]*"/g, "").split(a).join(b);
 
@@ -112,13 +112,13 @@ describe("Analyst promotions on the GOV.UK tree (Scenario RP)", () => {
       ["promotion-no-4 · a removed case's layer", "2 items and 1 link", "Alice Example, 27 Nov", "Harbour review", "Rejected by Robin Reviewer — Source note too thin"],
     ]);
     expect(p).toContain('<strong class="govuk-tag govuk-tag--yellow">Waiting for review</strong>');
-    expect(p).toContain(`<a class="govuk-link" href="/studio/runs/promotions?case=${CASE_ID}&amp;promotion=p-1">Review<span class="govuk-visually-hidden"> load promotion-wing-1</span></a>`);
+    expect(p).toContain(`<a class="govuk-link" href="/studio/runs/promotions?dataset=${DATASET}&amp;promotion=p-1">Review<span class="govuk-visually-hidden"> load promotion-wing-1</span></a>`);
     expect(rows[1]?.[5]).toBe(`Details load promotion-own-2 ${OWN_WORDS}`);
     // Another dataset's promotion is not this dataset's.
     expect(p).not.toContain("promotion-other-ds");
     // The Runs place links here, and the frame has Runs open.
     expect(res.text).toMatch(/aria-current="page">4 Runs<\/a>/);
-    expect(placeOf((await w.get(`/studio/runs?case=${CASE_ID}`)).text)).toContain(`<a class="govuk-link" href="/studio/runs/promotions?case=${CASE_ID}">Analyst promotions</a>`);
+    expect(placeOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text)).toContain(`<a class="govuk-link" href="/studio/runs/promotions?dataset=${DATASET}">Analyst promotions</a>`);
   });
 
   it("RP2: a non-Author reads what the route gives them, and Details is refused in its words; no item is read for the list", async () => {
@@ -209,12 +209,12 @@ describe("Analyst promotions on the GOV.UK tree (Scenario RP)", () => {
   it("RP7: Keep it waiting is a link back to the promotion, and sends nothing", async () => {
     const w = await make();
     const form = placeOf((await w.get(one("p-1", "&reject=yes"))).text);
-    expect(form).toContain(`<a class="govuk-link" href="/studio/runs/promotions?case=${CASE_ID}&amp;promotion=p-1">Keep it waiting</a>`);
-    expect(form).toContain(`<a class="govuk-link" href="/studio/runs/promotions?case=${CASE_ID}">Back to the analyst promotions</a>`);
+    expect(form).toContain(`<a class="govuk-link" href="/studio/runs/promotions?dataset=${DATASET}&amp;promotion=p-1">Keep it waiting</a>`);
+    expect(form).toContain(`<a class="govuk-link" href="/studio/runs/promotions?dataset=${DATASET}">Back to the analyst promotions</a>`);
     expect(decisions(w)).toEqual([]);
     // Reject with a reason opens the form as a link, with no post.
     expect(placeOf((await w.get(one("p-1"))).text)).toContain(
-      `<a href="/studio/runs/promotions?case=${CASE_ID}&amp;promotion=p-1&amp;reject=yes" role="button" draggable="false" class="govuk-button govuk-button--warning">Reject with a reason</a>`,
+      `<a href="/studio/runs/promotions?dataset=${DATASET}&amp;promotion=p-1&amp;reject=yes" role="button" draggable="false" class="govuk-button govuk-button--warning">Reject with a reason</a>`,
     );
   });
 

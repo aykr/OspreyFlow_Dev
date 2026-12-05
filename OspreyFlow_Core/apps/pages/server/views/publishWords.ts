@@ -27,7 +27,7 @@ export const DEPLOY_WORDS = {
   choose: "Choose a pipeline to deploy it, or to run one that is deployed.",
   noPipelines: "No pipeline loads into this dataset yet.",
   pipelinesUnreadable: "The pipelines could not be read. Try again in a few minutes.",
-  noDataset: "This case loads into no dataset, so it has no pipelines.",
+  noDataset: "No dataset is open, so there are no pipelines to show.",
   back: "Back to the pipelines",
   deployAs: (version: number) => `Deploy as v${version}`,
   deployAndRun: "Deploy and run now",
@@ -64,7 +64,6 @@ export const DEPLOY_WORDS = {
     `v${version - 1} is no longer deployed, so it does not run, by hand or on a schedule, until a version is deployed again.`,
     "A schedule or folder watch is not carried to the new version: set it again once it is deployed.",
   ],
-  reopenAsViewer: "You can read this case but not change it: reopening a pipeline needs editor access to the case.",
   reopenWhat: "Reopening this pipeline",
   reopenFailed: "Reopening",
 } as const;

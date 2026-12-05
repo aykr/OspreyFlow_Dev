@@ -34,7 +34,7 @@
 {% endif %}
 {% if d.status == "draft" %}<form method="post" action="{{ dv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
 <div class="govuk-button-group">
 {{ gated(dw.deployAs(d.version), dv.why.deploy, "deploy", "action", "deploy") }}
@@ -45,14 +45,14 @@
 {% elif d.status == "published" %}<p class="govuk-body">{{ dw.runReads }}</p>
 <form method="post" action="{{ dv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
 {{ gated(dw.runNow, dv.why.run, "run", "action", "run") }}
 </form>
 {% endif %}
 {% if d.status == "published" or d.status == "flagged" %}<form method="post" action="{{ dv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
 <button type="submit" class="govuk-button govuk-button--secondary" name="action" value="reopen"{% if dv.why.reopen %} disabled aria-describedby="why-reopen"{% endif %}>{{ dw.reopen }}</button>
 {% if dv.why.reopen %}<p id="why-reopen" class="govuk-hint" data-why-not>{{ dv.why.reopen }}</p>{% endif %}
@@ -70,7 +70,7 @@
 {% endif %}
 <form method="post" action="{{ dv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
 <input type="hidden" name="drawn" value="{{ sf.kind }}">
 <fieldset class="govuk-fieldset"{% if s.why.schedule %} disabled aria-describedby="why-schedule"{% endif %}>
@@ -103,7 +103,7 @@
 </form>
 {% if s.pause %}<form method="post" action="{{ dv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
 <button type="submit" class="govuk-button govuk-button--secondary" name="action" value="{{ s.pause }}"{% if s.why.update %} disabled aria-describedby="why-pause"{% endif %}>{{ sw.pause if s.pause == "pause" else sw.resume }}</button>
 {% if s.why.update %}<p id="why-pause" class="govuk-hint" data-why-not>{{ s.why.update }}</p>{% endif %}

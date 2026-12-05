@@ -37,7 +37,7 @@ const provided = (subject = "sub-a") => ({
 });
 
 function folder(subject = "sub-a", files: Record<string, string> = { "release.yaml": "x" }): Staged {
-  return { v: 1, subject, caseId: "c", datasetId: "d", files };
+  return { v: 1, subject, datasetId: "d", files };
 }
 
 function setup(subject = "sub-a") {

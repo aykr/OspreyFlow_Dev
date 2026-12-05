@@ -3,8 +3,8 @@
  * tree was deleted, 0.7.5 slice D4, its GOV.UK cases kept; ADR-140 Amendment 22 item 1; ADR-152
  * decisions 6, 7, 12 and 13; FUNCTIONS row `studio-pipelines-place`; scenario PP of `spec/08_ACCEPTANCE_SCENARIOS.md`):
  *
- *   GET  /studio/pipelines?case=<case>                      the pipelines that load the case's dataset
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>  one pipeline's steps, in order, left to right
+ *   GET  /studio/pipelines?dataset=<dataset>                      the pipelines that load the case's dataset
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>  one pipeline's steps, in order, left to right
  *
  * Each case's id is a scenario, and `tests/glass_trees/test_pipelines_page_scenarios.py` holds the two in step. The GOV.UK tree's page
  * stands on its own.
@@ -57,7 +57,7 @@ afterEach(async () => {
 });
 
 const PATH = "/studio/pipelines";
-const LIST = `${PATH}?case=${CASE_ID}`;
+const LIST = `${PATH}?dataset=${DATASET}`;
 const one = (id: string): string => `${LIST}&pipeline=${encodeURIComponent(id)}`;
 
 const NOT_FOUND = "That page could not be found.";
@@ -194,7 +194,7 @@ function joinsOf(html: string): Join[] {
 
 /** Every fault in a drawn pipeline: the same function reads the real page and each planted one. */
 /** On the GOV.UK tree a step is a link to the same pipeline with that step's drawer open (slice IS4b), not to its own place. */
-const DRAWER_LINK = /^\/studio\/pipelines\?case=[^"#&]+&amp;pipeline=[^"#&]+&amp;step=[A-Za-z0-9._%-]+#drawer$/;
+const DRAWER_LINK = /^\/studio\/pipelines\?dataset=[^"#&]+&amp;pipeline=[^"#&]+&amp;step=[A-Za-z0-9._%-]+#drawer$/;
 
 function drawingProblems(html: string, css: string = CSS): string[] {
   const found: string[] = [];
@@ -378,7 +378,7 @@ describe("one pipeline's page", () => {
       const settings = await w.get(one("r-visits"));
       expect(stepsOf(placeOf(tree, settings.text)).map((s) => s.kind)).toEqual(["Source", "SQL transform", "Load"]);
       for (const res of [chain, settings]) expect(res.text).not.toContain("SENTINEL");
-      expect(recipeReads(w)).toEqual([`/v1/investigations/${CASE_ID}/ingest/recipes/r-kept`, `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`]);
+      expect(recipeReads(w)).toEqual([`/v1/datasets/${DATASET}/ingest/recipes/r-kept`, `/v1/datasets/${DATASET}/ingest/recipes/r-visits`]);
     });
 
     it(`PP5: ${tree}: every step is a native tab stop in its order, nothing needs a script, and the lines are held to the stylesheet's columns`, async () => {
@@ -412,7 +412,7 @@ describe("one pipeline's page", () => {
         expect(textOf(place)).toContain("Changing a pipeline on these pages comes with Load data's pages.");
       }
       const drawn = placeOf(tree, (await w.get(one("r-visits"))).text);
-      expect(drawn).toMatch(new RegExp(`<a href="/studio/pipelines\\?case=${CASE_ID}">All pipelines of this dataset</a>`));
+      expect(drawn).toMatch(new RegExp(`<a href="/studio/pipelines\\?dataset=${DATASET}">All pipelines of this dataset</a>`));
     });
 
     it(`PP7: ${tree}: every read is a GET made as the person with nothing of the browser's, and one drawing reads its pipeline once`, async () => {
@@ -427,12 +427,12 @@ describe("one pipeline's page", () => {
         expect(call.headers["cookie"]).toBeUndefined();
         expect(`${call.url} ${call.rawHeaders.join(" ")} ${call.body}`).not.toContain("SENTINEL");
       }
-      expect(recipeReads(w)).toEqual([`/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`]);
-      // The page needs the cases, the pipelines it may list and the one pipeline, then the frame's two reads: nothing else.
+      expect(recipeReads(w)).toEqual([`/v1/datasets/${DATASET}/ingest/recipes/r-visits`]);
+      // The page needs the unit's datasets, the pipelines it may list and the one pipeline, then the frame's two reads: nothing else.
       expect(paths(w)).toEqual([
-        "/v1/investigations",
-        `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
-        `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`,
+        "/v1/datasets",
+        `/v1/datasets/${DATASET}/ingest/recipe-registry`,
+        `/v1/datasets/${DATASET}/ingest/recipes/r-visits`,
         ...FRAME_READS.map((line) => line.replace(/^GET /, "")),
       ]);
     });
@@ -480,15 +480,15 @@ describe("what a person may not see", () => {
       expect(stepsOf(refused.text)).toEqual([]);
       expect(placeOf(tree, refused.text)).not.toContain("Gate log");
 
-      // Listed, and changed before its own read, which the Conduit grants: the newest version now stands in another dataset the
-      // case reads, or in none, or is a previous version. The page makes the list's rule again on that answer, before it reads the
-      // steps: the same page as for a pipeline that is not there, whatever the hidden version's graph holds.
+      // Listed, and changed before its own read, which the Conduit grants: the newest version now stands in no dataset, or is a
+      // previous version. The page makes the list's rule again on that answer, before it reads the steps: the same page as for a
+      // pipeline that is not there, whatever the hidden version's graph holds. (Through the dataset's own route the read reaches
+      // that dataset alone, so another dataset's version is not one it can answer: R102, FC14.)
       const SECOND = "second-extract";
       const changes: Record<string, unknown>[] = [
-        { dataset_id: SECOND },
         { dataset_id: null },
         { status: "superseded" },
-        { dataset_id: SECOND, pipeline: { nodes: "not a list", edges: [] } },
+        { dataset_id: null, pipeline: { nodes: "not a list", edges: [] } },
       ];
       for (const change of changes) {
         const label = JSON.stringify(change);
@@ -498,7 +498,7 @@ describe("what a person may not see", () => {
         // The two controls: the list still holds the pipeline, and its own read is granted and answers the newer version. So the
         // refusal below is the page's own, never the Conduit's.
         expect(listOf((await since4.get(LIST)).text)?.rows.map((r) => r.name)).toEqual(["Visits"]);
-        const own = `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`;
+        const own = `/v1/datasets/${DATASET}/ingest/recipes/r-visits`;
         const granted = await fetch(`${since4.conduit.url}${own}`, { headers: { authorization: `Bearer ${since4.me.token}` } });
         expect([label, granted.status, ((await granted.json()) as { version: number }).version]).toEqual([label, 200, 4]);
         since4.conduit.calls.length = 0;
@@ -526,7 +526,7 @@ describe("what a person may not see", () => {
     it(`PP9: ${tree}: the list is refused in one sentence, with no table, name or count, without the right or for a case the Conduit no longer opens`, async () => {
       const cases: ReturnType<typeof person>[] = [
         person({ rights: ["run_pipelines"], pipelines: [VISITS, CALLS] }),
-        person({ casesDenied: [CASE_ID], pipelines: [VISITS, CALLS] }),
+        person({ datasetsDenied: [DATASET], pipelines: [VISITS, CALLS] }),
       ];
       for (const me of cases) {
         const w = await make(tree, me);
@@ -538,7 +538,7 @@ describe("what a person may not see", () => {
       }
       // A case that is not the person's is never asked about, and says nothing of whether it exists.
       const w = await make(tree, person({ pipelines: [VISITS] }));
-      const theirs = await w.get(`${PATH}?case=case-of-someone-else`);
+      const theirs = await w.get(`${PATH}?dataset=dataset-of-someone-else`);
       expect(listOf(theirs.text)).toBeNull();
       expect(theirs.text).not.toContain("Visits");
       expect(paths(w).filter((p) => p.includes("case-of-someone-else"))).toEqual([]);
@@ -611,7 +611,7 @@ describe("what a person may not see", () => {
       expect(recipeReads(w)).toEqual([]);
       expect(w.conduit.calls.map((c) => c.url).filter((u) => /%2F|%3F|\.\./i.test(u))).toEqual([]);
       w.conduit.calls.length = 0;
-      const slashed = await w.get(`${PATH}?case=${CASE_ID}%2Falert-queue`);
+      const slashed = await w.get(`${PATH}?dataset=${DATASET}%2Falert-queue`);
       expect(slashed.text).not.toContain("Visits");
       expect(paths(w).filter((p) => p.includes("alert-queue"))).toEqual([]);
     });
@@ -623,23 +623,25 @@ describe("what a person may not see", () => {
       w.conduit.calls.length = 0;
       // On the GOV.UK tree a POST is the definition's save (slice IS4d, Scenario PD's PD28); one naming no pipeline is refused
       // as a path nothing serves, and sends nothing.
-      const posted = await w.post(LIST, { case: CASE_ID });
+      const posted = await w.post(LIST, { dataset: DATASET });
       expect(posted.status).toBe(404);
       expect(w.conduit.calls.filter((c) => c.method !== "GET")).toEqual([]);
-        // The GOV.UK tree has no Studio frame: with no case asked, its page lists the reader's cases, each a link.
+        // The GOV.UK tree has no Studio frame: with no dataset asked, its page lists the unit's datasets, each a link (R102, FC14).
         const res = await w.get(PATH);
         expect(res.status).toBe(200);
-        expect(placeOf(tree, res.text)).toContain(`<a href="${LIST}">Wing review</a>`);
+        expect(placeOf(tree, res.text)).toContain(`<a href="${LIST}">${DATASET_NAME}</a>`);
         expect(res.text).not.toContain('aria-label="Load data places"');
         expect(ROUTES.match(/^ {2}- \/studio\/pipelines$/gm)).toHaveLength(1);
-        // A pipeline asked for with no case is a path nothing serves.
+        // A pipeline asked for with no dataset is a path nothing serves.
         expect((await w.get(`${PATH}?pipeline=r-visits`)).status).toBe(404);
+        // A dataset not of the unit's is refused in the one sentence, with nothing of it; a unit with none says so.
         const loadsNothing = await make(tree, person({ cases: [caseRow({ datasets: [], dataset_ids: [] })], pipelines: [VISITS] }));
         const bare = await loadsNothing.get(LIST);
-        expect(textOf(bare.text)).toContain("This case loads into no dataset");
+        expect(bare.status).toBe(404);
+        expect(textOf(bare.text)).toContain("You can't open that dataset, or it does not exist.");
         expect(bare.text).not.toContain("Visits");
         const nobody = await make(tree, person({ cases: [], pipelines: [] }));
-        expect(textOf((await nobody.get(PATH)).text)).toContain("You do not hold any case yet.");
+        expect(textOf((await nobody.get(PATH)).text)).toContain("Your unit has no dataset to load data into yet.");
     });
   }
 

@@ -89,9 +89,9 @@ export async function withStudio(
   }
 }
 
-export async function openStudio(page: Page, base: string, path = `/studio?case=${CASE_ID}`): Promise<void> {
+export async function openStudio(page: Page, base: string, path = `/studio?dataset=${DATASET}`): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}${path}`);
 }
 
-export { CASE_ID };
+export { CASE_ID, DATASET };

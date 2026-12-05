@@ -23,7 +23,7 @@
 <div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="load-rules-banner-title">{{ lw.bannerTitle }}</h2></div>
 <div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ lv.banner }}</p></div>
 </div>
-<p class="govuk-body"><a class="govuk-link" href="/studio/verify?case={{ f.caseId | urlencode }}&amp;pipeline={{ lv.pipelineId | urlencode }}">{{ lw.testLink }}</a></p>
+<p class="govuk-body"><a class="govuk-link" href="/studio/verify?dataset={{ f.datasetId | urlencode }}&amp;pipeline={{ lv.pipelineId | urlencode }}">{{ lw.testLink }}</a></p>
 {% endif %}
 <p class="govuk-body"><a class="govuk-link" href="{{ lv.back }}">{{ lw.back }}</a></p>
 <h2 class="govuk-heading-l">{{ lw.heading }}{% if lv.pipelineName %} <span class="govuk-caption-m">{{ lv.pipelineName }}</span>{% endif %}</h2>
@@ -33,7 +33,7 @@
 {% if lv.rows | length == 0 %}<p class="govuk-body">{{ lw.noRules }}</p>
 {% else %}<form method="post" action="/studio/load-rules" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ lv.pipelineId }}">
 <table class="govuk-table">
 <caption class="govuk-table__caption govuk-visually-hidden">{{ lw.caption }}</caption>

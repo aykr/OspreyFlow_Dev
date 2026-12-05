@@ -6,7 +6,7 @@
     style, no handler. Every word is `server/mapStep.ts`'s `MAP_WORDS` (`mw`). -#}
 {% set mv = ed.map %}
 {% macro mapCarried(ed, mv) %}<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ caseId }}">
+<input type="hidden" name="dataset" value="{{ datasetId }}">
 <input type="hidden" name="pipeline" value="{{ pipelineId }}">
 <input type="hidden" name="working" value="{{ ed.working }}">
 <input type="hidden" name="base" value="{{ ed.base }}">

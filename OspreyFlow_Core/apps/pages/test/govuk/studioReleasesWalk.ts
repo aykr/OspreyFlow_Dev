@@ -11,9 +11,9 @@ import { expect } from "@playwright/test";
 import type { Download, Locator, Page } from "@playwright/test";
 
 import type { FakeConduit } from "../support/fakeConduit.js";
-import { CASE_ID, openStudio } from "./studioServer.js";
+import { CASE_ID, DATASET, openStudio } from "./studioServer.js";
 
-export const PAGE = `/studio/releases?case=${CASE_ID}`;
+export const PAGE = `/studio/releases?dataset=${DATASET}`;
 export const DRAFTS = "Everything imported is a draft. Make the model live in 1 Model when it is ready.";
 
 export async function openReleases(page: Page, base: string): Promise<void> {

@@ -22,7 +22,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PATH = `/studio/model?case=${CASE_ID}`;
+const PATH = `/studio/model?dataset=${DATASET}`;
 const ext = (over: Record<string, unknown>) => ({ name: "Thing", kind: "entity_type", on_type: null, added_in: 1, retired_in: null, pole_class: null, identifiers: [], matching: null, value_type: null, indexed: false, ...over });
 const model = (over: Partial<FakeModel>): FakeModel => ({
   dataset_id: DATASET, version: 2, state: "draft", packs: { niem: 3 }, extensions: [], reference_lists: [], created_at: "2026-11-20T09:30:00Z",

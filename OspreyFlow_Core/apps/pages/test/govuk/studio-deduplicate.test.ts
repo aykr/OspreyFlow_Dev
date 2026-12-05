@@ -18,12 +18,12 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { cleanBinding, describeBinding, oneColumnTransforms, singleColumn } from "../../server/views/dedupWords.js";
-import { ALL_RIGHTS, CASE_ID, person, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { TRANSFORMS, connectWorldOf, draft, seedConnect } from "./connectConduit.js";
 
 
-const CONNECT = `/studio/connect?case=${CASE_ID}&pipeline=rcp-calls`;
+const CONNECT = `/studio/connect?dataset=${DATASET}&pipeline=rcp-calls`;
 const open: World[] = [];
 async function make(over: Parameters<typeof person>[0] = {}, stored: Record<string, unknown> = draft()): Promise<World> {
   const w = await world(person({ rights: [...ALL_RIGHTS], ...over }), [], { tree: "govuk" });
@@ -47,7 +47,7 @@ const FORM = {
   classification: "OFFICIAL",
   legal_basis: "Synthetic test basis",
 };
-const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/connect", { case: CASE_ID, ...FORM, ...fields }, csrf);
+const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/connect", { dataset: DATASET, ...FORM, ...fields }, csrf);
 
 describe("The deduplication key on Connect's form (Scenario CN)", () => {
   it("CN23: a key of two columns, one through a transform, is saved as React's bindings; the page's copies are React's", async () => {
@@ -76,7 +76,7 @@ describe("The deduplication key on Connect's form (Scenario CN)", () => {
     expect(patches(w)[0]).not.toHaveProperty("deduplicate");
     // A new draft with no key sends none either.
     const fresh = await make();
-    await fresh.post("/studio/connect", { case: CASE_ID, ...FORM, pipeline: "", op: "save", key_0_field: "", key_0_transform: "" });
+    await fresh.post("/studio/connect", { dataset: DATASET, ...FORM, pipeline: "", op: "save", key_0_field: "", key_0_transform: "" });
     expect(JSON.parse(fresh.conduit.calls.find((c) => c.method === "POST" && c.path.endsWith("/ingest/recipes"))?.body ?? "{}")).not.toHaveProperty("deduplicate");
   });
 
@@ -123,7 +123,7 @@ describe("The deduplication key on Connect's form (Scenario CN)", () => {
     // The draft's own read needs the right, so the page is the one sentence, and no transform of the catalogue is drawn.
     expect(textOf(placeOf(res.text))).toBe("Connect is not available to you: it needs rights you do not hold, or the dataset is not one of yours.");
     expect(res.text).not.toContain("person_name");
-    const fresh = placeOf((await noEdit.get(`/studio/connect?case=${CASE_ID}`)).text);
+    const fresh = placeOf((await noEdit.get(`/studio/connect?dataset=${DATASET}`)).text);
     expect(fresh).toMatch(/<fieldset class="govuk-fieldset" aria-describedby="connect-key-hint" disabled>/);
     const forged = await post(noEdit, { op: "save", key_0_field: "msisdn", key_0_transform: "" });
     expect(forged.status).toBe(403);

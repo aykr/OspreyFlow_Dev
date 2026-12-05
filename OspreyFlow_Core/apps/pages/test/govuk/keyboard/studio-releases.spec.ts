@@ -104,7 +104,7 @@ test.describe("Releases on the GOV.UK tree by keyboard", () => {
       const reminder = page.getByRole("link", { name: "2 proposed link types wait for you on the Model tab." });
       await tabTo(page, reminder);
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio/model/proposals?case=case-harbour`);
+      await page.waitForURL(`${base}/studio/model/proposals?dataset=harbour-extract`);
       // A page of this tree: the workspace is asked nothing.
       expect(await page.evaluate(() => sessionStorage.getItem("osprey.needsYou.opening"))).toBeNull();
       expect(DATASET).toBe("harbour-extract");

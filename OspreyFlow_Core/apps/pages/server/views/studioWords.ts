@@ -16,19 +16,7 @@ import { DISABLED_ACCOUNT_WORDS, actionableAnswerWords, isDisabledAnswer } from 
 
 export type StudioPlace = "model" | "sources" | "pipelines" | "runs" | "releases";
 
-export type AccessLevel = "viewer" | "editor" | "author";
-
-export interface CaseListing {
-  id: string;
-  name: string;
-  level: AccessLevel;
-  created_at: string;
-  created_by: string;
-  domains?: string[];
-  datasets?: string[];
-  dataset_ids?: string[];
-}
-
+/** A dataset of the person's unit, as `GET /v1/datasets` answers it: what Load data opens on (owner's ruling R102; FC14). */
 export interface StudioDataset {
   id: string;
   name: string;
@@ -37,22 +25,20 @@ export interface StudioDataset {
 // ------------------------------------------------------------------------------------------------ the frame's words
 
 export const STUDIO_WORDS = {
-  noCase: "Open a case to load data: it works on the dataset the case loads into.",
   choosePlace: "Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.",
   /** A read the person's rights do not open, said with the right it needs and what to do (REQ-044; the F1 look's finding 3). */
   readNeeds: (what: string, right: string) => `${what} needs ${right}. Ask an administrator to give it to you.`,
   /** The place's name on screen: the glossary's task name (REQ-050, REQ-051; `glossary/0.7.5-foundation.json`). */
   place: "Load data",
-  noDataset: "This case loads into no dataset",
+  noDataset: "Your unit has no dataset to load data into yet.",
   datasetLabel: "Dataset",
   switchButton: "Switch dataset",
-  switchRefused: "None of your cases loads into that dataset, so the Studio cannot open on it.",
-  casesUnreadable:
-    "Your cases could not be read just now, so the Studio cannot say which dataset it is open on. Try again in a few minutes.",
+  /** The same words for another unit's dataset and one that does not exist (rule 3): nobody learns what exists by how it is refused. */
+  switchRefused: "You can't open that dataset, or it does not exist.",
+  datasetsUnreadable:
+    "Your unit's datasets could not be read just now, so Load data cannot say which dataset it is open on. Try again in a few minutes.",
   pipelinesUnreadable: "The pipelines could not be read just now. Try again in a few minutes.",
   rightsUnreadable: "Your rights could not be read just now, so every action is offered and the service decides.",
-  working: (caseName: string, datasetName: string) =>
-    `Working through the case “${caseName}”: what loads here goes into ${datasetName}.`,
   stripLabel: "Where this dataset stands",
   /** The title of a GOV.UK error summary on the Studio's pages (slice GS0). */
   problemTitle: "There is a problem",
@@ -98,44 +84,42 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** The GOV.UK Studio's own page for a case (0.7.5, slice D5: there is no workspace to hand off to). */
-export function studioHomeHref(caseId: string): string {
-  return `/studio?case=${encodeURIComponent(caseId)}`;
+/**
+ * Load data's own page with no dataset named: it opens on the first of the person's unit's datasets. What a page that is not Load
+ * data's links to (a case's page knows its case, not which of the unit's datasets Load data should open on): never a case.
+ */
+export const STUDIO_HOME = "/studio";
+
+/** Load data's own page for a dataset (0.7.5, slice D5; keyed by the dataset, never a case: owner's ruling R102, FC14). */
+export function studioHomeHref(datasetId: string): string {
+  return `/studio?dataset=${encodeURIComponent(datasetId)}`;
 }
 
-/** The address of a place, for a case: the path of the page that is the place, or the Studio's own page when none is (`undefined`). */
-export function placeHref(path: string | undefined, caseId: string): string {
-  return path === undefined ? studioHomeHref(caseId) : `${path}?case=${encodeURIComponent(caseId)}`;
+/** The address of a place, for a dataset: the path of the page that is the place, or Load data's own page when none is (`undefined`). */
+export function placeHref(path: string | undefined, datasetId: string): string {
+  return path === undefined ? studioHomeHref(datasetId) : `${path}?dataset=${encodeURIComponent(datasetId)}`;
 }
 
-// -------------------------------------------------------------------------------------------- datasets and the case
+// ------------------------------------------------------------------------------------------------------- the datasets
 
-/** Every dataset one of the person's cases loads into (its first), once each, the current case's first. */
-export function studioDatasets(cases: readonly CaseListing[], currentId: string | null): StudioDataset[] {
-  const ordered = [...cases.filter((c) => c.id === currentId), ...cases.filter((c) => c.id !== currentId)];
+/**
+ * The datasets Load data offers, from `GET /v1/datasets` as the Conduit answered it (the person's unit's: never an analyst layer
+ * or a drawn dataset), each once, in the Conduit's order; `undefined` when the answer is not a list of datasets (rule 2: never
+ * drawn as none).
+ */
+export function unitDatasets(body: unknown): StudioDataset[] | undefined {
+  if (!Array.isArray(body)) return undefined;
   const seen = new Map<string, StudioDataset>();
-  for (const listing of ordered) {
-    const id = listing.dataset_ids?.[0];
-    if (id && !seen.has(id)) seen.set(id, { id, name: listing.datasets?.[0] ?? id });
+  for (const item of body as unknown[]) {
+    const row = item as { id?: unknown; name?: unknown } | null;
+    if (typeof row !== "object" || row === null || typeof row.id !== "string" || row.id === "") return undefined;
+    if (!seen.has(row.id)) seen.set(row.id, { id: row.id, name: typeof row.name === "string" && row.name.trim() !== "" ? row.name : row.id });
   }
   return [...seen.values()];
 }
 
-/** The dataset the Studio is open on: its case's first. `null` when the case reads none or is not the person's. */
-export function currentDataset(cases: readonly CaseListing[], caseId: string | null): string | null {
-  return cases.find((c) => c.id === caseId)?.dataset_ids?.[0] ?? null;
-}
-
-const LEVEL_ORDER: Record<AccessLevel, number> = { author: 0, editor: 1, viewer: 2 };
-
-/** The case the Studio works through for a dataset: the current case when it loads into it, else a case of the person's whose first dataset it is (the higher level first). */
-export function caseForDataset(cases: readonly CaseListing[], datasetId: string, currentId: string | null): string | null {
-  if (currentDataset(cases, currentId) === datasetId) return currentId;
-  const byRank = (a: CaseListing, b: CaseListing): number =>
-    LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.name.localeCompare(b.name);
-  const loadsInto = cases.filter((c) => c.dataset_ids?.[0] === datasetId).sort(byRank);
-  return loadsInto[0]?.id ?? null;
-}
+/** The strip's model item when the dataset's packs were not read. */
+export const MODEL_NOT_READ = "see 1 Model";
 
 export const PACKS: readonly { name: string; label: string }[] = [
   { name: "fibo", label: "Financial fraud and AML (FIBO)" },
@@ -143,7 +127,7 @@ export const PACKS: readonly { name: string; label: string }[] = [
   { name: "stix", label: "Cyber threat analytics (STIX 2.1)" },
 ];
 
-/** The domain model in words: the POLE core, then each pack the case carries, in the catalogue's order. */
+/** The domain model in words: the POLE core, then each pack the dataset's live model carries, in the catalogue's order. */
 export function modelInWords(packs: readonly string[] | undefined): string {
   const named = PACKS.filter((p) => (packs ?? []).includes(p.name)).map((p) => p.label);
   return ["POLE core", ...named].join(" + ");
@@ -211,7 +195,8 @@ export function stripItems(input: {
   const list = input.pipelines === "unreadable" ? [] : input.pipelines;
   const untested = list.filter(isUntested).length;
   return [
-    `Model: ${modelInWords(input.packs)}`,
+    // Packs not read (the person does not hold Edit domain model, or the read failed) are said as on 1 Model, never guessed.
+    `Model: ${input.packs === undefined ? MODEL_NOT_READ : modelInWords(input.packs)}`,
     sourcesInWords(input.sources, list),
     input.pipelines === "unreadable"
       ? "pipelines could not be read"
@@ -221,8 +206,8 @@ export function stripItems(input: {
 }
 
 /** The frame's heading: the place, and the dataset it is open on when there is one (batch 1, slice 14; the design's row 2). */
-export function studioHeading(frame: { caseId: string | null; datasetId: string | null; datasetName: string; casesProblem: string | null }): string {
-  return frame.caseId !== null && frame.casesProblem === null && frame.datasetId !== null ? `${STUDIO_WORDS.place} · ${frame.datasetName}` : STUDIO_WORDS.place;
+export function studioHeading(frame: { datasetId: string | null; datasetName: string; datasetsProblem: string | null }): string {
+  return frame.datasetsProblem === null && frame.datasetId !== null ? `${STUDIO_WORDS.place} · ${frame.datasetName}` : STUDIO_WORDS.place;
 }
 
 /** The strip's items as the one line of state under the heading: "Domain model: …", then the rest, joined (the design's row 2). */
@@ -274,7 +259,7 @@ export function whyNot(held: ReadonlySet<string> | null, needs: readonly string[
 // ------------------------------------------------------------------------------------------------------- Releases
 
 export const RELEASE_WORDS = {
-  noDataset: "This case loads into no dataset, so there is nothing to release.",
+  noDataset: "No dataset is open, so there is nothing to release.",
   intro:
     "A release carries this dataset's domain model, its published pipelines and its reference lists' definitions to another environment, as YAML. It never carries a credential, loaded data, case membership, an owner, or a licensed screening list's rows.",
   noExport: "Exporting needs Edit domain model and Publish pipelines.",

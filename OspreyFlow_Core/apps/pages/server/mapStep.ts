@@ -510,13 +510,13 @@ function drawnOf(template: Template, graph: { nodes?: { id: string; kind: string
 export const drawnData = (drawn: DrawnTemplate): string => JSON.stringify(drawn).replace(/</g, "\\u003c");
 
 /** Preview handling: what the open item's or link's handling and provenance resolve to for the sample row, in words. */
-export async function handlingOf(conduit: Conduit, where: { caseId: string; pipelineId: string }, template: Template, state: MapState): Promise<string> {
+export async function handlingOf(conduit: Conduit, where: { datasetId: string; pipelineId: string }, template: Template, state: MapState): Promise<string> {
   const element = state.target.kind === "item" ? template.entities.find((e) => e.ref === (state.target as { ref: string }).ref) : template.edges[state.target.index];
   const override = element !== undefined && isObject(element["handling"]) ? element["handling"] : null;
   const provenance = element !== undefined && isObject(element["provenance"]) ? element["provenance"] : null;
   let answer: { status: number; json: unknown };
   try {
-    const reply = await conduit({ method: "POST", path: v1("investigations", where.caseId, "ingest", "recipes", where.pipelineId, "map", "handling-preview"), json: { row_index: state.row, handling_override: override, provenance_override: provenance } });
+    const reply = await conduit({ method: "POST", path: v1("datasets", where.datasetId, "ingest", "recipes", where.pipelineId, "map", "handling-preview"), json: { row_index: state.row, handling_override: override, provenance_override: provenance } });
     answer = { status: reply.status, json: reply.json };
   } catch (error) {
     if (error instanceof ConduitUnreachable) return MAP_WORDS.handlingFailed;
@@ -530,8 +530,8 @@ export async function handlingOf(conduit: Conduit, where: { caseId: string; pipe
 }
 
 /** The profile's columns, as read for the person: their names and the adapters tried on each. */
-export async function columnsOf(conduit: Conduit, where: { caseId: string; pipelineId: string }): Promise<Column[] | "refused" | "failed" | "ended"> {
-  const read = await readOf(conduit, v1("investigations", where.caseId, "ingest", "recipes", where.pipelineId, "profile"));
+export async function columnsOf(conduit: Conduit, where: { datasetId: string; pipelineId: string }): Promise<Column[] | "refused" | "failed" | "ended"> {
+  const read = await readOf(conduit, v1("datasets", where.datasetId, "ingest", "recipes", where.pipelineId, "profile"));
   if (read.kind !== "read") return read.kind;
   if (!isObject(read.value) || !Array.isArray(read.value["columns"])) return "failed";
   return read.value["columns"].filter(isObject).map((c) => ({
@@ -543,7 +543,7 @@ export async function columnsOf(conduit: Conduit, where: { caseId: string; pipel
 /** The Map step as drawn: its reads made now (the sample row, and the catalogue while a field is being bound). */
 export async function mapViewOf(
   conduit: Conduit,
-  where: { caseId: string; pipelineId: string },
+  where: { datasetId: string; pipelineId: string },
   at: {
     template: Template;
     unmapped: Unmapped[];
@@ -584,7 +584,7 @@ export async function mapViewOf(
   // An item or a link the working copy does not hold (one removed since, or an address naming none): said, and nothing drawn.
   if (entity === undefined && link === undefined) return { ...base, heading: MAP_WORDS.open, read: "refused", words: MAP_WORDS.notInTemplate };
   if (at.columns === "refused" || at.columns === "failed") return { ...base, read: at.columns, words: at.columns === "refused" ? MAP_WORDS.refused : MAP_WORDS.failed };
-  const sample = await readOf(conduit, v1("investigations", where.caseId, "ingest", "recipes", where.pipelineId, "map", "sample-rows", String(state.row)));
+  const sample = await readOf(conduit, v1("datasets", where.datasetId, "ingest", "recipes", where.pipelineId, "map", "sample-rows", String(state.row)));
   if (sample.kind === "ended") return "ended";
   if (sample.kind !== "read" || !isObject(sample.value) || !isObject(sample.value["values"])) {
     const read = sample.kind === "refused" ? "refused" : "failed";

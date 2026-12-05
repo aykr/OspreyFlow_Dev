@@ -46,14 +46,14 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const page = (id: string): string => `/studio/runs/external?case=${CASE_ID}&pipeline=${id}`;
+const page = (id: string): string => `/studio/runs/external?dataset=${DATASET}&pipeline=${id}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const quotaOf = (html: string): string => textOf(/<div class="studio-quota"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
 const writes = (w: World) => w.conduit.calls.filter((c) => c.path.endsWith("/owned-externally") && c.method !== "GET");
 const act = (w: World, pipeline: string, action: string, fields: Record<string, string> = {}, csrf?: string | false) =>
-  w.post("/studio/runs/external", { case: CASE_ID, pipeline, action, ...fields }, csrf);
+  w.post("/studio/runs/external", { dataset: DATASET, pipeline, action, ...fields }, csrf);
 const REFUSED = "Reading this pipeline is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 
 describe("External orchestration on the GOV.UK tree (Scenario XO)", () => {
@@ -66,7 +66,7 @@ describe("External orchestration on the GOV.UK tree (Scenario XO)", () => {
     expect(quotaOf(p)).toBe("Runs today against the dataset's quota: 1 of 4 runs a day");
     expect(textOf(p)).toContain("An orchestrator such as Airflow may trigger a deployed pipeline through OspreyFlow's run API.");
     // The Runs place links here for each deployed pipeline.
-    expect(placeOf((await w.get(`/studio/runs?case=${CASE_ID}`)).text)).toContain(`<a class="govuk-link" href="/studio/runs/external?case=${CASE_ID}&amp;pipeline=r2">External orchestration and quota for Subscribers</a>`);
+    expect(placeOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text)).toContain(`<a class="govuk-link" href="/studio/runs/external?dataset=${DATASET}&amp;pipeline=r2">External orchestration and quota for Subscribers</a>`);
   });
 
   it("XO2: read by anyone else, the quota is set or used, and no count of today's runs is anywhere", async () => {

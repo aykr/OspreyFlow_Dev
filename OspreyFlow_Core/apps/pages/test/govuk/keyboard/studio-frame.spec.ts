@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { DATASET_NAME } from "../../support/studioWorld.js";
+import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
 import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 
 let assets: Assets;
@@ -34,7 +34,7 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       await page.getByRole("radio", { name: DATASET_NAME }).focus();
       await page.keyboard.press("ArrowRight");
       await expect(page.getByRole("radio", { name: OTHER_DATASET_NAME })).toBeChecked();
-      expect(page.url()).toBe(`${base}/studio?case=${CASE_ID}`);
+      expect(page.url()).toBe(`${base}/studio?dataset=${DATASET}`);
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Switch dataset" })).toBeFocused();
       await page.keyboard.press("Enter");
@@ -62,12 +62,12 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       // Sources is a page of this tree since slice IS5b1 (as Pipelines since IS4a and Runs since IS5d1): Enter on its tab opens it.
       await page.getByRole("link", { name: "2 Sources" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}`);
+      await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}`);
       await openStudio(page, base);
       // Model is a page of this tree since slice GS1: Enter on its tab opens it, on the same case, and asks the workspace nothing.
       await page.getByRole("link", { name: "1 Model · 2 proposed" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio/model?case=${CASE_ID}`);
+      await page.waitForURL(`${base}/studio/model?dataset=${DATASET}`);
       expect(await page.evaluate(() => sessionStorage.getItem("osprey.needsYou.opening"))).toBeNull();
     });
   });

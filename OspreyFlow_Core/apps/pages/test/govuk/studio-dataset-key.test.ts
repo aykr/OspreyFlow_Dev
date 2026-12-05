@@ -76,18 +76,22 @@ describe("Load data keyed by the dataset (FC14, R102)", () => {
 
   it("the dataset switch is a GET form of the unit's datasets with a button, carrying no case: a switch is its own address", async () => {
     const w = await make(person({ cases: [], unitDatasets: [{ id: DATASET, name: DATASET_NAME }, SECOND] }));
-    const page = await w.get(`/studio/pipelines?dataset=${DATASET}&case=case-harbour`);
+    // A page in Load data's frame (Sources; the Pipelines page stands on its own and lists the datasets as links).
+    const page = await w.get(`/studio/sources?dataset=${DATASET}&case=case-harbour`);
     const form = new JSDOM(page.text).window.document.querySelector("form#studio-switch");
     expect(form?.getAttribute("method")).toBe("get");
-    expect(form?.getAttribute("action")).toBe("/studio/pipelines");
+    expect(form?.getAttribute("action")).toBe("/studio/sources");
     expect(form?.querySelector('[name="case"]')).toBeNull();
     const choices = [...(form?.querySelectorAll('input[name="dataset"], select[name="dataset"] option') ?? [])].map((e) => e.getAttribute("value"));
     expect(choices).toEqual([DATASET, SECOND.id]);
     expect(form?.querySelector('button[type="submit"], button:not([type])')?.textContent?.trim()).toBe("Switch dataset");
     // The switch's own address opens on the dataset it names, with no redirect through a case.
-    const switched = await w.get(`/studio/pipelines?dataset=${SECOND.id}`);
+    const switched = await w.get(`/studio/sources?dataset=${SECOND.id}`);
     expect(switched.status).toBe(200);
-    expect(switched.text).toMatch(/<h1[^>]*>Load data · Second dataset \(synthetic\)<\/h1>|Second dataset \(synthetic\)/);
+    expect(switched.text).toMatch(/<h1[^>]*>Load data · Second dataset \(synthetic\)<\/h1>/);
+    // The Pipelines page, with no dataset named, lists the unit's datasets, each a link keyed by the dataset.
+    const chooser = await w.get("/studio/pipelines");
+    expect(chooser.text).toContain(`href="/studio/pipelines?dataset=${SECOND.id}"`);
     // An old link's case is ignored: no case is read.
     expect(w.conduit.calls.filter((c) => c.path.startsWith("/v1/investigations"))).toEqual([]);
   });

@@ -33,7 +33,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PATH = `/studio/model?case=${CASE_ID}`;
+const PATH = `/studio/model?dataset=${DATASET}`;
 const ME = "alice-1";
 const REV = "rev-seed";
 
@@ -111,7 +111,7 @@ describe("the Model step as one view in three panels (batch 1, slice 15; the des
 
   it("MP3: ticking FIBO pins it at the deployment's own version and keeps NIEM's pin; the draft's own types, lists, version and revision are sent as they are", async () => {
     const w = await make();
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "save-starting-point", packs: "fibo", expected_version: "2", expected_revision: REV });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "save-starting-point", packs: "fibo", expected_version: "2", expected_revision: REV });
     expect(res.status).toBe(200);
     // Only FIBO was ticked in that post: NIEM is left out.
     expect(puts(w).map((c) => JSON.parse(c.body))).toEqual([{ packs: { fibo: 2 }, extensions: [BERTH, VESSEL, MOORED], reference_lists: ["Watched berths"], expected_version: 2, expected_revision: REV }]);
@@ -125,13 +125,13 @@ describe("the Model step as one view in three panels (batch 1, slice 15; the des
 
   it("MP4: a pack the deployment does not carry is said, and nothing is sent", async () => {
     const w = await make();
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "save-starting-point", packs: "stix", expected_version: "2", expected_revision: REV });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "save-starting-point", packs: "stix", expected_version: "2", expected_revision: REV });
     expect(res.status).toBe(422);
     expect(puts(w)).toHaveLength(0);
     expect(textOf(res.text)).toContain("This deployment does not carry the Cyber threat analytics (STIX 2.1) pack, so it cannot be added to the starting point.");
     // The ontology unread: no pack is pinned on a guess either.
     const unread = await make(ME, draft(), "fails");
-    const r2 = await unread.post("/studio/model", { case: CASE_ID, action: "save-starting-point", packs: "fibo", expected_version: "2", expected_revision: REV });
+    const r2 = await unread.post("/studio/model", { dataset: DATASET, action: "save-starting-point", packs: "fibo", expected_version: "2", expected_revision: REV });
     expect(r2.status).toBe(502);
     expect(puts(unread)).toHaveLength(0);
   });
@@ -170,7 +170,7 @@ describe("the Model step as one view in three panels (batch 1, slice 15; the des
     const w = await make();
     const lists = region((await w.get(PATH)).text, "Reference lists");
     expect(Array.from(lists?.querySelectorAll("li") ?? []).map((li) => textOf(li.innerHTML))).toEqual(["Watched berths"]);
-    expect(lists?.querySelector("a")?.getAttribute("href")).toBe(`/studio/model?case=${CASE_ID}&view=lists`);
+    expect(lists?.querySelector("a")?.getAttribute("href")).toBe(`/studio/model?dataset=${DATASET}&view=lists`);
     const none = await make(ME, draft({ reference_lists: [] }));
     expect(textOf(region((await none.get(PATH)).text, "Reference lists")?.innerHTML ?? "")).toContain("This model has no reference lists yet.");
   });
@@ -187,8 +187,8 @@ describe("the Model step as one view in three panels (batch 1, slice 15; the des
     const html = (await w.get(PATH)).text;
     const actions = doc(html).querySelector(".studio-model-actions");
     expect(Array.from(actions?.querySelectorAll("a") ?? []).map((a) => [textOf(a.innerHTML), a.getAttribute("href")])).toEqual([
-      ["See the impact and make it live", `/studio/model?case=${CASE_ID}&view=make-live`],
-      ["Versions, newest first", `/studio/model?case=${CASE_ID}&view=versions`],
+      ["See the impact and make it live", `/studio/model?dataset=${DATASET}&view=make-live`],
+      ["Versions, newest first", `/studio/model?dataset=${DATASET}&view=versions`],
     ]);
   });
 
