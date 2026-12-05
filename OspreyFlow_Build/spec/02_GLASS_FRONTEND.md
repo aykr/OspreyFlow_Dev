@@ -1205,7 +1205,10 @@ stands, *Expand*, *Show links* for two or more, *Ask the model about these…*,
 *Save as a view*, *Remove from view*, *Clear*). With one node selected, its own entries follow: **Expand by link type**, each type with
 the count of its links the reader may see (the preview's `link_count`) in a quieter tone at the right edge,
 the types with none folded into one line ("7 types with no links") that opens in place; then
-**Actions** (explain cluster, view messages, mark for suppression and the rest), below a hairline. With
+**Actions** (explain cluster, view messages, mark for suppression and the rest), below a hairline.
+On the GOV.UK live graph, a vehicle's or a person's Actions open with *Play on the map* (R62), so the
+entries that were there keep their places and End still reaches the last of them (`keyboard/graph-map-switch.spec.ts`
+GS3; `keyboard/live-graph.spec.ts` LS5, LM5, LF1). With
 two selected, the pair's own (*Link to*, *Split from*, *Find paths to*) follow instead; with more, the
 selection's actions alone. In the menu the arrow keys step through the entries, Home and End go to the
 ends; the headings are not focusable. The menu never opens over the bottom bar: once drawn it moves up

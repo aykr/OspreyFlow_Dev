@@ -289,8 +289,9 @@ function start(): void {
     selected: () => ring,
     isDrawn: (id) => isDrawn(dataOf(id) as never),
     // The item's own entries: the pathfinder (GG4g2), the suppression mark (GG2g4), Set picture… (GG2h1), then why its group is shown as one (GG4i3), last.
-    // Batch 7 (R32, R62): *Play on the map* on a vehicle or a person, before why its group is shown as one.
-    nodeItems: (id) => [...pathItems(id), ...markItems(id), ...pictureItems(id), ...playItems(id), ...explain.menuItems(id)],
+    // Batch 7 (R32, R62): *Play on the map* on a vehicle or a person heads them, so the entries that were there keep their places and
+    // End still reaches the last of them (spec 02 §3.1d; `keyboard/live-graph.spec.ts` LM5, LF1; `keyboard/graph-map-switch.spec.ts` GS3).
+    nodeItems: (id) => [...playItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
