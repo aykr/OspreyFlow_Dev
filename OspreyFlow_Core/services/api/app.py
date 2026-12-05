@@ -659,8 +659,15 @@ from .auth import PrincipalResolutionError, PrincipalResolver, bearer_scheme
 from .batch_expansion import BatchExpandBindings, BatchNotFound, BatchRunning
 from .batch_expansion import read as read_batch_expansion
 from .batch_expansion import submit as submit_batch_expansion
-from .board_store import BoardItemStore, InMemoryBoardItemStore, PostgresBoardItemStore
+from .board_store import BoardItem, BoardItemStore, InMemoryBoardItemStore, PostgresBoardItemStore
 from .boards import BoardNotFound, Boards, DrawingRefused, ItemNotFound, NotTheBoardsCreator
+from .submissions import (
+    InMemorySubmissionStore,
+    PostgresSubmissionStore,
+    Submission,
+    SubmissionRefused,
+    SubmissionStore,
+)
 from .case_brief import (
     AttachmentKind,
     BriefAttachmentBody,
@@ -738,6 +745,7 @@ from .dataset_scope import (
     DrawnOnItsBoard,
     NoAnalystLayerError,
     UnknownDatasetError,
+    case_reads,
     holds_a_level_in,
     made_in,
     outside_any_case,
@@ -1419,6 +1427,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     dataset_load_store = await PostgresDatasetLoadStore.connect(config.postgres.dsn)
     # ADR-143 decisions 4 and 5: what each board holds, by id, and the watches drawing sets.
     board_item_store = await PostgresBoardItemStore.connect(config.postgres.dsn)
+    # R94 (FS1): submitted data's states, after the board's registry, whose items it migrates once.
+    submission_store = await PostgresSubmissionStore.connect(config.postgres.dsn)
     promotion_store = await PostgresPromotionStore.connect(config.postgres.dsn)
     app.state.datasets = datasets_store
     litellm_client = LiteLLMClient(LiteLLMConfig.from_env())
@@ -1638,6 +1648,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.run_orders = run_order_store
     app.state.dataset_loads = dataset_load_store
     app.state.board_items = board_item_store
+    app.state.submissions = submission_store
     app.state.promotions = promotion_store
     app.state.extraction_candidates = extraction_candidates
     app.state.model = model
@@ -1865,6 +1876,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.dataset_loads = None
         await board_item_store.close()
         app.state.board_items = None
+        await submission_store.close()
+        app.state.submissions = None
         await promotion_store.close()
         app.state.promotions = None
         # Every case's level check reads it (its packs, ADR-126 Amendment 2): a closed store left
@@ -2139,6 +2152,18 @@ def get_case_views(request: Request) -> CaseViewStore:
 
 
 CaseViewsDep = Annotated[CaseViewStore, Depends(get_case_views)]
+
+
+def get_submissions(request: Request) -> SubmissionStore:
+    """R94 (FS1). The lifespan sets the Postgres store; a test app with no lifespan gets an in-memory one."""
+    store = getattr(request.app.state, "submissions", None)
+    if store is None:
+        store = InMemorySubmissionStore()
+        request.app.state.submissions = store
+    return store  # type: ignore[no-any-return]
+
+
+SubmissionsDep = Annotated[SubmissionStore, Depends(get_submissions)]
 
 
 def get_board_items(request: Request) -> BoardItemStore:
@@ -5367,6 +5392,7 @@ def get_boards(
     ontology: OntologyDep,
     scheme: HandlingSchemeDep,
     models: TargetModelsDep,
+    submissions: SubmissionsDep,
 ) -> Boards:
     return Boards(
         graph=graph,
@@ -5381,10 +5407,160 @@ def get_boards(
         case_types=getattr(request.app.state, "link_types", None),
         deployment_ceiling=_deployment_ceiling(request),
         analytics=getattr(request.app.state, "analytics", None),
+        submissions=submissions,
     )
 
 
 BoardsDep = Annotated[Boards, Depends(get_boards)]
+
+
+# --- R94 (FS1): submitted data --------------------------------------------------------------------
+# Each item drawn on a board is *Added*; another person verifies it, with a comment, or rejects it with a reason; a holder of
+# *Merge submitted data* sees the verified items of their unit's datasets in Load data's queue and may reject one there (the
+# merge itself, a load, is FC11's, which calls the store's `merge` in the same act). The store holds the two-person rule per
+# item. Every read and write here reads the item's element through the graph as the caller (rule 3): an item the caller may
+# not read is the missing item's 404, word for word.
+
+_SUBMISSION_MISSING = {"error": "submission_not_found", "message": "There is no such submitted item."}
+_SUBMISSION_STATUS = {"own_item": 409, "wrong_state": 409, "exists": 409, "words_required": 422, "too_long": 422}
+
+
+class SubmissionView(BaseModel):
+    item_id: str
+    kind: str
+    case_id: str
+    dataset_id: str
+    state: str
+    added_by: str
+    added_at: datetime
+    verified_by: str | None = None
+    verified_at: datetime | None = None
+    verified_comment: str | None = None
+    rejected_by: str | None = None
+    rejected_at: datetime | None = None
+    rejected_reason: str | None = None
+    merged_by: str | None = None
+    merged_at: datetime | None = None
+
+
+class VerifySubmissionBody(BaseModel):
+    comment: str = Field(max_length=4000)
+
+
+class RejectSubmissionBody(BaseModel):
+    reason: str = Field(max_length=4000)
+
+
+def _submission_view(held: Submission, item: BoardItem) -> SubmissionView:
+    return SubmissionView(kind=item.kind, **{k: getattr(held, k) for k in SubmissionView.model_fields if k != "kind"})
+
+
+def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
+    if refusal.code == "not_found":
+        return HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    return HTTPException(status_code=_SUBMISSION_STATUS[refusal.code], detail={"error": refusal.code, "message": str(refusal)})
+
+
+async def _readable_submission(
+    case_id: str, item_id: str, principal: Principal, boards: Boards, submissions: SubmissionStore
+) -> tuple[Submission, BoardItem]:
+    held = await submissions.get(item_id)
+    readable = await boards.readable_items(case_id, principal) if held is not None and held.case_id == case_id else {}
+    if held is None or item_id not in readable:
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    return held, readable[item_id]
+
+
+@app.get("/v1/investigations/{investigation_id}/submissions", dependencies=[Depends(require_case_read())])
+async def list_submissions_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, boards: BoardsDep, submissions: SubmissionsDep
+) -> list[SubmissionView]:
+    """The case's submitted items and their states, those whose element the reader may read alone (rule 3)."""
+    readable = await boards.readable_items(investigation.id, principal)
+    return [_submission_view(s, readable[s.item_id]) for s in await submissions.of_case(investigation.id) if s.item_id in readable]
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/submissions/{item_id}/verify",
+    dependencies=[Depends(require_right(Right.VERIFY_SUBMITTED))],
+)
+async def verify_submission_route(
+    item_id: str, body: VerifySubmissionBody, investigation: InvestigationEditorDep, principal: PrincipalDep,
+    boards: BoardsDep, submissions: SubmissionsDep, audit: AuditDep,
+) -> SubmissionView:  # fmt: skip
+    """*Verify*: another person's item, with a comment (R94); Editor or above on the case (the draft's question 1 (a))."""
+    _, item = await _readable_submission(investigation.id, item_id, principal, boards, submissions)
+    try:
+        done = await submissions.verify(item_id, by=principal.id, comment=body.comment)
+    except SubmissionRefused as refusal:
+        raise _submission_refused(refusal) from refusal
+    await _audit_board(audit, principal, "submission_verified", investigation.id, item_id=item_id)
+    return _submission_view(done, item)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/submissions/{item_id}/reject",
+    dependencies=[Depends(require_right(Right.VERIFY_SUBMITTED))],
+)
+async def reject_submission_route(
+    item_id: str, body: RejectSubmissionBody, investigation: InvestigationEditorDep, principal: PrincipalDep,
+    boards: BoardsDep, submissions: SubmissionsDep, audit: AuditDep,
+) -> SubmissionView:  # fmt: skip
+    """*Reject*: back to *Added* with its reason, by anyone but its adder (R94)."""
+    _, item = await _readable_submission(investigation.id, item_id, principal, boards, submissions)
+    try:
+        done = await submissions.reject(item_id, by=principal.id, reason=body.reason)
+    except SubmissionRefused as refusal:
+        raise _submission_refused(refusal) from refusal
+    await _audit_board(audit, principal, "submission_rejected", investigation.id, item_id=item_id)
+    return _submission_view(done, item)
+
+
+async def _queued(
+    principal: Principal, investigations: InvestigationStore, datasets: DatasetStore, boards: Boards,
+    submissions: SubmissionStore,
+) -> list[tuple[Submission, BoardItem]]:  # fmt: skip
+    """The verified items of the cases the caller's own case list holds (the adapter's `list_for`: under R90 a Data engineer
+    works every case of their unit), each read through the graph as the caller scoped to that case's datasets, as a case
+    route reads them (`case_reads`; rule 3). Nothing is filtered after retrieval."""
+    out: list[tuple[Submission, BoardItem]] = []
+    for case, _level in await investigations.list_for(principal):
+        verified = [held for held in await submissions.of_case(case.id) if held.state == "verified"]
+        if not verified:
+            continue
+        read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)
+        readable = await boards.readable_items(case.id, principal.model_copy(update={"datasets": read}))
+        out += [(held, readable[held.item_id]) for held in verified if held.item_id in readable]
+    return sorted(out, key=lambda pair: (pair[0].verified_at or pair[0].added_at, pair[0].item_id))
+
+
+@app.get("/v1/submissions/queue", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
+async def submissions_queue_route(
+    principal: PrincipalDep, investigations: InvestigationsDep, datasets: DatasetsDep, boards: BoardsDep,
+    submissions: SubmissionsDep,
+) -> list[SubmissionView]:  # fmt: skip
+    """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases."""
+    queued = await _queued(principal, investigations, datasets, boards, submissions)
+    return [_submission_view(held, item) for held, item in queued]
+
+
+@app.post("/v1/submissions/{item_id}/reject", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
+async def reject_queued_submission_route(
+    item_id: str, body: RejectSubmissionBody, principal: PrincipalDep, investigations: InvestigationsDep,
+    datasets: DatasetsDep, boards: BoardsDep, submissions: SubmissionsDep, audit: AuditDep,
+) -> SubmissionView:  # fmt: skip
+    """A merger's *Reject* from the queue: back to *Added* with its reason (R94). An item not in their queue is missing."""
+    found = await _queued(principal, investigations, datasets, boards, submissions)
+    queued = {held.item_id: (held, item) for held, item in found}
+    if item_id not in queued:
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    held, item = queued[item_id]
+    try:
+        done = await submissions.reject(item_id, by=principal.id, reason=body.reason)
+    except SubmissionRefused as refusal:
+        raise _submission_refused(refusal) from refusal
+    await _audit_board(audit, principal, "submission_rejected", held.case_id, item_id=item_id)
+    return _submission_view(done, item)
 
 
 async def _audit_board(

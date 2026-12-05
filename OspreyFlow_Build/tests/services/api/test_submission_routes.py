@@ -26,6 +26,7 @@ from services.api.app import app
 from services.api.submissions import InMemorySubmissionStore
 
 from schemas.domain import Principal
+from services.api.investigations import AccessLevel
 
 from .test_boards import PEOPLE, UNIT, K, _as, _board, _item
 from .test_boards import world as world  # noqa: F401  (the boards' fixture, used below)
@@ -41,6 +42,9 @@ def subs(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[In
     monkeypatch.setattr(app.state, "submissions", store, raising=False)
     monkeypatch.setitem(PEOPLE, "erin", ERIN)
     monkeypatch.setitem(PEOPLE, "otto", OTTO)
+    # R90: a Data engineer of the case's unit works it, an Editor (the real store derives it; this world's fake is granted it).
+    # Otto, of another unit, holds nothing on it.
+    monkeypatch.setitem(world.cases.grants[K], "erin", AccessLevel.EDITOR)
     yield store
 
 
@@ -110,7 +114,8 @@ def test_the_queue_is_the_mergers_and_holds_their_units_verified_items(subs: InM
 
 
 def test_an_item_the_reader_may_not_read_is_never_told(subs: InMemorySubmissionStore) -> None:
-    secret = _drawn("alice", marking="SECRET")
+    # Above Bob's OFFICIAL clearance, within the case's ceiling (OFFICIAL-SENSITIVE).
+    secret = _drawn("alice", marking="OFFICIAL-SENSITIVE")
     listed = _as("bob").get(f"/v1/investigations/{K}/submissions").json()
     assert secret not in [r["item_id"] for r in listed]
     status, body = _verify(secret, "bob")

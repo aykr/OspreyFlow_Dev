@@ -86,6 +86,7 @@ from schemas.domain import (
 )
 
 from .board_store import BoardItem, BoardItemStore, new_item, new_watch
+from .submissions import SubmissionStore
 from .case_views import CaseViewStore, StoredCaseView, ViewNotFound
 from .dataset_scope import analyst_writes_into
 from .datasets import COMPOSITE, DRAWN, Dataset, DatasetStore
@@ -176,6 +177,25 @@ class Boards:
     #: ADR-010 Amendment 3 decision 7: where a drawn node's raised marking is requested for its
     #: events. `None` only where a board is built without an analytics store (the unit tests).
     analytics: Any = None
+    #: R94 (FS1): each item drawn is submitted data, *Added* by its drawer. `None` only where a board is built without one (the
+    #: unit tests); the app always gives one.
+    submissions: SubmissionStore | None = None
+
+    async def _register(self, item: BoardItem, watch: DrawnWatch | None) -> None:
+        """The board's registry and, for R94, the submission store: each item drawn is *Added* by its drawer."""
+        await self.items.add(item, watch)
+        if self.submissions is not None:
+            await self.submissions.add(item.item_id, case_id=item.case_id, dataset_id=item.dataset_id, by=item.author)
+
+    async def readable_items(self, case_id: str, principal: Principal) -> dict[str, BoardItem]:
+        """The case's live items whose element the reader may read, by item id: each element read through the graph as the
+        principal (rule 3), so an item the reader may not read is not there, exactly as a missing one."""
+        live = [i for i in await self.items.in_case(case_id) if i.withdrawn_at is None]
+        nodes = [i.element_id for i in live if i.kind == "node"]
+        edges = [i.element_id for i in live if i.kind != "node"]
+        seen = {n.id for n in (await self.graph.get_nodes(nodes, principal) if nodes else [])}
+        seen |= {e.id for e in (await self.graph.get_edges(edges, principal) if edges else [])}
+        return {i.item_id: i for i in live if i.element_id in seen}
 
     # --- where drawing goes ---------------------------------------------------------------
 
@@ -574,7 +594,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, item_id=item_id,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self.items.add(item, watch)
+        await self._register(item, watch)
         await self.views.update_board(
             board.case_id, board.id, principal.id,
             layout={node_id: NodePosition(x=given.x, y=given.y)},
@@ -650,7 +670,7 @@ class Boards:
             source=given.source, target=given.target,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self.items.add(item, watch)
+        await self._register(item, watch)
         return DrawnItemMade(element_id=edge_id, item_id=item_id, watch_id=watch.id)
 
     async def move(
@@ -990,7 +1010,7 @@ class Boards:
         _, ids = await self._write(nodes, edges)
         # Registered as the board's own, so withdrawing the drawn node takes the decision with it,
         # as it takes a drawn link (the orchestrator's review of L3.3, finding 3).
-        await self.items.add(
+        await self._register(
             new_item(
                 board_id=board.id, case_id=board.case_id, kind="match", element_id=ids[0],
                 author=principal.id, dataset_id=into.dataset_id, source=drawn.id,
@@ -1076,7 +1096,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, source=document_id,
             target=subject.element_id,
         )  # fmt: skip
-        await self.items.add(item, None)
+        await self._register(item, None)
         return DrawnItemMade(element_id=edge_id, item_id=item.item_id)
 
     async def _current_picture(
