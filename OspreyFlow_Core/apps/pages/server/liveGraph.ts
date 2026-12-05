@@ -41,7 +41,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
-import { GRAPH_MAP_WORDS, playOnGraphMapHref, switchOf } from "./views/batch7GraphMapWords.js";
+import { GRAPH_MAP_WORDS, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { ASK_BESIDE_WORDS, ASK_FORM_WORDS, ASK_WORDS, askView, offers } from "./views/askWords.js";
@@ -398,11 +398,10 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
   // Batch 7 (R68): the Graph | Map switch; (R32, R62) an item open in the inspector offers to play it on the graph's map. The page does
   // not read the item's type here: the map says when it is not one of the graph's vehicles or people.
-  const graphSwitch = switchOf(caseId, "graph");
   const playOnMap = inspect !== null && "node" in inspect ? { text: GRAPH_MAP_WORDS.playOnMap, href: playOnGraphMapHref(caseId, inspect.node) } : undefined;
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
-  const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), graphSwitch, playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   const status = drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200);
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.

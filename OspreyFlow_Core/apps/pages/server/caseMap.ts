@@ -57,7 +57,7 @@ import type { PageModule } from "./pages.js";
 import { inside, readBoundary, ringOf } from "./views/batch6Boundary.js";
 import { BOUNDARY_WORDS, MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
 import { PLAY_CHOOSE_WORDS } from "./views/batch7TrailWords.js";
-import { GRAPH_MAP_WORDS, graphMapHref, switchOf } from "./views/batch7GraphMapWords.js";
+import { GRAPH_MAP_WORDS, graphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseNameOf } from "./views/liveGraphWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
@@ -406,7 +406,6 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       name: opened.name,
       heading: opened.heading,
       lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
-      graphSwitch: switchOf(caseId, graphMode ? "map" : null),
       graphWords: GRAPH_MAP_WORDS,
       items,
       noPlaces,

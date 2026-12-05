@@ -15,7 +15,6 @@ import { TRAIL_TYPES } from "./batch7TrailWords.js";
 
 export const GRAPH_MAP_WORDS = {
   /** The switch's navigation landmark. */
-  switchLabel: "Show this case as",
   graph: "Graph",
   map: "Map",
   title: (caseName: string): string => `${caseName}: the graph now, on a map`,
@@ -50,23 +49,6 @@ export function playOnGraphMapHref(caseId: string, itemId: string): string {
 /** Whether an item of `type` can be played on the map: the trail's own subjects, vehicles and people (R32). */
 export function playable(type: string): boolean {
   return (TRAIL_TYPES as readonly string[]).includes(type);
-}
-
-export interface SwitchLink {
-  text: string;
-  href: string;
-  current: boolean;
-}
-
-/** The switch's two links, with the one for the page the person is on marked (`null`: a saved view's map, which is neither). */
-export function switchOf(caseId: string, here: "graph" | "map" | null): { label: string; links: SwitchLink[] } {
-  return {
-    label: GRAPH_MAP_WORDS.switchLabel,
-    links: [
-      { text: GRAPH_MAP_WORDS.graph, href: caseGraphPageHref(caseId), current: here === "graph" },
-      { text: GRAPH_MAP_WORDS.map, href: graphMapHref(caseId), current: here === "map" },
-    ],
-  };
 }
 
 /**
