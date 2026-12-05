@@ -1,22 +1,23 @@
-"""Load data's pipeline routes on a dataset, with no case (FC14; R90, R102; ADR-140 Amendment 25 draft,
-decisions 2 to 4, for the owner).
+"""Load data's pipeline routes on a dataset, never a case (FC14, WP-DS; R90, R102; ADR-140 Amendment 25, approved by
+the owner on 5 December 2026, decisions 1 to 4: "move, don't twin").
 
-Every pipeline route of a case (`/v1/investigations/{investigation_id}/ingest/…`, and the dataset map's load) has a
-dataset twin (`/v1/datasets/{dataset_id}/…`) asking the same checks, behind the dataset's own gate in place of the
-case's level. What a mistake would do, and the case that catches it:
+The Studio's routes moved from `/v1/investigations/{investigation_id}/ingest/…` to `/v1/datasets/{dataset_id}/ingest/…`
+(and the dataset map's load to `POST /v1/datasets/{dataset_id}/loads`), behind the dataset's own gate; the case routes are
+gone. What a mistake would do, and the case that catches it:
 
-- a case route left with no twin, so a page of Load data still needs a case
-  (`test_every_pipeline_route_of_a_case_has_its_dataset_twin`);
-- a twin asking fewer checks than its case route, or none of the dataset's gate, or a case's level
-  (`test_each_twin_asks_its_case_routes_checks_behind_the_datasets_gate`);
-- a twin answering another unit's person in any way but as for a dataset that does not exist (rules 3 and 4, at
-  each route: `test_each_twin_answers_another_unit_as_for_a_missing_dataset`);
+- a pipeline, source, run or load route under a case, so loading goes through a case again (guard (a):
+  `test_no_route_under_a_case_handles_loading`);
+- a moved route missing, or reached without the dataset's gate, or asking a case's level
+  (`test_every_load_data_route_is_on_the_dataset_behind_its_gate`);
+- a route answering another unit's person in any way but as for a dataset that does not exist (rules 3 and 4, at each
+  route: `test_each_route_answers_another_unit_as_for_a_missing_dataset`);
 - the pipelines of another dataset, or another unit, listed through a dataset
   (`test_the_list_through_a_dataset_is_that_datasets_and_needs_no_case`);
-- a run, a schedule or the checks through a dataset said to be some case's: a run records no case, a schedule keeps
-  none, and the checks offered are the deployment's alone, never a case's rule
-  (`test_a_run_through_a_dataset_records_no_case`, `test_a_schedule_set_through_a_dataset_keeps_no_case`,
-  `test_the_checks_through_a_dataset_are_the_deployments_alone`).
+- a run, a schedule or the checks said to be some case's: a run records no case, a schedule keeps none, and the checks
+  offered are the deployment's alone, never a case's rule (`test_a_run_through_a_dataset_records_no_case`,
+  `test_a_schedule_set_through_a_dataset_keeps_no_case`, `test_the_checks_through_a_dataset_are_the_deployments_alone`).
+
+Each route's right is the rights table's (`test_route_rights.py`), held by its handler's name.
 """
 
 from __future__ import annotations
@@ -43,9 +44,36 @@ from .test_place_routes import _checks
 
 CASE = "/v1/investigations/{investigation_id}/"
 DATASET = "/v1/datasets/{dataset_id}/"
-#: Case routes that are not Load data's and so have no twin: a document's extraction and its candidates are a
-#: case's own work, and held rows are released from the case's Rules and alerts (ADR-140 Amendment 25 draft, Q1).
-NOT_LOAD_DATA = ("ingest/extract", "ingest/candidates", "/held-rows/")
+#: Under a case's `ingest/` but a case's own document work, not loading: a document's extraction and its candidates
+#: (FC10, which closes the findings route, removes them). Named, so a new one fails.
+CASE_DOCUMENT_WORK = {
+    "/v1/investigations/{investigation_id}/ingest/extract",
+    "/v1/investigations/{investigation_id}/ingest/candidates",
+    "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/accept",
+    "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/reject",
+}
+#: What loading is, in a path under a case: the Studio's `ingest/` (pipelines, their sources' files, runs, schedules)
+#: and a dataset's loads.
+LOADING = ("ingest/", "/loads")
+#: Every Load data route that was a case's, as it is now (method, path): 32, none left behind.
+MOVED = {
+    ("GET", "ingest/source-files"), ("POST", "ingest/source-files"), ("POST", "ingest/recipes"),
+    ("GET", "ingest/recipes"), ("GET", "ingest/recipe-registry"), ("GET", "ingest/recipes/{recipe_id}"),
+    ("PATCH", "ingest/recipes/{recipe_id}"), ("PUT", "ingest/recipes/{recipe_id}/pipeline"),
+    ("GET", "ingest/recipes/{recipe_id}/pipeline/yaml"), ("PUT", "ingest/recipes/{recipe_id}/pipeline/yaml"),
+    ("POST", "ingest/recipes/{recipe_id}/sql-check"), ("GET", "ingest/recipes/{recipe_id}/profile"),
+    ("PUT", "ingest/recipes/{recipe_id}/row-template"),
+    ("GET", "ingest/recipes/{recipe_id}/map/sample-rows/{row_index}"),
+    ("POST", "ingest/recipes/{recipe_id}/staging-preview"), ("POST", "ingest/recipes/{recipe_id}/map/handling-preview"),
+    ("POST", "ingest/recipes/{recipe_id}/verify"), ("POST", "ingest/recipes/{recipe_id}/preview-graph"),
+    ("GET", "ingest/recipes/{recipe_id}/checks"), ("PUT", "ingest/recipes/{recipe_id}/checks"),
+    ("POST", "ingest/recipes/{recipe_id}/publish"), ("PATCH", "ingest/recipes/{recipe_id}/schedule"),
+    ("POST", "ingest/recipes/{recipe_id}/schedule/pause"), ("POST", "ingest/recipes/{recipe_id}/schedule/resume"),
+    ("GET", "ingest/recipes/{recipe_id}/runs"), ("POST", "ingest/recipes/{recipe_id}/versions"),
+    ("POST", "ingest/recipes/{recipe_id}/run"), ("GET", "ingest/recipes/{recipe_id}/owned-externally"),
+    ("PUT", "ingest/recipes/{recipe_id}/owned-externally"), ("DELETE", "ingest/recipes/{recipe_id}/owned-externally"),
+    ("GET", "ingest/recipes/{recipe_id}/quota"), ("POST", "loads"),
+}  # fmt: skip
 
 PEOPLE = {
     name: Principal(id=pid, clearance="SECRET", org_unit=unit, roles=["data_engineer"])
@@ -60,28 +88,9 @@ def _routes() -> list[APIRoute]:
     return [r for r in app.routes if isinstance(r, APIRoute)]
 
 
-def _twin_path(path: str) -> str | None:
-    """The dataset twin's path of a case route of Load data, or `None` when the route is not Load data's."""
-    rest = path.removeprefix(CASE)
-    if rest == path or any(x in path for x in NOT_LOAD_DATA):
-        return None
-    if rest.startswith("ingest/"):
-        return DATASET + rest
-    if rest == "datasets/{dataset_id}/loads":
-        return DATASET + "loads"
-    return None
-
-
-def _pairs() -> list[tuple[str, APIRoute, APIRoute | None]]:
+def _moved() -> list[tuple[str, APIRoute]]:
     by = {(m, r.path): r for r in _routes() for m in r.methods}
-    found = []
-    for route in _routes():
-        twin_path = _twin_path(route.path)
-        if twin_path is None:
-            continue
-        for method in sorted(route.methods):
-            found.append((method, route, by.get((method, twin_path))))
-    return found
+    return [(m, by[(m, DATASET + rest)]) for m, rest in sorted(MOVED) if (m, DATASET + rest) in by]
 
 
 def _dependency_calls(dependant: Any) -> list[Any]:
@@ -92,24 +101,37 @@ def _dependency_calls(dependant: Any) -> list[Any]:
     return calls
 
 
-def test_every_pipeline_route_of_a_case_has_its_dataset_twin() -> None:
-    pairs = _pairs()
-    assert len(pairs) >= 30, "the case's pipeline routes were not found"
-    missing = [f"{m} {r.path}" for m, r, twin in pairs if twin is None]
-    assert missing == []
+def _case_loading_routes(routes: list[APIRoute]) -> list[str]:
+    return sorted(
+        f"{','.join(sorted(r.methods))} {r.path}" for r in routes
+        if r.path.startswith(CASE) and r.path not in CASE_DOCUMENT_WORK
+        and any(x in r.path.removeprefix(CASE) for x in LOADING)
+        and "/held-rows/" not in r.path  # the held rows' move is its own step (WP-DS item 3, Q1)
+    )  # fmt: skip
 
 
-@pytest.mark.parametrize("method,path", [(m, r.path) for m, r, _ in _pairs()])
-def test_each_twin_asks_its_case_routes_checks_behind_the_datasets_gate(
-    method: str, path: str
-) -> None:
-    case_route = next(r for r in _routes() if r.path == path and method in r.methods)
-    twin = next(t for m, r, t in _pairs() if r is case_route and m == method)
-    assert twin is not None
-    assert _checks(twin) == _checks(case_route)
-    calls = _dependency_calls(twin.dependant)
-    assert require_studio_dataset in calls
-    assert not [c for c in calls if getattr(c, "required_level", None) is not None]
+def test_no_route_under_a_case_handles_loading() -> None:
+    """Guard (a), WP-DS item 5: no route under `/v1/investigations/` handles loading. It fails if anyone puts a pipeline,
+    source, run or load route back under a case."""
+    assert _case_loading_routes(_routes()) == []
+
+
+def test_the_guard_finds_a_case_route_that_loads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the guard, shown red on the shape the mistake takes: a pipeline route registered under a case."""
+    planted = APIRoute("/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/run", lambda: None,
+                       methods=["POST"])  # fmt: skip
+    assert _case_loading_routes([*_routes(), planted]) == [
+        "POST /v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/run"
+    ]
+
+
+def test_every_load_data_route_is_on_the_dataset_behind_its_gate() -> None:
+    found = _moved()
+    assert {(m, r.path.removeprefix(DATASET)) for m, r in found} == MOVED
+    for method, route in found:
+        calls = _dependency_calls(route.dependant)
+        assert require_studio_dataset in calls, (method, route.path)
+        assert not [c for c in calls if getattr(c, "required_level", None) is not None], (method, route.path)
 
 
 class _Resolver:
@@ -245,10 +267,8 @@ def _concrete(path: str, dataset: str) -> str:
     )
 
 
-@pytest.mark.parametrize(
-    "method,path", [(m, t.path) for m, _, t in _pairs() if t is not None]
-)
-def test_each_twin_answers_another_unit_as_for_a_missing_dataset(
+@pytest.mark.parametrize("method,path", [(m, r.path) for m, r in _moved()])
+def test_each_route_answers_another_unit_as_for_a_missing_dataset(
     world: SimpleNamespace, method: str, path: str
 ) -> None:
     """Rules 3 and 4 at each route: the stranger (another unit) is answered as a dataset that does not exist is, whole,
@@ -260,11 +280,9 @@ def test_each_twin_answers_another_unit_as_for_a_missing_dataset(
     missing = world.client.request(
         method, _concrete(path, "no-such"), headers=_as("stranger"), json={}
     )
-    twin = next(
-        t for m, _, t in _pairs() if t is not None and t.path == path and m == method
-    )
+    route = next(r for m, r in _moved() if r.path == path and m == method)
     held = {str(r) for r in rights_for(PEOPLE["stranger"].roles)}
-    assert theirs.status_code == (404 if _checks(twin) <= held else 403), theirs.text
+    assert theirs.status_code == (404 if _checks(route) <= held else 403), theirs.text
     assert (theirs.status_code, theirs.json()) == (missing.status_code, missing.json())
 
 

@@ -618,23 +618,14 @@ def _declared(route: APIRoute) -> str | None:
     return None
 
 
-def _table(routes: dict[str, APIRoute]) -> dict[str, str | None]:
-    """The table, and each dataset twin (`dataset_twins.py`, ADR-140 Amendment 25 draft) with its case route's right:
-    a twin is its case route's handler and asks what it asks."""
-    twins = {name: ROUTE_RIGHTS[r.endpoint.twin_of.__name__] for name, r in routes.items()
-             if hasattr(r.endpoint, "twin_of") and r.endpoint.twin_of.__name__ in ROUTE_RIGHTS}  # fmt: skip
-    return ROUTE_RIGHTS | twins
-
-
 def test_every_route_names_the_right_the_table_gives_it() -> None:
     routes = _routes()
-    table = _table(routes)
-    assert set(routes) == set(table), (
-        f"in the app, not the table: {sorted(set(routes) - set(table))}; "
-        f"in the table, not the app: {sorted(set(table) - set(routes))}"
+    assert set(routes) == set(ROUTE_RIGHTS), (
+        f"in the app, not the table: {sorted(set(routes) - set(ROUTE_RIGHTS))}; "
+        f"in the table, not the app: {sorted(set(ROUTE_RIGHTS) - set(routes))}"
     )
-    wrong = {name: (_declared(r), table[name]) for name, r in routes.items()
-             if _declared(r) != table[name]}  # fmt: skip
+    wrong = {name: (_declared(r), ROUTE_RIGHTS[name]) for name, r in routes.items()
+             if _declared(r) != ROUTE_RIGHTS[name]}  # fmt: skip
     assert wrong == {}, wrong
 
 
