@@ -196,3 +196,22 @@ test("B8K6: from the graph, About this case in the case bar by Tab and Enter ope
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
 }));
+
+// G4 GRAPH (d, A): the title row's jumps by keyboard (rule 13): More tools, a native disclosure, opened by Enter, its tool reached by Tab
+// and followed by Enter; and a link on the one line followed by Enter, named by the tool's whole words.
+test("B8K-G1: More tools by keyboard: Enter opens it, Tab reaches its tool, Enter follows it", run(GRAPH, async (page) => {
+  const more = page.locator("details.live-graph__more");
+  await tabTo(page, more.locator("summary"));
+  await expect(more).not.toHaveAttribute("open", "");
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveAttribute("open", "");
+  await tabTo(page, more.getByRole("link", { name: "Explore the case" }));
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
+}));
+
+test("B8K-G2: a jump on the title row's line is followed by Enter, its name the tool's whole words", run(GRAPH, async (page) => {
+  await tabTo(page, page.locator(".live-graph__jumps-line").getByRole("link", { name: "Find paths between two items" }));
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/cases/paths\\?case=${CASE}$`));
+}));

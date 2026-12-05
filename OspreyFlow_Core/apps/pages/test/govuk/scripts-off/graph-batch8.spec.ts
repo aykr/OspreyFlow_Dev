@@ -99,3 +99,19 @@ test("B8S4: with scripts off, About this case in the graph's case bar opens the 
     { histogram: HISTOGRAM },
   );
 });
+
+// G4 GRAPH (d, A): More tools opens with no script, and its tool is a plain link.
+test("B8S-G1: with scripts off, More tools opens and its tool is followed", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await openLive(page, base, GRAPH);
+      const more = page.locator("details.live-graph__more");
+      await expect(more.getByRole("link", { name: "Explore the case" })).toBeHidden();
+      await more.locator("summary").click();
+      await more.getByRole("link", { name: "Explore the case" }).click();
+      await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
+    },
+    { histogram: HISTOGRAM },
+  );
+});

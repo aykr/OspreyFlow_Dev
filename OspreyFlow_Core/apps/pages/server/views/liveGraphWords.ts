@@ -91,6 +91,9 @@ export const LIVE_WORDS = {
   labelsKept: "Kept in this browser only: never sent, and not part of the case.",
   labelsClose: "Close",
   legendIcons: "Icons by value",
+  // G4 GRAPH (d, row 7): the legend's two lists, each type with how many are on the graph.
+  legendItems: "Item types on the graph",
+  legendLinks: "Link types on the graph",
   // GG2h1: the Icons menu (`modules/graph/liveIcons.ts`) and an item's own picture in the panel (`modules/graph/livePictures.ts`).
   icons: "Icons",
   iconsTitle: "Draw items with",

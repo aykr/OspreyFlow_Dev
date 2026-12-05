@@ -166,7 +166,8 @@ for (const width of [1280, 1440]) {
   test(`GLB5 at ${width}: the side column is held in view as the page scrolls, and scrolls on its own`, async ({ page }) => {
     await open(page, width, 900, async () => {
       await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await page.mouse.wheel(0, 300);
+      // The page's own scroll (a wheel over the canvas would zoom the graph).
+      await page.evaluate(() => window.scrollBy(0, 300));
       await page.waitForTimeout(200);
       const column = await box(side(page));
       const canvas = await box(canvasOf(page));

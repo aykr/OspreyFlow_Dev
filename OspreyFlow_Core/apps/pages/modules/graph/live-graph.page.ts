@@ -80,10 +80,14 @@ interface PageData {
   investigates?: boolean;
 }
 
-/** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). */
-const CANVAS_HEIGHT_PX = 480;
-function setCanvasHeight(element: HTMLElement, pixels: number): void {
-  element.style.height = `${pixels}px`;
+/** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
+ * less what is above the canvas on a first view (the frame, the title row and the toolbar), never under 480px (its height before), so the graph and its side
+ * column fill the window and the canvas grows with a taller one. 480px on a 900px window, as before. */
+const CANVAS_HEIGHT = "max(480px, calc(100vh - 420px))";
+/** The drawing's margin inside the canvas's edges (Sigma's `stagePadding`, 30px by default), clear of the selection bar at the foot. */
+const STAGE_PADDING_PX = 80;
+function setCanvasHeight(element: HTMLElement, height: string): void {
+  element.style.height = height;
 }
 
 function pageData(): PageData | undefined {
@@ -163,7 +167,7 @@ function start(): void {
   startTimeline(data.timeline);
   byId("live-graph-scripts-off")?.setAttribute("hidden", "");
   status.textContent = data.words.connecting;
-  setCanvasHeight(canvas, CANVAS_HEIGHT_PX);
+  setCanvasHeight(canvas, CANVAS_HEIGHT);
   const announce = byId("live-graph-announce");
   const panelLabel = byId("live-graph-panel-label");
   const panelType = byId("live-graph-panel-type");
@@ -1229,9 +1233,34 @@ function start(): void {
         applyLegend();
         legendList.querySelectorAll("button")[legend.types.findIndex((t) => t.type === row.type)]?.focus();
       });
-      li.append(button);
+      // G4 GRAPH (d, row 7): how many of its links are on the graph, beside its switch.
+      li.append(button, " ", el("span", String(row.count)));
+      li.lastElementChild?.setAttribute("class", "live-graph__legend-count");
       legendList.append(li);
     }
+    drawLegendItems();
+  };
+  // G4 GRAPH (d, row 7): the item types on the graph, each with how many, above the link types (wave2f screen 2's legend).
+  const legendItems = byId("live-graph-legend-items");
+  const drawLegendItems = (): void => {
+    if (!legendItems) return;
+    legendItems.hidden = legend.folded;
+    const counted = new Map<string, number>();
+    graph()?.forEachNode((_id, attributes) => {
+      const type = (attributes as { data?: { type?: unknown } }).data?.type;
+      if (typeof type === "string") counted.set(type, (counted.get(type) ?? 0) + 1);
+    });
+    legendItems.replaceChildren(
+      ...[...counted.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, "en-GB"))
+        .map(([type, count]) => {
+          const li = el("li", type);
+          const figure = el("span", String(count));
+          figure.setAttribute("class", "live-graph__legend-count");
+          li.append(" ", figure);
+          return li;
+        }),
+    );
   };
   // The legend's value icons (GG2h2; ADR-128 decision 4): one line for each value now shown, its icon and what it means.
   const iconsList = byId("live-graph-legend-icons");
@@ -1850,7 +1879,9 @@ function start(): void {
       handle = mountGraph(
         canvas,
         { nodes: store.mapNodes((id, a) => ({ id, type: a.data.type })), edges: store.mapEdges((id, _a, source, target) => ({ id, source, target })) },
-        { labelOf: (id) => labelOfId(id), images: true },
+        // G4 GRAPH (d, rows 6 and 7): the zoom, the legend and the selection bar lie on the canvas, so the drawing keeps a margin inside
+        // its edges, where they sit, and an item drawn at an edge is not hidden under the selection bar it is chosen with.
+        { labelOf: (id) => labelOfId(id), images: true, settings: { stagePadding: STAGE_PADDING_PX } },
       );
       wire(handle);
       selectAnswer();
