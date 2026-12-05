@@ -142,3 +142,44 @@ describe("Admin › Menu (R101)", () => {
     expect(places).toEqual(["Rules and alerts", "Analyse networks", "Load data", "Admin"]);
   });
 });
+
+describe("Admin › Menu: the Conduit's other answers to a save (FC13 review S5)", () => {
+  const save = { "level-r1-cases": "work", "level-r1-board": "hidden", "level-r1-reports": "read", "level-r1-admin": "hidden" };
+  const refusedWith = async (status: number, body: unknown) => {
+    const rec: Recording = { answers: [...menu.answers, { request: "PUT /v1/admin/menu", status, body }] };
+    const opened = await openCapturing(SECTION, rec);
+    try {
+      return await submit(opened.page, { button: "Save the custom roles" }, save);
+    } finally {
+      await opened.close();
+    }
+  };
+
+  it("AM7: a level the row does not offer (422) is said in the Conduit's words, the choice kept, nothing said as saved", async () => {
+    const after = await refusedWith(422, { detail: { error: "level_not_offered", message: "Board offers hidden, work, not read" } });
+    expect(after.status).toBe(400);
+    expect(errorSummaryOf(after.html)?.items.map((i) => i.words)).toEqual(["Board offers hidden, work, not read"]);
+    expect(bannerWords(after.html)).toEqual([]);
+    expect(docOf(after.html).querySelector<HTMLSelectElement>('select[name="level-r1-board"]')?.value).toBe("hidden");
+  });
+
+  it("AM8: a row whose rights open no place alone (409 needs_its_place) is said in the Conduit's words", async () => {
+    const words = "Board can only be given to a role that opens Analyse networks: give it Read or Work on Cases: graph, map, timeline first";
+    const after = await refusedWith(409, { detail: { error: "needs_its_place", message: words } });
+    expect(after.status).toBe(400);
+    expect(errorSummaryOf(after.html)?.items.map((i) => i.words)).toEqual([words]);
+  });
+
+  it("AM9: a role no longer there (404) is said, nothing saved, the choices kept", async () => {
+    const after = await refusedWith(404, { detail: { error: "no_such_role" } });
+    expect(after.status).toBe(400);
+    expect(errorSummaryOf(after.html)?.items.map((i) => i.words)).toEqual(["A role you changed is no longer there, so nothing was saved. The table shows the roles there are now."]);
+    expect(bannerWords(after.html)).toEqual([]);
+  });
+
+  it("AM10: a refusal for want of the right at the save (403) is the page a refused reader gets, nothing saved", async () => {
+    const after = await refusedWith(403, { detail: { error: "right_required", right: "manage_people" } });
+    expect(after.status).toBeGreaterThanOrEqual(403);
+    expect(after.text).not.toContain("change saved");
+  });
+});

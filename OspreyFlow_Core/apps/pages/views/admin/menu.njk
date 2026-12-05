@@ -13,8 +13,7 @@
 {% if view.kind == "menu" %}
 {% if view.problem %}{{ errorSummary({ title: words.problemTitle, errors: [{ text: view.problem.words, href: view.problem.href }] }) }}
 {% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
-{% endif %}<p class="admin-menu__caption">{{ words.caption }}</p>
-<p>{{ words.lede }}</p>
+{% endif %}<p class="admin-menu__lede">{{ words.lede }}</p>
 <form method="post" action="{{ sectionHref }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="save">

@@ -19117,10 +19117,22 @@ async def _menu_answer(custom_roles: Any, places: Any) -> admin_menu.MenuAnswer:
     """Each row, each role's level (built-in roles first, in the catalogue's order, then the custom
     roles), and the order.
     """
+    # The prototype's order and words for the built-in roles (FC13 review S2): the refusal names
+    # the Administrator, so does the column.
+    built = {role.id: role for role in _built_in_roles() if not role.gives}
     roles = [
-        admin_menu.role_answer(role.id, role.label, frozenset(role.rights), built_in=True)
-        for role in _built_in_roles()
-        if not role.gives
+        admin_menu.role_answer(
+            rid,
+            admin_menu.MENU_ROLE_NAMES.get(rid, built[rid].label),
+            frozenset(built[rid].rights),
+            built_in=True,
+        )
+        for rid in sorted(
+            built,
+            key=lambda i: (
+                admin_menu.MENU_ROLE_ORDER.index(i) if i in admin_menu.MENU_ROLE_ORDER else 99
+            ),
+        )
     ]
     for role in await custom_roles.all(_today()):
         roles.append(
@@ -19158,8 +19170,10 @@ async def change_menu_route(
     audit: AuditDep,
 ) -> admin_menu.MenuSaved:
     """Custom roles' levels, each role's change its next version (as `PUT /v1/admin/roles/{id}`
-    writes it), **all or nothing**: every change is checked first (a built-in role, an unknown
-    role or row, a level the row does not offer, Admin's Work to a role that is not for
+    writes it), **refused all or nothing** (FC13 review S4: each role is then written with its own
+    audit row, so a store that fails part way leaves the roles before it changed, each with its
+    audit row, as single-role changes would): every change is checked first (a built-in role, an
+    unknown role or row, a level the row does not offer, Admin's Work to a role that is not for
     administrators, and every refusal of making a role, the last people manager among them), and
     only then
     is any role written, each audited as `change_custom_role` with `via: menu`."""

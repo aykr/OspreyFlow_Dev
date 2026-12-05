@@ -30,7 +30,7 @@ const ROUTE = v1("admin", "menu");
 const ORDER_ROUTE = v1("admin", "menu", "order");
 
 function page(status: number, view: Record<string, unknown>, frame: boolean): SectionOutcome {
-  return { kind: "page", status, template: "admin/menu", context: { title: W.title, page: "admin-menu", words: W, view, sectionHref: MENU_SECTION_HREF }, frame };
+  return { kind: "page", status, template: "admin/menu", context: { title: W.title, caption: W.caption, page: "admin-menu", words: W, view, sectionHref: MENU_SECTION_HREF }, frame };
 }
 const message = (status: number, words: string): SectionOutcome => page(status, { kind: "message", words }, false);
 const ended = (): SectionOutcome => ({ kind: "page", status: 401, template: "admin/menu", context: { title: W.title, page: "admin-menu", words: W, view: { kind: "ended" }, ended: refusalWords(401, undefined, ""), sectionHref: MENU_SECTION_HREF }, frame: false });
@@ -94,6 +94,8 @@ async function menuPost(req: Request, access: Access): Promise<SectionOutcome> {
     if (reply === undefined) return message(502, W.notDone);
     if (reply.status === 401) return ended();
     if (reply.status === 403) return { kind: "not-found" };
+    // A role the save named that the Conduit no longer holds (FC13 review S5): said, nothing changed, the choices kept.
+    if (reply.status === 404) return page(400, { kind: "menu", ...menuPage(held.view, chosen), problem: { words: W.roleGone, href: "#menu-table" } }, true);
     if (reply.status === 409 || reply.status === 422) {
       const said = (reply.json as { detail?: { message?: unknown } } | null)?.detail?.message;
       const words = typeof said === "string" && said !== "" ? said : W.notDone;

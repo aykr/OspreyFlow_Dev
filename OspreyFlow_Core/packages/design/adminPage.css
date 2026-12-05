@@ -3,7 +3,8 @@
 
 /* Admin › Menu (FC13; R101; the final prototype's `admin` › Menu): a built-in role's level in words, Work in bold and Hidden in the
    secondary colour; a custom role's choice as wide as its words; the order of the menu as one line per place, its moves beside it. */
-.admin-menu__caption { margin: 0 0 var(--sp-4); color: var(--text-secondary); }
+.admin-frame__caption { margin: 0 0 var(--sp-4); color: var(--text-secondary); font-size: var(--fs-19); }
+.admin-menu__lede { margin: 0 0 var(--sp-24); }
 .admin-menu__table table { font-size: var(--fs-16); line-height: var(--lh-16); }
 .admin-menu__table th { vertical-align: top; }
 .admin-menu__table select { width: auto; min-width: 0; font-size: var(--fs-16); }

@@ -5,7 +5,8 @@
     ended or a read failed. A section still coming is words with no link. Links only: no control, no script. -#}
 {% extends "layout.njk" %}
 {% block content %}
-<h1>{{ title }}</h1>
+{% if caption %}<p class="admin-frame__caption">{{ caption }}</p>
+{% endif %}<h1>{{ title }}</h1>
 {% if nav.kind == "sections" %}<nav class="admin-nav" aria-label="{{ adminWords.navLabel }}">
 {% for group in nav.groups %}<h2 class="admin-nav__group">{{ group.label }}</h2>
 <ul class="admin-nav__list">{% for item in group.items %}{% if item.href %}<li><a href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>{% else %}<li>{{ item.label }} <strong class="admin-nav__coming">{{ adminWords.coming }}</strong> <span>{{ item.coming }}</span></li>{% endif %}{% endfor %}</ul>

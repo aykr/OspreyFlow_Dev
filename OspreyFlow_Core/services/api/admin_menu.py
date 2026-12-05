@@ -141,6 +141,22 @@ MENU_ROWS: tuple[MenuRow, ...] = (
 
 ROWS_BY_ID: dict[str, MenuRow] = {row.id: row for row in MENU_ROWS}
 
+#: The built-in roles in the Menu, in the prototype's order and words (FC13 review S2).
+MENU_ROLE_ORDER: tuple[str, ...] = (
+    "analyst",
+    "reports_viewer",
+    "data_engineer",
+    "rule_author",
+    "osprey-admin",
+)
+MENU_ROLE_NAMES: dict[str, str] = {
+    "analyst": "Analyst",
+    "reports_viewer": "Reports viewer",
+    "data_engineer": "Data engineer",
+    "rule_author": "Rule author",
+    "osprey-admin": "Administrator",
+}
+
 #: The row that opens each place, named in a refusal of a row that cannot open it alone.
 OPENERS: dict[str, str] = {
     "glass": "Cases: graph, map, timeline",
