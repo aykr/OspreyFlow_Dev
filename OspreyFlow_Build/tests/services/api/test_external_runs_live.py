@@ -232,7 +232,8 @@ async def test_a_quota_of_one_run_a_day_refuses_the_second_in_words(
     written.append(recipe.recipe_id)
     quotas = InMemoryQuotaStore()
     await quotas.set(RunQuota(scope="dataset", key=recipe.dataset_id or "", runs_per_day=1))
-    edges = _Edges(owner=LOADER_OWNER)
+    # The owner reaches the pipeline's own dataset, which its runs are scoped to (WP-DS item 3).
+    edges = _Edges(owner=LOADER_OWNER, reaches={recipe.dataset_id or ""})
     first = await _start(runs, valkey, edges, recipe, "dag:day-1", quotas=quotas)
     second = await _start(runs, valkey, edges, recipe, "dag:day-2", quotas=quotas)
     assert first.outcome == "running" and len(loaded) == 1
