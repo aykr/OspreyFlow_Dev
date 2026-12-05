@@ -37,6 +37,7 @@ from typing import Any
 
 import pytest
 from harness.apply import ApplyFailed, create_investigation
+import harness.realm as realm
 from harness.realm import CONDUIT_CLIENT_ID, VERIFY_SUBJECT
 from services.api.datasets import (
     MAX_DATASET_NAME,
@@ -47,6 +48,7 @@ from services.api.datasets import (
 
 from demo_fixtures.datasets import SEED_DATASETS
 from schemas.domain import Principal
+from schemas.rights import Right, rights_for
 
 REALM = "osprey"
 SECRET = "synthetic-secret"
@@ -72,8 +74,12 @@ class _Conduit:
     #: The case made by each accepted post: its body and the dataset it reads.
     cases: list[tuple[dict[str, Any], str]] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
-    #: The caller does not hold `create_case`: the route's `require_right` answers 403.
+    #: The caller does not hold `create_case`: the case route's `require_right` answers 403.
     may_create_cases: bool = True
+    #: The caller's roles: the realm's verify subject's, read for `POST /v1/datasets`'s right through the real `rights_for`.
+    roles: list[str] = field(default_factory=lambda: list(realm.SUBJECT_ROLES))
+    #: The organisation's declared units: a fresh install's, as its installer declares them (R89).
+    declared: set[str] = field(default_factory=lambda: set(realm.STARTING_UNITS))
 
     def unit_datasets(self, who: Principal = CALLER) -> list[tuple[str, str]]:
         return [(d.id, d.name) for d in asyncio.run(self.store.list_for(who))]
@@ -145,13 +151,24 @@ def _handler(seen: _Conduit) -> type[BaseHTTPRequestHandler]:
             else:
                 self._refuse(400, "unsupported_grant_type")
 
+        def _refuse_as_fastapi(self, status: int, detail: dict[str, str]) -> None:
+            seen.refused.append(detail["error"])
+            self._reply(status, {"detail": detail})
+
         def _datasets(self, raw: bytes) -> None:
-            """`POST /v1/datasets` as the real route answers: `create_case` (403), the store's own
-            refusals of a name too long, blank or taken (422 `dataset_refused`)."""
+            """`POST /v1/datasets` as the real route answers (`create_dataset_route`), in its order: `edit_pipelines` (C2, R101:
+            403 `right_required`), then the caller's unit on the declared list (R89: 422 `unit_not_on_the_list`), then the
+            store's own refusals of a name too long, blank or taken (422 `dataset_refused`)."""
             name = str(json.loads(raw or b"{}").get("name", ""))
             seen.made.append(name)
-            if not seen.may_create_cases:
-                self._refuse(403, "forbidden")
+            if Right.EDIT_PIPELINES not in rights_for(seen.roles):
+                self._refuse_as_fastapi(403, {"error": "right_required", "right": Right.EDIT_PIPELINES.value})
+                return
+            if CALLER.org_unit not in seen.declared:
+                self._refuse_as_fastapi(422, {
+                    "error": "unit_not_on_the_list",
+                    "message": "your unit is not one of the organisation's units, so nothing can be made in it: ask an administrator",
+                })  # fmt: skip
                 return
             if len(name) > MAX_DATASET_NAME:
                 self._refuse(422, "a dataset name that is too long")
@@ -359,9 +376,48 @@ def test_a_composite_of_that_name_is_not_taken_for_the_seeds_own(conduit: _Condu
 
 def test_another_refusal_is_not_read_as_a_held_name(conduit: _Conduit) -> None:
     conduit.hold("Seed case: HMP fixture")
-    conduit.may_create_cases = False
+    conduit.roles = ["analyst"]
 
-    with pytest.raises(ApplyFailed, match="forbidden"):
+    with pytest.raises(ApplyFailed, match="right_required"):
         _create(conduit, ["hmp"])
 
     assert len(conduit.made) == 1 and conduit.posted == [], "no second try"
+
+
+def _post_dataset(seen: _Conduit, name: str) -> tuple[int, dict[str, Any]]:
+    request = urllib.request.Request(
+        seen.url + "/v1/datasets",
+        data=json.dumps({"name": name}).encode(),
+        headers={"Authorization": f"Bearer {EXCHANGED_TOKEN}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return int(response.status), json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+def test_the_stand_in_makes_a_dataset_as_the_real_route_does(conduit: _Conduit) -> None:
+    """`POST /v1/datasets` (`services/api/app.py`, `create_dataset_route`): `edit_pipelines` first (C2, R101: a 403 naming the
+    right), then the caller's unit on the declared list (R89: 422 `unit_not_on_the_list`), then the store's own refusals."""
+    conduit.roles = ["analyst"]
+    assert _post_dataset(conduit, "Made") == (403, {"detail": {"error": "right_required", "right": "edit_pipelines"}})
+    conduit.roles = list(realm.SUBJECT_ROLES)
+    conduit.declared = set()
+    status, body = _post_dataset(conduit, "Made")
+    assert (status, body["detail"]["error"]) == (422, "unit_not_on_the_list")
+    assert conduit.unit_datasets() == []
+    conduit.declared = {"verify"}
+    assert _post_dataset(conduit, "Made")[0] == 201
+
+
+def test_a_fresh_install_seeds_its_case(conduit: _Conduit) -> None:
+    """The seed as a fresh install runs it: the realm's verify subject with its own roles, in its unit, which the installer
+    declares (`harness.realm.STARTING_UNITS`). Not declared, the seed is refused in the Conduit's words."""
+    assert conduit.roles == list(realm.SUBJECT_ROLES)
+    assert conduit.declared == set(realm.STARTING_UNITS)
+    assert _create(conduit, ["hmp", "fixture-corp"]) == "case-1"
+    conduit.declared = set()
+    with pytest.raises(ApplyFailed, match="unit_not_on_the_list"):
+        _create(conduit, ["scenarios"])
