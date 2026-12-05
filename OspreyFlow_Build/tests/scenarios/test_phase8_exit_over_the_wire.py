@@ -164,7 +164,7 @@ import httpx
 import pytest
 import yaml
 from tests.scenarios.index_wait import search_until, settled
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import post_new_case
 from tools.layout import REPO as REPO_ROOT
 
 from demo_fixtures.fixture_corp import _synthetic_nino
@@ -375,7 +375,7 @@ def _find(analyst: httpx.Client, identifier: str) -> dict:
 
 
 def _new_investigation(analyst: httpx.Client) -> str:
-    created = analyst.post("/v1/investigations", json=new_case())
+    created = post_new_case(analyst, None)
     assert created.status_code == 201, created.text
     return str(created.json()["id"])
 

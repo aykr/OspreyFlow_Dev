@@ -27,7 +27,7 @@ from conduit_common.identity import new_id
 from schemas.domain import Alert, AlertMode, Handling, NodeWrite, Principal, Provenance
 from schemas.domain import ProvenanceState, SourceRef
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import post_new_case
 
 #: Timed requests per refusal, after three to warm.
 N = int(os.environ.get("OSPREY_ADDRESS_TIMING_N", "15"))
@@ -113,7 +113,7 @@ def test_the_address_answers_through_the_real_stores_and_refuses_alike_on_one_qu
     reader = {"Authorization": f"Bearer {sign_token(private_key, default_claims(sub=me))}"}
     other = {"Authorization": f"Bearer {sign_token(private_key, default_claims(sub=them))}"}
     with TestClient(app) as client:
-        made = [client.post("/v1/investigations", headers=h, json=new_case()) for h in (reader, other)]
+        made = [post_new_case(client, h) for h in (reader, other)]
         assert [m.status_code for m in made] == [201, 201], [m.text for m in made]
         case, other_case = (m.json()["id"] for m in made)
         ids = client.portal.call(_seed, app, case, other_case, me)  # type: ignore[union-attr]

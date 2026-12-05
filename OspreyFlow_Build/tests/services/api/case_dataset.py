@@ -9,6 +9,7 @@ own unit's); `give_case_its_dataset` records it as the case's."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from services.api.config import PostgresConfig
@@ -38,16 +39,22 @@ async def give_case_its_dataset(investigation_id: str, principal: Principal) -> 
         await store.close()
 
 
-def new_case(name: str | None = None, **body: object) -> dict[str, object]:
-    """A `POST /v1/investigations` body for a case over a new, empty dataset of the caller's unit
-    (ADR-099 Amendment 12 item 6: a case names one dataset, or a new one; the Conduit no longer
-    makes one for a case that names none). The dataset's name is unique, so a test may make many."""
+def post_new_case(
+    client: Any, headers: dict[str, str] | None = None, name: str | None = None, **body: object
+) -> Any:
+    """`POST /v1/investigations` for a case over a new, empty dataset of the caller's unit, made
+    first (`POST /v1/datasets`): since R86 (ADR-099 Amendment 17) New case only names an existing
+    dataset of the unit, and a dataset is made apart from any case. The dataset's name is unique,
+    so a test may make many. The case's answer is returned, as the client gave it."""
     from uuid import uuid4
 
-    made: dict[str, object] = {"new_dataset_name": f"Test data {uuid4().hex[:12]}", **body}
+    sent = headers or {}
+    made = client.post("/v1/datasets", headers=sent, json={"name": f"Test data {uuid4().hex[:12]}"})
+    assert made.status_code == 201, made.text
+    case: dict[str, object] = {"dataset_ids": [made.json()["id"]], **body}
     if name is not None:
-        made["name"] = name
-    return made
+        case["name"] = name
+    return client.post("/v1/investigations", headers=sent, json=case)
 
 
 #: The layer `in_a_case_with_a_layer` holds for a test.
