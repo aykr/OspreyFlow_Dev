@@ -78,6 +78,7 @@ from .identity_admin import (
     PersonExistsError,
     UnknownRoleError,
     allowed_role,
+    codes_kept,
     dashboard_slug,
 )
 
@@ -852,6 +853,15 @@ class EntraPeopleStore:
             if target is None:
                 raise NoSuchPerson(f"{oid} is not in People and roles here")
             check_administrator_access(sets, setter, access, classification)
+            codes = access.receivable_handling_codes
+            if codes is not None and setter is not None:
+                # AD3e1 point 1 (a): the codes the person holds here that the setter cannot give
+                # (the setter's as this store holds them) are kept, never dropped.
+                codes = codes_kept(
+                    codes,
+                    _person(target, sets).receivable_handling_codes,
+                    _person(setter, sets).receivable_handling_codes,
+                )
             row = await conn.fetchrow(
                 "UPDATE entra_people SET "
                 "admin_clearance = COALESCE($3, admin_clearance), "
@@ -859,8 +869,7 @@ class EntraPeopleStore:
                 "admin_codes = COALESCE($5::text[], admin_codes), "
                 "access_set_by = $6, access_set_at = now() "
                 "WHERE tenant_id = $1 AND oid = $2 RETURNING *",
-                self.tenant_id, oid, access.clearance, access.org_unit,
-                access.receivable_handling_codes, by.id,
+                self.tenant_id, oid, access.clearance, access.org_unit, codes, by.id,
             )  # fmt: skip
             assert row is not None
             before, after = _person(target, sets), _person(row, sets)
@@ -960,7 +969,9 @@ class EntraPeopleAdmin:
     async def invite(self, invite: InviteInput) -> SignInDelivery:
         raise _refused("People are not invited here.")
 
-    async def set_access(self, user_id: str, access: AccessInput) -> PersonAccount:
+    async def set_access(
+        self, user_id: str, access: AccessInput, *, givable: Iterable[str] | None = None
+    ) -> PersonAccount:
         raise _refused("A person's clearance, unit and handling codes are changed in Entra ID.")
 
     @property

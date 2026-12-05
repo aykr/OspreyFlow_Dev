@@ -19596,11 +19596,16 @@ async def set_person_access_route(
     access = AccessInput(clearance=body.clearance, org_unit=body.org_unit,
                          receivable_handling_codes=codes)  # fmt: skip
     _within_your_reach(principal, access, handling_scheme)
-    person = await identity_admin.set_access(user_id, access)
+    # AD3e1 point 1 (a): the codes the person holds that the giver cannot give are kept, never
+    # dropped; the giver changes only their own (`codes_kept`).
+    person = await identity_admin.set_access(
+        user_id, access, givable=principal.receivable_handling_codes
+    )
+    written = person.receivable_handling_codes
     await audit.record(principal=principal, action="set_person_access",
                        resolved_query={"user_id": user_id, "clearance": access.clearance,
                                        "org_unit": access.org_unit,
-                                       "receivable_handling_codes": codes},
+                                       "receivable_handling_codes": written},
                        result_cardinality=1)  # fmt: skip
     return person
 

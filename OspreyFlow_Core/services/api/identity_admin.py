@@ -206,6 +206,16 @@ def dashboard_slug(name: str) -> str:
     return slug[:48]
 
 
+def codes_kept(asked: Iterable[str], held: Iterable[str], givable: Iterable[str]) -> list[str]:
+    """The handling codes an access save writes (AD3e1 point 1, the owner's ruling (a) of 5 December
+    2026): those `asked`, which the giver may give (checked before, 403
+    `handling_code_you_do_not_hold`), and every code the person already `held` that is not
+    `givable` by the giver, kept as they hold it. Admin › a person's access draws only the giver's
+    own codes, so a save that wrote only the codes sent would drop the others without saying so."""
+    mine = set(givable)
+    return list(dict.fromkeys([*asked, *(c for c in held if c not in mine)]))
+
+
 class PeopleDirectory(Protocol):
     """What Admin › People's routes call: `IdentityAdmin` on Keycloak, and
     `entra_people.EntraPeopleAdmin` on Entra ID sign-in (ADR-148 Amendment 8), which refuses in
@@ -217,7 +227,9 @@ class PeopleDirectory(Protocol):
     async def list_people(self) -> list[PersonAccount]: ...
     async def set_roles(self, user_id: str, roles: list[str]) -> PersonAccount: ...
     async def invite(self, invite: InviteInput) -> SignInDelivery: ...
-    async def set_access(self, user_id: str, access: AccessInput) -> PersonAccount: ...
+    async def set_access(
+        self, user_id: str, access: AccessInput, *, givable: Iterable[str] | None = None
+    ) -> PersonAccount: ...
     async def set_enabled(self, user_id: str, enabled: bool) -> PersonAccount: ...
     async def reset_sign_in(self, user_id: str) -> SignInDelivery: ...
     async def remove_person(
@@ -469,13 +481,24 @@ class IdentityAdmin:
             person=person, delivery="email" if emailed else "one_time_code", one_time_code=code
         )
 
-    async def set_access(self, user_id: str, access: AccessInput) -> PersonAccount:
+    async def set_access(
+        self, user_id: str, access: AccessInput, *, givable: Iterable[str] | None = None
+    ) -> PersonAccount:
+        """The person's clearance, unit and codes. With `givable` (the giver's own codes), each code
+        the person holds beyond them is kept (`codes_kept`), read with the rest of the person."""
         user = await self._user(user_id)
+        attributes = user.get("attributes") or {}
+        held = [str(c) for c in attributes.get("receivable_handling_codes") or []]
+        codes = (
+            list(dict.fromkeys(access.receivable_handling_codes))
+            if givable is None
+            else codes_kept(access.receivable_handling_codes, held, givable)
+        )
         attributes = {
-            **(user.get("attributes") or {}),
+            **attributes,
             "clearance": [access.clearance],
             "org_unit": [access.org_unit],
-            "receivable_handling_codes": list(dict.fromkeys(access.receivable_handling_codes)),
+            "receivable_handling_codes": codes,
         }
         user = {**user, "attributes": attributes}
         await self._put_user(user, "access")
