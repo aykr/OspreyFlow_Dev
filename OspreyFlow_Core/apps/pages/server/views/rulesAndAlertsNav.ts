@@ -119,6 +119,8 @@ const caselessHref = (l: Leaf): string | null => (l.id === "alerts-open" ? "/ale
 export function placeTree(served: ReadonlySet<string>, caseId: string | null, current: LeafId | null, reports: ReportsRights = "every-served"): PlaceTree {
   const drawn = (l: Leaf, inReports: boolean): boolean => {
     if (l.id === current) return true;
+    // With no case chosen, a leaf whose page needs a case is left out, not drawn as words that look like a destination (hold review S2).
+    if (caseId === null && caselessHref(l) === null) return false;
     // On a page that read the rights (the Reports pages), Alert rules' and Alerts' leaves too only where the reader can open the page,
     // by the navigation's own table (the frame answers review, should-fix 2); the frame does the same for a page that reads none.
     if (!inReports && reports !== "every-served" && reports.rights !== undefined) return served.has(l.path) && pageOpens(reports.rights, l.path) !== false;
