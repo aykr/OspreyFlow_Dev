@@ -134,5 +134,7 @@ export function placeTree(served: ReadonlySet<string>, caseId: string | null, cu
       .filter((l) => drawn(l, group.leaves === REPORTS_LEAVES))
       .map((l) => ({ text: l.text, href: l.id === current ? null : caseId === null ? caselessHref(l) : leafHref(l, caseId), current: l.id === current })),
   })).filter((group) => group.items.length > 0);
-  return { label: RULES_AND_ALERTS_LABEL, title: RULES_AND_ALERTS_LABEL, caption: RULES_AND_ALERTS_LABEL, groups };
+  // The caption over the heading is the queue's alone, as the final prototype draws it (step 1; the G4-RA review's S-a).
+  const queue = current === "alerts-open" || current === "alerts-closed";
+  return { label: RULES_AND_ALERTS_LABEL, title: RULES_AND_ALERTS_LABEL, caption: queue ? RULES_AND_ALERTS_LABEL : "", groups };
 }
