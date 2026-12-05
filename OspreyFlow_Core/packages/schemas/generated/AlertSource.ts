@@ -16,6 +16,7 @@ export type ExpiresOn = string | null;
 export type LastFiredAt = string | null;
 export type Alerts30Days = number;
 export type NotOfInterest = number | null;
+export type Severity = "low" | "medium" | "high";
 export type AlertId = string;
 export type Until = string;
 export type Reason = string;
@@ -44,6 +45,7 @@ export interface AlertSource {
   last_fired_at?: LastFiredAt;
   alerts_30_days?: Alerts30Days;
   not_of_interest?: NotOfInterest;
+  severity?: Severity;
   suppressed?: Suppressed;
   [k: string]: unknown;
 }

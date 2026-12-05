@@ -26,13 +26,13 @@
       "status": 200,
       "body": {
         "sources": [
-          { "id": "rule-b9-visits", "rule_id": "typology:rule-b9-visits", "name": "Visit bookings to a group member", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "live", "alerts_30_days": 1 },
-          { "id": "rule-b9-grey", "rule_id": "typology:rule-b9-grey", "name": "Grey vehicle on the perimeter road", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "draft" },
-          { "id": "rule-b9-structuring", "rule_id": "typology:rule-b9-structuring", "name": "Payments just under the limit", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "live" },
-          { "id": "hl-b9-2", "rule_id": "hotlist:hl-b9-2", "name": "Hotlist ZZ26 QXA", "source": "watch", "kind": "hotlist", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "expires_on": "2027-02-01" },
-          { "id": "hl-b9-1", "rule_id": "hotlist:hl-b9-1", "name": "Hotlist 07700 900 4", "source": "watch", "kind": "hotlist", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "expires_on": "2027-03-01" },
-          { "id": "mon-b9-1", "rule_id": "monitor:mon-b9-1", "name": "Watched pattern Keeper's vehicle at the wall after a call", "source": "watch", "kind": "watched_pattern", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live" },
-          { "id": "mon-b9-gone", "rule_id": "monitor:mon-b9-gone", "name": "Watched pattern", "source": "watch", "kind": "watched_pattern", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live" }
+          { "id": "rule-b9-visits", "rule_id": "typology:rule-b9-visits", "name": "Visit bookings to a group member", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "live", "severity": "medium", "alerts_30_days": 1 },
+          { "id": "rule-b9-grey", "rule_id": "typology:rule-b9-grey", "name": "Grey vehicle on the perimeter road", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "draft", "severity": "medium" },
+          { "id": "rule-b9-structuring", "rule_id": "typology:rule-b9-structuring", "name": "Payments just under the limit", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "live", "severity": "medium" },
+          { "id": "hl-b9-2", "rule_id": "hotlist:hl-b9-2", "name": "Hotlist ZZ26 QXA", "source": "watch", "kind": "hotlist", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "severity": "high", "expires_on": "2027-02-01" },
+          { "id": "hl-b9-1", "rule_id": "hotlist:hl-b9-1", "name": "Hotlist 07700 900 4", "source": "watch", "kind": "hotlist", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "severity": "high", "expires_on": "2027-03-01" },
+          { "id": "mon-b9-1", "rule_id": "monitor:mon-b9-1", "name": "Watched pattern Keeper's vehicle at the wall after a call", "source": "watch", "kind": "watched_pattern", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "severity": "medium" },
+          { "id": "mon-b9-gone", "rule_id": "monitor:mon-b9-gone", "name": "Watched pattern", "source": "watch", "kind": "watched_pattern", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "severity": "medium" }
         ]
       }
     },
