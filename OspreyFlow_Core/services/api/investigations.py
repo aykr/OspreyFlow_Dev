@@ -97,6 +97,19 @@ CREATE TABLE IF NOT EXISTS investigation_tab_state (
 #: constraint change; an unknown value is refused on the way in and dropped on the way out.
 _DOMAIN_SQL = "ALTER TABLE investigations ADD COLUMN IF NOT EXISTS domains TEXT[]"
 
+#: The owner's answer to the access lane's Q2 (ADR-052 Amendment 14): the cases an administrator
+#: chose for each dashboard identity to pull, by its account id. The only way a dashboard reaches a
+#: case: no grant and no role gives it one.
+_DASHBOARD_SQL = """
+CREATE TABLE IF NOT EXISTS dashboard_cases (
+    account_id TEXT NOT NULL,
+    investigation_id TEXT NOT NULL REFERENCES investigations (id),
+    chosen_by TEXT NOT NULL,
+    chosen_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (account_id, investigation_id)
+);
+"""
+
 _MIGRATE_EXISTING_SQL = """
 UPDATE investigations SET unit_level = 'viewer';
 INSERT INTO investigation_grants (investigation_id, account_id, level)
@@ -141,9 +154,11 @@ _LEVEL_SQL = (
     "SELECT i.id, i.name, i.created_at, i.created_by, i.owning_unit, i.domains, "
     "(SELECT g.level FROM investigation_grants g "
     "WHERE g.investigation_id = i.id AND g.account_id = ANY($3::text[]) "
-    "AND (g.level = 'author' OR $4::boolean) "
+    "AND g.level = 'author' "
     "ORDER BY CASE g.level WHEN 'author' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END DESC "
-    "LIMIT 1) AS grant_level FROM investigations i "
+    "LIMIT 1) AS grant_level, EXISTS (SELECT 1 FROM dashboard_cases d "
+    "WHERE d.investigation_id = i.id AND d.account_id = $4::text) AS chosen "
+    "FROM investigations i "
     "WHERE i.id = $1 AND i.owning_unit = ANY($2::text[]) AND i.removed_at IS NULL"
 )
 
@@ -240,6 +255,11 @@ def _checked_domains(domains: Sequence[str]) -> list[DomainPack]:
     return sorted({cast(DomainPack, value) for value in domains})
 
 
+class DashboardCaseRefusedError(Exception):
+    """A case chosen for a dashboard that is not a live case of its unit: one answer for another
+    unit's, a removed one and one that does not exist (rule 3)."""
+
+
 class InvestigationNotFoundError(Exception):
     """Also raised — deliberately, not a 403 — when the investigation
     exists but `principal.org_unit` does not match `owning_unit`: the
@@ -271,6 +291,7 @@ class InvestigationStore:
                 await conn.execute(_ACCESS_SQL)
                 await conn.execute(_TAB_SQL)
                 await conn.execute(_DOMAIN_SQL)
+                await conn.execute(_DASHBOARD_SQL)
                 if first_time:
                     await conn.execute(_MIGRATE_EXISTING_SQL)
         return cls(pool)
@@ -349,6 +370,8 @@ class InvestigationStore:
         if row is None:
             return None
         held = [AccessLevel(row["grant_level"])] if row["grant_level"] is not None else []
+        if dict(row).get("chosen") and is_dashboard(principal):
+            held.append(AccessLevel.VIEWER)
         if (by_role := role_level(principal)) is not None:
             held.append(by_role)
         level = max(held, key=lambda held_level: held_level.rank) if held else None
@@ -371,7 +394,7 @@ class InvestigationStore:
                 investigation_id,
                 units_of(principal),
                 grant_subjects(principal),
-                is_dashboard(principal),
+                principal.id if is_dashboard(principal) else None,
             )
         return self._parse_level_row(row, principal)
 
@@ -394,14 +417,16 @@ class InvestigationStore:
                 "SELECT i.id, i.name, i.created_at, i.created_by, i.owning_unit, i.domains, "
                 "(SELECT g.level FROM investigation_grants g "
                 "WHERE g.investigation_id = i.id AND g.account_id = ANY($3::text[]) "
-                "AND (g.level = 'author' OR $4::boolean) "
+                "AND g.level = 'author' "
                 "ORDER BY CASE g.level WHEN 'author' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END DESC "
-                "LIMIT 1) AS grant_level FROM investigations i "
+                "LIMIT 1) AS grant_level, EXISTS (SELECT 1 FROM dashboard_cases d "
+                "WHERE d.investigation_id = i.id AND d.account_id = $4::text) AS chosen "
+                "FROM investigations i "
                 "WHERE i.id = $1 AND i.owning_unit = ANY($2::text[]) AND i.removed_at IS NULL",
                 investigation_id,
                 units_of(principal),
                 grant_subjects(principal),
-                is_dashboard(principal),
+                principal.id if is_dashboard(principal) else None,
             )
         found = self._parse_level_row(row, principal)
         if found is None:
@@ -462,11 +487,64 @@ class InvestigationStore:
             )
             await self._record(conn, investigation_id, by.id, "revoke", account_id, None)
 
+    async def dashboard_choices(self, account_id: str) -> set[str]:
+        """The cases chosen for a dashboard identity (ADR-052 Amendment 14), live or not."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT investigation_id FROM dashboard_cases WHERE account_id = $1", account_id
+            )
+        return {r["investigation_id"] for r in rows}
+
+    async def dashboards_of_case(self, investigation_id: str) -> list[str]:
+        """The dashboard identities chosen to pull a case, by account id, sorted."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT account_id FROM dashboard_cases WHERE investigation_id = $1 "
+                "ORDER BY account_id",
+                investigation_id,
+            )
+        return [r["account_id"] for r in rows]
+
+    async def choose_dashboard_cases(
+        self, account_id: str, case_ids: Sequence[str], units: Sequence[str], *, by: Principal
+    ) -> list[str]:
+        """Admin › Dashboards' choice (ADR-052 Amendment 14), the set whole, in one transaction:
+        each case must be a live case of `units` (the dashboard's, which the caller has held to
+        the administrator's own); any other refuses the whole choice (`DashboardCaseRefusedError`)
+        with nothing changed. Returns the chosen ids, sorted."""
+        wanted = sorted(set(case_ids))
+        async with self._pool.acquire() as conn, conn.transaction():
+            live = {
+                r["id"]
+                for r in await conn.fetch(
+                    "SELECT id FROM investigations WHERE id = ANY($1::text[]) "
+                    "AND owning_unit = ANY($2::text[]) AND removed_at IS NULL",
+                    wanted,
+                    list(units),
+                )
+            }
+            if live != set(wanted):
+                raise DashboardCaseRefusedError("a case chosen is not a live case of its unit")
+            await conn.execute("DELETE FROM dashboard_cases WHERE account_id = $1", account_id)
+            now = datetime.now(UTC)
+            for case_id in wanted:
+                await conn.execute(
+                    "INSERT INTO dashboard_cases (account_id, investigation_id, chosen_by, "
+                    "chosen_at) VALUES ($1, $2, $3, $4)",
+                    account_id,
+                    case_id,
+                    by.id,
+                    now,
+                )
+        return wanted
+
     async def revoke_everywhere(self, account_id: str, *, by: Principal) -> list[str]:
         """Every case grant an account holds, removed and each recorded as a revoke: a dashboard
         identity removed from Admin › Dashboards (ADR-148 Amendment 10). The cases it held a level
         in, which the caller counts and never shows."""
         async with self._pool.acquire() as conn, conn.transaction():
+            # ADR-052 Amendment 14: the cases chosen for it go too.
+            await conn.execute("DELETE FROM dashboard_cases WHERE account_id = $1", account_id)
             cases = [
                 str(row["investigation_id"])
                 for row in await conn.fetch(
@@ -545,17 +623,20 @@ class InvestigationStore:
                 "SELECT i.id, i.name, i.created_at, i.created_by, i.owning_unit, i.domains, "
                 "(SELECT g.level FROM investigation_grants g "
                 "WHERE g.investigation_id = i.id AND g.account_id = ANY($2::text[]) "
-                "AND (g.level = 'author' OR $3::boolean) "
+                "AND g.level = 'author' "
                 "ORDER BY CASE g.level WHEN 'author' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END DESC "
-                "LIMIT 1) AS grant_level FROM investigations i "
+                "LIMIT 1) AS grant_level, EXISTS (SELECT 1 FROM dashboard_cases d "
+                "WHERE d.investigation_id = i.id AND d.account_id = $3::text) AS chosen "
+                "FROM investigations i "
                 "WHERE i.owning_unit = ANY($1::text[]) AND i.removed_at IS NULL "
                 "AND ($4::boolean OR EXISTS (SELECT 1 FROM investigation_grants o "
                 "WHERE o.investigation_id = i.id AND o.account_id = ANY($2::text[]) "
-                "AND (o.level = 'author' OR $3::boolean))) "
+                "AND o.level = 'author') OR EXISTS (SELECT 1 FROM dashboard_cases c "
+                "WHERE c.investigation_id = i.id AND c.account_id = $3::text)) "
                 "ORDER BY i.created_at DESC, i.id DESC",
                 units_of(principal),
                 grant_subjects(principal),
-                is_dashboard(principal),
+                principal.id if is_dashboard(principal) else None,
                 role_level(principal) is not None,
             )
         listed: list[tuple[Investigation, AccessLevel]] = []

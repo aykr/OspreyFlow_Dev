@@ -177,7 +177,11 @@ async def test_the_authors_grant_is_gone(world: SimpleNamespace) -> None:
     answer = await call(world, ANALYST, "PUT",
                         f"/v1/investigations/{world.a}/access/grants/dash-north",
                         {"level": "viewer"})  # fmt: skip
-    assert answer.status_code == 405
+    assert answer.status_code == 404  # no such route any more
+    from fastapi.routing import APIRoute
+
+    paths = {r.path for r in app.routes if isinstance(r, APIRoute)}
+    assert "/v1/investigations/{investigation_id}/access/grants/{account_id}" not in paths
     await world.admin.execute(
         f'INSERT INTO "{world.schema}".investigation_grants VALUES ($1, $2, \'viewer\')',
         world.a, DASH.id,

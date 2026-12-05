@@ -81,8 +81,6 @@ ROUTE_RIGHTS = {
     "rename_investigation": "work_cases",
     "remove_investigation": "remove_case",
     "get_investigation_access": None,
-    "set_investigation_grant": "work_cases",
-    "remove_investigation_grant": "work_cases",
     "get_investigation_access_history": None,
     "get_investigation": None,
     # ADR-144: case views, behind the case's level; saving, sharing and deleting work the case.
@@ -315,6 +313,9 @@ ROUTE_RIGHTS = {
     # R90: Admin › Cases, and a person's "What <name> can reach".
     "admin_cases_route": "administer_system",
     "person_reach_route": "manage_people",
+    # The owner's answer to Q2 (ADR-052 Amendment 14): Admin › Dashboards chooses each one's cases.
+    "dashboard_cases_route": "manage_dashboards",
+    "choose_dashboard_cases_route": "manage_dashboards",
     "put_places_shown_route": "administer_system",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",

@@ -870,6 +870,7 @@ from .investigations import (
     TEAM_GRANT_PREFIX,
     AccessHistoryEntry,
     AccessLevel,
+    DashboardCaseRefusedError,
     InsufficientAccessError,
     Investigation,
     InvestigationNotFoundError,
@@ -4846,7 +4847,8 @@ class AccessView(BaseModel):
     """What `GET .../access` shows to anyone who can open the case (R90, ADR-052 Amendment 13): the
     reader's own level, the case's unit and its Author, by name where one is known. Who works and
     reads the case follows from its unit and their role, so no list of people is sent. Only to an
-    Author holding `work_cases`: the dashboard identities granted it (ADR-148 Amendment 10)."""
+    Author holding `work_cases`: the dashboard identities an administrator chose to pull it
+    (ADR-052 Amendment 14)."""
 
     your_level: AccessLevel
     unit: str
@@ -4873,8 +4875,7 @@ async def get_investigation_access(
     authors = await investigations.authors(investigation.id)
     dashboards = None
     if level is AccessLevel.AUTHOR and Right.WORK_CASES in rights_for(principal.roles):
-        grants = await investigations.list_grants(investigation.id)
-        dashboards = sorted(a for a, held in grants.items() if held is not AccessLevel.AUTHOR)
+        dashboards = await investigations.dashboards_of_case(investigation.id)
     named = [*authors, *(dashboards or [])]
     view = AccessView(
         your_level=level,
@@ -4893,10 +4894,6 @@ async def get_investigation_access(
     return view
 
 
-class GrantInput(BaseModel):
-    level: AccessLevel
-
-
 def _grantee(account_id: str) -> str:
     """The account name the identity provider knows the account by (ADR-052 P3, confirmed). A
     mistyped name grants nothing to anyone, so the only check is that it is a plain, sensible
@@ -4908,96 +4905,6 @@ def _grantee(account_id: str) -> str:
             detail="an account name is 1 to 200 characters",
         )
     return name
-
-
-_NOT_SHARED_ONE_AT_A_TIME = (
-    "a case is never shared one person or one team at a time: everyone in its unit works or reads "
-    "it through their role. Only a dashboard identity is granted a case, as a Viewer"
-)
-
-
-async def _a_dashboard_as_viewer(request: Request, grantee: str, level: AccessLevel) -> None:
-    """R90 (ADR-052 Amendment 13; the access lane's Q2, pending the owner): the one grant left is a
-    dashboard identity's, at Viewer and no higher (ADR-148 Amendment 10). Anyone else, a person,
-    a team or an account the deployment doesn't know as a dashboard, is refused in words (409
-    `not_shared_one_at_a_time`), and a dashboard above Viewer (409 `service_account`)."""
-    admin = getattr(request.app.state, "identity_admin", None)
-    dashboards = {d.account_id for d in await admin.list_dashboards()} if admin else set()
-    if grantee not in dashboards:
-        raise HTTPException(
-            status_code=409,
-            detail={"error": "not_shared_one_at_a_time", "message": _NOT_SHARED_ONE_AT_A_TIME},
-        )
-    if level is not AccessLevel.VIEWER:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "service_account",
-                "message": f"a dashboard identity may be a Viewer of a case and nothing more; "
-                f"{grantee} was asked to be {level.value}",
-            },
-        )
-
-
-@app.put(
-    "/v1/investigations/{investigation_id}/access/grants/{account_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
-)
-async def set_investigation_grant(
-    request: Request,
-    investigation: InvestigationAuthorDep,
-    account_id: str,
-    body: GrantInput,
-    principal: PrincipalDep,
-    investigations: InvestigationsDep,
-    audit: AuditDep,
-) -> None:
-    """A dashboard identity given Viewer of the case by its Author (scenario row C9), and nobody
-    else (`_a_dashboard_as_viewer`)."""
-    grantee = _grantee(account_id)
-    await _a_dashboard_as_viewer(request, grantee, body.level)
-    await investigations.set_grant(investigation.id, grantee, body.level, by=principal)
-    await audit.record(
-        principal=principal,
-        action="grant_access",
-        investigation_id=investigation.id,
-        resolved_query={"account": grantee, "level": body.level.value},
-        result_cardinality=1,
-    )
-
-
-@app.delete(
-    "/v1/investigations/{investigation_id}/access/grants/{account_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.WORK_CASES))],
-)
-async def remove_investigation_grant(
-    investigation: InvestigationAuthorDep,
-    account_id: str,
-    principal: PrincipalDep,
-    investigations: InvestigationsDep,
-    audit: AuditDep,
-) -> None:
-    """A dashboard's grant ended by the case's Author. An Author grant is never ended here: the
-    Author hands the case over instead (409 `hand_over_instead`)."""
-    grantee = _grantee(account_id)
-    if grantee in await investigations.authors(investigation.id):
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "hand_over_instead",
-                "message": "a case always has an Author: hand it over to another Analyst instead",
-            },
-        )
-    await investigations.remove_grant(investigation.id, grantee, by=principal)
-    await audit.record(
-        principal=principal,
-        action="revoke_access",
-        investigation_id=investigation.id,
-        resolved_query={"account": grantee},
-        result_cardinality=1,
-    )
 
 
 @app.get("/v1/investigations/{investigation_id}/access/history")
@@ -20247,6 +20154,99 @@ async def list_demo_packs_route(
     await audit.record(principal=principal, action="list_demo_packs", resolved_query={},
                        result_cardinality=len(listed))  # fmt: skip
     return listed
+
+
+class DashboardCaseChoice(BaseModel):
+    """A case of the dashboard's unit, and whether it is chosen for the dashboard to pull: its name
+    and nothing inside it (ADR-052 Amendment 14)."""
+
+    id: str
+    name: str
+    chosen: bool
+
+
+class DashboardCasesInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    case_ids: list[str] = Field(max_length=500)
+
+
+async def _dashboard_of_your_unit(
+    client_id: str, principal: Principal, identity_admin: PeopleDirectory
+) -> DashboardIdentity:
+    """The dashboard identity named, when it is of the administrator's own unit; another unit's,
+    and one that is not registered, are the same 404 (rule 3)."""
+    found = next((d for d in await identity_admin.list_dashboards() if d.client_id == client_id),
+                 None)  # fmt: skip
+    if found is None or not unit_among(found.org_unit, principal):
+        raise HTTPException(status_code=404, detail={"error": "dashboard_not_found"})
+    return found
+
+
+@app.get(
+    "/v1/admin/dashboards/{client_id}/cases",
+    dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))],
+)
+async def dashboard_cases_route(
+    client_id: str,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> list[DashboardCaseChoice]:
+    """Admin › Dashboards (the owner's answer to Q2, ADR-052 Amendment 14): every live case of the
+    dashboard's unit, newest first, each chosen or not for it to pull."""
+    dashboard = await _dashboard_of_your_unit(client_id, principal, identity_admin)
+    chosen = await investigations.dashboard_choices(dashboard.account_id)
+    unit = [dashboard.org_unit] if dashboard.org_unit else []
+    rows = [
+        DashboardCaseChoice(id=case.id, name=case.name, chosen=case.id in chosen)
+        for case, _ in await investigations.admin_cases_of(unit)
+    ]
+    await audit.record(principal=principal, action="read_dashboard_cases",
+                       resolved_query={"client_id": client_id},
+                       result_cardinality=len(rows))  # fmt: skip
+    return rows
+
+
+@app.put(
+    "/v1/admin/dashboards/{client_id}/cases",
+    dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))],
+)
+async def choose_dashboard_cases_route(
+    client_id: str,
+    body: DashboardCasesInput,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> list[DashboardCaseChoice]:
+    """The cases a dashboard pulls, set whole by an administrator of its unit: each a live case of
+    its unit, or the whole choice is refused (422 `case_refused`, one answer for another unit's, a
+    removed one and one that does not exist) with nothing changed. The dashboard then lists and
+    opens exactly those, at Viewer, and report-sync pulls them. Audited as
+    `choose_dashboard_cases`."""
+    dashboard = await _dashboard_of_your_unit(client_id, principal, identity_admin)
+    unit = [dashboard.org_unit] if dashboard.org_unit else []
+    try:
+        chosen = await investigations.choose_dashboard_cases(
+            dashboard.account_id, body.case_ids, unit, by=principal
+        )
+    except DashboardCaseRefusedError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "case_refused",
+                "message": "a dashboard pulls only open cases of its own unit",
+            },
+        ) from None
+    await audit.record(principal=principal, action="choose_dashboard_cases",
+                       resolved_query={"client_id": client_id, "case_ids": chosen},
+                       result_cardinality=len(chosen))  # fmt: skip
+    return [
+        DashboardCaseChoice(id=case.id, name=case.name, chosen=case.id in set(chosen))
+        for case, _ in await investigations.admin_cases_of(unit)
+    ]
 
 
 @app.get("/v1/admin/dashboards", dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))])
