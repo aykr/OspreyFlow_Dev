@@ -22,7 +22,8 @@
  *    an element's whole text, outside a form's choices, and not a person's clearance (its row's key or column's heading says Clearance).
  *  - **L (the layers' own look, section 2)**: the strip white with bold black words; the Generic header black; the service navigation
  *    light grey, the page's own place current (when the caller names it), bold and black with a 4px black underline, and first in "Where
- *    you are"; the phase banner's own tag and no link; the context bar
+ *    you are"; each box in the context bar labelled where it is seen; each layer at the sketch's height (strip 29, Generic header 40,
+ *    navigation 49, phase banner 41, context bar 51, footer 51px, within 2px); the phase banner's own tag and no link; the context bar
  *    says "Where you are:"; the footer light grey with no blue rule.
  *
  * The checks read only what the browser computed and the markup's own classes, so a planted page of a defect's shape fails them the
@@ -265,6 +266,28 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       if (footer !== null) {
         const f = getComputedStyle(footer);
         if (f.backgroundColor !== a.GREY) say("L", `the footer's ground is ${f.backgroundColor}, not light grey`);
+      }
+      // Each box in the context bar has a label a sighted person sees (review S1, WCAG 2.2 3.3.2): a visually hidden label is not one.
+      if (bar !== null) {
+        for (const box of Array.from(bar.querySelectorAll("input:not([type='hidden'])"))) {
+          const label = box.id === "" ? null : bar.querySelector(`label[for='${box.id}']`);
+          if (label === null || !seen(label) || label.matches(".govuk-visually-hidden")) say("L", `the context bar's box ${box.id || "(no id)"} has no label one can see`);
+        }
+      }
+      // Each layer at the sketch's height (FRAME_SKETCH_v3's drawn frames, measured at 1280 and 1440: review S7), within 2px.
+      const HEIGHTS: [string, string, number][] = [
+        ["the marking strip", ".classification-strip", 29],
+        ["the Generic header", ".govuk-generic-header", 40],
+        ["the service navigation", ".govuk-service-navigation", 49],
+        ...(a.phase ? ([["the phase banner", ".app-phase", 41]] as [string, string, number][]) : []),
+        ["the context bar", ".app-context-bar", 51],
+        ["the footer", "footer", 51],
+      ];
+      for (const [name, selector, want] of HEIGHTS) {
+        const el = document.querySelector(selector);
+        if (el === null) continue;
+        const h = Math.round(el.getBoundingClientRect().height);
+        if (Math.abs(h - want) > 2) say("L", `${name} is ${h}px tall, not the sketch's ${want}px`);
       }
       return found;
     }, args);

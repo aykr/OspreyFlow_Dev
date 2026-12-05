@@ -18,6 +18,7 @@
  *  - a layer drawn in the wrong colours (black service navigation, blue footer rule, a black strip)       -> FX1 (L)
  *  - a page of a place with its place not current, or "Where you are" not naming it (review M1)          -> FX1 (L)
  *  - Ask AI outside a case, or missing inside one                                                         -> FX1 (L)
+ *  - a context bar box with no label one can see (review S1), or a layer off the sketch's height (S7)     -> FX1 (L)
  *  - each check shown red on a real page with one thing changed, in the shape the defect takes (rule 15)  -> FX0
  *  - a page of the route table left out of the run                                                        -> FX2
  */
@@ -139,6 +140,14 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
     const planted = real.replace(" govuk-service-navigation__item--active", "").replace(' aria-current="page"', "");
     expect(planted).not.toBe(real);
     expect((await frameProblems(planted, css, { place: "Rules and alerts" })).filter((p) => p.startsWith("L"))).toContain('L: the service navigation marks no place current, not "Rules and alerts"');
+  }, 60_000);
+
+  it("L: the context bar's box with its label hidden, and a footer of GOV.UK's own height, are found (review S1, S7)", async () => {
+    const real = await html("/cases?case=c-quay", "case-page");
+    const hidden = real.replace(/<label class="[^"]*" for="case-bar-q">/, '<label class="govuk-visually-hidden" for="case-bar-q">');
+    expect((await frameProblems(hidden, css, { inCase: true })).filter((p) => p.startsWith("L"))).toContain("L: the context bar's box case-bar-q has no label one can see");
+    const tall = real.replace("</body>", "<style>.app-footer{padding-top:25px;padding-bottom:25px}</style></body>");
+    expect((await frameProblems(tall, css, { inCase: true })).filter((p) => p.startsWith("L")).some((p) => /the footer is \d+px tall, not the sketch's 51px/.test(p))).toBe(true);
   }, 60_000);
 
   it("L: the service navigation drawn inverse (the earlier black row), and Ask AI outside a case, are found", async () => {
