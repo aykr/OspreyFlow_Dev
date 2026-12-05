@@ -381,7 +381,9 @@ def test_every_route_refuses_without_the_right(
 ) -> None:
     answer = world.client.request(method, path, json=body, headers=_as(person))
     assert answer.status_code == 403, answer.text
-    assert answer.json()["detail"] == {"error": "right_required", "right": "manage_people"}
+    # Admin › Cases' Change Author is administer_system's (R90; spec 03), every other route here manage_people's.
+    right = "administer_system" if path.startswith("/v1/admin/cases/") else "manage_people"
+    assert answer.json()["detail"] == {"error": "right_required", "right": right}
     assert world.audit.entries == []
 
 
@@ -747,9 +749,6 @@ def test_role_refused_carries_its_words() -> None:
     assert RoleRefused("x", "said").words == "said"
 
 
-# --- who may hold a level in a case (ADR-145 Amendment 5 point 7, Q5 (a)) ---------------------------
-
-
 class _People:
     """`PrincipalNameDirectory.people`: of the ids, those the directory holds as enabled people."""
 
@@ -762,107 +761,9 @@ class _People:
         return {i for i in ids if i in PEOPLE and PEOPLE[i].enabled and not PEOPLE[i].system_account}
 
 
-class _Dashboards:
-    async def list_dashboards(self) -> list[Any]:
-        return [SimpleNamespace(account_id="sa-board")]
-
-
-class _Unreachable:
-    async def list_dashboards(self) -> list[Any]:
-        from services.api.identity_admin import IdentityAdminRefused
-
-        raise IdentityAdminRefused("the identity provider could not be reached")
-
-
-def _level(
-    world: SimpleNamespace, grantee: str, level: str, *, configured: bool = True, admin: Any = None
-) -> Any:
-    import asyncio
-
-    from fastapi import HTTPException
-    from services.api.app import _may_hold_a_level
-    from services.api.investigations import AccessLevel
-
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(
-        custom_roles=world.roles, principal_names=_People(configured), identity_admin=admin or _Dashboards())))  # fmt: skip
-    try:
-        asyncio.run(_may_hold_a_level(request, grantee, AccessLevel(level), _People(configured)))  # type: ignore[arg-type]
-    except HTTPException as refused:
-        return refused.detail
-    return None
-
-
-def test_a_dashboard_identity_may_be_a_viewer_and_nothing_more(world: SimpleNamespace) -> None:
-    assert _level(world, "sa-board", "viewer") is None
-    assert _level(world, "sa-board", "editor")["error"] == "service_account"
-    assert _level(world, "sa-board", "author")["error"] == "service_account"
-
-
-def test_a_dashboard_is_held_to_viewer_where_the_directory_cannot_tell_people(
-    world: SimpleNamespace,
-) -> None:
-    """On Entra ID the names directory holds no people (`people()` is None), and a registered
-    dashboard identity is still a Viewer and nothing more: its registration is read first
-    (ADR-148 Amendment 10, the lane review's must 2)."""
-    assert _level(world, "sa-board", "viewer", configured=False) is None
-    refused = _level(world, "sa-board", "author", configured=False)
-    assert refused["error"] == "service_account" and "Viewer" in refused["message"]
-    assert _level(world, "sa-board", "editor", configured=False)["error"] == "service_account"
-
-
-def test_another_service_account_is_refused_even_as_a_viewer(world: SimpleNamespace) -> None:
-    refused = _level(world, "robot", "viewer")
-    assert refused["error"] == "service_account" and "owns nothing" in refused["message"]
-    assert _level(world, "gone", "viewer")["error"] == "service_account"
-    assert _level(world, "ana-1", "author") is None
-
-
-def test_a_team_level_needs_a_team_that_exists(world: SimpleNamespace) -> None:
-    assert _level(world, "team:r1", "editor")["error"] == "no_such_team"
-    world.roles.teams_of["r1"] = Team(role_id="r1", display_name="Intel", mailbox="i@example.org")
-    assert _level(world, "team:r1", "editor") is None
-
-
-def test_a_deployment_with_no_directory_grants_as_before(world: SimpleNamespace) -> None:
-    assert _level(world, "robot", "author", configured=False) is None
-    # ... also when its identity provider cannot list dashboards: it cannot tell, as before.
-    assert _level(world, "robot", "author", configured=False, admin=_Unreachable()) is None
-
-
-def test_a_person_is_granted_without_asking_for_dashboards(world: SimpleNamespace) -> None:
-    assert _level(world, "ana-1", "author", admin=_Unreachable()) is None
-
-
-# --- Name an Author (R1) ----------------------------------------------------------------------------
-
-
-def _name(world: SimpleNamespace, case_id: str, account: str) -> Any:
-    return world.client.put(f"/v1/admin/cases/{case_id}/authors/{account}", headers=_as("adm-1"))
-
-
-def test_an_author_is_named_for_a_case_whose_only_author_is_disabled(world: SimpleNamespace) -> None:
-    answer = _name(world, "c3", "ana-2")
-    assert answer.status_code == 204, answer.text
-    assert world.cases.grants["c3"]["ana-2"].value == "author"
-    assert world.audit.entries[-1]["action"] == "name_an_author"
-
-
-def test_a_case_with_an_author_is_refused_and_left_alone(world: SimpleNamespace) -> None:
-    answer = _name(world, "c4", "ana-2")
-    assert answer.status_code == 409 and answer.json()["detail"]["error"] == "has_an_author"
-    assert "ana-2" not in world.cases.grants["c4"]
-
-
-def test_another_units_case_is_not_found(world: SimpleNamespace) -> None:
-    answer = _name(world, "c9", "ana-2")
-    assert answer.status_code == 404 and world.cases.grants["c9"] == {}
-    assert _name(world, "nope", "ana-2").status_code == 404
-
-
-def test_a_service_account_is_not_named_an_author(world: SimpleNamespace) -> None:
-    answer = _name(world, "c3", "robot")
-    assert answer.status_code == 409 and answer.json()["detail"]["error"] == "service_account"
-    assert "robot" not in world.cases.grants["c3"]
+# Who may hold a level in a case (`_may_hold_a_level`) went with R90 and C4: no case is given to one person, and a
+# dashboard's cases are chosen in Admin › Dashboards (`test_dashboard_cases_route_store.py`). *Name an Author* became
+# R90's *Change Author*, whose refusals `test_case_author_routes_store.py` holds at the real store.
 
 
 # --- a team as a dataset's owner (`_owners_allowed`, Make live's and Change owner…'s) -----------------
@@ -1106,39 +1007,6 @@ def test_a_disable_reads_the_lock_out_fresh_not_from_the_callers_token(world: Si
         PEOPLE[pid] = PEOPLE[pid].model_copy(update={"roles": ["analyst"]})
     answer = _disable(world, [], who="ppl-1")
     assert answer.status_code == 409 and answer.json()["detail"]["error"] == "locks_out_administrators"
-
-
-def test_another_units_person_is_not_named_an_author(world: SimpleNamespace) -> None:
-    """Finding 5: as Disable holds a case's recipient to its unit (V4)."""
-    PEOPLE["ana-2"] = PEOPLE["ana-2"].model_copy(update={"org_unit": "unit-2"})
-    answer = _name(world, "c3", "ana-2")
-    assert answer.status_code == 409 and answer.json()["detail"]["error"] == "other_unit"
-    assert "ana-2" not in world.cases.grants["c3"]
-
-
-@pytest.mark.parametrize(("hours_ago", "named"), [(25, False), (23, True)], ids=["stale", "fresh"])
-def test_a_person_whose_access_is_a_day_old_is_not_named_an_author(
-    world: SimpleNamespace, hours_ago: int, named: bool
-) -> None:
-    """ADR-148 Amendment 8 (the orchestrator's second review, note 13): on Entra ID a unit read
-    from a token over a day ago does not place a person in the case's unit, as for a transfer."""
-    from datetime import UTC, datetime, timedelta
-
-    read = datetime.now(UTC) - timedelta(hours=hours_ago)
-    PEOPLE["ana-2"] = PEOPLE["ana-2"].model_copy(update={"access_read_at": read})
-    answer = _name(world, "c3", "ana-2")
-    if named:
-        assert answer.status_code == 204, answer.text
-    else:
-        assert answer.status_code == 409 and answer.json()["detail"]["error"] == "access_out_of_date"
-        assert "over a day ago" in answer.json()["detail"]["message"]
-        assert "ana-2" not in world.cases.grants["c3"]
-
-
-def test_an_author_of_another_unit_does_not_count_as_the_cases_author(world: SimpleNamespace) -> None:
-    """Finding 5: c4's Author moved to another unit answers for nothing, so it may be given one."""
-    PEOPLE["ana-1"] = PEOPLE["ana-1"].model_copy(update={"org_unit": "unit-2"})
-    assert _name(world, "c4", "ana-2").status_code == 204
 
 
 def test_a_team_name_another_team_holds_is_refused(world: SimpleNamespace) -> None:

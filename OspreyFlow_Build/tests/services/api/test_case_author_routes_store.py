@@ -18,7 +18,10 @@ Each invariant and the case that fails without it:
 - a dataset's home case is never handed over (`test_a_home_case_is_kept`);
 - an administrator of the case's unit changes its Author whether it has one or not; one holding
   `manage_people` alone is refused; another unit's administrator gets the missing case's answer;
-  the administrator still reads nothing of the case (`test_admin_change_author`).
+  the administrator still reads nothing of the case (`test_admin_change_author`);
+- on Entra ID, a person whose unit was read from a token over a day ago is not placed in the case's
+  unit, so is not named, by Hand over or Change Author; read within the day, they are
+  (`test_a_unit_read_over_a_day_ago_does_not_name_an_author`; ADR-148 Amendment 8, note 13).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -254,6 +257,30 @@ async def test_a_refusal_names_only_the_account_given(world: SimpleNamespace) ->
         assert "Name fay" not in theirs.text
         said = theirs.json()["detail"]["message"].replace("fay", "<account>")
         assert said == nobody.json()["detail"]["message"].replace("nobody-known", "<account>")
+
+
+@pytest.mark.parametrize(("hours_ago", "named"), [(25, False), (23, True)], ids=["stale", "fresh"])
+async def test_a_unit_read_over_a_day_ago_does_not_name_an_author(
+    world: SimpleNamespace, hours_ago: int, named: bool
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    read = datetime.now(UTC) - timedelta(hours=hours_ago)
+    for who, path_of in ((PRIYA, lambda to: hand(world.case, to)),
+                         (ADMIN, lambda to: change(world.case, to))):  # fmt: skip
+        newcomer = _p(f"ana-{who.id}", ["analyst"])
+        app.state.identity_admin.people.append(
+            _account(newcomer).model_copy(update={"access_read_at": read})
+        )
+        answer = await call(world, who, "PUT", path_of(newcomer.id))
+        if named:
+            assert answer.status_code in (200, 204), (who.id, answer.text)
+            assert await world.cases.authors(world.case) == [newcomer.id]
+            await world.cases.set_author(world.case, PRIYA.id, by=ADMIN, action="change_author")
+        else:
+            assert answer.status_code == 409, (who.id, answer.text)
+            assert answer.json()["detail"]["error"] == "cannot_be_the_author"
+            assert await world.cases.authors(world.case) == ["priya"]
 
 
 async def test_who_may_be_the_author_is_listed_to_the_author_and_the_administrator(
