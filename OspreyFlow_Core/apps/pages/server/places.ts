@@ -39,14 +39,19 @@ export const PLACE_PAGES: Readonly<Record<PlaceId, readonly string[]>> = {
   admin: ["/admin", "/admin/people"],
 };
 
-/** Which place a path is in: its own page and everything under it. `/reports` (the alert monitoring figures) is Rules and Monitoring's,
- * `/packs` (trends shown together, from a case) the Glass's. Help and the statements page are in no place. */
+/** Which place a path is in: its own page and everything under it. Rules and alerts is its tree's pages (`views/rulesAndAlertsNav.ts`):
+ * the queue, an alert (`/alerts`), Alert rules (`/rules`), Hotlists (`/watches`), and Reports (`/reports`, `/packs`) (0.7.5 group 4, the
+ * frame review's M1: the service navigation marks the place current and "Where you are" names it on each). Help and the statements page
+ * are in no place. */
 const PLACE_OF_PATH: readonly [string, PlaceId][] = [
   ["/cases", "glass"],
-  ["/packs", "glass"],
   ["/studio", "ingest"],
   ["/alert-queue", "rules"],
+  ["/alerts", "rules"],
+  ["/rules", "rules"],
+  ["/watches", "rules"],
   ["/reports", "rules"],
+  ["/packs", "rules"],
   ["/admin", "admin"],
 ];
 
