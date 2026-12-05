@@ -192,10 +192,11 @@ const SECTIONS_JSON = JSON.parse(read(PAGES_DIR, "test", "react-record", "admin-
 /** A section of the GOV.UK tree alone, which the React place does not list: Admin › Themes, last in Running (slice AD4b; the owner's
  * T-5 (a) of 29 November 2026, no React part). `test_govuk_admin_index_scenario.py` holds the same entry. */
 const GOVUK_ONLY: Record<string, { id: string; label: string; right: string; coming?: string }[]> = {
-  // 0.7.5 batch 5 (slice A13; REQ-075): Places and views is offered as coming until its Conduit route lands (`coming.ts`).
+  // 0.7.5 batch 5 (slice A13; REQ-075): Places and views, built by batch 5; offered as a section since its Conduit route landed (the
+  // security batch's S4: `GET` and `PUT /v1/admin/places-shown`), no longer as coming.
   Running: [
     { id: "themes", label: "Themes", right: "administer_system" },
-    { id: "places-and-views", label: "Places and views", right: "administer_system", coming: "Choose which places and views this deployment shows, for everyone. It waits on a change to the service." },
+    { id: "places", label: "Places and views", right: "administer_system" },
   ],
 };
 function expectedNav(rights: string[], built: readonly string[], current?: string): Nav["groups"] {
@@ -246,6 +247,9 @@ describe("the Admin index (the govuk tree)", () => {
       "Uploads Coming The largest picture an analyst may add, and the formats accepted.",
     ]);
     expect(focusable(res.text).some((s) => s.href === PEOPLE)).toBe(false);
+    // The security batch's S4: Places and views is a link in Running, and no longer said as coming.
+    expect(nav?.groups.find((g) => g.heading === "Running")?.items).toContainEqual({ label: "Places and views", href: "/admin?section=places", current: false });
+    expect(textOf(res.text)).not.toContain("It waits on a change to the service.");
     // Planted: a coming entry drawn as a link is found by the same reading.
     const planted = res.text.replace(/<li>Approval rights/, '<li><a href="/admin?section=approval-rights">Approval rights</a>');
     expect(navOf(planted)?.groups.find((g) => g.heading === "Policies")?.items[1]?.href).toBe("/admin?section=approval-rights");
