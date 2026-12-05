@@ -111,6 +111,24 @@ describe("add many from a list", () => {
     expect(mainText(page.text)).toContain("Add 38 to the graph");
   });
 
+  it("G4 GRAPH: the form names the four kinds it reads, and that a name is not one (the preview's 'finds nothing for names or ids')", async () => {
+    const w = await worldOf();
+    const said = mainText((await getAs(w, FORM)).text);
+    expect(said).toContain("Paste prison numbers, National Insurance numbers, phone numbers or account references");
+    expect(said).toContain("Names and record ids are not read: to add a person by name, search this case.");
+  });
+
+  it("G4 GRAPH: text that is none of the four kinds is said apart from a miss, in countSentence's words exactly", async () => {
+    const w = await worldOf({ world: { counts: { found: 1, unread: 3 } } });
+    const counted = await postAs(w, FORM, [["step", "count"], ["identifiers", "Vance\nCallum\n01M8TNJ6KGZ666J2C3PDDZBX9X\nZ9999ZZ\nZ1234ZZ"]]);
+    const page = await getAs(w, counted.headers["location"] as string);
+    const said = countSentence({ read: 5, found: 1, matched_nothing: 4, repeated: 0, undecided: 0, records: 1, unread: 3 });
+    expect(said).toBe(
+      "5 identifiers read. 1 found. 4 matched nothing you can see. 3 of those are not a prison number, National Insurance number, phone number or account reference, so they were not looked up. 0 repeated.",
+    );
+    expect(mainText(page.text)).toContain(said);
+  });
+
   it("GW56: then Add: one call with confirm true carrying the session's copy exactly; no identifier anywhere in the HTML; 303 to the live page", async () => {
     const w = await worldOf({ world: { counts: { found: 40 } } });
     await postAs(w, FORM, [["step", "count"], ["identifiers", FORTY], ["with_links", "yes"]]);

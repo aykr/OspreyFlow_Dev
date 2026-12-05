@@ -305,3 +305,23 @@ async def test_the_fake_refuses_as_the_adapter_does() -> None:
         await graph.find_node(
             "Endpoint", "value_normalised", "SYN-70417", ANALYST, also={"endpoint_kind": "account"}
         )
+
+
+async def test_text_that_is_no_identifier_this_reads_is_counted_as_unread() -> None:
+    """ADR-128 Amendment (5 December 2026): a name or an entity id pasted into the list is none
+    of the four kinds this reads, so it is counted as `unread`, part of `matched_nothing`, and
+    never looked up. Decided by its shape alone: a right-shaped prison number that is hidden, or
+    held nowhere, is a plain miss, never `unread` (rule 3), and the same for both."""
+    graph = _graph()
+    typed = ["Vance Callum", "01M8TNJ6KGZ666J2C3PDDZBX9X", "Z5555ZZ", "Z9999ZZ", "Z1234ZZ"]
+    result = await resolve_identifiers(graph, typed, ANALYST)
+    assert result.counts.read == 6
+    assert result.counts.found == 1
+    assert result.counts.matched_nothing == 5
+    assert result.counts.unread == 3
+    assert ("Person", "prison_number", "Z5555ZZ") in graph.calls
+    assert all(value not in ("Vance", "Callum") for _, _, value in graph.calls)
+    hidden = await resolve_identifiers(_graph(), ["Z5555ZZ"], ANALYST)
+    absent = await resolve_identifiers(_graph(), ["Z9999ZZ"], ANALYST)
+    assert hidden.counts == absent.counts
+    assert hidden.counts.unread == 0
