@@ -50,7 +50,10 @@ class Store:
     async def store_document_text(self, document_id: str, text: str, principal: Principal) -> None:
         self.text = text
 
-    async def store(self, candidates: list[Any], principal: Principal) -> list[Any]:
+    async def store(
+        self, candidates: list[Any], principal: Principal, *, dataset_id: str | None = None
+    ) -> list[Any]:
+        """As the real store takes it: `dataset_id` names the dataset a finding is kept in."""
         return candidates
 
 
