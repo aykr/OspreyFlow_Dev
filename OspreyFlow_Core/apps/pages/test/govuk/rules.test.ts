@@ -222,7 +222,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const v = await visit();
     const res = await v.get(page());
     const stopped = rowsOf(res.text)[4];
-    expect(stopped?.[6]).toBe("Stopped Its owner can no longer sign in to OspreyFlow.");
+    expect(stopped?.[6]).toBe("Stopped Its owner can no longer sign in to the service.");
   });
 
   it("RU4: a filter on Maker keeps the rows whose shown maker holds the words, over what was sent; the route is asked once, with no filter", async () => {

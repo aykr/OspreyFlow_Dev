@@ -89,7 +89,7 @@ def owner_refusal_words(error: BaseException, owner_id: str) -> str:
             f"the people store behind {PEOPLE_SECTION} could not be read to act as the "
             "schedule's owner"
         )
-    return f"OspreyFlow could not act as the schedule's owner, {owner_id}"
+    return f"The service could not act as the schedule's owner, {owner_id}"
 
 
 @dataclass

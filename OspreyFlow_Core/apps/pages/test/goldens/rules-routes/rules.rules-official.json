@@ -110,7 +110,7 @@
             "rule_id": "monitor:m-rules-stopped",
             "source": "watch",
             "state": "stopped",
-            "stopped_why": "Its owner can no longer sign in to OspreyFlow.",
+            "stopped_why": "Its owner can no longer sign in to the service.",
             "suppressed": []
           }
         ]
@@ -326,7 +326,7 @@
             "status": "stopped",
             "status_detail": "revoked",
             "status_note": null,
-            "stopped_why": "Its owner can no longer sign in to OspreyFlow.",
+            "stopped_why": "Its owner can no longer sign in to the service.",
             "unreachable_in_a_row": 0,
             "weekday": null
           }

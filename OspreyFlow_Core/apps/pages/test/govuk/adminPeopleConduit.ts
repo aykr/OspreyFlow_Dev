@@ -332,8 +332,8 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (Object.keys(sent).some((k) => k !== "subject")) return send(500, { detail: "the fixture saw a field the model does not hold" });
       if (entra) return send(409, { error: "entra_holds_accounts", detail: "There is no organisation account to join. Entra ID holds the accounts." });
       if (!person) return send(502, { error: "identity_provider_refused", detail: "no such person" });
-      if (person.system_account === true) return send(409, { error: "not_a_person", detail: `${person.username} is an account OspreyFlow itself uses, not a person's; it cannot be joined to an organisation account.` });
-      if ((options.linked ?? []).includes(id)) return send(409, { error: "already_linked", detail: `${person.username} is already joined to an organisation account. One OspreyFlow account is joined to one organisation account.` });
+      if (person.system_account === true) return send(409, { error: "not_a_person", detail: `${person.username} is an account the service itself uses, not a person's; it cannot be joined to an organisation account.` });
+      if ((options.linked ?? []).includes(id)) return send(409, { error: "already_linked", detail: `${person.username} is already joined to an organisation account. One account on this service is joined to one organisation account.` });
       if (!(options.arrivals ?? []).some((a) => a.subject === subject)) return send(409, { error: "no_such_arrival", detail: "No refused organisation sign-in holds that id." });
       options.arrivals = (options.arrivals ?? []).filter((a) => a.subject !== subject);
       return send(200, person);

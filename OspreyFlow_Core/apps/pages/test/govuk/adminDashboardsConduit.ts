@@ -157,7 +157,7 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
     const own = reader.clearance ?? "SECRET";
     if (ORDER.indexOf(clearance) > ORDER.indexOf(own)) return send(403, { detail: { error: "dashboard_above_your_clearance", clearance } });
     const entra = options.kind === "entra";
-    if (!entra && app !== null) return send(422, { error: "not_allowed", detail: "an application id names an Entra ID app registration; on this deployment OspreyFlow creates the dashboard's own client: leave it out" });
+    if (!entra && app !== null) return send(422, { error: "not_allowed", detail: "an application id names an Entra ID app registration; on this deployment the service creates the dashboard's own client: leave it out" });
     if (entra && app === null) return send(422, { error: "not_allowed", detail: "on Entra ID a dashboard identity is its own app registration: give its application id (the registration holds its secret)" });
     const clientId = entra ? (app as string) : `osprey-dashboard-${slug(name)}`;
     if (world.some((d) => d.client_id === clientId)) return send(409, { error: "dashboard_exists", client_id: clientId });
