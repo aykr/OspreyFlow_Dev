@@ -30,6 +30,7 @@ from services.ingest.pipeline import pipeline_with_staging
 from services.ingest.recipe_loader import load_recipe
 
 from schemas.ingest import PipelineEdge, PipelineGraph, PipelineNode, PipelineNodeKind
+from tests.services.api.any_case import reaching
 from tests.services.api.test_studio_publish_routes import git_repo  # noqa: F401  (a fixture)
 from tests.services.api.test_studio_recipe_routes import (
     _UNCLEARED_HANDLING,
@@ -46,7 +47,7 @@ from tests.ingest.test_staged_run import ESTABLISHMENTS
 
 # ruff: noqa: F811  (the imported fixtures are every test's own same-named parameters)
 
-RECIPE_URL = "/v1/investigations/inv-1/ingest/recipes/recipe-1"
+RECIPE_URL = "/v1/datasets/pid/ingest/recipes/recipe-1"
 FIXTURES = Path(__file__).parents[2] / "ingest" / "fixtures" / "visits_contacts_calls"
 RECIPE = load_recipe(FIXTURES / "visits_contacts_calls_recipe.yaml")
 WRITER = SOURCE_AUTHOR.model_copy(
@@ -83,7 +84,7 @@ def expert(graph_client: TestClient, tmp_path: Path, store: Path) -> TestClient:
         row_template=RECIPE.row_template,
         pipeline=_pipeline(tmp_path),
     )
-    app.dependency_overrides[get_principal] = lambda: WRITER
+    app.dependency_overrides[get_principal] = lambda: reaching(WRITER, "pid")
     app.dependency_overrides[get_target_models] = lambda: _Models([ESTABLISHMENTS.id])
     app.dependency_overrides[get_staging_storage] = lambda: STORAGE
     return graph_client
@@ -107,13 +108,13 @@ def test_an_expert_step_is_saved_only_with_the_right(expert: TestClient, tmp_pat
     full = _draft(expert).pipeline
     _draft(expert).pipeline = _without_expert_steps(tmp_path)
     before = _draft(expert).pipeline
-    app.dependency_overrides[get_principal] = lambda: EDITOR
+    app.dependency_overrides[get_principal] = lambda: reaching(EDITOR, "pid")
     refused = expert.put(f"{RECIPE_URL}/pipeline", json=full.model_dump(mode="json"))
     assert refused.status_code == 403, refused.text
     assert refused.json()["right"] == "write_sql_transforms"
     assert any("expert step" in p for p in refused.json()["problems"])
     assert _draft(expert).pipeline == before
-    app.dependency_overrides[get_principal] = lambda: WRITER
+    app.dependency_overrides[get_principal] = lambda: reaching(WRITER, "pid")
     saved = expert.put(f"{RECIPE_URL}/pipeline", json=full.model_dump(mode="json"))
     assert saved.status_code == 200, saved.text
 
@@ -127,7 +128,7 @@ def test_changing_or_removing_an_expert_step_needs_the_right(
         _sql_node(graph).config["select"] = _sql_node(graph).config["select"] + " LIMIT 2"
     else:
         graph = _without_expert_steps(tmp_path)
-    app.dependency_overrides[get_principal] = lambda: EDITOR
+    app.dependency_overrides[get_principal] = lambda: reaching(EDITOR, "pid")
     assert expert.put(f"{RECIPE_URL}/pipeline", json=graph.model_dump(mode="json")).status_code == 403
 
 
@@ -135,7 +136,7 @@ def test_the_pipeline_s_other_steps_are_edited_without_it(expert: TestClient) ->
     graph = _draft(expert).pipeline.model_copy(deep=True)
     titled = next(n for n in graph.nodes if n.id == "titled")
     titled.config["settings"] = {"separator": " / "}
-    app.dependency_overrides[get_principal] = lambda: EDITOR
+    app.dependency_overrides[get_principal] = lambda: reaching(EDITOR, "pid")
     response = expert.put(f"{RECIPE_URL}/pipeline", json=graph.model_dump(mode="json"))
     assert response.status_code == 200, response.text
 
@@ -160,7 +161,7 @@ def test_the_yaml_save_has_the_same_gates(expert: TestClient) -> None:
     assert as_yaml.status_code == as_graph.status_code == 422
     assert as_yaml.json()["problems"] == as_graph.json()["problems"]
     assert any("table function (read_csv)" in p for p in as_yaml.json()["problems"])
-    app.dependency_overrides[get_principal] = lambda: EDITOR
+    app.dependency_overrides[get_principal] = lambda: reaching(EDITOR, "pid")
     refused = expert.put(f"{RECIPE_URL}/pipeline/yaml", json={"text": text})
     assert refused.status_code == 403 and refused.json()["right"] == "write_sql_transforms"
 
@@ -184,7 +185,7 @@ def test_the_yaml_is_read_never_run(expert: TestClient, text: str, words: str) -
 
 def test_check_sql_needs_the_right(expert: TestClient) -> None:
     body = {"pipeline": _draft(expert).pipeline.model_dump(mode="json"), "step": "calls"}
-    app.dependency_overrides[get_principal] = lambda: EDITOR
+    app.dependency_overrides[get_principal] = lambda: reaching(EDITOR, "pid")
     response = expert.post(f"{RECIPE_URL}/sql-check", json=body)
     assert response.status_code == 403
     assert response.json()["detail"]["right"] == "write_sql_transforms"
@@ -256,9 +257,7 @@ def test_the_threshold_is_deployed_with_the_version(expert: TestClient, git_repo
 
     app.dependency_overrides[get_recipes_repo_root] = lambda: git_repo
     _draft(expert).verified_at = datetime(2026, 11, 8, tzinfo=UTC)
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER.model_copy(
-        update={"datasets": ["pid"]}
-    )
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER, "pid")
     first = expert.post(f"{RECIPE_URL}/publish", json={})
     assert first.status_code == 200, first.text
     published = yaml.safe_load((git_repo / "recipes" / "recipe-1.yaml").read_text())
@@ -275,7 +274,7 @@ def test_a_sample_runs_an_unsaved_expert_step_only_for_a_holder_of_the_right(
     saved = _draft(expert).pipeline
     changed = saved.model_copy(deep=True)
     _sql_node(changed).config["select"] = "SELECT t.*, 1 AS extra FROM titled t"
-    app.dependency_overrides[get_principal] = lambda: EDITOR
+    app.dependency_overrides[get_principal] = lambda: reaching(EDITOR, "pid")
     body = {"pipeline": changed.model_dump(mode="json"), "step": "calls"}
     refused = expert.post(f"{RECIPE_URL}/staging-preview", json=body)
     assert refused.status_code == 403, refused.text
@@ -283,7 +282,7 @@ def test_a_sample_runs_an_unsaved_expert_step_only_for_a_holder_of_the_right(
     assert "WHITLOW" not in refused.text
     as_saved = {"pipeline": saved.model_dump(mode="json"), "step": "calls"}
     assert expert.post(f"{RECIPE_URL}/staging-preview", json=as_saved).status_code == 200
-    app.dependency_overrides[get_principal] = lambda: WRITER
+    app.dependency_overrides[get_principal] = lambda: reaching(WRITER, "pid")
     assert expert.post(f"{RECIPE_URL}/staging-preview", json=body).status_code == 200
 
 

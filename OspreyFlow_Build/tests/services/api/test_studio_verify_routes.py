@@ -1,5 +1,5 @@
 """HTTP route wiring for Verify (`spec/09_INGEST_STUDIO.md` §5) —
-`POST /v1/investigations/{id}/ingest/recipes/{recipe}/verify`. Mirrors `test_studio_map_routes.py`'s
+`POST /v1/datasets/{id}/ingest/recipes/{recipe}/verify`. Mirrors `test_studio_map_routes.py`'s
 own discipline: a fake store and a fake `GraphPort`, never a live ArcadeDB —
 `dry_run_recipe`'s own correctness (including the access-control mechanism)
 is proven against a real one in `tests/ingest/test_verify_dry_run.py`; what
@@ -150,7 +150,7 @@ def test_verify_as_source_author_succeeds(graph_client: TestClient, tmp_path: Pa
         tmp_path, row_template=_create_only_row_template()
     )
 
-    response = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify")
+    response = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify")
 
     assert response.status_code == 200
     body = response.json()
@@ -164,7 +164,7 @@ def test_verify_before_a_row_template_is_saved_is_a_conflict(
 ) -> None:
     graph_client.studio_recipes.draft = _ready_draft(tmp_path)  # type: ignore[attr-defined]
 
-    response = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify")
+    response = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify")
 
     assert response.status_code == 409
     assert response.json()["error"] == "row_template_missing"
@@ -177,7 +177,7 @@ def test_verify_before_profile_has_run_is_a_conflict(graph_client: TestClient) -
         row_template=_create_only_row_template()
     )
 
-    response = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify")
+    response = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify")
 
     assert response.status_code == 409
     assert response.json()["error"] == "recipe_not_ready_for_profile"
@@ -190,7 +190,7 @@ def test_verify_for_a_recipe_in_a_different_unit_is_not_found(
         tmp_path, row_template=_create_only_row_template(), owning_unit="unit-2"
     )
 
-    response = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify")
+    response = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify")
 
     assert response.status_code == 404
     assert response.json()["error"] == "studio_recipe_not_found"
@@ -244,7 +244,7 @@ def test_test_of_a_pipeline_without_steps_gives_an_uncleared_reader_nothing(
         handling=_UNCLEARED_HANDLING,
         row_template=_rejecting_row_template(),
     )
-    response = graph_client.post(f"/v1/investigations/inv-1/ingest/recipes/recipe-1/{route}")
+    response = graph_client.post(f"/v1/datasets/ds-1/ingest/recipes/recipe-1/{route}")
     assert response.status_code == 422, response.text
     assert any(p.startswith("The test is withheld") for p in response.json()["problems"])
     for value in ("07ABC 123456", "07XYZ 654321", "07700900461", "rejections", "entities_by_type"):
@@ -264,7 +264,7 @@ def test_test_of_a_pipeline_without_steps_gives_nothing_to_a_case_not_reading_it
         dataset_id="another-dataset",
         row_template=_rejecting_row_template(),
     )
-    response = graph_client.post(f"/v1/investigations/inv-1/ingest/recipes/recipe-1/{route}")
+    response = graph_client.post(f"/v1/datasets/ds-1/ingest/recipes/recipe-1/{route}")
     assert response.status_code == 422, response.text
     assert any(p.startswith("The sample is withheld") for p in response.json()["problems"])
     assert "07ABC 123456" not in response.text and "rejections" not in response.text
@@ -278,7 +278,7 @@ def test_rejections_are_grouped_by_cause_not_by_value(
         source_location=_write_csv(tmp_path, _BAD_ROWS),
         row_template=_rejecting_row_template(),
     )
-    body = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify").json()
+    body = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify").json()
     assert body["values_masked"] is False
     assert [(g["count"], len(g["samples"])) for g in body["rejections"]] == [(2, 2)]
     # A cleared principal still sees each rejected row as it was read.
@@ -315,7 +315,7 @@ def test_the_lifespan_always_builds_the_run_ledger_before_it_serves() -> None:
     assert len(connected) == 1 and len(assigned) == 1
 
 
-def test_verify_counts_the_rows_the_case_already_kept_for_the_drafts_own_deduplicate(
+def test_verify_counts_the_rows_already_kept_for_the_drafts_own_deduplicate(
     graph_client: TestClient, tmp_path: Path
 ) -> None:
     from services.ingest.engine import dedup_key
@@ -337,13 +337,14 @@ def test_verify_counts_the_rows_the_case_already_kept_for_the_drafts_own_dedupli
     keys = [dedup_key(r, dedupe.key) for r in rows]
     graph_client.fake_runs.already = {keys[0], keys[1]}  # type: ignore[attr-defined]
 
-    response = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify")
+    response = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify")
 
     assert response.status_code == 200
     body = response.json()
     assert (body["rows_read"], body["rows_already_loaded"]) == (3, 2)
     (asked,) = graph_client.fake_runs.asked  # type: ignore[attr-defined]
-    assert asked[0] == "recipe-1" and asked[1] == "inv-1", "this recipe, this case: no other"
+    # ADR-140 Amendment 25: a run records no case, so its keys are kept, and asked, under none.
+    assert asked[0] == "recipe-1" and asked[1] == "", "this recipe, under no case"
     assert body["entities_by_type"]["Endpoint"]["created"] == 1, "only the new row is simulated"
 
 
@@ -353,7 +354,7 @@ def test_verify_of_a_draft_with_no_deduplicate_asks_the_ledger_nothing(
     graph_client.studio_recipes.draft = _ready_draft(  # type: ignore[attr-defined]
         tmp_path, row_template=_create_only_row_template()
     )
-    response = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify")
+    response = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify")
     assert response.status_code == 200 and response.json()["rows_already_loaded"] == 0
     assert graph_client.fake_runs.asked == []  # type: ignore[attr-defined]
 
@@ -370,7 +371,7 @@ def test_verify_is_refused_in_words_when_the_drafts_deduplicate_is_not_the_one_t
     )
     graph_client.fake_runs.made_under = {"an-earlier-definition": 3}  # type: ignore[attr-defined]
 
-    response = graph_client.post("/v1/investigations/inv-1/ingest/recipes/recipe-1/verify")
+    response = graph_client.post("/v1/datasets/ds-1/ingest/recipes/recipe-1/verify")
 
     assert response.status_code == 409
     body = response.json()
