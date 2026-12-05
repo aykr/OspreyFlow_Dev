@@ -10,12 +10,12 @@ as the custom role's next version through the custom role store, with the same r
 role (`custom_roles.role_refusal`, the last people manager). Built-in roles are fixed.
 
 **The rows.** Each right is in exactly one row, so changing one row never changes another
-(`test_admin_menu.py`). A row opens on the rights in `opens` (the place's own rights, as
-`places.json` opens it): without one of them the row is Hidden, whatever else the role holds. Read
-is the row's `read` rights; Work adds its `work` rights. A row with no `read` right offers Hidden
-and Work alone. Until FS1 (Submit, Verify, Merge) and FC12 (Reports' Create and Edit) bring their
-rights, Submitted data and Dossiers offer Hidden and Work, and Reports Hidden and Read (the lane's
-report names the difference from the prototype).
+(`test_admin_menu.py`). Whether a row's place is open is the frame's table alone
+(`places_table.py`, held to `places.json`): a row is Hidden unless the frame offers its place and
+the role holds one of its rights. Read is the row's `read` rights; Work adds its `work` rights. A
+row with no `read` right offers Hidden and Work alone. Until FS1 (Submit, Verify, Merge) and FC12
+(Reports' Create and Edit) bring their rights, Submitted data and Dossiers offer Hidden and Work,
+and Reports Hidden and Read (the lane's report names the difference from the prototype).
 
 **Admin's Work** goes only to a role for administrators: one that already holds an administration
 right (made "based on Administrator"); anything else is refused in the prototype's words
@@ -31,6 +31,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from schemas.rights import ADMINISTRATION_RIGHTS, Right
 
+from .places_table import PLACE_NAMES, opens
+
 R = Right
 
 Level = Literal["hidden", "read", "work"]
@@ -40,8 +42,6 @@ Level = Literal["hidden", "read", "work"]
 class MenuRow:
     id: str
     name: str
-    #: The rights that open the row: without one, it is Hidden.
-    opens: frozenset[Right]
     read: frozenset[Right]
     work: frozenset[Right]
     #: The place the row is part of, as the frame names it (`places_table.py`).
@@ -62,21 +62,19 @@ def _row(
     row_id: str,
     name: str,
     *,
-    opens: set[Right],
     read: set[Right] | None = None,
     work: set[Right] | None = None,
 ) -> MenuRow:
-    place = {"loaddata": "ingest", "review": "ingest", "rules": "rules", "admin": "admin"}.get(row_id, "glass")
-    return MenuRow(
-        row_id, name, frozenset(opens), frozenset(read or set()), frozenset(work or set()), place
+    place = {"loaddata": "ingest", "review": "ingest", "rules": "rules", "admin": "admin"}.get(
+        row_id, "glass"
     )
+    return MenuRow(row_id, name, frozenset(read or set()), frozenset(work or set()), place)
 
 
 MENU_ROWS: tuple[MenuRow, ...] = (
     _row(
         "cases",
         "Cases: graph, map, timeline",
-        opens={R.INVESTIGATE},
         read={R.INVESTIGATE, R.RUN_ANALYSIS, R.TRACE_OWNERSHIP},
         work={
             R.CREATE_CASE,
@@ -94,19 +92,17 @@ MENU_ROWS: tuple[MenuRow, ...] = (
             R.MANAGE_STRENGTH_INFLUENCERS,
         },
     ),
-    _row("board", "Board", opens={R.DRAW_ON_BOARDS}, work={R.DRAW_ON_BOARDS}),
-    _row("submitted", "Submitted data", opens={R.PROMOTE_TO_DATASET}, work={R.PROMOTE_TO_DATASET}),
+    _row("board", "Board", work={R.DRAW_ON_BOARDS}),
+    _row("submitted", "Submitted data", work={R.PROMOTE_TO_DATASET}),
     _row(
         "reports",
         "Reports",
-        opens={R.READ_REPORTS},
         read={R.READ_REPORTS, R.READ_REPORT_FEED, R.READ_DATA_FEEDS},
     ),
-    _row("dossiers", "Dossiers", opens={R.RECORD_ASSESSMENT}, work={R.RECORD_ASSESSMENT}),
+    _row("dossiers", "Dossiers", work={R.RECORD_ASSESSMENT}),
     _row(
         "loaddata",
         "Load data",
-        opens={R.EDIT_PIPELINES},
         work={
             R.EDIT_PIPELINES,
             R.VERIFY_PIPELINES,
@@ -123,15 +119,15 @@ MENU_ROWS: tuple[MenuRow, ...] = (
     _row(
         "review",
         "Review submitted data",
-        opens={R.REVIEW_PROMOTIONS, R.ACCEPT_TYPES, R.MERGE_DATASETS},
         work={R.REVIEW_PROMOTIONS, R.ACCEPT_TYPES, R.MERGE_DATASETS},
     ),
     _row(
         "rules",
         "Rules and alerts",
-        opens={R.READ_ALERT_QUEUE},
-        read={R.READ_ALERT_QUEUE, R.READ_RULE_AUDIT, R.READ_HELD_ROWS},
         work={
+            R.READ_ALERT_QUEUE,
+            R.READ_RULE_AUDIT,
+            R.READ_HELD_ROWS,
             R.TRIAGE_ALERTS,
             R.AUTHOR_RULES,
             R.DEPLOY_RULES,
@@ -140,10 +136,18 @@ MENU_ROWS: tuple[MenuRow, ...] = (
             R.LOAD_SCREENING_LISTS,
         },
     ),
-    _row("admin", "Admin", opens=set(ADMINISTRATION_RIGHTS), work=set(ADMINISTRATION_RIGHTS)),
+    _row("admin", "Admin", work=set(ADMINISTRATION_RIGHTS)),
 )
 
 ROWS_BY_ID: dict[str, MenuRow] = {row.id: row for row in MENU_ROWS}
+
+#: The row that opens each place, named in a refusal of a row that cannot open it alone.
+OPENERS: dict[str, str] = {
+    "glass": "Cases: graph, map, timeline",
+    "ingest": "Load data",
+    "rules": "Rules and alerts",
+    "admin": "Admin",
+}
 
 ADMIN_NEEDS_ADMINISTRATORS = (
     "Admin can only go to a role for administrators: make one based on Administrator"
@@ -160,8 +164,10 @@ class MenuRefused(Exception):
 
 
 def level_of(rights: frozenset[Right], row: MenuRow) -> Level:
-    """A role's level in a row, from its rights alone."""
-    if not rights & row.opens:
+    """A role's level in a row, from its rights alone, as the frame shows it: Hidden unless the
+    frame offers the row's place
+    (`places_table.opens`, held to `places.json`) and the role holds one of the row's rights."""
+    if not opens(row.place, rights) or not rights & (row.read | row.work):
         return "hidden"
     if rights & row.work and (not row.read or rights & row.read):
         return "work"
@@ -179,9 +185,17 @@ def rights_with(rights: frozenset[Right], row: MenuRow, level: str) -> frozenset
     kept = rights - row.read - row.work
     if level == "hidden":
         return kept
-    if level == "read":
-        return kept | row.read
-    return kept | row.read | row.work
+    written = kept | row.read if level == "read" else kept | row.read | row.work
+    # R101: "combinations refused with a reason". A level whose rights do not open the row's place
+    # would be said in the Menu and shown nowhere: refused, naming the row that opens the place.
+    if not opens(row.place, written):
+        opener = OPENERS[row.place]
+        raise MenuRefused(
+            "needs_its_place",
+            f"{row.name} can only be given to a role that opens {PLACE_NAMES[row.place]}: "
+            f"give it Read or Work on {opener} first",
+        )
+    return written
 
 
 def admin_refusal(before: frozenset[Right], row: MenuRow, level: str) -> None:

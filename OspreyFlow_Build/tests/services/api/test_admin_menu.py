@@ -33,14 +33,6 @@ def test_every_right_is_in_exactly_one_row() -> None:
     assert set(seen) == set(Right), f"in no row: {sorted(set(Right) - set(seen))}"
 
 
-def test_each_row_opens_on_its_own_rights_and_a_read_set_opens_its_row() -> None:
-    for row in MENU_ROWS:
-        assert row.opens and row.opens <= row.read | row.work, row.id
-        if row.read:
-            assert row.opens <= row.read, row.id
-        assert not row.read & row.work, row.id
-
-
 def test_the_rows_are_the_prototypes_in_its_order() -> None:
     assert [r.name for r in MENU_ROWS] == [
         "Cases: graph, map, timeline",
@@ -60,8 +52,10 @@ def test_a_roles_level_is_read_from_its_rights() -> None:
     assert level_of(frozenset(), cases) == "hidden"
     assert level_of(frozenset({Right.INVESTIGATE}), cases) == "read"
     assert level_of(frozenset({Right.INVESTIGATE, Right.EDIT_GRAPH}), cases) == "work"
-    # A Work right without the right that opens the row leaves the row hidden: the menu would not show the place.
-    assert level_of(frozenset({Right.SHARE_CASE}), cases) == "hidden"
+    # Share case opens Analyse networks (the frame's table), so a role holding it alone has Work there, as the frame shows it.
+    assert level_of(frozenset({Right.SHARE_CASE}), cases) == "work"
+    # Board's right alone opens no place: Hidden, as the frame shows it.
+    assert level_of(frozenset({Right.DRAW_ON_BOARDS}), _row("board")) == "hidden"
     assert level_of(frozenset({Right.READ_REPORTS}), reports) == "read"
     assert level_of(ROLE_RIGHTS["osprey-admin"], admin) == "work"
     assert level_of(ROLE_RIGHTS["analyst"], admin) == "hidden"
@@ -80,7 +74,9 @@ def test_setting_a_level_writes_that_rows_rights_alone() -> None:
     work = rights_with(start, cases, "work")
     assert cases.read | cases.work <= work
     assert level_of(work, cases) == "work"
-    assert rights_with(start, rules, "read") & (rules.read | rules.work) == rules.read
+    # Rules and alerts offers Hidden and Work: its place needs a Work right beside the queue.
+    assert rules.levels == ("hidden", "work")
+    assert rules.read | rules.work <= rights_with(start, rules, "work")
 
 
 def test_a_level_the_row_does_not_offer_is_refused() -> None:

@@ -242,6 +242,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     # The places the frame shows, changed by an administrator for the whole deployment
     # (`places_shown.py`): the platform's own setting, as Themes is; the ids before and after.
     "places_shown_change",
+    # 0.7.5 lane B2 (FC13; R101): Admin › Menu's order of the places, the platform's own setting as
+    # the retired Places and views was; the order before and after (`places_shown.py`).
+    "menu_order_change",
     # Security batch S7 (A11): a case's site plans listed as the reader may see them, audited as
     # `get_site` is. The owner's R68: the case's working set read for the map, as the stream's
     # snapshot reads it; it writes nothing.

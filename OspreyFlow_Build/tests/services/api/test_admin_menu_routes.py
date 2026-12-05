@@ -165,3 +165,19 @@ def test_everyone_reads_the_order_with_their_rights(menu: SimpleNamespace) -> No
     assert menu.client.get("/v1/me/rights", headers=_as("ana-1")).json()["place_order"] == ["glass", "ingest", "rules", "admin"]
     menu.places.kept = ["rules", "glass", "ingest", "admin"]
     assert menu.client.get("/v1/me/rights", headers=_as("ana-1")).json()["place_order"] == ["rules", "glass", "ingest", "admin"]
+
+
+def test_a_row_whose_rights_alone_open_no_place_is_refused_with_its_reason(menu: SimpleNamespace) -> None:
+    """FC13 review M1 (R101: "combinations refused with a reason"): Board's right alone opens no place, so a role that opens
+    Analyse networks may be given it and one that does not is refused, naming the row that opens the place; nothing is written."""
+    menu.roles.seed("r8", "Feeds desk", [Right.READ_DATA_FEEDS])
+    ok = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r8", "row": "board", "level": "work"}]})
+    assert ok.status_code == 200, ok.text
+    menu.roles.seed("r7", "Admin helpers", [Right.MANAGE_PEOPLE])
+    refused = menu.client.put("/v1/admin/menu", headers=_as("adm-1"), json={"changes": [{"role": "r7", "row": "board", "level": "work"}]})
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == {
+        "error": "needs_its_place",
+        "message": "Board can only be given to a role that opens Analyse networks: give it Read or Work on Cases: graph, map, timeline first",
+    }
+    assert menu.roles.roles["r7"].version == 1
