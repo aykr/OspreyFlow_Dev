@@ -449,9 +449,12 @@ def test_every_site_route_reads_its_site_through_the_gate(world: _World) -> None
         if isinstance(route, APIRoute) and "/sites" in route.path
         for method in route.methods
     }
-    assert set(routes) == {("POST", "")} | {
+    # `("GET", "")` is the case's list, with no site id for the gate: its access case is
+    # `test_the_cases_list_leaves_out_a_site_above_the_reader_as_for_one_never_made`.
+    assert set(routes) == {("POST", ""), ("GET", "")} | {
         (method, "/{site_id}" + suffix) for method, suffix, _ in _SITE_ROUTES
     }
+    assert routes[("GET", "")].endpoint.__name__ == "list_sites"
     for (_method, path), route in routes.items():
         if not path:
             continue
@@ -467,7 +470,8 @@ def test_every_site_route_reads_its_site_through_the_gate(world: _World) -> None
     for method, suffix, body in [_SITE_ROUTES[2], *_SITE_ROUTES[:2], _SITE_ROUTES[3]]:
         response = world.call(method, f"/{site_id}{suffix}", body, SECRET)
         assert response.status_code == 200, response.text
-    reads = [sql for sql, _ in world.pool.statements if sql.lstrip().startswith("SELECT")]
+    assert world.call("GET", "", None, SECRET).status_code == 200
+    reads =[sql for sql, _ in world.pool.statements if sql.lstrip().startswith("SELECT")]
     assert reads
     for sql in reads:
         assert "COALESCE(marking, $3) = ANY($4::text[])" in sql, sql
