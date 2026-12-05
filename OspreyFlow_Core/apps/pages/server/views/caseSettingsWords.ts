@@ -54,8 +54,7 @@ export const SETTINGS_WORDS = {
   composite: (members: number): string => `a composite of ${members} datasets`,
   // R90's "Who can work this case", in the prototype's words.
   whoHeading: "Who can work this case",
-  who: (unit: string): string =>
-    `Every Analyst in ${unit} can work it, and every Reports viewer there can read it. Inside it, each person sees only the items their clearance and handling codes allow.`,
+  who: (unit: string): string => whoParts(unit).map((part) => part.text).join(""),
   narrower: "To keep a line of work narrower, mark its items with a handling code that only the right people hold, or ask for it to be worked in its own unit.",
   historyHeading: "History",
   historyCaption: "What has happened to this case's settings",
@@ -161,6 +160,17 @@ export interface HistoryRow {
   what: string;
 }
 
+/** Who can work a case, in the prototype's words, its two role names marked to be set in bold. */
+export function whoParts(unit: string): { text: string; strong?: boolean }[] {
+  return [
+    { text: "Every " },
+    { text: "Analyst", strong: true },
+    { text: ` in ${unit} can work it, and every ` },
+    { text: "Reports viewer", strong: true },
+    { text: " there can read it. Inside it, each person sees only the items their clearance and handling codes allow." },
+  ];
+}
+
 export interface SettingsView {
   kind: "settings";
   name: string;
@@ -179,6 +189,7 @@ export interface SettingsView {
   /** The case's Authors, each by name (never an id); empty for a case with none. */
   authors: string[];
   who: string;
+  whoParts: { text: string; strong?: boolean }[];
   history: HistoryRow[];
 }
 
@@ -307,6 +318,7 @@ export function settingsView(caseId: string, investigation: unknown, list: unkno
     unit: held.unit,
     authors: held.authors,
     who: SETTINGS_WORDS.who(held.unit),
+    whoParts: whoParts(held.unit),
     history: rows,
   };
 }

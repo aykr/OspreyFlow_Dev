@@ -6,6 +6,7 @@
     their own (`case-settings-edit.njk`). The words are `server/views/caseSettingsWords.ts`'s. -#}
 {% from "ui/button.njk" import button %}
 {% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/summaryList.njk" import summaryList %}
 {% from "ui/table.njk" import table %}
@@ -20,8 +21,8 @@
   { key: settingsWords.author, value: (view.authors | join(", ")) if view.authors.length else settingsWords.noAuthor, action: { href: handOverHref, text: settingsWords.handOver, hidden: settingsWords.handOverHidden } if mayChange else none }
 ] }) }}
 <h2 id="who">{{ settingsWords.whoHeading }}</h2>
-<p>{{ view.who }}</p>
-<p>{{ settingsWords.narrower }}</p>
+<p>{% for part in view.whoParts %}{% if part.strong %}<strong>{{ part.text }}</strong>{% else %}{{ part.text }}{% endif %}{% endfor %}</p>
+{{ inset({ text: settingsWords.narrower }) }}
 {% if change and change.radios.length %}
 <h2 id="change">{{ settingsWords.changeHeading }}</h2>
 <form method="post" action="/cases" novalidate>

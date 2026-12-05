@@ -263,6 +263,10 @@ describe("A case's settings on the GOV.UK tree (scenario CS, R90)", () => {
     expect(h2).not.toContain("This case");
     expect(h2).not.toContain("Domain models");
     expect(mainText(res.text)).not.toContain("Your level");
+    // The prototype's words, set as it sets them: the two role names in bold, the narrowing sentence an inset (the recheck's S3).
+    expect(mainOf(res.text)).toContain("<strong>Analyst</strong>");
+    expect(mainOf(res.text)).toContain("<strong>Reports viewer</strong>");
+    expect(mainOf(res.text)).toMatch(new RegExp(`<div class="govuk-inset-text">\\s*${SETTINGS_WORDS.narrower.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*</div>`));
     expect(whoProblems(res.text, UNIT)).toEqual([]);
     expect(historyRows(res.text)).toEqual([
       "1 August 2026 | Avery Author | Created the case",
@@ -428,7 +432,7 @@ describe("A case's settings on the GOV.UK tree (scenario CS, R90)", () => {
       const s = await w.as("author");
       const res = await getAs(w, s, settingsOf("c-harbour"));
       expect(idProblems(res.text.replace("Avery Author", "acct-author"))).not.toEqual([]);
-      expect(whoProblems(res.text.replace("every Reports viewer there", "nobody"), UNIT)).not.toEqual([]);
+      expect(whoProblems(res.text.replace("every <strong>Reports viewer</strong> there", "nobody"), UNIT)).not.toEqual([]);
       expect(whoProblems(res.text.replace("</h1>", "</h1><p>Everyone in your unit: Viewer</p>"), UNIT)).not.toEqual([]);
       expect(scriptsOffProblems(res.text.replace("</h1>", "</h1><script>x()</script>"))).not.toEqual([]);
       const blank = await postAs(w, s, [["action", "rename"], ["case", "c-harbour"], ["name", " "]]);
