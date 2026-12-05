@@ -1,4 +1,5 @@
 @import "./graphPage.css"; /* batch 8 (0.7.5, R50 C, D, E): the graph page's toolbar, timeline and sections under the frame */
+@import "./adminPage.css"; /* lane B2 (0.7.5): Admin's pages, Menu first */
 /* The panel frame of the server-rendered pages (slice PL8b; ADR-152 decisions 3 and 8; spec/02, "The ten panel actions" and
    "Resizing panels"; DESIGN.md v0.3 §5a). The pages' stylesheet alone takes this file (`apps/pages/scripts/assets.mjs`):
    the React workspace draws its own frame.

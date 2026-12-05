@@ -31,12 +31,12 @@
 </form>
 <h2>{{ words.orderHeading }}</h2>
 <p>{{ words.orderLede }}</p>
-<ol id="menu-order" class="admin-menu__order" aria-label="{{ words.orderLabel }}">
+<ul id="menu-order" class="admin-menu__order" aria-label="{{ words.orderLabel }}">
 {% for item in view.order %}<li><span class="admin-menu__position">{{ item.position }}</span> <span class="admin-menu__place">{{ item.name }}</span>
 {% for way in ["up", "down"] %}{% if item[way] %}<form class="admin-menu__move" method="post" action="{{ sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="{{ way }}"><input type="hidden" name="place" value="{{ item.place }}">{% set moveHtml %}{{ words[way] }}<span class="visually-hidden"> {{ item.name }}</span>{% endset %}{{ button({ html: moveHtml, kind: "secondary" }) }}</form>
 {% endif %}{% endfor %}</li>
 {% endfor %}<li><span class="admin-menu__position">{{ view.order.length + 1 }}</span> <span class="admin-menu__place">{{ words.help }}</span> <span class="admin-menu__last">{{ words.helpLast }}</span></li>
-</ol>
+</ul>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
 {% else %}
