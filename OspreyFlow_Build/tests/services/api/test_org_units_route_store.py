@@ -17,6 +17,11 @@ Each invariant and the case that fails without it:
   (`test_the_list_counts_and_names_the_unknown`);
 - the units datasets and live cases belong to are declared at every start, never people's units,
   and a unit taken off stays off (`test_the_first_list_holds_the_units_already_in_use`).
+- a fresh install's list starts with the installer's units, each added by the installer; a unit
+  taken off later is not put back, and a list that holds any unit is given none
+  (`test_a_fresh_list_starts_with_the_installers_units`);
+- the setting is a JSON list of unit names, and anything else stops the start in words
+  (`test_the_starting_units_setting_is_a_list_of_names`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -44,7 +49,7 @@ from services.api.audit import AuditWriter
 from services.api.config import PostgresConfig
 from services.api.datasets import PostgresDatasetStore
 from services.api.investigations import InvestigationStore
-from services.api.org_units import OrgUnitStore
+from services.api.org_units import OrgUnitStore, starting_units_from
 
 from conduit_common.identity import new_id
 from schemas.admin import PersonAccount
@@ -106,10 +111,10 @@ async def world() -> AsyncIterator[SimpleNamespace]:
         await admin.close()
 
 
-async def open_units(w: SimpleNamespace) -> OrgUnitStore:
+async def open_units(w: SimpleNamespace, starting: tuple[str, ...] = ()) -> OrgUnitStore:
     if w.units is not None:
         await w.units.close()
-    w.units = await OrgUnitStore.connect(w.dsn)
+    w.units = await OrgUnitStore.connect(w.dsn, starting_units=starting)
     return w.units  # type: ignore[no-any-return]
 
 
@@ -273,3 +278,35 @@ async def test_the_first_list_holds_the_units_already_in_use(world: SimpleNamesp
     await world.datasets.create(Principal(id="d", clearance="S", org_unit="Later"), "Seeded")
     await open_units(world)
     assert await listed(world) == [NORTH, SOUTH, "Later"]
+
+
+async def test_a_fresh_list_starts_with_the_installers_units(world: SimpleNamespace) -> None:
+    await open_units(world, ("administration", "verify"))
+    assert await listed(world) == ["administration", "verify"]
+    added_by = await world.admin.fetch(
+        f'SELECT name, added_by FROM "{world.schema}".org_units ORDER BY name_key'
+    )
+    assert [(r["name"], r["added_by"]) for r in added_by] == [
+        ("administration", "installer"), ("verify", "installer"),
+    ]  # fmt: skip
+    # Taken off by an administrator, it stays off at the next start: the list is no longer fresh.
+    assert (await call(world, ADMIN, "DELETE", at("verify"))).status_code == 204
+    await open_units(world, ("administration", "verify"))
+    assert await listed(world) == ["administration"]
+
+
+async def test_a_held_list_is_given_no_starting_unit(world: SimpleNamespace) -> None:
+    await world.datasets.create(Principal(id="d", clearance="S", org_unit=NORTH), "Seized phones")
+    await open_units(world, ("administration", "verify"))
+    assert await listed(world) == [NORTH]
+
+
+def test_the_starting_units_setting_is_a_list_of_names() -> None:
+    assert starting_units_from({}) == ()
+    assert starting_units_from({"OSPREY_INITIAL_UNITS": ""}) == ()
+    assert starting_units_from({"OSPREY_INITIAL_UNITS": '["verify", "Intelligence unit, North"]'}) == (
+        "verify", "Intelligence unit, North",
+    )  # fmt: skip
+    for wrong in ("verify", '{"unit": "verify"}', '["verify", 3]', '["  "]'):
+        with pytest.raises(ValueError, match="OSPREY_INITIAL_UNITS"):
+            starting_units_from({"OSPREY_INITIAL_UNITS": wrong})

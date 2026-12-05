@@ -30,7 +30,8 @@ nothing (`Principal.org_unit_declared`).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import json
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -66,6 +67,31 @@ def clean_unit_name(name: str) -> str:
     if len(cleaned) > NAME_MAX:
         raise ValueError(f"A unit's name must be {NAME_MAX} characters or fewer")
     return cleaned
+
+
+#: The Conduit's setting naming the units a fresh install starts with (the conductor's ruling of
+#: 5 December 2026, 20:43, on R89): a JSON list of unit names, since a name may hold a comma. The
+#: installer writes the units its own accounts are given (`harness.realm.STARTING_UNITS`).
+STARTING_UNITS_SETTING = "OSPREY_INITIAL_UNITS"
+
+
+def starting_units_from(environ: Mapping[str, str]) -> tuple[str, ...]:
+    """The starting units the setting names, each as stored; none when it is absent or empty.
+    Anything but a JSON list of names is a `ValueError` naming the setting, so a mistyped value
+    stops the Conduit at its start rather than leaving a fresh install with no unit declared."""
+    raw = environ.get(STARTING_UNITS_SETTING, "").strip()
+    if not raw:
+        return ()
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{STARTING_UNITS_SETTING} is not a JSON list of unit names: {exc}") from exc
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise ValueError(f"{STARTING_UNITS_SETTING} must be a JSON list of unit names")
+    try:
+        return tuple(clean_unit_name(v) for v in value)
+    except ValueError as exc:
+        raise ValueError(f"{STARTING_UNITS_SETTING}: {exc}") from exc
 
 
 class OrgUnit(BaseModel):
@@ -115,14 +141,33 @@ class OrgUnitStore:
         self._pool = pool
 
     @classmethod
-    async def connect(cls, dsn: str) -> OrgUnitStore:
+    async def connect(cls, dsn: str, *, starting_units: Sequence[str] = ()) -> OrgUnitStore:
+        """`starting_units` are declared only into an empty list, a fresh install's: a unit an
+        administrator later takes off is not put back at the next start."""
         # Two connections: an administrator's rare write, and the reads of Admin's pages.
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=2)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(89089)")
             await conn.execute(_BOOTSTRAP_SQL)
+            fresh = await conn.fetchval("SELECT NOT EXISTS (SELECT 1 FROM org_units)")
             await cls._declare_units_in_use(conn)
+            if fresh and not await conn.fetchval("SELECT EXISTS (SELECT 1 FROM org_units)"):
+                await cls._declare(conn, starting_units, by="installer")
         return cls(pool)
+
+    @staticmethod
+    async def _declare(conn: asyncpg.Connection, names: Sequence[str], *, by: str) -> None:
+        now = datetime.now(UTC)
+        for name in names:
+            cleaned = clean_unit_name(name)
+            await conn.execute(
+                "INSERT INTO org_units (name, name_key, added_at, added_by) "
+                "VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
+                cleaned,
+                unit_key(cleaned),
+                now,
+                by,
+            )
 
     @staticmethod
     async def _declare_units_in_use(conn: asyncpg.Connection) -> None:

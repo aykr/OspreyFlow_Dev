@@ -467,6 +467,14 @@ ORGANISATION_ARRIVAL_ATTRIBUTES: dict[str, str] = {
     "org_unit": "unassigned",
 }
 
+#: The units a fresh install declares (R89; the conductor's ruling of 5 December 2026, 20:43): the
+#: units its own accounts are given, the verify and demo subjects' (`_SUBJECT_ATTRIBUTES` and the
+#: demo analyst's and engineer's) and the first administrator's (`harness.first_admin`), so each
+#: opens its unit's data from the first start. Never the arrivals' unit
+#: (`ORGANISATION_ARRIVAL_ATTRIBUTES`): a person arriving opens nothing until given a unit.
+#: `tests/harness/test_starting_units_render.py` holds this to those accounts.
+STARTING_UNITS: tuple[str, ...] = ("administration", "verify")
+
 #: The realm every deployment's people sign in to (`harness.site.REALM`, held here too: that
 #: module imports the renderer).
 _REALM = "osprey"

@@ -11,6 +11,9 @@ Each invariant and the case that fails without it:
   not exist gets (`test_an_undeclared_units_people_reach_no_dataset`);
 - they make no dataset, refused in words (`test_an_undeclared_unit_makes_no_dataset`);
 - the same people, their unit declared, open all of it (`test_declared_the_same_people_open_it`).
+- a fresh install, its units store opened with the setting a fresh render writes, lets the demo
+  unit's engineer make a dataset, its analyst start a case on it and its reader open it, and a
+  person arriving unassigned opens none of it (`test_a_fresh_install_opens_its_demo_units_data`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -29,7 +32,7 @@ from services.api.app import app
 from services.api.config import PostgresConfig
 from services.api.datasets import Dataset, PostgresDatasetStore
 from services.api.investigations import InvestigationStore
-from services.api.org_units import InMemoryOrgUnitStore, OrgUnitStore
+from services.api.org_units import InMemoryOrgUnitStore, OrgUnitStore, starting_units_from
 from services.api.target_models import InMemoryTargetModelStore
 
 from conduit_common.identity import new_id
@@ -185,3 +188,54 @@ async def test_the_real_units_store_decides_through_the_real_sign_in(
         PEOPLE.pop("respelt", None)
         app.state.org_units = saved
         await real.close()
+
+
+async def test_a_fresh_install_opens_its_demo_units_data(world: SimpleNamespace) -> None:
+    """The conductor's ruling of 20:43: a fresh render, then the demo accounts open their unit's
+    data. A schema of its own with nothing in it, as a fresh install's Postgres; its units store
+    opened with the env file a fresh render writes, as the Conduit opens it at its first start."""
+    from harness.render import render
+
+    from schemas.deployment import OspreyConfig
+
+    rendered = render(OspreyConfig(), allow_unpinned=True)
+    env_file = next(t for p, t in rendered.artefacts.items() if p.endswith("deployment.env"))
+    env = dict(line.split("=", 1) for line in env_file.splitlines() if "=" in line and not line.startswith("#"))
+    base = PostgresConfig.from_env().dsn
+    schema = f"fresh_{new_id().lower()}"
+    admin = await asyncpg.connect(base)
+    await admin.execute(f'CREATE SCHEMA "{schema}"')
+    dsn = f"{base}{'&' if '?' in base else '?'}search_path={schema}"
+    datasets = await PostgresDatasetStore.connect(dsn)
+    cases = await InvestigationStore.connect(dsn)
+    units = await OrgUnitStore.connect(dsn, starting_units=starting_units_from(env))
+    demo = {
+        "demo-engineer": Principal(id="e", clearance="OFFICIAL", org_unit="verify", roles=["data_engineer"]),
+        "demo-analyst": Principal(id="a", clearance="OFFICIAL", org_unit="verify", roles=["analyst"]),
+        "demo-reader": Principal(id="r", clearance="OFFICIAL", org_unit="verify", roles=["reports_viewer"]),
+        "arrival": Principal(id="n", clearance="OFFICIAL", org_unit="unassigned", roles=["analyst"]),
+    }
+    saved = {k: getattr(app.state, k) for k in ("investigations", "datasets", "org_units")}
+    app.state.investigations, app.state.datasets, app.state.org_units = cases, datasets, units
+    PEOPLE.update(demo)
+    try:
+        made = await ask("demo-engineer", "POST", "/v1/datasets", {"name": "Demo data"})
+        assert made.status_code == 201, made.text
+        case = await ask("demo-analyst", "POST", "/v1/investigations",
+                         {"name": "Demo case", "dataset_ids": [made.json()["id"]]})  # fmt: skip
+        assert case.status_code in (200, 201), case.text
+        opened = await ask("demo-reader", "GET", f"/v1/investigations/{case.json()['id']}")
+        assert opened.status_code == 200, opened.text
+        theirs = await ask("arrival", "GET", f"/v1/investigations/{case.json()['id']}")
+        assert (theirs.status_code, theirs.json()) == (404, MISSING)
+        assert (await ask("arrival", "GET", "/v1/datasets")).json() == []
+    finally:
+        for key in demo:
+            PEOPLE.pop(key, None)
+        for key, value in saved.items():
+            setattr(app.state, key, value)
+        await units.close()
+        await datasets.close()
+        await cases.close()
+        await admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
+        await admin.close()

@@ -72,7 +72,7 @@ from harness.profiles import (
     postgres_command,
     store_memory,
 )
-from harness.realm import CONDUIT_CLIENT_ID
+from harness.realm import CONDUIT_CLIENT_ID, STARTING_UNITS
 from harness.reporting import reporting_env, reporting_services
 from harness.site import (
     PROXY_IMAGE,
@@ -2089,6 +2089,9 @@ def job_worker_place(profile: str) -> str:
 def _render_env(config: OspreyConfig) -> str:
     lines = [
         f"OSPREY_PROFILE={config.profile.value}",
+        # R89: the units a fresh install's own accounts are given, declared at the Conduit's first
+        # start (`services/api/org_units.py`, `STARTING_UNITS_SETTING`); a JSON list, no quoting.
+        "OSPREY_INITIAL_UNITS=" + json.dumps(list(STARTING_UNITS), separators=(",", ":")),
         f"OSPREY_JOB_WORKER={job_worker_place(config.profile.value)}",
         f"OSPREY_RELEASE_VERSION={release_version(config)}",
         f"OSPREY_STATE_DIR={STATE_CONTAINER_PATH}",

@@ -1361,7 +1361,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     investigations = await InvestigationStore.connect(config.postgres.dsn)
     # R89 (ADR-145 Amendment 21): the organisation's declared units. Opened after the dataset and
     # case stores, so a deployment from before the list starts with the units already in use.
-    org_units = await org_units_module.OrgUnitStore.connect(config.postgres.dsn)
+    # A fresh install's list starts with the installer's units (`OSPREY_INITIAL_UNITS`).
+    org_units = await org_units_module.OrgUnitStore.connect(
+        config.postgres.dsn,
+        starting_units=org_units_module.starting_units_from(os.environ),
+    )
     # ADR-145 Amendment 5: custom roles and teams, and Admin › People's reads and Disable….
     custom_roles = await CustomRoleStore.connect(config.postgres.dsn)
     admin_people = await AdminPeopleStore.connect(config.postgres.dsn)
