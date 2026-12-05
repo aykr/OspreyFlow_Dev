@@ -1,0 +1,207 @@
+"""The submission store's contract (FS1; the owner's ruling R94 of 5 December 2026; the draft ADR-143 Amendment 10, B3's
+`2026-12-05_b3-fs1-adr-draft-R94.md`; rule 1: this suite before either store), run against the in-memory store and the Postgres
+store alike.
+
+Each invariant and the case that fails without it:
+- an item added is *Added*, by its adder, and its history says so (`test_an_added_item_is_added_by_its_adder`);
+- *Verified* only from *Added*, by another person, with a comment (`test_verify_is_another_persons_with_a_comment`);
+- a rejection returns the item to *Added* with its reason, by anyone but the adder, from either state, and the history keeps it
+  (`test_a_rejection_returns_the_item_to_added_with_its_reason`);
+- *Merged* only from *Verified*, by neither the adder nor the verifier (`test_merge_is_a_third_persons_on_a_verified_item`);
+- a state changes only from the state it was read in: of two people acting at once, one wins and the other is refused
+  (`test_two_people_at_once_one_wins`);
+- Load data's queue holds the verified items of the datasets asked for, and nothing else
+  (`test_the_queue_holds_verified_items_of_the_datasets_asked`);
+- the refusals are in words, never a code alone, and an unknown item is said as one (`test_each_refusal_is_said_in_words`);
+- (Postgres) board items already in a deployment are migrated at the store's first start: a promoted one *Merged*, the rest
+  *Added* by their author, a withdrawn one not at all (`test_the_board_items_already_held_are_migrated`).
+
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+
+import asyncpg
+import pytest
+from services.api.board_store import BoardItem, PostgresBoardItemStore
+from services.api.config import PostgresConfig
+from services.api.submissions import (
+    COMMENT_MAX,
+    InMemorySubmissionStore,
+    PostgresSubmissionStore,
+    SubmissionRefused,
+    SubmissionStore,
+)
+
+from conduit_common.identity import new_id
+
+CASE = "c-wharf"
+DS = "ds-quay"
+ADDER, VERIFIER, MERGER = "acct-adder", "acct-verifier", "acct-merger"
+
+
+@contextlib.asynccontextmanager
+async def _schema() -> AsyncIterator[str]:
+    """A Postgres schema of its own, dropped after."""
+    base = PostgresConfig.from_env().dsn
+    schema = f"submissions_{new_id().lower()}"
+    admin = await asyncpg.connect(base)
+    await admin.execute(f'CREATE SCHEMA "{schema}"')
+    try:
+        yield f"{base}{'&' if '?' in base else '?'}search_path={schema}"
+    finally:
+        await admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
+        await admin.close()
+
+
+@pytest.fixture
+async def dsn() -> AsyncIterator[str]:
+    async with _schema() as url:
+        yield url
+
+
+@pytest.fixture(params=["memory", "postgres"])
+async def store(request: pytest.FixtureRequest) -> AsyncIterator[SubmissionStore]:
+    if request.param == "memory":
+        yield InMemorySubmissionStore()
+        return
+    async with _schema() as url:
+        held = await PostgresSubmissionStore.connect(url)
+        try:
+            yield held
+        finally:
+            await held.close()
+
+
+async def _added(store: SubmissionStore, item: str = "i-1", dataset: str = DS) -> None:
+    await store.add(item, case_id=CASE, dataset_id=dataset, by=ADDER)
+
+
+async def _refused(code: str, act: object) -> SubmissionRefused:
+    with pytest.raises(SubmissionRefused) as caught:
+        await act  # type: ignore[misc]
+    assert caught.value.code == code, caught.value
+    return caught.value
+
+
+async def test_an_added_item_is_added_by_its_adder(store: SubmissionStore) -> None:
+    await _added(store)
+    held = await store.get("i-1")
+    assert held is not None
+    assert (held.state, held.added_by, held.case_id, held.dataset_id) == ("added", ADDER, CASE, DS)
+    assert [(e.action, e.by) for e in await store.history("i-1")] == [("added", ADDER)]
+    await _refused("exists", store.add("i-1", case_id=CASE, dataset_id=DS, by=ADDER))
+
+
+async def test_verify_is_another_persons_with_a_comment(store: SubmissionStore) -> None:
+    await _added(store)
+    await _refused("own_item", store.verify("i-1", by=ADDER, comment="Looks right"))
+    for blank in ("", "   "):
+        await _refused("words_required", store.verify("i-1", by=VERIFIER, comment=blank))
+    await _refused("too_long", store.verify("i-1", by=VERIFIER, comment="x" * (COMMENT_MAX + 1)))
+    assert (await store.get("i-1")).state == "added"  # type: ignore[union-attr]
+    done = await store.verify("i-1", by=VERIFIER, comment="  Matches the custody record  ")
+    assert (done.state, done.verified_by, done.verified_comment) == ("verified", VERIFIER, "Matches the custody record")
+    # Only from Added: a verified item is not verified again.
+    await _refused("wrong_state", store.verify("i-1", by="acct-other", comment="Again"))
+
+
+async def test_a_rejection_returns_the_item_to_added_with_its_reason(store: SubmissionStore) -> None:
+    await _added(store)
+    await _refused("own_item", store.reject("i-1", by=ADDER, reason="Mine"))
+    await _refused("words_required", store.reject("i-1", by=VERIFIER, reason=" "))
+    back = await store.reject("i-1", by=VERIFIER, reason="The date is wrong")
+    assert (back.state, back.rejected_by, back.rejected_reason) == ("added", VERIFIER, "The date is wrong")
+    await store.verify("i-1", by=VERIFIER, comment="Date fixed")
+    again = await store.reject("i-1", by=MERGER, reason="Wrong dataset")
+    assert (again.state, again.verified_by, again.verified_comment) == ("added", None, None)
+    assert (again.rejected_by, again.rejected_reason) == (MERGER, "Wrong dataset")
+    assert [(e.action, e.by, e.words) for e in await store.history("i-1")] == [
+        ("added", ADDER, None),
+        ("rejected", VERIFIER, "The date is wrong"),
+        ("verified", VERIFIER, "Date fixed"),
+        ("rejected", MERGER, "Wrong dataset"),
+    ]
+
+
+async def test_merge_is_a_third_persons_on_a_verified_item(store: SubmissionStore) -> None:
+    await _added(store)
+    await _refused("wrong_state", store.merge("i-1", by=MERGER))
+    await store.verify("i-1", by=VERIFIER, comment="Checked")
+    await _refused("own_item", store.merge("i-1", by=ADDER))
+    await _refused("own_item", store.merge("i-1", by=VERIFIER))
+    merged = await store.merge("i-1", by=MERGER)
+    assert (merged.state, merged.merged_by) == ("merged", MERGER)
+    await _refused("wrong_state", store.merge("i-1", by="acct-other"))
+    await _refused("wrong_state", store.reject("i-1", by="acct-other", reason="Too late"))
+
+
+async def test_two_people_at_once_one_wins(store: SubmissionStore) -> None:
+    await _added(store)
+    await store.verify("i-1", by=VERIFIER, comment="Checked")
+    results = await asyncio.gather(
+        store.merge("i-1", by=MERGER), store.reject("i-1", by="acct-other", reason="No"), return_exceptions=True
+    )
+    won = [r for r in results if not isinstance(r, BaseException)]
+    lost = [r for r in results if isinstance(r, SubmissionRefused)]
+    assert len(won) == 1 and len(lost) == 1, results
+    assert lost[0].code == "wrong_state"
+
+
+async def test_the_queue_holds_verified_items_of_the_datasets_asked(store: SubmissionStore) -> None:
+    await _added(store, "i-1")
+    await _added(store, "i-2")
+    await _added(store, "i-3", dataset="ds-other")
+    await store.verify("i-1", by=VERIFIER, comment="Checked")
+    await store.verify("i-3", by=VERIFIER, comment="Checked")
+    assert [s.item_id for s in await store.verified_for([DS])] == ["i-1"]
+    assert sorted(s.item_id for s in await store.verified_for([DS, "ds-other"])) == ["i-1", "i-3"]
+    assert await store.verified_for([]) == []
+    assert sorted(s.item_id for s in await store.of_case(CASE)) == ["i-1", "i-2", "i-3"]
+    assert await store.of_case("c-another") == []
+
+
+async def test_each_refusal_is_said_in_words(store: SubmissionStore) -> None:
+    await _added(store)
+    for code, act in (
+        ("own_item", store.verify("i-1", by=ADDER, comment="x")),
+        ("words_required", store.verify("i-1", by=VERIFIER, comment="")),
+        ("wrong_state", store.merge("i-1", by=MERGER)),
+        ("not_found", store.verify("i-none", by=VERIFIER, comment="x")),
+    ):
+        refused = await _refused(code, act)
+        assert len(str(refused)) > 15 and " " in str(refused), (code, str(refused))
+        assert code not in str(refused), (code, str(refused))
+
+
+async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
+    at = datetime(2026, 11, 20, tzinfo=UTC)
+    items = await PostgresBoardItemStore.connect(dsn)
+    try:
+        for item_id, more in (("b-open", {}), ("b-promoted", {}), ("b-gone", {})):
+            await items.add(BoardItem(item_id=item_id, board_id="b-1", case_id=CASE, kind="node", element_id=f"e-{item_id}",
+                                      author=ADDER, dataset_id=DS, created_at=at, **more), None)  # fmt: skip
+        await items.mark_promoted(CASE, ["b-promoted"], at)
+        await items.withdraw(CASE, ["b-gone"], by=ADDER, at=at)
+    finally:
+        await items.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        open_ = await store.get("b-open")
+        promoted = await store.get("b-promoted")
+        assert open_ is not None and (open_.state, open_.added_by) == ("added", ADDER)
+        assert promoted is not None and promoted.state == "merged"
+        assert await store.get("b-gone") is None
+    finally:
+        await store.close()
+    # A second start migrates nothing twice.
+    again = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert [e.action for e in await again.history("b-open")] == ["added"]
+    finally:
+        await again.close()
