@@ -20,6 +20,7 @@
  *  - the graph page's header without the service's name                                       -> FL5
  *  - the Matrix view's rows unreadable (contrast under WCAG 2.2 AA)                            -> FL6
  *  - the full-width variant for the working pages not the window's width less 30px gutters   -> FL7
+ *  - the marking strip not black with white text, as the sketches draw it                  -> FL8
  *  - each measure shown red on a planted page of the defect's own shape (rule 15)             -> FL0
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -249,6 +250,24 @@ describe("the frame, with the stylesheet the build writes", () => {
     expect(html).toContain("live-matrix-entities-grid");
     const problems = (await contrastProblems(html, css)).filter((p) => p.where.includes("live-matrix"));
     expect(saidOf(problems)).toEqual([]);
+  }, 60_000);
+
+  it("FL8: the marking strip is black with white text, as every sketch draws it (`.mark` in the graph sketch v0.3)", async () => {
+    const page = await openPage("/", { recording: "home", app: { frame: { ...FRAME, marking: "OFFICIAL" } } });
+    const browser = await chromium.launch();
+    try {
+      const p = await browser.newPage({ viewport: { width: 1280, height: 600 } });
+      await p.setContent(styled(page.html, css), { waitUntil: "load" });
+      const strip = await p.evaluate(() => {
+        const el = document.querySelector(".classification-strip");
+        if (el === null) return null;
+        const style = getComputedStyle(el);
+        return { text: (el.textContent ?? "").trim(), background: style.backgroundColor, colour: style.color };
+      });
+      expect(strip).toEqual({ text: "OFFICIAL", background: BLACK, colour: WHITE });
+    } finally {
+      await browser.close();
+    }
   }, 60_000);
 
   it.each([1280, 1440])("FL7: at %ipx a working page's frame (frameWidth \"full\") is the window's width less 30px gutters, and the default is GOV.UK's 960px", async (width) => {
