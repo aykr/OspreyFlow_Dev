@@ -1897,6 +1897,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.case_gazetteers = None
         await gateway_http.aclose()
         await resources.close()
+        # Closed with the run's resources; a closed store must not outlive the app.
+        app.state.alerts_store = None
 
 
 # The OpenAPI document is published at `GET /v1/openapi.json` behind sign-in (the owner's answer of
