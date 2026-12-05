@@ -6489,9 +6489,16 @@ async def list_extraction_candidates_route(
     investigation: InvestigationViewerDep,
     document_id: str,
     principal: PrincipalDep,
+    graph: GraphDep,
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
+    """A document's findings, only where the caller can read its Document node in the case (the
+    owner's ruling (b) of 5 December 2026 on the review's M1): read through the graph adapter as
+    the caller first (`dossier.readable_document`), so one they cannot read, or text given under an
+    id no Document names, is the 404 of a document that does not exist, before any finding is
+    read."""
+    await dossier_module.readable_document(graph, document_id, principal)
     records = await extraction_candidates.list_for_document(document_id, principal)
     await audit.record(
         principal=principal,
@@ -6518,7 +6525,17 @@ async def accept_extraction_candidate_route(
 ) -> NodeIdResponse:
     """`09_INGEST_STUDIO.md` §7: exactly one `candidate_id` per call, no list, no filter, no
     threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
-    here, not a checked rule."""
+    here, not a checked rule.
+
+    Only a finding of a Document the caller can read in the case (the owner's ruling (b) of 5
+    December 2026 on the review's M1): the finding is read as the store reads it (its unit and
+    case), then its Document node through the graph adapter as the caller, before anything is
+    written. One they cannot read is answered as a finding that does not exist."""
+    record = await extraction_candidates.get_authorized(candidate_id, principal)
+    try:
+        await dossier_module.readable_document(graph, record.document_id, principal)
+    except DocumentNotFoundError as error:
+        raise ExtractionCandidateNotFoundError(candidate_id) from error
     node_id = await review_module.accept_candidate(
         extraction_candidates,
         graph,

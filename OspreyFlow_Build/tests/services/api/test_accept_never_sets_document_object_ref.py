@@ -57,7 +57,19 @@ from services.api.review import CandidateStatus, ExtractionCandidate
 from adapters.media_objectstore import reference_for
 from conduit_common.identity import new_id
 from ontology.validation import validate_properties
-from schemas.domain import EdgeWrite, NodeWrite, OntologySchema, Principal, TxId
+from schemas.domain import (
+    AuditStub,
+    EdgeWrite,
+    Node,
+    NodeWrite,
+    OntologySchema,
+    Principal,
+    Provenance,
+    ProvenanceState,
+    SourceRef,
+    Subgraph,
+    TxId,
+)
 
 from .test_document_content import _service as _document_service
 from .test_email_extraction import HANDLING, ONTOLOGY, FixedModel, InMemoryCandidates, WritingGraph
@@ -249,10 +261,25 @@ def _extract_a_document(served: _App, model_says: dict[str, Any]) -> str:
     return str(finding["id"])
 
 
+def _held() -> Node:
+    """`doc-1` as a Document node of the case: the review queue lists and accepts only findings of
+    a Document the caller can read in the case (the owner's ruling (b) of 5 December 2026)."""
+    return Node(
+        id="doc-1", type="Document", properties={"title": "Statement"},
+        provenance=Provenance(
+            state=ProvenanceState.ASSERTED, first_seen=datetime(2026, 1, 1, tzinfo=UTC),
+            sources=[SourceRef(document_id="upload:Statement.txt", locator="whole file", excerpt_hash="")],
+        ),
+        handling=HANDLING, audit=AuditStub(created_at=datetime(2026, 1, 1, tzinfo=UTC), created_by="a"),
+    )  # fmt: skip
+
+
 def _review_queue(
     served: _App, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[InMemoryCandidates, WritingGraph, _Writes]:
     candidates, graph = InMemoryCandidates(), WritingGraph()
+    # The held Document is in the fake's world (what `get_nodes` reads), not among the writes.
+    graph.expand_result = Subgraph(nodes=[_held()], edges=[])
     asked = _watch(graph, monkeypatch)
     served.serve(candidates=candidates, graph=stamping(graph))
     return candidates, graph, asked
@@ -389,6 +416,7 @@ class _GraphOf(WritingGraph):
 async def test_another_entity_types_properties_are_accepted_as_before(served: _App) -> None:
     candidates = InMemoryCandidates()
     graph = _GraphOf(_where_a_person_has_those_properties_too())
+    graph.expand_result = Subgraph(nodes=[_held()], edges=[])
     served.serve(candidates=candidates, graph=stamping(graph))
     finding = await _pending(
         candidates, "Person", {"family_name": "MERCER", "media_kind": "text"}, "doc-1"
