@@ -192,6 +192,8 @@ const SECTIONS_JSON = JSON.parse(read(PAGES_DIR, "test", "react-record", "admin-
 /** A section of the GOV.UK tree alone, which the React place does not list: Admin › Themes, last in Running (slice AD4b; the owner's
  * T-5 (a) of 29 November 2026, no React part). `test_govuk_admin_index_scenario.py` holds the same entry. */
 const GOVUK_ONLY: Record<string, { id: string; label: string; right: string; coming?: string }[]> = {
+  // 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place, beside Roles, opened by Manage people.
+  People: [{ id: "menu", label: "Menu", right: "manage_people" }],
   // 0.7.5 batch 5 (slice A13; REQ-075): Places and views, built by batch 5; offered as a section since its Conduit route landed (the
   // security batch's S4: `GET` and `PUT /v1/admin/places-shown`), no longer as coming.
   Running: [
@@ -223,7 +225,7 @@ describe("the Admin index (the govuk tree)", () => {
     const res = await getAs(w, INDEX);
     expect(res.status).toBe(200);
     const nav = navOf(res.text);
-    expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "People and roles", href: PEOPLE, current: false }, { label: "Roles", href: "/admin?section=roles", current: false }] }]);
+    expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "People and roles", href: PEOPLE, current: false }, { label: "Roles", href: "/admin?section=roles", current: false }, { label: "Menu", href: "/admin?section=menu", current: false }] }]);
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE], BUILT));
     expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", ...FRAME_READS]);
     // Planted: every section listed whatever the rights. The same comparison finds it.
@@ -407,7 +409,7 @@ describe("People inside the side navigation", () => {
     const appended = [...SECTIONS, { ...(SECTIONS[0] as (typeof SECTIONS)[number]), id: "later", label: "Later", order: 3 }];
     const inLineOrder = appended.map((s) => s.id);
     const drawn = navGroups([MANAGE_PEOPLE], undefined, [...appended].reverse()).flatMap((g) => g.items.map((i) => i.label));
-    expect(drawn).toEqual(["People and roles", "Roles", "Later"]);
+    expect(drawn).toEqual(["People and roles", "Roles", "Later", "Menu"]);
     expect(inLineOrder.reverse()).not.toEqual(["people", "roles", "later"]);
   });
 
@@ -432,9 +434,9 @@ describe("People inside the side navigation", () => {
   it("AX14: the stops are the skip link, the sign-out, each side-navigation link in order, then the section's own", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const index = await getAs(w, INDEX);
-    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, PEOPLE, "/admin?section=roles", "/", ...FOOTER_HREFS]);
+    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, PEOPLE, "/admin?section=roles", "/admin?section=menu", "/", ...FOOTER_HREFS]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "People and roles", "Roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "People and roles", "Roles", "Menu", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
   });
 });
 

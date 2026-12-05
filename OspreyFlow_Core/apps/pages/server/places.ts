@@ -87,9 +87,12 @@ export interface PlacesView {
 
 /** The links for these rights (`null`: unread): each section the person can open a page of, linked to the first such page the tree serves
  * (the owner's answer of 5 December 2026, 12:21, point 3; `navSections.ts`). */
-export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlySet<string>, current: PlaceId | null): PlaceLink[] {
+export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlySet<string>, current: PlaceId | null, order: readonly PlaceId[] = []): PlaceLink[] {
   if (rights === null) return [];
-  return sectionsFor(rights, served).map(({ place, href }) => ({ name: PLACE_NAME[place], href, current: place === current }));
+  // B2 FC13 (R101): in the menu's order, as Admin › Menu keeps it and the rights answer gives it; a place it does not name keeps its own.
+  const rank = (place: PlaceId): number => (order.includes(place) ? order.indexOf(place) : order.length);
+  const sections = [...sectionsFor(rights, served)].sort((a, b) => rank(a.place) - rank(b.place));
+  return sections.map(({ place, href }) => ({ name: PLACE_NAME[place], href, current: place === current }));
 }
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
@@ -119,8 +122,16 @@ export function caseNameIn(body: unknown, caseId: string): string | null {
   return typeof found?.name === "string" && found.name !== "" ? found.name : null;
 }
 
+/** The menu's order the rights answer gives (B2 FC13; `place_order`), the places it names alone; none for an answer without it. */
+function orderOf(body: unknown): PlaceId[] {
+  const said = (body as { place_order?: unknown } | null)?.place_order;
+  const known: readonly string[] = ["glass", "ingest", "rules", "admin"];
+  return Array.isArray(said) ? (said.filter((p) => typeof p === "string" && known.includes(p)) as PlaceId[]) : [];
+}
+
 function rightsOf(body: unknown): Set<string> | null {
   const rights = (body as { rights?: unknown } | null)?.rights;
+
   return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? new Set(rights as string[]) : null;
 }
 
@@ -154,11 +165,15 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const where = whereFor(current, settings.served, told.view, casePath && typeof caseQuery === "string" && caseQuery !== "", typeof told.caseName === "string" ? told.caseName : null);
       void (async () => {
         let rights: Set<string> | null = null;
+        let order: PlaceId[] = [];
         let named = where;
         try {
           const conduit = await conduitFor(forward, auth);
           const reply = await conduit({ path: v1("me", "rights") });
-          if (reply.status === 200) rights = rightsOf(reply.json);
+          if (reply.status === 200) {
+            rights = rightsOf(reply.json);
+            order = orderOf(reply.json);
+          }
           // The case's name, the last crumb on every case's page (S2 (ii)), where neither the page's view nor its render named it: from
           // the person's own case list, read only once the rights are (the crumb is drawn only then). Its own failure names nothing.
           if (rights !== null && where.inCase && where.caseName === null && where.place !== null && typeof caseQuery === "string") {
@@ -176,7 +191,7 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
           rights = null;
         }
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
-        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), where: named };
+        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current, order), where: named };
         // A section's side tree (Rules and alerts'), its leaves drawn only where the reader can open the page (review should-fix 2).
         const tree = res.locals["placeTree"] as Parameters<typeof treeFor>[0] | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);

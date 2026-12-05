@@ -1,0 +1,46 @@
+{#- Admin › Menu, the rights by place (0.7.5 lane B2, FC13; the owner's ruling R101; the final prototype's `admin` › Menu): a row for
+    each place, a column for each role. A built-in role's level is words (fixed); a custom role's is a choice of its row's levels, its
+    label said to a screen reader ("Board for Lead analyst"). Save the custom roles is the page's one green button. Below, the order of
+    the menu: the four places, each with Move up and Move down (plain forms), and Help, always last. Works with scripts off. The words
+    are `server/views/adminMenuWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/select.njk" import select %}
+{% from "ui/table.njk" import table %}
+{% block section %}
+{% if view.kind == "menu" %}
+{% if view.problem %}{{ errorSummary({ title: words.problemTitle, errors: [{ text: view.problem.words, href: view.problem.href }] }) }}
+{% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<p class="admin-menu__caption">{{ words.caption }}</p>
+<p>{{ words.lede }}</p>
+<form method="post" action="{{ sectionHref }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="save">
+{%- set head = [{ text: words.place }] -%}
+{%- for h in view.heads -%}{%- set headCell -%}{{ h.name }} <span class="admin-menu__kind">{{ h.kind }}</span>{%- endset -%}{%- set head = (head.push({ text: h.name + " " + h.kind }), head) -%}{%- endfor -%}
+{%- set rows = [] -%}
+{%- for row in view.rows -%}{%- set cells = [{ text: row.name }] -%}
+{%- for cell in row.cells -%}{%- if cell.fixed -%}{%- set cellHtml -%}<span class="admin-menu__level admin-menu__level--{{ cell.level }}">{{ cell.words }}</span>{%- endset -%}
+{%- else -%}{%- set cellHtml -%}{{ select({ id: cell.name, name: cell.name, label: cell.label, labelHidden: true, items: cell.items }) }}{%- endset -%}{%- endif -%}
+{%- set cells = (cells.push({ html: cellHtml }), cells) -%}{%- endfor -%}
+{%- set rows = (rows.push(cells), rows) -%}{%- endfor -%}
+<div id="menu-table" class="admin-menu__table">{{ table({ caption: words.tableCaption, head: head, rows: rows, firstCellIsHeader: true }) }}</div>
+<p class="admin-menu__save">{{ button({ text: words.save }) }} {{ words.fixed }} <a href="{{ words.rolesHref }}">{{ words.basedOn }}</a>.</p>
+</form>
+<h2>{{ words.orderHeading }}</h2>
+<p>{{ words.orderLede }}</p>
+<ol id="menu-order" class="admin-menu__order" aria-label="{{ words.orderLabel }}">
+{% for item in view.order %}<li><span class="admin-menu__position">{{ item.position }}</span> <span class="admin-menu__place">{{ item.name }}</span>
+{% for way in ["up", "down"] %}{% if item[way] %}<form class="admin-menu__move" method="post" action="{{ sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="{{ way }}"><input type="hidden" name="place" value="{{ item.place }}">{% set moveHtml %}{{ words[way] }}<span class="visually-hidden"> {{ item.name }}</span>{% endset %}{{ button({ html: moveHtml, kind: "secondary" }) }}</form>
+{% endif %}{% endfor %}</li>
+{% endfor %}<li><span class="admin-menu__position">{{ view.order.length + 1 }}</span> <span class="admin-menu__place">{{ words.help }}</span> <span class="admin-menu__last">{{ words.helpLast }}</span></li>
+</ol>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+<p><a href="/admin">{{ words.back }}</a></p>
+{% endblock %}

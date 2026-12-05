@@ -231,3 +231,31 @@ async def test_a_change_whose_audit_fails_is_not_kept_and_leaves_no_row(
         app.dependency_overrides.clear()
     assert await world.store.hidden() == []
     assert await audited(world) == []
+
+
+# --- Admin › Menu's order (0.7.5 lane B2, FC13; R101), kept beside the hidden set -------------------------------------
+
+
+async def test_the_menus_order_is_kept_and_audited_in_one_transaction_and_a_wrong_order_writes_nothing(
+    world: SimpleNamespace,
+) -> None:
+    """The real table: none kept is the default (None), a permutation of the four places is kept with its audit row, and an order
+    that is not one is refused before anything is written."""
+    from services.api.places_shown import UnknownOrderError
+
+    assert await world.store.order() is None
+    kept = await world.store.set_order(["rules", "glass", "ingest", "admin"], ADMIN, world.audit)
+    assert kept == ["rules", "glass", "ingest", "admin"]
+    assert await world.store.order() == ["rules", "glass", "ingest", "admin"]
+    rows = await world.admin.fetch(
+        f'SELECT resolved_query FROM "{world.schema}".audit_log WHERE action = \'menu_order_change\' ORDER BY id'
+    )
+    assert len(rows) == 1
+    for wrong in (["glass", "ingest", "rules"], ["glass", "ingest", "rules", "admin", "help"], ["glass", "glass", "rules", "admin"]):
+        with pytest.raises(UnknownOrderError):
+            await world.store.set_order(wrong, ADMIN, world.audit)
+    assert await world.store.order() == ["rules", "glass", "ingest", "admin"]
+    rows = await world.admin.fetch(
+        f'SELECT 1 FROM "{world.schema}".audit_log WHERE action = \'menu_order_change\''
+    )
+    assert len(rows) == 1

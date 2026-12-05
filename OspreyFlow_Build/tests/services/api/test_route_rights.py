@@ -310,6 +310,10 @@ ROUTE_RIGHTS = {
     "list_admin_connections": "administer_system",
     "get_places_shown_route": "administer_system",
     "put_places_shown_route": "administer_system",
+    # 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place (Manage people), and its order (Administer system).
+    "menu_route": "manage_people",
+    "change_menu_route": "manage_people",
+    "menu_order_route": "administer_system",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",
     "list_dataset_sources": "add_ingest_files",

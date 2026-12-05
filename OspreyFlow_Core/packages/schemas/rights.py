@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Right(StrEnum):
@@ -263,6 +263,10 @@ class RightsResponse(BaseModel):
     out what they would only refuse. The Conduit still refuses it (decision 1)."""
 
     rights: list[Right]
+    #: Admin › Menu's order of the four places (0.7.5 lane B2, FC13; R101), for the frame to draw
+    #: them in; Help is always last. Empty for a person who holds no right (they are offered no
+    #: place, and read nothing: rule 3's no-role test).
+    place_order: list[str] = Field(default_factory=list)
 
 
 ALL_MODELS: list[type[BaseModel]] = [RightsResponse, MeResponse]

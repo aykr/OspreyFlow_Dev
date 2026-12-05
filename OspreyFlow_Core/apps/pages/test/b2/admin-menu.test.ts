@@ -21,12 +21,14 @@ import { submit } from "../kit/scriptsOff.js";
 import { openCapturing } from "../batch5/support/capturing.js";
 import { buttonProblems, mainActions } from "../batch5/support/controls.js";
 import { bannerWords, errorSummaryOf } from "../batch5/support/read.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 
 afterEach(closeAll);
 
 const SECTION = "/admin?section=menu";
+// An administrator who also works cases, loads data and works alerts, so the frame offers every place (AM6).
 const FRAME = (order = ["glass", "ingest", "rules", "admin"]) => [
-  { request: "GET /v1/me/rights", status: 200, body: { rights: ["administer_system", "manage_people"], place_order: order } },
+  { request: "GET /v1/me/rights", status: 200, body: { rights: ["administer_system", "manage_people", "investigate", "edit_pipelines", "read_alert_queue", "triage_alerts"], place_order: order } },
   { request: "GET /v1/handling-scheme", status: 404, body: { detail: "Not Found" } },
 ];
 const ROWS = [
@@ -49,6 +51,13 @@ const menu: Recording = { answers: [{ request: "GET /v1/admin/menu", status: 200
 
 const docOf = (html: string): Document => new JSDOM(html).window.document;
 const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+/** What the eye reads: the words less what is said to a screen reader alone. */
+const seen = (el: Element | null | undefined): string => {
+  if (!el) return "";
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll(".visually-hidden").forEach((hidden) => hidden.remove());
+  return words(copy);
+};
 
 describe("Admin › Menu (R101)", () => {
   it("AM1: the rights by place: a row for each place, a column for each role, built-in roles fixed as words, custom roles a choice of the row's levels; the order below", async () => {
@@ -67,11 +76,11 @@ describe("Admin › Menu (R101)", () => {
     expect(Array.from(board?.options ?? []).map((o) => o.textContent?.trim())).toEqual(["Hidden", "Work"]);
     expect(board?.value).toBe("work");
     expect(words(doc.querySelector(`label[for="${board?.id ?? ""}"]`))).toBe("Board for Lead analyst");
-    expect(page.text).toContain("Built-in roles are fixed. To change one, make a new role based on it.");
+    expect(words(doc.querySelector("main form p:last-of-type"))).toBe("Save the custom roles Built-in roles are fixed. To change one, make a new role based on it.");
     expect(mainActions(page.html)).toEqual(["Save the custom roles"]);
     expect(buttonProblems(page.html)).toEqual([]);
     // The order: the four places, Help always last, each with its moves.
-    const order = Array.from(doc.querySelectorAll("#menu-order li")).map((li) => words(li));
+    const order = Array.from(doc.querySelectorAll("#menu-order li")).map((li) => seen(li));
     expect(order).toEqual(["1 Analyse networks Move down", "2 Load data Move up Move down", "3 Rules and alerts Move up Move down", "4 Admin Move up", "5 Help (always last)"]);
     await checkPage(page);
   });
@@ -121,9 +130,9 @@ describe("Admin › Menu (R101)", () => {
     }
   });
 
-  it("AM5: a reader the Conduit refuses gets the page of a path nothing serves, with nothing of the menu", async () => {
+  it("AM5: a reader the Conduit refuses is told the right they lack, as every Admin section tells it (slice A11), with nothing of the menu", async () => {
     const page = await openPage(SECTION, { recording: { answers: [{ request: "GET /v1/admin/menu", status: 403, body: { detail: { error: "right_required", right: "manage_people" } } }, ...FRAME()] } });
-    expect(page.status).toBe(404);
+    expect(rightRefusalProblems(page, "manage_people")).toEqual([]);
     expect(page.text).not.toContain("Lead analyst");
   });
 

@@ -570,6 +570,7 @@ from schemas.trends import (
 )
 
 from . import (
+    admin_menu,
     alert_queue,
     alert_sources,
     case_gazetteers,
@@ -19146,6 +19147,157 @@ async def change_role_route(
     return after
 
 
+# ---------------------------------------------------------------------------------------------
+# Admin › Menu (B2 FC13; R101)
+
+
+async def _menu_answer(custom_roles: Any, places: Any) -> admin_menu.MenuAnswer:
+    """Each row, each role's level (built-in roles first, in the catalogue's order, then the custom
+    roles), and the order.
+    """
+    roles = [
+        admin_menu.role_answer(role.id, role.label, frozenset(role.rights), built_in=True)
+        for role in _built_in_roles()
+        if not role.gives
+    ]
+    for role in await custom_roles.all(_today()):
+        roles.append(
+            admin_menu.role_answer(role.id, role.name, frozenset(role.rights), built_in=False)
+        )
+    order = await places.order()
+    return admin_menu.MenuAnswer(
+        rows=admin_menu.rows_answer(),
+        roles=roles,
+        order=list(order or places_shown_module.PLACE_ORDER),
+    )
+
+
+@app.get("/v1/admin/menu", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
+async def menu_route(custom_roles: CustomRolesDep, places: PlacesShownDep) -> admin_menu.MenuAnswer:
+    """Admin › Menu (R101): the rights by place. Worked out from the roles' rights; nothing of its
+    own is stored.
+    """
+    return await _menu_answer(custom_roles, places)
+
+
+def _menu_refused(error: admin_menu.MenuRefused, status_code: int = 409) -> HTTPException:
+    return HTTPException(
+        status_code=status_code, detail={"error": error.error, "message": error.message}
+    )
+
+
+@app.put("/v1/admin/menu", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
+async def change_menu_route(
+    body: admin_menu.MenuChanges,
+    principal: PrincipalDep,
+    custom_roles: CustomRolesDep,
+    identity_admin: IdentityAdminDep,
+    places: PlacesShownDep,
+    audit: AuditDep,
+) -> admin_menu.MenuSaved:
+    """Custom roles' levels, each role's change its next version (as `PUT /v1/admin/roles/{id}`
+    writes it), **all or nothing**: every change is checked first (a built-in role, an unknown
+    role or row, a level the row does not offer, Admin's Work to a role that is not for
+    administrators, and every refusal of making a role, the last people manager among them), and
+    only then
+    is any role written, each audited as `change_custom_role` with `via: menu`."""
+    built_in = {role.id for role in _built_in_roles()}
+    for change in body.changes:
+        if change.role in built_in:
+            raise _menu_refused(
+                admin_menu.MenuRefused(
+                    "built_in_role",
+                    "Built-in roles are fixed. To change one, make a new role based on it.",
+                )
+            )
+        if change.row not in admin_menu.ROWS_BY_ID:
+            raise _menu_refused(
+                admin_menu.MenuRefused("no_such_row", f"there is no row {change.row}"), 422
+            )
+    async with custom_roles.people_lock():
+        current = {role.id: role for role in await custom_roles.all(_today())}
+        wanted: dict[str, frozenset[Right]] = {}
+        for change in body.changes:
+            role = current.get(change.role)
+            if role is None:
+                raise HTTPException(status_code=404, detail={"error": "no_such_role"})
+            row = admin_menu.ROWS_BY_ID[change.row]
+            before = wanted.get(change.role, frozenset(role.rights))
+            try:
+                admin_menu.admin_refusal(frozenset(role.rights), row, change.level)
+                wanted[change.role] = admin_menu.rights_with(before, row, change.level)
+            except admin_menu.MenuRefused as error:
+                raise _menu_refused(
+                    error, 422 if error.error == "level_not_offered" else 409
+                ) from None
+        changed = {
+            rid: rights
+            for rid, rights in wanted.items()
+            if rights != frozenset(current[rid].rights)
+        }
+        checked: dict[str, list[Right]] = {}
+        try:
+            names = await custom_roles.names()
+            for rid, rights in changed.items():
+                checked[rid] = role_refusal(
+                    current[rid].name,
+                    sorted(rights, key=lambda r: r.value),
+                    giver_rights=rights_for(principal.roles),
+                    names_taken=[n for n in names if n != current[rid].name],
+                )
+            held = await custom_roles.current_rights()
+            leaves_no_people_manager(
+                await identity_admin.list_people(),
+                {**held, **{rid: frozenset(r) for rid, r in checked.items()}},
+            )
+        except RoleRefused as error:
+            raise _role_refused(error) from None
+        for rid, rights in checked.items():
+            before_role, after_role = await custom_roles.update(
+                rid, current[rid].name, rights, by=principal.id
+            )
+            await audit.record(
+                principal=principal,
+                action="change_custom_role",
+                result_cardinality=1,
+                resolved_query={
+                    "role_id": rid,
+                    "version": after_role.version,
+                    "via": "menu",
+                    "before": {
+                        "name": before_role.name,
+                        "rights": sorted(r.value for r in before_role.rights),
+                    },
+                    "after": {
+                        "name": after_role.name,
+                        "rights": sorted(r.value for r in after_role.rights),
+                    },
+                },
+            )
+    saved = sum(1 for change in body.changes if change.role in checked)
+    return admin_menu.MenuSaved(saved=saved, menu=await _menu_answer(custom_roles, places))
+
+
+@app.put("/v1/admin/menu/order", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def menu_order_route(
+    body: admin_menu.MenuOrder, principal: PrincipalDep, places: PlacesShownDep, audit: AuditDep
+) -> admin_menu.MenuOrder:
+    """The order everyone sees the places in (R101: "order but not names"): the four places, each
+    once; Help is always last.
+    """
+    try:
+        order = await places.set_order(body.order, principal, audit)
+    except places_shown_module.UnknownOrderError:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "not_the_places",
+                "message": "The order must name each of the four places once.",
+            },
+        ) from None
+    return admin_menu.MenuOrder(order=order)
+
+
 @app.get(
     "/v1/admin/roles/{role_id}/versions",
     dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
@@ -22225,7 +22377,19 @@ async def record_session_event(
 async def my_rights_route(principal: PrincipalDep) -> RightsResponse:
     """ADR-112: what the signed-in person may do, so the Glass and the Studio leave out what they
     would only refuse. Not a gate — every route still checks its own right."""
-    return RightsResponse(rights=sorted(rights_for(principal.roles)))
+    # B2 FC13 (R101): the menu's order, for the frame; a store that cannot be read leaves the
+    # default order. A person who holds no right is offered no place, and is sent no order either.
+    held = sorted(rights_for(principal.roles))
+    if not held:
+        return RightsResponse(rights=held)
+    places = getattr(app.state, "places_shown", None)
+    try:
+        # Never held up by it: every page reads the rights, so a store slow to answer leaves the
+        # default order at once.
+        order = await asyncio.wait_for(places.order(), timeout=1.0) if places is not None else None
+    except Exception:
+        order = None
+    return RightsResponse(rights=held, place_order=list(order or places_shown_module.PLACE_ORDER))
 
 
 async def require_guide_place(guide: str, principal: PrincipalDep) -> guide_files.Guide:

@@ -55,6 +55,7 @@ export type Right =
   | "read_export_ledger"
   | "manage_models";
 export type Rights = Right[];
+export type PlaceOrder = string[];
 
 /**
  * `GET /v1/me/rights`: what the signed-in person may do, so the Glass and the Studio can leave
@@ -62,5 +63,6 @@ export type Rights = Right[];
  */
 export interface RightsResponse {
   rights: Rights;
+  place_order?: PlaceOrder;
   [k: string]: unknown;
 }
