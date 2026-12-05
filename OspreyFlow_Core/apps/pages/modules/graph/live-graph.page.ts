@@ -150,6 +150,11 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
+  // G4 GRAPH (d, row 8): the item chosen on the graph, moved to the top of the side column's Inspector, above the inspector's parts.
+  // The server draws it in the region hidden with scripts off, so the side column's markup holds no control then (GW138).
+  const chosenPanel = byId("live-graph-panel");
+  const inspectorParts = byId("inspector");
+  if (chosenPanel && inspectorParts) inspectorParts.before(chosenPanel);
   // Batch 8 (R50 E): the matrix, under the graph in its own fold, is drawn from the live graph: its controls shown, its sentence hidden.
   const matrixScripted = byId("live-matrix-scripted");
   if (matrixScripted) matrixScripted.hidden = false;
@@ -251,7 +256,13 @@ function start(): void {
         const type = g.getEdgeAttribute(id, "data").type;
         links[type] = (links[type] ?? 0) + 1;
       }
-      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links } };
+      // G4 GRAPH (d, row 8): its provenance as the stream sent it, for the Inspector's Provenance part: how many source records, never which.
+      const p = node.provenance as { state?: unknown; first_seen?: unknown; last_confirmed?: unknown; sources?: unknown; sources_withheld?: unknown } | undefined;
+      const provenance =
+        p && typeof p.state === "string" && typeof p.first_seen === "string"
+          ? { state: p.state, firstSeen: p.first_seen, lastConfirmed: typeof p.last_confirmed === "string" ? p.last_confirmed : null, sources: Array.isArray(p.sources) ? p.sources.length : 0, withheld: p.sources_withheld === true }
+          : undefined;
+      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links, ...(provenance ? { provenance } : {}) } };
     }
     inspector.select(selected, edgeTypes);
   };

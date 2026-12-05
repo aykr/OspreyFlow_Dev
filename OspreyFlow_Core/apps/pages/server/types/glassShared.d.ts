@@ -860,7 +860,7 @@ export interface InspectorAction {
   limit?: number;
 }
 export interface InspectorPart {
-  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "risk" | "left-out";
+  id: "details" | "provenance" | "links" | "contacts" | "history" | "events" | "notes" | "risk" | "left-out";
   title: string;
   facts: InspectorFact[];
   says: string[];
@@ -932,6 +932,8 @@ export function linkInspection(input: {
   notes: InspectorAnswer<InspectorNote[]>;
   notesWrite?: NotesWrite;
 }): InspectorView;
+/** G4 GRAPH (d): where an item came from, in plain words (`packages/glass-shared/src/inspector/inspectorView.ts`). */
+export function provenancePlain(state: string): string;
 export function nodeInspection(input: {
   place: InspectorPlace;
   nodeId: string;

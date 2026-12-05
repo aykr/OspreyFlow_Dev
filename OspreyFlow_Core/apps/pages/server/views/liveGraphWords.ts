@@ -36,6 +36,10 @@ export const LIVE_WORDS = {
     history: "History and restore",
     define: "Define a new link type",
   },
+  // G4 GRAPH (d, A): the words of the four tools on the title row's one line (wave2f screen 2), each the start of the tool's whole words;
+  // the rest are under More tools.
+  toolsShort: ["Where to start", "Find connections", "Find paths", "Saved views"],
+  moreTools: "More tools",
   // The R54 fixes' review (N1, REQ-044) and the sweep (B8S1): the tools that need the right to investigate, named where they are not
   // offered.
   toolsNeedRight:
@@ -68,6 +72,9 @@ export const LIVE_WORDS = {
   showBelowSays: "The matrix view, match strictness and saved views are hidden, so the graph and its side column are the focus.",
   matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Each saved view below has its own matrix view, as tables.",
   noViews: "This case has no saved views.",
+  // G4 GRAPH (d, E): each fold under the graph says what it holds, folded or open.
+  matrixHolds: "the graph's items and links, as two tables",
+  viewsHolds: (count: number): string => (count === 0 ? "none yet" : count === 1 ? "1 saved view" : `${count} saved views`),
   canvasLabel: "The case's live graph",
   connecting: "Opening the live graph…",
   // GG2e2: the read-only actions, the legend and the live Matrix.

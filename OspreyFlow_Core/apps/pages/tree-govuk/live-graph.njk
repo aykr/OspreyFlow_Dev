@@ -18,20 +18,23 @@
 {% from "graph-ask.njk" import graphAsk %}
 {% from "inspector.njk" import inspector as drawInspector %}
 {% from "graph-map-switch.njk" import graphMapSwitch %}
+{#- G4 GRAPH (d; the design-gap table's row 4): a working page, at the window's width less the gutters (`frame.njk`). -#}
+{% set frameWidth = "full" %}
 {% block content %}
 {% if view.kind == "live" %}
-<h1>{{ view.heading }}</h1>
-{#- Batch 7 (R68): the Graph | Map switch, under the case's title. -#}
-{{ graphMapSwitch(view.graphSwitch) }}
+{#- G4 GRAPH (d, A; wave2f screen 2): one title row: the case's title, the Graph | Map switch (batch 7, R68) and the jumps, the four
+    most used on one line and the rest under More tools, a native disclosure that works with scripts off. Batch 2 (0.7.5): the graph's
+    own pages, outside the canvas, so they are there with scripts off. -#}
+<div class="live-graph__title-row"><h1>{{ view.heading }}</h1>{{ graphMapSwitch(view.graphSwitch) }}<nav class="live-graph__tools" aria-labelledby="graph-tools-heading">
+<h2 class="govuk-visually-hidden" id="graph-tools-heading">{{ words.toolsHeading }}</h2>
+<ul class="live-graph__jumps-line">{% for t in view.tools %}{% if t.short %}<li><a href="{{ t.href }}">{{ t.short }}<span class="govuk-visually-hidden">{{ t.rest }}</span></a></li>{% endif %}{% endfor %}
+{%- set more = [] %}{% for t in view.tools %}{% if not t.short %}{% set more = (more.push(t), more) %}{% endif %}{% endfor %}
+{%- if more.length %}<li><details class="live-graph__more"><summary>{{ words.moreTools }}</summary><ul>{% for t in more %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>{% endfor %}</ul></details></li>{% endif %}</ul>
+{% if view.toolsSay %}<p class="live-graph__tools-say">{{ view.toolsSay }}</p>{% endif %}
+</nav></div>
+<p class="live-graph__lede">{{ words.lede }}</p>
 {% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner }}</p></div>{% endif %}
 {% if view.error %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ view.errorTitle or matchWords.problem }}</h2><ul class="govuk-list govuk-error-summary__list"><li><a href="{{ view.errorHref }}">{{ view.error }}</a></li></ul></div>{% endif %}
-<p>{{ words.lede }}</p>
-{#- Batch 2 (0.7.5): the graph's own pages, outside the canvas, so they are there with scripts off. -#}
-<nav class="live-graph__tools" aria-labelledby="graph-tools-heading">
-<h2 id="graph-tools-heading">{{ words.toolsHeading }}</h2>
-<ul>{% for t in view.tools %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>{% endfor %}</ul>
-{% if view.toolsSay %}<p>{{ view.toolsSay }}</p>{% endif %}
-</nav>
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone,
     but for the Inspector, which GG3d1 draws (with scripts off, open from the address's `&link=` or `&node=`). -#}
 {% call(part) panelFrame(panelLayout) %}{% if part == "main" %}
@@ -217,6 +220,8 @@
 <h2 id="live-graph-prompt-heading"></h2>
 <div id="live-graph-prompt-body"></div>
 </div>
+{#- G4 GRAPH (d, row 8): the item chosen on the graph. The module moves it to the top of the side column's Inspector; it stays here, in
+    the region hidden with scripts off, so the side column's markup holds no control with scripts off (GW138). -#}
 <div class="live-graph__panel" id="live-graph-panel">
 <h2>{{ words.panelTitle }}</h2>
 <dl>
@@ -306,7 +311,7 @@
 <div id="live-matrix-links"></div>
 </div>
 </section>
-{% endset %}{{ details({ summary: words.matrix, html: matrixHtml, open: true, id: "graph-below-matrix" }) }}
+{% endset %}{#- G4 GRAPH (d, E): each fold says what it holds. -#}{{ details({ summary: words.matrix + ": " + words.matrixHolds, html: matrixHtml, open: true, id: "graph-below-matrix" }) }}
 {% set s = view.strictness %}{% set strictHtml %}<section class="match-strictness" id="match-strictness" aria-label="{{ matchWords.heading }}">
 {% if s.kind == "read" %}<p id="match-strictness-now">{{ s.now }}</p>
 {% if s.custom %}<p class="govuk-hint">{{ matchWords.customSays }}</p>{% endif %}
@@ -327,13 +332,13 @@
 {% endif %}<p id="match-strictness-explain-scripts">{{ matchWords.explainScriptsOff }}</p>
 <p id="match-strictness-changed" role="status" aria-live="polite"></p>
 </section>
-{% endset %}{{ details({ summary: matchWords.heading, html: strictHtml, open: true, id: "graph-below-strictness" }) }}
+{% endset %}{{ details({ summary: (matchWords.heading + ": " + s.setting) if s.setting else matchWords.heading, html: strictHtml, open: true, id: "graph-below-strictness" }) }}
 {% set viewsHtml %}{% if view.views.length %}<ul class="live-graph__views">
 {% for v in view.views %}<li><a href="{{ v.href }}">{{ v.name }}</a></li>
 {% endfor %}</ul>
 {% else %}<p>{{ words.noViews }}</p>
 {% endif %}
-{% endset %}{{ details({ summary: words.viewsCaption, html: viewsHtml, open: true, id: "graph-below-views" }) }}
+{% endset %}{{ details({ summary: words.viewsCaption + ": " + words.viewsHolds(view.views.length), html: viewsHtml, open: true, id: "graph-below-views" }) }}
 {% endif %}</section>
 {#- About this case, offered to a holder of the right to investigate alone (the R54 review's M1); the case bar says why not. -#}
 {% if view.toCase %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>

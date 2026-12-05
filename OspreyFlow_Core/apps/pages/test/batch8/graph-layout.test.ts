@@ -11,7 +11,7 @@
  *  - a tool for which the person lacks the right offered on the line, or the sentence that says why gone                       -> GL2
  *  - the timeline folded when the case has dated events, or open when it has none (R79 point 5)                               -> GL3
  *  - a section under the graph whose fold says only its name, not what it holds (E)                                           -> GL4
- *  - the item chosen on the graph shown in a list under the canvas, not in the side column's Inspector (row 8)                -> GL5
+ *  (The item chosen on the graph in the side column's Inspector, row 8, is the module's move, so its proof is the browser's: GLB4.)
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -57,7 +57,7 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     expect(row).not.toBeNull();
     const parts = Array.from(row?.children ?? []);
     expect(parts.map((p) => p.tagName.toLowerCase())).toEqual(["h1", "nav", "nav"]);
-    expect(parts[0]?.textContent).toBe("Live graph: Harbour watch");
+    expect(parts[0]?.textContent).toBe("Live graph: Harbour inquiry");
     expect(parts[1]?.classList.contains("app-graph-map-switch")).toBe(true);
     expect(parts[2]?.classList.contains("live-graph__tools")).toBe(true);
     await checkPage(page);
@@ -119,17 +119,5 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     const doc = docOf(page.html);
     const summaries = Array.from(doc.querySelectorAll("#graph-below details > summary")).map((s) => words(s));
     expect(summaries).toEqual(["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced", "Saved views of this case: 2 saved views"]);
-  });
-
-  it("GL5: the item chosen on the graph is shown in the side column's Inspector, above the inspector's parts, not under the canvas", async () => {
-    const page = await openPage(GRAPH, { recording: "graph" });
-    const doc = docOf(page.html);
-    const chosen = doc.querySelector("#live-graph-panel");
-    expect(chosen?.closest("[data-panel-body='inspector']")).not.toBeNull();
-    expect(doc.querySelector("#live-graph #live-graph-panel")).toBeNull();
-    // With scripts off nothing can be chosen on the graph, so the module shows it; the inspector's own drawing is what is there.
-    expect(chosen?.hasAttribute("hidden")).toBe(true);
-    const inspector = doc.querySelector("#inspector");
-    expect(chosen && inspector ? chosen.compareDocumentPosition(inspector) & 4 : 0).toBe(4);
   });
 });

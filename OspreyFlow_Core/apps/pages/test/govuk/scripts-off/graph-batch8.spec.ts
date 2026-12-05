@@ -63,6 +63,10 @@ test("B8S3: with scripts off the timeline opens, takes typed dates and chosen ce
     assets,
     async ({ base }) => {
       await openLive(page, base, GRAPH);
+      // R79 point 5 (G4 GRAPH d): the case has dated events, so the timeline is open as drawn; its fold still folds with no script.
+      await expect(page.locator("#graph-timeline-fold")).toHaveAttribute("open", "");
+      await page.locator("#graph-timeline-fold > summary").click();
+      await expect(page.locator("#graph-timeline-fold")).not.toHaveAttribute("open", "");
       await page.locator("#graph-timeline-fold > summary").click();
       await page.locator("#graph-timeline-dates summary").click();
       await page.getByLabel("From", { exact: true }).fill("2026-03-02");

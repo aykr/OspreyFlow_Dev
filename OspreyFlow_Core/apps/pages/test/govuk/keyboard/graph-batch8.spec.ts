@@ -96,7 +96,12 @@ test("B8K2: Hide this section by Tab and Enter folds the sections under the grap
 test("B8K3: the timeline's fold, Choose dates and its form by keyboard; the typed span lights the graph's items in it", run(GRAPH, async (page, writes) => {
   await tabTo(page, page.locator("#graph-timeline-fold > summary"));
   await expect(page.locator("#graph-timeline-fold > summary")).toContainText("Timeline: 12 dated events, 1 to 30 March 2026");
+  // R79 point 5 (G4 GRAPH d): open, since the case has dated events; Enter folds it and opens it again.
+  await expect(page.locator("#graph-timeline-fold")).toHaveAttribute("open", "");
   await page.keyboard.press("Enter");
+  await expect(page.locator("#graph-timeline-fold")).not.toHaveAttribute("open", "");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#graph-timeline-fold")).toHaveAttribute("open", "");
   await tabTo(page, page.locator("#graph-timeline-dates summary"));
   await page.keyboard.press("Enter");
   await tabTo(page, page.getByLabel("From", { exact: true }));

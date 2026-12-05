@@ -95,11 +95,11 @@ const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComp
  * (Where to start, the query builder, Explore, Find connections, Find paths, Add many items, Connection strength, History and restore)
  * is offered only when the rights read shows the right held (`investigates`); several of their pages answer anyone else with the 404
  * page (CS7). Saved views, the risk, and Define a new link type are answered on the case's level or their own right alone. */
-export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean; investigates?: boolean }): { text: string; href: string }[] {
+export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean; investigates?: boolean }): Tool[] {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
   const holder = may.investigates === true;
-  return [
+  return withShort([
     // REQ-035 (the owner's R24): Where to start, first, on every case (to a holder of the right).
     ...(holder ? [{ text: t.whereToStart, href: `/cases/explore${q}#starters` }, { text: t.patterns, href: `/cases/patterns${q}` }, { text: t.explore, href: `/cases/explore${q}` }] : []),
     ...(holder ? [{ text: t.connections, href: `/cases/connections${q}` }, { text: t.paths, href: `/cases/paths${q}` }, { text: t.add, href: `/cases/graph/add${q}` }] : []),
@@ -108,7 +108,19 @@ export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?:
     ...(holder ? [{ text: t.strength, href: `/connection-strength${q}` }] : []),
     ...(holder ? [{ text: t.history, href: historyHref(caseId) }] : []),
     ...(may.mayDefine ? [{ text: t.define, href: defineHref(caseId) }] : []),
-  ];
+  ]);
+}
+
+/** A tool's link: its whole words, and, for the four on the title row's line (G4 GRAPH d, A; wave2f screen 2), the words shown there, the
+ * rest said to a screen reader alone, so the link's name is still its whole words (the shown ones first: WCAG 2.5.3). */
+export type Tool = { text: string; href: string; short?: string; rest?: string };
+
+function withShort(tools: { text: string; href: string }[]): Tool[] {
+  const shorts = LIVE_WORDS.toolsShort;
+  return tools.map((tool) => {
+    const short = shorts.find((s) => tool.text.startsWith(s) && tool.text !== s);
+    return short === undefined ? tool : { ...tool, short, rest: tool.text.slice(short.length) };
+  });
 }
 
 /** What the address asks the inspector to draw (GG3d1 question 3 (a)): a link with its events' page, or an item with one link type's

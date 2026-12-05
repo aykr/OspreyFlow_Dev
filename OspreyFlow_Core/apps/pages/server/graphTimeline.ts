@@ -162,6 +162,8 @@ export async function readGraphTimeline(conduit: Conduit, caseId: string, ask: T
   const caseName = cases.find((c) => c.id === caseId)?.name ?? caseId;
   return {
     ...base,
+    // R79 point 5 (G4 GRAPH d): open when the case has dated events, as it has here; folded when it has none, above.
+    open: true,
     state: "read",
     summary,
     mini: miniOf(ownRead.periods),
