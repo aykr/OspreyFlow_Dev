@@ -8,10 +8,10 @@ removes only that check and shows the write it holds back then goes ahead.
 - the Admin area's *Run now*, *Change schedule* and *Resume* (`/v1/admin/schedules/...`): 409
   before anything is run, re-timed or resumed;
 - the site's grid (`sites/{site}/grid`): 409 before the grid is stored or a cell loaded;
-- held rows' rejection (`held-rows/reject`), the case's, and the Studio's loading routes, the
-  dataset's (ADR-140 Amendment 25): a composite dataset's schedule and upload refused 409 by
-  `refuse_loading_a_composite`, behind the dataset's gate, so another unit's person is answered
-  404 and never told it is a composite;
+- held rows' rejection (`held-rows/reject`) and the Studio's loading routes, the dataset's
+  (ADR-140 Amendment 25; held rows since WP-DS item 3): a composite dataset's held rows, schedule
+  and upload refused 409 by `refuse_loading_a_composite`, behind the dataset's gate, so another
+  unit's person is answered 404 and never told it is a composite;
 - the loading dependency itself, shown holding on three routes (`held-rows/reject`,
   `ingest/recipes/{recipe}/schedule`, `ingest/source-files`), each going on to its own write once
   it alone is removed, and on every loading route the Studio and the case have
@@ -33,13 +33,11 @@ from services.api import app as app_module
 from services.api.dataset_scope import (
     CompositeReadOnlyError,
     DatasetStampingGraph,
-    refuse_in_a_composite_case,
     scope_to_case,
     set_case_datasets,
     stamping,
 )
 from services.api.datasets import COMPOSITE, Dataset, InMemoryDatasetStore
-from services.api.investigations import AccessLevel, InsufficientAccessError
 from services.api.scheduler import ScheduleRunRefused
 
 from ontology.handling import load_uk_le_scheme
@@ -329,33 +327,6 @@ class _Recipes:
         raise _Stop
 
 
-class _ViewerOnly:
-    """Cases whose one member holds the viewer level only: a higher need is a 403's error, as the
-    real store answers (`InsufficientAccessError`)."""
-
-    def __init__(self) -> None:
-        from .test_analyst_layer import _Investigations
-
-        self._inner = _Investigations()
-
-    async def create(self, principal: Principal, *, name: str) -> Any:
-        return await self._inner.create(principal, name=name)
-
-    async def get_authorized(
-        self, investigation_id: str, principal: Principal, *, need: AccessLevel
-    ) -> Any:
-        case = await self._inner.get_authorized(investigation_id, principal, need=need)
-        if need is not AccessLevel.VIEWER:
-            raise InsufficientAccessError(f"this needs {need.value}")
-        return case
-
-    async def list_for(self, principal: Principal) -> list[tuple[Any, AccessLevel]]:
-        return [(c, AccessLevel.VIEWER) for c, _ in await self._inner.list_for(principal)]
-
-    async def hidden_tab_ids(self, principal: Principal) -> set[str]:
-        return set()
-
-
 async def _case_route(
     method: str,
     path: str,
@@ -363,7 +334,6 @@ async def _case_route(
     body: Any = None,
     content: bytes | None = None,
     without_the_dependency: bool = False,
-    a_viewer: bool = False,
     as_whom: Principal = OWNER,
 ) -> tuple[Any, dict[str, list[Any]]]:
     """`path` under a case reading the composite (`{case}`), or on the composite itself
@@ -374,7 +344,7 @@ async def _case_route(
     from .test_analyst_layer import _Investigations as Investigations
 
     store = _store()
-    investigations = _ViewerOnly() if a_viewer else Investigations()
+    investigations = Investigations()
     case = await investigations.create(OWNER, name="Both")
     await store.set_for_case(case.id, [BOTH], OWNER, case_name="Both")
     sites, held, recipes = _Sites(), _HeldRows(), _Recipes()
@@ -440,65 +410,28 @@ async def test_the_grid_check_fails_with_it_alone_removed(monkeypatch: pytest.Mo
     assert wrote["grid"] == ["s-1"]
 
 
-#: The case's route that the loading dependency alone holds, and the write it holds back.
-CASE_DEPENDENCY_ROUTES = [
-    ("/v1/investigations/{case}/held-rows/reject", {"ids": ["h-1"], "reason": "No"}, "held"),
-]
-#: A composite dataset's own: a schedule is set on the dataset since ADR-140 Amendment 25.
+#: A composite dataset's own: a schedule is set on the dataset since ADR-140 Amendment 25, and its
+#: held rows decided there since WP-DS item 3.
 DATASET_DEPENDENCY_ROUTES = [
+    ("/v1/datasets/{dataset}/held-rows/reject", {"ids": ["h-1"], "reason": "No"}, "held"),
     ("/v1/datasets/{dataset}/ingest/recipes/r-1/schedule", {"schedule_cron": None}, "schedule"),
 ]
 #: Each route that the loading dependency alone holds, and the write it holds back.
-DEPENDENCY_ROUTES = CASE_DEPENDENCY_ROUTES + DATASET_DEPENDENCY_ROUTES
+DEPENDENCY_ROUTES = DATASET_DEPENDENCY_ROUTES
+
+
+def _method(path: str) -> str:
+    return "PATCH" if path.endswith("/schedule") else "POST"
 
 
 @pytest.mark.parametrize(("path", "body", "_kind"), DEPENDENCY_ROUTES)
-async def test_held_rows_are_not_rejected_in_a_composite_case_nor_a_composite_scheduled(
+async def test_a_composites_held_rows_are_not_rejected_nor_its_schedule_set(
     path: str, body: Any, _kind: str
 ) -> None:
-    method = "PATCH" if path.endswith("/schedule") else "POST"
-    answer, wrote = await _case_route(method, path, body=body)
+    answer, wrote = await _case_route(_method(path), path, body=body)
     assert answer is not None and answer.status_code == 409, answer and answer.text
     assert answer.json()["error"] == "composite_read_only"
     assert wrote == {"grid": [], "held": [], "schedule": []}
-
-
-_AT_VIEWER_AS_IT_WAS = app_module._authorized_at(AccessLevel.VIEWER)
-
-
-async def _refusal_as_it_was(
-    investigation: Annotated[Any, Depends(_AT_VIEWER_AS_IT_WAS)],
-) -> None:
-    """The loading refusal at 19bffba: after a viewer's check, not the route's own."""
-    await refuse_in_a_composite_case()
-
-
-@pytest.mark.parametrize(("path", "body", "_kind"), CASE_DEPENDENCY_ROUTES)
-async def test_a_viewer_is_answered_403_not_told_the_case_reads_a_composite(
-    path: str, body: Any, _kind: str
-) -> None:
-    """The refusal runs after the route's own level, so a viewer learns only that they may not do
-    this, not that the case reads a composite; nothing is written either way."""
-    method = "PATCH" if path.endswith("/schedule") else "POST"
-    answer, wrote = await _case_route(method, path, body=body, a_viewer=True)
-    assert answer is not None and answer.status_code == 403, answer and answer.text
-    assert "composite" not in answer.text
-    assert wrote == {"grid": [], "held": [], "schedule": []}
-
-
-@pytest.mark.parametrize(("path", "body", "_kind"), CASE_DEPENDENCY_ROUTES)
-async def test_the_viewer_is_told_of_the_composite_with_the_old_viewer_dependency(
-    path: str, body: Any, _kind: str
-) -> None:
-    """Rule 15, red: the refusal as it was at 19bffba, after a viewer's check, answers a viewer 409
-    composite_read_only ahead of the route's own 403."""
-    app_module.app.dependency_overrides[
-        app_module.refuse_deciding_held_rows_in_a_composite_case
-    ] = _refusal_as_it_was
-    method = "PATCH" if path.endswith("/schedule") else "POST"
-    answer, _ = await _case_route(method, path, body=body, a_viewer=True)
-    assert answer is not None and answer.status_code == 409, answer and answer.text
-    assert answer.json()["error"] == "composite_read_only"
 
 
 #: Of a unit other than the composite's, holding every right: the dataset's gate does not reach it.
@@ -512,7 +445,7 @@ async def test_another_units_person_is_answered_404_not_told_the_dataset_is_a_co
     """The dataset's turn of the viewer's case above (ADR-140 Amendment 25): the refusal runs after
     the dataset's own gate, so a person it does not reach learns only that there is no such
     dataset, not that it is a composite; nothing is written either way."""
-    answer, wrote = await _case_route("PATCH", path, body=body, as_whom=ANOTHER_UNITS)
+    answer, wrote = await _case_route(_method(path), path, body=body, as_whom=ANOTHER_UNITS)
     assert answer is not None and answer.status_code == 404, answer and answer.text
     assert "composite" not in answer.text
     assert wrote == {"grid": [], "held": [], "schedule": []}
@@ -534,22 +467,18 @@ async def test_another_unit_is_told_of_the_composite_with_the_refusal_ahead_of_t
     app_module.app.dependency_overrides[app_module.refuse_loading_a_composite] = (
         _refusal_ahead_of_the_gate
     )
-    answer, _ = await _case_route("PATCH", path, body=body, as_whom=ANOTHER_UNITS)
+    answer, _ = await _case_route(_method(path), path, body=body, as_whom=ANOTHER_UNITS)
     assert answer is not None and answer.status_code == 409, answer and answer.text
     assert answer.json()["error"] == "composite_read_only"
 
 
 def _without_the_loading_dependency() -> None:
-    """Removes the refusal each route here carries: a case's held rows', or a dataset's loading."""
+    """Removes the refusal each route here carries: a dataset's loading."""
 
     async def allowed() -> None:
         return None
 
-    for refusal in (
-        app_module.refuse_loading_a_composite,
-        app_module.refuse_deciding_held_rows_in_a_composite_case,
-    ):
-        app_module.app.dependency_overrides[refusal] = allowed
+    app_module.app.dependency_overrides[app_module.refuse_loading_a_composite] = allowed
 
 
 @pytest.mark.parametrize(("path", "body", "kind"), DEPENDENCY_ROUTES)
@@ -558,8 +487,7 @@ async def test_the_loading_dependency_alone_holds_each_route(
 ) -> None:
     """With only the route's dependency removed, the route goes on to its own write: the
     recorder is reached, so the dependency is what held it."""
-    method = "PATCH" if path.endswith("/schedule") else "POST"
-    _answer, wrote = await _case_route(method, path, body=body, without_the_dependency=True)
+    _answer, wrote = await _case_route(_method(path), path, body=body, without_the_dependency=True)
     assert wrote[kind], wrote
 
 
@@ -588,10 +516,9 @@ LOADING_PREFIXES = (
     "/v1/investigations/{investigation_id}/ingest/",
     "/v1/datasets/{dataset_id}/",
 )
-#: Also loading, outside those prefixes: an uploaded document, held rows' rejection.
+#: Also loading, outside those prefixes: an uploaded document.
 LOADING_ELSEWHERE = {
     "/v1/investigations/{investigation_id}/documents",
-    "/v1/investigations/{investigation_id}/held-rows/reject",
 }
 #: Under the prefixes but not refused by the route, each for a reason.
 NOT_BY_THE_ROUTE = {
@@ -642,7 +569,6 @@ _WRITES = {"POST", "PUT", "PATCH", "DELETE"}
 def _refusals(route: Any) -> list[Any]:
     calls = {
         app_module.refuse_loading_in_a_composite_case,
-        app_module.refuse_deciding_held_rows_in_a_composite_case,
         app_module.refuse_loading_a_composite,
         # A dataset's model: a composite's is read, not changed (a drawn one's is changed, and
         # loads nothing).
@@ -678,7 +604,7 @@ def test_every_loading_route_carries_the_refusal() -> None:
     [
         "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/publish",
         "/v1/datasets/{dataset_id}/sources/{source_id}/governance",
-        "/v1/investigations/{investigation_id}/held-rows/reject",
+        "/v1/datasets/{dataset_id}/held-rows/reject",
     ],
 )
 def test_the_route_census_fails_with_one_refusal_removed(

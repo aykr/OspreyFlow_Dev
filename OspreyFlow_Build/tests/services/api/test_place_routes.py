@@ -59,9 +59,9 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # The queue's list is read in the Glass too, by a report pack's alert items (ADR-134 decision 1).
     (r"/alert-queue$", frozenset({"glass", "rules"}),
      "Rules and Monitoring's Alerts; the Glass's report packs (the shared packs client)"),
-    # Held rows are worked in the Studio's Runs too (ADR-140), and read by Home.
-    (r"/held-rows(/|$)", frozenset({"ingest", "rules"}),
-     "Rules and Monitoring's Held rows; the Studio's Runs (ingest/runs/RunsTab.tsx)"),
+    # Held rows are the dataset's, worked in Load data > Runs (WP-DS item 3 and Q1), and read by Home.
+    (r"/held-rows(/|$)", frozenset({"ingest"}),
+     "Load data > the dataset > Runs > the run (apps/pages/server/heldRows.ts)"),
     # ADR-146 Amendment 2: the rule audit left Rules and Monitoring for the Administrator, read in
     # Admin › Audit (L2.6), so its route is Admin's though its path ends in `rules`.
     (r"^/v1/admin/audit(/|$)", frozenset({"admin"}), "Admin › Audit (admin/sections/Audit.tsx)"),

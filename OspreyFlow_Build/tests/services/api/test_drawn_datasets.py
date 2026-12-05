@@ -253,7 +253,9 @@ class _PastTheCopy:
 
 # --- The case routes' loading refusal (the round-1 review's must-fix 3) ------------------------
 
-CASE_LOADING = ["ingest/extract", "held-rows/reject"]
+#: Held rows' rejection left the case for the dataset (WP-DS item 3), behind `refuse_loading_a_composite`, which refuses a
+#: drawn dataset too.
+CASE_LOADING = ["ingest/extract"]
 
 
 @pytest.mark.parametrize("path", CASE_LOADING)
@@ -264,8 +266,8 @@ def test_nothing_is_loaded_through_its_case(
     path: str,
     planted_out: bool,
 ) -> None:
-    """A case route that loads, or decides held rows, refuses in the drawing's home case
-    (`refuse_loading_in_a_composite_case`, `refuse_deciding_held_rows_in_a_composite_case`).
+    """A case route that loads refuses in the drawing's home case
+    (`refuse_loading_in_a_composite_case`).
     Rule 15, red: with the drawn check alone planted out (the composite check kept), the route
     goes on past it."""
     from fastapi.testclient import TestClient

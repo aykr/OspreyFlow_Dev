@@ -205,7 +205,7 @@ async def test_the_geometry_refs_a_load_inserted_are_recorded_against_it() -> No
 
 def _held(load_id: str) -> HeldRow:
     return HeldRow(
-        id="h", investigation_id="case-1", recipe_id="r", recipe_version=2, load_id=load_id,
+        id="h", dataset_id="ds-1", recipe_id="r", recipe_version=2, load_id=load_id,
         source="private_cash.csv", row_index=4, row={"a": "b"}, rule_id="rule", reason="x",
         handling=SOURCE, held_at=NOW,
     )  # fmt: skip
@@ -224,15 +224,15 @@ def test_held_rows_carry_the_load_id_of_the_load_that_held_them() -> None:
         verdict,
         [{"a": str(i)} for i in range(5)],
         row_numbers=None,
-        investigation_id="case-1",
         recipe_id="r",
         recipe_version=2,
         load_id="load-9",
         source="private_cash.csv",
         handling=SOURCE,
-        dataset_id=None,
+        dataset_id="ds-1",
     )
     assert [h.row_index for h in held] == [1, 3]
+    assert {h.dataset_id for h in held} == {"ds-1"}, "each held row is the run's dataset's"
     assert {h.load_id for h in held} == {"load-9"}
 
 

@@ -14,9 +14,11 @@ at Author):
   (`test_the_rule_list_is_the_case_teams_and_nobody_elses`);
 - the audit is an Author's, or the admin's through the safety net
   (`test_the_rule_audit_is_read_by_authors_and_the_admin_only`);
-- held rows are listed at Editor, filtered by marking in the store, and a rejection needs a reason
-  (`test_held_rows_are_listed_at_editor_and_only_at_the_readers_marking`,
-  `test_a_rejection_needs_a_reason_and_an_author`).
+- held rows are the dataset's (WP-DS item 3 and Q1; ADR-140 Amendment 25): listed and decided
+  through the dataset by its gate and the routes' rights, no case asked, filtered by marking and
+  dataset in the store, and a rejection needs a reason
+  (`test_held_rows_are_listed_through_the_dataset_only_at_the_readers_marking`,
+  `test_a_rejection_needs_a_reason_and_the_right`).
 """
 
 from __future__ import annotations
@@ -87,11 +89,25 @@ async def _case() -> str:
         await store.close()
 
 
-async def _hold(case: str, classification: str) -> str:
+async def _dataset() -> str:
+    """A dataset of the readers' unit, its own: its held rows are this test's alone."""
+    from services.api.datasets import Dataset, PostgresDatasetStore
+
+    store = await PostgresDatasetStore.connect(PostgresConfig.from_env().dsn)
+    try:
+        dataset = f"held-{new_id()}"
+        await store.add(Dataset(id=dataset, name="Held rows test data", owning_unit="unit-1",
+                                created_at=datetime.now(UTC), created_by="test"))  # fmt: skip
+        return dataset
+    finally:
+        await store.close()
+
+
+async def _hold(dataset: str, classification: str) -> str:
     store = await HeldRowStore.connect(PostgresConfig.from_env().dsn, load_uk_le_scheme())
     try:
         row = HeldRow(
-            id=new_id(), investigation_id=case, recipe_id="r", recipe_version=1, load_id="l",
+            id=new_id(), dataset_id=dataset, recipe_id="r", recipe_version=1, load_id="l",
             source="s", row_index=0, row={"amount": "9500"}, rule_id="rule", reason="test",
             handling=Handling(classification=classification, handling_code="P",
                               originator="unit-1", owning_unit="unit-1"),
@@ -219,48 +235,67 @@ def test_the_rule_audit_names_who_acted_not_their_account_id(
         assert names.asked == [[AUTHOR.id]]
 
 
-def test_held_rows_are_listed_at_editor_and_only_at_the_readers_marking(
+def test_held_rows_are_listed_through_the_dataset_only_at_the_readers_marking(
     api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
 ) -> None:
+    """Rules 3 and 4 at the route, live: a reader of the dataset's unit holding the right lists its
+    rows at their marking alone, and never another dataset's; one without the right is refused 403;
+    another unit's person is answered as for a dataset that does not exist."""
     key, _ = keypair
-    case = asyncio.run(_case())
-    official = asyncio.run(_hold(case, "OFFICIAL"))
-    asyncio.run(_hold(case, "SECRET"))
+    dataset, other = asyncio.run(_dataset()), asyncio.run(_dataset())
+    official = asyncio.run(_hold(dataset, "OFFICIAL"))
+    asyncio.run(_hold(dataset, "SECRET"))
+    asyncio.run(_hold(other, "OFFICIAL"))
     from services.api.app import app
 
     with TestClient(app) as client:
-        path = f"/v1/investigations/{case}/held-rows"
+        path = f"/v1/datasets/{dataset}/held-rows"
         listed = client.get(path, headers=_as(key, EDITOR))
         assert listed.status_code == 200, listed.text
         assert [h["id"] for h in listed.json()] == [official]
         assert len(client.get(path, headers=_as(key, AUTHOR.id, clearance="SECRET")).json()) == 2
-        assert client.get(path, headers=_as(key, VIEWER)).status_code == 403
-        assert client.get(path, headers=_as(key, OUTSIDER)).status_code == 404
+        no_right = client.get(path, headers=_as(key, VIEWER, roles=["reports_viewer"]))
+        assert no_right.status_code == 403
+        theirs = client.get(path, headers=_as(key, OUTSIDER, org_unit="unit-2"))
+        missing = client.get("/v1/datasets/no-such-dataset/held-rows",
+                             headers=_as(key, OUTSIDER, org_unit="unit-2"))  # fmt: skip
+        assert theirs.status_code == 404
+        assert (theirs.status_code, theirs.json()) == (missing.status_code, missing.json())
 
 
-def test_a_rejection_needs_a_reason_and_an_author(
+def test_a_rejection_needs_a_reason_and_the_right(
     api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
 ) -> None:
     key, _ = keypair
-    case = asyncio.run(_case())
-    held = asyncio.run(_hold(case, "OFFICIAL"))
-    secret = asyncio.run(_hold(case, "SECRET"))
+    dataset, other = asyncio.run(_dataset()), asyncio.run(_dataset())
+    held = asyncio.run(_hold(dataset, "OFFICIAL"))
+    secret = asyncio.run(_hold(dataset, "SECRET"))
+    elsewhere = asyncio.run(_hold(other, "OFFICIAL"))
     from services.api.app import app
 
     with TestClient(app) as client:
-        path = f"/v1/investigations/{case}/held-rows/reject"
-        assert client.post(path, headers=_as(key, EDITOR),
-                           json={"ids": [held], "reason": "no"}).status_code == 403  # fmt: skip
+        path = f"/v1/datasets/{dataset}/held-rows/reject"
+        refused = client.post(path, headers=_as(key, VIEWER, roles=["reports_viewer"]),
+                              json={"ids": [held], "reason": "no"})  # fmt: skip
+        assert refused.status_code == 403
         no_reason = client.post(path, headers=_as(key, AUTHOR.id), json={"ids": [held]})
         assert no_reason.status_code == 422 and no_reason.json()["error"] == "release_refused"
-        # A row above the reviewer is "not found", and nothing in the decision is made.
+        # A row above the reviewer, or another dataset's, is "not found", and nothing is decided.
         hidden = client.post(path, headers=_as(key, AUTHOR.id),
                              json={"ids": [held, secret], "reason": "no"})  # fmt: skip
         assert hidden.status_code == 404
+        theirs = client.post(path, headers=_as(key, AUTHOR.id),
+                             json={"ids": [elsewhere], "reason": "no"})  # fmt: skip
+        missing = client.post(path, headers=_as(key, AUTHOR.id),
+                              json={"ids": [new_id()], "reason": "no"})  # fmt: skip
+        assert (theirs.status_code, theirs.json()) == (missing.status_code, missing.json())
+        assert theirs.status_code == 404
         done = client.post(path, headers=_as(key, AUTHOR.id), json={"ids": [held], "reason": "fake"})
         assert done.status_code == 200 and done.json()[0]["status"] == "rejected"
-        assert client.get(f"/v1/investigations/{case}/held-rows",
+        assert client.get(f"/v1/datasets/{dataset}/held-rows",
                           headers=_as(key, AUTHOR.id)).json() == []  # fmt: skip
+        assert [h["id"] for h in client.get(f"/v1/datasets/{other}/held-rows",
+                                            headers=_as(key, AUTHOR.id)).json()] == [elsewhere]  # fmt: skip
 
 
 # --- phase B: the alert queue's routes ----------------------------------------

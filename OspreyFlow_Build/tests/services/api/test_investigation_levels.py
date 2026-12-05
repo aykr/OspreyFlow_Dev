@@ -191,10 +191,10 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     # ADR-140 Amendment 25 (approved by the owner on 5 December 2026): Load data's pipelines, their
     # source files, runs and schedules, and a dataset's loads, are the dataset's, under
     # `/v1/datasets/{dataset_id}/` behind its own gate and no case level
-    # (`test_dataset_studio_routes.py`), so none is here. A held row's release stays (WP-DS item 3).
+    # (`test_dataset_studio_routes.py`), so none is here; nor are held rows, the dataset's since
+    # WP-DS item 3 (`test_dataset_held_rows_routes.py`).
     # ADR-109 phase A: an Author deploys and retires a typology rule (ruling 4); the rule list is
-    # the case team's; the rule audit is an Author's (or the admin's safety net, ruling 1); held rows
-    # are listed at Editor and decided at Author (Amendment 1).
+    # the case team's; the rule audit is an Author's (or the admin's safety net, ruling 1).
     # ADR-109 phase C: ownership traced at Viewer, drawn on the canvas at Editor.
     ("GET", P + "/ownership/{node_id}"): V,
     # ADR-109 phase F: a customer's KYC status, computed at read.
@@ -257,9 +257,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/rules/preview"): V,
     ("POST", P + "/rules/sentence"): E,
     ("GET", P + "/rules/audit"): A,
-    ("GET", P + "/held-rows"): E,
-    ("POST", P + "/held-rows/reject"): A,
-    ("POST", P + "/ingest/recipes/{recipe_id}/held-rows/release"): A,
     ("POST", P + "/paths"): V,
     ("POST", P + "/connections"): V,
     ("POST", P + "/nodes/{node_id}/confirm"): E,

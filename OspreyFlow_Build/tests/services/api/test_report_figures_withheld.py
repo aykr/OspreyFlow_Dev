@@ -87,11 +87,13 @@ class _Held:
         self.asked: list[str] = []
 
     async def list_authorized(
-        self, case: str, reader: Principal, *, status: str = "held"
+        self, datasets: list[str], reader: Principal, *, status: str = "held"
     ) -> list[str]:
         return [c for c in self.rows if c == "OFFICIAL"] if status == "held" else []
 
-    async def left_out_for(self, case: str, reader: Principal, *, status: str = "held") -> bool:
+    async def left_out_for(
+        self, datasets: list[str], reader: Principal, *, status: str = "held"
+    ) -> bool:
         self.asked.append(status)
         return status == "held" and any(c != "OFFICIAL" for c in self.rows)
 

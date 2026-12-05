@@ -52,10 +52,10 @@ CASE_DOCUMENT_WORK = {
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/accept",
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/reject",
 }
-#: What loading is, in a path under a case: the Studio's `ingest/` (pipelines, their sources' files, runs, schedules)
-#: and a dataset's loads.
-LOADING = ("ingest/", "/loads")
-#: Every Load data route that was a case's, as it is now (method, path): 32, none left behind.
+#: What loading is, in a path under a case: the Studio's `ingest/` (pipelines, their sources' files, runs, schedules),
+#: a dataset's loads, and the rows a load held for review (WP-DS item 3 and Q1: they are the dataset's).
+LOADING = ("ingest/", "/loads", "held-rows")
+#: Every Load data route that was a case's, as it is now (method, path): 35, none left behind.
 MOVED = {
     ("GET", "ingest/source-files"), ("POST", "ingest/source-files"), ("POST", "ingest/recipes"),
     ("GET", "ingest/recipes"), ("GET", "ingest/recipe-registry"), ("GET", "ingest/recipes/{recipe_id}"),
@@ -73,6 +73,8 @@ MOVED = {
     ("POST", "ingest/recipes/{recipe_id}/run"), ("GET", "ingest/recipes/{recipe_id}/owned-externally"),
     ("PUT", "ingest/recipes/{recipe_id}/owned-externally"), ("DELETE", "ingest/recipes/{recipe_id}/owned-externally"),
     ("GET", "ingest/recipes/{recipe_id}/quota"), ("POST", "loads"),
+    # WP-DS item 3 and Q1: the rows a run held, released in Load data > the dataset > Runs > the run.
+    ("GET", "held-rows"), ("POST", "held-rows/reject"), ("POST", "ingest/recipes/{recipe_id}/held-rows/release"),
 }  # fmt: skip
 
 PEOPLE = {
@@ -106,7 +108,6 @@ def _case_loading_routes(routes: list[APIRoute]) -> list[str]:
         f"{','.join(sorted(r.methods))} {r.path}" for r in routes
         if r.path.startswith(CASE) and r.path not in CASE_DOCUMENT_WORK
         and any(x in r.path.removeprefix(CASE) for x in LOADING)
-        and "/held-rows/" not in r.path  # the held rows' move is its own step (WP-DS item 3, Q1)
     )  # fmt: skip
 
 
@@ -122,6 +123,18 @@ def test_the_guard_finds_a_case_route_that_loads(monkeypatch: pytest.MonkeyPatch
                        methods=["POST"])  # fmt: skip
     assert _case_loading_routes([*_routes(), planted]) == [
         "POST /v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/run"
+    ]
+
+
+@pytest.mark.parametrize(
+    "path", ["/v1/investigations/{investigation_id}/held-rows", "/v1/investigations/{investigation_id}/held-rows/reject"]
+)
+def test_the_guard_finds_a_held_rows_route_under_a_case(path: str) -> None:
+    """Rule 15, for WP-DS item 3 and Q1: the held rows' read and rejection, as they were under a case (neither path
+    holds `ingest/`), are found by the guard."""
+    planted = APIRoute(path, lambda: None, methods=["GET" if path.endswith("held-rows") else "POST"])
+    assert _case_loading_routes([*_routes(), planted]) == [
+        f"{'GET' if path.endswith('held-rows') else 'POST'} {path}"
     ]
 
 
