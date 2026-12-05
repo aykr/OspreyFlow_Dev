@@ -132,8 +132,9 @@ PRINCIPAL_CLAIMS: tuple[tuple[str, bool], ...] = (
     ("roles", True),
 )
 
-#: The verify subject's roles (C2, R101: the Analyst's, and `edit_pipelines`, since the seed makes its case's dataset first),
-#: named once so the seed's test stand-in holds what the realm gives (`tests/harness/test_seed_case_names_a_dataset.py`).
+#: The verify subject's roles (C2, R101: the Analyst's, and `edit_pipelines`, since the seed
+#: makes its case's dataset first), named once so the seed's test stand-in holds what the realm
+#: gives (`tests/harness/test_seed_case_names_a_dataset.py`).
 SUBJECT_ROLES: tuple[str, ...] = ("analyst", "right:edit_pipelines")
 
 _SUBJECT_ATTRIBUTES = {

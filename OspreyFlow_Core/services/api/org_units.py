@@ -94,7 +94,8 @@ def starting_units_from(environ: Mapping[str, str]) -> tuple[str, ...]:
     try:
         value = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"{STARTING_UNITS_SETTING} is not a JSON list of unit names: {exc}") from exc
+        refused = f"{STARTING_UNITS_SETTING} is not a JSON list of unit names: {exc}"
+        raise ValueError(refused) from exc
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ValueError(f"{STARTING_UNITS_SETTING} must be a JSON list of unit names")
     try:
@@ -158,15 +159,16 @@ class OrgUnitStore:
     @classmethod
     async def connect(cls, dsn: str, *, starting_units: Sequence[str] = ()) -> OrgUnitStore:
         """`starting_units` are given once ever, beside any units already in use (an upgrade's), and
-        the giving is recorded (`org_units_given`), so a unit an administrator later takes off is not
-        put back, even with every unit taken off (the recheck's S1 and S2)."""
+        the giving is recorded (`org_units_given`), so a unit an administrator later takes off is
+        not put back, even with every unit taken off (the recheck's S1 and S2)."""
         # Two connections: an administrator's rare write, and the reads of Admin's pages.
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=2)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(89089)")
             await conn.execute(_BOOTSTRAP_SQL)
             await cls._declare_units_in_use(conn)
-            if starting_units and not await conn.fetchval("SELECT EXISTS (SELECT 1 FROM org_units_given)"):
+            given = await conn.fetchval("SELECT EXISTS (SELECT 1 FROM org_units_given)")
+            if starting_units and not given:
                 await cls._declare(conn, starting_units, by="installer")
                 await conn.execute(
                     "INSERT INTO org_units_given (given_at, units) VALUES ($1, $2)",
