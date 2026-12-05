@@ -11,7 +11,9 @@ import type { Reply } from "../../server/conduit.js";
 import { caseListRead, noteRead, requestReads } from "../../server/requestReads.js";
 
 const reply: Reply = { status: 200, json: [], text: "[]" };
-const inRequest = (body: () => void): void => requestReads()({} as Request, {} as Response, body);
+const inRequest = (body: () => void): void => {
+  requestReads()({} as Request, {} as Response, body);
+};
 
 describe("the request's own case-list read", () => {
   it("RR1: the bare list read is kept with or without its trailing slash", () => {
