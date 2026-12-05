@@ -79,6 +79,19 @@ const html = async (path: string, rec: string): Promise<string> => {
   return page.html;
 };
 
+describe("N1: a page's own thing is never named as its case (frame recheck N1; the S2 defect)", () => {
+  // The map's `view.name` is its saved view's ("Quay sketch", in the recording), not the case's. "Where you are" took it for the case's
+  // name until `whereFor` trusted only a view that is the case (About this case, the live graph). Red with that check taken out
+  // (`~/osprey-d246/g4frame/red_n1.sh`).
+  it("N1: the map's \"Where you are\" does not name its saved view", async () => {
+    const page = await html("/cases/map?case=c-quay&view=v-quay", "batch8-case-map");
+    expect(page, "the recording names the saved view").toContain("Quay sketch");
+    const where = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(page)?.[1] ?? "";
+    expect(where, "the context bar draws Where you are").toMatch(/Where you are/);
+    expect(where.replace(/<[^>]+>/g, "")).not.toContain("Quay sketch");
+  }, 60_000);
+});
+
 describe("FX0: each check is red on a real page with one thing changed (rule 15)", () => {
   it("C1: a section link planted in the Generic header is found", async () => {
     const real = await html("/", "home");
