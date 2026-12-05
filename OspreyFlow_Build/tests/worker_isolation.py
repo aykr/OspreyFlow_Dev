@@ -80,6 +80,7 @@ SERIAL = {
     "tests/services/api/test_worker.py": "Valkey(..., db=0)",
     "tests/services/api/test_revoked_principal_precheck.py": "ValkeyConfig(..., db=0)",
     "tests/services/api/test_valkey_store.py": "Valkey(host='localhost', port=port, db=0)",
+    "tests/services/api/test_link_ends_route_store.py": "Valkey(host=..., port=port, db=0)",
     "tests/services/api/test_schedule_executor.py": "Valkey(host=config.host, port=config.port): db 0, VALKEY_DB unread",
     "tests/services/api/test_studio_load_stamps_its_case_dataset_live.py": "Valkey(host=..., port=...): db 0",
     "tests/test_worker_isolation_live.py": "its red run's child pytest opens the shared names",
