@@ -21,8 +21,10 @@
 <p class="app-context-bar__where">Where you are: {% if where and where.place -%}
 {#- On a case's page the place is a parent crumb, a link; elsewhere it is where the page is, and is not (the sketch: "Analyse networks ›
     ‹case›" on the graph, "Home" on Home). The case's name follows where the page's own view names it. -#}
-{%- if where.place.href and where.inCase %}<a href="{{ where.place.href }}">{{ where.place.name }}</a>{% else %}{{ where.place.name }}{% endif -%}
+{%- if where.place.href and (where.inCase or where.here) %}<a href="{{ where.place.href }}">{{ where.place.name }}</a>{% else %}{{ where.place.name }}{% endif -%}
 {%- if where.caseName %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="govuk-visually-hidden">, </span>{{ where.caseName }}{% endif -%}
+{#- On a page of a place's side tree, its own leaf last (the final prototype: "Rules and alerts › Open alerts"; hold review S2). -#}
+{%- if where.here %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="govuk-visually-hidden">, </span>{{ where.here }}{% endif -%}
 {%- else %}{{ title }}{% endif %}</p>
 {% if caseBar and caseBar.caseId %}{% include "case-bar.njk" %}
 {% else %}<form class="app-context-bar__search-form" method="get" action="/cases" role="search" aria-label="Your cases">

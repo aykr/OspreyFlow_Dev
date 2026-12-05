@@ -79,6 +79,9 @@ export interface WhereView {
   /** Whether the page is a case's (its query names `case`): the place is then a parent crumb, a link. */
   inCase: boolean;
   caseName: string | null;
+  /** The page's own leaf in its place's side tree (Rules and alerts' current leaf), the last crumb after the place: the final prototype's
+   * "Where you are: Rules and alerts › Open alerts" (hold review S2). `undefined` on a page that is no leaf. */
+  here?: string;
 }
 
 export interface PlacesView {
@@ -179,8 +182,11 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
         const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), where: named };
         // A section's side tree (Rules and alerts'), its leaves drawn only where the reader can open the page (review should-fix 2).
-        const tree = res.locals["placeTree"] as Parameters<typeof treeFor>[0] | undefined;
+        const tree = res.locals["placeTree"] as (Parameters<typeof treeFor>[0] & { groups: { items: { text?: string; current: boolean }[] }[] }) | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
+        // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
+        const leaf = tree?.groups.flatMap((g) => g.items).find((i) => i.current)?.text;
+        if (places !== undefined && leaf !== undefined && places.where.place !== null) places.where = { ...places.where, here: leaf };
         render(view, places === undefined ? (opts as object) : { ...(opts as object), framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;
