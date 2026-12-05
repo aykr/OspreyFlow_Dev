@@ -84,7 +84,7 @@ test.describe("the alert queue page with scripts", () => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alert queue");
       await expect(page.getByRole("row")).toHaveCount(rows.length + 1); // the header row and each alert the route sent
-      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: q", "button: Search", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 

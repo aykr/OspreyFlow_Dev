@@ -45,7 +45,7 @@ test.describe("an alert's own page with scripts", () => {
       // The frame (FRM1): the reader's two places (HM2), then the sign-out and the account link (SI1).
       // Batch 9: then Rules and alerts' tree, beside the alert, for its case, no leaf current; then (R52) Show on the graph, before Claim.
       const tree = treeStops("case-wing", null);
-      expect(order.slice(0, 9 + tree.length)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Your account", "button: Sign out", "input: ", "button: Search", ...tree, "a: Show on the graph", "button: Claim"]);
+      expect(order.slice(0, 10 + tree.length)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Your account", "button: Sign out", "input: ", "button: Search", ...tree, "a: Show on the graph", "button: Claim"]);
       expect(order).toContain("button: Close the alert");
       // The tail's length follows the footer's (S3 added its third link).
       expect(order.slice(-(3 + FOOTER_TAB_STOPS.length))).toEqual(["a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS]);
