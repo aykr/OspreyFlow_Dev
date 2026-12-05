@@ -44,6 +44,8 @@ class MenuRow:
     opens: frozenset[Right]
     read: frozenset[Right]
     work: frozenset[Right]
+    #: The place the row is part of, as the frame names it (`places_table.py`).
+    place: str = "glass"
 
     @property
     def levels(self) -> tuple[Level, ...]:
@@ -64,8 +66,9 @@ def _row(
     read: set[Right] | None = None,
     work: set[Right] | None = None,
 ) -> MenuRow:
+    place = {"loaddata": "ingest", "review": "ingest", "rules": "rules", "admin": "admin"}.get(row_id, "glass")
     return MenuRow(
-        row_id, name, frozenset(opens), frozenset(read or set()), frozenset(work or set())
+        row_id, name, frozenset(opens), frozenset(read or set()), frozenset(work or set()), place
     )
 
 

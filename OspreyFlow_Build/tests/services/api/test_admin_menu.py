@@ -89,3 +89,46 @@ def test_a_level_the_row_does_not_offer_is_refused() -> None:
     with pytest.raises(MenuRefused):
         rights_with(frozenset(), board, "read")
     assert _row("cases").levels == ("hidden", "read", "work")
+
+
+# --- The Menu says what the frame shows (FC13 review M1; R101: "one source of truth") ---------------------------------------
+# The reviewer's probes (`~/v075-review-fc13-scratch/probe.py`, `probe2.py`), as tests: for every built-in role and every row, the
+# Menu's level is not Hidden exactly when the frame offers the row's place (`places_table.opens`, held to `places.json` by
+# `test_places_table.py`) and the role holds one of the row's rights; and each row's level set alone either opens the row's place
+# or is refused with its reason (R101: "combinations refused with a reason").
+
+
+def test_for_every_built_in_role_the_menu_says_what_the_frame_shows() -> None:
+    from services.api.places_table import opens
+
+    wrong = []
+    for role, rights in ROLE_RIGHTS.items():
+        for row in MENU_ROWS:
+            shown = opens(row.place, rights) and bool(rights & (row.read | row.work))
+            if (level_of(rights, row) != "hidden") != shown:
+                wrong.append(f"{role} {row.id}: menu {level_of(rights, row)}, frame {'shows' if shown else 'hides'} {row.place}")
+    assert wrong == []
+
+
+def test_each_rows_level_set_alone_opens_its_place_or_is_refused_with_a_reason() -> None:
+    from services.api.places_table import opens
+
+    wrong = []
+    for row in MENU_ROWS:
+        for level in row.levels:
+            if level == "hidden":
+                continue
+            try:
+                written = rights_with(frozenset(), row, level)
+            except MenuRefused as refused:
+                assert refused.message, (row.id, level)
+                continue
+            if not opens(row.place, written):
+                wrong.append(f"{row.id} {level}: written, yet the frame does not show {row.place}")
+    assert wrong == []
+
+
+def test_hidden_takes_every_one_of_the_rows_rights_away() -> None:
+    for role, rights in ROLE_RIGHTS.items():
+        for row in MENU_ROWS:
+            assert not rights_with(rights, row, "hidden") & (row.read | row.work), (role, row.id)
