@@ -320,7 +320,7 @@ function scriptsOffProblems(html: string): string[] {
 
 /** The settings page's stops: the skip link, the sign-out, back to the case, to the cases, Home. */
 // "Back to the case" opens the case's graph, which every reader of the case may open (the sweep, B8S1).
-const SETTINGS_STOPS = (id: string): string[] => ["#main", ...GLASS_PLACE_HREFS, "/account", "Sign out", `/cases/graph?case=${id}`, PATH, "/", ...FOOTER_HREFS];
+const SETTINGS_STOPS = (id: string): string[] => ["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", `/cases/graph?case=${id}`, PATH, "/", ...FOOTER_HREFS];
 function stopsProblems(html: string, expected: string[]): string[] {
   const got = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(got) === JSON.stringify(expected) ? [] : [`the stops are ${JSON.stringify(got)}, not ${JSON.stringify(expected)}`];

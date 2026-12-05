@@ -63,8 +63,9 @@ const RIGHTS_UNREAD: Answer = { request: "GET /v1/me/rights", status: 503, body:
 const NEEDS_RIGHT = "About this case needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
 const UNREAD = "Whether you may read About this case could not be read just now, so it is not offered.";
 /** Every link in the page's main landmark whose words begin "About this case" or are "Back to this case". */
+// The context bar's About this case (FRAME_SKETCH_v3, layer 5: the case bar is the frame's, before main), then the page's own links in main.
 const aboutLinks = (html: string): string[] =>
-  Array.from(doc(html).querySelectorAll("main a")).map(words).filter((w) => w.startsWith("About this case") || w === "Back to this case");
+  Array.from(doc(html).querySelectorAll(".app-context-bar a, main a")).map(words).filter((w) => w.startsWith("About this case") || w === "Back to this case");
 
 const graphHref = (id: string): string => `/cases/graph?case=${id}`;
 const aboutHref = (id: string): string => `/cases?case=${id}`;
@@ -152,14 +153,14 @@ describe("opening a case goes to its graph (R54)", () => {
     for (const [path, rec] of pages) {
       const page = await openPage(path, { recording: rec });
       expect(page.status, path).toBe(200);
-      const bar = doc(page.html).querySelector("main [data-case-bar]");
+      const bar = doc(page.html).querySelector(".app-context-bar");
       const about = Array.from(bar?.querySelectorAll("a") ?? []).filter((a) => words(a) === "About this case");
       expect(about.map((a) => a.getAttribute("href")), path).toEqual([aboutHref("c-quay")]);
       expect(about[0]?.getAttribute("aria-current"), path).toBeNull();
       await checkPage(page);
     }
     const own = await openPage(aboutHref("c-quay"), { recording: "case-page" });
-    const bar = doc(own.html).querySelector("main [data-case-bar]");
+    const bar = doc(own.html).querySelector(".app-context-bar");
     // The same stop on every case page, so the bar is learnt once; here it says it is the page the reader is on.
     const here = Array.from(bar?.querySelectorAll("a") ?? []).filter((a) => words(a) === "About this case");
     expect(here.map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([[aboutHref("c-quay"), "page"]]);
@@ -220,7 +221,7 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(graph.status).toBe(200);
     // Neither the case bar's link nor the graph's own way to the case's page.
     expect(aboutLinks(graph.html)).toEqual([]);
-    expect(words(doc(graph.html).querySelector("main [data-case-bar]"))).toContain(NEEDS_RIGHT);
+    expect(words(doc(graph.html).querySelector(".app-context-bar"))).toContain(NEEDS_RIGHT);
     await checkPage(graph);
     // The holder of the right is offered it, in the bar and below the graph.
     const holder = await openPage(graphHref("c-quay"), { recording: QUAY() });
@@ -269,13 +270,13 @@ describe("opening a case goes to its graph (R54)", () => {
     // The real page: the case's saved views, answered on the case's level alone, reading no rights: no About this case, nothing said.
     const views = await openPage("/cases/views?case=c-quay", { recording: "case-page" });
     expect(views.status).toBe(200);
-    expect(doc(views.html).querySelector("main [data-case-bar]")).not.toBeNull();
+    expect(doc(views.html).querySelector(".app-context-bar [data-case-bar]")).not.toBeNull();
     expect(aboutLinks(views.html)).toEqual([]);
     // The settings, answered on the case's level alone, read the rights: without the right, the bar says which is needed.
     const settings = await openPage("/cases?case=c-quay&settings=1", { recording: joined({ answers: [NO_INVESTIGATE] }, "case-page") });
     expect(settings.status).toBe(200);
     expect(aboutLinks(settings.html)).toEqual([]);
-    expect(words(doc(settings.html).querySelector("main [data-case-bar]"))).toContain(NEEDS_RIGHT);
+    expect(words(doc(settings.html).querySelector(".app-context-bar"))).toContain(NEEDS_RIGHT);
     await checkPage(settings);
     // A page the Conduit answers only for a holder, refusing for want of the right (the timeline's 403 right_required): no About this
     // case in its bar, so a page moved into `HOLDER_ONLY` without its gate is caught (the R54 fixes' review's recommendation).
@@ -288,7 +289,7 @@ describe("opening a case goes to its graph (R54)", () => {
     const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [RIGHTS_UNREAD] }, QUAY()) });
     expect(graph.status).toBe(200);
     expect(aboutLinks(graph.html)).toEqual([]);
-    expect(words(doc(graph.html).querySelector("main [data-case-bar]"))).toContain(UNREAD);
+    expect(words(doc(graph.html).querySelector(".app-context-bar"))).toContain(UNREAD);
     await checkPage(graph);
   });
 

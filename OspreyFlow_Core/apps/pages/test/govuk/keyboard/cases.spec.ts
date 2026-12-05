@@ -15,7 +15,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { WHERE_YOU_ARE_HEADING } from "../../support/footerStops.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { ALL_PAGES } from "../../../server/allPages.js";
@@ -52,8 +51,10 @@ test.describe("the places in the header, by keyboard (slice HM2; scenario FR33)"
   test("PK1: Analyse networks is the stop after the skip link, marked as the current place, and Enter on it from a case's page opens the cases list", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      // The banner names the place (by its task name since H1) and the case, from the page's own view, under its own heading.
-      await expect(page.getByRole("region", { name: WHERE_YOU_ARE_HEADING })).toHaveText(`${WHERE_YOU_ARE_HEADING} You are in Analyse networks · Harbour watch`);
+      // The context bar's breadcrumb names the place (by its task name since H1) and the case, from the page's own view (FRAME_SKETCH_v3).
+      await expect(page.locator(".app-context-bar__where")).toHaveText("Where you are: Analyse networks › , Harbour watch");
+      // The skip link, the Generic header's home link, then the place (the kit's frame names no service).
+      await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
       const glass = page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Analyse networks" });
@@ -61,7 +62,7 @@ test.describe("the places in the header, by keyboard (slice HM2; scenario FR33)"
       await expect(glass).toHaveAttribute("aria-current", "page");
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
-      await expect(page.getByRole("region", { name: WHERE_YOU_ARE_HEADING })).toHaveText(`${WHERE_YOU_ARE_HEADING} You are in Analyse networks`);
+      await expect(page.locator(".app-context-bar__where")).toHaveText("Where you are: Analyse networks");
     });
   });
 });
@@ -195,10 +196,14 @@ test.describe("New case by keyboard", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?new=1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("New case");
         await tabTo(page, "a: Skip to main content");
-        // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
+        // The Generic header's home link (FRAME_SKETCH_v3), then the frame's places (slice HM2), named by its task since H1.
+        await tabTo(page, "a: Home");
         await tabTo(page, "a: Analyse networks");
         await tabTo(page, "a: Your account");
         await tabTo(page, "button: Sign out");
+        // The context bar's search of your cases (the owner's ruling (a)): its labelled box, then Search.
+        await tabTo(page, "input: Search your cases");
+        await tabTo(page, "button: Search");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
         // The data question is one stop, its checked radio; the arrow keys choose within it, and back again.
@@ -259,7 +264,8 @@ test.describe("New case by keyboard", () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
         await expect(page.locator("[data-case-caption]")).toHaveText("Untitled case");
         await tabTo(page, "a: Skip to main content");
-        // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
+        // The Generic header's home link (FRAME_SKETCH_v3), then the frame's places (slice HM2), named by its task since H1.
+        await tabTo(page, "a: Home");
         await tabTo(page, "a: Analyse networks");
         await tabTo(page, "a: Your account");
         await tabTo(page, "button: Sign out");

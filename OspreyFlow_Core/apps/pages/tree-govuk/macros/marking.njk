@@ -2,6 +2,10 @@
     (`apps/workspace/src/shell/ClassificationStrip.tsx`), a note labelled "Protective marking" with the marking as its only text, neutral
     and never colour-coded. It is always drawn when called, the marking empty or not: there is no "none". Which marking it says is the
     caller's, from `highestMarking`/`screenMarking` in `packages/glass-shared`. Markup only: no control, no script. -#}
-{% macro markingStrip(marking) -%}
-<div role="note" aria-label="Protective marking" class="classification-strip">{{ marking }}</div>
+{#- `order` (the handling scheme's markings, lowest first) and `floor` are written on the strip as data only for a page whose module
+    draws items after the page has loaded (the live graph, whose render says `marksAfterLoad`), so the module raises the strip to the
+    highest marking it draws, by the same rule (`screenMarking`): the strip never says a marking lower than an item on the page
+    (FRAME_SKETCH_v3, check 6). Every other page's strip carries its marking alone. -#}
+{% macro markingStrip(marking, order, floor) -%}
+<div role="note" aria-label="Protective marking" class="classification-strip"{% if order and order.length %} data-marking-order="{{ order | join('|') }}" data-marking-floor="{{ floor or '' }}"{% endif %}>{{ marking }}</div>
 {% endmacro %}

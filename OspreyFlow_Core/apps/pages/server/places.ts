@@ -12,9 +12,12 @@
  *   read and no places, so a refused read is the 404 page byte for byte for every reader, whatever their rights (AP5's rule).
  * - **A read that fails** (the Conduit unreachable, an answer that is not the route's, a 401, the session not renewable) draws no
  *   places and no banner and says nothing: the page is what it was before this part, and a 401 is the page's own to answer.
- * - **The banner** says "You are in {place}" for the page's place, with the case's name where the page is a case's, taken from the
- *   page's own view (the case it already read): no other read is made for it (question 2 (a)). Neither the datasets line nor the
- *   cross-link is drawn (recorded for the 0.7.5 twin), and no count is drawn beside a place (question 3 (a)).
+ * - **Where you are** (0.7.5 group 4: FRAME_SKETCH_v3's context bar, which replaced the notification banner) is the page's place,
+ *   linked to its first page, then the case's name where the page is a case's (its query names `case`): from the page's own view
+ *   (`view.name` on About this case and the graph, the case it already read), else the name the page's render hands over (`caseName`)
+ *   from a read it made of its own, the case or the case list. No other read is made for it (HM2's question 2 (a)): a case page that reads
+ *   neither shows the place alone (the frame review's S2; the one-read alternative is the conductor's to rule). No count is drawn beside a place
+ *   (question 3 (a)). `views/context-bar.njk` draws it as a breadcrumb line.
  *
  * Nothing is drawn under the Default tree, and nothing is read for it.
  */
@@ -24,7 +27,7 @@ import { join } from "node:path";
 
 import type { RequestHandler } from "express";
 
-import { PLACE_NAME, YOU_ARE_IN, placesFor } from "@ospreyflow/glass-shared";
+import { PLACE_NAME, placesFor } from "@ospreyflow/glass-shared";
 import type { PlaceId } from "@ospreyflow/glass-shared";
 
 import { conduitFor, v1 } from "./conduit.js";
@@ -38,14 +41,19 @@ export const PLACE_PAGES: Readonly<Record<PlaceId, readonly string[]>> = {
   admin: ["/admin", "/admin/people"],
 };
 
-/** Which place a path is in: its own page and everything under it. `/reports` (the alert monitoring figures) is Rules and Monitoring's,
- * `/packs` (trends shown together, from a case) the Glass's. Help and the statements page are in no place. */
+/** Which place a path is in: its own page and everything under it. Rules and alerts is its tree's pages (`views/rulesAndAlertsNav.ts`):
+ * the queue, an alert (`/alerts`), Alert rules (`/rules`), Hotlists (`/watches`), and Reports (`/reports`, `/packs`) (0.7.5 group 4, the
+ * frame review's M1: the service navigation marks the place current and "Where you are" names it on each). Help and the statements page
+ * are in no place. */
 const PLACE_OF_PATH: readonly [string, PlaceId][] = [
   ["/cases", "glass"],
-  ["/packs", "glass"],
   ["/studio", "ingest"],
   ["/alert-queue", "rules"],
+  ["/alerts", "rules"],
+  ["/rules", "rules"],
+  ["/watches", "rules"],
   ["/reports", "rules"],
+  ["/packs", "rules"],
   ["/admin", "admin"],
 ];
 
@@ -60,10 +68,17 @@ export interface PlaceLink {
   current: boolean;
 }
 
+/** Where the page is, for the context bar's breadcrumb: its place (named and linked), then the case's name on a case's page. */
+export interface WhereView {
+  place: { name: string; href: string | null } | null;
+  /** Whether the page is a case's (its query names `case`): the place is then a parent crumb, a link. */
+  inCase: boolean;
+  caseName: string | null;
+}
+
 export interface PlacesView {
   links: PlaceLink[];
-  /** "You are in the Glass", with " · {case}" on a case's page; null on a page in no place. */
-  banner: string | null;
+  where: WhereView;
 }
 
 /** The links for these rights (`null`: unread), each place linked to the first of its pages the tree serves. */
@@ -74,18 +89,31 @@ export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlyS
   });
 }
 
-/** The banner's words: the place's, and the case's name when the page's own view is a case (`{ kind: "case", name }`). */
-export function bannerFor(current: PlaceId | null, view: unknown): string | null {
-  if (current === null) return null;
+/** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
+ * own view names it (`view.name`, the case the page already read). */
+export function whereFor(current: PlaceId | null, served: ReadonlySet<string>, view: unknown, inCase: boolean, caseNameTold: string | null = null): WhereView {
+  if (current === null) return { place: null, inCase, caseName: null };
+  // Only a view that is the case itself names it: About this case (`kind: "case"`) and the live graph (`kind: "live"`). Another page's
+  // `view.name` is its own thing's (the map's is the saved view's: "Quay sketch"), so it is never taken for the case's.
   const v = view as { kind?: unknown; name?: unknown } | null | undefined;
-  const caseName = current === "glass" && v?.kind === "case" && typeof v.name === "string" && v.name !== "" ? v.name : null;
-  return caseName === null ? YOU_ARE_IN[current] : `${YOU_ARE_IN[current]} · ${caseName}`;
+  const isCase = v?.kind === "case" || v?.kind === "live";
+  const fromView = isCase && typeof v?.name === "string" && v.name !== "" ? v.name : null;
+  // Else the name the page's render hands over (`caseName`), from a read the page made of its own (the case, or the case list).
+  const caseName = current === "glass" && inCase ? (fromView ?? (caseNameTold !== null && caseNameTold !== "" ? caseNameTold : null)) : null;
+  return { place: { name: PLACE_NAME[current], href: PLACE_PAGES[current].find((path) => served.has(path)) ?? null }, inCase, caseName };
 }
 
 /** The tree's route list (`routes.yaml`'s `routes:` lines): the paths whose pages the tree serves. */
 export function servedRoutes(treeDir: string): Set<string> {
   // 0.7.5 (slice L2): the base list, then each batch's own file in `routes.d/`; a route given twice is refused.
   return new Set(gatherEntries(join(treeDir, "routes.yaml"), join(treeDir, "routes.d"), /^ {2}- (\/[^\s#]*)\s*$/m));
+}
+
+/** The name of the case `caseId` in the person's own case list (`GET /v1/investigations`'s answer), or null when it is not there. */
+export function caseNameIn(body: unknown, caseId: string): string | null {
+  if (!Array.isArray(body)) return null;
+  const found = (body as unknown[]).find((row) => (row as { id?: unknown } | null)?.id === caseId) as { name?: unknown } | undefined;
+  return typeof found?.name === "string" && found.name !== "" ? found.name : null;
 }
 
 function rightsOf(body: unknown): Set<string> | null {
@@ -116,7 +144,11 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       }
       const forward = settings.forward;
       const current = placeOfPath(req.path);
-      const banner = bannerFor(current, (opts as { view?: unknown }).view);
+      const caseQuery = req.query["case"];
+      // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
+      const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
+      const told = opts as { view?: unknown; caseName?: unknown };
+      const where = whereFor(current, settings.served, told.view, casePath && typeof caseQuery === "string" && caseQuery !== "", typeof told.caseName === "string" ? told.caseName : null);
       void (async () => {
         let rights: Set<string> | null = null;
         try {
@@ -127,8 +159,8 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
           // Unreachable, or the session could not be renewed: no places, and nothing said. The page answers for itself.
           rights = null;
         }
-        // With the rights unread the frame is as it was before this part: no places and no banner.
-        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), banner };
+        // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
+        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), where };
         render(view, places === undefined ? (opts as object) : { ...(opts as object), framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;

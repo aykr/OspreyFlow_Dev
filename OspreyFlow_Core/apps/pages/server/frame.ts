@@ -87,7 +87,7 @@ export interface FrameView {
   aboutHref: string;
   /** "Alpha" or "Beta", or null when there is no banner. */
   phaseTag: "Alpha" | "Beta" | null;
-  /** The banner's words, when there is a banner. */
+  /** The banner's words, when there is a banner: "This is a new service." under a phase, then the deployment's own (FRAME_SKETCH_v3). */
   bannerWords: string | null;
   /** The footer's "Run by …", when the organisation is set. */
   organisation: string | null;
@@ -150,7 +150,8 @@ export function frameView(settings: FrameSettings = { phase: "none" }, identityS
     headerName: service ?? organisation,
     aboutHref: ABOUT_PATH,
     phaseTag,
-    bannerWords: settings.bannerText ?? (phaseTag === null ? null : "This is a new service."),
+    // The phase banner's words (FRAME_SKETCH_v3, layer 4): "This is a new service." under a phase, then the deployment's own words.
+    bannerWords: phaseTag === null ? (settings.bannerText ?? null) : settings.bannerText ? `This is a new service. ${settings.bannerText}` : "This is a new service.",
     organisation,
     statementsPath: STATEMENTS_PATH,
     cookiesPath: `${STATEMENTS_PATH}#${COOKIES_ANCHOR}`,

@@ -541,6 +541,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     expect(items).toHaveLength(10);
     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
+      "a: Home",
       ...GLASS_PLACE_STOPS,
       "a: Your account",
       "button: Sign out",

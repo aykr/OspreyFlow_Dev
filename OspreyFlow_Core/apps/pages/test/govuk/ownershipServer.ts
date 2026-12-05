@@ -31,11 +31,11 @@ const WORLD = ownershipWorld();
 export const CASE_ID = WORLD.case_id;
 
 /** The find form's stops: the skip link, the layout's sign-out, the field, *Find*, the way back to the case, the way back to Home. */
-export const FIND_TAB_ORDER = ["a: Skip to main content", ...FRAME_TOP, "input: ", "button: Find", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const FIND_TAB_ORDER = ["a: Skip to main content", "a: Home", ...FRAME_TOP, "input: ", "button: Find", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A find's stops: each match's link after the form. */
-export const FOUND_TAB_ORDER = ["a: Skip to main content", ...FRAME_TOP, "input: ", "button: Find", "a: Aegean Fiduciary Trust", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const FOUND_TAB_ORDER = ["a: Skip to main content", "a: Home", ...FRAME_TOP, "input: ", "button: Find", "a: Aegean Fiduciary Trust", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** An organisation's stops: the threshold's field and *Trace again*, then the way to find another and the ways back. */
-export const ENTITY_TAB_ORDER = ["a: Skip to main content", ...FRAME_TOP, "input: ", "button: Trace again", "a: Find another entity", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const ENTITY_TAB_ORDER = ["a: Skip to main content", "a: Home", ...FRAME_TOP, "input: ", "button: Trace again", "a: Find another entity", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withOwnership(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

@@ -146,7 +146,9 @@ async function drawList(res: Response, conduit: Conduit, caseId: string): Promis
     if (sites === undefined) says = SITE_LIST_WORDS.failed;
     else if (sites.length === 0) says = SITE_WORDS.noSites;
   }
-  res.render("site-plans", context(SITE_WORDS.listTitle, { ...base, sites, says, needsEdit: edit ? undefined : SITE_LIST_WORDS.needsEdit }));
+  // The plans' markings, which the list draws, raise the marking strip (`markingStrip.ts`: `view.markings`): it never says less than a
+  // plan on the page (FRAME_SKETCH_v3, check 6; it said OFFICIAL beside an OFFICIAL-SENSITIVE plan).
+  res.render("site-plans", context(SITE_WORDS.listTitle, { ...base, sites, says, markings: (sites ?? []).map((site) => site.marking), needsEdit: edit ? undefined : SITE_LIST_WORDS.needsEdit }));
 }
 
 interface SiteRow {

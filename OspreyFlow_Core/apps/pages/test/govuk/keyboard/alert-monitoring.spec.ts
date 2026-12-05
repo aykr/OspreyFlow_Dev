@@ -35,9 +35,10 @@ test.beforeEach(async ({ context }) => {
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the periods but the one shown (12), the way back. */
 const TAB_ORDER = [
   "a: Skip to main content",
+  "a: Home",
   // The frame's place for this reader (HM2).
   "a: Analyse networks",
-  "a: Your account", "button: Sign out",
+  "a: Your account", "button: Sign out", "input: ", "button: Search",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served. Batch 9: the places are Rules and alerts' tree, Figures
   // current, the Reports leaves this reader's rights hold (Dashboards merged with the dashboards builder).
   ...treeStops(CASE, "figures", ["published", "feeds", "dashboards"]),

@@ -223,11 +223,13 @@ describe("the header's names", () => {
 
   it("FR2: with no names set, the header names nothing and the title is the page's alone: never the product's (REQ-062)", async () => {
     const html = await page(appWith(undefined), "/help");
-    expect(textOf(headerOf(html)).replace("Sign out", "").replace("Your account", "").trim()).toBe("");
+    // The Generic header's home link says Home (FRAME_SKETCH_v3, layer 2: with no organisation and no service named, it still has words),
+    // never the product's name; the service navigation names nothing.
+    expect(textOf(headerOf(html)).replace("Sign out", "").replace("Your account", "").trim()).toBe("Home");
     expect(titleOf(html)).toBe("Help");
     // Planted: the product's name as the fallback, as before 0.7.5.
     const planted = plantedFrame((t) => t.replace("serviceName: frame.headerName", 'serviceName: frame.headerName or "OspreyFlow"'));
-    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").replace("Your account", "").trim()).toBe("OspreyFlow");
+    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").replace("Your account", "").trim()).toBe("Home OspreyFlow");
   });
 
   it("FR1 end to end: the four settings, read by config.ts from the environment, reach the page through start.ts", async () => {
@@ -256,7 +258,8 @@ describe("the header's names", () => {
     const html = (await request(result.server).get("/help").set("Cookie", who.cookie)).text;
     expect(textOf(headerOf(html))).toContain("Test service");
     expect(titleOf(html)).toBe("Help · Test service");
-    expect(textOf(bannerOf(html) ?? "")).toBe("Alpha Words of our own.");
+    // FRAME_SKETCH_v3, layer 4: "This is a new service." under a phase, then the deployment's own words.
+    expect(textOf(bannerOf(html) ?? "")).toBe("Alpha This is a new service. Words of our own.");
     expect(textOf(footerOf(html))).toContain("Run by A department");
   });
 });
@@ -264,8 +267,8 @@ describe("the header's names", () => {
 // ------------------------------------------------------------------------------------------------ the phase banner
 
 describe("the phase banner", () => {
-  it("FR3: at beta, the tag and the banner's own words, in a region labelled Service phase; at alpha with no words, This is a new service.", async () => {
-    expect(textOf(bannerOf(await page(appWith(NAMED), "/help")) ?? "")).toBe("Beta Tell us what you think.");
+  it("FR3: at beta, the tag, This is a new service. and the banner's own words (FRAME_SKETCH_v3), in a region labelled Service phase; at alpha with no words, This is a new service.", async () => {
+    expect(textOf(bannerOf(await page(appWith(NAMED), "/help")) ?? "")).toBe("Beta This is a new service. Tell us what you think.");
     expect(textOf(bannerOf(await page(appWith({ phase: "alpha" }), "/help")) ?? "")).toBe("Alpha This is a new service.");
     // Planted: the banner drawn for live as well (its condition taken away).
     const planted = plantedFrame((t) => t.replace("{% if frame.bannerWords %}", "{% if true %}"));
@@ -400,9 +403,9 @@ describe("the frame on every page", () => {
   it("FR12: every GOV.UK page's stops end with the footer's links, after the page's own", async () => {
     const html = await page(appWith(NAMED), "/help");
     const all = stops(html);
-    // The service's name links to Home (GOV.UK Frontend's service navigation); then, at the header row's right, Your account and
-    // Sign out, in the sketches' order (R79 point 1; the graph sketch v0.3).
-    expect(all.slice(0, 4)).toEqual(["a: Skip to main content", "a: Test service", "a: Your account", "button: Sign out"]);
+    // FRAME_SKETCH_v3: the Generic header's one link, the organisation's name, to Home; the service navigation, the service's name first
+    // (to Home), then Your account and Sign out at its end; then the context bar's Search (Help is in no case: the box of Search your cases, and Search).
+    expect(all.slice(0, 7)).toEqual(["a: Skip to main content", "a: A department", "a: Test service", "a: Your account", "button: Sign out", "input: ", "button: Search"]);
     expect(all.slice(-3)).toEqual(["a: Accessibility statement", "a: Cookies", "a: About this service"]);
     // The 404 page, which every refused read answers with, ends the same way.
     const app = appWith(NAMED);
@@ -420,7 +423,7 @@ describe("the frame on every page", () => {
     expect(html).toContain("&lt;b&gt;bold&lt;/b&gt; words");
     expect(html).toContain("&lt;b&gt;A&lt;/b&gt; department");
     // Planted: the banner's words handed to the phase banner as markup (its `html`, which GOV.UK Frontend prints unescaped).
-    const planted = plantedFrame((t) => t.replace("text: frame.bannerWords })", "html: frame.bannerWords })"));
+    const planted = plantedFrame((t) => t.replace("text: frame.bannerWords,", "html: frame.bannerWords,"));
     expect(await plantedPage(planted, hostile)).toContain("<b>bold</b> words");
     // Planted: a handler in the frame.
     const handler = plantedFrame((t) => t.replace('<footer class="', '<footer onclick="x()" class="'));

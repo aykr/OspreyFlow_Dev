@@ -28,7 +28,8 @@ const ROUTES = ["rules-routes"];
  * `aria-label` or the text, which a labelled field has neither of). */
 async function stops(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 40; i += 1) {
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
       const el = document.activeElement as HTMLInputElement | null;
@@ -36,7 +37,15 @@ async function stops(page: Page): Promise<string[]> {
       const label = el.labels?.[0]?.textContent ?? el.getAttribute("aria-label") ?? el.textContent ?? "";
       return `${el.tagName.toLowerCase()}: ${label.replace(/\s+/g, " ").trim()}`;
     });
-    if (name === "(page)" || seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (name === "(page)" || again) break;
     seen.push(name);
   }
   return seen;
@@ -61,8 +70,9 @@ test.describe("what raises alerts with scripts", () => {
       await page.goto(`${base}/rules?case=case-rules`);
       expect(await stops(page)).toEqual([
         "a: Skip to main content",
+        "a: Home",
         "a: Your account",
-        "button: Sign out",
+        "button: Sign out", "input: Search your cases", "button: Search",
         // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
         // alert rules current.
         ...treeStops("case-rules", "rules-all"),
@@ -155,10 +165,11 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
         await page.goto(`${base}/rules?case=case-rulebook&rule=rulebook-sentence`);
         expect(await stops(page)).toEqual([
           "a: Skip to main content",
+          "a: Home",
           "a: Analyse networks",
           "a: Rules and alerts",
           "a: Your account",
-          "button: Sign out",
+          "button: Sign out", "input: Search your cases", "button: Search",
           // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
           ...treeStops("case-rulebook", null),
           "a: Download as BPMN",
@@ -197,14 +208,15 @@ test.describe("held rows with scripts (RM6)", () => {
         const first = "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC";
         const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
         const tree = treeStops("case-held", null);
-        expect(order.slice(0, 13 + tree.length)).toEqual([
+        expect(order.slice(0, 16 + tree.length)).toEqual([
           "a: Skip to main content",
+          "a: Home",
           "a: Analyse networks",
           "a: Load data",
           "a: Rules and alerts",
           "a: Admin",
           "a: Your account",
-          "button: Sign out",
+          "button: Sign out", "input: Search your cases", "button: Search",
           // Batch 9: Rules and alerts' tree, beside the held rows, no leaf current.
           ...tree,
           `textarea: Reason (required to reject): ${first}`,

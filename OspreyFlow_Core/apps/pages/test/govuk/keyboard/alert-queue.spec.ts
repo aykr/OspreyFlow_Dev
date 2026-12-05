@@ -38,6 +38,7 @@ const PLACE_STOPS = treeStops(WING, "alerts-open");
  * "input: " and so stops at the second). */
 async function stops(page: Page): Promise<string[]> {
   const seen: string[] = [];
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
   for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
@@ -47,7 +48,15 @@ async function stops(page: Page): Promise<string[]> {
       if (tag === "input" || tag === "select" || tag === "textarea") return `input: ${el.getAttribute("name") ?? ""}`;
       return `${tag}: ${(el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim()}`;
     });
-    if (name === "(page)" || seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (name === "(page)" || again) break;
     seen.push(name);
   }
   return seen;
@@ -75,7 +84,7 @@ test.describe("the alert queue page with scripts", () => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alert queue");
       await expect(page.getByRole("row")).toHaveCount(rows.length + 1); // the header row and each alert the route sent
-      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Your account", "button: Sign out", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: q", "button: Search", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 
@@ -93,7 +102,7 @@ test.describe("the alert queue page with scripts", () => {
   test("QK2: with no case, Tab reaches a link to each case, and Enter on one opens its queue", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, "/alert-queue");
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Your account", "button: Sign out", ...cases.map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", ...cases.map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.getByRole("link", { name: "Wing review" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/alert-queue\\?case=${WING}$`));

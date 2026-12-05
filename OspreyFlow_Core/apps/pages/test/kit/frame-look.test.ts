@@ -1,27 +1,22 @@
 /**
- * The frame's look, measured (0.7.5 group 4, FRAME; the owner's rulings R79 points 1 and 2 of 5 December 2026; the design-gap table's
- * rows 1, 2 and 4, `~/v075-reports/2026-12-05_0659_design-gaps.md`). The designs are `OspreyFlow_Build/design/` (R79 point 8): the
- * graph sketch v0.3, the rules walkthrough v0.4 and the client prototype draw one black header row, light pages, and one face (Arial).
+ * The frame's look, measured (0.7.5 group 4, FRAME; the design-gap table's rows 1, 2 and 4, `~/v075-reports/2026-12-05_0659_design-gaps.md`).
+ * The seven layers, their colours and the six frame checks of `OspreyFlow_Build/design/FRAME_SKETCH_v3_2026-12-05.html` are
+ * `frame-layers.test.ts`'s; this file holds what lies under them.
  *
  * What was wrong (row 1's root cause): the GOV.UK tree was served the Default tree's view of `packages/design`, with every
  * `[data-brand="govuk"]` rule left out by `scripts/assets.mjs`, and `<html>` carried no `data-brand`. Every token resolved to the dark
  * working theme and the brand face (Atkinson Hyperlegible Next) under GOV.UK Frontend's light Arial components: mixed faces, dark
- * panels, and the Matrix view's GOV.UK dark text on a near-black ground. The header's account slot had no rule, so *Sign out* (a grey
- * button) and *Your account* fell under the places; and the live graph page handed its panel layout to the render under the key
- * `frame`, over the page frame's own, so the header there had no service name.
+ * panels, and the Matrix view's GOV.UK dark text on a near-black ground. And the live graph page handed its panel layout to the render
+ * under the key `frame`, over the page frame's own, so the header there had no service name.
  *
  * Each case runs the page the service renders, over the kit's recorded Conduit, in Chromium with the one stylesheet the build writes
  * (`contrast.ts`'s `builtStylesheet`), and reads what the browser computed. Which test fails if it is broken (rule 12):
  *  - `<html>` without `data-brand="govuk"`                                                   -> FL1
  *  - a second face for text (the brand face, or any other), copyable values in mono apart     -> FL2
- *  - panel text at the workspace's 13px beside the page's 19px (R79 point 2)                  -> FL3
- *  - the header in more than one row, at 1280 or 1440, or Sign out drawn as a button          -> FL4
- *  - the header not black with white links (R79 point 1)                                      -> FL4
  *  - the graph page's header without the service's name                                       -> FL5
  *  - the Matrix view's rows unreadable (contrast under WCAG 2.2 AA)                            -> FL6
  *  - the full-width variant for the working pages not the window's width less 30px gutters   -> FL7
- *  - the marking strip not black with white text, as the sketches draw it                  -> FL8
- *  - each measure shown red on a planted page of the defect's own shape (rule 15)             -> FL0
+ *  - the face and brand measures shown red on a planted page of the defect's own shape         -> FL0
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -157,44 +152,16 @@ async function lookOf(html: string, sheet: string, width: number): Promise<Look>
   }
 }
 
-const BLACK = "rgb(11, 12, 12)";
-const WHITE = "rgb(255, 255, 255)";
 
-/** What FL4 says of a header: one row, black, white links, Sign out drawn as a link (no fill of its own). */
-function headerProblems(look: Look, width: number): string[] {
-  const h = look.header;
-  if (h === null) return [`${width}: no header.app-frame-header`];
-  const said: string[] = [];
-  if (h.rows !== 1) said.push(`${width}: the header's parts sit in ${h.rows} rows: ${h.parts.map((p) => `${p.text}@${p.top}`).join(", ")}`);
-  if (h.background !== BLACK) said.push(`${width}: the header's ground is ${h.background}, not black`);
-  for (const part of h.parts) {
-    if (part.colour !== WHITE) said.push(`${width}: "${part.text}" is ${part.colour}, not white`);
-    if (part.background !== "rgba(0, 0, 0, 0)") said.push(`${width}: "${part.text}" has a fill of its own (${part.background}): drawn as a button, not a link`);
-  }
-  for (const text of ["Your account", "Sign out"]) if (!h.parts.some((p) => p.text === text)) said.push(`${width}: no "${text}" in the header`);
-  return said;
-}
-
-describe("FL0: each measure is red on a planted page of the defect's own shape (rule 15)", () => {
-  it("reads two faces, 13px panel text, a header in more than one row with a filled Sign out, and no data-brand", async () => {
-    // The shape the preview had: the GOV.UK frame with no brand, Sign out as a grey secondary button on a second row, a panel's
-    // text at 13px in the brand face beside a 19px paragraph in Arial.
+describe("FL0: the face and brand measures are red on a planted page of the defect's own shape (rule 15)", () => {
+  it("reads two faces and no data-brand on a planted page of the preview's shape", async () => {
+    // The shape the preview had: the GOV.UK frame with no brand, a panel's text in the brand face beside a paragraph in Arial.
     const html = `<!doctype html><html lang="en-GB" class="govuk-template" data-tree="govuk"><head><title>t</title></head>
-<body class="govuk-template__body"><header class="app-frame-header"><section class="govuk-service-navigation" style="background:#fff">
-<span class="govuk-service-navigation__service-name"><a href="/">${SERVICE}</a></span>
-<ul><li class="govuk-service-navigation__item"><a href="/cases">Analyse networks</a></li></ul>
-<div class="app-account" style="display:block"><form><button style="background:#f3f2f1">Sign out</button></form><a href="/account">Your account</a></div>
-</section></header><main><p style="font:19px arial">Page text</p><div class="panel-frames"><p style="font:13px 'Atkinson Hyperlegible Next'">Panel text</p></div></main></body></html>`;
+<body class="govuk-template__body"><main><p style="font:19px arial">Page text</p><div class="panel-frames"><p style="font:13px 'Atkinson Hyperlegible Next'">Panel text</p></div></main></body></html>`;
     const look = await lookOf(html, "", 1280);
     expect(look.brand).toBeNull();
     expect(Object.keys(look.faces)).toContain("atkinson hyperlegible next");
     expect(Object.keys(look.faces)).toContain("arial");
-    expect(look.panelSizes).toEqual([13]);
-    expect(look.pageSizes).toEqual([19]);
-    const said = headerProblems(look, 1280);
-    expect(said.some((s) => /sit in [2-9] rows/.test(s)), said.join("\n")).toBe(true);
-    expect(said.some((s) => /"Sign out" has a fill of its own/.test(s))).toBe(true);
-    expect(said.some((s) => /ground is rgb\(255, 255, 255\), not black/.test(s))).toBe(true);
   }, 60_000);
 });
 
@@ -216,24 +183,6 @@ describe("the frame, with the stylesheet the build writes", () => {
     }
   }, 90_000);
 
-  it("FL3: one text size: the graph page's panel text is the page's own size, and nothing in main is under 16px (R79 point 2)", async () => {
-    const page = await openPage(GRAPH, { recording: "graph", app: { frame: FRAME } });
-    const look = await lookOf(page.html, css, 1280);
-    expect(look.panelSizes.length).toBeGreaterThan(0);
-    expect(look.pageSizes.length).toBeGreaterThan(0);
-    const pageSize = Math.max(...look.pageSizes);
-    expect([...new Set(look.panelSizes)], "the panel frame's body text").toEqual([pageSize]);
-    expect(look.smallest?.size ?? 0, `the smallest text in main, at ${look.smallest?.where}`).toBeGreaterThanOrEqual(16);
-  }, 60_000);
-
-  it.each([1280, 1440])("FL4: at %ipx the header is one black row: the service's name, the places, Your account and Sign out as white links", async (width) => {
-    for (const [path, rec] of [["/", "home"], ["/admin", "admin-index"], [GRAPH, "graph"]] as const) {
-      const page = await openPage(path, { recording: rec, app: { frame: FRAME } });
-      const look = await lookOf(page.html, css, width);
-      expect(headerProblems(look, width), path).toEqual([]);
-    }
-  }, 90_000);
-
   it("FL5: the graph page's header names the service, as every other page's does", async () => {
     const page = await openPage(GRAPH, { recording: "graph", app: { frame: FRAME } });
     const look = await lookOf(page.html, css, 1280);
@@ -250,24 +199,6 @@ describe("the frame, with the stylesheet the build writes", () => {
     expect(html).toContain("live-matrix-entities-grid");
     const problems = (await contrastProblems(html, css)).filter((p) => p.where.includes("live-matrix"));
     expect(saidOf(problems)).toEqual([]);
-  }, 60_000);
-
-  it("FL8: the marking strip is black with white text, as every sketch draws it (`.mark` in the graph sketch v0.3)", async () => {
-    const page = await openPage("/", { recording: "home", app: { frame: { ...FRAME, marking: "OFFICIAL" } } });
-    const browser = await chromium.launch();
-    try {
-      const p = await browser.newPage({ viewport: { width: 1280, height: 600 } });
-      await p.setContent(styled(page.html, css), { waitUntil: "load" });
-      const strip = await p.evaluate(() => {
-        const el = document.querySelector(".classification-strip");
-        if (el === null) return null;
-        const style = getComputedStyle(el);
-        return { text: (el.textContent ?? "").trim(), background: style.backgroundColor, colour: style.color };
-      });
-      expect(strip).toEqual({ text: "OFFICIAL", background: BLACK, colour: WHITE });
-    } finally {
-      await browser.close();
-    }
   }, 60_000);
 
   it.each([1280, 1440])("FL7: at %ipx a working page's frame (frameWidth \"full\") is the window's width less 30px gutters, and the default is GOV.UK's 960px", async (width) => {

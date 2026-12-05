@@ -64,9 +64,10 @@ test.describe("Admin › Demo packs with scripts on", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Demo packs");
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
+        "a: Home",
         "a: Admin",
         "a: Your account",
-        "button: Sign out",
+        "button: Sign out", "input: ", "button: Search",
         "a: Datasets",
         "a: Connections",
         "a: System",

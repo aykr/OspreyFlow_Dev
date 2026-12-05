@@ -22,10 +22,11 @@ export const OTHER_DATASET_NAME = "Second dataset (synthetic)";
 /** The frame's stops, in the page's own order: the skip link, the sign-out, the switch, the help, the reminder, the five places. */
 export const FRAME_TAB_ORDER = [
   "a: Skip to main content",
+  "a: Home",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
   "a: Your account",
-  "button: Sign out",
+  "button: Sign out", "input: Search your cases", "button: Search",
   // Two datasets: the switch's radios (batch 1, slice 14; REQ-006), one stop at the chosen one (named by its text, which an input
   // has none of: its label is proved by `studio-frame.test.ts` SF2), and its grey button.
   "input: ",

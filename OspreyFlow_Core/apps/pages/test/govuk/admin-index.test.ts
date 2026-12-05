@@ -413,9 +413,9 @@ describe("People inside the side navigation", () => {
   it("AX14: the stops are the skip link, the sign-out, each side-navigation link in order, then the section's own", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const index = await getAs(w, INDEX);
-    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/admin", "/account", undefined, PEOPLE, "/admin?section=roles", "/", ...FOOTER_HREFS]);
+    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, PEOPLE, "/admin?section=roles", "/", ...FOOTER_HREFS]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Admin", "Your account", "Sign out", "People and roles", "Roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "People and roles", "Roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
   });
 });
 

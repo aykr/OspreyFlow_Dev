@@ -873,7 +873,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
   it("BD45: every drawing page is native controls in the page's order, each labelled, and whole with scripts off", async () => {
     const w = await world();
     const board = await getAs(w, boardOf());
-    expect(stops(board.text).slice(4, -FOOTER_TAB_STOPS.length)).toEqual([
+    expect(stops(board.text).slice(5, -FOOTER_TAB_STOPS.length)).toEqual([
       "a: Add an item",
       "a: Draw a link",
       "a: Change Tall man",
@@ -888,7 +888,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       "a: Back to Home",
     ]);
     const item = await getAs(w, addTypeOf("Person"));
-    expect(stops(item.text).slice(4, -FOOTER_TAB_STOPS.length)).toEqual([
+    expect(stops(item.text).slice(5, -FOOTER_TAB_STOPS.length)).toEqual([
       "input: label",
       "input: property.family_name",
       "input: marking=OFFICIAL",
@@ -904,7 +904,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     ]);
     const pages = [board, item, await getAs(w, addOf()), await getAs(w, linkOf()), await getAs(w, changeOf("i-tall")), await getAs(w, withdrawOf("i-tall")), await addItem(w, "Person", { ...ASHDOWN, label: "" })];
     for (const page of pages) expect(formProblems(page.text, w.csrf)).toEqual([]);
-    expect(stops((await getAs(w, withdrawOf("i-tall"))).text).slice(4, -FOOTER_TAB_STOPS.length)).toEqual(["button: Withdraw it", "a: Cancel and go back to the board", "a: Back to Home"]);
+    expect(stops((await getAs(w, withdrawOf("i-tall"))).text).slice(5, -FOOTER_TAB_STOPS.length)).toEqual(["button: Withdraw it", "a: Cancel and go back to the board", "a: Back to Home"]);
   });
 
   it("BD46: the fixture's opened board offers the markings within the case's ceiling and the reader's clearance alone, and tells the ceiling no higher", async () => {

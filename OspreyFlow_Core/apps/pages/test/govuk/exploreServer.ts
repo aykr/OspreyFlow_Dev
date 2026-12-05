@@ -34,6 +34,7 @@ export const ROUTE_ID = "k-route";
 // a link that opens it in the Inspector.
 export const EXPLORE_TAB_ORDER = [
   "a: Skip to main content",
+  "a: Home",
   ...GLASS_PLACE_STOPS,
   "a: Your account",
   "button: Sign out", ...CASE_BAR_STOPS,
@@ -55,7 +56,7 @@ export const EXPLORE_TAB_ORDER = [
 ];
 /** Find connections' first step: the two names and Find matches, then the ways back. */
 // Find connections' form is answered on the case's level alone: its bar offers no About this case (R54 review M1).
-export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE, "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE, "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withExplore(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

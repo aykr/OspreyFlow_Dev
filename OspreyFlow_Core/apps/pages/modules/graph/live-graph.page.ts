@@ -20,7 +20,7 @@
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`, elements made with
 // `createElement`, and the one CSSOM write is `setCanvasHeight`, the named helper.
 import { checkedIn, choiceControl } from "./choice.js";
-import { PICTURE_ACCEPT, bindEntityThumbnail, checkPictureFile, chosenLabelFrom, entityPictureFor, glyphImageUri, glyphMarkup, litSet, loadEntityPictures, onEntityPicturesChange } from "@ospreyflow/glass-shared";
+import { PICTURE_ACCEPT, bindEntityThumbnail, checkPictureFile, chosenLabelFrom, entityPictureFor, glyphImageUri, glyphMarkup, litSet, loadEntityPictures, onEntityPicturesChange, screenMarking } from "@ospreyflow/glass-shared";
 import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
 import { attachGrid } from "../matrix/grid.js";
@@ -1811,9 +1811,30 @@ function start(): void {
   };
 
   // ------------------------------------------------------------------------------------------ the drawing
+  // The marking strip (FRAME_SKETCH_v3, layer 1 and check 6): the items arrive by the live stream after the page has drawn, so the server's
+  // strip says the deployment's floor; each change raises it to the highest marking drawn, by the server's own rule (`screenMarking`,
+  // ADR-115 decision 2), from the scheme's order the frame writes on the strip (`macros/marking.njk`). It never says less than an item.
+  const strip = document.querySelector<HTMLElement>(".classification-strip");
+  const stripOrder = (strip?.dataset["markingOrder"] ?? "").split("|").filter((m) => m !== "");
+  const stripFloor = strip?.dataset["markingFloor"] || null;
+  const raiseStrip = (store: NonNullable<ReturnType<typeof graph>>): void => {
+    if (strip === null || stripOrder.length === 0) return;
+    const drawn: string[] = [];
+    const markingOf = (attributes: unknown): string | undefined => (attributes as { data?: { handling?: { classification?: unknown } } }).data?.handling?.classification as string | undefined;
+    store.forEachNode((_id, attributes) => {
+      const marking = markingOf(attributes);
+      if (typeof marking === "string" && marking !== "") drawn.push(marking);
+    });
+    store.forEachEdge((_id, attributes) => {
+      const marking = markingOf(attributes);
+      if (typeof marking === "string" && marking !== "") drawn.push(marking);
+    });
+    strip.textContent = screenMarking(drawn, stripOrder, stripFloor);
+  };
   const draw = (): void => {
     const store = graph();
     if (!store) return;
+    raiseStrip(store);
     if (!handle) {
       handle = mountGraph(
         canvas,

@@ -79,10 +79,19 @@ async function focusedName(page: Page): Promise<string> {
 export async function tabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
   // 80: a case page's stops with the case bar's (R50 B, R54) are more than 40.
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
   for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     const name = await focusedName(page);
-    if (name === "(page)" || seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (name === "(page)" || again) break;
     seen.push(name);
   }
   return seen;
@@ -91,7 +100,8 @@ export async function tabOrder(page: Page): Promise<string[]> {
 /** The stops of the Help page, in the page's own order: the skip link, the layout's sign-out, a link to each section, the way back. */
 export const HELP_TAB_ORDER: string[] = [
   "a: Skip to main content",
-  "a: Your account", "button: Sign out",
+  "a: Home",
+  "a: Your account", "button: Sign out", "input: ", "button: Search",
   "a: The places",
   "a: Roles",
   "a: Your level in a case",
