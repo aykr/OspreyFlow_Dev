@@ -1,0 +1,69 @@
+/**
+ * The case's own navigation on every case page (FE2; R100; the final prototype's case pages, `graph`, `board`, `timeline`, `submitted`):
+ * the case's name, then **Views of this case** as tabs (Graph, Map, Timeline, Board, Submitted data), the page's own current, and **This
+ * case** as a row of links (Where to start, Reports, Dossiers, Case settings, More tools), Reports before Dossiers. Each link only where the
+ * tree serves its page (a link to a path nothing serves would be a dead link): Submitted data and Dossiers' list come with FC11 and FS2.
+ * Which test fails (rule 12):
+ *  - a case page without the views' tabs, a tab out of the prototype's order, or the page's own tab not current -> CT1, CT2
+ *  - This case's links out of order (Reports after Dossiers), or a link to a page not served                     -> CT3
+ *  - the navigation on a page that is no case's, or on a refusal                                                  -> CT4
+ */
+import { JSDOM } from "jsdom";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { closeAll, openPage } from "../kit/page.js";
+
+afterEach(closeAll);
+
+const doc = (html: string): Document => new JSDOM(html).window.document;
+const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const tabs = (d: Document): [string, string | null, boolean][] =>
+  Array.from(d.querySelectorAll("main nav[aria-label='Views of this case'] li")).map((li) => [
+    words(li),
+    li.querySelector("a")?.getAttribute("href") ?? null,
+    li.querySelector("[aria-current='page']") !== null,
+  ]);
+const links = (d: Document): [string, string | null][] =>
+  Array.from(d.querySelectorAll("main nav[aria-label='This case'] > ul > li > a, main nav[aria-label='This case'] > ul > li > details > summary")).map((a) => [words(a), a.getAttribute("href")]);
+
+describe("the case's own navigation (FE2)", () => {
+  it("CT1: the timeline: the case's name, then the views' tabs in the prototype's order, Timeline current and said, not linked", async () => {
+    const d = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);
+    const header = d.querySelector("main .app-case-header");
+    expect(words(header?.querySelector(".app-case-header__name"))).toBe("Quay lights");
+    expect(tabs(d)).toEqual([
+      ["Graph", "/cases/graph?case=c-quay", false],
+      ["Map", "/cases/map?case=c-quay", false],
+      ["Timeline", null, true],
+      ["Board", "/cases/boards?case=c-quay", false],
+    ]);
+  });
+
+  it("CT2: each view's page marks its own tab: the graph, the map, the whiteboards", async () => {
+    const current = async (path: string, rec: string): Promise<string | undefined> => tabs(doc((await openPage(path, { recording: rec })).html)).find(([, , on]) => on)?.[0];
+    expect(await current("/cases/graph?case=c-harbour", "graph")).toBe("Graph");
+    expect(await current("/cases/map?case=c-quay&view=v-quay", "batch8-case-map")).toBe("Map");
+    expect(await current("/cases/boards?case=c-quay", "batch8-boards")).toBe("Board");
+  });
+
+  it("CT3: This case: Where to start, Reports, Case settings, then More tools, folded; Reports before any Dossiers; each served", async () => {
+    const d = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);
+    expect(links(d)).toEqual([
+      ["Where to start", "/cases/explore?case=c-quay#starters"],
+      ["Reports", "/reports?case=c-quay"],
+      ["Case settings", "/cases?case=c-quay&settings=1"],
+      ["More tools", null],
+    ]);
+    const more = Array.from(d.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
+    expect(more).toEqual(expect.arrayContaining(["Explore the case's data", "Query builder", "Find connections", "Find paths", "Site plans", "The case's history"]));
+  });
+
+  it("CT4: no case navigation on a page that is no case's (Home, the case list), nor on a refusal", async () => {
+    for (const [path, rec] of [["/", "home"], ["/cases", "batch8-cases-list"]] as const) {
+      expect(doc((await openPage(path, { recording: rec })).html).querySelector("nav[aria-label='Views of this case']"), path).toBeNull();
+    }
+    const refused = await openPage("/cases/timeline?case=c-quay", { recording: "timeline-gone" });
+    expect(refused.status).toBe(404);
+    expect(doc(refused.html).querySelector("nav[aria-label='Views of this case']")).toBeNull();
+  });
+});
