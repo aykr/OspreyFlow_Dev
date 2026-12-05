@@ -12,7 +12,8 @@ import { SIDE_PANEL_IDS } from "@ospreyflow/glass-shared";
 import type { SidePanelId } from "@ospreyflow/glass-shared";
 
 export const LIVE_PANEL_WORDS = {
-  sideName: "side panel",
+  // The design's and the owner's name for it (G4 GRAPH d; ADR-082 Amendment 1: "Show the side column").
+  sideName: "side column",
   empty: "Nothing to show here yet.",
 } as const;
 

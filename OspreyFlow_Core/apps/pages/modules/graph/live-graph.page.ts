@@ -83,15 +83,18 @@ interface PageData {
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
  * less what is above the canvas on a first view (the frame, the title row and the toolbar), never under 480px (its height before), so the graph and its side
  * column fill the window and the canvas grows with a taller one. 480px on a 900px window, as before. */
-const CANVAS_HEIGHT = "max(480px, calc(100vh - 420px))";
+const CANVAS_LEAST_PX = 480;
+const CANVAS_ABOVE_PX = 420;
+/** The canvas's height for the window as it is now, in whole pixels (the one helper writes them). */
+const canvasHeightNow = (): number => Math.max(CANVAS_LEAST_PX, Math.round(window.innerHeight - CANVAS_ABOVE_PX));
 /** The drawing's margin inside the canvas's edges (Sigma's `stagePadding`, 30px by default), clear of the selection bar at the foot. */
 const STAGE_PADDING_PX = 80;
 /** The gap kept between the drawing and the legend's box (the review's S1). */
 const LEGEND_GAP_PX = 16;
 /** The most items whose drawn extent is worked out after each render: past it the page says none, as it measures every label. */
 const EXTENT_MOST = 2000;
-function setCanvasHeight(element: HTMLElement, height: string): void {
-  element.style.height = height;
+function setCanvasHeight(element: HTMLElement, pixels: number): void {
+  element.style.height = `${pixels}px`;
 }
 
 function pageData(): PageData | undefined {
@@ -171,7 +174,8 @@ function start(): void {
   startTimeline(data.timeline);
   byId("live-graph-scripts-off")?.setAttribute("hidden", "");
   status.textContent = data.words.connecting;
-  setCanvasHeight(canvas, CANVAS_HEIGHT);
+  setCanvasHeight(canvas, canvasHeightNow());
+  window.addEventListener("resize", () => setCanvasHeight(canvas, canvasHeightNow()));
   const announce = byId("live-graph-announce");
   const panelLabel = byId("live-graph-panel-label");
   const panelType = byId("live-graph-panel-type");

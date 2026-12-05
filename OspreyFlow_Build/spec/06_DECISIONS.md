@@ -9761,6 +9761,21 @@ Not decided here. Remembering a choice between sessions (not done: it would need
 
 Consequences. New `src/layout/PanelFrames.tsx` with unit tests; `App.tsx` uses both frames; the keyboard registry `PANEL_FRAME_ACTIONS` and `keyboard/panel-frames.spec.ts` prove the three buttons by keyboard (rule 13). Spec 02 §2 states the behaviour.
 
+### ADR-082, Amendment 1 (5 December 2026) — Hide and Narrow are remembered per person, and Hide leaves a visible Show
+
+Status: accepted 5 December 2026 (the owner's answer 1 for the graph page, through the conductor at 14:42 UTC; 0.7.5 group 4, GRAPH d, with the owner's ruling R79 point C: "the side column is sticky and scrolls on its own; Narrow and Hide are remembered").
+
+Context. Decision 4 kept every panel state for the tab alone ("each panel opens in its normal state on reload"), and "Not decided here" left remembering a choice between sessions open for want of a place to keep a per-analyst setting. That place exists now: the panel frame keeps the order, the folds and the sizes in this browser, for this analyst (spec/02, "The ten panel actions"). The agreed design (wave2f screen 2) has two buttons on the side column, *Narrow* and *Hide*; the owner asked that both be remembered.
+
+Decision.
+
+1. **Hide is remembered.** Hiding or showing the side column is kept in this browser, for this analyst, under `ospreyflow.side-panel-hidden` (`"true"` or `"false"`; anything else is ignored and the column opens as its viewport would). A page reloaded opens with the column hidden if it was. Full width, and the timeline's fold, stay for the tab alone, as decision 4 says.
+2. **Hide leaves a visible Show.** The hidden column leaves a strip where it was, holding one button whose words are **Show the side column**, its name the same (WCAG 2.5.3). The live graph's column is called the *side column*, as the design and the owner call it.
+3. **Narrow.** A toggle beside *Hide*, **Narrow** (named "Narrow the side column", pressed while the column is at its floor), sets the column to the 300px floor (the owner's ruling of 24 November 2026), and pressed again returns it to its normal 340px. It writes through the panel frame's one size writer (`toggleNarrow`, listed in `SIZE_WRITERS`), so it is remembered as the width is, under `ospreyflow.layout-sizes`; it is part of the `resize-the-side-panel-by-keyboard` action, so the ten actions stay ten.
+4. With no script nothing changes: the column is open at 340px with no control, and nothing reads this browser's storage.
+
+Consequences. `packages/glass-shared/src/layout/panelFrameStore.ts` (`PANEL_ACTION_STORAGE` declares the hide "browser"; `SIDE_PANEL_HIDDEN_KEY`; `toggleNarrow`), `panelFrameAttach.ts` (the `toggle-narrow` control and its `aria-pressed`), the pages' `modules/panel-frame.ts` (the Narrow button where the frame names it) and `tree-govuk/panel-frame.njk` (its words, and Show's). spec/02's table rows for the hide and the side panel's resize say so, and `tests/glass_trees/test_panel_frame_spec_table.py` holds the table and the store together. Proved by `panelFrameStore.test.ts` (the hide over a reload, Show kept, a stored value of another shape ignored, Narrow to 300 and back, kept) and by keyboard end to end in `apps/pages/test/govuk/keyboard/live-frame.spec.ts` LW1 and LW1b (rule 13).
+
 ## ADR-083 — Two more layouts: a force-directed tree and clustered bubbles
 
 Status: accepted 3 October 2026.

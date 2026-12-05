@@ -1185,6 +1185,14 @@ describe("one writer: no entry point writes a size above the live limits, read s
       [`pointer: setSideWidth(${px})`, (s: Setup) => s.store.actions.setSideWidth(px)] as [string, (s: Setup) => void],
       [`pointer: setSideWidth(${px}, maxPx 9000)`, (s: Setup) => s.store.actions.setSideWidth(px, { maxPx: 9000 })],
     ]),
+    // ADR-082 Amendment 1: Narrow, once to the floor and once back; each call is a write held within the limits.
+    toggleNarrow: [
+      ["Narrow: to the floor", (s: Setup) => s.store.actions.toggleNarrow()],
+      ["Narrow: twice, back to the normal width", (s: Setup) => {
+        s.store.actions.toggleNarrow();
+        s.store.actions.toggleNarrow();
+      }],
+    ],
     setPanelHeight: [0, 120, 5000].flatMap((px) => [
       [`pointer: setPanelHeight(${px})`, (s: Setup) => s.store.actions.setPanelHeight("metrics", px)] as [string, (s: Setup) => void],
       [`pointer: setPanelHeight(${px}, maxPx 9000)`, (s: Setup) => s.store.actions.setPanelHeight("metrics", px, { maxPx: 9000 })],
