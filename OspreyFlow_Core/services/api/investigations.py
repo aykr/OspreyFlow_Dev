@@ -39,7 +39,6 @@ from pydantic import BaseModel, Field, field_validator
 from conduit_common.identity import new_id
 from schemas.domain import DomainPack, Principal
 from schemas.rights import Right, rights_for, teams_of
-from schemas.units import units_of
 
 logger = logging.getLogger(__name__)
 
@@ -392,7 +391,7 @@ class InvestigationStore:
             row = await conn.fetchrow(
                 _LEVEL_SQL,
                 investigation_id,
-                units_of(principal),
+                principal.units,
                 grant_subjects(principal),
                 principal.id if is_dashboard(principal) else None,
             )
@@ -424,7 +423,7 @@ class InvestigationStore:
                 "FROM investigations i "
                 "WHERE i.id = $1 AND i.owning_unit = ANY($2::text[]) AND i.removed_at IS NULL",
                 investigation_id,
-                units_of(principal),
+                principal.units,
                 grant_subjects(principal),
                 principal.id if is_dashboard(principal) else None,
             )
@@ -634,7 +633,7 @@ class InvestigationStore:
                 "AND o.level = 'author') OR EXISTS (SELECT 1 FROM dashboard_cases c "
                 "WHERE c.investigation_id = i.id AND c.account_id = $3::text)) "
                 "ORDER BY i.created_at DESC, i.id DESC",
-                units_of(principal),
+                principal.units,
                 grant_subjects(principal),
                 principal.id if is_dashboard(principal) else None,
                 role_level(principal) is not None,
@@ -906,7 +905,7 @@ class InvestigationStore:
                 "FROM investigations WHERE id = $1 AND owning_unit = ANY($2::text[]) "
                 "AND removed_at IS NULL",
                 investigation_id,
-                units_of(principal),
+                principal.units,
             )
         if row is None:
             raise InvestigationNotFoundError(investigation_id)

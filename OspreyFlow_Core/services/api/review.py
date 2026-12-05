@@ -55,7 +55,6 @@ from ports.model import ModelPort
 from ports.recognise import RecognisePort
 from schemas.domain import Handling, NodeId, OntologySchema, Principal
 from schemas.model import ExtractionRequest
-from schemas.units import units_of
 
 from .dataset_scope import reach_clause, refuse_in_a_composite_case, view_clause
 
@@ -334,7 +333,7 @@ class ExtractionCandidateStore:
                 "AND owning_unit = ANY($2::text[])"
                 f"{reach}{in_view} ORDER BY created_at",
                 document_id,
-                units_of(principal),
+                principal.units,
                 *params,
                 *view_params,
             )
@@ -361,7 +360,7 @@ class ExtractionCandidateStore:
                 "AND owning_unit = ANY($2::text[])"
                 f"{reach}{in_view}",
                 candidate_id,
-                units_of(principal),
+                principal.units,
                 *params,
                 *view_params,
             )
@@ -441,7 +440,7 @@ class ExtractionCandidateStore:
                 "SELECT text FROM document_texts WHERE document_id = $1 "
                 "AND owning_unit = ANY($2::text[])",
                 document_id,
-                units_of(principal),
+                principal.units,
             )
         if row is None:
             raise DocumentNotFoundError(document_id)

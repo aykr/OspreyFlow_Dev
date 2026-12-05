@@ -687,6 +687,16 @@ class Principal(BaseModel):
     #: nothing: `schemas.units.units_of` then gives them no unit.
     org_unit_declared: bool = True
 
+    @property
+    def units(self) -> list[str]:
+        """The person's units, by the one helper (`schemas.units.units_of`). A store binds
+        `principal.units` into its own query, so the principal predicate is visibly in the
+        method's own SQL call (ADR-041's `authorized-query-check`) and the unit is still read only
+        through the helper (`test_units.py`). Not a field: never sent, never in the schema."""
+        from schemas.units import units_of
+
+        return units_of(self)
+
 
 # --- GraphPort request/response types (00_ARCHITECTURE.md §2.1) --------
 

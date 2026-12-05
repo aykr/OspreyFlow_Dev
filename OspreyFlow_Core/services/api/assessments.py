@@ -70,7 +70,6 @@ from pydantic import BaseModel
 
 from ports.graph import GraphPort
 from schemas.domain import Assumption, IntelligenceGap, Judgement, Principal
-from schemas.units import units_of
 
 _BOOTSTRAP_SQL = """
 CREATE TABLE IF NOT EXISTS judgements (
@@ -264,7 +263,7 @@ class JudgementStore:
             row = await conn.fetchrow(
                 "SELECT * FROM judgements WHERE id = $1 AND owning_unit = ANY($2::text[])",
                 judgement_id,
-                units_of(principal),
+                principal.units,
             )
         if row is None:
             raise JudgementNotFoundError(judgement_id)
@@ -281,7 +280,7 @@ class JudgementStore:
                 "AND owning_unit = ANY($2::text[]) "
                 "ORDER BY created_at",
                 investigation_id,
-                units_of(principal),
+                principal.units,
             )
         return [_row_to_judgement(row) for row in rows]
 
@@ -353,7 +352,7 @@ class IntelligenceGapStore:
             row = await conn.fetchrow(
                 "SELECT * FROM intelligence_gaps WHERE id = $1 AND owning_unit = ANY($2::text[])",
                 gap_id,
-                units_of(principal),
+                principal.units,
             )
         if row is None:
             raise GapNotFoundError(gap_id)
@@ -368,7 +367,7 @@ class IntelligenceGapStore:
                 "AND owning_unit = ANY($2::text[]) "
                 "ORDER BY created_at",
                 investigation_id,
-                units_of(principal),
+                principal.units,
             )
         return [_row_to_gap(row) for row in rows]
 
@@ -411,7 +410,7 @@ class AssumptionStore:
             row = await conn.fetchrow(
                 "SELECT * FROM assumptions WHERE id = $1 AND owning_unit = ANY($2::text[])",
                 assumption_id,
-                units_of(principal),
+                principal.units,
             )
         if row is None:
             raise AssumptionNotFoundError(assumption_id)
@@ -426,7 +425,7 @@ class AssumptionStore:
                 "AND owning_unit = ANY($2::text[]) "
                 "ORDER BY created_at",
                 investigation_id,
-                units_of(principal),
+                principal.units,
             )
         return [_row_to_assumption(row) for row in rows]
 
