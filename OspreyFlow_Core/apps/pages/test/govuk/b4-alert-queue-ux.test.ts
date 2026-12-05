@@ -50,7 +50,8 @@ describe("batch 4: the alert queue's UX rows", () => {
       const first = text.search(/watch/i);
       expect(first, rec).toBeGreaterThan(-1);
       const sentence = text.slice(text.lastIndexOf(".", first) + 1, text.indexOf(".", first) + 1);
-      expect(sentence, rec).toMatch(/a watch is a saved pattern/i);
+      // The final prototype's words (Rules and alerts, step 1).
+      expect(sentence, rec).toMatch(/a watch checks a pattern on a schedule/i);
     }
   });
 

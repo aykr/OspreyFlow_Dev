@@ -409,15 +409,16 @@ describe("batch 9, part T: the place's words", () => {
       const h1 = dom.window.document.querySelector("main h1") as Element;
       const said = (h1.nextElementSibling?.textContent ?? "").replace(/\s+/g, " ");
       dom.window.close();
-      expect(said, rec).toMatch(/^An alert rule raises an alert when /);
+      // The final prototype's words (Rules and alerts, step 1).
+      expect(said, rec).toMatch(/^A rule raises an alert when /);
       expect(said, rec).toMatch(/A hotlist raises an alert when a value you are watching appears/);
-      expect(page.text.split("An alert rule raises an alert when").length - 1, rec).toBe(1);
+      expect(page.text.split("A rule raises an alert when").length - 1, rec).toBe(1);
     }
   });
 
   it("B9T22 (REQ-057): the explanation is said once, on the queue: All alert rules does not repeat it", async () => {
     const page = await openPage(`/rules?case=${B4}`, { recording: "b4-queue-one-alert" });
-    expect(page.text).not.toContain("An alert rule raises an alert when");
+    expect(page.text).not.toContain("A rule raises an alert when");
     expect(page.text).not.toContain("A hotlist raises an alert when");
   });
 });
