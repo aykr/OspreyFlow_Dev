@@ -14,7 +14,7 @@ import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { SEARCH_PAGE_BAR_STOPS } from "../support/caseBar.js";
+import { SEARCH_PAGE_BAR_STOPS, CRUMB_STOP } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 
@@ -59,8 +59,9 @@ const DATE_STOPS = ["From date", "To date"].flatMap((legend) => ["Day", "Month",
 /** The stops of the page before a search. */
 export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
-  "a: Your account", ...SEARCH_PAGE_BAR_STOPS,
+  "a: Home",
+  "a: Your account",
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP),
   "input: Words to search for",
   ...DATE_STOPS,
   "button: Search",
@@ -71,8 +72,9 @@ export const FIRST_TAB_ORDER = [
 /** The stops of the first page of results for "berth": the groups are one stop (the chosen one), each dataset a stop of its own. */
 export const RESULTS_TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
-  "a: Your account", ...SEARCH_PAGE_BAR_STOPS,
+  "a: Home",
+  "a: Your account",
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP),
   "input: Words to search for",
   "input: All (23)",
   "input: Quay ledger (12)",
@@ -137,6 +139,7 @@ export const searches = (conduit: SearchConduit): string[] => conduit.calls.map(
 export async function fieldTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
   // Room for the results page's every stop, the case bar's Ask among them (0.7.5 batch 8): forty was its count before.
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
   for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
@@ -148,7 +151,15 @@ export async function fieldTabOrder(page: Page): Promise<string[]> {
       const said = (text: string | null | undefined): string => (text ?? "").replace(/\s+/g, " ").trim();
       return `${el.tagName.toLowerCase()}: ${legend ? `${said(legend)}: ` : ""}${said(label)}`;
     });
-    if (name === "(page)" || seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (name === "(page)" || again) break;
     seen.push(name);
   }
   return seen;

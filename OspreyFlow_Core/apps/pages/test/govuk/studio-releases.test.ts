@@ -640,7 +640,7 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
   it("SR16: the page is the GOV.UK tree's: its layout, its heading, and no Default class; every control is labelled", async () => {
     const w = await make();
     const res = await w.get(PAGE);
-    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
     expect(res.text).toContain("<title>Load data · Releases</title>");
     // The layout's own header (its sign-out) is stream Q's; the page itself, in `main`, has no Default class.
     const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";

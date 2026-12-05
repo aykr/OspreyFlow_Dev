@@ -853,7 +853,7 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
     expect(tab?.[1]).not.toContain("data-opens-model");
     expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
     const here = await w.get(PATH);
-    expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
+    expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
     expect(here.text).toMatch(/<a href="\/studio\/model\?case=[^"]*" aria-current="page">1 Model<\/a>/);
   });
 

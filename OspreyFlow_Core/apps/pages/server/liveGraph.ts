@@ -353,8 +353,10 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const shownSays = req.method === "GET" && shown !== undefined && shown.caseId === caseId ? shown.says : undefined;
   if (shownSays !== undefined) delete req.session.answerShown;
   // PL8c: the side column's four panels (PL8b's frame), each a named slot, filled through `livePanels.ts`'s list alone; the Inspector's
-  // slot is GG3d1's, drawn by the template from `inspector`.
-  const frame = { frame: LIVE_FRAME, slots: slotsOf(PANEL_FILLERS), panelWords: LIVE_PANEL_WORDS };
+  // slot is GG3d1's, drawn by the template from `inspector`. Named `panelLayout`, never `frame`: `frame` is the page frame's own
+  // (`res.locals.frame`: the header's names, the footer's links), and a render key of that name was drawn in its place, so the graph
+  // page's header named no service (0.7.5 group 4 FRAME; the design-gap table's row 2).
+  const panels = { panelLayout: LIVE_FRAME, slots: slotsOf(PANEL_FILLERS), panelWords: LIVE_PANEL_WORDS };
   const title = `${drawn.error ? `${MATCH_WORDS.errorPrefix} ` : ""}${LIVE_WORDS.title(name)}`;
   const section = strictnessView(strictness);
   // The error's link: the first stop when the form is drawn, else the section itself.
@@ -405,7 +407,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.
   if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
-  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open#graph-ask`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open#graph-ask`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, ...panels }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {

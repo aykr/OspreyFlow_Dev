@@ -795,9 +795,9 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     // Each case's name, its graph, then its About this case (R54).
-    expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...MINE.flatMap((id) => [graphOf(id), pageOf(id)]), "/", ...FOOTER_HREFS]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...CONTENTS, "/cases?case=c-harbour&settings=1", ...partHrefs("c-harbour", PAGES), "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.settings, ...partTexts("c-harbour", PAGES), CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
+    expect(hrefs(list.text)).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", ...MINE.flatMap((id) => [graphOf(id), pageOf(id)]), "/", ...FOOTER_HREFS]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", ...CONTENTS, "/cases?case=c-harbour&settings=1", ...partHrefs("c-harbour", PAGES), "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(4 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.settings, ...partTexts("c-harbour", PAGES), CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);
@@ -1060,8 +1060,8 @@ const idProblems = (html: string): string[] => STEP_IDS.filter((id) => html.incl
 
 /** The contents (CS25): the stops after the sign-out are the four parts' links, each to an element of the main landmark. */
 function contentsProblems(html: string): string[] {
-  // After the sign-out and the account link (slice SI1).
-  const after = focusable(html).findIndex((s) => s.text === "Your account") + 1;
+  // After the account link and the sign-out (slice SI1; since 0.7.5 group 4 FRAME, Your account then Sign out, the sketches' order).
+  const after = focusable(html).findIndex((s) => s.text === "Sign out") + 1;
   const stops = focusable(html).slice(after, after + CONTENTS.length);
   const found: string[] = [];
   if (JSON.stringify(stops.map((s) => s.href)) !== JSON.stringify(CONTENTS)) found.push(`the stops after the sign-out are ${JSON.stringify(stops.map((s) => s.href))}, not the contents`);

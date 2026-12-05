@@ -34,7 +34,7 @@
 </nav>
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone,
     but for the Inspector, which GG3d1 draws (with scripts off, open from the address's `&link=` or `&node=`). -#}
-{% call(part) panelFrame(frame) %}{% if part == "main" %}
+{% call(part) panelFrame(panelLayout) %}{% if part == "main" %}
 {#- Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3 key C): the graph's toolbar, above the canvas region and outside it, so its first
     control, *Draw your graph* (a link to the case's whiteboards, the main button), and the hint sentence that says what it does are there
     with scripts off. The canvas's own controls follow it, in a part the module shows: they need the canvas. -#}

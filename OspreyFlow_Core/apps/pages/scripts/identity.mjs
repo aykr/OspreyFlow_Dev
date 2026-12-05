@@ -47,7 +47,9 @@ function stylesheet(faces) {
   });
   // `--pack-font` is what the GOV.UK pack's stylesheet reads in place of the face's name (0.7.5, S4): set here alone, so the
   // components take the GOV.UK typeface only where this stylesheet is linked (the switch on, on a gov.uk address: REQ-077).
-  return rules.join("\n") + '\n:root{--pack-font:"GDS Transport",arial,sans-serif}\nbody{font-family:"GDS Transport",arial,sans-serif}\n';
+  // `--ui` is the design files' own face: the page is drawn under the brand block, whose `--ui` is Arial (0.7.5 group 4 FRAME), so it is
+  // set here too, and the design files' text takes the same face as the components (one face: the owner's R79 point 2).
+  return rules.join("\n") + '\n:root{--pack-font:"GDS Transport",arial,sans-serif}\n:root{--ui:"GDS Transport",arial,sans-serif}\nbody{font-family:"GDS Transport",arial,sans-serif}\n';
 }
 
 /**

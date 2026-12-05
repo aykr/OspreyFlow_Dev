@@ -422,7 +422,12 @@ sharing to set up. A Reports viewer opens the case reads marked `require_case_re
 
 `GET /v1/investigations` lists the cases the caller holds a level on (id, name, their level, created,
 created by, whether the caller has closed the case's tab, and the names of the
-dataset it chose, never its analyst layer). `POST /v1/investigations` takes `dataset_ids`, exactly
+dataset it chose, never its analyst layer). `GET /v1/investigations?q=<words>` narrows that list to the cases whose
+name holds the words, letter case aside (0.7.5 group 4, the owner's ruling of 5 December 2026: the frame's context bar searches the
+person's own cases outside a case, `FRAME_SKETCH_v3` layer 5). It narrows the caller's own list and never widens it: the list is the
+adapter's (`list_for`), so a case the caller holds no level on changes nothing, whatever its name, and no count moves (rule 3;
+`tests/services/api/test_investigation_list_search.py`). `q` is named once, 1 to 200 characters once trimmed, else 422 `q_refused`.
+`POST /v1/investigations` takes `dataset_ids`, exactly
 one existing source or composite dataset of the caller's unit; none, two, another unit's, or a
 `new_dataset_name` is 422 `dataset_refused` and nothing is made (ADR-099 Amendment 12 item 6 and
 Amendment 17, R86: a new case never makes a dataset; datasets are made only through Load data). The case's analyst layer

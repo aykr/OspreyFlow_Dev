@@ -2,7 +2,7 @@
 // decision 6 and I4; scenario PK15). Over the pack routes' goldens: the stops in the page's order, each pack's link followed by Enter,
 // and Create pack used by keyboard alone. No `page.mouse`, no `.click()`.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
-import { treeStops } from "../../support/placeTree.js";
+import { reportTabStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -20,13 +20,15 @@ test.beforeEach(async ({ context }) => {
 const LIST = "/packs?case=case-estuary";
 const LIST_STOPS = [
   "a: Skip to main content",
-  // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
+  "a: Home",
+  // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last. This reader holds the gate.
   "a: Analyse networks",
   "a: Rules and alerts",
-  "button: Sign out",
   "a: Your account",
+  "button: Sign out", "input: ", "button: Search",
   // Batch 9: Rules and alerts' tree, Packs current, every Reports leaf for this reader (Dashboards merged with the dashboards builder).
-  ...treeStops("case-estuary", "packs"),
+  // the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts').
+  ...reportTabStops("case-estuary", "packs", ["trends", "published", "feeds", "dashboards"]),
   "a: Estuary movements",
   "a: Quayside review",
   // The title field: an input has no text of its own, and is named by its label for a screen reader.

@@ -40,7 +40,9 @@ function either(names: string[]): string {
 
 export const RULES_REFUSED_WORDS = {
   title: RIGHT_NEEDED_WORDS.title,
-  todo: RIGHT_NEEDED_WORDS.todo,
+  // The final prototype's words for a missing right (Rules and alerts, step 12), and its link to the rights' explanations in Help.
+  todo: "Ask an administrator to give you this right.",
+  help: { text: "What each right lets you do", href: "/help#help-rights" },
   /** What the person was doing, for each read of Rules and alerts, by the right a refusal names. */
   doing: {
     author_rules: "write a rule",
@@ -63,10 +65,10 @@ export const RULES_REFUSED_WORDS = {
 } as const;
 
 /** The `problem` component's `happened` and `todo` for a refusal about the person. */
-export function refusalSaid(refusal: PersonRefusal): { happened: string; todo: string } {
+export function refusalSaid(refusal: PersonRefusal): { happened: string; todo: string; help?: { text: string; href: string } } {
   if (refusal.kind === "right") {
     const doing = RULES_REFUSED_WORDS.doing[refusal.right] ?? RULES_REFUSED_WORDS.doingOther;
-    return { happened: RIGHT_NEEDED_WORDS.happened(refusal.right, doing), todo: RULES_REFUSED_WORDS.todo };
+    return { happened: RIGHT_NEEDED_WORDS.happened(refusal.right, doing), todo: RULES_REFUSED_WORDS.todo, help: RULES_REFUSED_WORDS.help };
   }
   if (refusal.kind === "place") return { happened: RULES_REFUSED_WORDS.place(refusal.rights), todo: RULES_REFUSED_WORDS.placeTodo };
   return { happened: RULES_REFUSED_WORDS.rows, todo: RULES_REFUSED_WORDS.rowsTodo };

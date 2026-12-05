@@ -29,7 +29,10 @@
 {% endif %}
 {% if view.kind == "table" %}
 <h1>{{ words.listTitle }}</h1>
-<p>{{ words.lede }}</p>
+{% if searchedSaid %}<p data-cases-searched>{{ searchedSaid }}</p>
+<p><a href="/cases">{{ words.showAll }}</a></p>
+{% else %}<p>{{ words.lede }}</p>
+{% endif %}
 {{ newCaseOffer(offerNewCase, rightsUnread, newCaseHref, words) }}
 {% if aboutSays %}<p>{{ aboutSays }}</p>
 {% endif %}{#- The Details column, About this case, only when it is offered (the review's M1). -#}
@@ -42,11 +45,14 @@
 {% if offerAbout %}{% set cells = (cells.push({ html: aboutCell }), cells) %}{% endif %}
 {% set rows = (rows.push(cells), rows) %}
 {% endfor %}
-{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% if view.rows.length %}{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}{% endif %}
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "empty" %}
 <h1>{{ words.listTitle }}</h1>
-<p>{{ words.noCases }}</p>
+{% if searchedSaid %}<p data-cases-searched>{{ searchedSaid }}</p>
+<p><a href="/cases">{{ words.showAll }}</a></p>
+{% else %}<p>{{ words.noCases }}</p>
+{% endif %}
 {{ newCaseOffer(offerNewCase, rightsUnread, newCaseHref, words) }}
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "case" %}

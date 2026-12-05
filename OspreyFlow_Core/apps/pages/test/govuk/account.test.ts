@@ -8,7 +8,7 @@
  *  - the page served before the session                                          -> SG3 (access control)
  *  - a partial list on a refusal or a body that is not the route's              -> SG4
  *  - the person's id (the identity provider's subject) drawn                     -> SG5
- *  - the header's link missing from a page                                       -> SG6
+ *  - the header's link missing from a page, or not before the sign-out              -> SG6
  *  - a control needing a script                                                  -> SG7
  *
  * The fixture Conduit models the real `GET /v1/me` (`services/api/app.py`'s `me_route`, `MeResponse`): any signed-in person, no right;
@@ -176,13 +176,13 @@ describe("the account page", () => {
     expect(res.text).not.toContain(SUBJECT);
   });
 
-  it("SG6: every page's header links Your account, after the sign-out", async () => {
+  it("SG6: every page's header links Your account, before the sign-out (the sketches' order, R79 point 1)", async () => {
     const w = await world();
     for (const path of ["/help", "/account", "/accessibility-statement"]) {
       const all = stops((await get(w, path)).text);
       const at = all.indexOf("button: Sign out");
       expect(at, path).toBeGreaterThan(-1);
-      expect(all[at + 1], path).toBe("a: Your account");
+      expect(all[at - 1], path).toBe("a: Your account");
     }
     const html = strip((await get(w, "/help")).text);
     expect(/<a class="govuk-service-navigation__link app-account__link" href="\/account">Your account<\/a>/.test(html)).toBe(true);

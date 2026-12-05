@@ -4715,17 +4715,43 @@ class InvestigationListing(BaseModel):
     dataset_ids: list[str] = Field(default_factory=list)
 
 
+#: The longest `q` the case list takes (0.7.5 group 4): a case's name, with room to spare.
+CASE_SEARCH_MAX = 200
+
+
+def _case_search_words(request: Request) -> str | None:
+    """The case list's `q` (0.7.5 group 4, the owner's ruling of 5 December 2026: the context bar's Search outside a case), named once,
+    1 to 200 characters once its own spaces are trimmed; `None` when it is not given. Anything else is a 422 `q_refused`, never a search."""
+    asked = request.query_params.getlist("q")
+    if not asked:
+        return None
+    words = asked[0].strip()
+    if len(asked) != 1 or not words or len(asked[0]) > CASE_SEARCH_MAX:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "q_refused", "detail": f"q is named once, 1 to {CASE_SEARCH_MAX} characters."},
+        )
+    return words
+
+
 @app.get("/v1/investigations")
 async def list_investigations(
+    request: Request,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
     datasets: DatasetsDep,
     models: TargetModelsDep,
 ) -> list[InvestigationListing]:
+    # `q` narrows the caller's own list by name, letter case aside. The list is `list_for`'s, which answers only the cases the caller holds
+    # a level on (rule 3: access control is the adapter's), so a case the caller cannot see changes nothing, whatever its name
+    # (`test_investigation_list_search.py`). It never widens the list and reads nothing more.
+    words = _case_search_words(request)
+    wanted = None if words is None else words.casefold()
     hidden = await investigations.hidden_tab_ids(principal)
     listed = [
         (await with_derived_packs(case, datasets, models), level)
         for case, level in await investigations.list_for(principal)
+        if wanted is None or wanted in case.name.casefold()
     ]
     return [
         InvestigationListing(

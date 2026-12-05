@@ -403,10 +403,11 @@ const onePostProblems = (made: string[]): string[] => {
 /** The form's stops in the page's order, each said by its label, with the groups they are in. */
 const FORM_STOPS = [
   "Skip to main content",
+  "Home",
   // The frame's places (slice HM2): this reader's rights open the Glass.
   "Analyse networks",
-  "Sign out",
   "Your account",
+  "Sign out",
   SAID.caseName,
   ...OFFERED_LABELS,
   ...DOMAIN_PACKS.map((p) => p.label),

@@ -592,8 +592,8 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(scriptsOffProblems(res.text), view).toEqual([]);
       const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
       // GG3h's window form comes after the views' links: its two date boxes and Show, in that order.
-      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", "/account", other.href, "", "", "Show", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
-      expect(focusable(res.text)[3]?.text).toBe(other.text);
+      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "/", "/account", "Sign out", other.href, "", "", "Show", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+      expect(focusable(res.text)[4]?.text).toBe(other.text);
     }
   });
 

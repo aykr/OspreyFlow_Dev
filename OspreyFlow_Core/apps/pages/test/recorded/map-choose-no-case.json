@@ -39,6 +39,11 @@
       "body": {
         "detail": "not found"
       }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": []
     }
   ]
 }

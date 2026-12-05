@@ -309,10 +309,9 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const header = headerOf((await getAs(w.app, who.cookie)).text);
     const images = [...header.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
     expect(images).toEqual([`<img class="app-header__logo" src="/v1/appearance/logo?v=${sha(PNG)}" alt="">`]);
-    // The name beside it, as text: the service navigation's service name follows the image.
-    expect(header).toMatch(
-      /<img class="app-header__logo"[^>]*>\s*<div class="govuk-service-navigation__container">\s*<span class="govuk-service-navigation__service-name">\s*<a href="\/" class="govuk-service-navigation__link">\s*Test service\s*<\/a>/,
-    );
+    // The name beside it, as text (FRAME_SKETCH_v3, layer 2): in the Generic header's home link, the logo then the organisation's name, or
+    // with none set the service's.
+    expect(header).toMatch(/<a href="\/" class="govuk-generic-header__homepage-link">\s*<img class="app-header__logo"[^>]*><span class="app-generic-header__name">A department<\/span>\s*<\/a>/);
     expect(header).not.toMatch(/\sstyle=|\swidth=|\sheight=|<svg\b/);
     // The stylesheet fixes its height (never an attribute).
     expect(readFileSync(join(CORE, "packages", "design", "primitives.css"), "utf8")).toMatch(/\.app-header__logo \{[^}]*height: var\(--sp-32\)/);
@@ -457,8 +456,8 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const who = await signIn(w.app);
     const html = strip((await getAs(w.app, who.cookie)).text);
     const stops = [...html.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
-    // The service's name links to Home (GOV.UK Frontend's service navigation), before the places.
-    expect(stops.slice(0, 6)).toEqual(["Skip to main content", "Test service", "Analyse networks", "Help", "Sign out", "Your account"]);
+    // The Generic header's home link (the organisation's name), then the service's name to Home, the places, the header links, and the account.
+    expect(stops.slice(0, 7)).toEqual(["Skip to main content", "A department", "Test service", "Analyse networks", "Help", "Your account", "Sign out"]);
     expect(stops.slice(-4)).toEqual(["Guidance", "Accessibility statement", "Cookies", "About this service"]);
   });
 });

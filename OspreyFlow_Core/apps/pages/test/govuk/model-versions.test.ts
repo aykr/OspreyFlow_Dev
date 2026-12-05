@@ -101,7 +101,7 @@ describe("the domain model's version history on the GOV.UK Model page (Scenario 
     expect(link?.[1]?.replace(/&amp;/g, "&")).toBe(VIEW);
     const res = await w.get(VIEW);
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
     const table = tableOf(placeOf(res.text));
     expect(table?.caption).toBe("Versions of the domain model, newest first");
     expect(table?.head).toEqual(["Version", "State", "Made live by", "When", "What it holds"]);

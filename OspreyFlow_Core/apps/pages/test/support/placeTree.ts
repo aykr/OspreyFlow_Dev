@@ -37,12 +37,42 @@ export interface TreeLink {
  * The tree's links on a page in case `caseId` whose own leaf is `current` (`null`: none; the current leaf is no link), with only the
  * Reports leaves `reports` names (every one by default: a page that reads no rights, or a reader who holds every Reports right).
  */
-export function treeLinks(caseId: string, current: string | null, reports?: readonly string[]): TreeLink[] {
-  return TREE_LEAVES.filter(([id]) => id !== current && (!REPORTS.has(id) || reports === undefined || reports.includes(id))).map(([, text, path, tail]) => ({
+/** Whether a reader with `rights` can open the leaf's page (`server/navSections.json`'s checks; the frame answers review, should-fix
+ * 2): an Alert rules or Alerts leaf asks the Rules and alerts gate (an opening right and the queue's read), Several items and Hotlists
+ * `keep_watches` too; a Reports leaf its page's own right. `rights` left out: every leaf, as before. */
+const REPORT_RIGHT: Record<string, string> = { figures: "read_reports", trends: "run_analysis", packs: "record_assessment", published: "read_reports", feeds: "read_data_feeds", dashboards: "read_reports" };
+
+export function opensLeaf(id: string, rights?: readonly string[]): boolean {
+  if (rights === undefined) return true;
+  if (REPORTS.has(id)) return rights.includes(REPORT_RIGHT[id] as string);
+  const gate = (rights.includes("triage_alerts") || rights.includes("author_rules")) && rights.includes("read_alert_queue");
+  return id === "rules-several" || id === "hotlists" ? gate && rights.includes("keep_watches") : gate;
+}
+
+/** Rules and alerts' tree's links: Alert rules and Alerts. Reports left the tree for the case's own tab row (owner, 5 December 2026, 14:55):
+ * `reports` is kept for the callers' shape and draws nothing; a Reports page's tabs are `reportTabLinks`. */
+export function treeLinks(caseId: string, current: string | null, _reports?: readonly string[], rights?: readonly string[]): TreeLink[] {
+  return TREE_LEAVES.filter(([id]) => id !== current && !REPORTS.has(id) && opensLeaf(id, rights)).map(([, text, path, tail]) => ({
     text,
     href: `${path}?case=${encodeURIComponent(caseId)}${tail}`,
   }));
 }
 
 /** The same links as tab stops, `a: <words>`. */
-export const treeStops = (caseId: string, current: string | null, reports?: readonly string[]): string[] => treeLinks(caseId, current, reports).map((l) => `a: ${l.text}`);
+export const treeStops = (caseId: string, current: string | null, reports?: readonly string[], rights?: readonly string[]): string[] =>
+  treeLinks(caseId, current, reports, rights).map((l) => `a: ${l.text}`);
+
+/** A Reports reader who holds no Rules and alerts gate (the Reports pages' worlds): their tree is Reports alone (review should-fix 2). */
+export const NO_GATE: readonly string[] = ["read_alert_queue", "read_reports", "read_data_feeds", "run_analysis", "record_assessment"];
+
+/** A case's Reports pages as their tab row (`server/views/reportsNav.ts`): Figures, then each page in `reports`, the current one said and
+ * not linked (so not here). */
+export function reportTabLinks(caseId: string, current: string | null, reports: readonly string[]): TreeLink[] {
+  return TREE_LEAVES.filter(([id]) => REPORTS.has(id) && id !== current && (id === "figures" || reports.includes(id))).map(([, text, path, tail]) => ({
+    text,
+    href: `${path}?case=${encodeURIComponent(caseId)}${tail}`,
+  }));
+}
+
+export const reportTabStops = (caseId: string, current: string | null, reports: readonly string[]): string[] =>
+  reportTabLinks(caseId, current, reports).map((l) => `a: ${l.text}`);

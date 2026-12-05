@@ -25,7 +25,7 @@
  *  - a fixture that grants what the real routes refuse                                        -> BD100
  * Each check is red against the real page or calls with one thing changed (BD101, rule 15).
  */
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -233,7 +233,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     w.conduit.calls.splice(0);
     const sheet = await getAs(w, sheetOf());
     expect(sheet.status).toBe(200);
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/promotion-sheet`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/promotion-sheet`, ...CASE_FRAME_READS]);
     for (const options of [{ rights: ["investigate", "draw_on_boards"] }, { editorCases: [CASE] }] as WorldOptions[]) {
       const o = await world(options);
       const unknown = await getAs(o, NOWHERE);

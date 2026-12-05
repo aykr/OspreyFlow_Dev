@@ -110,7 +110,10 @@ def inventory(
     queue: Sequence[QueuedAlert],
     team_names: dict[str, str],
 ) -> list[AlertSource]:
-    """The rows, each counted from `queue` (the reader's own, every status)."""
+    """The rows, each counted from `queue` (the reader's own, every status), each with the severity
+    its alerts are raised at (0.7.5 group 4: the final prototype's All alert rules)."""
+    from .alerts import default_severity
+    from .load_checks import severity_of
     from .sentence_rules import routed_team_of
 
     counts = _counts(queue)
@@ -122,7 +125,7 @@ def inventory(
             maker=rule.owner_id, dataset_id=rule.dataset_id,
             owner=team or rule.owner_id, owner_name=team_names.get(team, team) if team else None,
             state="live" if rule.status == "active" else "stopped" if rule.status == "retired"
-            else "draft",
+            else "draft", severity=severity_of(rule),
         ))  # fmt: skip
     for hotlist in hotlists:
         rows.append(AlertSource(
@@ -131,7 +134,7 @@ def inventory(
             kind="hotlist", maker=hotlist.owner_id, dataset_id=hotlist.dataset_id,
             owner=hotlist.owner_id, state="live" if hotlist.status == "active" else "stopped",
             stopped_why=hotlist.stopped_why if hotlist.status != "active" else None,
-            expires_on=hotlist.review_date,
+            expires_on=hotlist.review_date, severity=default_severity("hotlist", None),
         ))  # fmt: skip
     for monitor in monitors:
         saved = patterns.get(monitor.pattern_id)
@@ -142,6 +145,7 @@ def inventory(
             dataset_id=monitor.dataset_id, owner=monitor.owner_id,
             state="live" if monitor.status == "active" else "stopped",
             stopped_why=monitor.stopped_why if monitor.status != "active" else None,
+            severity=default_severity("monitor", None),
         ))  # fmt: skip
     return [_with_counts(r, counts) for r in rows]
 

@@ -36,6 +36,11 @@
           "SECRET"
         ]
       }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": []
     }
   ]
 }

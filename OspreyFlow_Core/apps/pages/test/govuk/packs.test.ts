@@ -46,7 +46,7 @@ import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { treeStops } from "../support/placeTree.js";
+import { reportTabStops } from "../support/placeTree.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -476,7 +476,7 @@ describe("packs (the govuk tree)", () => {
       .filter((m) => attr(m[2] as string, "type") !== "hidden")
       .map((m) => (m[1] === "a" ? `a: ${unescaped(textOf(m[3] as string)).trim()}` : m[1] === "input" ? `input: ${attr(m[2] as string, "name") ?? ""}` : `button: ${unescaped(textOf(m[3] as string)).trim()}`));
     // Batch 9: Rules and alerts' tree, Packs current, its Reports leaves the reader's rights hold and this service serves (`b9-tree.test.ts`).
-    expect(stops).toEqual([...treeStops(CASE, "packs", ["figures", "trends", "published", "feeds"]), "a: Estuary movements", "a: Quayside review", "input: title", "button: Create pack", "a: Back to Home"]);
+    expect(stops).toEqual([...reportTabStops(CASE, "packs", ["figures", "trends", "published", "feeds"]), "a: Estuary movements", "a: Quayside review", "input: title", "button: Create pack", "a: Back to Home"]);
     expect(main).not.toMatch(/tabindex="(-|[1-9])/);
     expect(read(PAGES_DIR, "test", "govuk", "keyboard", "packs.spec.ts")).toContain("Create pack");
   });

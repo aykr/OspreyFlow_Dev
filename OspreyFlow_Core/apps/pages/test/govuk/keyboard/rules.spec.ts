@@ -28,7 +28,8 @@ const ROUTES = ["rules-routes"];
  * `aria-label` or the text, which a labelled field has neither of). */
 async function stops(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 40; i += 1) {
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
       const el = document.activeElement as HTMLInputElement | null;
@@ -36,7 +37,15 @@ async function stops(page: Page): Promise<string[]> {
       const label = el.labels?.[0]?.textContent ?? el.getAttribute("aria-label") ?? el.textContent ?? "";
       return `${el.tagName.toLowerCase()}: ${label.replace(/\s+/g, " ").trim()}`;
     });
-    if (name === "(page)" || seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (name === "(page)" || again) break;
     seen.push(name);
   }
   return seen;
@@ -61,19 +70,15 @@ test.describe("what raises alerts with scripts", () => {
       await page.goto(`${base}/rules?case=case-rules`);
       expect(await stops(page)).toEqual([
         "a: Skip to main content",
-        "button: Sign out",
+        "a: Home",
         "a: Your account",
+        "button: Sign out", "input: Search your cases", "button: Search",
         // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
         // alert rules current.
         ...treeStops("case-rules", "rules-all"),
         "a: Write a new rule",
-        "input: Filter by name",
-        "input: Filter by maker",
-        "input: Filter by source",
-        "input: Filter by dataset",
-        "input: Filter by owner",
-        "input: Filter by draft or live",
-        "button: Filter",
+        // The final prototype's All alert rules: the filters folded under their summary (gap row 15).
+        "summary: Filter the rules",
         // RM2a2: each rule's name opens its page.
         "a: Payments just under the limit",
         "a: One alert suppressed until 30 November 2026",
@@ -83,8 +88,10 @@ test.describe("what raises alerts with scripts", () => {
         // RM3a: each of the reader's watches opens the Watches page, now that it is served.
         "a: Hotlist 07700 900789",
         "a: Watched pattern",
-        // Batch 9: the screening lists are a view of their own, linked here rather than repeated.
-        "a: See the screening lists",
+        // The final prototype's links under the table; the screening lists are a view of their own, linked here rather than repeated.
+        "a: Changes to rules",
+        "a: Held rows",
+        "a: Screening lists",
         "a: Back to Home",
         ...FOOTER_TAB_STOPS,
       ]);
@@ -95,13 +102,16 @@ test.describe("what raises alerts with scripts", () => {
     await withService(async ({ base }) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/rules?case=case-rules`);
-      await page.getByLabel("Filter by maker").focus();
-      await page.keyboard.type("rulewright");
+      // The filters are folded (the final prototype): Enter on the summary opens them.
+      await page.locator("summary", { hasText: "Filter the rules" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/maker=rulewright/);
-      await expect(page.locator("table.rules__table tbody tr")).toHaveCount(2);
-      await expect(page.getByText("2 of 5 shown.", { exact: false })).toBeVisible();
-      await page.getByRole("link", { name: "Show every rule and watch" }).focus();
+      await page.getByLabel("Filter by state").focus();
+      await page.keyboard.type("draft");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/state=draft/);
+      await expect(page.locator("table.rules__table tbody tr")).toHaveCount(1);
+      await expect(page.getByText("1 of 5 shown.", { exact: false })).toBeVisible();
+      await page.getByRole("link", { name: "Show every rule" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("table.rules__table tbody tr")).toHaveCount(5);
     });
@@ -155,10 +165,11 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
         await page.goto(`${base}/rules?case=case-rulebook&rule=rulebook-sentence`);
         expect(await stops(page)).toEqual([
           "a: Skip to main content",
+          "a: Home",
           "a: Analyse networks",
           "a: Rules and alerts",
-          "button: Sign out",
           "a: Your account",
+          "button: Sign out", "input: Search your cases", "button: Search",
           // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
           ...treeStops("case-rulebook", null),
           "a: Download as BPMN",
@@ -197,14 +208,15 @@ test.describe("held rows with scripts (RM6)", () => {
         const first = "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC";
         const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
         const tree = treeStops("case-held", null);
-        expect(order.slice(0, 13 + tree.length)).toEqual([
+        expect(order.slice(0, 16 + tree.length)).toEqual([
           "a: Skip to main content",
+          "a: Home",
           "a: Analyse networks",
           "a: Load data",
           "a: Rules and alerts",
           "a: Admin",
-          "button: Sign out",
           "a: Your account",
+          "button: Sign out", "input: Search your cases", "button: Search",
           // Batch 9: Rules and alerts' tree, beside the held rows, no leaf current.
           ...tree,
           `textarea: Reason (required to reject): ${first}`,

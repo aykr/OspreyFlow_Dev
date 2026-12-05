@@ -52,7 +52,7 @@ import { buildAssets } from "../../scripts/assets.mjs";
 import { testClock } from "../support/clock.js";
 import { budgetPageProblems } from "../support/budgetPage.js";
 import type { Served } from "../support/budgetPage.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
@@ -240,7 +240,7 @@ describe("the saved view page (scenario GV)", () => {
     // GG3i: the view's read, then the First seen table's one read of its items.
     // GG3d3: then the reader's rights, once, for each item row's risk link (offered to a holder of trace_ownership alone) and GG2h3's
     // link and split forms (a view of two items or more; this reader holds neither right), then the frame's reads.
-    expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen", "GET /v1/me/rights", ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen", "GET /v1/me/rights", ...CASE_FRAME_READS]);
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(nonce).toBeDefined();
     const scripts = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string);

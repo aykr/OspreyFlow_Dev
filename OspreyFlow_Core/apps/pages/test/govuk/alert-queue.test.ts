@@ -52,6 +52,7 @@ import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import type { Signed } from "../support/http.js";
 import { textOf, providerFor } from "../support/studioWorld.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => {
@@ -263,7 +264,8 @@ function scriptsOffProblems(html: string): string[] {
 function formProblems(html: string): string[] {
   const allowed = (tag: string): boolean =>
     attr(tag, "action") === "/session/sign-out" || (attr(tag, "method") === "get" && attr(tag, "action") === "/alert-queue");
-  const forms = [...strip(html).matchAll(/<form\b([^>]*)>/g)].filter((m) => !allowed(m[1] as string));
+  // The frame's context bar (its GET search) is the frame's, as the sign-out is: taken out first.
+  const forms = [...strip(withoutCaseBar(html)).matchAll(/<form\b([^>]*)>/g)].filter((m) => !allowed(m[1] as string));
   return forms.map((m) => `a form that is not the sign-out:${m[1] as string}`);
 }
 /** RM1f: the filter form's stops, in React's order (whose, how old, which, what kind, how severe), then Filter. */
@@ -353,7 +355,7 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET ${queuePath(WING)}`, ...FRAME_READS].sort());
     expect(w.conduit.misses).toEqual([]);
     const heading = headings(mainOf(res.text));
-    expect(heading[0]).toEqual({ level: 1, text: "Alert queue" });
+    expect(heading[0]).toEqual({ level: 1, text: "Alerts" });
   });
 
   it("AQ1: a field the page does not draw changes nothing on it (the census of the row's own fields)", async () => {
@@ -406,7 +408,8 @@ describe("the alert queue page (the govuk tree)", () => {
       ["A dataset alert: Jordan Reed", ["Dataset alert", "Open", when]],
       ["A hotlisted identifier appeared: Avery Lane", ["Hotlist", "Open", when]],
       // Claimed by someone the identity provider gives no name for: the state alone, never an id.
-      ["A watched pattern matched: Avery Lane", ["Watched pattern", "Claimed", when]],
+      // R52: a rule over several items, as the tree names it.
+      ["A watched pattern matched: Avery Lane", ["Several items", "Claimed", when]],
       ["Raised by hand: Avery Lane", ["Raised by an analyst", "Closing", when]],
       ["Held by someone", ["Structuring", "Claimed by Sam Example", when]],
       ["Suppressed one", ["Structuring", "Open, suppressed", when]],
@@ -443,7 +446,8 @@ describe("the alert queue page (the govuk tree)", () => {
     for (const path of ["/alert-queue", "/alert-queue?case="]) {
       const res = await p.get(path);
       expect(res.status).toBe(200);
-      const links = focusable(mainOf(res.text)).filter((s) => s.href?.startsWith("/alert-queue")).map((s) => [s.text, s.href]);
+      // The cases' links, not the tree's (Closed alerts, the page's own filter: gap row 12).
+      const links = focusable(mainOf(res.text)).filter((s) => s.href?.startsWith("/alert-queue") && !s.href.includes("status=")).map((s) => [s.text, s.href]);
       expect(links).toEqual(cases.map((c) => [c.name, `/alert-queue?case=${encodeURIComponent(c.id)}`]));
       expect(res.text).not.toContain("<quay>");
       expect(gridOf(res.text)).toBeUndefined();
@@ -454,13 +458,14 @@ describe("the alert queue page (the govuk tree)", () => {
     const empty = await (await w.as("nobody")).get("/alert-queue");
     expect(empty.status).toBe(200);
     expect(textOf(mainOf(empty.text))).toContain("You do not hold any case yet.");
-    expect(focusable(mainOf(empty.text)).filter((s) => s.href?.startsWith("/alert-queue"))).toEqual([]);
+    // No case's link (the tree's own Closed alerts leaf aside: gap row 12).
+    expect(focusable(mainOf(empty.text)).filter((s) => s.href?.startsWith("/alert-queue") && !s.href.includes("status="))).toEqual([]);
     // A Conduit that is not the route: the case list failing, then a body that is not a list.
     w.conduit.fault = { path: "/v1/investigations", status: 500 };
     const broken = await p.get("/alert-queue");
     expect(broken.status).toBe(502);
     expect(textOf(mainOf(broken.text))).toContain("The list of your cases could not be read. Try again in a few minutes.");
-    expect(focusable(mainOf(broken.text)).filter((s) => s.href?.startsWith("/alert-queue?"))).toEqual([]);
+    expect(focusable(mainOf(broken.text)).filter((s) => s.href?.startsWith("/alert-queue?") && !s.href.includes("status="))).toEqual([]);
     w.conduit.fault = { path: "/v1/investigations", body: { not: "a list" } };
     expect((await p.get("/alert-queue")).status).toBe(502);
   });
@@ -481,7 +486,7 @@ describe("the alert queue page (the govuk tree)", () => {
     const res = await (await w.as("official-analyst")).get(queueUrl(QUIET));
     expect(res.status).toBe(200);
     expect(gridOf(res.text)).toBeUndefined();
-    expect(textOf(mainOf(res.text))).toContain("There are no alerts for you to see in this case.");
+    expect(textOf(mainOf(res.text))).toContain("No alerts yet.");
     expect(countProblems(res.text)).toEqual([]);
   });
 
@@ -709,8 +714,9 @@ describe("the alert queue page (the govuk tree)", () => {
     const p = await w.as("official-analyst");
     const res = await p.get(queueUrl(WING));
     expect(formProblems(res.text)).toEqual([]);
-    // RM1f: the sign-out, and the GET filter form's fields and its Filter button, which read and write nothing.
-    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => `${s.tag}: ${s.text}`)).toEqual(["button: Sign out", ...FILTER_STOPS]);
+    // RM1f: the sign-out, the context bar's search of your cases (its box and Search, a GET that writes nothing), and the GET filter
+    // form's fields and its Filter button, which read and write nothing.
+    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => `${s.tag}: ${s.text}`)).toEqual(["button: Sign out", "input: ", "button: Search", ...FILTER_STOPS]);
     expect(textOf(mainOf(res.text))).not.toMatch(/\b(close|claim|assign|suppress|approve|release|edit|delete|add a|new rule|new watch)\b/i);
     const before = w.conduit.calls.length;
     const api = request(p.app);
@@ -738,10 +744,10 @@ describe("the alert queue page (the govuk tree)", () => {
     // Batch 9: Rules and alerts' tree, beside the queue and before it, Open alerts current (batch 4's three places, the F1 look's finding 2,
     // became the tree: `b9-tree.test.ts`).
     const places = treeStops(WING, "alerts-open", PAGES_REPORTS);
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(order(list.text)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Closed alerts", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const placeHrefs = treeLinks(WING, "alerts-open", PAGES_REPORTS).map((l) => l.href.replace(/&/g, "&amp;"));
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", "/", "/account", undefined, undefined, undefined, ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it", async () => {

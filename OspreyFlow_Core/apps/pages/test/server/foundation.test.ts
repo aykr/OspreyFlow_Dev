@@ -438,7 +438,9 @@ describe("the asset build", () => {
     expect(css).toMatch(/\.btn\b/); // primitives.css
     expect(css).toMatch(/\.skip-link\b/);
     expect(css).toContain("Atkinson Hyperlegible Next");
-    expect(css).not.toMatch(/GDS Transport|govuk/i);
+    // The GOV.UK identity's typeface is never asked for (slice GF2). Since group 4's gap row 1 the one stylesheet keeps the design's
+    // `[data-brand="govuk"]` block (the GOV.UK tree's palette and type), less its conditional face (`[data-govuk-typeface]`).
+    expect(css).not.toMatch(/GDS Transport|data-govuk-typeface/i);
     // No folder of the pages tree holds a stylesheet of its own: the build reads packages/design and copies none of it.
     const own = [PAGES + "/tree-govuk", PAGES + "/views", PAGES + "/modules", PAGES + "/server"].flatMap((f) =>
       existsSync(f) ? readdirSync(f, { recursive: true }).map(String).filter((n) => n.endsWith(".css")) : [],

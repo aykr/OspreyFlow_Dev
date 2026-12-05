@@ -187,7 +187,7 @@ test("B8K5: Ask beside the graph by keyboard: the bar's Ask opens it in the side
 });
 
 test("B8K6: from the graph, About this case in the case bar by Tab and Enter opens the case's page (R54)", run(GRAPH, async (page) => {
-  await tabTo(page, page.locator("[data-case-bar]").getByRole("link", { name: "About this case", exact: true }));
+  await tabTo(page, page.locator(".app-context-bar").getByRole("link", { name: "About this case", exact: true }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
 }));

@@ -1,0 +1,267 @@
+<!DOCTYPE html><html lang="en"><head><title>Case map, snail trail and throw-overs: brief for 0.7.5</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;background:#f3f2f1;color:#0b0c0c;margin:0}
+main{max-width:1000px;margin:0 auto;background:#ffffff;padding:28px 40px 60px;line-height:1.5;font-size:16px}
+h1{font-size:28px;margin:.2em 0 .6em;color:#0b0c0c}h2{font-size:21px;margin:1.6em 0 .4em;border-bottom:2px solid #1d70b8;padding-bottom:4px;color:#0b0c0c}h3{font-size:17px;margin:1.3em 0 .3em;color:#0b0c0c}
+table{border-collapse:collapse;width:100%;margin:.6em 0 1.1em;font-size:14.5px}th,td{border:1px solid #b1b4b6;padding:6px 9px;text-align:left;vertical-align:top;color:#0b0c0c}th{background:#e8eef5}
+code{background:#f3f2f1;color:#0b0c0c;padding:1px 4px;border-radius:3px;font-size:.92em}pre{background:#e8eef5;color:#0b0c0c;padding:12px 14px;border-radius:5px;overflow-x:auto;font-size:14px;border:1px solid #b1b4b6}pre code{background:none;padding:0}
+.banner{background:#1d70b8;color:#ffffff;padding:9px 40px;font-size:14px;max-width:1000px;margin:0 auto}</style></head><body><div class="banner">The case map, the snail trail and the throw-over story: brief for release 0.7.5. Version 0.2, 3 December 2026.</div><main><h1>The case map, the snail trail and the throw-over story: brief for release 0.7.5</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Version</strong></td>
+<td>0.2, 3 December 2026. The questions of section 5 are answered (R32 to R39) and the checks of section 6 are updated from the 0.7.5 adviser's reply</td>
+</tr>
+<tr>
+<td><strong>Written by</strong></td>
+<td>The owner's adviser (the session that wrote the 0.7.5 plan), for the 0.7.5 adviser session</td>
+</tr>
+<tr>
+<td><strong>Status</strong></td>
+<td>The owner has ruled that all of this goes into 0.7.5. No prompt has been written and nothing is built</td>
+</tr>
+<tr>
+<td><strong>The design</strong></td>
+<td><code>case_map_sketch_v0.4.html</code>, in this folder (0.3 with the demo's dates and the owner's answers). The owner's words on it: "This is perfect and is exactly as I had envisioned this to be." Where this brief and the sketch differ, ask the owner</td>
+</tr>
+</tbody>
+</table>
+<h2>1. The owner's rulings, 3 December</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Ruling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>The case map is reworked. As built in batch 6 it "looks very bland" and is not responsive</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The map library owns the camera. This reverses the ruling on slice GG5f that the graph layer replaces the map's own markers. Places and links are drawn as map layers</td>
+</tr>
+<tr>
+<td>3</td>
+<td>"I want the ability to pan, zoom and look at buildings from different perspectives": turn, tilt and 3D buildings</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The boundary can be drawn on the map with the pointer. The typed form stays</td>
+</tr>
+<tr>
+<td>5</td>
+<td>The snail trail is built: a subject's camera and number-plate sightings played on the map against a timeline with a time slice</td>
+</tr>
+<tr>
+<td>6</td>
+<td>The demo's basemap stays the local OpenStreetMap one, restyled. A profile for Ordnance Survey's premium data is made ready for audiences who hold an entitlement</td>
+</tr>
+<tr>
+<td>7</td>
+<td>The prison demo is extended so that throw-overs can be tied to vehicles and people seen on cameras</td>
+</tr>
+<tr>
+<td>8</td>
+<td>All of it is in release 0.7.5</td>
+</tr>
+</tbody>
+</table>
+<h2>2. The pieces</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Piece</th>
+<th>Kind of work</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Basemap restyle: names, road hierarchy, parks, water, buildings</td>
+<td>Pages only</td>
+<td>The map tiles already carry these layers; the 0.7.0 React map drew buildings and place names. Colours become map tokens in the design-system pack</td>
+</tr>
+<tr>
+<td>2</td>
+<td>The map owns the camera; places and links as map layers; turn, tilt, 3D buildings</td>
+<td>Pages only</td>
+<td>The largest piece. The tests that read the graph-over-map layer's marks (scenario MP77 to MP91) are rewritten. To check first: that the built tiles carry a building height</td>
+</tr>
+<tr>
+<td>3</td>
+<td>A map that responds: fills the window, hover card, press for detail, table linked, layers switch in place, crowded places grouped, places sized by events</td>
+<td>Pages only</td>
+<td>Every form still works with scripts off. A hover card must not take the pointer (ADR-064)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Draw the boundary on the map</td>
+<td>Pages only</td>
+<td></td>
+</tr>
+<tr>
+<td>5</td>
+<td>The trail: timeline, play, time slice, step by sighting, sightings table, two subjects</td>
+<td>Pages only</td>
+<td>The read exists: <code>POST /v1/analytics/sightings</code>. It returns a time and a position, not the camera's name. Built to recorded answers and switched off until security fix A1 lands, as batch 6 did for heat, unless A1 is shown not to cover this route</td>
+</tr>
+<tr>
+<td>6</td>
+<td>"Who was near": vehicles read inside a boundary within a tolerance of an incident, more than once; and "seen together" for two subjects</td>
+<td><strong>Conduit</strong></td>
+<td>New. The schemas name the pattern family ("convoy") and no phase has built it. The owner's ruling of 27 November forbids filtering in the page. It needs its own access test</td>
+</tr>
+<tr>
+<td>7</td>
+<td>The demo: cameras, vehicles, reads, keepers, a new last loading step</td>
+<td>Generator, pipelines, script, guide</td>
+<td><code>THROW_OVER_DEMO_DATA_DESIGN</code>, in this folder</td>
+</tr>
+</tbody>
+</table>
+<h2>3. What this does to the release</h2>
+<ul>
+<li><strong>A seventh batch</strong>, reworking the page batch 6 built. Pieces 1 to 5 are front-end only and can be proved with the front-end test kit.</li>
+<li><strong>Piece 6 is outside the "front-end tests only" scope.</strong> It adds a Conduit read path. Under decision R16 of this release, a new read path gets its access test with one store container. It also adds to what the security batch must cover.</li>
+<li><strong>Piece 7 regenerates the demo.</strong> The guides and screenshots are part of the release, so they follow it.</li>
+<li><strong>The close moves.</strong> The trail, the list and the demo become the last things built, tested and documented.</li>
+<li><strong>A sensible order:</strong> 1 and 2 first (everything else is drawn on them), then 3, 4 and 5 side by side, with 6 and 7 started at once in parallel because they do not touch the page.</li>
+</ul>
+<h2>4. Design points taken from the sketch</h2>
+<table>
+<thead>
+<tr>
+<th>Point</th>
+<th>As in the sketch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Between two sightings</td>
+<td>A straight broken line and a hollow marker with a question mark, with the words "Between two cameras the position is not known". Never snapped to roads</td>
+</tr>
+<tr>
+<td>Animation</td>
+<td>Never the only way: "previous sighting" and "next sighting" buttons, and a slider</td>
+</tr>
+<tr>
+<td>Colour</td>
+<td>Never the only signal: each type has a shape, each subject a line pattern</td>
+</tr>
+<tr>
+<td>"Seen near an incident"</td>
+<td>Shown as inferred, in words, wherever it appears</td>
+</tr>
+<tr>
+<td>Keyboard</td>
+<td>Arrows move, plus and minus zoom, Shift with an arrow turns or tilts, square brackets step through places</td>
+</tr>
+</tbody>
+</table>
+<h2>5. Settled by the owner, 3 December</h2>
+<p>Recorded by the 0.7.5 adviser in <code>DECISIONS_0.7.5.md</code>.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R29</td>
+<td>The map library owns the camera</td>
+</tr>
+<tr>
+<td>R30</td>
+<td>Piece 6 adds a Conduit read path, with its access test</td>
+</tr>
+<tr>
+<td>R31</td>
+<td>All seven pieces are in 0.7.5</td>
+</tr>
+<tr>
+<td>R32</td>
+<td>Who to play: chosen from the map's list, plus "Play on the map" from the graph</td>
+</tr>
+<tr>
+<td>R33</td>
+<td>The person sets the time tolerance; 15 minutes by default, shown on the page</td>
+</tr>
+<tr>
+<td>R34</td>
+<td>A camera is a Location</td>
+</tr>
+<tr>
+<td>R35</td>
+<td>The weaker vehicle belongs to someone already in the cast</td>
+</tr>
+<tr>
+<td>R36</td>
+<td>Number plates use the UK shape with "ZZ", checked against the DVLA's rules first</td>
+</tr>
+<tr>
+<td>R37</td>
+<td>The page names a camera by matching the case's places</td>
+</tr>
+<tr>
+<td>R38</td>
+<td>The new load comes after chapter 11</td>
+</tr>
+<tr>
+<td>R39</td>
+<td>The design goes into the repository</td>
+</tr>
+</tbody>
+</table>
+<h2>6. Checks: what is known and what is still to run</h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The built tiles carry building heights</td>
+<td>Probably, from the build script. Not confirmed on the file. Most rural buildings would rise to one default height. The conductor checks on the preview</td>
+</tr>
+<tr>
+<td>Security fix A1 covers the sightings route</td>
+<td>In design, yes: the route reads through the filter A1 fixes. A1 is not on main and its tests do not name the route. The trail stays off until A1. Recommended: add the route to A1's tests</td>
+</tr>
+<tr>
+<td>What stands at the prison's position</td>
+<td>Not confirmed. The conductor reads the map extract within 1 km</td>
+</tr>
+<tr>
+<td><strong>Whether the real map there can carry the story</strong></td>
+<td>Not checked. The prison is invented, so the real map has no wall, wings or yards at that spot. See the data design, section 10</td>
+</tr>
+<tr>
+<td>The script quotes nothing after chapter 9</td>
+<td>It does. Hence R38</td>
+</tr>
+<tr>
+<td>Batch 6 landed</td>
+<td>No. It waits behind the CI fix</td>
+</tr>
+<tr>
+<td>The present map's lag</td>
+<td>Not read. The conductor reads it on the preview</td>
+</tr>
+</tbody>
+</table>
+<h2>7. A caution</h2>
+<p>The sketch and both notes are in <code>Claude outputs/map_design_2026-12-03/</code>, which the builders cannot see. By R39 they go into the repository, committed by the owner. The sketch draws an invented town with its own code; it shows behaviour, and is not a guide to the map library's use.</p></main></body></html>

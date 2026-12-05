@@ -117,7 +117,11 @@ export function caseBarInFrame(): RequestHandler {
       const askHref = typeof own.askHref === "string" && own.askHref !== "" ? own.askHref : bar.askHref;
       // A page that read the person's rights says whether About this case is theirs to open; else the bar's own reading stands.
       const about = "investigates" in own ? { aboutOffered: own.investigates === true, ...(own.investigates === true ? {} : { aboutSays: aboutSaid(own.investigates) }) } : {};
-      render(view, { ...opts, caseBar: { ...bar, askHref, ...about } }, cb);
+      // The Ask panel is open on this page where the live graph's view carries its read (`liveGraph.ts`, `&ask=open`): the panel then says
+      // the sentence the Ask link is described by, and the frame does not say it again (the owner's answer of 12:21, point 2).
+      const shown = opts["view"] as { kind?: unknown; ask?: unknown } | undefined;
+      const askPanelOpen = shown?.kind === "live" && shown.ask !== undefined && shown.ask !== null;
+      render(view, { ...opts, caseBar: { ...bar, askHref, askPanelOpen, ...about } }, cb);
     }) as typeof res.render;
     next();
   };

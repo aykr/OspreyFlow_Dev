@@ -2,10 +2,90 @@
    written as plain HTML inside the main landmark, take GOV.UK Frontend's sizes, weights and link colours without naming a GOV.UK class.
    Each selector is wrapped in :where(), so a component's own GOV.UK class always wins, except the body's colour and the links' (below).
    Values are GOV.UK Frontend 6.6.0's. */
-/* The GOV.UK tree's text colour (ruling R18, 2 December 2026). The design files give `body` the Default tree's dark-theme text
-   colour, near-white, and GOV.UK Frontend gives this body a white background: a plain heading or paragraph, which names no GOV.UK
-   class, inherited the near-white (1.19:1). A class outranks `body`, and this file comes after the design files. */
-.govuk-template__body { color: var(--govuk-text-colour, #0b0c0c); }
+/* The page is drawn under the brand block (0.7.5 group 4 FRAME; the design-gap table's row 1): the frame puts `data-brand="govuk"` on
+   <html>, so the design files' tokens are GOV.UK's light palette and Arial, and `body` takes GOV.UK's text colour from them. R18's patch
+   of the body's colour (2 December 2026), written over the dark tokens, is gone with its cause. */
+/* The frame (the owner's frame ruling of 5 December 2026; `OspreyFlow_Build/design/FRAME_SKETCH_v3_2026-12-05.html`, sections 1 and 2):
+   seven layers on every page, one job for each colour, and GOV.UK's scale with two body sizes. `test/kit/frame-layers.test.ts` holds it. */
+/* Text: 19px for reading text (GOV.UK's own classes, and a page's plain paragraphs below), 16px (GOV.UK's small body) for dense working
+   areas: the design files' type tokens, which their panels, tables, toolbars and timelines read, are 16px; their heading tokens take
+   GOV.UK's heading sizes. Nothing at 14 or 15px. On a phone, GOV.UK's own smaller scale. */
+[data-brand="govuk"], [data-brand="govuk"] :is(.welcome, .home, .admin-place) {
+  --fs-11:16px; --lh-11:20px; --fs-12:16px; --lh-12:20px;
+  --fs-13:16px; --lh-13:20px; --fs-14:16px; --lh-14:20px;
+  --fs-16:16px; --lh-16:20px; --fs-19:19px; --lh-19:25px;
+  --fs-23:24px; --lh-23:30px; --fs-30:36px; --lh-30:40px;
+  /* Every link is link blue (GOV.UK Frontend 6.6 draws #1a65a6); blue is for links only. */
+  --govuk-link-colour: #1d70b8;
+}
+@media (max-width: 40.0525em) {
+  [data-brand="govuk"], [data-brand="govuk"] :is(.welcome, .home, .admin-place) {
+    --fs-19:18px; --lh-19:20px; --fs-23:21px; --lh-23:25px; --fs-30:27px; --lh-30:30px;
+  }
+}
+/* Dense working areas at 16px: GOV.UK's tables draw 19px at this width. */
+@media (min-width: 40.0625em) { .govuk-table { font-size: 1rem; line-height: 1.25; } }
+/* The frame's bars are the window's width, with GOV.UK's gutters (30px; 15px on a phone). */
+.app-frame-bar { max-width: none; margin-left: 15px; margin-right: 15px; }
+/* 1. The marking strip: bold black words on white, a grey rule under it. */
+.classification-strip { height: auto; min-height: 20px; padding: 4px 0; background: #ffffff; color: #0b0c0c; border-bottom: 1px solid #b1b4b6; font-size: 1rem; line-height: 1.25; font-weight: 700; letter-spacing: .5px; }
+/* 2. The Generic header: black, the organisation's logo and name in white, 16px bold, linking to Home. */
+.app-frame-header .govuk-generic-header { background: #0b0c0c; }
+.app-frame-header .govuk-generic-header__logo { padding-top: 8px; padding-bottom: 8px; }
+.app-frame-header .govuk-generic-header__homepage-link { display: inline-flex; align-items: center; gap: 10px; font-size: 1rem; line-height: 1.5; font-weight: 700; border-bottom: 0; }
+.app-frame-header .govuk-generic-header__homepage-link:hover { text-decoration: underline; margin-bottom: 0; border-bottom: 0; }
+/* 3. The service navigation: light grey, the service's name first in black, the places and the account links in link blue, the
+   current place bold and black with a 4px black underline. */
+.app-service-navigation { background-color: #f3f2f1; border-bottom: 1px solid #b1b4b6; font-size: 1rem; line-height: 1.25; }
+.app-service-navigation > .govuk-width-container { max-width: none; margin-left: 15px; margin-right: 15px; border-width: 0; }
+.app-service-navigation .govuk-service-navigation__container { margin-top: 0; }
+/* 49px, as the sketch: each item 12px above and 8px below a 24px line, over its 4px marker (transparent but on the current place). */
+.app-service-navigation .govuk-service-navigation__item,
+.app-service-navigation .govuk-service-navigation__service-name { padding: 12px 0 8px; margin-top: 0; margin-bottom: 0; line-height: 24px; border-bottom: 4px solid transparent; }
+.app-service-navigation .govuk-service-navigation__item--active { padding-left: 0; margin-left: 0; border-left-width: 0; }
+.app-account { padding: 12px 0 12px; line-height: 24px; }
+.app-service-navigation .govuk-service-navigation__link:link,
+.app-service-navigation .govuk-service-navigation__link:visited { color: #1d70b8; text-decoration: underline; border-bottom: 0; }
+.app-service-navigation .govuk-service-navigation__service-name .govuk-service-navigation__link:link,
+.app-service-navigation .govuk-service-navigation__service-name .govuk-service-navigation__link:visited { color: #0b0c0c; font-size: 1.1875rem; font-weight: 700; text-decoration: none; }
+.app-service-navigation .govuk-service-navigation__item--active { border-color: #0b0c0c; border-bottom-width: 4px; }
+.app-service-navigation .govuk-service-navigation__item--active .govuk-service-navigation__link:link,
+.app-service-navigation .govuk-service-navigation__item--active .govuk-service-navigation__link:visited { color: #0b0c0c; font-weight: 700; text-decoration: none; }
+.app-account { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 24px; }
+.app-account__sign-out { margin: 0; }
+/* *Sign out* is a POST (it works with scripts off), drawn as the service navigation's other links are. */
+.app-account__button { margin: 0; padding: 0; border: 0; background: none; color: #1d70b8; font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; }
+.app-account__button:hover { text-decoration-thickness: 3px; }
+.app-account__button:focus { outline: 3px solid transparent; color: #0b0c0c; background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px #0b0c0c; text-decoration: none; }
+/* 4. The phase banner: the component's own tag, 16px, a grey rule under it. */
+.app-phase { border-bottom: 1px solid #b1b4b6; }
+.app-phase .govuk-phase-banner { border-bottom: 0; padding-top: 8px; padding-bottom: 8px; }
+.app-phase .govuk-phase-banner__content { margin: 0; line-height: 24px; }
+.app-phase .govuk-phase-banner__content__tag { margin-right: 10px; }
+/* 5. The context bar: "Where you are" on the left, Search (and inside a case, Ask AI) on the right, 16px. */
+.app-context-bar { border-bottom: 1px solid #b1b4b6; background: #ffffff; font-size: 1rem; line-height: 1.25; }
+.app-context-bar__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+.app-context-bar__where { margin: 0 auto 0 0; font-size: 1rem; line-height: 1.25; }
+.app-context-bar__sep { color: #505a5f; }
+.app-context-bar__search-form, .app-context-bar__case { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.app-context-bar__label { font-size: 1rem; line-height: 1.25; }
+/* 51px, as the sketch: 8px above and below a 34px box and its buttons. */
+.app-context-bar__input { width: 16rem; max-width: 100%; height: 34px; margin: 0; padding: 5px 8px; font-size: 1rem; line-height: 1.25; }
+.app-context-bar .govuk-button { margin: 0; padding: 6px 10px 5px; font-size: 1rem; line-height: 1.25; }
+/* 7. The footer: light grey, a grey rule above it and no blue band, 16px. */
+.app-footer { border-top: 1px solid #b1b4b6; background: #f3f2f1; font-size: 1rem; line-height: 1.25; padding-top: 15px; padding-bottom: 15px; }
+/* 51px, as the sketch: one line, the statements' links then Run by. */
+.app-footer .govuk-footer__meta { display: block; margin: 0; }
+.app-footer .govuk-footer__meta-item { margin: 0; }
+.app-footer__line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
+.app-footer .govuk-footer__inline-list { margin: 0; }
+.app-footer .govuk-footer__inline-list-item { margin-bottom: 0; }
+.app-footer__run-by { margin: 0; }
+/* The working pages' column (the design-gap table's row 4): the window's width less GOV.UK's gutters, asked for with `frameWidth`. */
+.app-width-container--full { max-width: none; margin-left: 15px; margin-right: 15px; }
+@media (min-width: 40.0625em) {
+  .app-frame-bar, .app-service-navigation > .govuk-width-container, .app-width-container--full { margin-left: 30px; margin-right: 30px; }
+}
 :where(main) :where(h1) { font-weight: 700; font-size: 2rem; line-height: 1.09375; margin: 0 0 30px; }
 :where(main) :where(h2) { font-weight: 700; font-size: 1.5rem; line-height: 1.0416666667; margin: 0 0 15px; }
 :where(main) :where(h3) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
@@ -26,24 +106,35 @@
 .app-empty { margin-top: 20px; }
 .app-problem { margin-bottom: 30px; }
 /* Tiles (0.7.5, slice H2; REQ-060): one per place on Home, side by side where there is room. */
-.app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; }
-.app-tile { list-style: none; border-top: 5px solid var(--govuk-brand-colour, #1d70b8); padding-top: 15px; }
+/* Rules and alerts' tree (the walkthrough v0.4, step 1; gap row 13): a title, each leaf on a 4px bar, the current one black on grey, and a
+   rule between the tree and the page. */
+.app-side-nav__title { font-weight: 700; margin-bottom: 10px; }
+/* The tree is a dense area: 16px, as the final prototype draws it (FRAME_SKETCH_v3: 19px for reading, 16px for dense areas). */
+.app-side-nav, .app-side-nav .govuk-body, .app-side-nav .govuk-list { font-size: 1rem; }
+.app-side-nav .govuk-list > li { border-left: 4px solid transparent; padding: 5px 0 5px 12px; margin-bottom: 0; }
+.app-side-nav .govuk-list > li:has(.app-side-nav__current) { border-left-color: #0b0c0c; background: #f3f2f1; }
+.app-side-nav__column { border-right: 1px solid #b1b4b6; }
+/* All alert rules as the final prototype draws it: a rule's name in the body weight, its state a small bold tag. */
+.rules__table tbody th { font-weight: 400; }
+.rules__table .govuk-tag { font-size: 1rem; font-weight: 700; }
+/* A case's Reports pages as a tab row (the final prototype's one tabs look): grey tabs, the current one white on the rule, bold. */
+.app-sub-tabs__list { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 30px; padding: 0; border-bottom: 1px solid #b1b4b6; }
+.app-sub-tabs__item { margin: 0 4px 0 0; padding: 8px 16px; background: #f3f2f1; border: 1px solid transparent; border-bottom: 0; font-size: 1rem; }
+.app-sub-tabs__item--current { background: #ffffff; border-color: #b1b4b6; margin-bottom: -1px; }
+.app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; margin-top: 30px; }
+/* Card top rules are black (FRAME_SKETCH_v3: blue is for links only). */
+.app-tile { list-style: none; border-top: 5px solid #0b0c0c; padding-top: 15px; }
 /* Home's live summary in a tile (ruling R18, 2 December 2026), in place of a picture: GOV.UK's light grey panel, one large figure, a
    tick in GOV.UK's green for a line that says all is well, and a tag beside the heading. Values are GOV.UK Frontend 6.6.0's. */
 .app-tile__summary { background-color: #f3f2f1; padding: 15px; margin-bottom: 15px; }
 .app-tile__summary > p { margin-bottom: 5px; }
 .app-tile__summary > p:last-child { margin-bottom: 0; }
-.app-tile__figure { display: block; font-size: 4rem; font-weight: 700; line-height: 1; margin-bottom: 5px; }
+/* One figure style on every card, 36px bold (FRAME_SKETCH_v3's Home; the owner's R79 point 3). */
+.app-tile__figure { display: block; font-size: 2.25rem; font-weight: 700; line-height: 1.1; margin-bottom: 5px; }
 .app-tile__tick { color: #00703c; font-weight: 700; }
 .app-tile__label { margin-left: 10px; vertical-align: middle; }
 /* The AI mark (0.7.5 batch 8; the owner's ruling R50 F): a placeholder, the text "AI" in a box, always beside its words. Its colour is
    the text's own, so it needs none of its own. */
 .app-ai-mark { display: inline-block; border: 2px solid currentColor; padding: 0 3px; margin-right: 6px; font-size: 0.75em; font-weight: 700; line-height: 1.2; vertical-align: middle; }
-/* The case bar (0.7.5 batch 8; the owner's ruling R50 B): "Search this case" and Ask, in a row where there is room, above a case page's
-   heading and set apart from it by a rule. Values are GOV.UK Frontend 6.6.0's. */
-.app-case-bar { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 15px; border-bottom: 1px solid var(--govuk-border-colour, #b1b4b6); margin-bottom: 30px; }
-.app-case-bar > .govuk-form-group { flex: 0 1 32rem; }
-.app-case-bar__about { margin-bottom: 30px; }
 /* About this case's caption (R54): the case's name above the page's heading, as GOV.UK Frontend 6.6.0's large caption. */
 .app-case-caption { display: block; margin: 0 0 5px; font-size: 1.5rem; line-height: 1.25; color: var(--govuk-secondary-text-colour, #505a5f); }
-.app-case-bar__said { flex-basis: 100%; font-size: 1rem; color: var(--govuk-secondary-text-colour, #505a5f); }

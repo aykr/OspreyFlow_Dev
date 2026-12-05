@@ -1,7 +1,7 @@
 {#- Home at the service's own `/` (0.7.5 foundation, slice H2; first built as slice HM1, scenario HO). One introductory sentence (who is
     signed in), then a tile for each place the person's rights open, with who it is for, its sentence, its live summary in place of a
     picture and its guide (ruling R18, 2 December 2026), and a link to it (REQ-060; no icon, REQ-061); what
-    needs the person (slice NY1, the glossary's "Needs you"); and the recent cases. Written against the pack's named components: no
+    needs the person (slice NY1, the glossary's "Needs you"), drawn as a card after the places' (R79 ruling 6); and the recent cases. Written against the pack's named components: no
     design system's class or file (the seam check). Links and nothing else: it works with scripts off. -#}
 {% extends "layout.njk" %}
 {% from "ui/tiles.njk" import tiles %}
@@ -10,19 +10,11 @@
 {% block content %}
 <h1>{{ words.title }}</h1>
 <p>{{ view.identity }}</p>
-{% if view.cards.length %}
-{{ tiles({ items: view.tiles }) }}
-{% elif view.rightsUnread %}<p>{{ words.rightsUnread }}</p>
+{% if not view.cards.length %}{% if view.rightsUnread %}<p>{{ words.rightsUnread }}</p>
 {% else %}{{ emptyState({ text: words.noPlace }) }}
-{% endif %}
-{% if view.needs %}<section aria-labelledby="needs-you">
-<h2 id="needs-you">{{ words.needsYou }}</h2>
-{% if view.needs.unread %}<p role="alert">{{ words.needsYouUnread }}</p>
-{% else %}<ul>
-{% for item in view.needs.items %}<li>{% if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
-{% endfor %}</ul>
-{% endif %}<p><a href="/needs-you">{{ words.needsYouAll }}</a></p>
-</section>
+{% endif %}{% endif %}
+{#- The places' cards, then Needs you as a card of its own (R79 ruling 6), each its live summary in the one figure style (ruling 3). -#}
+{% if view.tiles.length %}{{ tiles({ items: view.tiles }) }}
 {% endif %}
 <h2 id="recent-cases">{{ words.recent }}</h2>
 {% if view.recent === null %}<p>{{ words.casesUnread }}</p>

@@ -31,7 +31,7 @@
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS } from "../support/footerStops.js";
-import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -425,10 +425,11 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 /** The case's page's stops, in order (CS60): the same function reads the real page and each planted one. */
 const STOPS = [
   "#main",
+  "/",
   // The frame's places (slice HM2): this reader's rights open the Glass.
   ...GLASS_PLACE_HREFS,
-  "Sign out",
   "/account",
+  "Sign out",
   // The page's contents (slice GR1e, the saved views among them), the drawing boards and timeline links with the case's facts
   // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
@@ -487,7 +488,7 @@ const caseCalls = (id: string): string[] => {
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me", ...FRAME_READS];
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me", ...CASE_FRAME_READS];
 };
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -950,9 +951,10 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     expect(stopsProblems(page.text)).toEqual([]);
     expect(STOPS).toEqual([
       "#main",
+      "/",
       ...GLASS_PLACE_HREFS,
-      "Sign out",
       "/account",
+      "Sign out",
       "#about",
       "#parts",
       "#brief",

@@ -102,6 +102,17 @@ export function needsYouView(body: unknown, served: ReadonlySet<string>): NeedsY
   return items.length === 0 ? null : { items, unread: false };
 }
 
+/** Needs you as a card of the tiles' grid, after the places' cards (R79 ruling 6: Home as the sketch draws it, cards and the recent
+ * cases, no section of its own): its rows as the summary's lines, in React's order and words, each linked where its page is served; the
+ * read's failure said on it alone; the whole list last, where the guide sits on a place's card. `null` when nothing needs the person. */
+export function needsTile(needs: NeedsYouView | null): HomeTile | null {
+  if (needs === null) return null;
+  const lines: SummaryLine[] = needs.unread
+    ? [{ text: HOME_WORDS.needsYouUnread }]
+    : needs.items.map((item) => (item.href === null ? { text: item.text } : { text: "", link: { text: item.text, href: item.href } }));
+  return { title: HOME_WORDS.needsYou, href: null, label: null, lead: "", text: "", figure: null, lines, guide: { text: HOME_WORDS.needsYouAll, href: "/needs-you" } };
+}
+
 /** A fetch that is this service's own Conduit call, so `loadHome` reads with the bearer alone and nothing of the browser's. */
 function fetcherFor(conduit: Conduit): typeof fetch {
   return (async (input: string | URL | Request) => {
@@ -147,7 +158,7 @@ export const CARD_WORDS = {
   mapped: (mapped: number, of: number): string => `${mapped} of ${of}`,
   mappedWords: "types in the domain model are mapped",
   mappedUnread: "The types mapped could not be counted just now.",
-  casesOpen: (n: number): [string, string] => [`${n} ${n === 1 ? "case" : "cases"}`, "open to you"],
+  casesOpen: (n: number): string => `${n === 1 ? "case" : "cases"} open to you`,
   casesUnread: "Your cases could not be read just now.",
   continue: "Continue: ",
   waiting: (n: number): string => `${n === 1 ? "alert" : "alerts"} waiting for you`,
@@ -187,14 +198,15 @@ export interface HomeTile {
 
 const readable = <T>(value: T | "unreadable" | undefined): value is T => value !== undefined && value !== "unreadable";
 
-/** Analyse networks: the cases open to the person, and Continue: to their last case while their own list still has it (rule 3). */
-function glassLines(inputs: HomeInputs, lastCaseId: string | null): SummaryLine[] {
-  if (!readable(inputs.cases)) return [{ text: CARD_WORDS.casesUnread }];
-  const [strong, text] = CARD_WORDS.casesOpen(inputs.cases.length);
-  const lines: SummaryLine[] = [{ strong, text }];
+/** Analyse networks: the cases open to the person, drawn as the card's figure (one figure style on every card: R79 ruling 3, gap row 5),
+ * and Continue: to their last case while their own list still has it (rule 3). */
+function glassSummary(inputs: HomeInputs, lastCaseId: string | null): { figure: HomeTile["figure"]; lines: SummaryLine[] } {
+  if (!readable(inputs.cases)) return { figure: null, lines: [{ text: CARD_WORDS.casesUnread }] };
+  const figure = { value: String(inputs.cases.length), words: CARD_WORDS.casesOpen(inputs.cases.length) };
+  const lines: SummaryLine[] = [];
   const last = lastCaseId === null ? undefined : inputs.cases.find((c) => c.id === lastCaseId);
   if (last !== undefined) lines.push({ text: CARD_WORDS.continue, link: { text: last.name, href: `/cases/graph?case=${encodeURIComponent(last.id)}` } }); // Opening a case opens its graph (R54).
-  return lines;
+  return { figure, lines };
 }
 
 /** Rules and alerts: the alerts waiting for the person (open in a team queue, or claimed by them: the shared summary's own "needs
@@ -299,12 +311,14 @@ export function homeTiles(places: PlaceId[], inputs: HomeInputs, summary: HomeSu
     const rules =
       place === "rules"
         ? rulesSummary(inputs)
+        : place === "glass"
+          ? glassSummary(inputs, lastCaseId)
         : place === "ingest" && mapped !== null
           ? mapped === "unread"
             ? { figure: null, lines: [{ text: CARD_WORDS.mappedUnread }] }
             : { figure: { value: CARD_WORDS.mapped(mapped.mapped, mapped.of), words: CARD_WORDS.mappedWords }, lines: [] }
           : { figure: null, lines: [] };
-    const lines = place === "glass" ? glassLines(inputs, lastCaseId) : place === "ingest" ? [...rules.lines, ...heldLines(inputs)] : place === "admin" ? adminLines(summary, inputs) : rules.lines;
+    const lines = place === "glass" ? rules.lines : place === "ingest" ? [...rules.lines, ...heldLines(inputs)] : place === "admin" ? adminLines(summary, inputs) : rules.lines;
     const own = GUIDE_FOR_PLACE[place];
     const guide =
       own !== undefined
@@ -390,11 +404,13 @@ export function homeHandler(served: ReadonlySet<string>) {
         cards: cardsFor(places, summary, served),
         // 0.7.5 (slice H2; ruling R18): the tiles the pack draws, one per place (REQ-060), each with its live summary and guide, and
         // where a first case is started (REQ-040).
-        tiles: homeTiles(places, inputs, summary, served, req.session.lastCaseId ?? null, await typesMappedForHome(conduit, rights, inputs.cases, req.session.lastCaseId ?? null)),
+        tiles: [
+          ...homeTiles(places, inputs, summary, served, req.session.lastCaseId ?? null, await typesMappedForHome(conduit, rights, inputs.cases, req.session.lastCaseId ?? null)),
+          ...[needsTile(needsYouView(needs, served))].filter((t): t is HomeTile => t !== null),
+        ],
         newCaseHref: rights?.has("create_case") ? "/cases?new=1" : null,
         rightsUnread: rights === null,
         recent,
-        needs: needsYouView(needs, served),
       },
     });
   };

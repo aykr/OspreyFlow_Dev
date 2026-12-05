@@ -46,6 +46,7 @@ import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import { caseNameIn } from "./places.js";
 import type { Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
@@ -137,28 +138,33 @@ async function searchGet(req: Request, res: Response): Promise<void> {
   if (response === undefined) return unreadable();
   const view = resultsView(caseId, chosen, response);
   // GG2f1b: the reader's level on the case, once, only when there is a hit to offer: Editor or above is offered the add on each.
-  const mayAdd = view.rows.length > 0 && (await levelOf(req, settings, caseId)) !== "viewer";
+  const listed = view.rows.length > 0 ? await levelOf(req, settings, caseId) : undefined;
+  const mayAdd = listed !== undefined && listed.level !== "viewer";
   const address = searchAddress(req);
   // REQ-028: what an add from this search's hits did, said once, by the name this answer gives the hit; any other page drops it.
   const added = req.session.searchSaid;
   const said = added !== undefined && added.address === address ? seedSaid(added, caseId, view.rows) : undefined;
   if (added !== undefined) delete req.session.searchSaid;
-  draw(res, 200, { ...view, add: mayAdd ? { action: address } : undefined }, formOf(caseId, chosen, response), { seed: SEED_WORDS, seedSaid: said });
+  // The case's name for "Where you are", from the case list read for the level (no read of its own for it: the frame review's S2).
+  draw(res, 200, { ...view, add: mayAdd ? { action: address } : undefined }, formOf(caseId, chosen, response), { seed: SEED_WORDS, seedSaid: said, ...(listed?.caseName ? { caseName: listed.caseName } : {}) });
 }
 
 /** The reader's level on the case from the case list (`GET /v1/investigations`), or "viewer" when it cannot be read: no add is offered. */
-async function levelOf(req: Request, settings: Settings, caseId: string): Promise<string> {
+/** The reader's level on the case, from their own case list, and the case's name there (for the frame's "Where you are"). */
+async function levelOf(req: Request, settings: Settings, caseId: string): Promise<{ level: string; caseName: string | null }> {
+  const none = { level: "viewer", caseName: null };
   const auth = req.session.auth;
-  if (!auth || !settings.forward) return "viewer";
+  if (!auth || !settings.forward) return none;
   try {
     const conduit = await conduitFor(settings.forward, auth, settings.log);
     const reply = await conduit({ path: v1("investigations") });
-    if (reply.status !== 200 || !Array.isArray(reply.json)) return "viewer";
+    if (reply.status !== 200 || !Array.isArray(reply.json)) return none;
     const row = (reply.json as unknown[]).find((r) => typeof r === "object" && r !== null && (r as { id?: unknown }).id === caseId) as { level?: unknown } | undefined;
-    return row?.level === "editor" || row?.level === "author" ? row.level : "viewer";
+    const level = row?.level === "editor" || row?.level === "author" ? row.level : "viewer";
+    return { level, caseName: caseNameIn(reply.json, caseId) };
   } catch (error) {
     if (error instanceof SessionEnded) throw error;
-    return "viewer";
+    return none;
   }
 }
 

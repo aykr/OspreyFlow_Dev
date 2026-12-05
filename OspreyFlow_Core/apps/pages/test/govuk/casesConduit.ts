@@ -808,8 +808,23 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
           create(reader, read.body, send);
         });
       }
+      // `q`, as the real route takes it (0.7.5 group 4; `services/api/app.py` `_case_search_words`): named once, 1 to 200 characters once
+      // trimmed, else 422 `q_refused`; it narrows the reader's own list by name, letter case aside, and never widens it (rule 15: the
+      // fixture filters and refuses as the route does, so a page that sent it wrongly, or narrowed on its own, is seen).
+      const asked = new URLSearchParams(url.split("?")[1] ?? "").getAll("q");
+      const words = asked.length === 1 ? (asked[0] as string).trim() : "";
+      if (asked.length > 0 && (asked.length !== 1 || words === "" || (asked[0] as string).length > 200)) {
+        return send(422, { detail: { error: "q_refused", detail: "q is named once, 1 to 200 characters." } });
+      }
+      const wanted = words.toLowerCase();
       return canned(options.list_answer, options.list_no_answer, () =>
-        send(200, cases.filter((c) => levelOf(reader, c) !== undefined).map((c) => listingOf(c, reader))),
+        send(
+          200,
+          cases
+            .filter((c) => levelOf(reader, c) !== undefined)
+            .filter((c) => wanted === "" || c.name.toLowerCase().includes(wanted))
+            .map((c) => listingOf(c, reader)),
+        ),
       );
     }
     // The case's gate: no such case, another unit, no level: one 404.

@@ -1,5 +1,7 @@
-{#- sideNav (0.7.5 batch 9, part T; ruling R52): label (the navigation's accessible name); groups [{ heading, items [{ text, href,
-    current }] }]. Each group is its name, in bold, and the list of its leaves, which the name labels (aria-labelledby), in the order
+{#- sideNav (0.7.5 batch 9, part T; ruling R52): label (the navigation's accessible name); title (words over the tree, the walkthrough
+    v0.4's "Rules and alerts"); caption (the page's caption, drawn over its heading); groups [{ heading, items [{ text, href,
+    current }] }]. The current leaf is marked with a bar and a grey fill, and a rule stands between the tree and the page (group 4, gap
+    row 13). Each group is its name, in bold, and the list of its leaves, which the name labels (aria-labelledby), in the order
     given. A group's name is not a heading: the page's own heading stays the first in the main landmark, and the page's outline its own.
     The current leaf is said, marked aria-current="page", and not linked; a leaf with no `href` is words alone. Plain links: no control
     and no script.
@@ -9,18 +11,28 @@
     the pack's own). With no group to draw, the content is drawn alone. Called as `{{ sideNav(p) }}`, the menu alone. -#}
 {% macro sideNavMenu(p) -%}
 <nav class="app-side-nav" aria-label="{{ p.label }}">
-{% for group in p.groups %}<p class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-2{% if not loop.first %} govuk-!-margin-top-6{% endif %}" id="side-nav-group-{{ loop.index }}">{{ group.heading }}</p>
+{% if p.title %}<p class="govuk-body app-side-nav__title">{{ p.title }}</p>
+{% endif %}{% for group in p.groups %}<div class="app-side-nav__group govuk-!-font-weight-bold govuk-!-margin-bottom-2{% if not loop.first %} govuk-!-margin-top-6{% endif %}" id="side-nav-group-{{ loop.index }}">{{ group.heading }}</div>
 <ul class="govuk-list" aria-labelledby="side-nav-group-{{ loop.index }}">
-{% for item in group.items %}<li>{% if item.current %}<strong aria-current="page">{{ item.text }}</strong>{% elif item.href %}<a class="govuk-link" href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+{% for item in group.items %}<li>{% if item.current %}<strong class="app-side-nav__current" aria-current="page">{{ item.text }}</strong>{% elif item.href %}<a class="govuk-link" href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
 {% endfor %}</ul>
 {% endfor %}</nav>
 {%- endmacro %}
+{% macro subTabs(p) -%}
+<nav class="app-sub-tabs" aria-label="{{ p.label }}"><ul class="app-sub-tabs__list">
+{% for item in p.groups[0].items %}<li class="app-sub-tabs__item{% if item.current %} app-sub-tabs__item--current{% endif %}">{% if item.current %}<strong aria-current="page">{{ item.text }}</strong>{% elif item.href %}<a class="govuk-link" href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+{% endfor %}</ul></nav>
+{%- endmacro %}
 {% macro sideNav(p) -%}
 {%- set drawn = p and p.groups and p.groups.length > 0 -%}
-{%- if caller -%}
-{%- if drawn -%}
-<div class="govuk-grid-row"><div class="govuk-grid-column-one-quarter">{{ sideNavMenu(p) }}</div><div class="govuk-grid-column-three-quarters">
+{%- if caller and drawn and p.layout == "tabs" -%}
+{{ subTabs(p) }}
 {{ caller() }}
+{%- elif caller -%}
+{%- if drawn -%}
+<div class="govuk-grid-row"><div class="govuk-grid-column-one-quarter app-side-nav__column">{{ sideNavMenu(p) }}</div><div class="govuk-grid-column-three-quarters">
+{% if p.caption %}<span class="govuk-caption-l">{{ p.caption }}</span>
+{% endif %}{{ caller() }}
 </div></div>
 {%- else -%}
 {{ caller() }}

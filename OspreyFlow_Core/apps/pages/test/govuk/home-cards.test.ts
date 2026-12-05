@@ -189,6 +189,17 @@ describe("Home's cards (ruling R18)", () => {
     expect([quiet?.figure, ...(quiet?.lines ?? [])]).toEqual(["0", "0 alerts waiting for you", "0 in your team's queue, 0 claimed by you"]);
   });
 
+  it("HC7: one figure style: every card with a number draws it as the figure, in the one figure class, and nothing else on a card is drawn large", async () => {
+    const cards = cardsOf(await homeFor(ALL));
+    const withFigure = cards.filter((c) => c.figure !== "").map((c) => c.name);
+    expect(withFigure).toEqual(["Analyse networks", "Rules and alerts"]);
+    for (const c of cards) {
+      // The figure is the pack's one figure span; no card draws a number in a heading class, a bold line or a size of its own.
+      expect(c.html.match(/class="[^"]*app-tile__figure(?![-\w])[^"]*"/g)?.length ?? 0, c.name).toBe(c.figure === "" ? 0 : 1);
+      expect(c.html, c.name).not.toMatch(/govuk-heading-xl|govuk-!-font-size-(48|80)|style="/);
+    }
+  });
+
   it("HC5: Admin says the services' health in one line", async () => {
     const all = cardsOf(await homeFor(["administer_system"], { system: [{ name: "Graph store", ok: true }, { name: "Search", ok: true }] }))[0];
     expect(all?.lines).toEqual(["✓ All 2 services healthy"]);
@@ -221,6 +232,8 @@ describe("Analyse networks' Continue (ruling R18)", () => {
   it("HC2: the cases open to you, and once a case's page is drawn, Continue: links it", async () => {
     const w = await casesWorld();
     const before = await w.glass();
+    // One figure style on every card (R79 ruling 3; gap row 5): the count is drawn as the figure, its words the figure's line.
+    expect(before?.figure).toBe("2");
     expect(before?.lines).toEqual(["2 cases open to you"]);
     const opened = await request(w.app).get("/cases?case=k-harbour").set("Cookie", w.cookie);
     expect(opened.status).toBe(200);

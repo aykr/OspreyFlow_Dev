@@ -126,9 +126,14 @@ def test_the_stylesheet_is_made_from_the_design_files_and_copies_none(built: Bui
     # The pages tree holds no stylesheet of its own: nothing was copied there.
     own = [p for root in (*PAGES_ROOTS, "apps/pages/server") for p in (CORE / root).rglob("*.css")]
     assert own == []
-    # The GOV.UK identity is the other tree's: none of its rules are in the Default stylesheet.
-    assert 'data-brand="govuk"' not in css
-    assert "govuk" not in css.lower()
+    # Since 0.7.5 (slice D4) the GOV.UK tree is the only tree, and its pages are drawn under the brand block (group 4 FRAME, the
+    # design-gap table's row 1; R79 points 1 and 2): `tokens.css`'s `[data-brand="govuk"]` rules are in the stylesheet, so the tokens
+    # resolve to GOV.UK's light palette and Arial. The GOV.UK identity's face is not (invariant I9): its conditional rule,
+    # `[data-govuk-typeface="on"]`, is left out, and no rule names GDS Transport.
+    # esbuild's minifier writes the selector unquoted (`[data-brand=govuk]{`); either spelling is the brand block.
+    assert re.search(r'\[data-brand="?govuk"?\]\{--n0:#ffffff', css)
+    assert "--ui:arial,sans-serif" in css
+    assert "data-govuk-typeface" not in css
     assert "GDS Transport" not in css
 
 

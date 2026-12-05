@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { closeAll, openPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
 import type { OpenedPage } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { follow, submit } from "../kit/scriptsOff.js";
@@ -86,6 +86,10 @@ describe("Figures against the UX rows (batch 4, R6)", () => {
     const shown = await submit(page, { button: "Show" }, {});
     expect(shown.status).toBe(200);
     expect(shown.url).toMatch(/^\/reports\?case=case-wing&weeks=12/);
-    expect((await follow(page, "See every alert in the queue")).url).toBe("/alert-queue?case=case-wing");
+    // The queue's link is drawn for a reader who can open the queue (hold review S3): the same world, its reader holding the gate.
+    const rec = recording(REC);
+    const gate = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["read_alert_queue", "triage_alerts", "read_reports", "read_data_feeds", "read_report_feed"] } } : a)) };
+    const holder = await openPage(at("case-wing"), { recording: gate });
+    expect((await follow(holder, "See every alert in the queue")).url).toBe("/alert-queue?case=case-wing");
   });
 });

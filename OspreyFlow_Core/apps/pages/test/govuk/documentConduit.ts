@@ -378,7 +378,8 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
         200,
         options.cases
           .filter((c) => c.owning_unit === reader.unit && reader.levels[c.id] !== undefined)
-          .map((c) => ({ id: c.id, name: `Case ${c.id}`, created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: reader.levels[c.id] })),
+          // Named as a case is, never by its id: the frame draws the name in "Where you are" (S2 (ii)), and no page shows an id.
+          .map((c) => ({ id: c.id, name: `Case ${c.id.replace(/^c-/, "")}`, created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: reader.levels[c.id] })),
       );
     }
     const listing = /^\/v1\/investigations\/([^/]+)\/ingest\/candidates$/.exec(path);

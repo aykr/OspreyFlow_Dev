@@ -8,6 +8,14 @@
 export const FRAME_READ = "GET /v1/me/rights" as const;
 export const SCHEME_READ = "GET /v1/handling-scheme" as const;
 export const FRAME_READS = [FRAME_READ, SCHEME_READ] as const;
+/**
+ * On a case's page whose own reads in that render did not include the person's own case list (`GET /v1/investigations`, no query), the
+ * frame reads it once, after the rights and before the scheme, to name the case in "Where you are" (0.7.5 group 4, the owner's answer
+ * S2 (ii); `server/requestReads.ts`). A page that read the list itself is not read again: its tests keep `FRAME_READS`.
+ */
+export const CASE_LIST_READ = "GET /v1/investigations" as const;
+export const CASE_FRAME_READS = [FRAME_READ, CASE_LIST_READ, SCHEME_READ] as const;
+export const CASE_FRAME_PATHS = ["/v1/me/rights", "/v1/investigations", "/v1/handling-scheme"] as const;
 export const FRAME_READ_PATH = "/v1/me/rights" as const;
 /** The same two reads as paths alone, for a test that pins the calls by path or address. */
 export const FRAME_PATHS = ["/v1/me/rights", "/v1/handling-scheme"] as const;
