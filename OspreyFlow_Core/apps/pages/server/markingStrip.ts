@@ -53,6 +53,22 @@ export function markingsDrawn(body: unknown): string[] {
     .filter((c): c is string => typeof c === "string" && c !== "");
 }
 
+/** Whether a page's own view says it could not read what it draws (`view.markingsUnread`). */
+export function markingsUnread(view: unknown): boolean {
+  return (view as { markingsUnread?: unknown } | null)?.markingsUnread === true;
+}
+
+/**
+ * The strip of a page whose items could not be read (the owner, 5 December 2026: never the floor): the person's clearance, never below
+ * the floor; a clearance the scheme does not know is shown as itself (SB6). With no clearance read, the scheme's highest; with neither the
+ * person nor the scheme read, the clearance alone is unknowable, and the floor is all that is left.
+ */
+export function unreadMarking(clearance: string | null, order: readonly string[] | null, floor: string | null): string {
+  if (clearance !== null) return order === null ? clearance : screenMarking([clearance], order, floor);
+  if (order !== null) return order[order.length - 1] as string;
+  return floor ?? "";
+}
+
 export interface MarkingSettings {
   forward: ForwardSettings | undefined;
   floor: string | null;
@@ -67,7 +83,11 @@ export function markingInFrame(settings: MarkingSettings): RequestHandler {
       const opts = typeof options === "function" ? {} : (options ?? {});
       const cb = (typeof options === "function" ? options : callback) as ((err: Error, html: string) => void) | undefined;
       const auth = req.session?.auth;
-      if (view === "error" || res.statusCode >= 400 || !auth || !settings.forward) {
+      // The owner, 5 December 2026: a page that could not read what it draws (past the cap, or a read that failed) says so as
+      // `view.markingsUnread`, and its strip is never the floor. Such a page is handled at 409 and 502 too; 401, 403 and 404 never are,
+      // so the 404 page stays the floor alone, the same for every reader, with no read.
+      const unread = markingsUnread((opts as { view?: unknown }).view) && (res.statusCode < 400 || res.statusCode === 409 || res.statusCode >= 500);
+      if (view === "error" || (res.statusCode >= 400 && !unread) || !auth || !settings.forward) {
         render(view, opts as object, cb);
         return;
       }
@@ -75,15 +95,22 @@ export function markingInFrame(settings: MarkingSettings): RequestHandler {
       const markings = viewMarkings((opts as { view?: unknown }).view);
       void (async () => {
         let order: string[] | null = null;
+        let clearance: string | null = null;
         try {
           const conduit = await conduitFor(forward, auth);
           const reply = await conduit({ path: v1("handling-scheme") });
           if (reply.status === 200) order = orderOf(reply.json);
+          if (unread) {
+            // The person's own record, read only on this path: their clearance stands in for what could not be read.
+            const me = await conduit({ path: v1("me") });
+            const said = me.status === 200 ? (me.json as { clearance?: unknown } | null)?.clearance : undefined;
+            clearance = typeof said === "string" && said !== "" ? said : null;
+          }
         } catch {
-          // Unreachable, or the session could not be renewed: the floor alone. The page answers for itself.
-          order = null;
+          // Unreachable, or the session could not be renewed: what was read so far. The page answers for itself.
         }
-        render(view, { ...(opts as object), frameMarking: stripMarking(markings, order, settings.floor) }, cb);
+        const frameMarking = unread ? unreadMarking(clearance, order, settings.floor) : stripMarking(markings, order, settings.floor);
+        render(view, { ...(opts as object), frameMarking }, cb);
       })().catch(next);
     }) as typeof res.render;
     next();

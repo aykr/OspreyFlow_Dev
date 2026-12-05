@@ -270,7 +270,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const datesWindow = datesAsked !== null && !("refused" in datesAsked) ? datesAsked : null;
   const datesRefused = datesAsked !== null && "refused" in datesAsked ? datesAsked.refused : undefined;
   const toCase = caseGraphHref(caseId);
-  const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
+  // A failed read: what the map draws is unread, and its strip is never the floor (the owner, 5 December 2026; `markingInFrame`).
+  const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase, markingsUnread: true }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
@@ -317,7 +318,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (members.status === 409) {
         const limit = limitView(members.json);
         if (limit === undefined) throw new Unreadable();
-        res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase }));
+        res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase, markingsUnread: true }));
         return;
       }
       if (refused(members)) return notFound(res);
@@ -331,7 +332,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
         const limit = limitView(reply.json);
         if (limit === undefined) throw new Unreadable();
-        res.status(409).render("case-map", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase }));
+        res.status(409).render("case-map", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, markingsUnread: true }));
         return;
       }
       if (refused(reply)) return notFound(res);

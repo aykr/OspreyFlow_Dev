@@ -459,7 +459,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(res.text).not.toContain("<table");
     expect(res.text).not.toContain('id="case-map"');
     expect(res.text).not.toContain(MODULE_FILE);
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}/views/v-depots`]);
+    // Then, past the cap, the strip's own reads: the scheme and the person's clearance (the owner, 5 December 2026: never the floor).
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}/views/v-depots`, "GET /v1/handling-scheme", "GET /v1/me"]);
   });
 
   it("MP29: every refusal of the view is the 404 page of a path nothing serves; a reader without investigate is told so, with no map and no table", async () => {

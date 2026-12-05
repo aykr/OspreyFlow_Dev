@@ -183,6 +183,8 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       // 0.7.5 group 4 (f): the working set's members, as the person sees them, for the marking strip.
       `GET /v1/investigations/${CASE}/working-set/members`,
       ...FRAME_READS,
+      // This fixture answers no members read, so what the graph draws is unread: the strip reads the person's clearance (never the floor).
+      "GET /v1/me",
     ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
   });
