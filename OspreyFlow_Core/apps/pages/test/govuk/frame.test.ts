@@ -502,6 +502,9 @@ describe("the GOV.UK identity", () => {
     // S4 (0.7.5): the pack's stylesheet names no face; it reads `--pack-font`, which only this stylesheet sets, so the components
     // take the GOV.UK typeface on a gov.uk address with the switch on, and the plain stack everywhere else (REQ-077, REQ-009).
     expect(css.text).toContain(':root{--pack-font:"GDS Transport",arial,sans-serif}');
+    // Group 4 FRAME (0.7.5): the page is drawn under the brand block, whose `--ui` is Arial; the identity's stylesheet sets `--ui` too,
+    // so the design files' own text takes the same face as the components (one face: R79 point 2).
+    expect(css.text).toContain(':root{--ui:"GDS Transport",arial,sans-serif}');
     const faces = [...css.text.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1] as string);
     expect(faces).toHaveLength(4);
     const folder = sheet.slice(0, sheet.lastIndexOf("/") + 1);
