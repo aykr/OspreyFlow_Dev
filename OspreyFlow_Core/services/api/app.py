@@ -616,7 +616,7 @@ from .add_by_identifiers import (
     TooManyIdentifiersError,
     resolve_identifiers,
 )
-from .admin_people import OTHER_UNIT, AdminPeopleStore, DisableRefused, recipients
+from .admin_people import OTHER_UNIT, AdminPeopleStore, DisableRefused, answering, recipients
 from .alert_routing import answers_for_datasets, leads_today
 from .alerts import (
     AlertNotFoundError,
@@ -11673,6 +11673,119 @@ async def list_ingest_connections(
             continue
         shown.append(c.model_copy(update={"settings": None, "datasets": []}))
     return shown
+
+
+# --- Admin › Cases and a person's reach (R90, ADR-052 Amendment 13) ------------------------------
+
+
+class AdminCaseDataset(BaseModel):
+    id: str
+    name: str
+
+
+class AdminCasePerson(BaseModel):
+    id: str
+    name: str | None = None
+
+
+class AdminCaseRow(BaseModel):
+    """A case as Admin › Cases shows it: its name, the dataset it reads, its unit and Author;
+    never anything inside it."""
+
+    id: str
+    name: str
+    unit: str
+    dataset: AdminCaseDataset | None
+    authors: list[AdminCasePerson]
+    #: No Author can sign in (none named, or each disabled, gone or of another unit): nobody can
+    #: rename it, hand it over or send its additions until an administrator names one.
+    no_author: bool
+
+
+@app.get("/v1/admin/cases", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def admin_cases_route(
+    principal: PrincipalDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    identity_admin: IdentityAdminDep,
+    principal_names: PrincipalNamesDep,
+    audit: AuditDep,
+) -> list[AdminCaseRow]:
+    """Admin › Cases (R90): every live case of the administrator's unit (`schemas.units`), newest
+    first, with the dataset it reads, its unit and its Authors by name, and "No Author" flagged.
+    Change Author is `name_an_author_route`."""
+    people = await identity_admin.list_people()
+    rows: list[AdminCaseRow] = []
+    for case, authors in await investigations.admin_cases_of(units_of(principal)):
+        answers = answering(people, "", case.owning_unit)
+        reads = await datasets.chosen_of_case(case.id)
+        people_named = [a for a in authors if not a.startswith(TEAM_GRANT_PREFIX)]
+        names = await principal_names.display_names(people_named) or {}
+        rows.append(
+            AdminCaseRow(
+                id=case.id,
+                name=case.name,
+                unit=case.owning_unit,
+                dataset=AdminCaseDataset(id=reads[0].id, name=reads[0].name) if reads else None,
+                authors=[AdminCasePerson(id=a, name=names.get(a)) for a in people_named],
+                no_author=not any(answers(a) for a in authors),
+            )
+        )
+    await audit.record(principal=principal, action="list_admin_cases", resolved_query={},
+                       result_cardinality=len(rows))  # fmt: skip
+    return rows
+
+
+class PersonReach(BaseModel):
+    """What a person can reach (R90, Admin › a person): their unit and whether it is on the list,
+    the unit's datasets, what their role does with the unit's cases (`works`, `reads` or
+    `none`), their clearance and their codes. Never a list of cases."""
+
+    unit: str | None
+    unit_on_the_list: bool
+    datasets: list[AdminCaseDataset]
+    cases: Literal["works", "reads", "none"]
+    clearance: str | None
+    handling_codes: list[str]
+
+
+@app.get(
+    "/v1/admin/people/{user_id}/reach",
+    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+)
+async def person_reach_route(
+    user_id: str,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    datasets: DatasetsDep,
+    units: OrgUnitsDep,
+    custom_roles: CustomRolesDep,
+    audit: AuditDep,
+) -> PersonReach:
+    """A person of the administrator's own unit, as Admin › a person shows "What <name> can
+    reach". Another unit's person, or one the directory doesn't hold, is the same 404."""
+    person = next((p for p in await identity_admin.list_people() if p.id == user_id), None)
+    if person is None or not unit_among(person.org_unit, principal):
+        raise HTTPException(status_code=404, detail={"error": "person_not_found"})
+    rights = rights_for(person.roles, await custom_roles.current_rights())
+    unit = person.org_unit or None
+    held = sorted(
+        (d for d in await datasets.list_all() if unit_among(d.owning_unit, person)),
+        key=lambda d: (d.name.casefold(), d.id),
+    )
+    cases: Literal["works", "reads", "none"] = (
+        "works" if Right.WORK_CASES in rights else "reads" if Right.READ_CASES in rights else "none"
+    )
+    await audit.record(principal=principal, action="read_person_reach",
+                       resolved_query={"user_id": user_id}, result_cardinality=1)  # fmt: skip
+    return PersonReach(
+        unit=unit,
+        unit_on_the_list=await units.is_declared(unit),
+        datasets=[AdminCaseDataset(id=d.id, name=d.name) for d in held],
+        cases=cases,
+        clearance=person.clearance,
+        handling_codes=sorted(person.receivable_handling_codes),
+    )
 
 
 # --- Admin › Organisation and units (R89, ADR-145 Amendment 21) -----------------------------------

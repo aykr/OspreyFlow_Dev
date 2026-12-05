@@ -312,6 +312,9 @@ ROUTE_RIGHTS = {
     "list_units_route": "manage_people",
     "add_unit_route": "manage_people",
     "remove_unit_route": "manage_people",
+    # R90: Admin › Cases, and a person's "What <name> can reach".
+    "admin_cases_route": "administer_system",
+    "person_reach_route": "manage_people",
     "put_places_shown_route": "administer_system",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",

@@ -771,6 +771,27 @@ class InvestigationStore:
             )
         return {r["id"]: (r["name"] or "", bool(r["removed"])) for r in rows}
 
+    async def admin_cases_of(self, units: Sequence[str]) -> list[tuple[Investigation, list[str]]]:
+        """Admin › Cases (R90): every live case of `units`, newest first, with its Authors by
+        account id (a team's as `team:<id>`). Names nothing inside a case; no level is read, the
+        route's right (`administer_system`) and the administrator's unit are the gate."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT i.id, i.name, i.created_at, i.created_by, i.owning_unit, i.domains, "
+                "COALESCE((SELECT array_agg(g.account_id ORDER BY g.account_id) "
+                "FROM investigation_grants g WHERE g.investigation_id = i.id "
+                "AND g.level = 'author'), '{}') AS authors "
+                "FROM investigations i WHERE i.owning_unit = ANY($1::text[]) "
+                "AND i.removed_at IS NULL ORDER BY i.created_at DESC, i.id DESC",
+                list(units),
+            )
+        found = []
+        for r in rows:
+            fields = {k: r[k] for k in ("id", "name", "created_at", "created_by", "owning_unit")}
+            fields.update(_domain_fields(r))
+            found.append((Investigation(**fields), list(r["authors"])))
+        return found
+
     async def live_cases_by_unit(self) -> dict[str, int]:
         """How many live (not removed) cases each unit holds: Admin › Organisation and units'
         counts (R89), and what keeps a unit from being removed. Names nothing of any case; the

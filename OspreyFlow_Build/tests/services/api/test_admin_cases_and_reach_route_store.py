@@ -29,6 +29,7 @@ import pytest
 from services.api.app import (
     app,
     get_audit,
+    get_custom_roles,
     get_datasets,
     get_identity_admin,
     get_investigations,
@@ -82,6 +83,11 @@ class _Audit:
         return None
 
 
+class _Roles:
+    async def current_rights(self, ids: Any = None) -> dict[str, Any]:
+        return {}
+
+
 @pytest.fixture
 async def world() -> AsyncIterator[SimpleNamespace]:
     base = PostgresConfig.from_env().dsn
@@ -126,6 +132,7 @@ async def get(w: SimpleNamespace, who: Principal, path: str) -> httpx.Response:
     app.dependency_overrides[get_identity_admin] = _Directory
     app.dependency_overrides[get_principal_names] = _Names
     app.dependency_overrides[get_org_units] = lambda: InMemoryOrgUnitStore([NORTH, SOUTH])
+    app.dependency_overrides[get_custom_roles] = _Roles
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://t"
@@ -162,8 +169,8 @@ async def test_what_a_person_can_reach(world: SimpleNamespace) -> None:
     assert answer.status_code == 200, answer.text
     assert answer.json() == {
         "unit": NORTH, "unit_on_the_list": True,
-        "datasets": [{"id": "pid", "name": "Prison Intelligence Dataset (synthetic demo)"},
-                     {"id": "port", "name": "Port freight review (synthetic demo)"}],
+        "datasets": [{"id": "port", "name": "Port freight review (synthetic demo)"},
+                     {"id": "pid", "name": "Prison Intelligence Dataset (synthetic demo)"}],
         "cases": "works", "clearance": "OFFICIAL", "handling_codes": ["H"],
     }  # fmt: skip
     reader = (await get(world, ADMIN, "/v1/admin/people/rae/reach")).json()
