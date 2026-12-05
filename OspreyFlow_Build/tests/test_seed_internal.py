@@ -875,7 +875,7 @@ def test_without_the_environment_the_data_root_is_the_sibling_as_before(
 #   (`test_the_three_flags_are_refused_for_another_dataset_and_together`);
 # - the command line not knowing them (`test_the_command_line_accepts_the_three_flags`).
 
-PID_CASE = "Prison Intelligence Dataset (synthetic demo)"
+PID_CASE = "Fenwick Moor throw-overs"
 
 
 def _pid(repo: Path, runner: Runner, **kwargs: object) -> list[str]:
