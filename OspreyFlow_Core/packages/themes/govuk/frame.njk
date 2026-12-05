@@ -71,6 +71,8 @@
 {#- On a case's page whose Ask panel is not open, the sentence that answers are suggested by AI, the bar's Ask link's description, for a
     screen reader alone; off the context bar (the owner's answer of 5 December 2026, 12:21, point 2), inside a landmark. -#}
 {% if caseBar and caseBar.caseId and not caseBar.askPanelOpen %}<p class="app-ask-said govuk-visually-hidden" id="ask-ai-said">{{ caseBar.words.suggested }}</p>
+{% endif %}{#- FE2: the case's own navigation, at the top of every case page's own render. -#}
+{% if caseBar and caseBar.caseId and caseBar.tabs %}{% include "case-tabs.njk" %}
 {% endif %}{% block content %}{% endblock %}
 </main>
 </div>

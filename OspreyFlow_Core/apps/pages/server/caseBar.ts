@@ -31,6 +31,7 @@
  *
  * Nothing is drawn for a session that is not signed in.
  */
+import { caseTabsFor } from "./caseTabs.js";
 import type { RequestHandler } from "express";
 
 import { CASE_BAR_WORDS } from "./views/caseBarWords.js";
@@ -121,7 +122,10 @@ export function caseBarInFrame(): RequestHandler {
       // the sentence the Ask link is described by, and the frame does not say it again (the owner's answer of 12:21, point 2).
       const shown = opts["view"] as { kind?: unknown; ask?: unknown } | undefined;
       const askPanelOpen = shown?.kind === "live" && shown.ask !== undefined && shown.ask !== null;
-      render(view, { ...opts, caseBar: { ...bar, askHref, askPanelOpen, ...about } }, cb);
+      // FE2: the case's own navigation (views as tabs, This case's links), on the same pages as the bar, drawn by the frame.
+      const served = (req.app?.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
+      const tabs = caseTabsFor(req.path, bar.caseId, served);
+      render(view, { ...opts, caseBar: { ...bar, askHref, askPanelOpen, tabs, ...about } }, cb);
     }) as typeof res.render;
     next();
   };

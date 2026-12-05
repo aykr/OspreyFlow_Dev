@@ -686,8 +686,13 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       const casePage = (await getAs(w, s, pageOf("c-harbour"))).text;
       const link = settingsOf("c-harbour").replace(/&/g, "&amp;");
       expect(casePage).toContain(link);
-      expect(linkProblems(casePage.replace(`href="${link}"`, `tabindex="-1" href="${link}"`), "c-harbour")).not.toEqual([]);
-      expect(linkProblems(casePage.replace(`href="${link}"`, 'href="/cases"'), "c-harbour")).not.toEqual([]);
+      // The page's own link, the last: the case's navigation (FE2, the frame's) draws the same address first.
+      const lastly = (html: string, from: string, to: string): string => {
+        const at = html.lastIndexOf(from);
+        return html.slice(0, at) + to + html.slice(at + from.length);
+      };
+      expect(linkProblems(lastly(casePage, `href="${link}"`, `tabindex="-1" href="${link}"`), "c-harbour")).not.toEqual([]);
+      expect(linkProblems(lastly(casePage, `href="${link}"`, 'href="/cases"'), "c-harbour")).not.toEqual([]);
       const unknown = await getAs(w, s, NOWHERE);
       expect(refusalProblems({ status: 404, text: unknown.text.replace("</main>", "<p>investigation_not_found</p></main>") }, unknown)).not.toEqual([]);
       expect(refusalProblems({ status: 403, text: unknown.text }, unknown)).not.toEqual([]);

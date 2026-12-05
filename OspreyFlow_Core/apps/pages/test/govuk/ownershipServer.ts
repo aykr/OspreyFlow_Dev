@@ -21,11 +21,11 @@ import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
-import { CASE_BAR_STOPS_LEVEL_ALONE } from "../support/caseBar.js";
+import { CASE_BAR_STOPS_LEVEL_ALONE, caseNavStops } from "../support/caseBar.js";
 
 /** The frame's stops before the page's own: the reader's place, the sign-out and the account link (HM2, SI1). */
 // The Ownership pages need `trace_ownership`, not investigate: their bar offers no About this case (R54 review M1).
-const FRAME_TOP = [...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE];
+const FRAME_TOP = [...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_LEVEL_ALONE, ...caseNavStops(null)];
 
 const WORLD = ownershipWorld();
 export const CASE_ID = WORLD.case_id;

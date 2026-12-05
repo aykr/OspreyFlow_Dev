@@ -14,7 +14,7 @@ import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { SEARCH_PAGE_BAR_STOPS, CRUMB_STOP } from "../support/caseBar.js";
+import { CRUMB_STOP, SEARCH_PAGE_BAR_STOPS, caseNavStops } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 
@@ -61,7 +61,7 @@ export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
   "a: Your account",
-  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP),
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
   "input: Words to search for",
   ...DATE_STOPS,
   "button: Search",
@@ -74,7 +74,7 @@ export const RESULTS_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
   "a: Your account",
-  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP),
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
   "input: Words to search for",
   "input: All (23)",
   "input: Quay ledger (12)",

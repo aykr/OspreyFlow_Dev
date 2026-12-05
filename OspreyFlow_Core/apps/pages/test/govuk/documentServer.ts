@@ -27,7 +27,7 @@ import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
-import { CASE_BAR_STOPS } from "../support/caseBar.js";
+import { CASE_BAR_STOPS, caseNavStops } from "../support/caseBar.js";
 import { CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
@@ -81,13 +81,13 @@ export const KEYBOARD_DOCUMENTS: Doc[] = [
 
 /** The stops of a document's page: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
 // A document with text links to the page that marks words in it (slice GG3f1), before the way back.
-export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A picture with no text: nothing to mark, so no link to mark words (slice GG3f1). */
-export const PHOTO_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const PHOTO_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A kept text's page has the file's link before the ways back. */
-export const KEPT_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const KEPT_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A film's page has one stop more, the film's own controls, before the ways back. */
-export const FILM_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const FILM_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withDocuments(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
@@ -189,7 +189,7 @@ export const ADD_TAB_ORDER = [
   "a: Home",
   ...GLASS_PLACE_STOPS,
   "a: Your account",
-  "button: Sign out", ...CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE, // Add a file: its gate is a right other than investigate (R54 review M1)
+  "button: Sign out", ...CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE, ...caseNavStops(null), // Add a file: its gate is a right other than investigate (R54 review M1)
   "input#marking",
   "input#legal-basis",
   "input#file-to-add",

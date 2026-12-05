@@ -16,14 +16,13 @@
 {% from "ui/textarea.njk" import textarea %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
-{% from "graph-map-switch.njk" import graphMapSwitch %}
 {% block content %}
 {% if view.kind == "map" %}
 {% set bw = view.boundaryWords %}
 {% if view.boundary.problem %}<div tabindex="-1" autofocus>{{ errorSummary({ title: bw.problemTitle, errors: [{ text: view.boundary.problem, href: "#case-map-boundary" }] }) }}</div>{% endif %}
 <h1>{{ view.heading }}</h1>
 {#- Batch 7 (R68): the Graph | Map switch, under the case's title. -#}
-{{ graphMapSwitch(view.graphSwitch) }}
+{#- The Graph | Map switch is the case's views' tabs now (FE2: the frame's `views/case-tabs.njk`). -#}
 {% if view.noPlaces %}<div id="case-map-no-places">{{ inset({ text: view.noPlaces }) }}</div>{% endif %}
 {#- A drawn boundary (0.7.5 batch 6, slice M4, REQ-023): the count of places inside, said as the page arrives, above the map, with the
     actions on them. -#}

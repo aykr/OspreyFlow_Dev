@@ -35,6 +35,8 @@ import type { PlaceId } from "@ospreyflow/glass-shared";
 
 import { conduitFor, v1 } from "./conduit.js";
 import { sectionsFor, treeFor } from "./navSections.js";
+import { caseTabsForRights } from "./caseTabs.js";
+import type { CaseTabs } from "./caseTabs.js";
 import type { ForwardSettings } from "./config.js";
 
 /** Each place's GOV.UK page, in the order a place's own page is chosen when it has more than one (Admin's `/admin` once it exists). */
@@ -190,6 +192,9 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         // A page of a side tree is drawn the window's width, the tree at its edge (the final prototype's Rules and alerts). Only here, on
         // a page's own render below 400, so a refusal stays the unknown path's page byte for byte.
         const width = tree !== undefined && (tree as { layout?: string }).layout === undefined ? { frameWidth: "full" } : {};
+        // FE2: the case's own navigation offers only the pages the reader's rights open (R54), the rights read here.
+        const bar = (opts as { caseBar?: { tabs?: CaseTabs } }).caseBar;
+        if (bar?.tabs !== undefined) (opts as { caseBar: { tabs: CaseTabs } }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights) };
         render(view, places === undefined ? { ...(opts as object), ...width } : { ...(opts as object), ...width, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;

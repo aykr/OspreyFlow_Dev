@@ -19,7 +19,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { ALL_PAGES } from "../../server/allPages.js";
 import { partTexts } from "../support/caseParts.js";
-import { CASE_BAR_STOPS_BY_ID } from "../support/caseBar.js";
+import { CASE_BAR_STOPS_BY_ID, caseNavStops } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 export const KEYBOARD_CASES: Case[] = [
@@ -72,13 +72,13 @@ const CONTENTS_STOPS = [
 ];
 const FORM_STOPS = ["input#view-name: Name", "input#from-day: Day", "input#from-month: Month", "input#from-year: Year", "input#to-day: Day", "input#to-month: Month", "input#to-year: Year", "button: Save the view"];
 const END_STOPS = ["a: See this case's whiteboards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
-export const CASE_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...CONTENTS_STOPS, ...END_STOPS];
+export const CASE_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), ...CONTENTS_STOPS, ...END_STOPS];
 /** The stops of the keyboard's case with its two views: each view's link, then share and delete on the person's own, among the rest. */
 export const VIEWS_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
   ...GLASS_PLACE_STOPS,
-  "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID,
+  "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null),
   ...CONTENTS_STOPS,
   // The brief's page, for the case's Author (slice GR1g1): the keyboard's reader is k-harbour's.
   "a: Change the brief",
@@ -94,9 +94,9 @@ export const VIEWS_TAB_ORDER = [
   ...END_STOPS,
 ];
 /** The stops of the page that asks before a delete: its one button, and the way back to the case. */
-export const ASKING_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, "button: Delete the view", "a: No, go back to the case", ...FOOTER_TAB_STOPS];
+export const ASKING_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), "button: Delete the view", "a: No, go back to the case", ...FOOTER_TAB_STOPS];
 /** The stops of a case's settings page (slice GR1f1): no control of its own, only the ways back. */
-export const SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The stops of the list for a creator: *New case* comes before the table's links. */
 export const CREATOR_LIST_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", "input: ", "button: Search", "a: New case", "a: Harbour watch", "a: About this case for Harbour watch", "a: Ferry routes", "a: About this case for Ferry routes", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
@@ -151,7 +151,7 @@ export async function focused(page: Page): Promise<string> {
 const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "share_case"] } as const;
 /** The stops of the settings page for the case's Author holding the right to share cases (slice GR1f3): the change's checked radio
  * (a radio group is one stop), its button, and the ways back. */
-export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS_BY_ID, ...caseNavStops(null), "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" | "sharer" = "reader"): Promise<void> {
   const token = bearer();

@@ -43,14 +43,17 @@ const DEPOTS = Array.from({ length: 12 }, (_, i) => `Depot ${String.fromCharCode
 const UNPLACED = ["Night driver", "Order 2042"];
 
 /** The switch: the nav straight after the page's h1, its two links' words, addresses and which is marked as the page. */
-function switchOf(html: string): { label: string; links: { text: string; href: string; current: string | null }[] } | undefined {
+/** The Graph | Map switch (R68), which the case's views' tabs are since FE2 (`views/case-tabs.njk`): Graph and Map, each its address, the
+ * page the person is on said and not linked (`href` null, `current` "page"). */
+function switchOf(html: string): { label: string; links: { text: string; href: string | null; current: string | null }[] } | undefined {
   const d = doc(html);
-  const h1 = d.querySelector("main h1");
-  const next = h1?.nextElementSibling;
-  if (!next || next.tagName !== "NAV") return undefined;
+  const nav = d.querySelector("main nav[aria-label='Views of this case']");
+  if (!nav) return undefined;
   return {
-    label: next.getAttribute("aria-label") ?? "",
-    links: Array.from(next.querySelectorAll("a")).map((a) => ({ text: words(a), href: a.getAttribute("href") ?? "", current: a.getAttribute("aria-current") })),
+    label: nav.getAttribute("aria-label") ?? "",
+    links: Array.from(nav.querySelectorAll("li"))
+      .filter((li) => ["Graph", "Map"].includes(words(li)))
+      .map((li) => ({ text: words(li), href: li.querySelector("a")?.getAttribute("href") ?? null, current: li.querySelector("[aria-current]")?.getAttribute("aria-current") ?? null })),
   };
 }
 
@@ -144,33 +147,34 @@ describe("the graph's map past the cap (the review's M1b)", () => {
 });
 
 describe("the Graph | Map switch (R68)", () => {
-  it("GM5: under the map's title, Graph and Map as plain links; the graph's map marked as the page; a view's map marks neither; the case bar kept", async () => {
+  it("GM5: the case's views' tabs are the switch (FE2): on the map, Graph a link and Map the page; a view's map marks Map too; the case bar kept", async () => {
     const now = await openPage(GRAPH_MAP, { recording: graphMapWorld() });
     expect(switchOf(now.html)).toEqual({
-      label: "Show this case as",
+      label: "Views of this case",
       links: [
         { text: "Graph", href: `/cases/graph?case=${CASE}`, current: null },
-        { text: "Map", href: GRAPH_MAP, current: "page" },
+        { text: "Map", href: null, current: "page" },
       ],
     });
     expect(doc(now.html).querySelector("[data-case-bar]")).not.toBeNull();
     const viewMap = await openPage(VIEW_MAP, { recording: graphMapWorld() });
     expect(viewMap.status).toBe(200);
+    // A saved view's map is the Map view too (saved views go with FC1, R96).
     expect(switchOf(viewMap.html)?.links).toEqual([
       { text: "Graph", href: `/cases/graph?case=${CASE}`, current: null },
-      { text: "Map", href: GRAPH_MAP, current: null },
+      { text: "Map", href: null, current: "page" },
     ]);
     expect(doc(viewMap.html).querySelector("[data-case-bar]")).not.toBeNull();
   }, 30_000);
 
-  it("GM6: under the graph's title, Graph marked as the page and Map; Graph -> Map -> Graph with scripts off", async () => {
+  it("GM6: on the graph, Graph the page and Map the graph's map (R68); Graph -> Map -> Graph with scripts off", async () => {
     const both = { answers: [...recording("graph").answers, ...forCase(graphMapWorld(), "c-harbour").answers] } as Recording;
     const graph = await openPage("/cases/graph?case=c-harbour", { recording: both });
     expect(graph.status).toBe(200);
     expect(switchOf(graph.html)).toEqual({
-      label: "Show this case as",
+      label: "Views of this case",
       links: [
-        { text: "Graph", href: "/cases/graph?case=c-harbour", current: "page" },
+        { text: "Graph", href: null, current: "page" },
         { text: "Map", href: "/cases/map?case=c-harbour&graph=now", current: null },
       ],
     });

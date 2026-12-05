@@ -1,0 +1,75 @@
+/**
+ * The case's own navigation on every case page (FE2; R100; the final prototype's case pages): **Views of this case** as tabs (Graph, Map,
+ * Timeline, Board, Submitted data), the page's own current and said, not linked; then **This case** as a row of links (Where to start,
+ * Reports, Dossiers, Case settings) and **More tools**, folded, for the case's other pages. Reports comes before Dossiers (R100).
+ *
+ * Each link is drawn only where the tree serves its page (`served`): a link to a path nothing serves would be a dead link. Submitted data
+ * (FC11) and the case's Dossiers (FS2) join as their pages land. Presentation only, never a gate: each page's own read decides.
+ */
+
+export interface CaseTab {
+  text: string;
+  /** `null` for the page the person is on: said, not linked. */
+  href: string | null;
+  current: boolean;
+}
+
+export interface CaseLink {
+  text: string;
+  href: string;
+  /** A right the page's own read asks: a reader without it is not offered the link (R54: nothing offered leads to Page not found). */
+  needs?: string;
+}
+
+export interface CaseTabs {
+  views: CaseTab[];
+  links: CaseLink[];
+  more: CaseLink[];
+}
+
+/** The views, in the prototype's order: each its path, and the paths that are the same view (the map's near-a-place page is the map's). */
+const VIEWS: readonly { text: string; path: string; also?: readonly string[]; tail?: string }[] = [
+  { text: "Graph", path: "/cases/graph" },
+  // R68 (option b): the Map tab is the graph's map, the items on the graph now, as the Graph | Map switch was; the tabs replace that switch.
+  { text: "Map", path: "/cases/map", also: ["/cases/map/near"], tail: "&graph=now" },
+  { text: "Timeline", path: "/cases/timeline" },
+  { text: "Board", path: "/cases/boards" },
+  { text: "Submitted data", path: "/cases/submitted" },
+];
+
+/** The case's other pages, under More tools, in the case parts' order (`views/casePartsWords.ts`). */
+const MORE: readonly { text: string; path: string; needs?: string }[] = [
+  { text: "Explore the case's data", path: "/cases/explore", needs: "investigate" },
+  { text: "Query builder", path: "/cases/patterns", needs: "investigate" },
+  { text: "Find connections", path: "/cases/connections" },
+  { text: "Find paths", path: "/cases/paths" },
+  { text: "Site plans", path: "/cases/sites" },
+  { text: "Add items from a list", path: "/cases/graph/add" },
+  { text: "Link types in this case", path: "/cases/link-types" },
+  { text: "The case's assessment", path: "/cases/assessment" },
+  { text: "The case's history", path: "/cases/history", needs: "investigate" },
+];
+
+/** The case's navigation for a page at `path` in case `caseId`, with the paths the tree serves. */
+export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<string>): CaseTabs {
+  const q = `?case=${encodeURIComponent(caseId)}`;
+  const views = VIEWS.filter((v) => served.has(v.path)).map((v) => {
+    const current = path === v.path || (v.also ?? []).includes(path);
+    return { text: v.text, href: current ? null : `${v.path}${q}${v.tail ?? ""}`, current };
+  });
+  const links = [
+    ...(served.has("/cases/explore") ? [{ text: "Where to start", href: `/cases/explore${q}#starters`, needs: "investigate" }] : []),
+    // R100: Reports before Dossiers. The case's Dossiers (FS2) join here once their page is served.
+    ...(served.has("/reports") ? [{ text: "Reports", href: `/reports${q}`, needs: "read_reports" }] : []),
+    ...(served.has("/cases/dossiers") ? [{ text: "Dossiers", href: `/cases/dossiers${q}` }] : []),
+    ...(served.has("/cases") ? [{ text: "Case settings", href: `/cases${q}&settings=1`, needs: "investigate" }] : []),
+  ];
+  const more = MORE.filter((m) => served.has(m.path) && m.path !== path).map((m) => ({ text: m.text, href: `${m.path}${q}`, ...(m.needs ? { needs: m.needs } : {}) }));
+  return { views, links, more };
+}
+
+/** The navigation for a reader with `rights` (`null`: unread): a link whose page asks a right they do not hold is left out (R54). */
+export function caseTabsForRights(tabs: CaseTabs, rights: ReadonlySet<string> | null): CaseTabs {
+  const offered = (l: CaseLink): boolean => l.needs === undefined || rights?.has(l.needs) === true;
+  return { views: tabs.views, links: tabs.links.filter(offered), more: tabs.more.filter(offered) };
+}

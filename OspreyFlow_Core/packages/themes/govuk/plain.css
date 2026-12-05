@@ -121,6 +121,15 @@
 .app-sub-tabs__list { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 30px; padding: 0; border-bottom: 1px solid #b1b4b6; }
 .app-sub-tabs__item { margin: 0 4px 0 0; padding: 8px 16px; background: #f3f2f1; border: 1px solid transparent; border-bottom: 0; font-size: 1rem; }
 .app-sub-tabs__item--current { background: #ffffff; border-color: #b1b4b6; margin-bottom: -1px; }
+/* FE2: the case's own navigation (the final prototype): the case's name and its views' tabs on one line, This case's links under them. */
+.app-case-header { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 20px; margin-bottom: 20px; }
+.app-case-header__name { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; }
+.app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; }
+.app-case-links { flex-basis: 100%; }
+.app-case-links__list { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 1rem; }
+.app-case-links__more summary { color: #1d70b8; text-decoration: underline; cursor: pointer; }
+.app-case-links__tools { list-style: none; margin: 10px 0 0; padding: 0; }
+.app-case-links__tools li { margin-bottom: 5px; }
 .app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; margin-top: 30px; }
 /* Card top rules are black (FRAME_SKETCH_v3: blue is for links only). */
 .app-tile { list-style: none; border-top: 5px solid #0b0c0c; padding-top: 15px; }

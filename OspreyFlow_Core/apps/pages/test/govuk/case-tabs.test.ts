@@ -5,13 +5,14 @@
  * tree serves its page (a link to a path nothing serves would be a dead link): Submitted data and Dossiers' list come with FC11 and FS2.
  * Which test fails (rule 12):
  *  - a case page without the views' tabs, a tab out of the prototype's order, or the page's own tab not current -> CT1, CT2
- *  - This case's links out of order (Reports after Dossiers), or a link to a page not served                     -> CT3
+ *  - This case's links out of order (Reports after Dossiers), a link to a page not served, or to one the reader's
+ *    rights do not open (R54: nothing offered leads to Page not found)                                          -> CT3
  *  - the navigation on a page that is no case's, or on a refusal                                                  -> CT4
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { closeAll, openPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
 
 afterEach(closeAll);
 
@@ -33,7 +34,8 @@ describe("the case's own navigation (FE2)", () => {
     expect(words(header?.querySelector(".app-case-header__name"))).toBe("Quay lights");
     expect(tabs(d)).toEqual([
       ["Graph", "/cases/graph?case=c-quay", false],
-      ["Map", "/cases/map?case=c-quay", false],
+      // R68: the Map tab is the graph's map, as the Graph | Map switch it replaces was.
+      ["Map", "/cases/map?case=c-quay&graph=now", false],
       ["Timeline", null, true],
       ["Board", "/cases/boards?case=c-quay", false],
     ]);
@@ -46,14 +48,28 @@ describe("the case's own navigation (FE2)", () => {
     expect(await current("/cases/boards?case=c-quay", "batch8-boards")).toBe("Board");
   });
 
-  it("CT3: This case: Where to start, Reports, Case settings, then More tools, folded; Reports before any Dossiers; each served", async () => {
-    const d = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);
+  it("CT3: This case: Where to start, Reports, Case settings, then More tools, folded; Reports before any Dossiers; each served and each the reader's rights open (R54)", async () => {
+    // The timeline's reader holds investigate alone: no Reports, whose page asks read_reports.
+    const own = doc((await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" })).html);
+    expect(links(own)).toEqual([
+      ["Where to start", "/cases/explore?case=c-quay#starters"],
+      ["Case settings", "/cases?case=c-quay&settings=1"],
+      ["More tools", null],
+    ]);
+    const rec = recording("timeline-days");
+    const reports = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["investigate", "read_reports"] } } : a)) };
+    const d = doc((await openPage("/cases/timeline?case=c-quay", { recording: reports })).html);
     expect(links(d)).toEqual([
       ["Where to start", "/cases/explore?case=c-quay#starters"],
       ["Reports", "/reports?case=c-quay"],
       ["Case settings", "/cases?case=c-quay&settings=1"],
       ["More tools", null],
     ]);
+    // Without investigate, the pages that ask it are not offered: Where to start, Case settings, Explore, Query builder, the history.
+    const none = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: ["read_reports"] } } : a)) };
+    const bare = doc((await openPage("/cases/timeline?case=c-quay", { recording: none })).html);
+    expect(links(bare).map(([text]) => text)).toEqual(["Reports", "More tools"]);
+    expect(Array.from(bare.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a))).not.toContain("Query builder");
     const more = Array.from(d.querySelectorAll("main nav[aria-label='This case'] details a")).map((a) => words(a));
     expect(more).toEqual(expect.arrayContaining(["Explore the case's data", "Query builder", "Find connections", "Find paths", "Site plans", "The case's history"]));
   });

@@ -14,7 +14,7 @@ import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
-import { CASE_BAR_STOPS } from "../support/caseBar.js";
+import { CASE_BAR_STOPS, caseNavStops } from "../support/caseBar.js";
 
 const WORLD = patternsWorld();
 export const CASE_ID = WORLD.case_id;
@@ -34,7 +34,7 @@ export const EMPTY_TAB_ORDER = [
   "a: Home",
   ...GLASS_PLACE_STOPS,
   "a: Your account",
-  "button: Sign out", ...CASE_BAR_STOPS,
+  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null),
   "input: ",
   "button: Propose a pattern",
   // Batch 2 (0.7.5, REQ-006): three types are radios; the group is one stop, its chosen radio.

@@ -25,7 +25,7 @@ import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 // A saved view is answered on the case's level alone: its bar offers no About this case (R54 review M1).
-import { CASE_BAR_STOPS_LEVEL_ALONE as CASE_BAR_STOPS } from "../support/caseBar.js";
+import { CASE_BAR_STOPS_LEVEL_ALONE as CASE_BAR_STOPS, caseNavStops } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 const ME = "acct-k";
@@ -67,7 +67,7 @@ export const TABLES_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
   "a: Your account",
-  "button: Sign out", ...CASE_BAR_STOPS,
+  "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { investigate: false }),
   "a: Skip to the Matrix",
   ...["Name", "Type", "Marking", "Source", "Links in view", "Link", "From", "To", "Marking", "Source"].map((h) => `a: ${h}`),
   // Batch 7's W5 (MP83, LK1): a saved view links to its map, before the ways back.
@@ -77,7 +77,7 @@ export const TABLES_TAB_ORDER = [
   ...FOOTER_TAB_STOPS,
 ];
 /** With the graph drawn: the zoom buttons, the canvas, then each Matrix grid once (its first row's name), and the ways back. */
-export const GRAPH_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: See this view's places on a map", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const GRAPH_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null, { investigate: false }), "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: See this view's places on a map", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export interface SavedViewServer {
   base: string;
