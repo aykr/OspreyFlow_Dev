@@ -4952,7 +4952,7 @@ async def _may_be_the_author(
     """Who may be a case's Author (R90): a person who can sign in (enabled, no service account, a
     unit read recently enough on Entra ID), in the case's unit (`schemas.units`), holding
     `work_cases` (an Analyst or a Data engineer). Anyone else is refused in words (409
-    `cannot_be_the_author`), naming the person only by the name the caller already gave."""
+    `cannot_be_the_author`), naming the account only by the id the caller gave."""
     people = {p.id: p for p in await get_identity_admin(request).list_people()}
     custom = await request.app.state.custom_roles.current_rights()
     person = people.get(account_id)
@@ -4965,12 +4965,14 @@ async def _may_be_the_author(
         and Right.WORK_CASES in rights_for(person.roles, custom)
     )
     if person is None or not may:
+        # The account id as given, never a directory name: another unit's person and an account no
+        # directory holds get the same words (rule 3; review S2).
         raise HTTPException(
             status_code=409,
             detail={
                 "error": "cannot_be_the_author",
-                "message": f"{person.name if person else account_id} can't be this case's "
-                f"Author: its Author is an Analyst in {case.owning_unit} who can sign in",
+                "message": f"{account_id} can't be this case's Author: its Author is an Analyst "
+                f"in {case.owning_unit} who can sign in",
             },
         )
     return person
