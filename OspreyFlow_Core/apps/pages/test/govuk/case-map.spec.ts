@@ -77,8 +77,10 @@ test.describe("the case map with scripts", () => {
         "GET /v1/me/rights",
         "GET /v1/investigations/k-depots/map/gazetteers",
         "GET /v1/investigations/k-depots/datasets",
-        // The frame's own two reads as the page is drawn (the 0.7.5 foundation's frame).
+        // The frame's own reads as the page is drawn (the 0.7.5 foundation's frame), with the person's own case list for the case's
+        // name in Where you are (S2 (ii), the owner's answer of 12:21; as DR3 counts it).
         "GET /v1/me/rights",
+        "GET /v1/investigations",
         "GET /v1/handling-scheme",
       ]);
       // 0.7.5 batch 6: the heat layer and the hotspot cells, read since the analytics fix A1 is in (map-heat.test.ts HM0; lane a1).
