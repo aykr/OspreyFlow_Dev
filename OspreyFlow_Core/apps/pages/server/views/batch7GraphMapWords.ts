@@ -58,13 +58,16 @@ export interface SwitchLink {
   current: boolean;
 }
 
-/** The switch's two links, with the one for the page the person is on marked (`null`: a saved view's map, which is neither). */
-export function switchOf(caseId: string, here: "graph" | "map" | null): { label: string; links: SwitchLink[] } {
+/** The switch's two links, with the one for the page the person is on marked (`null`: a saved view's map, which is neither). The dates
+ * chosen on either page (the graph timeline's `from` and `to`), when there are some, go with both links: the two pages share them
+ * (0.7.5 group 4, point e, D). */
+export function switchOf(caseId: string, here: "graph" | "map" | null, dates?: { from: string; to: string } | null): { label: string; links: SwitchLink[] } {
+  const kept = dates ? `&from=${encodeURIComponent(dates.from)}&to=${encodeURIComponent(dates.to)}` : "";
   return {
     label: GRAPH_MAP_WORDS.switchLabel,
     links: [
-      { text: GRAPH_MAP_WORDS.graph, href: caseGraphPageHref(caseId), current: here === "graph" },
-      { text: GRAPH_MAP_WORDS.map, href: graphMapHref(caseId), current: here === "map" },
+      { text: GRAPH_MAP_WORDS.graph, href: `${caseGraphPageHref(caseId)}${kept}`, current: here === "graph" },
+      { text: GRAPH_MAP_WORDS.map, href: `${graphMapHref(caseId)}${kept}`, current: here === "map" },
     ],
   };
 }

@@ -61,8 +61,10 @@ import { GRAPH_MAP_WORDS, graphMapHref, switchOf } from "./views/batch7GraphMapW
 import { caseNameOf } from "./views/liveGraphWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
-import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
+import { windowOf } from "./views/timelineWords.js";
+import { datesPart, dimmedLinks } from "./caseMapDates.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } from "./views/savedViewWords.js";
@@ -146,7 +148,7 @@ function boundaryPart(typed: string | undefined, insideField: string | undefined
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "case-map", words: CASE_MAP_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
+  return { title, page: "case-map", words: CASE_MAP_WORDS, datesWords: MAP_DATES_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
 }
 
 /** One optional field of the address: absent, or one string (a field given twice is not what the page's links and forms send). */
@@ -262,6 +264,11 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const insideField = req.query["inside"];
   if (!plain(caseId) || (!graphMode && !plain(viewId)) || !optional(find) || !optional(atField) || !optional(nameField) || !optional(cellField) || !optional(boundaryField) || !optional(insideField)) return notFound(res);
   const at = atField === undefined ? undefined : atOf(atField, nameField);
+  // 0.7.5 group 4 (e, D): the dates, the graph timeline's own `from` and `to`, read as the graph reads them (both or neither, plain days,
+  // not reversed). A refused pair is said and dims nothing; the trail's own clock is its own.
+  const datesAsked = windowOf(req.query["from"], req.query["to"]);
+  const datesWindow = datesAsked !== null && !("refused" in datesAsked) ? datesAsked : null;
+  const datesRefused = datesAsked !== null && "refused" in datesAsked ? datesAsked.refused : undefined;
   const toCase = caseGraphHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
@@ -285,8 +292,13 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     }
   };
   // The map's own address and the fields its forms keep: the view's, or the graph's (R68).
-  const mapHref = graphMode ? graphMapHref(caseId) : caseMapHref(caseId, viewId as string);
-  const keep = graphMode ? [{ name: "graph", value: "now" }] : [{ name: "view", value: viewId as string }];
+  // The dates chosen go with every link and form of the page, so a place's detail or a hotspot keeps them.
+  const datesKept = datesWindow ? `&from=${datesWindow.from}&to=${datesWindow.to}` : "";
+  const mapHref = `${graphMode ? graphMapHref(caseId) : caseMapHref(caseId, viewId as string)}${datesKept}`;
+  const keep = [
+    ...(graphMode ? [{ name: "graph", value: "now" }] : [{ name: "view", value: viewId as string }]),
+    ...(datesWindow ? [{ name: "from", value: datesWindow.from }, { name: "to", value: datesWindow.to }] : []),
+  ];
   try {
     // 1. The view, or (R68) the case and its working set as the person may see it.
     let opened: { name: string; heading: string; nodes: ItemRead[]; edges: LinkRead[] };
@@ -402,6 +414,17 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (out.view !== undefined) partViews[name] = out.view;
       if (out.data !== undefined) partData[name] = out.data;
     }
+    // 9. The dates (0.7.5 group 4, e, D): which of the places the page shows have events in them, by place index into those places.
+    const shownIndexOf = new Map(
+      [...indexOf].flatMap(([id, i]) => {
+        const shown = places[i] === undefined ? -1 : drawnBoundary.places.indexOf(places[i] as Place);
+        return shown >= 0 ? [[id, shown] as const] : [];
+      }),
+    );
+    const dates = await datesPart(call, caseId, opened.nodes.map((n) => n.id), drawnBoundary.places, shownIndexOf, datesWindow, () => {
+      throw new Ended();
+    });
+    if (dates !== undefined) partData["dates"] = { from: dates.from, to: dates.to, lit: dates.lit, dimmedLinks: dimmedLinks(drawnBoundary.drawn, dates.lit) };
     // R68: on the graph's map, every item on the graph now, placed or not, by its name (never its id).
     const items = graphMode
       ? { caption: GRAPH_MAP_WORDS.itemsCaption(opened.nodes.length), rows: opened.nodes.map((n) => ({ name: n.label, type: n.type, onMap: indexOf.has(n.id) ? GRAPH_MAP_WORDS.onMap : GRAPH_MAP_WORDS.notOnMap })) }
@@ -412,13 +435,15 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       name: opened.name,
       heading: opened.heading,
       lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
-      graphSwitch: switchOf(caseId, graphMode ? "map" : null),
+      graphSwitch: switchOf(caseId, graphMode ? "map" : null, datesWindow),
+      dates: dates === undefined ? undefined : { ...dates, rows: drawnBoundary.places.map((_, i) => dates.lit.includes(i)) },
+      datesRefused,
       graphWords: GRAPH_MAP_WORDS,
       items,
       noPlaces,
       keep,
       places: drawnBoundary.places,
-      caption: CASE_MAP_WORDS.caption(drawnBoundary.places.length),
+      caption: dates === undefined ? CASE_MAP_WORDS.caption(drawnBoundary.places.length) : dates.says,
       boundary: drawnBoundary.part,
       boundaryWords: BOUNDARY_WORDS,
       toCase,

@@ -82,7 +82,7 @@ describe("which places have events in the chosen dates (the data side)", () => {
     expect(failed?.problem).toBe("Which places have events in these dates could not be read just now, so every place is shown in full. Try again in a few minutes.");
     const refused = await datesPart(stub(() => ({ status: 403, json: { detail: { error: "right_required", right: "investigate" } } }) as Reply).call, "case-1", NODES, PLACES, INDEX, WINDOW, ended);
     expect(refused?.lit).toEqual([0, 1, 2]);
-    expect(refused?.problem).toContain("investigate");
+    expect(refused?.problem).toBe("You need the right “Investigate” to see which places have events in these dates, so every place is shown in full. Ask an administrator to give it to you.");
     await expect(datesPart(stub(() => ({ status: 401, json: {} }) as Reply).call, "case-1", NODES, PLACES, INDEX, WINDOW, ended)).rejects.toThrow("ended");
   });
 

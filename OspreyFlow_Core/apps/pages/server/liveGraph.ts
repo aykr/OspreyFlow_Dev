@@ -405,7 +405,8 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
   // Batch 7 (R68): the Graph | Map switch; (R32, R62) an item open in the inspector offers to play it on the graph's map. The page does
   // not read the item's type here: the map says when it is not one of the graph's vehicles or people.
-  const graphSwitch = switchOf(caseId, "graph");
+  // 0.7.5 group 4 (e, D): the dates chosen on the graph go to the map, which uses the same.
+  const graphSwitch = switchOf(caseId, "graph", asked);
   const playOnMap = inspect !== null && "node" in inspect ? { text: GRAPH_MAP_WORDS.playOnMap, href: playOnGraphMapHref(caseId, inspect.node) } : undefined;
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
