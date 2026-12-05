@@ -107,7 +107,7 @@ class _NullExtractionCandidateStore:
     further here, has whichever change actually introduced the gap. A no-op for the same reason
     `store` above is a bare echo, not a second live-Postgres round trip this test doesn't need."""
 
-    async def store(self, candidates, principal):  # type: ignore[no-untyped-def]
+    async def store(self, candidates, principal, *, dataset_id=None):  # type: ignore[no-untyped-def]
         return candidates
 
     async def store_document_text(self, document_id, text, principal):  # type: ignore[no-untyped-def]

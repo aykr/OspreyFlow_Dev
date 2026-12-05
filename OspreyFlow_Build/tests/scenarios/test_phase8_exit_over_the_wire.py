@@ -2683,9 +2683,10 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
     seeded_endpoint = _find(analyst, B6_SHARED_ENDPOINT)
     investigation = _new_investigation(analyst)
 
-    # A12, the owner's ruling (a) of 5 December 2026: the Dossier sends a document's text only
-    # where the reader can read a Document node for it in the case. The transcript is added to the
-    # case as a Document first, by the product's own upload, and extracted under that Document's id.
+    # A12, the owner's rulings of 5 December 2026: the Dossier sends a document's text only where
+    # the reader can read a Document node for it in the case, and the review queue extracts only a
+    # document the server holds, its id, marking and text the server's own record. The transcript
+    # is added to the case first, by the product's own upload, and extracted by that Document's id.
     uploaded = analyst.post(
         f"/v1/investigations/{investigation}/documents",
         params={"name": "b6-transcript.txt", "classification": "OFFICIAL",
@@ -2701,10 +2702,7 @@ def test_b6_the_shared_endpoints_messages_open_with_the_entity_spans_in_place(
             f"/v1/investigations/{investigation}/ingest/extract",
             json={
                 "document_id": document_id,
-                "text": B6_TRANSCRIPT,
                 "profile": {"entity_types": ["Endpoint"]},
-                # No marking: the findings take the uploaded Document's own (the review of 5
-                # December 2026 on group 3's gate; a different one is refused).
                 "model": "qwen2.5:0.5b-instruct",
             },
         )

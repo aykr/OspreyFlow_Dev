@@ -43,7 +43,7 @@ from enum import StrEnum
 from typing import Any, cast
 
 import asyncpg
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from services.extract.candidates import ExtractionCandidate, extract_candidates
 from services.extract.profile import DEFAULT_CONFIDENCE_FLOOR, ExtractionProfile, build_schema
 from services.extract.recognised import recognised_candidates
@@ -172,28 +172,17 @@ class RunExtractionRequest(BaseModel):
     choice is always the caller's, never this module's own opinion (`packages/schemas/model.py`'s
     own docstring makes the same point about `ExtractionRequest.model`).
 
-    `document_id` names a Document the caller can read in the case, and the findings and the stored
-    text take that Document's own marking (the review of 5 December 2026 on group 3's gate, as
-    group 4's server-id contract does). `handling` may be left out; given, it must be the
-    Document's (`marks_as`), and a different one is refused, never applied or overridden."""
+    `document_id` names a Document the server already holds (the owner's A12 ruling of 5 December
+    2026): an upload or an email, read in the case as the reader. The id the findings carry, their
+    marking and the text are the server's own record of it, never the request's; a body still
+    giving `text` or `handling` (the old contract) is refused (422), so no caller is left believing
+    the text they sent was the text read."""
+
+    model_config = ConfigDict(extra="forbid")
 
     document_id: str
-    text: str
     profile: ExtractionProfileInput
-    handling: Handling | None = None
     model: str
-
-
-#: The fields of a marking that decide who reads (`principal_may_view`) and whose it is: a marking
-#: given with an extraction must match the Document's on each.
-_MARKING_FIELDS = ("classification", "handling_code", "originator", "owning_unit")
-
-
-def marks_as(given: Handling | None, document: Handling) -> bool:
-    """Whether a marking given with an extraction is the Document's own (or none was given)."""
-    if given is None:
-        return True
-    return all(getattr(given, f) == getattr(document, f) for f in _MARKING_FIELDS)
 
 
 class AcceptCandidateRequest(BaseModel):
@@ -471,6 +460,7 @@ async def run_extraction(
     principal: Principal,
     extraction_model: str,
     datasets: Sequence[str] | None = None,
+    dataset_id: str | None = None,
     window_chars: int = 40_000,
     overlap_chars: int = 2_000,
     laurium_may_read: bool = False,
@@ -511,7 +501,9 @@ async def run_extraction(
                 seen.add(key)
                 candidates.append(located)
     await store.store_document_text(document_id, text, principal)
-    return await store.store(candidates, principal)
+    # `dataset_id`: the review queue keeps a finding in its Document's dataset (the review of 5
+    # December 2026, M1), so no finding is left with none, in reach of every case.
+    return await store.store(candidates, principal, dataset_id=dataset_id)
 
 
 #: ADR-098 decision 2: how much text one call to the recogniser reads (its sidecar refuses past

@@ -589,6 +589,7 @@ from . import appearance_logo as appearance_logo_module
 from . import audit_section as audit_section_module
 from . import compute_routes as compute_routes_module
 from . import connections as connections_module
+from . import document_reader as document_reader_module
 from . import dossier as dossier_module
 from . import drawn_merge as drawn_merge_module
 from . import guides as guide_files
@@ -1910,6 +1911,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.case_gazetteers = None
         await gateway_http.aclose()
         await resources.close()
+        # Closed with the run's resources; a closed store must not outlive the app.
+        app.state.alerts_store = None
 
 
 # The OpenAPI document is published at `GET /v1/openapi.json` behind sign-in (the owner's answer of
@@ -6543,24 +6546,29 @@ async def run_extraction_route(
     ontology: OntologyDep,
     extraction_candidates: ExtractionCandidatesDep,
     graph: GraphDep,
+    media: MediaDep,
+    analytics: AnalyticsDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
-    """Only under a Document the caller can read in the case, under its own marking (the review of
-    5 December 2026 on group 3's gate, as group 4's server-id contract does): the Document is read
-    through the graph adapter as the caller first (`dossier.readable_document`), so one they cannot
-    read, or an id naming none, is the 404 of a document that does not exist before anything is
-    stored. The findings and the stored text take the Document's marking; a different `handling`
-    given is refused (422), so nothing is kept marked above, or beside, its Document."""
-    source = await dossier_module.readable_document(graph, body.document_id, principal)
-    if not review_module.marks_as(body.handling, source.handling):
+    """Only a document the server holds (the owner's A12 ruling of 5 December 2026): the Document
+    `body.document_id` names, read in the case as the caller through the graph adapter, and its
+    stored text. The findings and the stored text take the Document's own id and marking, never
+    the request's, so no caller stores text under, or moves the unit of, a document they cannot
+    read: one they cannot read is the 404 of a document that does not exist, before anything is
+    read or stored."""
+    try:
+        source, text = await document_reader_module.held_document_text(
+            graph, media, analytics, investigation.id, body.document_id, principal
+        )
+    except document_reader_module.NoTextToExtractError as error:
         raise HTTPException(
             status_code=422,
             detail={
-                "error": "handling_not_the_documents",
-                "words": "Findings are kept under their document's own marking. Leave the "
-                "marking out, or give the document's.",
+                "error": "document_has_no_text",
+                "words": "This document holds no text to read here. Extract it from the "
+                "document itself.",
             },
-        )
+        ) from error
     async with model_calls.attributed(
         audit, principal, investigation.id, job="extract", via="run_extraction"
     ):
@@ -6569,13 +6577,15 @@ async def run_extraction_route(
             ontology,
             extraction_candidates,
             document_id=source.id,
-            text=body.text,
+            text=text,
             profile=body.profile.to_profile(),
             handling=source.handling,
             principal=principal,
             extraction_model=body.model,
-            # ADR-136: text extracted in a case is of the case's datasets.
-            datasets=principal.datasets,
+            # ADR-136: the Document's own datasets, as a document's content extraction reads.
+            datasets=source.datasets,
+            # The finding is kept in the Document's dataset the case reads (the review, M1).
+            dataset_id=document_reader_module.held_in(source, principal),
             # ADR-135 Amendment 9: the review queue's extraction, the one call Laurium serves.
             laurium_may_read=True,
         )
@@ -6583,7 +6593,7 @@ async def run_extraction_route(
         principal=principal,
         action="run_extraction",
         investigation_id=investigation.id,
-        resolved_query={"document_id": body.document_id, "entity_types": body.profile.entity_types},
+        resolved_query={"document_id": source.id, "entity_types": body.profile.entity_types},
         result_cardinality=len(records),
     )
     return records
@@ -6601,12 +6611,10 @@ async def list_extraction_candidates_route(
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
-    """A document's findings, only where the caller can read its Document node in the case (the
-    owner's ruling (b) of 5 December 2026 on the review's M1): read through the graph adapter as
-    the caller first (`dossier.readable_document`), so one they cannot read, or text given under an
-    id no Document names, is the 404 of a document that does not exist, before any finding is
-    read."""
-    await dossier_module.readable_document(graph, document_id, principal)
+    """A document's findings, only where the caller can read its Document in the case (the review
+    of 5 December 2026, M1): read through the graph adapter as the caller first, so one they cannot
+    read is the 404 of a document that does not exist, before any finding is read."""
+    await document_reader_module.held_document(graph, document_id, principal)
     records = await extraction_candidates.list_for_document(document_id, principal)
     await audit.record(
         principal=principal,
@@ -6635,13 +6643,13 @@ async def accept_extraction_candidate_route(
     threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
     here, not a checked rule.
 
-    Only a finding of a Document the caller can read in the case (the owner's ruling (b) of 5
-    December 2026 on the review's M1): the finding is read as the store reads it (its unit and
-    case), then its Document node through the graph adapter as the caller, before anything is
-    written. One they cannot read is answered as a finding that does not exist."""
+    Only a finding of a Document the caller can read in the case (the review of 5 December 2026,
+    M1): the finding is read as the store reads it (its unit and case), then its Document through
+    the graph adapter as the caller, before anything is written. One they cannot read is answered
+    as a finding that does not exist."""
     record = await extraction_candidates.get_authorized(candidate_id, principal)
     try:
-        await dossier_module.readable_document(graph, record.document_id, principal)
+        await document_reader_module.held_document(graph, record.document_id, principal)
     except DocumentNotFoundError as error:
         raise ExtractionCandidateNotFoundError(candidate_id) from error
     node_id = await review_module.accept_candidate(
@@ -6678,7 +6686,7 @@ async def reject_extraction_candidate_route(
     anything is written; one they cannot read is answered as a finding that does not exist."""
     record = await extraction_candidates.get_authorized(candidate_id, principal)
     try:
-        await dossier_module.readable_document(graph, record.document_id, principal)
+        await document_reader_module.held_document(graph, record.document_id, principal)
     except DocumentNotFoundError as error:
         raise ExtractionCandidateNotFoundError(candidate_id) from error
     await review_module.reject_candidate(extraction_candidates, candidate_id, principal)

@@ -229,9 +229,9 @@ def test_phase6a_exit_criterion_end_to_end(
         created = post_new_case(client, headers)
         assert created.status_code == 201, created.text
         investigation_id = created.json()["id"]
-        # A12 (the owner's rulings of 5 December 2026): the review queue accepts only a finding of a
-        # Document the reader can read in the case, so the message is a Document of this case, in
-        # its dataset, before its findings are accepted.
+        # A12 (the owner's rulings and the review of 5 December 2026): the review queue accepts only
+        # a finding of a Document the reader can read in the case, so the message is a Document of
+        # this case, in its dataset, before its findings are accepted.
         asyncio.run(give_case_its_dataset(investigation_id, PRINCIPAL))
         asyncio.run(_write_document_node(document_id, [dataset_for(PRINCIPAL)]))
 

@@ -455,7 +455,9 @@ class _Candidates:
     async def store_document_text(self, *args: Any) -> None:
         return None
 
-    async def store(self, candidates: Any, principal: Principal) -> list[Any]:
+    async def store(
+        self, candidates: Any, principal: Principal, *, dataset_id: str | None = None
+    ) -> list[Any]:
         return []
 
 

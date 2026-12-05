@@ -127,7 +127,7 @@ class _World:
             # Readable by its marking, but in a dataset the case does not read.
             _in("other", node("elsewhere")),
             # The document the proposals below are of: the review queue lists and accepts only a
-            # finding of a Document the reader can read in the case (the owner's ruling (b)).
+            # finding of a Document the reader can read in the case (the review of 5 December 2026).
             _in("src", node("doc-1").model_copy(update={"type": "Document",
                                                         "properties": {"title": "Statement"}})),  # fmt: skip
         ]
