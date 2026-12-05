@@ -157,9 +157,12 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     expect(said).toContain("Subscribers · Wed 18 Nov");
     const items = [...(/<section class="studio-runs-day"[^>]*>([\s\S]*?)<\/section>/.exec(res.text)?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1] as string));
     expect(items).toEqual([
-      "07:00 UTC — manual, as analyst-1: Succeeded: 120 rows read, 40 created, 12 referenced, 1 rejected, 2 held",
+      "07:00 UTC — manual, as analyst-1: Succeeded: 120 rows read, 40 created, 12 referenced, 1 rejected, 2 held Review its held rows",
       "06:00 UTC — schedule, as analyst-1: Failed: the file was not there",
     ]);
+    // A run that held rows leads to them, in Load data on this dataset (WP-DS item 3, Q1); a run that held none does not.
+    expect([...said.matchAll(/Review its held rows/g)]).toHaveLength(1);
+    expect(res.text).toContain(`<a class="govuk-link" href="/studio/runs/held?dataset=${DATASET}">Review its held rows</a>`);
     // The chosen cell says so.
     expect(tableOf(res.text)).toMatch(/<a class="govuk-link" href="[^"]*pipeline=r2&amp;day=2026-11-18" aria-current="true">/);
     // A watched run names its file, and withheld counts are said to be.

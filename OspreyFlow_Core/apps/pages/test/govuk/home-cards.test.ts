@@ -46,8 +46,9 @@ afterEach(async () => {
 
 const ME = "sub-home-cards";
 const CASES = [
-  { id: "c-quay-0001", name: "Quay watch", level: "editor", created_at: "2026-11-20T09:00:00Z", created_by: "acct-1" },
-  { id: "c-ferry-0002", name: "Ferry routes", level: "viewer", created_at: "2026-11-25T09:00:00Z", created_by: "acct-2" },
+  // Each case loads into a dataset of its own: held rows are the dataset's, read through it (WP-DS item 3).
+  { id: "c-quay-0001", name: "Quay watch", level: "editor", created_at: "2026-11-20T09:00:00Z", created_by: "acct-1", dataset_ids: ["d-quay"] },
+  { id: "c-ferry-0002", name: "Ferry routes", level: "viewer", created_at: "2026-11-25T09:00:00Z", created_by: "acct-2", dataset_ids: ["d-ferry"] },
 ];
 const alert = (id: string, status: string, assignee: string | null) => ({
   alert: { id, status, assignee, typology: "structuring", created_at: "2026-11-30T09:00:00Z" },
@@ -77,8 +78,12 @@ async function homeConduit(token: string, rights: string[], figures: Figures): P
     if (path === "/v1/handling-scheme") return send(200, { name: "synthetic", classification: ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] });
     if (path === "/v1/investigations") return send(200, CASES);
     if (tail === "/alert-queue") return send(200, quay ? (figures.queue ?? []) : []);
-    if (tail === "/held-rows") return send(200, quay ? (figures.held ?? []) : []);
+    // Held rows are the dataset's, read through the dataset's own route (WP-DS item 3); the quay's dataset holds the figures'.
+    if (/^\/v1\/datasets\/[^/]+\/held-rows$/.test(path)) return send(200, path === "/v1/datasets/d-quay/held-rows" ? (figures.held ?? []) : []);
     if (/^\/v1\/datasets\/[^/]+\/ingest\/recipes$/.test(path)) return send(200, [{ status: "flagged" }]);
+    // The dataset map's reads Load data's count asks (R18), now that a case names its dataset: nothing drawn, no type in the model.
+    if (/^\/v1\/datasets\/[^/]+\/ingest\/recipe-registry$/.test(path)) return send(200, []);
+    if (/^\/v1\/datasets\/[^/]+\/ontology$/.test(path)) return send(200, { entity_types: [], edge_types: [] });
     if (tail === "/explore/counts") return send(200, { nodes: { Person: 3 } });
     if (path === "/v1/admin/system") return send(200, { components: figures.system ?? [] });
     if (path === "/v1/admin/dashboards") return send(200, []);
@@ -171,13 +176,15 @@ describe("Home's cards (ruling R18)", () => {
     expect(cards[1]?.guide).toEqual(["Read the user guide's chapter on alerts (PDF)", "/v1/guides/user"]);
   });
 
-  it("HC3: Load data says its held rows alone: a tick and none held, or how many; no pipeline line, no domain-model count yet", async () => {
+  it("HC3: Load data says its held rows alone: a tick and none held, or how many; no pipeline line", async () => {
+    // Beside its held rows, Load data draws its own count of the dataset's types mapped (R18), a case naming its dataset here.
+    const heldLines = (lines: string[] | undefined): string[] => (lines ?? []).filter((l) => !/types in the domain model/.test(l));
     const none = cardsOf(await homeFor(["edit_pipelines", "read_held_rows"]))[0];
-    expect(none?.lines).toEqual(["✓ No rows held for review"]);
+    expect(heldLines(none?.lines)).toEqual(["✓ No rows held for review"]);
     const held = { id: "h", status: "held", reason: "No match", held_at: "2026-11-30T09:00:00Z" };
     const some = cardsOf(await homeFor(["edit_pipelines", "read_held_rows"], { held: [held, { ...held, id: "h2" }, { ...held, id: "h3", status: "released" }] }))[0];
-    expect(some?.lines).toEqual(["2 rows held for review"]);
-    expect(some?.lines.join(" ")).not.toMatch(/pipeline|types in the domain model/);
+    expect(heldLines(some?.lines)).toEqual(["2 rows held for review"]);
+    expect(some?.lines.join(" ")).not.toMatch(/pipeline/);
   });
 
   it("HC4: Rules and alerts draws the alerts waiting for you large (open, or claimed by you), with the team's queue under it", async () => {
@@ -192,7 +199,8 @@ describe("Home's cards (ruling R18)", () => {
   it("HC7: one figure style: every card with a number draws it as the figure, in the one figure class, and nothing else on a card is drawn large", async () => {
     const cards = cardsOf(await homeFor(ALL));
     const withFigure = cards.filter((c) => c.figure !== "").map((c) => c.name);
-    expect(withFigure).toEqual(["Analyse networks", "Rules and alerts"]);
+    // Load data's figure is its dataset's types mapped (R18), drawn since each case here names its dataset (held rows are read through it).
+    expect(withFigure).toEqual(["Analyse networks", "Load data", "Rules and alerts"]);
     for (const c of cards) {
       // The figure is the pack's one figure span; no card draws a number in a heading class, a bold line or a size of its own.
       expect(c.html.match(/class="[^"]*app-tile__figure(?![-\w])[^"]*"/g)?.length ?? 0, c.name).toBe(c.figure === "" ? 0 : 1);

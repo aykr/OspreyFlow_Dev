@@ -34,7 +34,8 @@ describe("batch 4: Rules and alerts names a missing right (REQ-044)", () => {
     ["B4R4: what raises alerts, for the place", "/rules?case=case-b4", "b4-refused-rules-place", PLACE],
     ["B4R5: one rule, for the place", "/rules?case=case-b4&rule=rule-1", "b4-refused-rule-place", PLACE],
     ["B4R6: the changes to rules, for read_rule_audit", "/rules?case=case-b4&changes=1", "b4-refused-changes-right", `You need the right “${rightName("read_rule_audit")}” to read the changes to rules.`],
-    ["B4R7: the held rows, for read_held_rows", "/rules?case=case-b4&held=1", "b4-refused-held-right", `You need the right “${rightName("read_held_rows")}” to read the held rows.`],
+    // B4R7 (the held rows, for read_held_rows) left with held rows for Load data > the dataset > Runs (WP-DS item 3, Q1): its refusal
+    // is `held-rows.test.ts`'s RU34, on the dataset's route.
     ["B4R8: watches and hotlists, for keep_watches", "/watches?case=case-b4", "b4-refused-watches-right", `You need the right “${rightName("keep_watches")}” to keep watches and hotlists.`],
     ["B4R9: an alert's own page, for the place", "/alerts?alert=al-b4", "b4-refused-alert-place", PLACE],
   ];

@@ -70,7 +70,8 @@ async function homeConduit(token: string, rights: string[], options: { refuse?: 
     if (path === "/v1/investigations") return send(200, CASES);
     if (tail === "/alert-queue") return send(200, []);
     if (tail === "/alert-queue/counts") return send(200, { open: 0, claimed: 0, closing: 0 });
-    if (tail === "/held-rows") return send(200, []);
+    // Held rows are the dataset's, read through the dataset's own route (WP-DS item 3).
+    if (/^\/v1\/datasets\/[^/]+\/held-rows$/.test(path)) return send(200, []);
     // A case's pipelines are its dataset's, read through the dataset (ADR-140 Amendment 25).
     if (/^\/v1\/datasets\/[^/]+\/ingest\/recipes$/.test(path)) return send(200, []);
     if (tail === "/explore/counts") return send(200, { nodes: { Person: 3, Vessel: 2 } });

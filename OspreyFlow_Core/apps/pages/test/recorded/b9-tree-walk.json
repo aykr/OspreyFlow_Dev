@@ -268,11 +268,6 @@
       "body": {
         "nodes": {}
       }
-    },
-    {
-      "request": "GET /v1/investigations/case-b4/held-rows",
-      "status": 200,
-      "body": []
     }
   ]
 }
