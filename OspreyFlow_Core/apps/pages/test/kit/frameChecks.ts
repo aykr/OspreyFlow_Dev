@@ -9,7 +9,7 @@
  *    phase), the context bar, `main` and the footer, each once and in that order. The Generic header holds its one home link and no
  *    section or account link. The service navigation's first item is the service's name, and its last two are Your account and Sign out.
  *  - **C2 bands**: no `govuk-notification-banner` (it drew "Where you are" as a blue band); no element drawn in link blue (#1d70b8) wider
- *    than 200px, as a ground or as a rule of 4px or more.
+ *    than 200px, as a ground or as a rule of 4px or more on any side (a side stripe too).
  *  - **C3 primary**: at most one primary (green) GOV.UK button in each working area (the context bar, or the nearest `section`, `details`,
  *    `aside` or `[data-working-area]`, else `main`); the context bar's Search is secondary (on the case's search page, whose own form is
  *    the search, the bar draws none).
@@ -139,7 +139,8 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
         if (box.width <= 200) continue;
         const style = getComputedStyle(el);
         if (style.backgroundColor === a.LINK_BLUE) say("C2", `${where(el)} has a link-blue ground ${Math.round(box.width)}px wide`);
-        for (const side of ["Top", "Bottom"] as const) {
+        // Every side: a top or bottom band, and a side stripe (ruling 4 made side stripes the cards' top rule; review S3).
+        for (const side of ["Top", "Bottom", "Left", "Right"] as const) {
           const w = parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`));
           if (w >= 4 && style.getPropertyValue(`border-${side.toLowerCase()}-color`) === a.LINK_BLUE && style.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "none") {
             say("C2", `${where(el)} has a ${w}px link-blue rule ${Math.round(box.width)}px wide`);
