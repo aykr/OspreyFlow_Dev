@@ -2,6 +2,12 @@
   "answers": [
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "add_ingest_files",
           "ask_model",
@@ -245,6 +251,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "add_ingest_files",
           "ask_model",

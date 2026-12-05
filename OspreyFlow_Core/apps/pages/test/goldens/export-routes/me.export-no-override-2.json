@@ -2,6 +2,12 @@
   "answers": [
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "export",
           "read_reports"

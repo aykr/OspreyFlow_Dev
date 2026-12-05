@@ -2,6 +2,12 @@
   "answers": [
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "accept_types",
           "add_ingest_files",
@@ -281,6 +287,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "accept_types",
           "add_ingest_files",
@@ -505,6 +517,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "accept_types",
           "add_ingest_files",
