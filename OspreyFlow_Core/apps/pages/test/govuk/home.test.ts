@@ -113,8 +113,10 @@ async function world(rights: string[], options: { refuse?: string[]; fail?: stri
 const pageCalls = (w: World): string[] => w.conduit.calls.filter((c) => c !== "POST /v1/session-events");
 const home = (w: World) => request(w.app).get("/").set("Cookie", w.cookie);
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+/** The places' cards (Needs you, a card of its own since R79 ruling 6, is `home-needs-you.test.ts`'s); each figure read with its words,
+ * as a screen reader hears it, the figure drawn for the eye left out. */
 const cardsOf = (html: string): { name: string; href: string | undefined; facts: string[] }[] =>
-  [...mainOf(html).matchAll(/<li class="app-tile">([\s\S]*?)<\/section><\/li>/g)].map((m) => {
+  [...mainOf(html).replace(/<span[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/g, "").matchAll(/<li class="app-tile">([\s\S]*?)<\/section><\/li>/g)].map((m) => {
     const card = m[1] as string;
     const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(card)?.[1] ?? "";
     // The heading's name is its link's (Admin's label sits beside it, ruling R18); the figures are the summary's lines.
@@ -122,9 +124,9 @@ const cardsOf = (html: string): { name: string; href: string | undefined; facts:
     return {
       name: textOf(link ?? heading.replace(/<strong[\s\S]*<\/strong>/, "")),
       href: /href="([^"]*)"/.exec(heading)?.[1],
-      facts: [...card.matchAll(/<p class="govuk-body" data-part="line">([\s\S]*?)<\/p>/g)].map((f) => textOf(f[1] as string)),
+      facts: [...card.matchAll(/<p class="govuk-body[^"]*"( data-part="line")?>([\s\S]*?)<\/p>/g)].filter((f) => /data-part="line"/.test(f[0])).map((f) => textOf(f[2] as string)),
     };
-  });
+  }).filter((c) => c.name !== "Needs you");
 
 describe("the GOV.UK Home", () => {
   it("HO1: a holder of investigate and manage_people sees the Glass's and Admin's cards with their figures, and no other", async () => {

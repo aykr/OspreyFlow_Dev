@@ -195,7 +195,7 @@ describe("Home's cards (ruling R18)", () => {
     expect(withFigure).toEqual(["Analyse networks", "Rules and alerts"]);
     for (const c of cards) {
       // The figure is the pack's one figure span; no card draws a number in a heading class, a bold line or a size of its own.
-      expect(c.html.match(/class="[^"]*app-tile__figure[^"]*"/g)?.length ?? 0, c.name).toBe(c.figure === "" ? 0 : 1);
+      expect(c.html.match(/class="[^"]*app-tile__figure(?![-\w])[^"]*"/g)?.length ?? 0, c.name).toBe(c.figure === "" ? 0 : 1);
       expect(c.html, c.name).not.toMatch(/govuk-heading-xl|govuk-!-font-size-(48|80)|style="/);
     }
   });

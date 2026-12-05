@@ -47,7 +47,7 @@ const tileLinks = (html: string): [string, string | null][] =>
 describe("the front door", () => {
   it("H3a: Needs you is a page of its own, reached from Home, keeping every every-page rule", async () => {
     const home = await openPage("/", { recording: "home" });
-    expect(home.html).toMatch(/<a href="\/needs-you">[^<]*<\/a>/);
+    expect(home.html).toMatch(/<a class="govuk-link" href="\/needs-you">[^<]*<\/a>/);
     const page = await openPage("/needs-you", { recording: "home" });
     expect(page.status).toBe(200);
     expect(mainText(page.html)).toContain("Harbour records");
