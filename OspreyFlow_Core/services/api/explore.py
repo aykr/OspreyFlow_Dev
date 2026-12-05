@@ -40,13 +40,14 @@ from schemas.explore import (
     MarkedNode,
     RankedLinks,
     RankedNodes,
+    StarterQuestion,
     StarterQuestions,
     TypeCounts,
     WhatsNew,
 )
 
 from .overview import _breach
-from .starter_questions import starter_questions, suited
+from .starter_questions import STARTERS_SHOWN, suited
 from .suppression import NodeNotVisibleError, SuppressionMark
 from .working_set.models import MAX_EDGES, MAX_NODES, LimitExceededError
 
@@ -73,6 +74,9 @@ _VERSION = "v1"
 #: than one matching this many (ADR-100 Amendment 7: counted to the working set's cap, a chain over
 #: the Enron case ran for minutes).
 STARTER_RUN_LIMIT = 1000
+
+#: How many starter chains are checked against the store at once (ADR-100 Amendment 10).
+_STARTER_CHECKS = 8
 
 
 class StarterNotOffered(LookupError):
@@ -340,9 +344,38 @@ class ExploreService:
     async def starter_questions(
         self, principal: Principal, ontology: OntologySchema
     ) -> StarterQuestions:
-        """ADR-100 decision 8 (Amendment 7): from the case's kept counts, so a type the reader
-        cannot see, or only another dataset holds, shapes no question."""
-        return starter_questions(await self.counts(principal), ontology)
+        """ADR-100 decision 8 (Amendments 7 and 10): from the case's kept counts, so a type the
+        reader cannot see, or only another dataset holds, shapes no question; and only a chain the
+        case's data forms, as this reader sees it, is offered or counted."""
+        formed = await self._formed_starters(principal, ontology)
+        return StarterQuestions(questions=formed[:STARTERS_SHOWN], total=len(formed))
+
+    async def _formed_starters(
+        self, principal: Principal, ontology: OntologySchema
+    ) -> list[StarterQuestion]:
+        """ADR-100 Amendment 10: every chain `suited` builds from the counts that at least one
+        record in the case forms, each counted in the store as the reader to a ceiling of one
+        (`match_count`, the access step on every node and link of the walk, rule 3), so a chain
+        formed only through a hidden link is neither offered nor counted. Which chains are formed
+        is kept with the case's other figures, by question id; a question is always rebuilt from
+        the counts and the ontology, never read back from what is kept."""
+        candidates = suited(await self.counts(principal), ontology)
+        signature = f"explore:{_VERSION}:starters-formed"
+        held = await self._cache.get(signature, principal) if self._cache is not None else None
+        known: dict[str, bool] = dict(held) if isinstance(held, dict) else {}
+        unknown = [q for q in candidates if q.id not in known]
+        if unknown:
+            checks = asyncio.Semaphore(_STARTER_CHECKS)
+
+            async def formed(question: StarterQuestion) -> bool:
+                async with checks:
+                    return await self._graph.match_count(question.pattern, principal, ceiling=1) > 0
+
+            found = await asyncio.gather(*(formed(q) for q in unknown))
+            known.update({q.id: f for q, f in zip(unknown, found, strict=True)})
+            if self._cache is not None:
+                await self._cache.put(signature, principal, known)
+        return [q for q in candidates if known.get(q.id)]
 
     async def run_starter(
         self, principal: Principal, ontology: OntologySchema, question_id: str
@@ -350,7 +383,7 @@ class ExploreService:
         """ADR-100 Amendment 7: the nodes an offered question matches and the links among them,
         both read as the reader. Only a question built for this case's own counts runs; it is
         counted first, and past `STARTER_RUN_LIMIT` refused whole."""
-        offered = {q.id: q for q in suited(await self.counts(principal), ontology)}
+        offered = {q.id: q for q in await self._formed_starters(principal, ontology)}
         question = offered.get(question_id)
         if question is None:
             raise StarterNotOffered(question_id)

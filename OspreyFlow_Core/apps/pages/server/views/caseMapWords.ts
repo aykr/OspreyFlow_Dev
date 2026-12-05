@@ -31,6 +31,21 @@ import { heightOf, polygonRing } from "./batch7Shapes.js";
 import { channelToken } from "../../modules/map/caseMapLogic.js";
 import type { ItemRead, LinkRead } from "./savedViewWords.js";
 
+/** The map's dates (0.7.5 group 4, point e, D; the 12-05 prototype's date strip): which places have events in them, said in words. */
+export const MAP_DATES_WORDS = {
+  says: (lit: number, total: number): string =>
+    lit === total
+      ? `${total === 1 ? "The place has" : `All ${total.toLocaleString("en-GB")} places have`} events in these dates. The graph uses the same dates.`
+      : `${lit.toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")} ${total === 1 ? "place" : "places"} ${lit === 1 ? "has" : "have"} events in these dates; the others are dimmed. The graph uses the same dates.`,
+  withEvents: (lit: number, from: string, to: string): string => `${lit.toLocaleString("en-GB")} with events ${from} to ${to}`,
+  header: "In these dates",
+  hasEvents: "Events",
+  noEvents: "None (dimmed)",
+  failed: "Which places have events in these dates could not be read just now, so every place is shown in full. Try again in a few minutes.",
+  rightNeeded: (right: string): string =>
+    `You need the right “${right}” to see which places have events in these dates, so every place is shown in full. Ask an administrator to give it to you.`,
+} as const;
+
 export const CASE_MAP_WORDS = {
   title: (name: string): string => `${name}: places on a map`,
   lede: "The places in a saved view of this case that have a map position, on the case's basemap. Nothing on this page changes the view.",

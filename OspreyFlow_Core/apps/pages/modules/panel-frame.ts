@@ -128,6 +128,8 @@ function addControls(root: Element): void {
   if (side) {
     const controls = find(side, '[data-panel-controls="side"]');
     controls?.append(
+      // ADR-082 Amendment 1: Narrow, where the frame names it (`data-label-narrow`), a toggle beside Hide.
+      ...(side.hasAttribute("data-label-narrow") ? [button(root, side, "narrow", { "data-action": "toggle-narrow", "aria-pressed": "false" })] : []),
       button(root, side, "full", { "data-action": "open-side-panel-full-width" }),
       button(root, side, "normal", { "data-action": "return-side-panel-to-normal-width" }),
       button(root, side, "hide", { "data-action": "hide-side-panel", "aria-expanded": "true" }),
@@ -170,6 +172,7 @@ function measure(slot: HTMLElement, state: PanelFrameState): void {
 function drawSide(root: Element, side: HTMLElement, state: PanelFrameState): void {
   const mode = state.sideMode;
   shows(side, "open-side-panel-full-width", mode === "normal");
+  shows(side, "toggle-narrow", mode === "normal");
   shows(side, "return-side-panel-to-normal-width", mode === "full");
   shows(side, "hide-side-panel", mode !== "collapsed");
   shows(side, "show-side-panel", mode === "collapsed");

@@ -319,8 +319,12 @@ def test_a_paragraph_promising_the_default_fold_is_refused() -> None:
 def test_a_store_that_disagrees_with_the_table_is_refused() -> None:
     source = STORE.read_text(encoding="utf-8")
     ids = registry_ids()
-    flipped = source.replace(f'"{ids[0]}": "tab"', f'"{ids[0]}": "browser"', 1)
-    assert flipped != source, "the plant changed nothing: the first action is not declared as 'tab'"
+    # The first action's declaration turned the other way, whichever it is (ADR-082 Amendment 1 made the first, the side
+    # panel's hide, "browser"; the plant once assumed "tab" and would have planted nothing).
+    declared = store_storage(source)[ids[0]]
+    other = "tab" if declared == "browser" else "browser"
+    flipped = source.replace(f'"{ids[0]}": "{declared}"', f'"{ids[0]}": "{other}"', 1)
+    assert flipped != source, "the plant changed nothing"
     assert store_storage(flipped) != kept_by_id(spec_text())
 
 

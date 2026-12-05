@@ -80,8 +80,19 @@ interface PageData {
   investigates?: boolean;
 }
 
-/** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). */
-const CANVAS_HEIGHT_PX = 480;
+/** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
+ * less what is above the canvas on a first view (the frame, the title row and the toolbar), never under 480px (its height before), so the graph and its side
+ * column fill the window and the canvas grows with a taller one. 480px on a 900px window, as before. */
+const CANVAS_LEAST_PX = 480;
+const CANVAS_ABOVE_PX = 420;
+/** The canvas's height for the window as it is now, in whole pixels (the one helper writes them). */
+const canvasHeightNow = (): number => Math.max(CANVAS_LEAST_PX, Math.round(window.innerHeight - CANVAS_ABOVE_PX));
+/** The drawing's margin inside the canvas's edges (Sigma's `stagePadding`, 30px by default), clear of the selection bar at the foot. */
+const STAGE_PADDING_PX = 80;
+/** The gap kept between the drawing and the legend's box (the review's S1). */
+const LEGEND_GAP_PX = 16;
+/** The most items whose drawn extent is worked out after each render: past it the page says none, as it measures every label. */
+const EXTENT_MOST = 2000;
 function setCanvasHeight(element: HTMLElement, pixels: number): void {
   element.style.height = `${pixels}px`;
 }
@@ -150,6 +161,18 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
+  // G4 GRAPH (d, row 8): the item chosen on the graph, moved to the top of the side column's Inspector, above the inspector's parts.
+  // The server draws it in the region hidden with scripts off, so the side column's markup holds no control then (GW138).
+  const chosenPanel = byId("live-graph-panel");
+  const inspectorParts = byId("inspector");
+  if (chosenPanel && inspectorParts) inspectorParts.before(chosenPanel);
+  // The owner's answer 2: the ranking's figures in the side column's Metrics panel, in place of its empty words.
+  const rankingSection = byId("live-metrics");
+  const metricsBody = document.querySelector<HTMLElement>('[data-panel-body="metrics"]');
+  if (rankingSection && metricsBody) {
+    for (const said of Array.from(metricsBody.children)) if (said !== rankingSection) (said as HTMLElement).hidden = true;
+    metricsBody.append(rankingSection);
+  }
   // Batch 8 (R50 E): the matrix, under the graph in its own fold, is drawn from the live graph: its controls shown, its sentence hidden.
   const matrixScripted = byId("live-matrix-scripted");
   if (matrixScripted) matrixScripted.hidden = false;
@@ -158,7 +181,8 @@ function start(): void {
   startTimeline(data.timeline);
   byId("live-graph-scripts-off")?.setAttribute("hidden", "");
   status.textContent = data.words.connecting;
-  setCanvasHeight(canvas, CANVAS_HEIGHT_PX);
+  setCanvasHeight(canvas, canvasHeightNow());
+  window.addEventListener("resize", () => setCanvasHeight(canvas, canvasHeightNow()));
   const announce = byId("live-graph-announce");
   const panelLabel = byId("live-graph-panel-label");
   const panelType = byId("live-graph-panel-type");
@@ -251,7 +275,13 @@ function start(): void {
         const type = g.getEdgeAttribute(id, "data").type;
         links[type] = (links[type] ?? 0) + 1;
       }
-      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links } };
+      // G4 GRAPH (d, row 8): its provenance as the stream sent it, for the Inspector's Provenance part: how many source records, never which.
+      const p = node.provenance as { state?: unknown; first_seen?: unknown; last_confirmed?: unknown; sources?: unknown; sources_withheld?: unknown } | undefined;
+      const provenance =
+        p && typeof p.state === "string" && typeof p.first_seen === "string"
+          ? { state: p.state, firstSeen: p.first_seen, lastConfirmed: typeof p.last_confirmed === "string" ? p.last_confirmed : null, sources: Array.isArray(p.sources) ? p.sources.length : 0, withheld: p.sources_withheld === true }
+          : undefined;
+      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links, ...(provenance ? { provenance } : {}) } };
     }
     inspector.select(selected, edgeTypes);
   };
@@ -914,7 +944,8 @@ function start(): void {
   });
 
   // ------------------------------------------------------------------------------------------ groups (GG2g3)
-  const groupsButton = region.querySelector<HTMLButtonElement>('button[data-action="communities"]');
+  // The owner's answer 2: Communities is a display option in the toolbar, outside the region.
+  const groupsButton = document.querySelector<HTMLButtonElement>('button[data-action="communities"]');
   const collapseAll = region.querySelector<HTMLButtonElement>('button[data-action="collapse-all"]');
   const expandAll = region.querySelector<HTMLButtonElement>('button[data-action="expand-all"]');
   const groupsList = byId("live-graph-groups");
@@ -1219,9 +1250,34 @@ function start(): void {
         applyLegend();
         legendList.querySelectorAll("button")[legend.types.findIndex((t) => t.type === row.type)]?.focus();
       });
-      li.append(button);
+      // G4 GRAPH (d, row 7): how many of its links are on the graph, beside its switch.
+      li.append(button, " ", el("span", String(row.count)));
+      li.lastElementChild?.setAttribute("class", "live-graph__legend-count");
       legendList.append(li);
     }
+    drawLegendItems();
+  };
+  // G4 GRAPH (d, row 7): the item types on the graph, each with how many, above the link types (wave2f screen 2's legend).
+  const legendItems = byId("live-graph-legend-items");
+  const drawLegendItems = (): void => {
+    if (!legendItems) return;
+    legendItems.hidden = legend.folded;
+    const counted = new Map<string, number>();
+    graph()?.forEachNode((_id, attributes) => {
+      const type = (attributes as { data?: { type?: unknown } }).data?.type;
+      if (typeof type === "string") counted.set(type, (counted.get(type) ?? 0) + 1);
+    });
+    legendItems.replaceChildren(
+      ...[...counted.entries()]
+        .sort(([a], [b]) => a.localeCompare(b, "en-GB"))
+        .map(([type, count]) => {
+          const li = el("li", type);
+          const figure = el("span", String(count));
+          figure.setAttribute("class", "live-graph__legend-count");
+          li.append(" ", figure);
+          return li;
+        }),
+    );
   };
   // The legend's value icons (GG2h2; ADR-128 decision 4): one line for each value now shown, its icon and what it means.
   const iconsList = byId("live-graph-legend-icons");
@@ -1255,10 +1311,12 @@ function start(): void {
     legend = legend.fold();
     drawLegend();
     drawLegendIcons();
+    refit();
   });
   legendBox?.querySelector('button[data-action="legend-move"]')?.addEventListener("click", () => {
     legend = legend.move();
     drawLegend();
+    refit();
   });
 
   // ------------------------------------------------------------------------------------------ Labels (GG2h2)
@@ -1832,15 +1890,24 @@ function start(): void {
     });
     strip.textContent = screenMarking(drawn, stripOrder, stripFloor);
   };
+  // The review's S5: while the graph holds nothing, the canvas says how to start, and the legend, with nothing to list, is not shown.
+  const emptyWords = byId("live-graph-empty");
+  const showEmpty = (empty: boolean): void => {
+    if (emptyWords) emptyWords.hidden = !empty;
+    if (legendBox) legendBox.hidden = empty;
+  };
   const draw = (): void => {
     const store = graph();
     if (!store) return;
     raiseStrip(store);
+    showEmpty(store.order === 0);
     if (!handle) {
       handle = mountGraph(
         canvas,
         { nodes: store.mapNodes((id, a) => ({ id, type: a.data.type })), edges: store.mapEdges((id, _a, source, target) => ({ id, source, target })) },
-        { labelOf: (id) => labelOfId(id), images: true },
+        // G4 GRAPH (d, rows 6 and 7): the zoom, the legend and the selection bar lie on the canvas, so the drawing keeps a margin inside
+        // its edges, where they sit, and an item drawn at an edge is not hidden under the selection bar it is chosen with.
+        { labelOf: (id) => labelOfId(id), images: true, settings: { stagePadding: STAGE_PADDING_PX } },
       );
       wire(handle);
       selectAnswer();
@@ -1889,6 +1956,66 @@ function start(): void {
     show();
   };
 
+  // ------------------------------------------------------------------------------------------ clear of the legend (the review's S1)
+  /** How much of the canvas's width the legend takes on each side, with a gap: none while it is folded or hidden. */
+  const legendReserve = (): { left: number; right: number } => {
+    if (!canvas || !legendBox || legendBox.hidden || legend.folded || legendBox.offsetParent === null) return { left: 0, right: 0 };
+    const c = canvas.getBoundingClientRect();
+    const l = legendBox.getBoundingClientRect();
+    if (l.width === 0) return { left: 0, right: 0 };
+    return legend.position.endsWith("right") ? { left: 0, right: Math.max(0, c.right - l.left) + LEGEND_GAP_PX } : { left: Math.max(0, l.right - c.left) + LEGEND_GAP_PX, right: 0 };
+  };
+  /** The camera that fits the drawing to the canvas less the legend's side: the whole-canvas fit scaled to the room left, and moved
+   * so the drawing's middle is the room's middle. */
+  const clearFit = (h: GraphHandle): { x: number; y: number; ratio: number; angle: number } => {
+    const whole = { x: 0.5, y: 0.5, ratio: 1, angle: 0 };
+    const { width } = h.renderer.getDimensions();
+    const reserve = legendReserve();
+    const room = width - reserve.left - reserve.right;
+    if (width <= 0 || room <= width / 3 || reserve.left + reserve.right === 0) return whole;
+    const ratio = width / room;
+    const scaled = { ...whole, ratio };
+    const middle = h.renderer.viewportToFramedGraph({ x: width / 2, y: 0 }, { cameraState: scaled });
+    const roomMiddle = h.renderer.viewportToFramedGraph({ x: reserve.left + room / 2, y: 0 }, { cameraState: scaled });
+    return { ...scaled, x: 0.5 + (middle.x - roomMiddle.x) };
+  };
+  let refit = (): void => undefined;
+  /** The drawing's extent on the canvas, its labels' ends included, said on the canvas for the page and its tests (`data-drawn-extent`:
+   * left, top, right, bottom, in the canvas's pixels; never an id). Worked out after a render, once a frame, for a graph a page can draw. */
+  let extentAsked = false;
+  const measure = document.createElement("canvas").getContext("2d");
+  const sayExtent = (h: GraphHandle): void => {
+    if (extentAsked || !canvas) return;
+    extentAsked = true;
+    requestAnimationFrame(() => {
+      extentAsked = false;
+      const g = h.graph;
+      if (g.order === 0 || g.order > EXTENT_MOST) {
+        canvas.removeAttribute("data-drawn-extent");
+        return;
+      }
+      const size = Number(h.renderer.getSetting("labelSize")) || 14;
+      if (measure) measure.font = `${String(h.renderer.getSetting("labelWeight") ?? "normal")} ${size}px ${String(h.renderer.getSetting("labelFont") ?? "Arial")}`;
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      g.forEachNode((id) => {
+        const shown = h.renderer.getNodeDisplayData(id);
+        if (!shown || shown.hidden) return;
+        const at = h.renderer.framedGraphToViewport(shown);
+        const radius = h.renderer.scaleSize(shown.size);
+        const label = typeof shown.label === "string" ? shown.label : "";
+        const labelWidth = label !== "" && measure ? measure.measureText(label).width + 3 : 0;
+        left = Math.min(left, at.x - radius);
+        top = Math.min(top, at.y - Math.max(radius, size / 2));
+        right = Math.max(right, at.x + radius + labelWidth);
+        bottom = Math.max(bottom, at.y + Math.max(radius, size / 2));
+      });
+      if (Number.isFinite(left)) canvas.setAttribute("data-drawn-extent", [left, top, right, bottom].map((n) => n.toFixed(0)).join(","));
+    });
+  };
+
   // ------------------------------------------------------------------------------------------ the canvas's keys
   const wire = (h: GraphHandle): void => {
     if (!canvas) return;
@@ -1902,7 +2029,13 @@ function start(): void {
     const ZOOM_STEP = 1.5;
     const zoomIn = (): void => void camera.animate({ ratio: camera.getBoundedRatio(camera.ratio / ZOOM_STEP) }, { duration: 150 });
     const zoomOut = (): void => void camera.animate({ ratio: camera.getBoundedRatio(camera.ratio * ZOOM_STEP) }, { duration: 150 });
-    const fit = (): void => void camera.animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 150 });
+    const fit = (): void => void camera.animate(clearFit(h), { duration: 150 });
+    // G4 GRAPH (d, the review's S1): the drawing fitted clear of the legend's box from the start, and again when the legend moves,
+    // folds or unfolds, or the window changes.
+    camera.setState(clearFit(h));
+    refit = () => void camera.animate(clearFit(h), { duration: 150 });
+    window.addEventListener("resize", () => refit());
+    h.renderer.on("afterRender", () => sayExtent(h));
     for (const button of Array.from(region?.querySelectorAll<HTMLButtonElement>(".live-graph__zoom button[data-action]") ?? [])) {
       const action = button.getAttribute("data-action");
       button.addEventListener("click", () => (action === "zoom-in" ? zoomIn() : action === "zoom-out" ? zoomOut() : fit()));

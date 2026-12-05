@@ -220,3 +220,19 @@ def test_page_numbers_are_read_through_a_printed_ligature() -> None:
         "2. Staﬀ workﬂow more text",
     ]
     assert docs_pdf.locate(pages, markdown) == {"s1": 5, "s2": 6, "f1": 5}
+
+
+def test_a_ligature_in_the_printed_text_is_read_as_its_letters() -> None:
+    """0.7.5 group 4 (GRAPH d): Chromium printed "List of figures" with the "fi" ligature (U+FB01), so
+    the printed text never began with the words and every guide failed to print ("no list of figures
+    to start after"). A heading or figure with a ligature in its words is found the same way."""
+    markdown = "# G\n\nWho.\n\n" + _control() + "## 1. First fields\n\n![A ﬁle](x.png)\n\n## 2. Second\n"
+    pages = [
+        "OSPREYFLOW G",
+        "Document control",
+        "Contents 1. First ﬁelds 000 2. Second 000",
+        "List of ﬁgures Figure 1 — A ﬁle 000",
+        "1. First ﬁelds text Figure 1. A ﬁle",
+        "2. Second more text",
+    ]
+    assert docs_pdf.locate(pages, markdown) == {"s1": 5, "s2": 6, "f1": 5}

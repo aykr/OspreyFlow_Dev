@@ -9761,6 +9761,21 @@ Not decided here. Remembering a choice between sessions (not done: it would need
 
 Consequences. New `src/layout/PanelFrames.tsx` with unit tests; `App.tsx` uses both frames; the keyboard registry `PANEL_FRAME_ACTIONS` and `keyboard/panel-frames.spec.ts` prove the three buttons by keyboard (rule 13). Spec 02 §2 states the behaviour.
 
+### ADR-082, Amendment 1 (5 December 2026) — Hide and Narrow are remembered per person, and Hide leaves a visible Show
+
+Status: accepted 5 December 2026 (the owner's answer 1 for the graph page, through the conductor at 14:42 UTC; 0.7.5 group 4, GRAPH d, with the owner's ruling R79 point C: "the side column is sticky and scrolls on its own; Narrow and Hide are remembered").
+
+Context. Decision 4 kept every panel state for the tab alone ("each panel opens in its normal state on reload"), and "Not decided here" left remembering a choice between sessions open for want of a place to keep a per-analyst setting. That place exists now: the panel frame keeps the order, the folds and the sizes in this browser, for this analyst (spec/02, "The ten panel actions"). The agreed design (wave2f screen 2) has two buttons on the side column, *Narrow* and *Hide*; the owner asked that both be remembered.
+
+Decision.
+
+1. **Hide is remembered.** Hiding or showing the side column is kept in this browser, for this analyst, under `ospreyflow.side-panel-hidden` (`"true"` or `"false"`; anything else is ignored and the column opens as its viewport would). A page reloaded opens with the column hidden if it was. Full width, and the timeline's fold, stay for the tab alone, as decision 4 says.
+2. **Hide leaves a visible Show.** The hidden column leaves a strip where it was, holding one button whose words are **Show the side column**, its name the same (WCAG 2.5.3). The live graph's column is called the *side column*, as the design and the owner call it.
+3. **Narrow.** A toggle beside *Hide*, **Narrow** (named "Narrow the side column", pressed while the column is at its floor), sets the column to the 300px floor (the owner's ruling of 24 November 2026), and pressed again returns it to its normal 340px. It writes through the panel frame's one size writer (`toggleNarrow`, listed in `SIZE_WRITERS`), so it is remembered as the width is, under `ospreyflow.layout-sizes`; it is part of the `resize-the-side-panel-by-keyboard` action, so the ten actions stay ten.
+4. With no script nothing changes: the column is open at 340px with no control, and nothing reads this browser's storage.
+
+Consequences. `packages/glass-shared/src/layout/panelFrameStore.ts` (`PANEL_ACTION_STORAGE` declares the hide "browser"; `SIDE_PANEL_HIDDEN_KEY`; `toggleNarrow`), `panelFrameAttach.ts` (the `toggle-narrow` control and its `aria-pressed`), the pages' `modules/panel-frame.ts` (the Narrow button where the frame names it) and `tree-govuk/panel-frame.njk` (its words, and Show's). spec/02's table rows for the hide and the side panel's resize say so, and `tests/glass_trees/test_panel_frame_spec_table.py` holds the table and the store together. Proved by `panelFrameStore.test.ts` (the hide over a reload, Show kept, a stored value of another shape ignored, Narrow to 300 and back, kept) and by keyboard end to end in `apps/pages/test/govuk/keyboard/live-frame.spec.ts` LW1 and LW1b (rule 13).
+
 ## ADR-083 — Two more layouts: a force-directed tree and clustered bubbles
 
 Status: accepted 3 October 2026.
@@ -10790,6 +10805,37 @@ are single server pages and "all" is the canvas's own expand).
    `ExplorePanel.test.tsx` 23 (the four Amendment 9 cases red first); `explore.spec.ts` 12 — every
    walkthrough now opens its fold by keyboard, with `add-a-node-with-its-busiest-links-by-keyboard`
    and `add-a-node-with-all-its-links-by-keyboard` registered (rule 13).
+
+### ADR-100, Amendment 10 (5 December 2026) — a starter question is offered only where the case's data forms it
+
+Status: accepted 5 December 2026 by the group 4 graph builder, as the reading of decision 8's
+"suit" that its own words need; recorded so it can be overruled. It changes nothing the analyst
+asks for, and adds no read to the port.
+
+1. **The defect.** On the preview's PID case all six offered questions put "0 items and 0 links"
+   on the graph, or, for the one the data does form (a person `USES` a PIN that
+   `COMMUNICATED_WITH` a number), "At least 1,000 items match". Amendment 7's generator offered a
+   chain whenever its three types and two link types were each present in the counts and the
+   ontology allowed the shape. The PID recipes write `PRESENT_AT` from vehicles and prisoners (not
+   devices), `TRANSACTED` between money accounts, and `COMMUNICATED_WITH` from a PIN or SIM to a
+   number that calls nobody, so five of the six chains join no record. A question that cannot
+   answer does not "suit the dataset's types".
+2. **The rule.** A chain is offered, and counted in `total`, only when the store finds at least
+   one instance of it for this reader: `GraphPort.match_count(pattern, principal, ceiling=1)`,
+   the same compiled walk `run` uses, with the access step on every node and link, so a chain
+   formed only through a hidden link or node is neither offered nor counted (rule 3). The ceiling
+   of one stops the walk at its first instance. `run` rebuilds its question from the same formed
+   list, so a question no longer formed answers `not_offered`.
+3. **Cost.** At most one bounded count per candidate (44 for every link type the PID recipes
+   write), eight at a time, kept with the case's other Explore figures by question id
+   (`explore:v1:starters-formed`, keyed by the reader's access class and cleared on every graph
+   write, Amendment 3). A question is always rebuilt from the counts and the ontology, never read
+   back from what is kept.
+4. **Tests** (`tests/services/api/test_starter_questions_formed.py`, real ArcadeDB, each red
+   before the fix): a chain the data never forms is not offered; one formed only by a SECRET link
+   is neither offered to nor counted for an OFFICIAL reader, and is for a SECRET one; every
+   offered question runs to something. Planted: the formed check run as an all-seeing reader
+   (red). `test_explore_routes.py` asserts the check is asked with the case's datasets.
 
 ## ADR-102 — Writing an element again never lowers its handling; lowering it is an explicit change
 
@@ -24629,6 +24675,30 @@ node"), while the add puts each record in the view once. Nothing was lost; the w
   comparison, live ones included); `apps/workspace/src/search/addFromListApi.test.ts` ("countSentence when
   two identifiers name one record"); `AddFromList.test.tsx`; the keyboard cases in `keyboard/explore.spec.ts`
   and `keyboard/shell.spec.ts`. Red first (`red/s18c_d7_*`).
+
+### ADR-128, Amendment 7 (5 December 2026) — add many from a list says which kinds it reads, and what it did not
+
+Status: accepted 5 December 2026 by the group 4 graph builder (R79's design pass found "the add-by-list
+page finds nothing for entity ids or names"); recorded so it can be overruled. What is read is unchanged.
+
+- **The cause.** Not the lookup: on the preview's PID case six synthetic identifiers of the four kinds
+  (prison number, National Insurance number, private-cash account, phone number) counted "6 read, 6
+  found". Decision 1 reads those four kinds only, and the page said "Paste identifiers" without naming
+  them; a name, the text it was given, is none of them, and was counted as "matched nothing you can see",
+  the words for a search miss.
+- **The page names the four kinds** in its first line, and says "A name or a record id finds nothing
+  here: to add a person by name, search this case." Reading names is not added; it would be its own
+  decision (a name is not an identifier, and search already finds people by name).
+- **`IdentifierCounts.unread`:** of `matched_nothing`, how many are none of the four kinds by their shape
+  (`identifier_reading` reads them as `unknown`) and so were never looked up; said as "N of those are not
+  a prison number, National Insurance number, phone number or account reference, so they were not looked
+  up." It is decided by the typed text alone, never by the store, so a right-shaped identifier that is
+  hidden and one held nowhere stay one answer (rule 3). A record id has an account reference's shape, so
+  it is looked up as one and is a plain miss.
+- **Tests that would fail (rule 12).** `tests/services/api/test_add_by_identifiers.py::
+  test_text_that_is_no_identifier_this_reads_is_counted_as_unread` (with a hidden and an absent prison
+  number giving the same counts); `apps/pages/test/govuk/add-by-list.test.ts`'s two G4 GRAPH cases (the
+  form's words; the sentence with `unread`). Each red first.
 
 ### ADR-111, Amendment 8 (3 November 2026) — the Outcomes figures count every closing reason (build order step 18c, D12)
 
@@ -40333,6 +40403,29 @@ two lines, at 1,440 wide on Linux; a client's Windows or smaller screen would se
   folded link and a folded place by keyboard (rule 13), and the open drawer measured again under the two-line chrome
   at 700 (at 900 the folded bar fits on one line on macOS). The red record is
   `process/lanes/case/gates/topbar-fold-reds.<head>.log`.
+
+### ADR-115, Amendment 8 (5 December 2026) — inside a case, a strip whose items could not be read is never the floor
+
+Status: accepted 5 December 2026, the owner's ruling through the conductor (10:37: "NEVER the floor. Use the highest marking
+the person is cleared for, if you can do it cheaply… Otherwise use the scheme's highest marking"). Built by the group 4 graph
+builder. Decision 2 is unchanged for a page with no case data, and for a page that read what it draws.
+
+1. **Found first (0.7.5 group 4, point f).** The GOV.UK graph and case map never handed the strip what they draw, so the PID
+   case's OFFICIAL items stood under its PUBLIC floor. Both now pass the classifications of what they read for the person as
+   `view.markings`: the working set's members (R69 (b)), or the saved view.
+2. **When those items are unread** (the members or view read past the cap, 409, or failing), the page says
+   `view.markingsUnread`. The strip is then the person's own clearance, read once as them (`GET /v1/me`, only on this path),
+   never below the floor. With that unread too, it is the scheme's highest. With neither the person nor the scheme read, the
+   clearance cannot be known; the floor is what is left. A clearance the scheme does not know is shown as itself (as SB6).
+3. **Where it applies.** The graph's page (drawn 200, its items unread), and the map's too-large (409) and could-not-be-read
+   (502) pages. A 401, 403 or 404 never reads the person: the 404 page stays the floor alone, the same for every reader (SB4).
+   An empty graph was read, so it is the floor.
+4. **Tests** (each red first): `apps/pages/test/batch8/graph-marking.test.ts` GK3a–GK3e, and
+   `apps/pages/test/batch7/map-marking.test.ts` MK3a–MK3c. These cover the cap, the failed read, `/v1/me` failing, never below
+   the floor, and no read on a refused case's 404 page. Planted: the flag ignored (four red); the scheme's lowest in place of
+   its highest (two red).
+5. **Still to build (the owner's answer 2):** the strip is set when the page is drawn. An item that arrives later through the
+   stream raises it in the graph module, with group 4's part 2.
 
 ### ADR-135, Amendment 13 (14 November 2026) — a hosted engine's refusals and its slowness said in words, a hosted engine's own time bound, and the Glass's backstop
 

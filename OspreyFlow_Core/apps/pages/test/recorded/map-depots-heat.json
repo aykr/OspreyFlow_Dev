@@ -1,5 +1,5 @@
 {
-  "about": "Batch 6, the case map's heat layer and hotspot cells (A2's answers as they will be once the analytics fix A1 is in: no bucket names or counts an end the reader cannot see). The map's own answers are map-depots.json's. Synthetic.",
+  "about": "Batch 6, the case map's heat layer and hotspot cells (A2's answers as they will be once the analytics fix A1 is in: no bucket names or counts an end the reader cannot see). The map's own answers are map-depots.json's. Synthetic. Group 4 (f): the person's own record, which the marking strip reads when the page could not read what it draws (the owner, 5 December: never the floor).",
   "answers": [
     {
       "request": "GET /v1/handling-scheme",
@@ -1238,6 +1238,7 @@
           "dataset_ids": []
         }
       ]
-    }
+    },
+    { "request": "GET /v1/me", "status": 200, "body": { "id": "sub-kit-map", "clearance": "OFFICIAL", "org_unit": "supply-unit", "roles": [], "receivable_handling_codes": [] } }
   ]
 }

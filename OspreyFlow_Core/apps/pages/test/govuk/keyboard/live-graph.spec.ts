@@ -600,9 +600,10 @@ test.describe("arranging the live graph by keyboard", () => {
 // The groups' keyboard cases (slice GG2g3; scenario GW89): each id this part offers, proved end to end by keys alone.
 test.describe("groups on the live graph by keyboard", () => {
   const groupsOf = (page: Page): Locator => page.getByRole("list", { name: "Groups" }).getByRole("listitem");
+  // The owner's answer 2 (5 December 2026): Communities is a display option in the toolbar beside Layout, reached by Tab from the top.
   const communities = async (page: Page): Promise<void> => {
-    await tabTo(page, canvasOf(page));
-    await tabTo(page, page.getByRole("button", { name: "Communities" }));
+    const button = page.locator(".live-graph__toolbar").getByRole("button", { name: "Communities" });
+    await tabTo(page, button);
     await page.keyboard.press("Enter");
     await expect(groupsOf(page).first()).toBeVisible();
   };

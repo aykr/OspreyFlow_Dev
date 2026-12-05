@@ -174,7 +174,7 @@ describe("the live graph page (scenario GW)", () => {
     expect(res.status).toBe(200);
     // GG4i3 adds the Match strictness section's read (the threshold, which this fixture does not model, so the section says it could not be
     // read and asks no more; `match-strictness.test.ts` RS1 holds its reads, the reader's level among them).
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, `GET /v1/investigations/${CASE}/resolution/threshold`, "POST /v1/analytics/histogram", "GET /v1/me/rights", ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, `GET /v1/investigations/${CASE}/resolution/threshold`, "POST /v1/analytics/histogram", "GET /v1/me/rights", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS, "GET /v1/me"]);
     // Batch 8 (R50 D): the timeline under the canvas reads the case's histogram; this fixture answers none, so nothing more is read.
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     // The R54 fixes' review (N2): and whether the reader holds the right to investigate, which the expansion's routes need.

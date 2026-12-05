@@ -63,6 +63,10 @@ test("B8S3: with scripts off the timeline opens, takes typed dates and chosen ce
     assets,
     async ({ base }) => {
       await openLive(page, base, GRAPH);
+      // R79 point 5 (G4 GRAPH d): the case has dated events, so the timeline is open as drawn; its fold still folds with no script.
+      await expect(page.locator("#graph-timeline-fold")).toHaveAttribute("open", "");
+      await page.locator("#graph-timeline-fold > summary").click();
+      await expect(page.locator("#graph-timeline-fold")).not.toHaveAttribute("open", "");
       await page.locator("#graph-timeline-fold > summary").click();
       await page.locator("#graph-timeline-dates summary").click();
       await page.getByLabel("From", { exact: true }).fill("2026-03-02");
@@ -91,6 +95,22 @@ test("B8S4: with scripts off, About this case in the graph's case bar opens the 
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
       expect(streams).toHaveLength(0);
+    },
+    { histogram: HISTOGRAM },
+  );
+});
+
+// G4 GRAPH (d, A): More tools opens with no script, and its tool is a plain link.
+test("B8S-G1: with scripts off, More tools opens and its tool is followed", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await openLive(page, base, GRAPH);
+      const more = page.locator("details.live-graph__more");
+      await expect(more.getByRole("link", { name: "Explore the case" })).toBeHidden();
+      await more.locator("summary").click();
+      await more.getByRole("link", { name: "Explore the case" }).click();
+      await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
     },
     { histogram: HISTOGRAM },
   );

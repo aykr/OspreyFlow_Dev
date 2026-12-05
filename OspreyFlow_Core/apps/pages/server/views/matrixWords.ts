@@ -14,7 +14,7 @@
  * so the figures would change with whatever it holds that minute; the page says so in words, and GG2e2's live Matrix offers it.
  * *Expand* and *Show on the graph* are GG2f1's and GG2e2's.
  */
-import { entityRowsOf, linkRowsOf, pageOf, sortRows } from "@ospreyflow/glass-shared";
+import { entityRowsOf, linkRowsOf, pageOf, provenancePlain, sortRows } from "@ospreyflow/glass-shared";
 import type { EntityRow, LinkRow, SortDirection } from "@ospreyflow/glass-shared";
 
 // A node and a link as the package's own `entityRowsOf` takes them: the generated `Node` and `Edge` in the package, the parts the page
@@ -28,16 +28,10 @@ import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
 const COUNT = new Intl.NumberFormat("en-GB");
 
 /** Where an item or a link came from, in plain words (REQ-058), in place of `provenanceText`'s "Asserted", "Inferred" and "Unresolved".
- * What a model proposed still says so until a person confirms it (rule 5). */
+ * What a model proposed still says so until a person confirms it (rule 5). The shared package's since G4 GRAPH (d), so the Inspector's
+ * Provenance part says the same words as the Matrix's *Source* column. */
 export function provenanceWords(state: string): string {
-  switch (state) {
-    case "inferred":
-      return "Inferred by a model, not yet confirmed";
-    case "unresolved":
-      return "Not yet matched";
-    default:
-      return "Recorded";
-  }
+  return provenancePlain(state);
 }
 
 export const MATRIX_WORDS = {

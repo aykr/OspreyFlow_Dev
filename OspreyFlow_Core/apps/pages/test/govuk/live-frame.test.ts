@@ -151,7 +151,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     const w = await world();
     const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
     expect([...mainOf(html).matchAll(/class="panel-frames__body panel-frames__scroll"/g)]).toHaveLength(4);
-    expect(mainOf(html)).toMatch(/class="panel-frames__side" data-panel-frame="side" role="region" aria-label="Side panel"/);
+    expect(mainOf(html)).toMatch(/class="panel-frames__side" data-panel-frame="side" role="region" aria-label="Side column"/);
   });
 
   it("GW142: the panel frame's module is on the page, with the graph's", async () => {
@@ -180,7 +180,11 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       "POST /v1/analytics/histogram",
       // Batch 2 (0.7.5): the reader's rights, for the graph's own list of pages (neighbourhood risk to a holder of trace_ownership).
       "GET /v1/me/rights",
+      // 0.7.5 group 4 (f): the working set's members, as the person sees them, for the marking strip.
+      `GET /v1/investigations/${CASE}/working-set/members`,
       ...FRAME_READS,
+      // This fixture answers no members read, so what the graph draws is unread: the strip reads the person's clearance (never the floor).
+      "GET /v1/me",
     ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
   });
