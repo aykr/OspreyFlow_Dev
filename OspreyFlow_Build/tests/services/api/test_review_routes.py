@@ -358,7 +358,10 @@ def test_accept_candidate_writes_a_node_and_returns_its_id(fakes) -> None:
     response = client.post("/v1/investigations/inv-1/ingest/candidates/cand-1/accept", json={})
 
     assert response.status_code == 200
-    assert response.json()["node_id"] == graph.upserted[0].id
+    # A12 (5 December 2026): the source document's Document node, then the finding.
+    source, finding = graph.upserted
+    assert (source.id, source.type, source.handling) == ("doc-1", "Document", _handling())
+    assert response.json()["node_id"] == finding.id
     assert candidates.records["cand-1"].status == CandidateStatus.ACCEPTED
     assert audit.records[-1]["action"] == "accept_extraction_candidate"
 

@@ -258,6 +258,15 @@ def _review_queue(
     return candidates, graph, asked
 
 
+def _findings(graph: WritingGraph) -> list[dict[str, Any]]:
+    """The properties of each node written but the source document's own Document node, which the
+    review queue's accept writes beside the finding (A12, 5 December 2026) with no properties: it
+    never carries `object_ref` or `media_kind`."""
+    source = graph.nodes.get("doc-1")
+    assert source is None or source.properties == {}, source
+    return [n.properties for n in graph.nodes.values() if n.id != "doc-1"]
+
+
 def _accept(served: _App, finding: str, override: dict[str, Any] | None) -> Any:
     return served.client.post(
         f"{BASE}/ingest/candidates/{finding}/accept", json={"properties_override": override}
@@ -282,7 +291,7 @@ async def test_the_extract_route_to_the_written_node_refuses_an_overridden_objec
 
     response = _accept(served, finding, override)
 
-    written = [n.properties for n in graph.nodes.values()]
+    written = _findings(graph)
     assert (response.status_code, written) == (422, [])
     assert response.json() == _refusal(*named)
     assert asked == _Writes()
@@ -292,7 +301,7 @@ async def test_the_extract_route_to_the_written_node_refuses_an_overridden_objec
     # Refused, not spent: the finding is still there to accept without the override.
     again = _accept(served, finding, None)
     assert again.status_code == 200, again.text
-    assert [n.properties for n in graph.nodes.values()] == [{"title": TITLE}]
+    assert _findings(graph) == [{"title": TITLE}]
 
 
 # --- cases 2 and 3: the model's own properties, and `media_kind` --------------------------------
@@ -348,7 +357,7 @@ async def test_a_documents_other_properties_are_accepted_as_before(
     response = _accept(served, finding, {"title": "Another title"})
 
     assert response.status_code == 200, response.text
-    assert [n.properties for n in graph.nodes.values()] == [{"title": "Another title"}]
+    assert _findings(graph) == [{"title": "Another title"}]
 
 
 def _where_a_person_has_those_properties_too() -> OntologySchema:
@@ -397,7 +406,7 @@ async def test_another_entity_types_properties_are_accepted_as_before(served: _A
     response = _accept(served, finding, {"given_names": "Dana", "object_ref": OTHER_FILE})
 
     assert response.status_code == 200, response.text
-    assert [n.properties for n in graph.nodes.values()] == [
+    assert _findings(graph) == [
         {
             "family_name": "MERCER",
             "given_names": "Dana",

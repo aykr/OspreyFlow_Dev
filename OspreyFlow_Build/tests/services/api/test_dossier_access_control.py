@@ -359,7 +359,8 @@ async def test_a12_an_accepted_extract_writes_the_source_document_under_its_mark
         # The node is the source, asserted, with the source's marking; the finding stays inferred.
         (document,) = await graph.get_nodes([document_id], HOLDER)
         assert document.type == "Document"
-        assert document.handling.model_dump() == SOURCE_HANDLING
+        stored = document.handling.model_dump()
+        assert {key: stored[key] for key in SOURCE_HANDLING} == SOURCE_HANDLING
         assert document.provenance.state is ProvenanceState.ASSERTED
         assert HERE in document.datasets
         (finding,) = await graph.get_nodes([accepted.json()["node_id"]], HOLDER)

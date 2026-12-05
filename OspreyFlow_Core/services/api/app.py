@@ -6518,13 +6518,18 @@ async def accept_extraction_candidate_route(
 ) -> NodeIdResponse:
     """`09_INGEST_STUDIO.md` §7: exactly one `candidate_id` per call, no list, no filter, no
     threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
-    here, not a checked rule."""
+    here, not a checked rule.
+
+    The accept, never the extraction or the queue's preview, writes the source document's Document
+    node where the reader can read none (A12, the owner's answer of 5 December 2026), so the
+    dossier finds it under the source's marking."""
     node_id = await review_module.accept_candidate(
         extraction_candidates,
         graph,
         candidate_id,
         principal,
         properties_override=body.properties_override,
+        writes_source_document=True,
     )
     await audit.record(
         principal=principal,

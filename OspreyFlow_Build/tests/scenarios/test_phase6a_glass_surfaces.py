@@ -63,7 +63,6 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -79,8 +78,7 @@ from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
 from conduit_common.identity import new_id
 from ontology.handling import load_uk_le_scheme
-from ontology.loader import load_default_ontology
-from schemas.domain import NodeWrite, Principal, Provenance, ProvenanceState, SourceRef
+from schemas.domain import Principal
 
 MESSAGE_TEXT = "Dana Mercer met Alex Doe at the depot."
 NAME_A = "Dana Mercer"
@@ -183,37 +181,6 @@ async def _fetch_node_json(node_id: str) -> dict[str, Any]:
         await client.aclose()
 
 
-async def _write_document_node(document_id: str, datasets: list[str]) -> None:
-    """The Document the two entities were extracted from, as a node of the case (A12, the owner's
-    ruling (a) of 5 December 2026): the Dossier sends a document's text only where the reader can
-    read a Document node for it in the case. Written in the case's own datasets, those the accept
-    route stamped on the nodes it minted, against the same `ospreyflow` database as
-    `_fetch_node_json`, the way this module writes the candidates (directly, not by a model)."""
-    client = ArcadeDBClient(ArcadeDBConfig.from_env(database="ospreyflow"))
-    try:
-        graph = GraphArcadeDBAdapter(client, load_uk_le_scheme())
-        graph.use_schema(load_default_ontology())  # the app's lifespan applied it to this database
-        document = NodeWrite(
-            id=document_id,
-            type="Document",
-            properties={"title": "Depot message"},
-            provenance=Provenance(
-                state=ProvenanceState.ASSERTED,
-                sources=[SourceRef(document_id=document_id, locator="whole file", excerpt_hash="")],
-                first_seen=datetime.now(UTC),
-            ),
-            handling=_handling(),  # type: ignore[arg-type]
-            created_by=PRINCIPAL.id,
-            created_at=datetime.now(UTC),
-            datasets=datasets,
-        )
-        tx = await graph.begin_transaction()
-        await graph.upsert_nodes([document], tx)
-        await graph.commit_transaction(tx)
-    finally:
-        await client.aclose()
-
-
 def test_phase6a_exit_criterion_end_to_end(
     api_env: None, keypair: tuple[rsa.RSAPrivateKey, rsa.RSAPublicKey]
 ) -> None:
@@ -250,9 +217,6 @@ def test_phase6a_exit_criterion_end_to_end(
 
         node_a_json = asyncio.run(_fetch_node_json(node_a_id))
         node_b_json = asyncio.run(_fetch_node_json(node_b_id))
-        # A12: the document is a Document of this case, in the datasets the case's accepts write.
-        assert node_a_json["datasets"], "the accept route stamped no dataset of the case"
-        asyncio.run(_write_document_node(document_id, list(node_a_json["datasets"])))
 
         seeded = client.post(
             f"/v1/investigations/{investigation_id}/seed",
