@@ -287,7 +287,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/ingest/Dockerfile -t ospreyflow/ingest:ci .
@@ -308,7 +309,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f apps/pages/Dockerfile -t ospreyflow/pages:ci .
@@ -329,7 +331,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f harness/Dockerfile -t ospreyflow/harness:ci .
@@ -350,7 +353,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/api/Dockerfile -t ospreyflow/api:ci .
@@ -378,7 +382,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/ner/Dockerfile -t ospreyflow/ner:ci .
@@ -398,7 +403,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/worker/Dockerfile -t ospreyflow/worker:ci .
@@ -418,7 +424,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/report_sync/Dockerfile -t ospreyflow/report-sync:ci .
@@ -468,7 +475,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f deploy/superset/Dockerfile -t ospreyflow/superset:ci deploy/superset
@@ -488,7 +496,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/laurium/Dockerfile -t ospreyflow/laurium:ci services/laurium
@@ -1578,7 +1587,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
