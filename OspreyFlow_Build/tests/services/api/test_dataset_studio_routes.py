@@ -14,7 +14,7 @@ gone. What a mistake would do, and the case that catches it:
 - the pipelines of another dataset, or another unit, listed through a dataset
   (`test_the_list_through_a_dataset_is_that_datasets_and_needs_no_case`);
 - a run, a schedule or the checks said to be some case's: a run records no case, a schedule keeps none, and the checks
-  offered are the deployment's alone, never a case's rule (`test_a_run_through_a_dataset_records_no_case`,
+  offered are the deployment's alone, never a case's rule (`test_a_run_through_a_dataset_records_no_case`, its scope the dataset's,
   `test_a_schedule_set_through_a_dataset_keeps_no_case`, `test_the_checks_through_a_dataset_are_the_deployments_alone`).
 
 Each route's right is the rights table's (`test_route_rights.py`), held by its handler's name.
@@ -313,8 +313,9 @@ def test_the_list_through_a_dataset_is_that_datasets_and_needs_no_case(
 def test_a_run_through_a_dataset_records_no_case(
     unasked: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A run made through a dataset belongs to no case (decision 3): `run_recipe_as` is asked with no case, and the
-    dataset's pipeline is the one run."""
+    """A run made through a dataset belongs to no case (decision 3): `run_recipe_as` is asked with the dataset as the run's
+    scope, never a case and never none, so the rows it keeps (dedupe keys, watermarks, fingerprints) are that dataset's
+    alone. With none (`""`), two datasets' loads of one pipeline were judged one load's: the second wrote nothing."""
     world, asked = unasked, []  # type: ignore[var-annotated]
 
     async def run_recipe_as(deps: Any, **kwargs: Any) -> Any:
@@ -330,7 +331,7 @@ def test_a_run_through_a_dataset_records_no_case(
         world.client.post("/v1/datasets/ds-a/ingest/recipes/r-a/run", headers=_as("caseless"),
                           json={"source_location": None})  # fmt: skip
     assert [(a["investigation_id"], a["recipe"].recipe_id) for a in asked] == [
-        ("", "r-a")
+        ("ds-a", "r-a")
     ]
 
 

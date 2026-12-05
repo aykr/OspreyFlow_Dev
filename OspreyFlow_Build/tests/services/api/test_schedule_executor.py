@@ -298,11 +298,11 @@ async def test_a_schedule_set_with_no_case_runs_as_its_owner_in_the_pipelines_da
     runs: RecipeRunStore, valkey: Valkey
 ) -> None:
     """ADR-140 Amendment 25 draft, decision 3: a schedule set through Load data on a dataset keeps no case. Its slot
-    runs as its owner scoped to the pipeline's own dataset, by Load data's reach, and records no case."""
+    runs as its owner scoped to the pipeline's own dataset, by Load data's reach, the dataset its scope, never a case."""
     recipe, edges = _recipe(schedule_case=None, dataset_id="ds-1"), _Edges()
     await _executor(_Recipes([recipe]), edges, runs, valkey).tick(FIRST_SLOT + timedelta(seconds=20))
     assert edges.runs_made == [(OWNER.id, FIRST_SLOT)]
-    assert edges.cases_run == [""] and edges.datasets_checked == ["ds-1"]
+    assert edges.cases_run == ["ds-1"] and edges.datasets_checked == ["ds-1"]
     assert await _outcomes(runs, recipe) == [("succeeded", FIRST_SLOT)]
 
 
@@ -1180,7 +1180,7 @@ async def test_the_run_goes_through_the_owners_case_loading_into_the_dataset_or_
     edges = _Edges(waiting=[_file("calls-0603.csv")], case_loading_into={})
     executor = _executor(_Recipes([]), edges, runs, valkey, _SourceWatches([(in_dataset, WATCH)]))
     await executor.tick(FIRST_SLOT)
-    assert edges.cases_run == [""] and edges.datasets_checked == ["ds-1"]
+    assert edges.cases_run == ["ds-1"] and edges.datasets_checked == ["ds-1"]
 
     stranded = _keyed(schedule_case=None, label="Stranded")
     edges = _Edges(waiting=[_file("calls-0602.csv")], case_loading_into={}, reaches=set())
