@@ -3,7 +3,8 @@ Amendment 17; rules 3, 4 and 12; ruling R16): New case asks only which existing 
 person's unit the case reads, and never makes a dataset. New datasets come only through Load data.
 
 Each invariant and the case that fails without it:
-- a new case naming an existing dataset of the unit reads it (`test_a_new_case_reads_the_dataset_it_names`);
+- a new case naming an existing dataset of the unit reads it
+  (`test_a_new_case_reads_the_dataset_it_names`);
 - a request that would make a dataset (`new_dataset_name`, alone or beside a named one) is
   refused in the route's words, and neither a case nor a dataset is made
   (`test_a_new_case_never_makes_a_dataset`);
