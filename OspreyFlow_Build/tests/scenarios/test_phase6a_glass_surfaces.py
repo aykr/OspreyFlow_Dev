@@ -73,7 +73,7 @@ from services.api.config import PostgresConfig
 from services.api.review import ExtractionCandidateStore
 from services.extract.candidates import ExtractionCandidate
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, new_case
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -185,10 +185,10 @@ async def _fetch_node_json(node_id: str) -> dict[str, Any]:
 
 async def _write_document_node(document_id: str, datasets: list[str]) -> None:
     """The Document the two entities were extracted from, as a node of the case (A12, the owner's
-    ruling (a) of 5 December 2026): the Dossier sends a document's text only where the reader can
-    read a Document node for it in the case. Written in the case's own datasets, those the accept
-    route stamped on the nodes it minted, against the same `ospreyflow` database as
-    `_fetch_node_json`, the way this module writes the candidates (directly, not by a model)."""
+    rulings of 5 December 2026): the Dossier sends a document's text, and the review queue lists
+    and accepts its findings, only where the reader can read a Document node for it in the case.
+    Written in the case's dataset, against the same `ospreyflow` database as `_fetch_node_json`,
+    the way this module writes the candidates (directly, not by a model)."""
     client = ArcadeDBClient(ArcadeDBConfig.from_env(database="ospreyflow"))
     try:
         graph = GraphArcadeDBAdapter(client, load_uk_le_scheme())
@@ -229,6 +229,11 @@ def test_phase6a_exit_criterion_end_to_end(
         created = client.post("/v1/investigations", headers=headers, json=new_case())
         assert created.status_code == 201, created.text
         investigation_id = created.json()["id"]
+        # A12 (the owner's rulings of 5 December 2026): the review queue accepts only a finding of a
+        # Document the reader can read in the case, so the message is a Document of this case, in
+        # its dataset, before its findings are accepted.
+        asyncio.run(give_case_its_dataset(investigation_id, PRINCIPAL))
+        asyncio.run(_write_document_node(document_id, [dataset_for(PRINCIPAL)]))
 
         # === Preamble: two real, pending candidates become two real, visible nodes — over the
         # === exact HTTP route the Glass's own "Accept" action calls, not a direct GraphPort write.
@@ -250,9 +255,7 @@ def test_phase6a_exit_criterion_end_to_end(
 
         node_a_json = asyncio.run(_fetch_node_json(node_a_id))
         node_b_json = asyncio.run(_fetch_node_json(node_b_id))
-        # A12: the document is a Document of this case, in the datasets the case's accepts write.
         assert node_a_json["datasets"], "the accept route stamped no dataset of the case"
-        asyncio.run(_write_document_node(document_id, list(node_a_json["datasets"])))
 
         seeded = client.post(
             f"/v1/investigations/{investigation_id}/seed",

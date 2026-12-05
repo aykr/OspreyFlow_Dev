@@ -6451,8 +6451,25 @@ async def run_extraction_route(
     model: ModelDep,
     ontology: OntologyDep,
     extraction_candidates: ExtractionCandidatesDep,
+    graph: GraphDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
+    """Only under a Document the caller can read in the case, under its own marking (the review of
+    5 December 2026 on group 3's gate, as group 4's server-id contract does): the Document is read
+    through the graph adapter as the caller first (`dossier.readable_document`), so one they cannot
+    read, or an id naming none, is the 404 of a document that does not exist before anything is
+    stored. The findings and the stored text take the Document's marking; a different `handling`
+    given is refused (422), so nothing is kept marked above, or beside, its Document."""
+    source = await dossier_module.readable_document(graph, body.document_id, principal)
+    if not review_module.marks_as(body.handling, source.handling):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "handling_not_the_documents",
+                "words": "Findings are kept under their document's own marking. Leave the "
+                "marking out, or give the document's.",
+            },
+        )
     async with model_calls.attributed(
         audit, principal, investigation.id, job="extract", via="run_extraction"
     ):
@@ -6460,10 +6477,10 @@ async def run_extraction_route(
             model,
             ontology,
             extraction_candidates,
-            document_id=body.document_id,
+            document_id=source.id,
             text=body.text,
             profile=body.profile.to_profile(),
-            handling=body.handling,
+            handling=source.handling,
             principal=principal,
             extraction_model=body.model,
             # ADR-136: text extracted in a case is of the case's datasets.
@@ -6489,9 +6506,16 @@ async def list_extraction_candidates_route(
     investigation: InvestigationViewerDep,
     document_id: str,
     principal: PrincipalDep,
+    graph: GraphDep,
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
+    """A document's findings, only where the caller can read its Document node in the case (the
+    owner's ruling (b) of 5 December 2026 on the review's M1): read through the graph adapter as
+    the caller first (`dossier.readable_document`), so one they cannot read, or text given under an
+    id no Document names, is the 404 of a document that does not exist, before any finding is
+    read."""
+    await dossier_module.readable_document(graph, document_id, principal)
     records = await extraction_candidates.list_for_document(document_id, principal)
     await audit.record(
         principal=principal,
@@ -6518,7 +6542,17 @@ async def accept_extraction_candidate_route(
 ) -> NodeIdResponse:
     """`09_INGEST_STUDIO.md` §7: exactly one `candidate_id` per call, no list, no filter, no
     threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
-    here, not a checked rule."""
+    here, not a checked rule.
+
+    Only a finding of a Document the caller can read in the case (the owner's ruling (b) of 5
+    December 2026 on the review's M1): the finding is read as the store reads it (its unit and
+    case), then its Document node through the graph adapter as the caller, before anything is
+    written. One they cannot read is answered as a finding that does not exist."""
+    record = await extraction_candidates.get_authorized(candidate_id, principal)
+    try:
+        await dossier_module.readable_document(graph, record.document_id, principal)
+    except DocumentNotFoundError as error:
+        raise ExtractionCandidateNotFoundError(candidate_id) from error
     node_id = await review_module.accept_candidate(
         extraction_candidates,
         graph,
@@ -6544,9 +6578,18 @@ async def reject_extraction_candidate_route(
     investigation: InvestigationEditorDep,
     candidate_id: str,
     principal: PrincipalDep,
+    graph: GraphDep,
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> RejectedResponse:
+    """The accept's own gate (the review of 5 December 2026 on group 3's gate): the finding is read
+    as the store reads it, then its Document node through the graph adapter as the caller, before
+    anything is written; one they cannot read is answered as a finding that does not exist."""
+    record = await extraction_candidates.get_authorized(candidate_id, principal)
+    try:
+        await dossier_module.readable_document(graph, record.document_id, principal)
+    except DocumentNotFoundError as error:
+        raise ExtractionCandidateNotFoundError(candidate_id) from error
     await review_module.reject_candidate(extraction_candidates, candidate_id, principal)
     await audit.record(
         principal=principal,
