@@ -343,7 +343,8 @@ async def _held_text(world: _World, text: str = EXTRACT_TEXT, *, handling: Any =
     """A text file the server holds, as an upload keeps it: the file in the media store and a
     Document naming it, its id `content:` and the file's hash. Returns the Document's id."""
     ref = await world.media.put(text.encode(), "text/plain")
-    document_id = f"content:{sha256(f'{dataset}:{ref}'.encode()).hexdigest()[:32]}"
+    # Unique per call: the candidate store is shared across tests, and one text would name one id.
+    document_id = f"content:{sha256(f'{dataset}:{ref}:{new_id()}'.encode()).hexdigest()[:32]}"
     write = NodeWrite(
         id=document_id, type="Document",
         properties={"title": "Quay log.txt", "media_kind": "text", "object_ref": ref},

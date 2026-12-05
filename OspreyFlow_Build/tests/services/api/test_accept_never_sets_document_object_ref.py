@@ -37,12 +37,14 @@ import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
     app,
+    get_analytics,
     get_audit,
     get_document_content,
     get_email_extraction,
     get_extraction_candidates,
     get_graph,
     get_investigations,
+    get_media,
     get_model,
     get_ontology,
     get_principal,
@@ -55,9 +57,22 @@ from services.api.investigations import Investigation, InvestigationNotFoundErro
 from services.api.review import CandidateStatus, ExtractionCandidate
 
 from adapters.media_objectstore import reference_for
+from adapters.media_objectstore.testing import InMemoryMediaStore
 from conduit_common.identity import new_id
 from ontology.validation import validate_properties
-from schemas.domain import EdgeWrite, NodeWrite, OntologySchema, Principal, TxId
+from schemas.domain import (
+    AuditStub,
+    EdgeWrite,
+    Node,
+    NodeWrite,
+    OntologySchema,
+    Principal,
+    Provenance,
+    ProvenanceState,
+    SourceRef,
+    Subgraph,
+    TxId,
+)
 
 from .test_document_content import _service as _document_service
 from .test_email_extraction import HANDLING, ONTOLOGY, FixedModel, InMemoryCandidates, WritingGraph
@@ -180,6 +195,8 @@ class _App:
             "documents": get_document_content,
             "emails": get_email_extraction,
             "questions": get_questions,
+            "media": get_media,
+            "analytics": get_analytics,
         }
         for name, value in dependencies.items():
             app.dependency_overrides[keys[name]] = _giving(value)
@@ -236,9 +253,7 @@ def _extract_a_document(served: _App, model_says: dict[str, Any]) -> str:
         f"{BASE}/ingest/extract",
         json={
             "document_id": "doc-1",
-            "text": TEXT,
             "profile": {"entity_types": ["Document"]},
-            "handling": HANDLING.model_dump(),
             "model": "local-model",
         },
     )
@@ -249,22 +264,31 @@ def _extract_a_document(served: _App, model_says: dict[str, Any]) -> str:
     return str(finding["id"])
 
 
+def _held(media: InMemoryMediaStore) -> Node:
+    """`doc-1`, a text file the server holds, as an upload keeps it (A12, 5 December 2026: the
+    review queue extracts only a document the server holds, its text the stored file)."""
+    ref = reference_for(TEXT.encode(), "text/plain")
+    media.files[ref] = TEXT.encode()
+    return Node(
+        id="doc-1", type="Document",
+        properties={"title": "Statement.txt", "media_kind": "text", "object_ref": ref},
+        provenance=Provenance(
+            state=ProvenanceState.ASSERTED, first_seen=datetime(2026, 1, 1, tzinfo=UTC),
+            sources=[SourceRef(document_id="upload:Statement.txt", locator="whole file", excerpt_hash="")],
+        ),
+        handling=HANDLING, audit=AuditStub(created_at=datetime(2026, 1, 1, tzinfo=UTC), created_by="a"),
+    )  # fmt: skip
+
+
 def _review_queue(
     served: _App, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[InMemoryCandidates, WritingGraph, _Writes]:
-    candidates, graph = InMemoryCandidates(), WritingGraph()
+    candidates, graph, media = InMemoryCandidates(), WritingGraph(), InMemoryMediaStore()
+    # The held Document is in the fake's world (what `get_nodes` reads), not among the writes.
+    graph.expand_result = Subgraph(nodes=[_held(media)], edges=[])
     asked = _watch(graph, monkeypatch)
-    served.serve(candidates=candidates, graph=stamping(graph))
+    served.serve(candidates=candidates, graph=stamping(graph), media=media, analytics=None)
     return candidates, graph, asked
-
-
-def _findings(graph: WritingGraph) -> list[dict[str, Any]]:
-    """The properties of each node written but the source document's own Document node, which the
-    review queue's accept writes beside the finding (A12, 5 December 2026) with no properties: it
-    never carries `object_ref` or `media_kind`."""
-    source = graph.nodes.get("doc-1")
-    assert source is None or source.properties == {}, source
-    return [n.properties for n in graph.nodes.values() if n.id != "doc-1"]
 
 
 def _accept(served: _App, finding: str, override: dict[str, Any] | None) -> Any:
@@ -291,7 +315,7 @@ async def test_the_extract_route_to_the_written_node_refuses_an_overridden_objec
 
     response = _accept(served, finding, override)
 
-    written = _findings(graph)
+    written = [n.properties for n in graph.nodes.values()]
     assert (response.status_code, written) == (422, [])
     assert response.json() == _refusal(*named)
     assert asked == _Writes()
@@ -301,7 +325,7 @@ async def test_the_extract_route_to_the_written_node_refuses_an_overridden_objec
     # Refused, not spent: the finding is still there to accept without the override.
     again = _accept(served, finding, None)
     assert again.status_code == 200, again.text
-    assert _findings(graph) == [{"title": TITLE}]
+    assert [n.properties for n in graph.nodes.values()] == [{"title": TITLE}]
 
 
 # --- cases 2 and 3: the model's own properties, and `media_kind` --------------------------------
@@ -357,7 +381,7 @@ async def test_a_documents_other_properties_are_accepted_as_before(
     response = _accept(served, finding, {"title": "Another title"})
 
     assert response.status_code == 200, response.text
-    assert _findings(graph) == [{"title": "Another title"}]
+    assert [n.properties for n in graph.nodes.values()] == [{"title": "Another title"}]
 
 
 def _where_a_person_has_those_properties_too() -> OntologySchema:
@@ -406,7 +430,7 @@ async def test_another_entity_types_properties_are_accepted_as_before(served: _A
     response = _accept(served, finding, {"given_names": "Dana", "object_ref": OTHER_FILE})
 
     assert response.status_code == 200, response.text
-    assert _findings(graph) == [
+    assert [n.properties for n in graph.nodes.values()] == [
         {
             "family_name": "MERCER",
             "given_names": "Dana",

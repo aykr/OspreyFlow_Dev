@@ -43,27 +43,17 @@ from enum import StrEnum
 from typing import Any, cast
 
 import asyncpg
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from services.extract.candidates import ExtractionCandidate, extract_candidates
 from services.extract.profile import DEFAULT_CONFIDENCE_FLOOR, ExtractionProfile, build_schema
 from services.extract.recognised import recognised_candidates
 from services.extract.writer import write_candidate
 
 from adapters.extract_laurium.composed import laurium_reads
-from conduit_common.identity import now_utc
 from ports.graph import GraphPort
 from ports.model import ModelPort
 from ports.recognise import RecognisePort
-from schemas.domain import (
-    Handling,
-    NodeId,
-    NodeWrite,
-    OntologySchema,
-    Principal,
-    Provenance,
-    ProvenanceState,
-    SourceRef,
-)
+from schemas.domain import Handling, NodeId, OntologySchema, Principal
 from schemas.model import ExtractionRequest
 
 from .dataset_scope import reach_clause, refuse_in_a_composite_case, view_clause
@@ -137,7 +127,6 @@ class CandidateNotPendingError(Exception):
 #: `object_ref` names a file in the media store, which the reader serves to whoever can see the
 #: Document; `media_kind` says how that file is read.
 _ENGINE_ONLY_PROPERTIES: dict[str, tuple[str, ...]] = {"Document": ("object_ref", "media_kind")}
-DOCUMENT_TYPE = "Document"
 
 
 class EngineOnlyPropertyError(Exception):
@@ -180,12 +169,18 @@ class ExtractionProfileInput(BaseModel):
 class RunExtractionRequest(BaseModel):
     """`model` is required, not defaulted to any particular pin — `ADR-005`: extraction model
     choice is always the caller's, never this module's own opinion (`packages/schemas/model.py`'s
-    own docstring makes the same point about `ExtractionRequest.model`)."""
+    own docstring makes the same point about `ExtractionRequest.model`).
+
+    `document_id` names a Document the server already holds (the owner's A12 ruling of 5 December
+    2026): an upload or an email, read in the case as the reader. The id the findings carry, their
+    marking and the text are the server's own record of it, never the request's; a body still
+    giving `text` or `handling` (the old contract) is refused (422), so no caller is left believing
+    the text they sent was the text read."""
+
+    model_config = ConfigDict(extra="forbid")
 
     document_id: str
-    text: str
     profile: ExtractionProfileInput
-    handling: Handling
     model: str
 
 
@@ -565,48 +560,6 @@ def _shifted(candidate: ExtractionCandidate, offset: int) -> ExtractionCandidate
     )
 
 
-#: Where a Document the review queue wrote says it came from: the text given to `ingest/extract`.
-SOURCE_DOCUMENT_LOCATOR = "the text given to the review queue"
-
-
-async def source_document_write(
-    graph: GraphPort, record: ExtractionCandidateRecord, principal: Principal
-) -> NodeWrite | None:
-    """A12, the owner's answer of 5 December 2026: the review queue's accept writes a Document node
-    for the finding's source document, so the dossier finds it and its marking applies there. The
-    node is the source, not the extraction (rule 5): asserted, as an uploaded file's Document is,
-    carrying the marking the source was extracted under and naming where it came from, with no
-    property of its own (so never `object_ref` or `media_kind`). Its dataset is the case's,
-    stamped by the Conduit's graph.
-
-    Written once: where the reader can already read a node of that id (a second accept from the
-    same document, an uploaded or loaded Document), nothing is written, so an accept never writes a
-    stored Document again. Read through the adapter's access step as the reader (rule 3)."""
-    found = await graph.get_nodes([record.document_id], principal)
-    if any(node.id == record.document_id for node in found):
-        return None
-    now = now_utc()
-    return NodeWrite(
-        id=record.document_id,
-        type=DOCUMENT_TYPE,
-        properties={},
-        provenance=Provenance(
-            state=ProvenanceState.ASSERTED,
-            sources=[
-                SourceRef(
-                    document_id=f"extract:{record.document_id}",
-                    locator=SOURCE_DOCUMENT_LOCATOR,
-                    excerpt_hash="",
-                )
-            ],
-            first_seen=now,
-        ),
-        handling=record.handling,
-        created_by=principal.id,
-        created_at=now,
-    )
-
-
 async def accept_candidate(
     store: ExtractionCandidateStore,
     graph: GraphPort,
@@ -614,7 +567,6 @@ async def accept_candidate(
     principal: Principal,
     *,
     properties_override: dict[str, Any] | None = None,
-    writes_source_document: bool = False,
 ) -> NodeId:
     """`09_INGEST_STUDIO.md` §7's "Edit" is folded into "Accept" here, as an optional property
     override applied on top of the candidate's own extracted+adapter-normalised properties — a
@@ -624,11 +576,7 @@ async def accept_candidate(
     link/split already established.
 
     Every accept path comes here, so the engine-only properties are refused here, on the properties
-    as they would be written (`EngineOnlyPropertyError`).
-
-    `writes_source_document` is the review queue's own accept alone (A12): the source document's
-    Document node (`source_document_write`) goes into the same transaction as the finding. The
-    other accept paths read a document that already has its Document node."""
+    as they would be written (`EngineOnlyPropertyError`)."""
     record = await store.get_authorized(candidate_id, principal)
     # ADR-099 Amendment 15: every accept path comes here (a document's, an email's, a question's),
     # and a composite is read-only; refused once the finding is read, before anything is written.
@@ -654,13 +602,8 @@ async def accept_candidate(
         handling=record.handling,
     )
 
-    source = (
-        await source_document_write(graph, record, principal) if writes_source_document else None
-    )
     tx = await graph.begin_transaction()
     try:
-        if source is not None:
-            await graph.upsert_nodes([source], tx)
         node_id = await write_candidate(graph, candidate, created_by=principal.id, tx=tx)
     except Exception:
         await graph.rollback_transaction(tx)

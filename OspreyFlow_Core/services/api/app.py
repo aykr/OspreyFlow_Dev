@@ -586,6 +586,7 @@ from . import appearance_logo as appearance_logo_module
 from . import audit_section as audit_section_module
 from . import compute_routes as compute_routes_module
 from . import connections as connections_module
+from . import document_reader as document_reader_module
 from . import dossier as dossier_module
 from . import drawn_merge as drawn_merge_module
 from . import guides as guide_files
@@ -6451,8 +6452,30 @@ async def run_extraction_route(
     model: ModelDep,
     ontology: OntologyDep,
     extraction_candidates: ExtractionCandidatesDep,
+    graph: GraphDep,
+    media: MediaDep,
+    analytics: AnalyticsDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
+    """Only a document the server holds (the owner's A12 ruling of 5 December 2026): the Document
+    `body.document_id` names, read in the case as the caller through the graph adapter, and its
+    stored text. The findings and the stored text take the Document's own id and marking, never
+    the request's, so no caller stores text under, or moves the unit of, a document they cannot
+    read: one they cannot read is the 404 of a document that does not exist, before anything is
+    read or stored."""
+    try:
+        source, text = await document_reader_module.held_document_text(
+            graph, media, analytics, investigation.id, body.document_id, principal
+        )
+    except document_reader_module.NoTextToExtractError as error:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "document_has_no_text",
+                "words": "This document holds no text to read here. Extract it from the "
+                "document itself.",
+            },
+        ) from error
     async with model_calls.attributed(
         audit, principal, investigation.id, job="extract", via="run_extraction"
     ):
@@ -6460,14 +6483,14 @@ async def run_extraction_route(
             model,
             ontology,
             extraction_candidates,
-            document_id=body.document_id,
-            text=body.text,
+            document_id=source.id,
+            text=text,
             profile=body.profile.to_profile(),
-            handling=body.handling,
+            handling=source.handling,
             principal=principal,
             extraction_model=body.model,
-            # ADR-136: text extracted in a case is of the case's datasets.
-            datasets=principal.datasets,
+            # ADR-136: the Document's own datasets, as a document's content extraction reads.
+            datasets=source.datasets,
             # ADR-135 Amendment 9: the review queue's extraction, the one call Laurium serves.
             laurium_may_read=True,
         )
@@ -6475,7 +6498,7 @@ async def run_extraction_route(
         principal=principal,
         action="run_extraction",
         investigation_id=investigation.id,
-        resolved_query={"document_id": body.document_id, "entity_types": body.profile.entity_types},
+        resolved_query={"document_id": source.id, "entity_types": body.profile.entity_types},
         result_cardinality=len(records),
     )
     return records
@@ -6518,18 +6541,13 @@ async def accept_extraction_candidate_route(
 ) -> NodeIdResponse:
     """`09_INGEST_STUDIO.md` §7: exactly one `candidate_id` per call, no list, no filter, no
     threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
-    here, not a checked rule.
-
-    The accept, never the extraction or the queue's preview, writes the source document's Document
-    node where the reader can read none (A12, the owner's answer of 5 December 2026), so the
-    dossier finds it under the source's marking."""
+    here, not a checked rule."""
     node_id = await review_module.accept_candidate(
         extraction_candidates,
         graph,
         candidate_id,
         principal,
         properties_override=body.properties_override,
-        writes_source_document=True,
     )
     await audit.record(
         principal=principal,

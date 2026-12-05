@@ -16,6 +16,7 @@ from services.extract.writer import (
     write_candidate,
 )
 
+from ports.graph import NodeIdHeld
 from schemas.domain import (
     AuditStub,
     EdgeWrite,
@@ -74,6 +75,12 @@ class _FakeGraphPort:
     async def upsert_nodes(self, nodes: list[NodeWrite], tx: str) -> list[str]:
         self.upserted.extend(nodes)
         return [n.id for n in nodes]
+
+    async def insert_nodes(self, nodes: list[NodeWrite], tx: str) -> list[str]:
+        """The create-only write: an id already recorded is refused, as the store refuses it."""
+        if {n.id for n in self.upserted} & {n.id for n in nodes}:
+            raise NodeIdHeld
+        return await self.upsert_nodes(nodes, tx)
 
     async def upsert_edges(self, edges: list[EdgeWrite], tx: str) -> list[str]:
         raise AssertionError("not exercised by these tests")
