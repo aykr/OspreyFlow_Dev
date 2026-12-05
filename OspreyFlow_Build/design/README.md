@@ -9,4 +9,4 @@ Copied by the build adviser at the owner's request, for the design-fidelity lane
 | RULES_ALERTS_REPORTS_WALKTHROUGH_v0.4_2026-12-03.html | Rules and alerts as a tree: Alert rules, Alerts, Reports (R52, R53) |
 | case_map_sketch_v0.4.html | The case map and trail |
 | MAP_AND_TRAIL_BRIEF_0.7.5.html | The map and trail brief that goes with the map sketch |
-| OspreyFlow_prototype_2026-12-04.html | The client prototype: all of the above together, plus Organisation (R73) and the Graph and Map switch (R68). Where it and a sketch differ, the sketch and the rulings govern |
+| OspreyFlow_prototype_2026-12-04.html | The client prototype: all of the above together, plus the Graph and Map switch (R68). Organisation (R73) appears only as the fifth class in the domain model and the Studio; there is no Organisation page (hierarchies are 0.8.5, R74). Where it and a sketch differ, the sketch and the rulings govern |
