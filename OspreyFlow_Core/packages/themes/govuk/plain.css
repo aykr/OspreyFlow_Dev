@@ -109,6 +109,8 @@
 /* Rules and alerts' tree (the walkthrough v0.4, step 1; gap row 13): a title, each leaf on a 4px bar, the current one black on grey, and a
    rule between the tree and the page. */
 .app-side-nav__title { font-weight: 700; margin-bottom: 10px; }
+/* The tree is a dense area: 16px, as the final prototype draws it (FRAME_SKETCH_v3: 19px for reading, 16px for dense areas). */
+.app-side-nav, .app-side-nav .govuk-body, .app-side-nav .govuk-list { font-size: 1rem; }
 .app-side-nav .govuk-list > li { border-left: 4px solid transparent; padding: 5px 0 5px 12px; margin-bottom: 0; }
 .app-side-nav .govuk-list > li:has(.app-side-nav__current) { border-left-color: #0b0c0c; background: #f3f2f1; }
 .app-side-nav__column { border-right: 1px solid #b1b4b6; }

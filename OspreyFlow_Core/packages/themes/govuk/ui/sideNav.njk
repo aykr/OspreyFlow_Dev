@@ -12,7 +12,7 @@
 {% macro sideNavMenu(p) -%}
 <nav class="app-side-nav" aria-label="{{ p.label }}">
 {% if p.title %}<p class="govuk-body app-side-nav__title">{{ p.title }}</p>
-{% endif %}{% for group in p.groups %}<p class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-2{% if not loop.first %} govuk-!-margin-top-6{% endif %}" id="side-nav-group-{{ loop.index }}">{{ group.heading }}</p>
+{% endif %}{% for group in p.groups %}<div class="app-side-nav__group govuk-!-font-weight-bold govuk-!-margin-bottom-2{% if not loop.first %} govuk-!-margin-top-6{% endif %}" id="side-nav-group-{{ loop.index }}">{{ group.heading }}</div>
 <ul class="govuk-list" aria-labelledby="side-nav-group-{{ loop.index }}">
 {% for item in group.items %}<li>{% if item.current %}<strong class="app-side-nav__current" aria-current="page">{{ item.text }}</strong>{% elif item.href %}<a class="govuk-link" href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
 {% endfor %}</ul>
