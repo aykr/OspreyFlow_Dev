@@ -48,6 +48,7 @@ import { ALERT_MONITORING_WORDS, CSV_HEADER, csvName, limitView, monitoringView,
 import type { MonitoringView, Place } from "./views/alertMonitoringWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
+import { pageOpens } from "./navSections.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { identifier } from "./plainName.js";
 import { queueRows } from "./views/alertQueueWords.js";
@@ -208,6 +209,7 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
       rule: one(req.query["rule"]),
       from: identifier(req.query["from"]) ?? null,
       newest,
+      opensAlerts: rights !== undefined && pageOpens(rights, "/alerts") === true,
     }));
     return;
   }

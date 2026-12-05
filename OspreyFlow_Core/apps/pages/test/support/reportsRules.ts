@@ -29,17 +29,14 @@ function read<T>(html: string, fn: (doc: Document) => T): T {
   }
 }
 
-/** The navigation's name, one for every page of Rules and alerts (batch 9: one tree, whose last group is the Reports leaves). */
-export const PLACES_LABEL = "Rules and alerts";
-/** The name of the tree's group of Reports leaves, which labels its list. */
-export const REPORTS_GROUP = "Reports";
+/** The navigation's name: the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, under Analyse networks, no
+ * longer the last group of Rules and alerts' tree). */
+export const PLACES_LABEL = "Reports";
 
-/** The Reports leaves drawn in the main landmark, in the tree named `PLACES_LABEL`, in the list its group's name `REPORTS_GROUP` labels,
- * in order; `[]` when there is no such navigation or group. */
+/** The Reports pages drawn in the main landmark, in the tab row named `PLACES_LABEL`, in order; `[]` when there is no such row. */
 export function reportsPlaces(html: string): PlaceLink[] {
   return read(html, (doc) => {
-    const nav = doc.querySelector(`main nav[aria-label='${PLACES_LABEL}']`);
-    const list = nav ? Array.from(nav.querySelectorAll("ul[aria-labelledby]")).find((ul) => words(doc.getElementById(ul.getAttribute("aria-labelledby") ?? "")) === REPORTS_GROUP) : undefined;
+    const list = doc.querySelector(`main nav.app-sub-tabs[aria-label='${PLACES_LABEL}'] ul`);
     if (!list) return [];
     return Array.from(list.querySelectorAll("li")).map((li) => {
       const a = li.querySelector("a");

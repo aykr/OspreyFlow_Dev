@@ -101,7 +101,9 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
   const filters = readFilters(req.query as Record<string, unknown>);
   const form = (errors: string[] = []): FilterForm => ({ caseId: caseId ?? "", selects: filters.selects, olderThan: filters.olderThan, errors });
   // Batch 9: the tree's Alerts leaf follows the status filter (Open alerts by default, Closed alerts for closed; neither for all).
-  if (caseId !== null) showRulesAndAlerts(req, res, caseId, filters.status === "closed" ? "alerts-closed" : filters.status === "active" ? "alerts-open" : null);
+  // Group 4, gap row 12: the all-cases page, where the navigation lands, draws the tree too, Open alerts current.
+  if (caseId === null) showRulesAndAlerts(req, res, null, filters.status === "closed" ? "alerts-closed" : "alerts-open");
+  else showRulesAndAlerts(req, res, caseId, filters.status === "closed" ? "alerts-closed" : filters.status === "active" ? "alerts-open" : null);
   if (caseId !== null && filters.wrong) {
     // A day count typed out of range: said before any call (Q1 (a)), never the route's 422.
     draw(res, 400, { kind: "wrong", filters: form([ALERT_QUEUE_WORDS.filters.olderWrong]) });
@@ -124,7 +126,7 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
     const cases = reply.status === 200 ? caseList(reply.json) : undefined;
     if (cases === undefined) draw(res, 502, { kind: "message", message: ALERT_QUEUE_WORDS.casesUnreadable });
     else if (cases.length === 0) draw(res, 200, { kind: "message", message: ALERT_QUEUE_WORDS.noCases });
-    else draw(res, 200, { kind: "cases", cases: caseLinks(cases) });
+    else draw(res, 200, { kind: "cases", cases: caseLinks(cases, filters.status === "closed") });
     return;
   }
   // The queue and the case's name, as the person, at once: the name is for the caption and the Case column and decides nothing.

@@ -69,7 +69,8 @@ const CASE_PAGES: [string, string, Recording | string, string][] = [
 function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/cases/ask?case=${caseId}`): void {
   const d = doc(page.html);
   const main = d.querySelector("main") as Element;
-  const bar = main.querySelector(BAR);
+  // Since 0.7.5 group 4 the bar is the case's half of the frame's context bar (FRAME_SKETCH_v3, layer 5), before the main landmark.
+  const bar = d.querySelector(`.app-context-bar ${BAR}`);
   expect(bar, `${name}: no case bar`).not.toBeNull();
   // Above the page's own heading, as in the sketch.
   const h1 = main.querySelector("h1") as Element;
@@ -89,18 +90,20 @@ function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/c
   expect(box?.getAttribute("placeholder")).toBeNull();
   const hint = (box?.getAttribute("aria-describedby") ?? "").split(/\s+/).map((id) => words(d.getElementById(id))).join(" ");
   expect(hint).toBe("People, numbers, places, documents");
-  // The main (green) button, Search; then Ask, a secondary button-styled link carrying the AI mark.
+  // Search, a secondary button (FRAME_SKETCH_v3: one primary per working area, and the context bar's Search is grey); then Ask, a
+  // secondary button-styled link carrying the AI mark.
   const search = Array.from(form?.querySelectorAll("button") ?? []).filter((b) => words(b) === "Search");
   expect(search).toHaveLength(1);
-  expect(search[0]?.className).not.toContain("secondary");
-  expectAsk(bar as Element, askHref, name);
+  expect(search[0]?.className).toContain("govuk-button--secondary");
+  expectAsk(d.querySelector(".app-context-bar") as Element, askHref, name);
 }
 
 /** Where each page's Ask goes: the Ask page, but on the graph page, which opens Ask beside the graph (R50 B; `graph-ask.test.ts`). */
 const askHrefOf = (path: string, caseId: string): string =>
   path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open#graph-ask` : `/cases/ask?case=${caseId}`;
 
-function expectAsk(bar: Element, href: string, name: string): void {
+/** `described`: the page is whole, so the Ask link's description (said by the frame or the Ask panel, not the bar) is on it. */
+function expectAsk(bar: Element, href: string, name: string, described = true): void {
   const ask = Array.from(bar.querySelectorAll("a")).find((a) => spoken(a) === "Ask AI about this case");
   expect(ask, `${name}: no Ask link`).toBeDefined();
   expect(ask?.getAttribute("href")).toBe(href);
@@ -108,7 +111,13 @@ function expectAsk(bar: Element, href: string, name: string): void {
   const mark = ask?.querySelector("[data-ai-mark]");
   expect(words(mark)).toBe("AI");
   expect(mark?.getAttribute("aria-hidden")).toBe("true");
-  expect(words(bar)).toContain(SENTENCE);
+  // The sentence that answers are suggested by AI is off the context bar (the owner's answer of 5 December 2026, 12:21, point 2) and still
+  // describes the Ask link for a screen reader: the link's description is an element outside the bar that says it.
+  expect(words(bar), `${name}: the sentence in the context bar`).not.toContain(SENTENCE);
+  if (!described) return;
+  const said = (ask?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id !== "").map((id) => bar.ownerDocument.getElementById(id));
+  expect(said.map((el) => words(el)), `${name}: the Ask link's description`).toEqual([SENTENCE]);
+  expect(said[0]?.closest(".app-context-bar"), `${name}: the description inside the context bar`).toBeNull();
 }
 
 describe("the case bar on every case page (R50 B)", () => {
@@ -177,10 +186,10 @@ describe("the case bar on every case page (R50 B)", () => {
     const page = await openPage("/cases/search?case=c-quay&q=harbour", { recording: "search-results" });
     expect(page.status).toBe(200);
     const d = doc(page.html);
-    const bar = d.querySelector(`main ${BAR}`);
+    const bar = d.querySelector(`.app-context-bar ${BAR}`);
     expect(bar).not.toBeNull();
-    expect(bar?.querySelector("input[name='q']")).toBeNull();
-    expectAsk(bar as Element, "/cases/ask?case=c-quay", "search");
+    expect(d.querySelector(".app-context-bar input[name='q']")).toBeNull();
+    expectAsk(d.querySelector(".app-context-bar") as Element, "/cases/ask?case=c-quay", "search");
     const boxes = Array.from(d.querySelectorAll("main input[name='q']")) as HTMLInputElement[];
     expect(boxes).toHaveLength(1);
     expect(boxes[0]?.value).toBe("harbour");
@@ -253,12 +262,13 @@ describe("a page's own Ask address (R50 B; the graph page opens Ask beside the g
     const own = "/cases/timeline?case=c-quay&ask=beside";
     const page = await openPage("/cases/timeline?case=c-quay", { recording: "timeline-days" });
     // The timeline names no Ask address of its own: the case's Ask page.
-    expectAsk(doc(page.html).querySelector(BAR) as Element, "/cases/ask?case=c-quay", "timeline");
+    expectAsk(doc(page.html).querySelector(".app-context-bar") as Element, "/cases/ask?case=c-quay", "timeline");
     // Through the wrapper as the graph page will call it, then the frame's own partial.
     const { render, seen } = await wrapped("/cases/timeline", { case: "c-quay" });
     render("timeline", { caseBar: { askHref: own } });
     const drawn = (page.app.render as unknown) as (view: string, options: object, cb: (err: Error | null, html: string) => void) => void;
     const html = await new Promise<string>((resolve, reject) => drawn.call(page.app, "case-bar.njk", seen[0]?.options ?? {}, (err, out) => (err ? reject(err) : resolve(out))));
-    expectAsk(doc(`<main>${html}</main>`).querySelector(BAR) as Element, own, "the page's own");
+    // The bar's partial alone: its Ask link, without the frame that says the link's description.
+    expectAsk(doc(`<div id="bar">${html}</div>`).querySelector("#bar") as Element, own, "the page's own", false);
   });
 });

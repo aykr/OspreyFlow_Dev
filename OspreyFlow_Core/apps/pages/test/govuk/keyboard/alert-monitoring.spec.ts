@@ -10,7 +10,7 @@
 // page is slice RM1c's (`/alerts?alert=<id>`): until it is in the service the address answers as a path nothing serves, and these
 // cases prove the link is reached and followed, which is this page's part.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
-import { treeStops } from "../../support/placeTree.js";
+import { reportTabStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -35,12 +35,15 @@ test.beforeEach(async ({ context }) => {
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the periods but the one shown (12), the way back. */
 const TAB_ORDER = [
   "a: Skip to main content",
+  "a: Home",
   // The frame's place for this reader (HM2).
   "a: Analyse networks",
-  "button: Sign out", "a: Your account",
+  // Rules and alerts: this reader can open a Reports page, a page of it (the owner's answer of 5 December 2026, 12:21, point 3).
+  "a: Your account", "button: Sign out", "input: ", "button: Search",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served. Batch 9: the places are Rules and alerts' tree, Figures
   // current, the Reports leaves this reader's rights hold (Dashboards merged with the dashboards builder).
-  ...treeStops(CASE, "figures", ["published", "feeds", "dashboards"]),
+  // the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts').
+  ...reportTabStops(CASE, "figures", ["published", "feeds", "dashboards"]),
   // 0.7.5 batch 4 (REQ-006): three rule groups and Every rule are radios, one stop for the group (the chosen one).
   "input: ",
   "button: Show",
@@ -48,8 +51,7 @@ const TAB_ORDER = [
   "a: Last 26 weeks",
   "a: Last 52 weeks",
   "a: Download the figures (CSV)",
-  "a: Structuring: Synthetic alert number 1",
-  "a: See every alert in the queue",
+  // The newest alerts are words, and there is no way to the queue, for this reader, who holds no Rules and alerts gate (hold review S3).
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,
 ];
@@ -135,14 +137,16 @@ test.describe("the alert monitoring page with scripts", () => {
     });
   });
 
-  test("AK5: Enter on a newest alert follows it to that alert's own page", async ({ page }) => {
+  test("AK5: for a reader the alert pages refuse, a newest alert is words with no link, and the queue has none (hold review S3)", async ({ page }) => {
+    // A gate holder's newest alert and queue links, followed with scripts off: `reports-figures-rules.test.ts` RFG5 and
+    // `rules-tree-look.test.ts` RT7.
     await withPage(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/reports?case=${CASE}`);
-      await page.getByRole("link", { name: "Structuring: Synthetic alert number 1" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp("/alerts\\?alert=a-1$"));
-    }, "a-1");
+      await expect(page.getByText("Structuring: Synthetic alert number 1")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Structuring: Synthetic alert number 1" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "See every alert in the queue" })).toHaveCount(0);
+    });
   });
 
   test("AK6: Enter on the way back follows it to the alert the page was opened from", async ({ page }) => {

@@ -71,7 +71,8 @@ export function markingInFrame(settings: MarkingSettings): RequestHandler {
           // Unreachable, or the session could not be renewed: the floor alone. The page answers for itself.
           order = null;
         }
-        render(view, { ...(opts as object), frameMarking: stripMarking(markings, order, settings.floor) }, cb);
+        // The scheme's order goes on the strip as data (`macros/marking.njk`), so a module drawing items after load raises it by the same rule.
+        render(view, { ...(opts as object), frameMarking: stripMarking(markings, order, settings.floor), frameMarkingOrder: order ?? [] }, cb);
       })().catch(next);
     }) as typeof res.render;
     next();

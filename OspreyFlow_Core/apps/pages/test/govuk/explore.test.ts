@@ -25,7 +25,7 @@
  *  - each check above shown red against the real page with one thing changed                                               -> EX21
  *  - a field neither drawn nor named as left out, a left-out field that changes the page                                    -> EX22
  */
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
@@ -98,7 +98,7 @@ const READS = (caseId: string, o: { top?: number; type?: string; typeOffset?: nu
   `GET ${ex(caseId, "whats-new")}`,
   // Batch 2 (REQ-035): the starter questions, Where to start's own block.
   `GET ${ex(caseId, "starter-questions")}`,
-  ...FRAME_READS,
+  ...CASE_FRAME_READS,
 ];
 
 // ------------------------------------------------------------------------------------------------ what each block must be
@@ -541,9 +541,10 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     expect(items).toHaveLength(10);
     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
+      "a: Home",
       ...GLASS_PLACE_STOPS,
-      "button: Sign out",
       "a: Your account",
+      "button: Sign out",
       // Batch 2 (REQ-035): with no starter question, the way to the query builder.
       "a: Build a query of your own in the query builder",
       ...items,
@@ -605,7 +606,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     const w = await world({ cases: [depot] });
     const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
     // Batch 2 (REQ-035): the starter questions are the seventh read.
-    expect(w.conduit.calls).toHaveLength(7 + FRAME_READS.length);
+    expect(w.conduit.calls).toHaveLength(7 + CASE_FRAME_READS.length);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();

@@ -38,6 +38,7 @@ const PLACE_STOPS = treeStops(WING, "alerts-open");
  * "input: " and so stops at the second). */
 async function stops(page: Page): Promise<string[]> {
   const seen: string[] = [];
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
   for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
@@ -47,7 +48,15 @@ async function stops(page: Page): Promise<string[]> {
       if (tag === "input" || tag === "select" || tag === "textarea") return `input: ${el.getAttribute("name") ?? ""}`;
       return `${tag}: ${(el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim()}`;
     });
-    if (name === "(page)" || seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (name === "(page)" || again) break;
     seen.push(name);
   }
   return seen;
@@ -73,9 +82,9 @@ test.describe("the alert queue page with scripts", () => {
   test("QK1: Tab reaches the skip link first, then the sign-out, each alert's link (RM1c), the way to all cases and the way back, in the page's order", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alert queue");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alerts");
       await expect(page.getByRole("row")).toHaveCount(rows.length + 1); // the header row and each alert the route sent
-      expect(await stops(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: q", "button: Search", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 
@@ -93,7 +102,7 @@ test.describe("the alert queue page with scripts", () => {
   test("QK2: with no case, Tab reaches a link to each case, and Enter on one opens its queue", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, "/alert-queue");
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...cases.map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Closed alerts", ...cases.map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.getByRole("link", { name: "Wing review" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/alert-queue\\?case=${WING}$`));
@@ -102,6 +111,22 @@ test.describe("the alert queue page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp("/alert-queue$"));
     });
+  });
+
+  test("QK2b: with no case, Enter on Closed alerts, then on a case, opens that case's closed alerts with Closed alerts current (hold review M1, rule 13)", async ({ page }) => {
+    // The goldens answer a closed queue for the filters' reader and case (`goldens/alert-queue-route/filters.filter-official.json`).
+    await withService(async (s) => {
+      await openQueue(page, s.base, "/alert-queue");
+      await page.getByRole("link", { name: "Closed alerts", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp("/alert-queue\\?status=closed$"));
+      await expect(page.locator("nav.app-side-nav [aria-current='page']")).toHaveText("Closed alerts");
+      await page.getByRole("link", { name: "Filter review" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp("/alert-queue\\?case=case-filters&status=closed$"));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alerts");
+      await expect(page.locator("nav.app-side-nav [aria-current='page']")).toHaveText("Closed alerts");
+    }, "filter-official");
   });
 
   test("QK3: the skip link takes focus to the main landmark, and the next Tab is the first stop inside it (batch 9: the tree's first leaf)", async ({ page }) => {

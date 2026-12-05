@@ -1923,6 +1923,10 @@ class AlertSource(BaseModel):
     #: The share of its closed alerts closed as not of interest (false positive), 0 to 1, or
     #: `None` when none is closed.
     not_of_interest: float | None = None
+    #: 0.7.5 group 4 (the final prototype's All alert rules: Rule, About, State, Severity, Raised):
+    #: the severity its alerts are raised at. A sentence rule's own, else its kind's default
+    #: (ADR-133 stage (a), `alerts.DEFAULT_SEVERITY`): a hotlist high, a watched pattern medium.
+    severity: AlertSeverity = "medium"
     #: ADR-146 Amendment 1: the alerts of this rule or watch suppressed today, beside it.
     suppressed: list[SuppressedAlert] = Field(default_factory=list)
 

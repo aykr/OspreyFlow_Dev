@@ -1,0 +1,189 @@
+<!DOCTYPE html><html lang='en-GB'><head><meta charset='utf-8'><title>OspreyFlow: how access, cases and data work</title>
+<style>
+html,body{margin:0;background:#ffffff;color:#0b0c0c;font-family:Arial,Helvetica,sans-serif;font-size:19px;line-height:1.32}
+*{box-sizing:border-box}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 30px 48px}
+h1{font-size:36px;line-height:1.1;margin:0 0 20px}
+h2{font-size:27px;margin:32px 0 14px}
+h3{font-size:22px;margin:24px 0 10px}
+p{margin:0 0 16px}
+a{color:#1d70b8}
+a:focus,button:focus,input:focus,select:focus,textarea:focus{outline:3px solid #ffdd00;outline-offset:0;box-shadow:inset 0 0 0 2px #0b0c0c}
+.cap{color:#505a5f;font-size:19px;margin:0 0 4px;display:block}
+.lede{font-size:22px;margin:0 0 24px}
+.small{font-size:16px}
+.muted{color:#505a5f}
+.back{display:inline-block;font-size:16px;margin:0 0 20px;color:#0b0c0c}
+.back::before{content:"‹ ";}
+.btn{display:inline-block;background:#00703c;color:#ffffff;border:0;box-shadow:0 2px 0 #002d18;font:inherit;font-size:19px;padding:8px 14px;margin:0 12px 16px 0;cursor:pointer;text-decoration:none}
+.btn.sec{background:#f3f2f1;color:#0b0c0c;box-shadow:0 2px 0 #929191}
+.btn.warn{background:#d4351c;color:#ffffff;box-shadow:0 2px 0 #55150b}
+.btn[disabled]{opacity:.5;cursor:default}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:#1d70b8;text-decoration:underline;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:16px;margin:0 0 24px}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid #b1b4b6;padding:10px 20px 10px 0}
+th{font-weight:bold}
+caption{text-align:left;font-weight:bold;font-size:22px;margin-bottom:10px}
+.sl{width:100%;margin:0 0 28px;border-collapse:collapse;font-size:19px}
+.sl th{width:30%;font-weight:bold;padding:10px 20px 10px 0}
+.sl td{padding:10px 20px 10px 0}
+.sl td.act{text-align:right;width:15%}
+.tag{display:inline-block;font-size:16px;font-weight:bold;padding:2px 8px;line-height:1.25}
+.t-green{background:#cce2d8;color:#005a30}.t-grey{background:#e5e6e7;color:#383f43}.t-blue{background:#bbd4ea;color:#0c2d4a}
+.t-red{background:#f4cdc6;color:#2a0b06}.t-yellow{background:#fff7bf;color:#594d00}.t-purple{background:#dbd5e9;color:#3d2375}
+.fs{border:0;margin:0 0 24px;padding:0}
+.fs legend{font-weight:bold;font-size:22px;margin-bottom:8px}
+.hint{color:#505a5f;margin:0 0 12px;font-size:19px}
+.ck{display:flex;gap:12px;align-items:flex-start;margin:0 0 10px}
+.ck input{width:28px;height:28px;margin:0;flex:none;accent-color:#0b0c0c}
+.field .ck,.ck span{font-weight:normal}
+.ck .sub{display:block;color:#505a5f;font-size:16px}
+.field{margin:0 0 24px}
+.field label{display:block;font-weight:bold;margin:0 0 6px}
+.field input[type=text],.field input[type=email],.field select,.field textarea{font:inherit;font-size:19px;border:2px solid #0b0c0c;padding:6px 8px;width:100%;max-width:460px;background:#ffffff}
+.err .field input,.field.err input{border-color:#d4351c}
+.field.err{border-left:5px solid #d4351c;padding-left:15px}
+.emsg{color:#d4351c;font-weight:bold;display:block;margin:0 0 6px}
+.es{border:5px solid #d4351c;padding:16px 20px;margin:0 0 28px}
+.es h2{margin:0 0 12px;font-size:24px}
+.es ul{margin:0;padding-left:0;list-style:none}.es a{color:#d4351c;font-weight:bold}
+.ok{border:5px solid #00703c;margin:0 0 28px}
+.ok .hd{background:#00703c;color:#ffffff;padding:4px 16px;font-weight:bold;font-size:16px}
+.ok p{padding:14px 16px 0;margin:0 0 14px}
+.inset{border-left:10px solid #b1b4b6;padding:12px 16px;margin:0 0 24px}
+.warn-t{display:flex;gap:14px;align-items:flex-start;margin:0 0 24px;font-weight:bold}
+.warn-t i{flex:none;width:34px;height:34px;border-radius:50%;background:#0b0c0c;color:#ffffff;font-style:normal;font-size:24px;display:flex;align-items:center;justify-content:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:30px;margin:0 0 30px}
+.card{border-top:6px solid #0b0c0c;padding-top:12px}
+.card h3{margin:0 0 4px;font-size:22px}
+.card .stat{background:#f3f2f1;padding:10px 12px;margin-top:8px;font-size:16px}
+.grp{margin:36px 0 10px;font-size:27px}
+.split{display:flex;gap:30px;align-items:flex-start}
+.split .side{width:280px;flex:none;font-size:16px}
+.split .main{flex:1;min-width:0}
+.filter{background:#f3f2f1;padding:14px 16px}
+.filter label{display:block;font-weight:bold;margin:10px 0 4px}
+.filter input,.filter select{font:inherit;font-size:16px;border:2px solid #0b0c0c;padding:4px 6px;width:100%}
+.proto{background:#f3f2f1;border:2px dashed #505a5f;padding:8px 14px;font-size:16px;margin:0 0 24px}
+.proto>b:first-child{text-transform:uppercase;font-size:14px;color:#505a5f;letter-spacing:.5px;margin-right:6px}
+.pager{display:flex;gap:16px;font-size:16px;margin:0 0 24px}
+.code{font-family:Consolas,Menlo,monospace;background:#f3f2f1;padding:0 4px;font-size:16px}
+</style>
+<style>
+.gates{display:flex;gap:0;margin:12px 0 24px;flex-wrap:wrap}
+.gates div{flex:1;min-width:220px;border:2px solid #0b0c0c;padding:12px;margin-right:-2px;font-size:16px;background:#ffffff}
+.gates h4{margin:0 0 6px;font-size:19px;display:flex;align-items:center;gap:8px}
+.gates h4 b{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#0b0c0c;color:#ffffff;align-items:center;justify-content:center}
+</style><style>.chap{border-top:6px solid #0b0c0c;margin-top:48px;padding-top:8px}</style></head><body><div class='wrap'><h1 style='font-size:48px'>How access, cases and data work</h1><p class='lede'>OspreyFlow, 5 December 2026. Rulings R86 to R92. One model, told three ways: for administrators, data engineers and analysts. Each is the first chapter of that role's guide and is linked from their screens. Synthetic examples only.</p><ol><li><a href='#access'>How access works</a> (administrators)</li><li><a href='#data'>How data reaches a dataset</a> (data engineers)</li><li><a href='#analyst'>How cases and data work</a> (analysts and reports viewers)</li></ol><section class='chap' id='access'>
+<span class="cap">Administration guide · chapter 1</span>
+<h1>How access works</h1>
+<p class="lede">Nobody is given a dataset or a case one person at a time. People get <b>units</b> and a <b>role</b>; their <b>clearance and handling codes</b> do the rest.</p>
+<h2>Three things decide what a person sees</h2>
+<div class="gates">
+ <div><h4><b>1</b>Your units</h4>Every dataset belongs to one unit; a person belongs to one or more. You see only your units' datasets and the cases on them. Anything else simply isn't there for you.</div>
+ <div><h4><b>2</b>Your role</h4>Decides what you can do with them: an Analyst works cases, a Reports viewer reads them, a Data engineer loads the data.</div>
+ <div><h4><b>3</b>Your clearance and codes</h4>Decide, item by item, what you see. An item marked above your clearance, or carrying a handling code you don't hold, is left out and never hinted at.</div>
+</div>
+<h2>What each role can do</h2>
+<table>
+<thead><tr><th>Role</th><th>Datasets of the unit</th><th>Cases on those datasets</th></tr></thead>
+<tbody>
+<tr><td><b>Analyst</b></td><td>Starts cases on them; adds to them only through a case</td><td>Works every case: search, graph, map, assessments, alerts, Additions</td></tr>
+<tr><td><b>Reports viewer</b></td><td>No direct use</td><td>Reads every case: its views and reports. Changes nothing</td></tr>
+<tr><td><b>Data engineer</b></td><td>Loads them, marks them, and merges what cases send</td><td>Can also start and work cases, for example to check a load</td></tr>
+<tr><td><b>Rule author</b></td><td>No direct use</td><td>Writes the alert rules that watch them</td></tr>
+<tr><td><b>Administrator</b></td><td>Their settings, never their contents</td><td>Names, datasets and Authors, never contents; changes a case's Author</td></tr>
+</tbody></table>
+<h2>What you do as an administrator</h2>
+<ol>
+<li><b>Keep the list of units</b> (Admin › Organisation and units). Only people with the right <i>Manage the organisation</i> can add or remove a unit, or move people and datasets between units. A unit can be removed only when nothing belongs to it.</li>
+<li><b>Set each person up</b> (Admin › People): their units (one or more), their roles, their clearance, and the handling codes they may see. You can give only the codes you hold yourself; codes a person already holds that you don't are kept.</li>
+<li><b>Look after cases without an Author</b> (Admin › Cases). When an Author leaves, choose another Analyst in the unit.</li>
+</ol>
+<h2>What you can't do, by design</h2>
+<ul>
+<li>See what is inside a case or a dataset.</li>
+<li>Give a person a single case or dataset: access always comes from their unit and role.</li>
+<li>Act outside your own unit, unless you hold <i>Manage the organisation</i>.</li>
+</ul>
+<h2>Common questions</h2>
+<table><tbody>
+<tr><th style="width:36%">Someone can't see a case</th><td>Check, in order: one of their units is the case's unit; they have the Analyst or Reports viewer role; their clearance and codes allow the items they expect. If their unit shows as "not on the list", it came from the organisation's directory with a different spelling.</td></tr>
+<tr><th>Someone can see too much</th><td>Within a unit, everyone in a role sees every case. Narrow sensitive work with a handling code only the right people hold, or give it its own unit.</td></tr>
+<tr><th>Someone is leaving</th><td>Stop them signing in (Admin › People › the person). Cases they were Author of show "No Author" in Admin › Cases: choose a new Author.</td></tr>
+<tr><th>A new team starts work</th><td>If they must not see the existing work, add a unit for them, then put their people and their datasets in it. Someone who works across both is put in both units.</td></tr>
+</tbody></table>
+<h2>Words used</h2>
+<table>
+<thead><tr><th>Word</th><th>What it means here</th></tr></thead><tbody>
+<tr><td><b>Organisation</b></td><td>Who runs this OspreyFlow service. One per service; shown in the header and footer.</td></tr>
+<tr><td><b>Unit</b></td><td>A part of the organisation, and a wall: people see only their own units' data and cases. A person can be in several units. Units are a list kept in Admin.</td></tr>
+<tr><td><b>Dataset</b></td><td>The data a unit works on, loaded by data engineers. It belongs to one unit.</td></tr>
+<tr><td><b>Case</b></td><td>A piece of work on one dataset. It belongs to the dataset's unit. Its creator is its Author.</td></tr>
+<tr><td><b>Additions</b></td><td>What analysts add in a case: items, links, drawings, new types, files. They stay in the case until a data engineer merges them into the dataset.</td></tr>
+<tr><td><b>Saved view</b></td><td>A named picture inside a case. It shows nothing a person couldn't already see.</td></tr>
+</tbody></table></section><section class='chap' id='data'>
+<span class="cap">Data engineer guide · chapter 1</span>
+<h1>How data reaches a dataset</h1>
+<p class="lede">A dataset changes only through <b>Load data</b>: your pipelines, and the merges you approve from cases. Nothing else writes to it.</p>
+<h2>Who sees what you load</h2>
+<div class="gates">
+ <div><h4><b>1</b>Your units</h4>Every dataset belongs to one unit; a person belongs to one or more. You see only your units' datasets and the cases on them. Anything else simply isn't there for you.</div>
+ <div><h4><b>2</b>Your role</h4>Decides what you can do with them: an Analyst works cases, a Reports viewer reads them, a Data engineer loads the data.</div>
+ <div><h4><b>3</b>Your clearance and codes</h4>Decide, item by item, what you see. An item marked above your clearance, or carrying a handling code you don't hold, is left out and never hinted at.</div>
+</div>
+<p>So the <b>markings and handling codes</b> you give each source decide, item by item, who sees it. Check them before a source's first load.</p>
+<h2>Your datasets</h2>
+<ul>
+<li>A dataset belongs to your unit. Only someone with <i>Manage the organisation</i> can give it to another unit.</li>
+<li>Every Analyst in the unit can start cases on it, and every Reports viewer can read those cases.</li>
+<li>New datasets are made only here, in Load data. Analysts can't make one.</li>
+</ul>
+<h2>What analysts send you</h2>
+<p>Analysts add items, links, drawings, new types and files in their cases. These stay in the case, marked "Added in this case", until the case's Author sends them. They then appear in <b>Load data › the dataset › Runs › From cases</b>.</p>
+<ol>
+<li><b>New types first.</b> Add each to the domain model, map it onto a type that exists, or decline it. Items that use a declined type stay in the case.</li>
+<li><b>Possible matches.</b> Tick only those you're sure of. A tick adds a "same as" link; records are never merged.</li>
+<li><b>Dry run</b>, then <b>Approve and merge</b>, or <b>Reject with a reason</b>, which the Author sees in the case.</li>
+</ol>
+<p>Each merge is one load: it shows in Runs and can be reverted. You can't review what you sent yourself.</p>
+<h2>Words used</h2>
+<table>
+<thead><tr><th>Word</th><th>What it means here</th></tr></thead><tbody>
+<tr><td><b>Organisation</b></td><td>Who runs this OspreyFlow service. One per service; shown in the header and footer.</td></tr>
+<tr><td><b>Unit</b></td><td>A part of the organisation, and a wall: people see only their own units' data and cases. A person can be in several units. Units are a list kept in Admin.</td></tr>
+<tr><td><b>Dataset</b></td><td>The data a unit works on, loaded by data engineers. It belongs to one unit.</td></tr>
+<tr><td><b>Case</b></td><td>A piece of work on one dataset. It belongs to the dataset's unit. Its creator is its Author.</td></tr>
+<tr><td><b>Additions</b></td><td>What analysts add in a case: items, links, drawings, new types, files. They stay in the case until a data engineer merges them into the dataset.</td></tr>
+<tr><td><b>Saved view</b></td><td>A named picture inside a case. It shows nothing a person couldn't already see.</td></tr>
+</tbody></table></section><section class='chap' id='analyst'>
+<span class="cap">Analyst guide · chapter 1</span>
+<h1>How cases and data work</h1>
+<p class="lede">You work on your <b>units' datasets</b>, through <b>cases</b>. What you add stays in your case until a data engineer merges it.</p>
+<h2>What you can see</h2>
+<div class="gates">
+ <div><h4><b>1</b>Your units</h4>Every dataset belongs to one unit; a person belongs to one or more. You see only your units' datasets and the cases on them. Anything else simply isn't there for you.</div>
+ <div><h4><b>2</b>Your role</h4>Decides what you can do with them: an Analyst works cases, a Reports viewer reads them, a Data engineer loads the data.</div>
+ <div><h4><b>3</b>Your clearance and codes</h4>Decide, item by item, what you see. An item marked above your clearance, or carrying a handling code you don't hold, is left out and never hinted at.</div>
+</div>
+<p>Two people in the same case can see different items: each sees what their own clearance and codes allow.</p>
+<h2>Cases</h2>
+<ul>
+<li><b>Start a case</b> (New case) on one of your units' datasets. You become its <b>Author</b>: you name it, hand it over, and send its additions.</li>
+<li>Every Analyst in the case's unit can work your case, and every Reports viewer there can read it. There is no sharing to set up.</li>
+<li>A <b>drawing</b> always belongs to a case. Starting one asks which dataset it is about and makes a case for it.</li>
+<li>If a piece of work must stay with fewer people, ask an administrator: it can be narrowed with a handling code, or worked in its own unit.</li>
+</ul>
+<h2>Adding to the data</h2>
+<p>Anything you add (items and links, drawings, a new type, an uploaded document or image) goes into your case first. Everyone working the case sees it, marked "Added in this case"; other cases don't.</p>
+<p>The case's <b>Additions</b> tab lists it all. The Author sends it with <b>Send to the dataset…</b>; a data engineer reviews it and merges it, or rejects it with a reason you'll see in the tab. You can't make a new dataset: ask a data engineer to load new data.</p>
+<h2>Words used</h2>
+<table>
+<thead><tr><th>Word</th><th>What it means here</th></tr></thead><tbody>
+<tr><td><b>Organisation</b></td><td>Who runs this OspreyFlow service. One per service; shown in the header and footer.</td></tr>
+<tr><td><b>Unit</b></td><td>A part of the organisation, and a wall: people see only their own units' data and cases. A person can be in several units. Units are a list kept in Admin.</td></tr>
+<tr><td><b>Dataset</b></td><td>The data a unit works on, loaded by data engineers. It belongs to one unit.</td></tr>
+<tr><td><b>Case</b></td><td>A piece of work on one dataset. It belongs to the dataset's unit. Its creator is its Author.</td></tr>
+<tr><td><b>Additions</b></td><td>What analysts add in a case: items, links, drawings, new types, files. They stay in the case until a data engineer merges them into the dataset.</td></tr>
+<tr><td><b>Saved view</b></td><td>A named picture inside a case. It shows nothing a person couldn't already see.</td></tr>
+</tbody></table></section><p class='small muted' style='margin-top:40px'>OspreyFlow is designed to meet the GDS Service Standard. Developed by Solirius Reply.</p></div></body></html>

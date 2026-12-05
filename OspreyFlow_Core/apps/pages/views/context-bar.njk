@@ -1,0 +1,36 @@
+{#- The context bar, layer 5 of the frame (0.7.5 group 4; the owner's frame ruling of 5 December 2026; `OspreyFlow_Build/design/
+    FRAME_SKETCH_v3_2026-12-05.html`, section 1, which replaced the "Where you are" notification banner and its blue band). Drawn by the
+    pack's frame on every page, between the phase banner and the main landmark, the window's width with the frame's gutters.
+
+    - **Where you are**, a breadcrumb line on the left: the page's place, then the case's name on a case's page, where the place is a
+      link to its first page (a parent crumb; the last crumb is where the page is, and is not a link) (`framePlaces.where`, `server/places.ts`); on a page in no place (Home, the account, a refusal), the page's own title.
+    - **Search**, a secondary button, on every page: inside a case, the case's search (`views/case-bar.njk`, from `caseBar`); outside one,
+      a search of your cases (the owner's ruling (a) of 5 December 2026): a GET to the case list with the words (`q`), which the list
+      passes to the Conduit's own filter (`GET /v1/investigations?q=`), the words kept in the box. Each box's label is shown (the frame
+      review's S1). On the case's search page itself the page's own form is the search, so the bar draws no second box there (no two
+      fields share a label).
+    - **Ask AI**, only inside a case (`views/case-bar.njk`); hidden elsewhere in 0.7.5, since there is no case for it to answer about. The
+      sentence that answers are suggested by AI is not in the bar (the owner's answer of 12:21, point 2): where the Ask panel is open on the
+      page it is the panel's own; elsewhere the frame says it at the start of the main landmark, for a screen reader alone, as the Ask link's
+      description (`packages/themes/govuk/frame.njk`).
+
+    A GET form needs no script and gives a search an address. -#}
+{%- set where = framePlaces.where if framePlaces else none -%}
+<div class="app-context-bar" role="region" aria-label="Where you are" data-context-bar>
+<div class="app-frame-bar app-context-bar__inner">
+<p class="app-context-bar__where">Where you are: {% if where and where.place -%}
+{#- On a case's page the place is a parent crumb, a link; elsewhere it is where the page is, and is not (the sketch: "Analyse networks ›
+    ‹case›" on the graph, "Home" on Home). The case's name follows where the page's own view names it. -#}
+{%- if where.place.href and (where.inCase or where.here) %}<a href="{{ where.place.href }}">{{ where.place.name }}</a>{% else %}{{ where.place.name }}{% endif -%}
+{%- if where.caseName %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="govuk-visually-hidden">, </span>{{ where.caseName }}{% endif -%}
+{#- On a page of a place's side tree, its own leaf last (the final prototype: "Rules and alerts › Open alerts"; hold review S2). -#}
+{%- if where.here %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="govuk-visually-hidden">, </span>{{ where.here }}{% endif -%}
+{%- else %}{{ title }}{% endif %}</p>
+{% if caseBar and caseBar.caseId %}{% include "case-bar.njk" %}
+{% else %}<form class="app-context-bar__search-form" method="get" action="/cases" role="search" aria-label="Your cases">
+<label class="app-context-bar__label" for="context-bar-q">Search your cases</label>
+<input class="govuk-input app-context-bar__input" id="context-bar-q" name="q" type="text"{% if contextQ %} value="{{ contextQ }}"{% endif %} autocomplete="off">
+<button type="submit" class="govuk-button govuk-button--secondary app-context-bar__search" data-module="govuk-button">Search</button>
+</form>
+{% endif %}</div>
+</div>

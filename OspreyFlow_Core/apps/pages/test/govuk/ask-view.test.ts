@@ -424,7 +424,7 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     const w = await signedIn();
     const res = await getAs(w);
     expect(scriptsOffProblems(res.text)).toEqual([]);
-    expect(stopsOf(res.text)).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", `Accept as inferred ${VIEW_NAMED}`, `Reject ${VIEW_NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
+    expect(stopsOf(res.text)).toEqual(["Skip to main content", "Home", "Analyse networks", "Your account", "Sign out", `Accept as inferred ${VIEW_NAMED}`, `Reject ${VIEW_NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // The plants: a form out of the tab order, and a form posting elsewhere.
     // In the pack's button's own shape (0.7.5 slice A1: its value is followed by its class).
     expect(stopsOf(planted(res.text, 'value="ask"', 'value="ask" tabindex="-1"'))).not.toContain("Ask");

@@ -895,7 +895,7 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     const w = await make(person({ pipelines: ORDERED }));
     seed(w, 3, { "r-calls": ["r-visits"] });
     const res = await w.get(PATH);
-    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
     expect(res.text).toContain('<table class="govuk-table">');
     expect(res.text).toContain(`<caption class="govuk-table__caption govuk-table__caption--m">Pipelines loading ${DATASET_NAME}</caption>`);
     expect(res.text).toMatch(/<th scope="row" class="govuk-table__header">Calls<\/th>/);

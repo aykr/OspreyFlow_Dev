@@ -65,8 +65,9 @@ export const BIG_PATH = `/cases/views?case=${CASE}&view=k-big`;
  * adds the account link after the sign-out and the footer's two links last; this reader's rights open no place. */
 export const TABLES_TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
-  "a: Your account", ...CASE_BAR_STOPS,
+  "a: Home",
+  "a: Your account",
+  "button: Sign out", ...CASE_BAR_STOPS,
   "a: Skip to the Matrix",
   ...["Name", "Type", "Marking", "Source", "Links in view", "Link", "From", "To", "Marking", "Source"].map((h) => `a: ${h}`),
   // Batch 7's W5 (MP83, LK1): a saved view links to its map, before the ways back.
@@ -76,7 +77,7 @@ export const TABLES_TAB_ORDER = [
   ...FOOTER_TAB_STOPS,
 ];
 /** With the graph drawn: the zoom buttons, the canvas, then each Matrix grid once (its first row's name), and the ways back. */
-export const GRAPH_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", ...CASE_BAR_STOPS, "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: See this view's places on a map", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const GRAPH_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: See this view's places on a map", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export interface SavedViewServer {
   base: string;

@@ -117,7 +117,7 @@ async function world(over: { clearance?: Marking; items?: Item[]; links?: Link[]
 const get = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
 const BOARD = (id = "b-sb"): string => `/cases/boards?case=${CASE}&board=${id}`;
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
-const strips = (html: string): string[] => [...strip(html).matchAll(/<div role="note" aria-label="Protective marking" class="classification-strip">([\s\S]*?)<\/div>/g)].map((m) => textOf(m[1] as string));
+const strips = (html: string): string[] => [...strip(html).matchAll(/<div role="note" aria-label="Protective marking" class="classification-strip"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => textOf(m[1] as string));
 const schemeReads = (c: BoardsConduit): number => c.calls.filter((call) => call.url === "/v1/handling-scheme").length;
 const sameForAll = (html: string): string => html.replace(/(name="_csrf" value=|name="csrf-token" content=|nonce=)"[^"]*"/g, '$1"x"');
 
@@ -131,12 +131,12 @@ describe("the protective marking strip", () => {
     expect(html.indexOf('class="classification-strip"')).toBeLessThan(html.indexOf("<header"));
     expect(html.indexOf('class="govuk-skip-link"')).toBeLessThan(html.indexOf('class="classification-strip"'));
     // In a region of its own, labelled Protective marking (0.7.5, S3), outside the banner landmark.
-    expect(html).toMatch(/<div role="region" aria-label="Protective marking"><div role="note" aria-label="Protective marking" class="classification-strip">/);
+    expect(html).toMatch(/<div role="region" aria-label="Protective marking"><div role="note" aria-label="Protective marking" class="classification-strip"[^>]*>/);
     // Planted: the strip only on case pages (the frame drawing it under a page's own block).
     const dir = mkdtempSync(join(tmpdir(), "sb2-plant-"));
     scratch.push(dir);
     const frame = read(PACK_FRAME);
-    const planted = frame.replace("{{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor) }}", "{% if view.markings %}{{ markingStrip(frameMarking) }}{% endif %}");
+    const planted = frame.replace("{{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor, frameMarkingOrder if marksAfterLoad else none, frame.markingFloor) }}", "{% if view.markings %}{{ markingStrip(frameMarking) }}{% endif %}");
     expect(planted, "the plant changed nothing").not.toBe(frame);
     writeFileSync(join(dir, "frame.njk"), planted);
     planting.frameDir = dir;
@@ -214,15 +214,17 @@ describe("the protective marking strip", () => {
   it("SB8: the strip is F2's macro: a note labelled Protective marking, no style and no colour class", async () => {
     const w = await world();
     const html = strip((await get(w, BOARD())).text);
-    const tag = /<div role="note" aria-label="Protective marking" class="classification-strip">/.exec(html)?.[0] ?? "";
+    const tag = /<div role="note" aria-label="Protective marking" class="classification-strip"[^>]*>/.exec(html)?.[0] ?? "";
     expect(tag).not.toBe("");
-    expect(tag).not.toMatch(/style=|official|sensitive|secret|colour|color|red|amber|green/i);
+    // The scheme's order and the floor ride on the strip as data, for a module that draws after load (FRAME_SKETCH_v3, check 6): words
+    // a script reads, never a class or a style. What is left of the tag names no marking and no colour.
+    expect(tag.replace(/\sdata-marking-(order|floor)="[^"]*"/g, "")).not.toMatch(/style=|official|sensitive|secret|colour|color|red|amber|green/i);
   });
 
   it("SB9: the strip adds no stop and needs no script", async () => {
     const w = await world();
     const html = strip((await get(w, "/help")).text);
-    const stripped = /<div role="note"[^>]*class="classification-strip">[\s\S]*?<\/div>/.exec(html)?.[0] ?? "";
+    const stripped = /<div role="note"[^>]*class="classification-strip"[^>]*>[\s\S]*?<\/div>/.exec(html)?.[0] ?? "";
     expect(stripped).not.toBe("");
     expect(stripped).not.toMatch(/<a\b|<button\b|<input\b|tabindex|<script|\son[a-z]+=/i);
   });

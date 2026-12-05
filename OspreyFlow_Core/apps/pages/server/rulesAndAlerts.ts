@@ -10,7 +10,7 @@ import { placeTree } from "./views/rulesAndAlertsNav.js";
 import type { LeafId } from "./views/rulesAndAlertsNav.js";
 
 /** `current`: the leaf the page is, or `null` for a page of the place that is no leaf of its own (an alert, a rule, a draft). */
-export function showRulesAndAlerts(req: Request, res: Response, caseId: string, current: LeafId | null): void {
+export function showRulesAndAlerts(req: Request, res: Response, caseId: string | null, current: LeafId | null): void {
   const served = (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
   res.locals["placeTree"] = placeTree(served, caseId, current);
 }

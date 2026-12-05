@@ -12,9 +12,11 @@
 {% call sideNav(placeTree) %}
 <h1>{{ words.listsTitle if view.kind == "screening" else words.title }}</h1>
 {% if view.kind == "inventory" %}
-<p>{{ words.lede }}</p>
-{% if view.all == 0 %}{{ emptyState({ text: words.noSources, next: { text: words.newRule, href: view.newRuleHref } }) }}
-{% else %}<p><a href="{{ view.newRuleHref }}">{{ words.newRule }}</a></p>
+{#- The final prototype's All alert rules (step 6; group 4, gap row 15): Write a new rule, the green button; the table of Rule, About, State
+    (a tag), Severity and Raised; then Changes to rules, Held rows and Screening lists. The filters, folded, over the shown columns. -#}
+<p><a href="{{ view.newRuleHref }}" role="button" draggable="false" class="govuk-button" data-module="govuk-button">{{ words.newRule }}</a></p>
+{% if view.all == 0 %}{{ emptyState({ text: words.noSources }) }}
+{% else %}<details class="govuk-details"{% if view.filtering %} open{% endif %}><summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ words.filterLegend }}</span></summary><div class="govuk-details__text">
 <form method="get" action="{{ view.action }}" class="rules__filters" novalidate>
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <fieldset class="govuk-fieldset">
@@ -24,9 +26,9 @@
 <label class="govuk-label" for="filter-{{ f.key }}">{{ f.label }}</label>
 <input class="govuk-input" id="filter-{{ f.key }}" name="{{ f.key }}" type="text" value="{{ f.value }}">
 </div>
-{% endfor %}<button type="submit" class="govuk-button">{{ words.filterButton }}</button>
+{% endfor %}<button type="submit" class="govuk-button govuk-button--secondary">{{ words.filterButton }}</button>
 </fieldset>
-</form>
+</form></div></details>
 {% if view.filtering %}<p><a href="{{ view.clearHref }}">{{ words.clearFilters }}</a></p>
 {% endif %}
 <p>{{ view.shown }}</p>
@@ -39,13 +41,13 @@
 <tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>
 <tbody>
-{% for row in view.rows %}<tr><th scope="row">{% if row.href %}<a href="{{ row.href }}">{{ row.cells.name }}</a>{% else %}{{ row.cells.name }}{% endif %}{% if row.suppressed.length > 0 %}<ul class="rules__suppressed">{% for q in row.suppressed %}<li><a href="{{ q.href }}">{{ q.link }}</a>{{ q.rest }}</li>{% endfor %}</ul>{% endif %}</th><td>{{ row.about }}</td><td>{{ row.cells.maker }}</td><td>{{ row.cells.source }}</td><td>{{ row.cells.dataset }}</td><td>{{ row.cells.owner }}</td><td>{{ row.cells.state }}{% if row.stoppedWhy %} <span class="rules__why">{{ row.stoppedWhy }}</span>{% endif %}</td><td>{{ row.expires }}</td><td>{{ row.lastFired }}</td><td>{{ row.alerts }}</td><td>{{ row.notOfInterest }}</td></tr>
+{% for row in view.rows %}<tr><th scope="row">{% if row.href %}<a href="{{ row.href }}">{{ row.cells.name }}</a>{% else %}{{ row.cells.name }}{% endif %}{% if row.suppressed.length > 0 %}<ul class="rules__suppressed">{% for q in row.suppressed %}<li><a href="{{ q.href }}">{{ q.link }}</a>{{ q.rest }}</li>{% endfor %}</ul>{% endif %}</th><td>{{ row.about }}</td><td><strong class="govuk-tag {{ words.stateTag[row.state] }}">{{ row.cells.state }}</strong>{% if row.stoppedWhy %} <span class="rules__why">{{ row.stoppedWhy }}</span>{% endif %}</td><td>{{ row.severity }}</td><td>{{ row.alerts }}</td></tr>
 {% endfor %}</tbody>
 </table>
 {% endif %}
 {% endif %}
 {#- Batch 9: the screening lists are a view of their own (the tree's Screening lists leaf), linked here, not repeated. -#}
-<p><a href="{{ view.screeningHref }}">{{ words.listsLink }}</a></p>
+<p class="rules__more"><a href="{{ view.changesHref }}">{{ words.changesLink }}</a> · <a href="{{ view.heldHref }}">{{ words.heldLink }}</a> · <a href="{{ view.screeningHref }}">{{ words.listsLink }}</a></p>
 {% elif view.kind == "screening" %}
 <p>{{ words.listsLede }}</p>
 <p>{{ words.listsStudio }}</p>

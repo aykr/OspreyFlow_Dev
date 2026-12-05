@@ -75,7 +75,8 @@ test.describe("Admin › Places and views with scripts", () => {
       await expect(map).toBeChecked();
       // From the top of the section's page, by Tab alone: the places' checkboxes come first, then the views', then Save.
       const before = await tabTo(page, "input: The map");
-      expect(before.filter((s) => s.startsWith("input: "))).toEqual(["input: Analyse networks", "input: Load data", "input: Rules and alerts", "input: Reports"]);
+      // The frame's search of your cases first (FRAME_SKETCH_v3, layer 5), then the section's own.
+      expect(before.filter((s) => s.startsWith("input: "))).toEqual(["input: Search your cases", "input: Analyse networks", "input: Load data", "input: Rules and alerts", "input: Reports"]);
       await page.keyboard.press("Space");
       await expect(map).not.toBeChecked();
       expect(await tabTo(page, "button: Save places and views")).toEqual(["input: The timeline", "input: The matrix", "input: Documents"]);

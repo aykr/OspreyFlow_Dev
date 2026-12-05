@@ -23,10 +23,10 @@ const withRights = (rights: string[]): Recording => {
   return { ...home, answers: home.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights } } : a)) };
 };
 const tileLinks = (html: string): [string, string | null][] =>
-  Array.from(new JSDOM(html).window.document.querySelectorAll("main section[aria-labelledby^='tile-'] h2")).map((h) => [
-    (h.textContent ?? "").trim(),
-    h.querySelector("a")?.getAttribute("href") ?? null,
-  ]);
+  Array.from(new JSDOM(html).window.document.querySelectorAll("main section[aria-labelledby^='tile-'] h2"))
+    .map((h): [string, string | null] => [(h.textContent ?? "").trim(), h.querySelector("a")?.getAttribute("href") ?? null])
+    // The places' tiles: Needs you is a card of its own (R79 ruling 6), H2d's.
+    .filter(([name]) => name !== "Needs you");
 
 describe("Home, through the pack", () => {
   it("H2a: Home keeps every every-page rule", async () => {
@@ -48,7 +48,8 @@ describe("Home, through the pack", () => {
 
   it("H2d: Needs you, in the glossary's words, with what waits", async () => {
     const page = await openPage("/", { recording: "home" });
-    expect(page.html).toMatch(/<h2 id="needs-you">Needs you<\/h2>/);
+    // A card of the tiles' grid, after the places' (R79 ruling 6: Home as the sketch draws it).
+    expect(page.html).toMatch(/<h2 class="govuk-heading-m" id="tile-\d+">Needs you<\/h2>/);
     // In the page's own `<main>`, not anywhere the frame could say it (rule 15).
     expect(new JSDOM(page.html).window.document.querySelector("main")?.textContent ?? "").toContain("Harbour records");
   });

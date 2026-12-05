@@ -97,9 +97,12 @@ async function home(answer: () => { status: number; body: unknown }): Promise<{ 
   return { html: res.text, status: res.status, conduit, app };
 }
 
-const needsOf = (html: string): string | undefined => /<section aria-labelledby="needs-you">([\s\S]*?)<\/section>/.exec(html)?.[1];
+/** The Needs you card: a tile of the tiles' grid whose heading is "Needs you" (R79 ruling 6: as the sketch draws Home, cards alone). */
+const needsOf = (html: string): string | undefined =>
+  [...html.matchAll(/<li class="app-tile"><section aria-labelledby="(tile-\d+)">([\s\S]*?)<\/section><\/li>/g)].find((m) => textOf(/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(m[2] as string)?.[1] ?? "") === HOME_WORDS.needsYou)?.[2];
+/** Its rows: the summary's lines, each with its link if it has one. */
 const rowsOf = (html: string): [string, string | undefined][] =>
-  [...(needsOf(html) ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => [textOf(m[1] as string), /href="([^"]*)"/.exec(m[1] as string)?.[1]]);
+  [...(needsOf(html) ?? "").matchAll(/<p class="govuk-body" data-part="line">([\s\S]*?)<\/p>/g)].map((m) => [textOf(m[1] as string), /href="([^"]*)"/.exec(m[1] as string)?.[1]]);
 
 describe("Needs your attention on Home", () => {
   it("HO10: the three kinds in React's words, the notices not listed said, in React's order", async () => {
@@ -149,6 +152,16 @@ describe("Needs your attention on Home", () => {
     expect(none?.items.every((i) => i.href === null)).toBe(true);
     const both = needsYouView(NEEDS, new Set(["/admin", "/studio/model"]));
     expect(both?.items.filter((i) => i.href !== null).map((i) => i.href)).toEqual(["/admin?section=operations", "/studio/model?dataset=ds-1"]);
+  });
+
+  it("HO17: Needs you is a card in the tiles' grid, after the places' cards, its last link the whole list; no section of its own", async () => {
+    const { html } = await home(() => ({ status: 200, body: NEEDS }));
+    expect(html).not.toContain('<section aria-labelledby="needs-you">');
+    const card = needsOf(html) ?? "";
+    expect(card).toContain('data-part="summary"');
+    expect(/<p class="govuk-body-s" data-part="guide"><a class="govuk-link" href="([^"]*)">([^<]*)<\/a><\/p>/.exec(card)?.slice(1)).toEqual(["/needs-you", HOME_WORDS.needsYouAll]);
+    // The last tile of the grid.
+    expect(html.slice(html.lastIndexOf('<li class="app-tile">'))).toContain(card);
   });
 
   it("HO16: the rows are plain list items and links: no control, no script", async () => {

@@ -47,10 +47,11 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { treeLinks } from "../support/placeTree.js";
+import { reportTabLinks } from "../support/placeTree.js";
 import { READ_REPORTS, RECORD_ASSESSMENT, draftBody, figures, packItem, packsConduit, publishedBody, readableFor } from "./packsConduit.js";
 import type { Canned, PacksConduit, Reader, StoredItem, StoredPack } from "./packsConduit.js";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`); this holds
 // each declaration this page uses to the package's own type, so that a shape `packages/glass-shared/src/reports/packText.ts` changes and the stub still has as it was fails
@@ -339,7 +340,8 @@ function structureProblems(html: string): string[] {
       if (!firstCell || firstCell[1] !== "th" || attr(firstCell[2] as string, "scope") !== "row") found.push('a table row does not start with a th scope="row"');
     }
   }
-  const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => ({ said: `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`, cls: attr(f[1] as string, "class") }));
+  // The frame's context bar (its GET search) is the frame's, as the sign-out is: taken out first.
+  const forms = [...withoutCaseBar(page).matchAll(/<form\b([^>]*)>/g)].map((f) => ({ said: `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`, cls: attr(f[1] as string, "class") }));
   const own = (f: { said: string; cls: string | undefined }): boolean => f.cls === "pack-trend__order" && f.said.startsWith(`post ${PATH}?`);
   if (forms.some((f) => f.said !== "post /session/sign-out" && !own(f))) found.push(`a form that is not the sign-out or a move: ${forms.map((f) => f.said).join("; ")}`);
   // Outside the move forms (GR4b), the main landmark holds no control.
@@ -986,7 +988,7 @@ describe("trends shown together (the govuk tree)", () => {
     // 0.7.5 batch 4: a drawn pack has the Reports places first (Figures alone here: this Conduit answers no rights read) and the way back
     // to its pack last; a pack with no trend links to add one (REQ-040).
     // Batch 9: the places are Rules and alerts' tree, Packs current, its Reports leaves Figures alone (`b9-tree.test.ts`).
-    const places = treeLinks(CASE, "packs", ["figures"]).map((l) => [l.text, l.href.replace(/&/g, "&amp;")]);
+    const places = reportTabLinks(CASE, "packs", ["figures"]).map((l) => [l.text, l.href.replace(/&/g, "&amp;")]);
     const toPack = [["Back to the pack", `/packs?case=${CASE}&amp;pack=pack-estuary`]];
     const addOne = [["Add a trend to this pack", `/packs?case=${CASE}&amp;pack=pack-estuary&amp;add=trend`]];
     for (const [options, buttons, before, after] of [
@@ -998,8 +1000,8 @@ describe("trends shown together (the govuk tree)", () => {
       const res = await trendsPage(await world(options));
       expect(structureProblems(res.text), JSON.stringify(options)).toEqual([]);
       const stops = focusable(res.text);
-      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...before.map((l) => l[0]), ...buttons, ...after.map((l) => l[0]), "Back to Home", ...FOOTER_TEXTS]);
-      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", ...before.map((l) => l[1]), ...buttons.map(() => undefined), ...after.map((l) => l[1]), "/", ...FOOTER_HREFS]);
+      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Your account", "Sign out", "", "Search", ...before.map((l) => l[0]), ...buttons, ...after.map((l) => l[0]), "Back to Home", ...FOOTER_TEXTS]);
+      expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/account", undefined, undefined, undefined, ...before.map((l) => l[1]), ...buttons.map(() => undefined), ...after.map((l) => l[1]), "/", ...FOOTER_HREFS]);
     }
     const res = await trendsPage(await world());
     expect(headings(mainOf(res.text))).toEqual([

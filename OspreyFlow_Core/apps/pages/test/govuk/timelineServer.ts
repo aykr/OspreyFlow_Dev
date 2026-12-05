@@ -32,11 +32,11 @@ export const EMPTY_ID = "k-reader";
 // GG3h: the window form's two boxes and Show come after the other view's link. The frame (FRM1) draws the place the reader's rights
 // open before the sign-out, the account link after it, and the footer's two links last.
 const WINDOW_STOPS = ["input: From", "input: To", "button: Show"];
-export const TIME_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", ...CASE_BAR_STOPS, "a: By weekday and hour", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const TIME_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: By weekday and hour", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The grid's: the same, with the other view's link the count over time. */
-export const WEEK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", ...CASE_BAR_STOPS, "a: Over time", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const WEEK_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Over time", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A case with no events: the case named as holding them is a stop in the sentence, before the ways back. */
-export const ELSEWHERE_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", ...CASE_BAR_STOPS, "a: By weekday and hour", ...WINDOW_STOPS, "a: Harbour watch", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const ELSEWHERE_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: By weekday and hour", ...WINDOW_STOPS, "a: Harbour watch", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 const EVENTS = ["2026-03-02T09:00:00Z", "2026-03-02T09:30:00Z", "2026-03-04T14:00:00Z", "2026-03-07T22:00:00Z", "2026-03-08T07:00:00Z"].map((at) => ({ at }));
 

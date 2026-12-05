@@ -79,7 +79,7 @@
 {% endfor %}{% for note in figure.notes %}<p>{{ note }}</p>
 {% endfor %}{% if figure.newest %}{% if figure.newest.rows.length > 0 %}<h3>{{ words.newest.heading }}</h3>
 <ul aria-label="Newest alerts">
-{% for row in figure.newest.rows %}<li><a href="{{ row.href }}">{{ row.words }}</a> <span>{{ row.age }}</span></li>
+{% for row in figure.newest.rows %}<li>{% if row.href %}<a href="{{ row.href }}">{{ row.words }}</a>{% else %}{{ row.words }}{% endif %} <span>{{ row.age }}</span></li>
 {% endfor %}</ul>
 {% endif %}{% if figure.newest.rest %}<p><a href="{{ figure.newest.rest }}">{{ words.newest.rest }}</a></p>
 {% endif %}{% if figure.newest.unread %}<p>{{ figure.newest.unread }}</p>

@@ -30,9 +30,11 @@ export const ASKED = (WORLD.asks["lines"] as { question: string }).question;
 export const EMPTY_TAB_ORDER = [
   // The frame's stops, as every other GOV.UK page's walk lists them since the 0.7.5 foundation (batch 2 brings this list up to date).
   "a: Skip to main content",
+  // The Generic header's home link (FRAME_SKETCH_v3, layer 2).
+  "a: Home",
   ...GLASS_PLACE_STOPS,
-  "button: Sign out",
-  "a: Your account", ...CASE_BAR_STOPS,
+  "a: Your account",
+  "button: Sign out", ...CASE_BAR_STOPS,
   "input: ",
   "button: Propose a pattern",
   // Batch 2 (0.7.5, REQ-006): three types are radios; the group is one stop, its chosen radio.

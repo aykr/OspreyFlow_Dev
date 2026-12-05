@@ -61,7 +61,7 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
     const table = tableOf(res.text) as Table;
     expect(table.caption).toBe("Source tables");
     // The design's "every source shows its columns, marking and refresh in one table" (batch 1, slice 7): the refresh is a column;

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>OspreyFlow: one frame for every page (sketch v3, 5 December 2026)</title>
+
+<style id="ofx-frame">
+.ofx, .ofx * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+.ofx-mark { background:#ffffff; color:#0b0c0c; text-align:center; font-weight:bold; font-size:16px; line-height:1.25; padding:4px; border-bottom:1px solid #b1b4b6; letter-spacing:.5px; }
+.ofx-head { background:#0b0c0c; color:#ffffff; display:flex; align-items:center; gap:12px; padding:6px 30px; min-height:40px; }
+.ofx-head a { color:#ffffff; text-decoration:none; font-size:16px; font-weight:bold; display:flex; align-items:center; gap:10px; }
+.ofx-head a:hover { text-decoration:underline; }
+.ofx-logo { width:24px; height:24px; border:2px solid #ffffff; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:bold; }
+.ofx-snav { background:#f3f2f1; border-bottom:1px solid #b1b4b6; display:flex; align-items:stretch; gap:28px; padding:0 30px; font-size:16px; flex-wrap:wrap; }
+.ofx-snav a { color:#1d70b8; text-decoration:underline; padding:13px 0 9px; border-bottom:4px solid transparent; display:inline-block; line-height:1.25; }
+.ofx-snav a.ofx-svc { color:#0b0c0c; font-weight:bold; text-decoration:none; font-size:19px; padding-top:11px; }
+.ofx-snav a.ofx-cur { color:#0b0c0c; font-weight:bold; text-decoration:none; border-bottom-color:#0b0c0c; }
+.ofx-snav .ofx-acct { margin-left:auto; display:flex; gap:24px; }
+.ofx-phase { padding:8px 30px; border-bottom:1px solid #b1b4b6; font-size:16px; color:#0b0c0c; background:#ffffff; line-height:1.25; }
+.ofx-tag { display:inline-block; background:#bbd4ea; color:#0c2d4a; font-weight:bold; font-size:16px; padding:2px 8px; margin-right:10px; }
+.ofx-ctx { display:flex; align-items:center; gap:10px; padding:8px 30px; border-bottom:1px solid #b1b4b6; background:#ffffff; font-size:16px; flex-wrap:wrap; line-height:1.25; }
+.ofx-where { margin-right:auto; color:#0b0c0c; }
+.ofx-where a { color:#1d70b8; }
+.ofx-where .ofx-sep { color:#505a5f; margin:0 6px; }
+.ofx-ctx input { border:2px solid #0b0c0c; padding:6px 8px; width:260px; font-size:16px; background:#ffffff; color:#0b0c0c; }
+.ofx-btn2 { background:#f3f2f1; color:#0b0c0c; border:0; box-shadow:0 2px 0 #929191; padding:7px 12px; font-size:16px; cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+.ofx-vh { position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.ofx-ai { border:2px solid #0b0c0c; font-weight:bold; font-size:11px; padding:0 3px; }
+.ofx-aiwarn { font-size:16px; color:#505a5f; flex-basis:100%; text-align:right; }
+.ofx-foot { background:#f3f2f1; border-top:1px solid #b1b4b6; padding:14px 30px; font-size:16px; color:#0b0c0c; margin-top:0; }
+.ofx-foot a { color:#1d70b8; margin-right:16px; }
+.ofx-proto { background:#f3f2f1; border:2px dashed #505a5f; color:#0b0c0c; padding:6px 30px; font-size:16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.ofx-proto .ofx-pl { font-weight:bold; font-size:14px; text-transform:uppercase; letter-spacing:.5px; color:#505a5f; }
+/* one tabs look, for views of the same thing */
+.ofx-tabs { display:flex; gap:0; border-bottom:1px solid #b1b4b6; }
+.ofx-tab { padding:8px 16px; margin-right:4px; background:#f3f2f1; color:#1d70b8; text-decoration:underline; font-size:16px; border:1px solid transparent; border-bottom:0; }
+.ofx-tab.ofx-on { background:#ffffff; color:#0b0c0c; text-decoration:none; font-weight:bold; border-color:#b1b4b6; margin-bottom:-1px; }
+</style>
+
+<style>
+body { margin:0; background:#ffffff; color:#0b0c0c; font-family:Arial,Helvetica,sans-serif; font-size:19px; line-height:1.4; }
+.doc { max-width:1180px; margin:0 auto; padding:24px 24px 64px; }
+h1 { font-size:36px; margin:0 0 8px; }
+h2 { font-size:27px; margin:44px 0 12px; border-top:4px solid #0b0c0c; padding-top:12px; }
+h3 { font-size:22px; margin:26px 0 8px; }
+.lead { font-size:22px; margin:0 0 16px; }
+.note { background:#f3f2f1; border-left:6px solid #505a5f; padding:12px 16px; margin:14px 0; }
+table { border-collapse:collapse; width:100%; margin:8px 0 18px; font-size:16px; }
+th,td { text-align:left; vertical-align:top; border-bottom:1px solid #b1b4b6; padding:8px; }
+th { background:#f3f2f1; }
+.sw { display:inline-block; width:18px; height:18px; border:1px solid #0b0c0c; vertical-align:middle; margin-right:6px; }
+.no { color:#d4351c; font-weight:bold; } .new { background:#0b0c0c; color:#ffffff; font-size:14px; font-weight:bold; padding:1px 6px; margin-left:6px; }
+.page { border:2px solid #0b0c0c; margin:12px 0 28px; }
+.body { padding:16px 30px; }
+.lbl { font-size:14px; font-weight:bold; color:#505a5f; border:1px dashed #505a5f; padding:1px 6px; background:#ffffff; }
+code { background:#f3f2f1; padding:0 4px; font-size:16px; }
+.btn { display:inline-block; background:#00703c; color:#ffffff; font-weight:bold; padding:6px 12px; box-shadow:0 2px 0 #002d18; font-size:16px; }
+.btn2 { display:inline-block; background:#f3f2f1; color:#0b0c0c; padding:6px 12px; box-shadow:0 2px 0 #929191; font-size:16px; }
+.work { display:flex; border-top:1px solid #b1b4b6; height:230px; }
+.canvas { flex:1; background-image:linear-gradient(#f3f2f1 1px,transparent 1px),linear-gradient(90deg,#f3f2f1 1px,transparent 1px); background-size:20px 20px; position:relative; }
+.side { width:290px; border-left:1px solid #b1b4b6; padding:10px 12px; font-size:16px; }
+.strip { border-top:2px solid #0b0c0c; padding:8px 30px; font-size:16px; }
+.bars { display:flex; align-items:flex-end; gap:2px; height:34px; margin-top:6px; border-bottom:1px solid #b1b4b6; }
+.bars i { flex:1; display:block; }
+.dot { display:inline-block; width:14px; height:14px; border-radius:50%; vertical-align:middle; margin:0 4px; }
+ol.stepnav { display:flex; flex-wrap:wrap; gap:28px; list-style:none; margin:8px 0; padding:0 0 12px; border-bottom:1px solid #b1b4b6; }
+ol.stepnav li { display:flex; gap:10px; }
+ol.stepnav .num { width:30px; height:30px; border-radius:50%; border:2px solid #505a5f; display:inline-flex; align-items:center; justify-content:center; font-weight:bold; color:#505a5f; }
+ol.stepnav li.cur .num { background:#0b0c0c; border-color:#0b0c0c; color:#ffffff; }
+ol.stepnav a { color:#1d70b8; } ol.stepnav li.cur b { color:#0b0c0c; }
+ol.stepnav small { display:block; font-size:16px; color:#505a5f; } ol.stepnav small.done { color:#005a30; font-weight:bold; }
+.doc .ofx-ctx input { width:200px; }
+</style></head><body><div class="doc">
+
+<h1>One frame for every page (v3)</h1>
+<p class="lead">OspreyFlow, sketch v3, 5 December 2026. Replaces v1 and the Gemini v2 draft. It's for group 4: the frame first, then each page. Synthetic data only.</p>
+<div class="note"><b>The rule in one line.</b> Every page has the same seven layers, in the same order and colours; only the page itself changes. OspreyFlow is not hosted on gov.uk, so it uses the GOV.UK Design System's components and patterns, but not the GOV.UK brand: no crown, no GOV.UK logotype, no GDS Transport, no GOV.UK blue header and no blue bars. The build already uses GOV.UK Frontend 6.6.0, which includes the <b>Generic header</b> component (added in 6.3.0) for exactly this case.</div>
+
+<h2>1. The seven layers, top to bottom</h2>
+<table>
+<tr><th style="width:3%">#</th><th style="width:19%">Layer</th><th>What it holds</th><th style="width:27%">In the build</th></tr>
+<tr><td>1</td><td>Marking strip</td><td>The highest marking of what the page shows, on <b>every</b> page. Never PUBLIC on a page with OFFICIAL items.</td><td>Existing <code>markingStrip</code>; fix its value on the case graph.</td></tr>
+<tr><td>2</td><td>Generic header <span class="new">NEW</span></td><td>Black (#0b0c0c). The deployment's logo and organisation, linking to Home. Nothing else: no service name, no section links, no account links.</td><td>GOV.UK Frontend <code>govukGenericHeader</code> (6.3.0+), fed by the existing <code>frame.logo</code> and <code>frame.organisation</code>. Never with the crown.</td></tr>
+<tr><td>3</td><td>Service navigation</td><td>The service name first (REQ-062: the service's name, never the product's), then Analyse networks · Load data · Rules and alerts · Admin (only for a holder of the right); Your account and Sign out at the end. Current section: bold black text, 4px black underline.</td><td>Already <code>govukServiceNavigation</code> with the account slot. Restyle only: light grey band, black active marker.</td></tr>
+<tr><td>4</td><td>Phase banner</td><td>Directly under the service navigation. The component's own Beta tag. Words: "This is a new service." plus the deployment's banner text. <b>No feedback link in 0.7.5</b>: there is no feedback page yet.</td><td>Existing <code>govukPhaseBanner</code>; don't hard-code tag colours.</td></tr>
+<tr><td>5</td><td>Context bar</td><td>"Where you are" as a breadcrumb line on the left. On the right: Search (grey secondary button) on every page; <b>Ask AI only inside a case</b>, hidden elsewhere in 0.7.5.</td><td>Replaces the <code>govukNotificationBanner</code> "Where you are", which drew a blue band.</td></tr>
+<tr><td>6</td><td>The page</td><td>One title row, then the work. One green (primary) button per working area.</td><td></td></tr>
+<tr><td>7</td><td>Footer</td><td>Accessibility statement · Cookies · Privacy notice (if set) · About this service · "Run by &lt;organisation&gt;". Grey, no blue bar.</td><td>Existing plain footer.</td></tr>
+</table>
+
+<h3>Drawn: Home</h3>
+<div class="page"><div class="ofx">
+<div class="ofx-mark" role="region" aria-label="Protective marking">OFFICIAL</div>
+<div class="ofx-head" role="banner"><a href="#"><span class="ofx-logo" aria-hidden="true">PO</span>Preview organisation</a></div>
+<nav class="ofx-snav" aria-label="Service navigation"><a class="ofx-svc" href="#">OspreyFlow preview</a><a href="#">Analyse networks</a><a href="#">Load data</a><a href="#">Rules and alerts</a><a href="#">Admin</a><span class="ofx-acct"><a href="#">Your account</a><a href="#">Sign out</a></span></nav>
+<div class="ofx-phase"><span class="ofx-tag">Beta</span>This is a new service. Preview: synthetic data only.</div>
+<div class="ofx-ctx"><span class="ofx-where">Where you are: Home</span><label for="ofx-q" class="ofx-vh">Search your cases</label><input id="ofx-q" placeholder="Search your cases"><button class="ofx-btn2">Search</button></div>
+</div><div class="body"><b style="font-size:27px">Home</b> <span class="lbl">6 the page</span><p style="font-size:16px;color:#505a5f;margin:6px 0 0">Card figures in one style (36px, bold) on all three cards; card top rules black.</p></div><div class="ofx ofx-foot" role="contentinfo"><a href="#">Accessibility statement</a><a href="#">Cookies</a><a href="#">About this service</a>Run by Preview organisation.</div></div>
+
+<h2>2. Colours: one job each</h2>
+<table>
+<tr><th style="width:22%">Colour</th><th>Used for</th><th style="width:36%">Not used for</th></tr>
+<tr><td><span class="sw" style="background:#0b0c0c"></span>Black #0b0c0c</td><td>Generic header, text, selected markers (service navigation underline, left-nav bar, current step), card top rules.</td><td>Black-filled buttons as tabs.</td></tr>
+<tr><td><span class="sw" style="background:#1d70b8"></span>Link blue #1d70b8</td><td>Links only; chart bars inside the chosen span; the graph's own legend colours.</td><td><b>Any band or strip</b>: header, bar under the header, notification banner, walkthrough strip, card rules.</td></tr>
+<tr><td><span class="sw" style="background:#00703c"></span>Green #00703c</td><td>The one main action in a working area (Draw your graph, Save, Make live, Deploy).</td><td>Search; status. "Done" is green text, not a green box.</td></tr>
+<tr><td><span class="sw" style="background:#f3f2f1"></span>Light grey #f3f2f1</td><td>Service navigation, footer, secondary buttons, figure boxes.</td><td>Page background.</td></tr>
+<tr><td><span class="sw" style="background:#d4351c"></span>Red #d4351c</td><td>Errors, the missing-right message.</td><td>Severity tags (use the tag component).</td></tr>
+<tr><td><span class="sw" style="background:#ffdd00"></span>Yellow #ffdd00</td><td>Keyboard focus only.</td><td>Highlights.</td></tr>
+<tr><td>Browser default blue</td><td colspan="2"><span class="no">Never.</span> Every link is #1d70b8.</td></tr>
+</table>
+<h3>Text sizes: GOV.UK's scale, two body sizes</h3>
+<p>Arial (Helvetica on Mac). <b>19px</b> for reading text: page body, forms, Home cards, Rules and alerts, guides. <b>16px</b> (GOV.UK's small body) for dense working areas: the frame's bars, tables, the Inspector and side panels, toolbars, the timeline, the footer. Headings follow GOV.UK's heading scale. Nothing at 14 or 15px; labels drawn inside the graph and the map are diagram labels, not text. Never Atkinson Hyperlegible, never GDS Transport.</p>
+
+<h3>Tabs for views, numbered steps for steps</h3>
+<p>Tabs (GOV.UK tabs look: selected tab white and joined to the panel, others grey with blue underlined text) only for views of the same thing: Graph / Map, and the map's side panels. The Studio's four steps are a <b>numbered step list</b> (<code>&lt;nav aria-label="Load data steps"&gt;&lt;ol&gt;</code>, <code>aria-current="step"</code>), each step a link, each with its status in words, as the GOV.UK task list does:</p>
+<nav aria-label="Load data steps (example)"><ol class="stepnav"><li class="cur" aria-current="step"><span class="num">1</span><span><b>Domain model</b><small class="done">Done</small></span></li><li><span class="num">2</span><span><a href="#">Sources</a><small>In progress</small></span></li><li><span class="num">3</span><span><a href="#">Dataset map</a><small>Not started</small></span></li><li><span class="num">4</span><span><a href="#">Pipeline editor</a><small>Not started</small></span></li></ol></nav>
+
+<h2>3. Live graph, with your annotations</h2>
+<div class="page"><div class="ofx">
+<div class="ofx-mark" role="region" aria-label="Protective marking">OFFICIAL</div>
+<div class="ofx-head" role="banner"><a href="#"><span class="ofx-logo" aria-hidden="true">PO</span>Preview organisation</a></div>
+<nav class="ofx-snav" aria-label="Service navigation"><a class="ofx-svc" href="#">OspreyFlow preview</a><a href="#" class="ofx-cur" aria-current="page">Analyse networks</a><a href="#">Load data</a><a href="#">Rules and alerts</a><a href="#">Admin</a><span class="ofx-acct"><a href="#">Your account</a><a href="#">Sign out</a></span></nav>
+<div class="ofx-phase"><span class="ofx-tag">Beta</span>This is a new service. Preview: synthetic data only.</div>
+<div class="ofx-ctx"><span class="ofx-where">Where you are: <a href="#">Analyse networks</a><span class="ofx-sep">›</span>Prison Intelligence Dataset (synthetic demo)</span><label for="ofx-q" class="ofx-vh">Search this case</label><input id="ofx-q" placeholder="Search this case"><button class="ofx-btn2">Search</button><button class="ofx-btn2"><span class="ofx-ai">AI</span>Ask AI about this case</button></div>
+</div>
+<div class="body" style="padding-bottom:6px;display:flex;gap:18px;align-items:center;flex-wrap:wrap"><b style="font-size:27px">Prison Intelligence Dataset</b><nav class="ofx-tabs" aria-label="Views of this case" style="border-bottom:0"><a href="#" class="ofx-tab ofx-on" aria-current="page">Graph</a><a href="#" class="ofx-tab">Map</a></nav><span style="font-size:16px"><a class="l" style="color:#1d70b8" href="#">Where to start</a> &nbsp; <a style="color:#1d70b8" href="#">Find connections</a> &nbsp; <a style="color:#1d70b8" href="#">Find paths</a> &nbsp; <a style="color:#1d70b8" href="#">Saved views</a> &nbsp; <a style="color:#1d70b8" href="#">More tools ▾</a></span><span class="lbl">A one title row</span></div>
+<div style="padding:0 30px 8px"><span class="btn">Draw your graph</span> <span class="btn2">Layout: Organic ▾</span> <span class="btn2">Labels</span> <span class="btn2">Export</span></div>
+<div class="work"><div class="canvas"><span class="lbl" style="position:absolute;left:10px;top:10px">B graph and side column fill the window height</span></div><div class="side"><b>Side column</b> · Narrow · Hide<br><br><b>Inspector</b><br>Incident: Throw-over, Yard 04<br><br><span class="lbl">C fixed beside the graph; scrolls on its own</span></div></div>
+<div class="strip"><b>▾ Timeline</b> 262 dated events · Shown: <b>8 to 21 March 2026</b> <span class="lbl">D same dates as the map</span></div>
+<div class="body"><span class="btn2">Show 3 more sections: Matrix view (10 items), Match strictness (Balanced), Saved views (1)</span> <span class="lbl">E folded label says what's inside</span></div>
+<div class="ofx ofx-foot" role="contentinfo"><a href="#">Accessibility statement</a><a href="#">Cookies</a><a href="#">About this service</a>Run by Preview organisation.</div></div>
+
+<h2>4. Case map: the date strip highlights and dims</h2>
+<div class="page"><div class="canvas" style="height:170px;position:relative;background-color:#f4f1ea">
+<span style="position:absolute;left:80px;top:40px"><span class="dot" style="background:#00703c"></span><b style="font-size:16px">14 Tanner Row</b></span>
+<span style="position:absolute;left:330px;top:90px"><span class="dot" style="background:#5e2ca5"></span><b style="font-size:16px">Quayside Depot A</b></span>
+<span style="position:absolute;left:600px;top:50px;opacity:.22"><span class="dot" style="background:#1d70b8"></span><span style="font-size:16px">Berth 7</span></span>
+<span style="position:absolute;left:820px;top:110px;opacity:.22"><span class="dot" style="background:#b3400b"></span><span style="font-size:16px">Mill bridge camera</span></span>
+<span class="lbl" style="position:absolute;right:10px;top:10px">places with events in the chosen dates: full colour; the rest: dimmed</span></div>
+<div class="strip"><b>▾ Timeline</b> 310 dated events, 1 March to 30 April 2026 &nbsp; <span class="btn2">Play</span> &nbsp; Shown: <b>8 March to 21 March 2026</b> <a style="color:#1d70b8" href="#">Clear</a> &nbsp; From [8 March ▾] to [21 March ▾]
+<div class="bars"><i style="height:6px;background:#b1b4b6"></i><i style="height:13px;background:#b1b4b6"></i><i style="height:20px;background:#b1b4b6"></i><i style="height:27px;background:#b1b4b6"></i><i style="height:34px;background:#b1b4b6"></i><i style="height:11px;background:#b1b4b6"></i><i style="height:18px;background:#b1b4b6"></i><i style="height:25px;background:#1d70b8"></i><i style="height:32px;background:#1d70b8"></i><i style="height:9px;background:#1d70b8"></i><i style="height:16px;background:#1d70b8"></i><i style="height:23px;background:#1d70b8"></i><i style="height:30px;background:#1d70b8"></i><i style="height:7px;background:#1d70b8"></i><i style="height:14px;background:#1d70b8"></i><i style="height:21px;background:#1d70b8"></i><i style="height:28px;background:#1d70b8"></i><i style="height:35px;background:#1d70b8"></i><i style="height:12px;background:#1d70b8"></i><i style="height:19px;background:#1d70b8"></i><i style="height:26px;background:#1d70b8"></i><i style="height:33px;background:#b1b4b6"></i><i style="height:10px;background:#b1b4b6"></i><i style="height:17px;background:#b1b4b6"></i><i style="height:24px;background:#b1b4b6"></i><i style="height:31px;background:#b1b4b6"></i><i style="height:8px;background:#b1b4b6"></i><i style="height:15px;background:#b1b4b6"></i><i style="height:22px;background:#b1b4b6"></i><i style="height:29px;background:#b1b4b6"></i><i style="height:6px;background:#b1b4b6"></i><i style="height:13px;background:#b1b4b6"></i><i style="height:20px;background:#b1b4b6"></i><i style="height:27px;background:#b1b4b6"></i><i style="height:34px;background:#b1b4b6"></i><i style="height:11px;background:#b1b4b6"></i><i style="height:18px;background:#b1b4b6"></i><i style="height:25px;background:#b1b4b6"></i><i style="height:32px;background:#b1b4b6"></i><i style="height:9px;background:#b1b4b6"></i><i style="height:16px;background:#b1b4b6"></i><i style="height:23px;background:#b1b4b6"></i><i style="height:30px;background:#b1b4b6"></i><i style="height:7px;background:#b1b4b6"></i><i style="height:14px;background:#b1b4b6"></i><i style="height:21px;background:#b1b4b6"></i><i style="height:28px;background:#b1b4b6"></i><i style="height:35px;background:#b1b4b6"></i><i style="height:12px;background:#b1b4b6"></i><i style="height:19px;background:#b1b4b6"></i><i style="height:26px;background:#b1b4b6"></i><i style="height:33px;background:#b1b4b6"></i><i style="height:10px;background:#b1b4b6"></i><i style="height:17px;background:#b1b4b6"></i><i style="height:24px;background:#b1b4b6"></i><i style="height:31px;background:#b1b4b6"></i><i style="height:8px;background:#b1b4b6"></i><i style="height:15px;background:#b1b4b6"></i><i style="height:22px;background:#b1b4b6"></i><i style="height:29px;background:#b1b4b6"></i><i style="height:6px;background:#b1b4b6"></i></div>
+<div style="display:flex;justify-content:space-between;color:#505a5f"><span>1 Mar</span><span>16 of 21 places have events in these dates; the others are dimmed. The graph uses the same dates.</span><span>30 Apr</span></div></div></div>
+<table>
+<tr><th style="width:26%">Your annotation</th><th>What the design now says</th></tr>
+<tr><td>Graph, top: "can this space be optimised"</td><td><b>A.</b> Title, Graph/Map tabs and five tool links on one row; the intro text sits behind "Where to start"; search moves into the context bar. The frame's bars are compact (16px).</td></tr>
+<tr><td>Graph: "can this panel be fixed or scroll down … not cramped"</td><td><b>B, C.</b> The graph and the side column fill the window height. The side column stays beside the graph as the page scrolls and scrolls on its own; its heading stays at its top. Narrow and Hide are remembered.</td></tr>
+<tr><td>Graph, bottom: "when hidden it should say what this can show"</td><td><b>E.</b> Folded: "Show 3 more sections: Matrix view (n items), Match strictness (x), Saved views (n)". Open: "Hide these 3 sections".</td></tr>
+<tr><td>Case map: "need the timeline filter at the bottom" (so the map's items highlight or dim by date)</td><td><b>D.</b> A full-width date strip under the map, the same as the graph's: Play, From and To, drag across the strip, Clear. <b>Places with at least one event in the chosen dates are drawn in full colour; places without are dimmed to about a fifth, and so are links that touch a dimmed place.</b> The Places list dims the same rows, and the line under the title counts them. The dates are shared with the graph: change them on one and the other follows. The Trail's own clock (one subject, one morning) stays as it is and plays inside the chosen dates. <i>This was not in the map brief or case map sketch v0.4, which only had the Trail's clock.</i></td></tr>
+<tr><td>Rules: "green and black, then blue: be consistent"</td><td>The seven layers on every page. The walkthrough strip and the narrator boxes are prototype-only, drawn dashed grey, outside the product.</td></tr>
+<tr><td>Rules: "search and Ask need to remain here"</td><td>Search is on every page. Ask AI is on every page inside a case; outside a case (Home, Rules and alerts, Load data, Admin) it is hidden in 0.7.5, because there is no case for it to answer about.</td></tr>
+</table>
+
+<h2>5. What changes on each page</h2>
+<table>
+<tr><th>Page</th><th>Today</th><th>To do</th></tr>
+<tr><td>Every page</td><td>Service navigation acts as the header; "Where you are" is a blue notification banner.</td><td>Add the Generic header; restyle the service navigation; context bar with a breadcrumb line; footer everywhere.</td></tr>
+<tr><td>Home</td><td>No marking, no search; figures in two styles.</td><td>Marking; context bar; card figures one style; card rules black.</td></tr>
+<tr><td>Live graph</td><td>Marking says PUBLIC (a bug); two green buttons.</td><td>Marking from the case; A to E above; Search grey.</td></tr>
+<tr><td>Case map</td><td>Missing Admin and account links; no date strip.</td><td>Full frame; date strip D with highlight and dim; tabs look.</td></tr>
+<tr><td>Rules and alerts</td><td>Blue bands; no search.</td><td>Context bar; current item marked black; links #1d70b8.</td></tr>
+<tr><td>Load data (domain model, Studio)</td><td>No frame.</td><td>Whole frame; Studio steps as a numbered step list.</td></tr>
+<tr><td>Admin, Your account, Ask</td><td>Not prototyped.</td><td>Same frame; checked in group 4's consistency pass.</td></tr>
+</table>
+
+<h2>6. How the build checks it</h2>
+<p><code>make design-check</code> (kept by R80) gains a frame test, in the test files, not the protected Makefile. For every page in the route list:</p>
+<ol style="font-size:16px">
+<li>The seven layers are present in order: marking, <code>govuk-generic-header</code> (no section links and no account links inside it), <code>govuk-service-navigation</code>, phase banner, context bar, <code>main</code>, footer.</li>
+<li>No <code>govuk-notification-banner</code> used for "Where you are"; no element with a #1d70b8 background wider than 200px.</li>
+<li>At most one <code>govuk-button</code> that is not secondary or warning in each working area; the context bar's Search is secondary.</li>
+<li>Body text is 19px on screens 641px and wider; every other text size used is 16px or a GOV.UK heading size.</li>
+<li>Every link's colour is #1d70b8 (or the visited or focus colour); no GDS Transport or Atkinson Hyperlegible loaded.</li>
+<li>The marking strip never shows PUBLIC on a page with an OFFICIAL item.</li>
+</ol>
+</div></body></html>

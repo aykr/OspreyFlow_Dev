@@ -39,13 +39,14 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
-import { treeLinks } from "../support/placeTree.js";
+import { reportTabLinks } from "../support/placeTree.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { SESSION_ENDED_WORDS } from "../../server/views/studioWords.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -798,13 +799,17 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const stops = [...strip(res.text).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => `${attr(m[2] as string, "href") ?? "button"} ${textOf(m[3] as string)}`);
     expect(stops).toEqual([
       "#main Skip to main content",
+      "/ Home",
       // The frame's place link for this reader (HM2), before the sign-out.
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
-      "button Sign out",
       "/account Your account",
-      // Batch 9: Rules and alerts' tree, Figures current; its Reports leaves those this reader's rights hold (GR6a1: Published, for the
-      // Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in this app's page list).
-      ...treeLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),
+      "button Sign out",
+      // The context bar's Search (FRAME_SKETCH_v3, layer 5): outside a case, Search your cases.
+      "button Search",
+      // The case's Reports tab row, Figures current (owner, 14:55: Reports is the case's, not Rules and alerts'); its tabs those this
+      // reader's rights hold (GR6a1: Published, for the Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in
+      // this app's page list).
+      ...reportTabLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),
       // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).
       "button Show",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,
@@ -812,19 +817,14 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
       // GR3c: the download, for a holder of read_report_feed (the Reports Viewer's role holds it).
       `/reports?case=${CASE}&weeks=12&format=csv Download the figures (CSV)`,
-      // GR3d: the five newest alerts, newest first, each to its own page, and the way to the whole queue.
-      "/alerts?alert=a-5 Structuring: Synthetic alert number 5",
-      "/alerts?alert=a-7 Rapid movement: Synthetic alert number 7",
-      "/alerts?alert=a-8 Rapid movement: Synthetic alert number 8",
-      "/alerts?alert=a-1 Structuring: Synthetic alert number 1",
-      "/alerts?alert=a-4 Hotlists: Synthetic alert number 4",
-      `/alert-queue?case=${CASE} See every alert in the queue`,
+      // GR3d: the five newest alerts are words for this reader, who holds no Rules and alerts gate, and there is no way to a queue they
+      // cannot open (hold review S3): no stop. A gate holder's links are `rules-tree-look.test.ts` RT7's.
       "/ Back to Home",
       ...FOOTER_TEXTS.map((text, i) => `${FOOTER_HREFS[i]} ${text}`),
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
     // The page adds no action beyond links but the rule filter (GR3d), a GET form that writes nothing: no other form, no textarea.
-    expect([...strip(res.text).matchAll(/<form\b/g)].length).toBe(2);
+    expect([...strip(withoutCaseBar(res.text)).matchAll(/<form\b/g)].length).toBe(2);
     expect([...mainOf(res.text).matchAll(/<form\b([^>]*)>/g)].map((m) => m[1])).toEqual([' method="get" action="/reports"']);
     expect(mainOf(res.text)).not.toMatch(/<textarea\b|method="post"/i);
   });
