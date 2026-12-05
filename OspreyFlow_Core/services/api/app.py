@@ -11731,13 +11731,14 @@ async def person_reach_route(
 
 
 class UnitRow(BaseModel):
-    """A unit on the list, with how many people, datasets and live cases belong to it: names and
-    counts an administrator manages, never anything inside a dataset or a case."""
+    """A unit on the list, and for the administrator's own unit how many people, datasets and live
+    cases belong to it; another unit's are not counted (`None`: review S1, rule 3), so nothing
+    made there shows here."""
 
     name: str
-    people: int
-    datasets: int
-    cases: int
+    people: int | None
+    datasets: int | None
+    cases: int | None
 
 
 class PersonNotOnTheList(BaseModel):
@@ -11783,8 +11784,9 @@ async def list_units_route(
     investigations: InvestigationsDep,
     audit: AuditDep,
 ) -> UnitsView:
-    """Every unit on the list, by name, with its people, datasets and live cases counted, and each
-    person whose directory unit is not on the list (R89's warning), by name."""
+    """Every unit on the list, by name, the administrator's own with its people, datasets and live
+    cases counted (another unit's uncounted), and each person whose directory unit is not on the
+    list (R89's warning), by name."""
     names = await units.names()
     people = await identity_admin.list_people()
     by_people, by_datasets, by_cases = await _belonging_by_unit(people, datasets, investigations)
@@ -11795,6 +11797,8 @@ async def list_units_route(
             datasets=by_datasets.get(name, 0),
             cases=by_cases.get(name, 0),
         )
+        if unit_among(name, principal)
+        else UnitRow(name=name, people=None, datasets=None, cases=None)
         for name in names
     ]
     unknown = sorted(
