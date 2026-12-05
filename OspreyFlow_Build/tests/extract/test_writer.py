@@ -116,6 +116,31 @@ async def test_write_candidate_writes_an_inferred_node_not_asserted() -> None:
     assert written.handling == _handling()
 
 
+class _CreateOnlyGraph(_FakeGraphPort):
+    """A store whose merging write is out of bounds: only the create-only one is answered."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.inserted: list[NodeWrite] = []
+
+    async def upsert_nodes(self, nodes: list[NodeWrite], tx: str) -> list[str]:
+        raise AssertionError("an accepted finding was written through the merging upsert_nodes")
+
+    async def insert_nodes(self, nodes: list[NodeWrite], tx: str) -> list[str]:
+        self.inserted.extend(nodes)
+        return [n.id for n in nodes]
+
+
+async def test_write_candidate_creates_the_finding_through_the_create_only_write() -> None:
+    """The owner's A12 ruling of 5 December 2026: `GraphPort.insert_nodes` is the guard beneath an
+    accept, so an accepted finding can never be merged into a node already holding its id."""
+    graph = _CreateOnlyGraph()
+
+    node_id = await write_candidate(graph, _candidate(), created_by="analyst-1", tx="tx-1")
+
+    assert [n.id for n in graph.inserted] == [node_id]
+
+
 async def test_confirm_node_flips_inferred_to_asserted_via_supersede() -> None:
     node = _node("n1", ProvenanceState.INFERRED)
     graph = _FakeGraphPort(existing=node)
