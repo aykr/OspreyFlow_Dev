@@ -91,7 +91,7 @@ def loaded(monkeypatch: pytest.MonkeyPatch) -> list[Principal]:
 
 def _external_recipe() -> StudioRecipeDraft:
     return _recipe(
-        schedule_cron=None, schedule_owner=LOADER_OWNER.id, schedule_case="case-1",
+        schedule_cron=None, schedule_owner=LOADER_OWNER.id,
         owned_externally_by=CLIENT, dataset_id="ds-1",
     )  # fmt: skip
 
@@ -146,14 +146,14 @@ async def test_an_external_run_acts_as_the_owner_and_is_recorded_as_external(
     ("edges", "words"),
     [
         (_Edges(owner=OWNER), "no longer holds the loader's studio role"),
-        (_Edges(owner=LOADER_OWNER, case_level_ok=False), "is no longer an Editor of its case"),
+        (_Edges(owner=LOADER_OWNER, reaches=set()), "no longer reaches the pipeline's dataset"),
         (
             _Edges(owner=LOADER_OWNER.model_copy(update={"clearance": "UNCLASSIFIED"})),
             "the source is marked above the clearance",
         ),
         (_Edges(owner=PrincipalRevoked("gone")), "can no longer sign in"),
     ],
-    ids=["studio-role", "editor-level", "clearance", "revoked"],
+    ids=["studio-role", "dataset-reach", "clearance", "revoked"],
 )
 async def test_an_owner_who_may_no_longer_run_it_is_refused_in_words_and_recorded(
     runs: RecipeRunStore,

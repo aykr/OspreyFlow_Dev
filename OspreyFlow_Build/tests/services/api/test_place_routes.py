@@ -439,13 +439,10 @@ def test_the_schedule_preview_reads_no_store() -> None:
     assert _checks(route) == {"schedule_pipelines"}
 
 
-@pytest.mark.parametrize("case", ["case-1", None], ids=["set-in-a-case", "set-on-the-dataset"])
-def test_a_schedule_an_administrator_owns_still_runs(
-    monkeypatch: pytest.MonkeyPatch, case: str | None
-) -> None:
+def test_a_schedule_an_administrator_owns_still_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     """`scheduler.py`'s own run check (`ScheduleExecutor._owner`) refuses a schedule whose owner
-    lacks `schedule_pipelines`: an administrator's schedule passes it, an analyst's is refused,
-    whether it was set in a case or, keeping none, on the dataset (ADR-140 Amendment 25)."""
+    lacks `schedule_pipelines`: an administrator's schedule passes it, an analyst's is refused. A
+    schedule keeps no case: it runs in the pipeline's dataset (ADR-140 Amendment 25, decision 3)."""
     import asyncio
     from types import SimpleNamespace
 
@@ -462,19 +459,15 @@ def test_a_schedule_an_administrator_owns_still_runs(
     async def resolve(owner_id: str) -> Principal:
         return people[owner_id]
 
-    async def check_case(owner: Principal, case: str) -> Principal:
-        return owner
-
     async def check_dataset(owner: Principal, dataset: str) -> Principal:
         return owner
 
     executor._resolve = resolve  # type: ignore[method-assign]
-    executor.check_case = check_case
     executor.check_dataset = check_dataset
     executor.scheme = None  # type: ignore[assignment]
 
     def run(owner: str) -> object:
-        recipe = SimpleNamespace(schedule_owner=owner, schedule_case=case, dataset_id="ds-1")
+        recipe = SimpleNamespace(schedule_owner=owner, dataset_id="ds-1")
         return asyncio.run(executor._owner(recipe))  # type: ignore[arg-type]
 
     assert run("adm-1")[0].id == "adm-1"  # type: ignore[index]

@@ -2,7 +2,7 @@
 Studio load with the dataset its case loads into and confines the loader to it (ADR-099 decisions
 2–4, ADR-102 Amendment 3; the route is the dataset's since ADR-140 Amendment 25).
 
-`test_studio_load_stamps_its_case_dataset_live.py` drives the scheduler's `check_case`; this file
+`test_studio_load_stamps_its_case_dataset_live.py` drives the scheduler's `check_dataset`; this file
 drives `POST /v1/datasets/{dataset}/ingest/recipes/{recipe}/run` through the ASGI app in process
 (httpx's `ASGITransport`, on the test's own event loop, which the real stores' pools belong to).
 The route runs with the real `get_principal`, the real case and dataset stores in Postgres, and the

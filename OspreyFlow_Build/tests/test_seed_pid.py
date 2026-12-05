@@ -3341,14 +3341,14 @@ async def test_chapter_9s_three_pipelines_each_watch_only_their_own_file_and_sta
     and the first contacts before the Author's rule), or if a pattern could take another
     pipeline's file."""
     store, engineer = _ScheduleStore(), seed_pid.engineer("verify")
-    said = await seed_pid.set_chapter_9_watches(store, engineer, case_id=CASE, now=NOW)
+    said = await seed_pid.set_chapter_9_watches(store, engineer, now=NOW)
     schedules = [c for c in store.calls if c[0] == "schedule"]
     assert [(c[1], c[3]["schedule_watch"]) for c in schedules] == seed_pid.chapter_9_watches()
     assert [w for _, w in seed_pid.chapter_9_watches()] == list(seed_pid.CHAPTER_9_FILES)
     for _, _, owner, kwargs in schedules:
         assert owner == engineer.id
         assert kwargs["schedule_cron"] is None
-        assert kwargs["schedule_case"] == CASE and kwargs["now"] == NOW
+        assert "schedule_case" not in kwargs and kwargs["now"] == NOW  # in the dataset: WP-DS
     paused = [c for c in store.calls if c[0] == "paused"]
     assert [(c[1], c[2]) for c in paused] == [(r, True) for r, _ in seed_pid.chapter_9_watches()]
     assert all("Runs tab" in c[3] for c in paused)
@@ -3466,7 +3466,7 @@ async def test_chapter_12s_three_pipelines_each_watch_only_their_own_file_and_st
     """Red if a watch is left running (the reads would load before chapter 12 begins, moving
     chapter 10's and 11's figures: R38), or a pattern could take another pipeline's file."""
     store, engineer = _ScheduleStore(), seed_pid.engineer("verify")
-    said = await seed_pid.set_chapter_12_watches(store, engineer, case_id=CASE, now=NOW)
+    said = await seed_pid.set_chapter_12_watches(store, engineer, now=NOW)
     watches = seed_pid.chapter_12_watches()
     assert [w for _, w in watches] == list(pid_chapter12.CHAPTER_12_FILES)
     assert [r for r, _ in watches] == seed_pid.chapter_12_recipe_ids()
@@ -3474,7 +3474,7 @@ async def test_chapter_12s_three_pipelines_each_watch_only_their_own_file_and_st
     assert [(c[1], c[3]["schedule_watch"]) for c in schedules] == watches
     for _, _, owner, kwargs in schedules:
         assert owner == engineer.id and kwargs["schedule_cron"] is None
-        assert kwargs["schedule_case"] == CASE
+        assert "schedule_case" not in kwargs  # a schedule keeps no case (WP-DS item 3)
     paused = [c for c in store.calls if c[0] == "paused"]
     assert [(c[1], c[2]) for c in paused] == [(r, True) for r, _ in watches]
     assert all("chapter 12" in c[3] and "Runs tab" in c[3] for c in paused)

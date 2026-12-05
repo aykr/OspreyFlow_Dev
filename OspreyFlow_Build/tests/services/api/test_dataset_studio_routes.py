@@ -338,13 +338,14 @@ def test_a_run_through_a_dataset_records_no_case(
 def test_a_schedule_set_through_a_dataset_keeps_no_case(
     unasked: SimpleNamespace,
 ) -> None:
+    """WP-DS item 3: `schedule_case` is gone, so the store is never handed one, not even none."""
     world = unasked
     world.recipes.held[0] = _recipe("r-a", "ds-a", status=StudioRecipeStatus.PUBLISHED)
     answer = world.client.patch("/v1/datasets/ds-a/ingest/recipes/r-a/schedule", headers=_as("caseless"),
                                 json={"schedule_cron": None, "schedule_watch": None})  # fmt: skip
     assert answer.status_code < 500, answer.text
     assert world.recipes.schedules and all(
-        s.get("schedule_case") is None for s in world.recipes.schedules
+        "schedule_case" not in s for s in world.recipes.schedules
     )
 
 

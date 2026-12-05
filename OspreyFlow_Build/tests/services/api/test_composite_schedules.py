@@ -2,9 +2,9 @@
 still reaching past the refusal, each refused up front, and each check's own red companion, which
 removes only that check and shows the write it holds back then goes ahead.
 
-- the scheduler (`app._schedule_executor`'s `check_case`): a schedule's run, by *Run now* or by its
-  slot, in a case reading a composite, refused in words before `run_recipe_as` is called, for a
-  case switched to a composite after its schedule was set too;
+- the scheduler (`app._schedule_executor`'s `check_dataset`): a schedule's run, by *Run now* or by
+  its slot, of a pipeline whose dataset is a composite, refused in words before `run_recipe_as` is
+  called (a schedule keeps no case: ADR-140 Amendment 25, decision 3);
 - the Admin area's *Run now*, *Change schedule* and *Resume* (`/v1/admin/schedules/...`): 409
   before anything is run, re-timed or resumed;
 - the site's grid (`sites/{site}/grid`): 409 before the grid is stored or a cell loaded;
@@ -85,14 +85,14 @@ def _store() -> InMemoryDatasetStore:
     return store
 
 
-def _recipe(case: str, **more: Any) -> StudioRecipeDraft:
+def _recipe(dataset: str, **more: Any) -> StudioRecipeDraft:
     return StudioRecipeDraft(  # type: ignore[call-arg]
         recipe_id="r-1", version=1, status=StudioRecipeStatus.PUBLISHED, label="Feed r-1",
         handling={"classification": "OFFICIAL", "handling_code": "P", "owning_unit": "unit-1",
                   "originator": "unit-1"},
         owning_unit="unit-1", created_by="author-1", created_at=NOW, ready_for_profile=True,
         schedule_cron="0 6 * * 1-5", schedule_timezone="Europe/London", schedule_owner=OWNER.id,
-        schedule_set_at=NOW, schedule_case=case, **more,
+        schedule_set_at=NOW, dataset_id=dataset, **more,
     )  # fmt: skip
 
 
@@ -120,15 +120,11 @@ class _Valkey:
         return 1
 
 
-async def _run_now(monkeypatch: pytest.MonkeyPatch, *, switched: bool = False) -> list[Any]:
-    """*Run now* through the executor the Conduit builds, `run_recipe_as` a recorder. `switched`:
-    the case read a source when its schedule was set, and a composite now."""
+async def _run_now(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    """*Run now* through the executor the Conduit builds, `run_recipe_as` a recorder, of a pipeline
+    whose dataset is the composite, which its owner reaches (a case of theirs loads into it)."""
     store = _store()
-    await store.set_for_case("case-1", [MEMBER], OWNER, case_name="Case")
-    if switched:
-        await store.set_for_case("case-1", [BOTH], OWNER, case_name="Case")
-    else:
-        await store.set_for_case("case-2", [BOTH], OWNER, case_name="Both")
+    await store.set_for_case("case-2", [BOTH], OWNER, case_name="Both")
     runs: list[Any] = []
 
     async def run_recipe_as(*args: Any, **kwargs: Any) -> object:
@@ -137,33 +133,28 @@ async def _run_now(monkeypatch: pytest.MonkeyPatch, *, switched: bool = False) -
 
     monkeypatch.setattr(app_module, "run_recipe_as", run_recipe_as)
     monkeypatch.setattr(app_module.RecipeRunDeps, "from_state", staticmethod(lambda s: object()))
-    state = SimpleNamespace(
-        investigations=_Investigations(), datasets=store, studio_recipes=None, recipe_runs=None,
-        valkey=_Valkey(), handling_scheme=load_uk_le_scheme(), principal_resolver=_Resolver(),
-        sources=None, alerts_store=None,
-    )  # fmt: skip
-    executor = app_module._schedule_executor(SimpleNamespace(state=state))  # type: ignore[arg-type]  # noqa: SLF001
-    await executor.run_now(_recipe("case-1" if switched else "case-2"))
+    executor = await _executor_over(store, {"case-2": None})
+    await executor.run_now(_recipe(BOTH))
     return runs
 
 
-@pytest.mark.parametrize("switched", [False, True], ids=["composite", "switched-to-composite"])
-async def test_a_schedule_is_not_run_in_a_composite_case(
-    monkeypatch: pytest.MonkeyPatch, switched: bool
-) -> None:
+async def test_a_schedule_is_not_run_on_a_composite(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ScheduleRunRefused, match="read-only for now") as refused:
-        await _run_now(monkeypatch, switched=switched)
-    assert "run it in a case that reads that dataset" in str(refused.value)
+        await _run_now(monkeypatch)
+    assert "the pipeline's dataset is a composite" in str(refused.value)
 
 
 async def test_the_scheduler_check_fails_with_it_alone_removed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def allowed() -> None:
-        return None
+    """Red companion: with the dataset store answering that no dataset is a composite (the one
+    question `check_dataset` asks to refuse), the run goes ahead, scoped to the composite."""
 
-    monkeypatch.setattr(app_module, "refuse_in_a_composite_case", allowed)
-    assert await _run_now(monkeypatch) == ["case-2"]
+    async def none_are(dataset_ids: Any) -> set[str]:
+        return set()
+
+    monkeypatch.setattr(InMemoryDatasetStore, "composites_among", lambda self, ids: none_are(ids))
+    assert await _run_now(monkeypatch) == [BOTH]
 
 
 async def _executor_over(store: InMemoryDatasetStore, cases: dict[str, Any]) -> Any:
@@ -192,18 +183,18 @@ async def test_a_lasting_composite_refusal_is_about_the_schedule_and_pauses_it()
     await store.set_for_case("case-2", [BOTH], OWNER, case_name="Both")
     executor = await _executor_over(store, {"case-2": None})
     with pytest.raises(_Refused) as refused:
-        await executor._owner(_recipe("case-2"))  # noqa: SLF001
+        await executor._owner(_recipe(BOTH))  # noqa: SLF001
     assert refused.value.about_the_owner and "read-only for now" in str(refused.value)
 
 
-async def test_a_source_refresh_falls_back_to_a_case_that_loads_into_its_dataset() -> None:
-    """ADR-110 Amendment 6 point 6: the pipeline's own case reads a composite, so another case of
-    the owner's that loads into the source's dataset runs the refresh."""
+async def test_a_source_refresh_runs_in_the_sources_dataset_never_through_a_case() -> None:
+    """ADR-110 Amendment 6 point 6, as ADR-140 Amendment 25 decision 3 leaves it: the refresh's
+    owner is scoped to the source's dataset alone, and that dataset is the run's scope."""
     store = _store()
-    await store.set_for_case("case-2", [BOTH], OWNER, case_name="Both")
     await store.set_for_case("case-1", [MEMBER], OWNER, case_name="Member")
-    executor = await _executor_over(store, {"case-2": None, "case-1": None})
-    assert await executor._case_into(OWNER.id, "case-2", MEMBER) == "case-1"  # noqa: SLF001
+    executor = await _executor_over(store, {"case-1": None})
+    owner, scope = await executor._owner(_recipe(MEMBER), dataset=MEMBER)  # noqa: SLF001
+    assert (owner.datasets, scope) == ([MEMBER], MEMBER)
 
 
 # --- the Admin area's schedule routes -----------------------------------------------------------
@@ -249,15 +240,13 @@ ADMIN_ROUTES = [
 ]
 
 
-async def _admin(
-    method: str, path: str, body: Any, *, target: str = "case"
-) -> tuple[Any, list[str]]:
+async def _admin(method: str, path: str, body: Any) -> tuple[Any, list[str]]:
     from fastapi.testclient import TestClient
 
     store = _store()
     await store.set_for_case("case-2", [BOTH], OWNER, case_name="Both")
     await store.set_for_case("case-1", [MEMBER], OWNER, case_name="Source")
-    recipe = _recipe("case-2") if target == "case" else _recipe("case-1", dataset_id=BOTH)
+    recipe = _recipe(BOTH)
     recipes = _AdminRecipes(recipe)
     overrides = {
         app_module.get_principal: lambda: OWNER,
@@ -277,29 +266,26 @@ async def _admin(
     return answer, recipes.done
 
 
-@pytest.mark.parametrize("target", ["case", "dataset"])
 @pytest.mark.parametrize(("method", "path", "body", "_done"), ADMIN_ROUTES)
 async def test_the_admin_area_neither_runs_retimes_nor_resumes_a_composites_schedule(
-    method: str, path: str, body: Any, _done: str, target: str
+    method: str, path: str, body: Any, _done: str
 ) -> None:
-    answer, done = await _admin(method, path, body, target=target)
+    answer, done = await _admin(method, path, body)
     assert answer.status_code == 409, answer.text
     assert answer.json()["error"] == "composite_read_only"
     assert "This is the composite “both data”" in answer.json()["detail"]
     assert done == []
 
 
-@pytest.mark.parametrize("target", ["case", "dataset"])
 @pytest.mark.parametrize(("method", "path", "body", "done_word"), ADMIN_ROUTES)
 async def test_the_admin_check_fails_with_it_alone_removed(
-    method: str, path: str, body: Any, done_word: str, target: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:  # fmt: skip
+    method: str, path: str, body: Any, done_word: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     async def allowed(*args: Any) -> None:
         return None
 
     monkeypatch.setattr(app_module, "_refuse_a_composite_schedule", allowed)
-    _answer, done = await _admin(method, path, body, target=target)
+    _answer, done = await _admin(method, path, body)
     assert done_word in done
 
 
@@ -402,7 +388,7 @@ async def _case_route(
     )
     app_module.app.state.datasets = store
     app_module.app.state.investigations = investigations
-    recipe = _recipe(case.id)
+    recipe = _recipe(BOTH)
     graph = stamping(FakeGraphPort(Subgraph(nodes=[], edges=[])), registry=store)
     app_module.app.dependency_overrides.update({
         app_module.get_investigations: lambda: investigations,

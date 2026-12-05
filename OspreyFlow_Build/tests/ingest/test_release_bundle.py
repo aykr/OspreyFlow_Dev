@@ -37,7 +37,6 @@ from schemas.release import ReleasedRunOrder, ReleasedRunOrderLink
 
 OWNER = "acct-owner-7731"
 PUBLISHER = "acct-publisher-5520"
-CASE = "case-membership-9902"
 SECRET = "s3cr3t-from-deployment-env-4417"
 LICENSED = "LICENSED-ROW-ZX81"
 _AT = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
@@ -116,7 +115,6 @@ def _pipeline(**changes: object) -> StudioRecipeDraft:
         "published_at": _AT,
         "schedule_cron": "0 6 * * *",
         "schedule_owner": OWNER,
-        "schedule_case": CASE,
         "dataset_id": "ds-visits",
         "pipeline": _graph(),
     }
@@ -171,7 +169,7 @@ def _text(files: dict[str, bytes]) -> str:
 
 def test_an_export_holds_no_owner_membership_or_licensed_row() -> None:
     text = _text(_bundle())
-    for planted in (OWNER, PUBLISHER, CASE, LICENSED, SECRET, "ds-visits", "/srv/ingest"):
+    for planted in (OWNER, PUBLISHER, LICENSED, SECRET, "ds-visits", "/srv/ingest"):
         assert planted not in text, planted
 
 

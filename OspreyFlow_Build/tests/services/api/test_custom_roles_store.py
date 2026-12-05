@@ -257,6 +257,30 @@ async def test_disable_moves_every_item_and_audits_each(world: SimpleNamespace) 
     assert (await world.people.plan("ana", admin=ADMIN, scheme=SCHEME)).items == []
 
 
+async def test_a_pipeline_schedule_goes_to_its_recipient_whatever_case_an_old_row_names(
+    world: SimpleNamespace,
+) -> None:
+    """WP-DS item 3: a schedule keeps no case and runs in its pipeline's dataset, so its recipient
+    is held to no case's level, not even the one a row made before still names in `schedule_case`
+    (left for the migration): bea holds only the unit-wide Viewer level on Kestrel, and takes it."""
+    role_id = await _team(world)
+    ids = await _owns_one_of_each(world, role_id)
+    raw = world.raw
+    await raw.execute("ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_case TEXT")
+    await raw.execute(
+        "UPDATE studio_recipes SET schedule_case = $1 WHERE recipe_id = 'feed'", ids["case"]
+    )
+    who = recipients(_directory(role_id), {}, {role_id: frozenset({"ana", "bea"})})
+    moved, _left = await world.people.transfer(
+        "ana", [OwnedTransfer(kind="pipeline_schedule", id="feed", to="bea")], who, by=ADMIN,
+        audit=world.audit, admin_unit=UNIT, scheme=SCHEME,
+    )  # fmt: skip
+    assert len(moved) == 1
+    assert await raw.fetchval(
+        "SELECT schedule_owner FROM studio_recipes WHERE recipe_id = 'feed'"
+    ) == "bea"
+
+
 async def test_a_refused_transfer_changes_nothing(world: SimpleNamespace) -> None:
     role_id = await _team(world)
     await _owns_one_of_each(world, role_id)

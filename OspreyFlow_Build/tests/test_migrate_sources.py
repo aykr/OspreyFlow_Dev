@@ -112,7 +112,7 @@ PAUSED = "waiting for its chapter 9 step: resume it on the Studio's Runs tab"
 def _watching(rid: str, pattern: str = "a.csv", owner: str = "engineer-1", **more: Any) -> Any:
     fields: dict[str, Any] = {
         "schedule_watch": pattern, "schedule_owner": owner, "schedule_set_at": SET_AT,
-        "schedule_case": "case-1", "deduplicate": KEY,
+        "deduplicate": KEY,
     }  # fmt: skip
     return _recipe(rid, **(fields | more))
 

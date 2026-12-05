@@ -98,9 +98,9 @@ class _Recipes:
     async def external_owner(self, recipe_id: str) -> ExternalOwner | None:
         return self.owner if recipe_id == self.recipe.recipe_id else None
 
-    async def set_external_owner(self, recipe_id: str, *, client_id: str, owner: str, case: str,
+    async def set_external_owner(self, recipe_id: str, *, client_id: str, owner: str,
                                  now: datetime) -> None:  # fmt: skip
-        self.owner = ExternalOwner(recipe_id, client_id, owner, case)
+        self.owner = ExternalOwner(recipe_id, client_id, owner)
 
     async def clear_external_owner(self, recipe_id: str) -> None:
         self.owner = None
@@ -172,14 +172,14 @@ _RUN = {
     "version": "latest",
     "external_run_id": "dag:1",
 }
-_GRANT = ExternalOwner("rcp-1", "airflow-prod", "approver-1", "case-1")
+_GRANT = ExternalOwner("rcp-1", "airflow-prod", "approver-1")
 
 
 @pytest.mark.parametrize(
     ("owner", "body", "status"),
     [
         (None, _RUN, 404),
-        (ExternalOwner("rcp-1", "another-client", "approver-1", "case-1"), _RUN, 404),
+        (ExternalOwner("rcp-1", "another-client", "approver-1"), _RUN, 404),
         (_GRANT, {**_RUN, "dataset_id": "another"}, 404),
         (_GRANT, {**_RUN, "pipeline_id": "rcp-none"}, 404),
         (_GRANT, {**_RUN, "version": 2}, 409),
@@ -212,7 +212,7 @@ def test_a_granted_trigger_runs_as_the_owner_who_marked_it(started: list[dict[st
     )
     assert answer.status_code == 202, answer.text
     (call,) = started
-    assert (call["recipe"].schedule_owner, call["recipe"].schedule_case) == ("approver-1", "case-1")
+    assert call["recipe"].schedule_owner == "approver-1"
     assert call["recipe"].owned_externally_by == "airflow-prod"
     assert (call["external"].run_id, call["external"].triggered_by) == ("dag:1", "airflow-prod")
 
@@ -235,7 +235,7 @@ def test_a_pipeline_is_marked_owned_externally_by_its_marker_read_and_taken_back
     assert client.get(_OWNED).json() is None
     answer = client.put(_OWNED, json={"client_id": "airflow-prod"})
     assert answer.status_code == 200, answer.text
-    assert recipes.owner == ExternalOwner("rcp-1", "airflow-prod", "approver-1", None)
+    assert recipes.owner == ExternalOwner("rcp-1", "airflow-prod", "approver-1")
     assert client.get(_OWNED).json() == {"client_id": "airflow-prod"}
     assert "approver-1" not in client.get(_OWNED).text
     assert client.delete(_OWNED).status_code == 204 and recipes.owner is None
