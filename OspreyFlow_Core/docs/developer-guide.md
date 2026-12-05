@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.46** · 2026-12-02 · For OspreyFlow v0.7.0 · Issued
+**Version 1.47** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.47 | 2026-12-05 | The rights a developer holds: `work_cases` in place of `share_case` (the owner's ruling R90). |
 | 1.46 | 2026-12-02 | §9: an `osprey.yaml` saved whole is one the guided page of a release before 0.7.5 wrote; 0.7.5 has no guided page (R12, the owner's ruling of 2 December 2026). Version set at merge. |
 | 1.45 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 1.44 | 2026-11-21 | §1: the lead-in to the tiers and ports no longer says everything between the tiers crosses one of four ports. It says what crosses the four ports, that three narrower ports sit beside them, and that the relational store, the working-set store and the search index are not behind a port (DC1c round 7). PDF made again. |
