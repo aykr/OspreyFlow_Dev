@@ -45,7 +45,8 @@ REACHED = {
 }
 #: Decision 10's list, as rights: the Reports Viewer's own, written here and not read from
 #: `rights.py`, so a right added to the role there is caught by the sweep below.
-VIEWER_RIGHTS = {"read_alert_queue", "read_reports", "read_report_feed", "read_data_feeds"}
+# R90 (ADR-112 Amendment 9): `read_cases` opens every case of the viewer's unit at Viewer, changing nothing.
+VIEWER_RIGHTS = {"read_alert_queue", "read_reports", "read_report_feed", "read_data_feeds", "read_cases"}
 #: The routes about alerts the Reports Viewer is given (Home's list of the alerts on the cases they
 #: can read; ADR-146 Amendment 2 point 3), and no other.
 SHARED_WITH_THE_VIEWER = {"read_alert_queue", "read_alert_queue_counts"}
@@ -328,6 +329,11 @@ OPEN_TO_ANY_SIGNED_IN = {
     # deployment's logo, to everyone, before sign-in as well as after; the deployment's own words and
     # picture, nothing of any case. Their writes name `administer_system`, which a Reports Viewer lacks.
     "get_appearance_route", "get_appearance_logo_route",
+} | {
+    # R90 (ADR-052 Amendment 13), weighed at FS8's build on 5 December 2026: a case's unit and Author, and the history of
+    # who made, renamed, handed over and removed it, to anyone who can open the case. Each asks the case's Viewer level
+    # (`InvestigationViewerDep`) and no right; another unit's reader gets the missing case's answer.
+    "get_investigation_access", "get_investigation_access_history",
 }  # fmt: skip
 
 #: L1.7 (ADR-141 decision 10), weighed at its rebase on 10 November: the run API names no right
@@ -386,10 +392,25 @@ def test_every_route_naming_no_right_is_one_weighed_for_the_viewer() -> None:
     assert writes == {"set_tab_state", "issue_ws_ticket", "record_session_event"}
 
 
+def _also_opened_by_the_viewer() -> set[str]:
+    """R90: the case reads `require_case_read` marks name `investigate` and are passed by `read_cases` too (its `also_by`),
+    a right on the Reports Viewer's list; `test_reports_viewer_case_reads.py` holds each, through the real stores."""
+    from fastapi.routing import APIRoute
+    from services.api.app import app
+
+    return {
+        route.endpoint.__name__
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        and any(str(getattr(d.call, "also_by", "")) in VIEWER_RIGHTS for d in route.dependant.dependencies)
+    }
+
+
 def _answered_beyond(client: TestClient) -> dict[str, int]:
     answered = {}
+    opened = _also_opened_by_the_viewer()
     for name, (method, path, right) in _guarded_routes().items():
-        if right in VIEWER_RIGHTS:
+        if right in VIEWER_RIGHTS or name in opened:
             continue
         code, text = _ask(client, method, path)
         if code != 403 or not any(why in text for why in ("place_required", "right_required")):
