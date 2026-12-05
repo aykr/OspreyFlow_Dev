@@ -146,7 +146,8 @@ async def test_declared_the_same_people_open_it(world: SimpleNamespace) -> None:
 
 async def test_with_no_units_store_nobody_opens_anything(world: SimpleNamespace) -> None:
     """The 14:37 recheck's N3: an app with no units store to ask fails closed, so even a declared
-    unit's people open nothing (the missing case's answer), rather than everyone opening everything."""
+    unit's people open nothing (the missing case's answer), rather than everyone opening
+    everything."""
     await world.units.add(OFF_THE_LIST, PEOPLE["analyst"], _Audit())
     saved = app.state.org_units
     app.state.org_units = None
@@ -158,7 +159,9 @@ async def test_with_no_units_store_nobody_opens_anything(world: SimpleNamespace)
         app.state.org_units = saved
 
 
-async def test_the_real_units_store_decides_through_the_real_sign_in(world: SimpleNamespace) -> None:
+async def test_the_real_units_store_decides_through_the_real_sign_in(
+    world: SimpleNamespace,
+) -> None:
     """The 14:37 recheck's N1: the deployment's own `OrgUnitStore` on Postgres, asked by the real
     `get_principal`. Its first list holds the units data belongs to ("Intel North", where the case
     and dataset are); a unit spelt differently by case or spacing, or not listed, is not declared,

@@ -78,11 +78,11 @@ def _no_test_moves_a_real_deployments_stores(monkeypatch: pytest.MonkeyPatch) ->
 
 
 class _UnitsOfTestsNotAboutUnits:
-    """The organisation's units for a test that starts no lifespan, is not about units, and gives the
-    app no store of its own: every unit is declared. `get_principal` fails closed without a store
-    (`app._with_declared_unit`, the access lane's N3), so without this such a test's every principal
-    would open nothing. A test about units sets its own store (`InMemoryOrgUnitStore`, or the real one
-    through the lifespan), which replaces this for its run."""
+    """The organisation's units for a test that starts no lifespan, is not about units, and gives
+    the app no store of its own: every unit is declared. `get_principal` fails closed without a
+    store (`app._with_declared_unit`, the access lane's N3), so without this such a test's every
+    principal would open nothing. A test about units sets its own store (`InMemoryOrgUnitStore`,
+    or the real one through the lifespan), which replaces this for its run."""
 
     async def is_declared(self, name: str | None) -> bool:
         return bool(name)
