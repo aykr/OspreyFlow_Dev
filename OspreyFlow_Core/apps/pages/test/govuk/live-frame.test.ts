@@ -180,6 +180,8 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       "POST /v1/analytics/histogram",
       // Batch 2 (0.7.5): the reader's rights, for the graph's own list of pages (neighbourhood risk to a holder of trace_ownership).
       "GET /v1/me/rights",
+      // 0.7.5 group 4 (f): the working set's members, as the person sees them, for the marking strip.
+      `GET /v1/investigations/${CASE}/working-set/members`,
       ...FRAME_READS,
     ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);

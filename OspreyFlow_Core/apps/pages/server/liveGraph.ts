@@ -266,6 +266,17 @@ export function belowHrefs(caseId: string, query?: URLSearchParams): { hide: str
   return { hide: `/cases/graph?${kept.toString()}#graph-below`, show: `${shown}#graph-below` };
 }
 
+/** The classifications of the nodes and links in a members answer (`Subgraph`): what the graph draws, for the strip. */
+export function markingsDrawn(body: unknown): string[] {
+  const items = (key: string): unknown[] => {
+    const list = (body as Record<string, unknown> | null)?.[key];
+    return Array.isArray(list) ? list : [];
+  };
+  return [...items("nodes"), ...items("edges")]
+    .map((item) => (item as { handling?: { classification?: unknown } } | null)?.handling?.classification)
+    .filter((c): c is string => typeof c === "string" && c !== "");
+}
+
 /** The page, read and drawn: the case, its views, the inspector's reads, its match strictness; the banner said once. */
 async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: string, drawn: Drawn = {}): Promise<void> {
   const toCase = caseHref(caseId);
@@ -371,6 +382,12 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const rights = await ask(conduit, { path: v1("me", "rights") });
   if (rights?.status === 401) return ended(res);
   const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+  // 0.7.5 group 4 (f): the strip says the highest marking of what the graph draws for this person (ADR-115 decision 2), read as they
+  // read it: the working set's members (R69 (b), the stream's own projection), so an item they are not sent moves nothing (rule 3).
+  // Past the cap (409) the graph draws no item, and a read that fails leaves the floor alone, as a failed scheme read does.
+  const members = await ask(conduit, { path: v1("investigations", caseId, "working-set", "members") });
+  if (members?.status === 401) return ended(res);
+  const markings = members?.status === 200 ? markingsDrawn(members.json) : [];
   // Defining a link type is offered to an Editor or Author holding `propose_types`, as its route takes it: their level read once, from
   // the case list, only for a holder of the right.
   // The level is the strictness section's when it read one (the case list, read once); else the list is read here, once.
@@ -402,7 +419,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const playOnMap = inspect !== null && "node" in inspect ? { text: GRAPH_MAP_WORDS.playOnMap, href: playOnGraphMapHref(caseId, inspect.node) } : undefined;
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
-  const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), graphSwitch, playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  const view = { kind: "live", markings, below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), graphSwitch, playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   const status = drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200);
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.

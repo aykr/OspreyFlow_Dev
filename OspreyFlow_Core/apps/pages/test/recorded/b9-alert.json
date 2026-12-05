@@ -1,5 +1,5 @@
 {
-  "about": "Batch 9 (R52): one alert raised by a rule over three items (a phone number, a person and a device; the walkthrough's step 9), with its own Alert node among the items, read by an analyst who may investigate; its items put on the case's graph by id; and the live graph page the add lands on. Synthetic.",
+  "about": "Batch 9 (R52): one alert raised by a rule over three items (a phone number, a person and a device; the walkthrough's step 9), with its own Alert node among the items, read by an analyst who may investigate; its items put on the case's graph by id; and the live graph page the add lands on. Synthetic. Group 4 (f): the graph page reads the working set's members for its marking strip (an empty graph here: the strip is the floor).",
   "answers": [
     {
       "request": "GET /v1/me",
@@ -97,6 +97,7 @@
       "request": "GET /v1/investigations/case-b9/resolution/threshold",
       "status": 200,
       "body": { "threshold": 0.85 }
-    }
+    },
+    { "request": "GET /v1/investigations/case-b9/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } }
   ]
 }
