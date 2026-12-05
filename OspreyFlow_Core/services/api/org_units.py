@@ -17,10 +17,12 @@ counts them (people live in the identity provider, not here) and passes the coun
 refuses a non-empty unit (`UnitNotEmptyError`), and refuses a unit it doesn't list
 (`UnitNotFoundError`).
 
-**A deployment from before the list.** The first time the table is made, it is filled with every
-unit a dataset or a live case already belongs to, so nothing that exists stops being reachable.
-People's directory units are deliberately not copied: a unit spelt differently in the directory is
-exactly what Admin's warning is for.
+**The units data already belongs to are always on the list.** At every start, every unit a
+dataset or a live case belongs to is declared (a deployment from before the list, and a seed that
+registers its dataset in a unit directly). A unit taken off is never put back by this: it can be
+taken off only when nothing belongs to it. People's directory units are deliberately not copied: a
+unit spelt differently in the directory is exactly what Admin's warning is for, and its people open
+nothing (`Principal.org_unit_declared`).
 
 **Every change is audited** in its own transaction (`AuditWriter.record(conn=...)`), as
 `unit_added` and `unit_removed`, with the unit's name.
@@ -118,10 +120,8 @@ class OrgUnitStore:
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=2)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(89089)")
-            first_time = await conn.fetchval("SELECT to_regclass('org_units')") is None
             await conn.execute(_BOOTSTRAP_SQL)
-            if first_time:
-                await cls._declare_units_in_use(conn)
+            await cls._declare_units_in_use(conn)
         return cls(pool)
 
     @staticmethod

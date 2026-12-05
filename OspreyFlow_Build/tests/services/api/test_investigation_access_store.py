@@ -205,42 +205,44 @@ async def test_the_list_holds_every_live_case_of_the_unit_for_whoever_works_or_r
     assert mine.id != theirs.id
 
 
-async def test_a_dashboard_identity_reads_only_a_case_it_was_granted_whatever_its_role(
-    store: InvestigationStore,
+async def test_a_dashboard_identity_reads_only_the_cases_chosen_for_it_whatever_its_role(
+    store: InvestigationStore, schema: str
 ) -> None:
     """Dashboard identities hold the Reports viewer role (`identity_admin.create_dashboard`) but
-    read only the case its Author granted it (ADR-148 Amendment 10; the access lane's Q2, pending
-    the owner): a principal whose routes are limited takes no level from its role."""
-    granted = await store.create(AUTHOR, name="Pulled")
+    read only the cases an administrator chose for them (ADR-052 Amendment 14, the owner's answer
+    to Q2): a principal whose routes are limited takes no level from its role, and a Viewer grant
+    left from before (b) opens nothing."""
+    chosen = await store.create(AUTHOR, name="Pulled")
     other = await store.create(AUTHOR, name="Not pulled")
     dashboard = Principal(id="dash-1", clearance="OFFICIAL", org_unit="unit-1",
                           roles=["reports_viewer"], routes=["GET /v1/investigations"])  # fmt: skip
-    await store.set_grant(granted.id, dashboard.id, AccessLevel.VIEWER, by=AUTHOR)
+    await store.set_grant(other.id, dashboard.id, AccessLevel.VIEWER, by=AUTHOR)
+    await store.choose_dashboard_cases(dashboard.id, [chosen.id], ["unit-1"], by=AUTHOR)
 
-    assert await store.effective_level(granted.id, dashboard) is AccessLevel.VIEWER
+    assert await store.effective_level(chosen.id, dashboard) is AccessLevel.VIEWER
     assert await store.effective_level(other.id, dashboard) is None
     assert [c.name for c, _ in await store.list_for(dashboard)] == ["Pulled"]
-    await store.remove_grant(granted.id, dashboard.id, by=AUTHOR)
+    await store.choose_dashboard_cases(dashboard.id, [], ["unit-1"], by=AUTHOR)
     with pytest.raises(InvestigationNotFoundError):
-        await store.get_authorized(granted.id, dashboard, need=AccessLevel.VIEWER)
+        await store.get_authorized(chosen.id, dashboard, need=AccessLevel.VIEWER)
 
 
 async def test_an_account_removed_everywhere_holds_no_level_in_any_case(
     store: InvestigationStore,
 ) -> None:
-    """A dashboard identity removed from Admin › Dashboards (ADR-148 Amendment 10): every grant its
-    account holds goes, each recorded as a revoke; another dashboard's grant in the same case
-    stays."""
+    """A dashboard identity removed from Admin › Dashboards (ADR-148 Amendment 10): every case
+    chosen for it and every grant it holds go, each grant recorded as a revoke; another
+    dashboard's choice stays."""
     first = await store.create(AUTHOR, name="First")
     second = await store.create(AUTHOR, name="Second")
     routes = ["GET /v1/investigations"]
     dash = Principal(id="bob", clearance="OFFICIAL", org_unit="unit-1", routes=routes)
     other = Principal(id="erin", clearance="OFFICIAL", org_unit="unit-1", routes=routes)
+    await store.choose_dashboard_cases(dash.id, [first.id, second.id], ["unit-1"], by=AUTHOR)
+    await store.choose_dashboard_cases(other.id, [second.id], ["unit-1"], by=AUTHOR)
     await store.set_grant(first.id, dash.id, AccessLevel.VIEWER, by=AUTHOR)
-    await store.set_grant(second.id, dash.id, AccessLevel.VIEWER, by=AUTHOR)
-    await store.set_grant(second.id, other.id, AccessLevel.VIEWER, by=AUTHOR)
 
-    assert sorted(await store.revoke_everywhere("bob", by=AUTHOR)) == sorted([first.id, second.id])
+    assert await store.revoke_everywhere("bob", by=AUTHOR) == [first.id]
     for case in (first, second):
         with pytest.raises(InvestigationNotFoundError):
             await store.get_authorized(case.id, dash, need=AccessLevel.VIEWER)
@@ -860,7 +862,7 @@ async def test_a_dashboard_reads_the_case_it_was_granted_and_no_other(
     store: InvestigationStore,
 ) -> None:
     """Through the real `get_principal` (the route gate, the case's own level check against the real
-    store), only the resolver stood in for: a dashboard identity granted Viewer on case A lists A
+    store), only the resolver stood in for: a dashboard identity chosen to pull case A lists A
     alone, pulls A's feed, and is refused B's as a case that does not exist (rule 4; the lane review
     of 009a889). The feed's figures are stood in for: what is asked here is who reaches them."""
     import httpx
@@ -916,7 +918,8 @@ async def test_a_dashboard_reads_the_case_it_was_granted_and_no_other(
 
     a = await store.create(AUTHOR, name="A")
     b = await store.create(AUTHOR, name="B")
-    await store.set_grant(a.id, dashboard.id, AccessLevel.VIEWER, by=AUTHOR)
+    # ADR-052 Amendment 14: an administrator chose case A for the dashboard (Admin › Dashboards).
+    await store.choose_dashboard_cases(dashboard.id, [a.id], ["unit-1"], by=AUTHOR)
 
     saved = {
         k: getattr(app.state, k, None)

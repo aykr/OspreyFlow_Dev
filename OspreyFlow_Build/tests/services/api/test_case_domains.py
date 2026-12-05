@@ -619,7 +619,8 @@ def test_every_column_list_on_the_cases_table_carries_domains() -> None:
     record_reads = [c for c in selects if c not in NO_RECORD_READS]
     assert [c for c in selects if c in NO_RECORD_READS] == list(NO_RECORD_READS)
 
-    assert len(record_reads) == 5, f"expected the five case reads; found {record_reads}"
+    # Six since R90: Admin › Cases' read (`admin_cases_of`) builds records too.
+    assert len(record_reads) == 6, f"expected the six case reads; found {record_reads}"
     assert len(inserts) == 1
     for columns in [*record_reads, *inserts]:
         assert "domains" in columns, columns

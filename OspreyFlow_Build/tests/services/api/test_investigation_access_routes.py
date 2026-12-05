@@ -46,17 +46,18 @@ class _Store:
             owning_unit="unit-1",
         )
         self.grants: dict[str, AccessLevel] = {"alice": AccessLevel.AUTHOR}
+        #: The dashboards an administrator chose to pull the case (ADR-052 Amendment 14).
+        self.chosen_by: set[str] = set()
         self.unit: AccessLevel | None = None
         self.history: list[AccessHistoryEntry] = []
 
     def _level(self, principal: Principal) -> AccessLevel | None:
-        """As `InvestigationStore` reads it (R90): an Author grant; a dashboard's grant at any
-        level; else what the person's role gives them. The unit-wide level is not read."""
+        """As `InvestigationStore` reads it (R90): an Author grant; a dashboard's chosen case at
+        Viewer (ADR-052 Amendment 14); else what the person's role gives them."""
         grant = self.grants.get(principal.id)
-        if grant is not None and (grant is AccessLevel.AUTHOR or is_dashboard(principal)):
-            held = [grant]
-        else:
-            held = []
+        held = [grant] if grant is AccessLevel.AUTHOR else []
+        if is_dashboard(principal) and principal.id in self.chosen_by:
+            held.append(AccessLevel.VIEWER)
         if (by_role := role_level(principal)) is not None:
             held.append(by_role)
         return max(held, key=lambda level: level.rank) if held else None
@@ -104,6 +105,9 @@ class _Store:
 
     async def authors(self, investigation_id: str) -> list[str]:
         return sorted(a for a, level in self.grants.items() if level is AccessLevel.AUTHOR)
+
+    async def dashboards_of_case(self, investigation_id: str) -> list[str]:
+        return sorted(self.chosen_by)
 
     async def set_grant(self, investigation_id, account_id, level, *, by) -> None:  # type: ignore[no-untyped-def]
         self.grants[account_id] = level
@@ -197,7 +201,7 @@ def test_the_list_offers_only_cases_the_account_holds_a_level_on_with_that_level
 def test_an_author_reads_the_dashboards_and_anyone_else_the_unit_and_author(
     store: _Store,
 ) -> None:
-    store.grants["dash-1"] = AccessLevel.VIEWER
+    store.chosen_by = {"dash-1"}
 
     author_view = _as(ALICE, store).get("/v1/investigations/inv-1/access").json()
     editor_view = _as(BOB, store).get("/v1/investigations/inv-1/access").json()
@@ -214,37 +218,29 @@ def test_an_author_reads_the_dashboards_and_anyone_else_the_unit_and_author(
 
 def test_only_the_author_and_the_dashboards_are_named(store: _Store) -> None:
     """ADR-106: only the ids the answer carries are looked up: the Author, and to the Author the
-    dashboards; a grant left from before to a person is neither shown nor named."""
-    store.grants["dash-1"] = AccessLevel.VIEWER
+    dashboards chosen to pull the case; a grant left from before to a person is neither shown nor
+    named."""
+    store.chosen_by = {"dash-1"}
     store.grants["bob"] = AccessLevel.VIEWER
     names = _Names()
 
     _as(ALICE, store, names).get("/v1/investigations/inv-1/access")
-    assert sorted(names.asked) == ["alice", "bob", "dash-1"]
+    assert sorted(names.asked) == ["alice", "dash-1"]
     names.asked.clear()
     _as(BOB, store, names).get("/v1/investigations/inv-1/access")
     assert names.asked == ["alice"]
 
 
-def test_an_author_grants_a_dashboard_viewer_and_never_a_person_or_a_team(store: _Store) -> None:
+def test_nobody_grants_a_case_any_more(store: _Store) -> None:
+    """ADR-052 Amendment 14: Admin › Dashboards chooses a dashboard's cases, so the grants routes
+    are gone, for the Author as for anyone."""
     client = _as(ALICE, store)
-
-    for who in ("bob", "team:leads", "someone-unknown"):
-        refused = client.put(
-            f"/v1/investigations/inv-1/access/grants/{who}", json={"level": "viewer"}
+    for method in ("PUT", "DELETE"):
+        answer = client.request(
+            method, "/v1/investigations/inv-1/access/grants/dash-1", json={"level": "viewer"}
         )
-        assert refused.status_code == 409, who
-        assert refused.json()["detail"]["error"] == "not_shared_one_at_a_time"
-    above = client.put("/v1/investigations/inv-1/access/grants/dash-1", json={"level": "editor"})
-    assert above.status_code == 409 and above.json()["detail"]["error"] == "service_account"
+        assert answer.status_code == 404, method
     assert set(store.grants) == {"alice"}
-    granted = client.put("/v1/investigations/inv-1/access/grants/dash-1", json={"level": "viewer"})
-    assert granted.status_code == 204
-    assert store.grants["dash-1"] is AccessLevel.VIEWER
-    assert client.delete("/v1/investigations/inv-1/access/grants/dash-1").status_code == 204
-    assert "dash-1" not in store.grants
-    kept = client.delete("/v1/investigations/inv-1/access/grants/alice")
-    assert kept.status_code == 409 and kept.json()["detail"]["error"] == "hand_over_instead"
 
 
 def test_there_is_no_unit_wide_level_to_set(store: _Store) -> None:
@@ -255,39 +251,30 @@ def test_there_is_no_unit_wide_level_to_set(store: _Store) -> None:
     assert response.status_code == 405
 
 
-def test_an_editor_cannot_manage_access_and_gets_a_403(store: _Store) -> None:
-    store.grants["bob"] = AccessLevel.EDITOR
-    client = _as(BOB, store)
+def test_an_editor_cannot_hand_over_and_gets_a_403(store: _Store) -> None:
+    response = _as(BOB, store).put("/v1/investigations/inv-1/author/bob")
 
-    put = client.put("/v1/investigations/inv-1/access/grants/bob", json={"level": "author"})
-    delete = client.delete("/v1/investigations/inv-1/access/grants/alice")
-
-    assert put.status_code == delete.status_code == 403
-    assert store.grants == {"alice": AccessLevel.AUTHOR, "bob": AccessLevel.EDITOR}
+    assert response.status_code == 403
+    assert store.grants == {"alice": AccessLevel.AUTHOR}
 
 
 def test_an_account_with_no_level_cannot_tell_the_access_routes_exist(store: _Store) -> None:
-    response = _as(EVE, store).put(
-        "/v1/investigations/inv-1/access/grants/dash-1", json={"level": "viewer"}
-    )
+    response = _as(EVE, store).put("/v1/investigations/inv-1/author/eve")
 
     assert response.status_code == 404
 
 
-def test_the_administrator_gives_no_grant(store: _Store) -> None:
-    """The administrator's safety net is Admin › Cases' Change Author now (R90): an administrator
-    holds no `work_cases`, so is refused the grants before the case is looked for, in their own
-    unit or another, and reading the case still needs a level."""
+def test_the_administrator_hands_nothing_over(store: _Store) -> None:
+    """The administrator's way is Admin › Cases' Change Author (R90): holding no `work_cases`, they
+    are refused Hand over before the case is looked for, in their own unit or another, and reading
+    the case still needs a level."""
     other_admin = Principal(
         id="root2", clearance="OFFICIAL", org_unit="unit-2", roles=["osprey-admin"]
     )
     for admin in (ROOT, other_admin):
-        response = _as(admin, store).put(
-            "/v1/investigations/inv-1/access/grants/dash-1", json={"level": "viewer"}
-        )
+        response = _as(admin, store).put("/v1/investigations/inv-1/author/bob")
         assert response.status_code == 403
         assert response.json()["detail"] == {"error": "right_required", "right": "work_cases"}
-    assert set(store.grants) == {"alice"}
     assert _as(ROOT, store).get("/v1/investigations/inv-1").status_code == 404
 
 
@@ -302,28 +289,23 @@ def test_an_author_renames_the_case_and_a_blank_name_is_refused(store: _Store) -
 def test_every_change_is_readable_in_the_history_by_whoever_opens_the_case(
     store: _Store,
 ) -> None:
-    _as(ALICE, store).put("/v1/investigations/inv-1/access/grants/dash-1", json={"level": "viewer"})
+    _as(ALICE, store).patch("/v1/investigations/inv-1", json={"name": "Renamed"})
 
     for who in (ALICE, BOB):
         history = _as(who, store).get("/v1/investigations/inv-1/access/history").json()
-        assert [(h["action"], h["subject"], h["level"], h["changed_by"]) for h in history] == [
-            ("grant", "dash-1", "viewer", "alice")
+        assert [(h["action"], h["subject"], h["changed_by"]) for h in history] == [
+            ("rename", "Renamed", "alice")
         ]
     assert _as(EVE, store).get("/v1/investigations/inv-1/access/history").status_code == 404
 
 
-def test_a_grantee_name_must_be_a_plain_non_empty_account_name(store: _Store) -> None:
+def test_a_new_authors_name_must_be_a_plain_non_empty_account_name(store: _Store) -> None:
     client = _as(ALICE, store)
 
-    blank = client.put("/v1/investigations/inv-1/access/grants/%20", json={"level": "viewer"})
-    too_long = client.put(
-        "/v1/investigations/inv-1/access/grants/" + "x" * 300, json={"level": "viewer"}
-    )
-    bad_level = client.put(
-        "/v1/investigations/inv-1/access/grants/dash-1", json={"level": "root"}
-    )
+    blank = client.put("/v1/investigations/inv-1/author/%20")
+    too_long = client.put("/v1/investigations/inv-1/author/" + "x" * 300)
 
-    assert blank.status_code == too_long.status_code == bad_level.status_code == 422
+    assert blank.status_code == too_long.status_code == 422
     assert set(store.grants) == {"alice"}
 
 

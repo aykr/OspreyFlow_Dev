@@ -23,6 +23,7 @@ import httpx
 
 from schemas.admin import DashboardIdentity
 from schemas.domain import Principal
+from schemas.units import unit_among
 
 DASHBOARD_PREFIX = "osprey-dashboard-"
 EMBEDDER = "osprey-embedder"
@@ -96,7 +97,7 @@ def may_open(
 ) -> bool:
     """True only if the viewer could see everything the identity counts (Amendment 3, decision 2).
     An identity with an unknown clearance or unit is never opened."""
-    if not identity.clearance or not identity.org_unit or identity.org_unit != viewer.org_unit:
+    if not identity.clearance or not identity.org_unit or not unit_among(identity.org_unit, viewer):
         return False
     if identity.clearance not in classification or viewer.clearance not in classification:
         return False

@@ -3,6 +3,7 @@ through (`schemas.units`, `06_DECISIONS.md` ADR-145 Amendment 21)."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -54,3 +55,38 @@ def test_each_access_filter_asks_the_persons_units_through_the_one_helper(path: 
     source = (CORE / path).read_text(encoding="utf-8")
     assert "principal.org_unit" not in source
     assert "units_of(principal)" in source
+
+
+#: The access lane's review S4: the Conduit's checks of a record's unit against a person's, on the
+#: paths the access model touched, go through the helper too. A hand comparison of a person's
+#: `org_unit` with a record's owning unit or originator, anywhere in the Conduit or the packages, is
+#: refused; and the reads of these stores ask the person's units as a list (`= ANY(...)`).
+_HAND_COMPARISON = re.compile(
+    r"(owning_unit|originator)\b[^\n]*(==|!=)[^\n]*\.org_unit\b"
+    r"|\.org_unit\b[^\n]*(==|!=)[^\n]*(owning_unit|originator)"
+)
+_READ_BY_ONE_UNIT = re.compile(r'"SELECT[^"]*owning_unit = \$\d')
+_STORES_READ_AS_THE_PERSON = (
+    "services/api/investigations.py",
+    "services/api/datasets.py",
+    "services/api/sites.py",
+    "services/api/assessments.py",
+    "services/api/review.py",
+)
+
+
+def test_no_unit_is_compared_by_hand_in_the_conduit_or_the_packages() -> None:
+    found = [
+        f"{path.relative_to(CORE)}:{n}"
+        for root in ("services", "packages")
+        for path in (CORE / root).rglob("*.py")
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _HAND_COMPARISON.search(line) and not line.lstrip().startswith(("#", "`"))
+    ]
+    assert found == []
+
+
+@pytest.mark.parametrize("path", _STORES_READ_AS_THE_PERSON)
+def test_each_store_read_as_the_person_asks_their_units_as_a_list(path: str) -> None:
+    source = (CORE / path).read_text(encoding="utf-8")
+    assert _READ_BY_ONE_UNIT.findall(source) == []

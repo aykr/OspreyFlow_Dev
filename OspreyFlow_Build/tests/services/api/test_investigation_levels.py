@@ -323,8 +323,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PATCH", P): A,
     ("DELETE", P): A,
     ("GET", P + "/access"): V,
-    ("PUT", P + "/access/grants/{account_id}"): A,
-    ("DELETE", P + "/access/grants/{account_id}"): A,
     # R90: the case's history is Case settings', read by whoever can open the case.
     ("GET", P + "/access/history"): V,
     # R90: Hand over, the case's Author's.

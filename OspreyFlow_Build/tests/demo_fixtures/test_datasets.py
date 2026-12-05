@@ -89,11 +89,13 @@ def _source_documents(profile: str, dataset: str) -> set[str]:
 
 
 def test_the_two_datasets_are_the_ones_adr_120_d6_names() -> None:
+    # R90 (the owner, 5 December 2026): the demo case is "Fenwick Moor throw-overs", reading
+    # "Prison Intelligence Dataset (synthetic demo)".
     assert (PID.id, PID.name, PID.source, PID.case_name) == (
         "prison-intelligence",
-        "Prison Intelligence Dataset (synthetic)",
-        "pid-generator",
         "Prison Intelligence Dataset (synthetic demo)",
+        "pid-generator",
+        "Fenwick Moor throw-overs",
     )
     assert (PID_SCALE.id, PID_SCALE.name, PID_SCALE.source, PID_SCALE.case_name) == (
         "prison-intelligence-scale",

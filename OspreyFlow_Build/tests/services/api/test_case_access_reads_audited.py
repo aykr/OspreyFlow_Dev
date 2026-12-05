@@ -105,6 +105,10 @@ class _Cases:
     async def authors(self, investigation_id: str) -> list[str]:
         return sorted(a for a, level in self.grants.items() if level is AccessLevel.AUTHOR)
 
+    async def dashboards_of_case(self, investigation_id: str) -> list[str]:
+        """The dashboards chosen to pull the case (ADR-052 Amendment 14): one, here."""
+        return ["dash-1"]
+
 
 class _Names:
     async def display_names(self, ids: Any) -> dict[str, str]:
@@ -213,14 +217,14 @@ def test_a_granted_read_writes_one_row_of_the_siblings_shape(
 
 def test_the_granted_reads_still_answer_what_they_answered(world: _World) -> None:
     """R90 (ADR-052 Amendment 13): the case's unit and Author, by name, to anyone who opens it;
-    the grants left (a dashboard's, here the stand-in's Viewer rows) to its Author alone."""
+    the dashboards chosen to pull it to its Author alone (ADR-052 Amendment 14)."""
     access, _ = world.get(AUTHOR, CASE, "access")
     assert access.json() == {
         "your_level": "author",
         "unit": "unit-1",
         "authors": ["alice"],
-        "names": {"alice": "Name of alice", "bob": "Name of bob", "dan": "Name of dan"},
-        "dashboards": ["bob", "dan"],
+        "names": {"alice": "Name of alice", "dash-1": "Name of dash-1"},
+        "dashboards": ["dash-1"],
     }
     own, _ = world.get(VIEWER, CASE, "access")
     assert own.json() == {

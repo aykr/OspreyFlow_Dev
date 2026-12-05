@@ -69,6 +69,7 @@ from schemas.dataset_load import (
 )
 from schemas.domain import Principal
 from schemas.ingest import StudioRecipeDraft
+from schemas.units import unit_among
 
 from .dataset_run_order import (
     RunOrderRefused,
@@ -736,7 +737,7 @@ def may_read(load: DatasetLoad, visible: Collection[str], reader: Principal) -> 
     plan. A load with no step holds none they cannot see, and is still its starter's unit's, so
     it is shown only to that unit."""
     if not load.steps:
-        return load.owning_unit == reader.org_unit
+        return unit_among(load.owning_unit, reader)
     return all(step.pipeline_id in visible for step in load.steps)
 
 

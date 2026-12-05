@@ -55,6 +55,7 @@ from ports.model import ModelPort
 from ports.recognise import RecognisePort
 from schemas.domain import Handling, NodeId, OntologySchema, Principal
 from schemas.model import ExtractionRequest
+from schemas.units import units_of
 
 from .dataset_scope import reach_clause, refuse_in_a_composite_case, view_clause
 
@@ -340,10 +341,11 @@ class ExtractionCandidateStore:
         in_view, view_params = view_clause(3 + len(params))
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT * FROM extraction_candidates WHERE document_id = $1 AND owning_unit = $2"
+                "SELECT * FROM extraction_candidates WHERE document_id = $1 "
+                "AND owning_unit = ANY($2::text[])"
                 f"{reach}{in_view} ORDER BY created_at",
                 document_id,
-                principal.org_unit,
+                units_of(principal),
                 *params,
                 *view_params,
             )
@@ -358,7 +360,7 @@ class ExtractionCandidateStore:
         is Conduit-internal Postgres, not one of the four ports: a bare `SELECT *` pulls every
         column of a candidate derived from an intelligence document into process memory for a
         principal who is not cleared for it, before anything checks, from where it can reach a log
-        line, an exception trace or a debugger. `WHERE owning_unit = $2` means that row is never
+        line, an exception trace or a debugger. the units in the `WHERE` mean that row is never
         fetched at all for a principal outside it — existence and content are refused by the same
         query, not a query followed by a Python-side check that already holds what it's about to
         reject. The same case limit as `list_for_document`."""
@@ -366,10 +368,11 @@ class ExtractionCandidateStore:
         in_view, view_params = view_clause(3 + len(params))
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT * FROM extraction_candidates WHERE id = $1 AND owning_unit = $2"
+                "SELECT * FROM extraction_candidates WHERE id = $1 "
+                "AND owning_unit = ANY($2::text[])"
                 f"{reach}{in_view}",
                 candidate_id,
-                principal.org_unit,
+                units_of(principal),
                 *params,
                 *view_params,
             )
@@ -442,13 +445,14 @@ class ExtractionCandidateStore:
         return {str(r["document_id"]): (str(r["text"]), str(r["owning_unit"])) for r in rows}
 
     async def get_document_text(self, document_id: str, principal: Principal) -> str:
-        """`WHERE owning_unit = $2` in the query itself, the same `get_authorized` shape —
+        """The reader's units in the query's `WHERE` itself, the same `get_authorized` shape —
         existence and content refused by the same query, not a fetch followed by a check."""
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT text FROM document_texts WHERE document_id = $1 AND owning_unit = $2",
+                "SELECT text FROM document_texts WHERE document_id = $1 "
+                "AND owning_unit = ANY($2::text[])",
                 document_id,
-                principal.org_unit,
+                units_of(principal),
             )
         if row is None:
             raise DocumentNotFoundError(document_id)
