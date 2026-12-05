@@ -50,6 +50,8 @@ export interface FrameOptions {
   /** The place the page is in, as the service navigation names it (Rules and alerts, …), or null for a page in no place (Home, Your
    * account). Given, check L holds that place current in the navigation and first in "Where you are"; left out, it reads neither. */
   place?: string | null;
+  /** On a case's page, the case's name, the last crumb of "Where you are" (review S2); left out, it is not read. */
+  caseName?: string;
 }
 
 /** The page with its stylesheet links replaced by `sheet` and its scripts left out: what the page is with scripts off. */
@@ -68,7 +70,7 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.setContent(styledPage(html, sheet), { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    const args = { place: options.place, inCase: options.inCase ?? false, phase: options.phase ?? true, order: [...(options.order ?? ["PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"])], SIZES, LINK_BLUE, VISITED, BLACK, WHITE, GREY };
+    const args = { caseName: options.caseName, place: options.place, inCase: options.inCase ?? false, phase: options.phase ?? true, order: [...(options.order ?? ["PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"])], SIZES, LINK_BLUE, VISITED, BLACK, WHITE, GREY };
     return await page.evaluate((a) => {
       const found: string[] = [];
       const say = (check: string, what: string): void => void found.push(`${check}: ${what}`);
@@ -244,6 +246,8 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
           if (named !== a.place) say("L", `the service navigation marks ${named === null ? "no place" : `"${named}"`} current, not ${a.place === null ? "none" : `"${a.place}"`}`);
           const crumb = text(document.querySelector(".app-context-bar__where"));
           if (a.place !== null && !crumb.startsWith(`Where you are: ${a.place}`)) say("L", `"Where you are" says "${crumb}", not the place "${a.place}"`);
+          // On a case's page the case's name is the last crumb, after the place (review S2), whatever the page's own view holds.
+          if (a.caseName !== undefined && !crumb.endsWith(a.caseName)) say("L", `"Where you are" says "${crumb}", not ending with the case "${a.caseName}"`);
         }
         if (current !== null) {
           const link = current.querySelector("a") ?? current;

@@ -17,6 +17,7 @@
  *    strip, raised as the module draws, is `test/govuk/live-graph-marking.spec.ts`'s
  *  - a layer drawn in the wrong colours (black service navigation, blue footer rule, a black strip)       -> FX1 (L)
  *  - a page of a place with its place not current, or "Where you are" not naming it (review M1)          -> FX1 (L)
+ *  - a case's page whose "Where you are" does not end with the case's name (review S2)                    -> FX1 (L)
  *  - Ask AI outside a case, or missing inside one                                                         -> FX1 (L)
  *  - a context bar box with no label one can see (review S1), or a layer off the sketch's height (S7)     -> FX1 (L)
  *  - each check shown red on a real page with one thing changed, in the shape the defect takes (rule 15)  -> FX0
@@ -38,15 +39,19 @@ const RA = "Rules and alerts";
 /** Every page family the kit holds a recording for: `[name, path, recording, a case's page, its place]`. The place is the service
  * navigation's current item and the first word of "Where you are", or null for a page in no place. Load data's pages are Studio servers
  * of their own (`studioServer.ts`), measured with the Load data step; Help is `helpServer.ts`'s. */
-export const ROUTES: readonly (readonly [string, string, string, boolean, string | null])[] = [
+export const ROUTES: readonly (readonly [string, string, string, boolean, string | null, string?])[] = [
   ["Home", "/", "home", false, null],
   ["Home, with Load data", "/", "home-load-data", false, null],
   ["Your cases", "/cases", "batch8-cases-list", false, AN],
-  ["About this case", "/cases?case=c-quay", "case-page", true, AN],
-  ["The graph", "/cases/graph?case=c-harbour", "graph", true, AN],
-  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN],
-  ["Search this case", "/cases/search?case=c-quay&q=harbour", "search-results", true, AN],
-  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN],
+  ["About this case", "/cases?case=c-quay", "case-page", true, AN, "Quay lights"],
+  ["The graph", "/cases/graph?case=c-harbour", "graph", true, AN, "Harbour inquiry"],
+  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN, "Quay lights"],
+  ["Search this case", "/cases/search?case=c-quay&q=harbour", "search-results", true, AN, "Quay lights"],
+  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN, "Harbour inquiry"],
+  // The review's other case pages (S2): Ask, the whiteboards, the timeline, risk and saved views.
+  ["Ask", "/cases/ask?case=c-harbour", "ask-editor", true, AN, "Harbour watch"],
+  ["Whiteboards", "/cases/boards?case=c-quay", "batch8-boards", true, AN, "Quay lights"],
+  ["The timeline", "/cases/timeline?case=c-quay", "timeline-days", true, AN, "Quay inquiry"],
   ["Alerts, every case", "/alert-queue", "b4-queue-one-alert", false, RA],
   ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", false, RA],
   // This reader holds investigate and read_alert_queue alone: no Rules and alerts link (as Figures, below), so nothing can be current.
@@ -160,10 +165,10 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
 });
 
 describe("FX1: every page of the route table holds the frame", () => {
-  it.each(ROUTES.flatMap(([name, path, rec, inCase, place]) => [1280, 1440].map((width) => [name, width, path, rec, inCase, place] as const)))(
+  it.each(ROUTES.flatMap(([name, path, rec, inCase, place, caseName]) => [1280, 1440].map((width) => [name, width, path, rec, inCase, place, caseName] as const)))(
     "%s at %ipx: the seven layers in order and colours, its place current, no blue band, one primary per area, 19px and 16px text, link-blue links, the marking",
-    async (_name, width, path, rec, inCase, place) => {
-      expect(await frameProblems(await html(path, rec), css, { width, inCase, place })).toEqual([]);
+    async (_name, width, path, rec, inCase, place, caseName) => {
+      expect(await frameProblems(await html(path, rec), css, { width, inCase, place, ...(caseName === undefined ? {} : { caseName }) })).toEqual([]);
     },
     60_000,
   );
