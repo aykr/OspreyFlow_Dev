@@ -81,13 +81,13 @@ export const KEYBOARD_DOCUMENTS: Doc[] = [
 
 /** The stops of a document's page: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
 // A document with text links to the page that marks words in it (slice GG3f1), before the way back.
-export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A picture with no text: nothing to mark, so no link to mark words (slice GG3f1). */
-export const PHOTO_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const PHOTO_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A kept text's page has the file's link before the ways back. */
-export const KEPT_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const KEPT_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A film's page has one stop more, the film's own controls, before the ways back. */
-export const FILM_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const FILM_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withDocuments(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
@@ -150,6 +150,7 @@ export async function withDocuments(assets: Assets, run: (base: string) => Promi
  */
 export async function tabOrderPastControls(page: Page): Promise<string[]> {
   const seen: string[] = [];
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
   for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
@@ -160,7 +161,15 @@ export async function tabOrderPastControls(page: Page): Promise<string[]> {
     });
     if (name === "(page)") break;
     if (seen[seen.length - 1] === name) continue;
-    if (seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (again) break;
     seen.push(name);
   }
   return seen;
@@ -177,6 +186,7 @@ export async function openDocument(page: Page, base: string, id: string): Promis
  * frame (FRM1) draws the place the reader's rights open before the sign-out, the account link after it, and the footer's two links last. */
 export const ADD_TAB_ORDER = [
   "a: Skip to main content",
+  "a: Home",
   ...GLASS_PLACE_STOPS,
   "a: Your account",
   "button: Sign out", ...CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE, // Add a file: its gate is a right other than investigate (R54 review M1)
@@ -192,6 +202,7 @@ export const ADD_TAB_ORDER = [
 /** Tab through the whole page once: a link or a button by its words, a field by its id; until focus leaves the page or comes back. */
 export async function namedTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
+  const walkToken = `walk-${Date.now()}-${Math.random()}`;
   for (let i = 0; i < 40; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
@@ -201,7 +212,15 @@ export async function namedTabOrder(page: Page): Promise<string[]> {
       if (tag === "input") return `input#${el.id}`;
       return `${tag}: ${(el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim()}`;
     });
-    if (name === "(page)" || seen.includes(name)) break;
+    // The element itself, not its name, says the walk has come round: the breadcrumb's place shares the navigation's name.
+    const again = await page.evaluate((token) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return true;
+      if (el.getAttribute("data-tab-walked") === token) return true;
+      el.setAttribute("data-tab-walked", token);
+      return false;
+    }, walkToken);
+    if (name === "(page)" || again) break;
     seen.push(name);
   }
   return seen;

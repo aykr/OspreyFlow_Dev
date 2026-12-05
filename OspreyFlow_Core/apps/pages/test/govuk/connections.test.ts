@@ -118,7 +118,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
     expect(blank.status).toBe(200);
     // The page's first render asks only for the case itself (its gate), and draws the form.
     expect(calls(w.conduit)).toEqual([GATE(ROUTE_CASE), ...FRAME_READS]);
-    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(3 + GLASS_PLACE_STOPS.length)).toEqual(["input: ", "input: ", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(4 + GLASS_PLACE_STOPS.length)).toEqual(["input: ", "input: ", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     w.conduit.calls.splice(0);
     const matched = await getAs(w, q(ROUTE_CASE, { from_name: "halloran", to_name: "clearwater", step: "match" }));
     expect(matched.status).toBe(200);
@@ -338,6 +338,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
     const matched = await getAs(w, q(ROUTE_CASE, { from_name: "halloran", to_name: "clearwater", step: "match" }));
     expect(focusable(matched.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
+      "a: Home",
       ...GLASS_PLACE_STOPS,
       "a: Your account",
       "button: Sign out",
@@ -354,7 +355,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
       ...FOOTER_TAB_STOPS,
     ]);
     const found = await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater")));
-    expect(focusable(found.text).map((s) => `${s.tag}: ${s.text}`).slice(3 + GLASS_PLACE_STOPS.length)).toEqual(["input: ", "input: ", "button: Find matches", "a: Show routes at 3 degrees", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(focusable(found.text).map((s) => `${s.tag}: ${s.text}`).slice(4 + GLASS_PLACE_STOPS.length)).toEqual(["input: ", "input: ", "button: Find matches", "a: Show routes at 3 degrees", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
   });
 
   it("EX19: the GOV.UK tree serves the page; the lists and the case page name it", async () => {

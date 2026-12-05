@@ -33,7 +33,7 @@ import { PLACES } from "@ospreyflow/glass-shared";
 import { createApp } from "../../server/app.js";
 import type { AppDeps } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
-import { bannerFor, placeLinks, servedRoutes } from "../../server/places.js";
+import { placeLinks, servedRoutes, whereFor } from "../../server/places.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
@@ -100,10 +100,8 @@ const linksOf = (html: string): [string, string, boolean][] =>
     /aria-current="page"/.test(m[1] as string),
   ]);
 /** The context banner's words: GOV.UK's notification banner, a region labelled by its title, Where you are. */
-const bannerOf = (html: string): string | undefined =>
-  /<div class="govuk-notification-banner"[^>]*\brole="region"[^>]*\baria-labelledby="govuk-notification-banner-title"[^>]*>\s*<div class="govuk-notification-banner__header">\s*<h2 class="govuk-notification-banner__title" id="govuk-notification-banner-title">\s*Where you are\s*<\/h2>\s*<\/div>\s*<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(
-    strip(html),
-  )?.[1];
+/** "Where you are": the context bar's breadcrumb line (FRAME_SKETCH_v3, layer 5, which replaced the notification banner), its words. */
+const bannerOf = (html: string): string | undefined => /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(strip(html))?.[1];
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
 const rightsReads = (c: FakeConduit): number => c.calls.filter((call) => call.path === "/v1/me/rights").length;
 /** A page with its per-session parts (the anti-forgery token, the nonce) made the same, so two readers' pages compare byte for byte. */
@@ -190,7 +188,7 @@ describe("the places in the GOV.UK header", () => {
     expect(mainOf(res.text)).toBe(mainOf(before.text));
     // Planted: a place drawn on no right, in the frame.
     const p = await plantedWorld([], (t) =>
-      t.replace('{% if not frame.crown %}<header class="app-frame-header">{% endif %}', '{% if not frame.crown %}<header class="app-frame-header">{% endif %}<nav aria-label="Places"><a href="/admin/people">Admin</a></nav>'),
+      t.replace('<header class="app-frame-header">', '<header class="app-frame-header"><nav aria-label="Places"><a href="/admin/people">Admin</a></nav>'),
     );
     expect(linksOf((await get(p, "/help")).text)).toEqual([["Admin", "/admin/people", false]]);
   });
@@ -203,7 +201,9 @@ describe("the places in the GOV.UK header", () => {
     expect(a.status).toBe(404);
     expect(sameForAll(a.text)).toBe(sameForAll(b.text));
     expect(navOf(a.text)).toBeUndefined();
-    expect(bannerOf(a.text)).toBeUndefined();
+    // The context bar is on every page (FRAME_SKETCH_v3); on the 404 page it names the page's title alone, no place, for every reader.
+    expect(textOf(bannerOf(a.text) ?? "")).toMatch(/^Where you are: /);
+    for (const place of ["Analyse networks", "Load data", "Rules and alerts", "Admin"]) expect(textOf(bannerOf(a.text) ?? "")).not.toContain(place);
     // A page under a place that answers 404 (the cases page asked for a case the fake does not hold) is the same page too.
     const c = await get(all, "/cases?case=not-a-case");
     const d = await get(none, "/cases?case=not-a-case");
@@ -225,8 +225,8 @@ describe("the places in the GOV.UK header", () => {
     expect(sameForAll(res.text)).toBe(sameForAll((await get(without, "/help")).text));
   });
 
-  it("FR29: the current place is marked aria-current=page, and the banner names it", async () => {
-    expect(bannerFor("rules", undefined)).toBe("You are in Rules and alerts");
+  it("FR29: the current place is marked aria-current=page, and Where you are names it", async () => {
+    expect(whereFor("rules", servedRoutes(TREE_GOVUK), undefined, false)).toEqual({ place: { name: "Rules and alerts", href: "/alert-queue" }, inCase: false, caseName: null });
     expect(placeLinks(new Set(["investigate", "manage_people"]), servedRoutes(TREE_GOVUK), "admin")).toEqual([
       { name: "Analyse networks", href: "/cases", current: false },
       { name: "Admin", href: "/admin", current: true },
@@ -236,7 +236,7 @@ describe("the places in the GOV.UK header", () => {
     const res = await get(w, "/cases");
     expect(res.status).toBe(200);
     expect(linksOf(res.text)).toEqual([["Analyse networks", "/cases", true]]);
-    expect(textOf(bannerOf(res.text) ?? "")).toBe("You are in Analyse networks");
+    expect(textOf(bannerOf(res.text) ?? "")).toBe("Where you are: Analyse networks");
     // Planted: none marked.
     const p = await plantedWorld(["investigate"], (t) => t.replace("active: place.current, current: place.current", "active: false, current: false"));
     const pres = await get(p, "/cases");
@@ -255,10 +255,11 @@ describe("the places in the GOV.UK header", () => {
     expect(linksOf((await get(p, "/help")).text).map(([name]) => name)).toEqual(["Analyse networks"]);
   });
 
-  it("FR31: on a case's page the banner says the case's name from the page's own view, and nothing more is read for it", () => {
-    expect(bannerFor("glass", { kind: "case", name: "Harbour watch" })).toBe("You are in Analyse networks · Harbour watch");
-    expect(bannerFor("glass", { kind: "list", name: "Harbour watch" })).toBe("You are in Analyse networks");
-    expect(bannerFor(null, { kind: "case", name: "Harbour watch" })).toBeNull();
+  it("FR31: on a case's page Where you are says the case's name from the page's own view, and nothing more is read for it", () => {
+    const served = servedRoutes(TREE_GOVUK);
+    expect(whereFor("glass", served, { kind: "case", name: "Harbour watch" }, true)).toEqual({ place: { name: "Analyse networks", href: "/cases" }, inCase: true, caseName: "Harbour watch" });
+    expect(whereFor("glass", served, { kind: "list", name: "Harbour watch" }, false)).toEqual({ place: { name: "Analyse networks", href: "/cases" }, inCase: false, caseName: null });
+    expect(whereFor(null, served, { kind: "case", name: "Harbour watch" }, true)).toEqual({ place: null, inCase: true, caseName: null });
     // The middleware reads the view's own name and makes one call, the rights: `cases.test.ts`' call pins (CS8) count every call
     // one render of a case's page makes, and the frame's rights read is the only one added.
   });
@@ -271,7 +272,7 @@ describe("the places in the GOV.UK header", () => {
   it("FR33: the places come after the skip link and before the sign-out, plain links that need no script", async () => {
     const w = await world(["investigate", "manage_people"]);
     const html = (await get(w, "/help")).text;
-    expect(stops(html).slice(0, 4)).toEqual(["a: Skip to main content", "a: Analyse networks", "a: Admin", "a: Your account"]);
+    expect(stops(html).slice(0, 5)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Admin", "a: Your account"]);
     expect(navOf(html)).not.toMatch(/<script|\son[a-z]+=/i);
   });
 

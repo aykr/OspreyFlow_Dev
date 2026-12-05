@@ -27,10 +27,11 @@ test.describe("the Pipelines page with scripts switched off", () => {
       await expect(page.getByText("Fed by: step 1, Gate log; step 2, Officer list.")).toBeVisible();
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
+        "a: Home",
         // The Load data place (HM2, named by its task since H1).
         "a: Load data",
         "a: Your account",
-        "button: Sign out",
+        "button: Sign out", "a: Search your cases",
         // Since slice IS4d the pipeline links to its definition, first. Its link to the workspace's Studio went with D5.
         "a: Definition",
         "a: Step 1 Source Gate log",

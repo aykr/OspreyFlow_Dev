@@ -771,7 +771,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(res.status).toBe(200);
     expect(emptyListProblems(res.text)).toEqual([]);
     expect(BOARDS_WORDS.noBoards).toBe("No boards in this case yet.");
-    expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "Sign out", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+    expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
   });
 
   it("BD3: one board draws its facts, then its drawn items, its loaded items and its links, each in the Conduit's order", async () => {
@@ -1145,7 +1145,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(empty.status).toBe(200);
     expect(mainText(empty.text)).toContain("No items are shown on this board.");
     expect(mainOf(empty.text)).not.toMatch(/<table|<caption|<th\b/);
-    expect(focusable(empty.text).map((s) => s.href ?? s.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "Sign out", listOf(), "/", ...FOOTER_HREFS]);
+    expect(focusable(empty.text).map((s) => s.href ?? s.text)).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", listOf(), "/", ...FOOTER_HREFS]);
     // The shared board: one drawn item, nothing loaded, no link.
     const shift = await getAs(w, boardOfPath("b-shift"));
     expect(boardProblems(shift.text, w, "b-shift")).toEqual([]);
@@ -1167,10 +1167,10 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(structureProblems(list.text)).toEqual([]);
     expect(structureProblems(one.text)).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
-    expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "Sign out", ...ALEXS.map((id) => boardOfPath(id)), `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
-    expect(hrefs(one.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "Sign out", listOf(), "/", ...FOOTER_HREFS]);
+    expect(hrefs(list.text)).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", ...ALEXS.map((id) => boardOfPath(id)), `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+    expect(hrefs(one.text)).toEqual(["#main", "/", ...GLASS_PLACE_HREFS, "/account", "Sign out", listOf(), "/", ...FOOTER_HREFS]);
     expect(focusable(list.text).map((s) => s.text).slice(-(2 + FOOTER_TEXTS.length))).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
-    expect(focusable(one.text).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
+    expect(focusable(one.text).map((s) => s.text).slice(4 + GLASS_PLACE_HREFS.length)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
     // The fifth second-level heading is GG4f1's *Looks like a loaded item*, the sixth GG4f3's *Promotions from this board*.
     expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2, 2, 2]);
   });

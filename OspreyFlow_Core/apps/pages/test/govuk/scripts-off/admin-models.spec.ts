@@ -64,7 +64,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.goto(`${base}/admin?section=models`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Models");
       await expect(page.getByRole("table", { name: "Engines", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Your account", "button: Sign out", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add an engine", "a: Change each job's default engine", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Search your cases", "a: Models", "a: Provider Alpha (pr-alpha)", "a: Provider Beta (pr-beta)", "a: Provider Gamma (pr-gamma)", "a: Bedrock London (pr-bedrock)", "a: Add an engine", "a: Change each job's default engine", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.getByRole("link", { name: "Models", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models$`));
@@ -78,7 +78,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Your account", "button: Sign out", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Search your cases", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.locator("#key").focus();
       await page.keyboard.type("sk-test-0000-synthetic");
       // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.

@@ -423,6 +423,7 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 /** The case's page's stops, in order (CS60): the same function reads the real page and each planted one. */
 const STOPS = [
   "#main",
+  "/",
   // The frame's places (slice HM2): this reader's rights open the Glass.
   ...GLASS_PLACE_HREFS,
   "/account",
@@ -948,6 +949,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     expect(stopsProblems(page.text)).toEqual([]);
     expect(STOPS).toEqual([
       "#main",
+      "/",
       ...GLASS_PLACE_HREFS,
       "/account",
       "Sign out",

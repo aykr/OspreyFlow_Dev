@@ -1,27 +1,24 @@
-{#- The case bar (0.7.5 batch 8; the owner's ruling R50 B and F; the approved sketch, `graph_page_sketch_v0.3.html`, key B), drawn by
-    each pack's frame inside the main landmark before the page's content, so it is above the page's heading. Its data is `caseBar`
-    (`server/caseBar.ts`): drawn only on a case page's own render, never on a refusal.
+{#- The case's half of the context bar (0.7.5 batch 8, the owner's rulings R50 B and F and R54; since group 4, inside the frame's context
+    bar, `views/context-bar.njk`: FRAME_SKETCH_v3, layer 5). Its data is `caseBar` (`server/caseBar.ts`): drawn only on a case page's
+    own render, never on a refusal.
 
     A GET form to the case's search, so it works with no script and a search has an address: the case in a hidden field, the words box
-    labelled "Search this case" with its hint (a hint, never a placeholder), the main button Search; then "Ask AI about this case", a
-    secondary button-styled link to the case's Ask page (or the page's own Ask address) carrying the AI mark, and the sentence that
-    answers are suggested by AI; then About this case, the case's own page (R54), marked as the current page there. The form is the
-    page's search landmark. On the search page the page's own form is the case's search,
-    with its filters and the words already in its box, so the bar draws no box of its own there and is no landmark: Ask and its sentence
-    alone. The words are `server/views/caseBarWords.ts`'s. -#}
+    labelled "Search this case" (the label and its hint read by a screen reader; the bar is one compact line, so neither is drawn), and
+    Search, a secondary button (one primary per working area, and the bar is none). Then "Ask AI about this case", a secondary
+    button-styled link to the case's Ask page (or the page's own Ask address) carrying the AI mark; About this case, the case's own page
+    (R54), marked as the current page there; and the sentence that answers are suggested by AI. The form is the page's search landmark.
+    On the search page the page's own form is the case's search, with its filters and the words already in its box, so no box is drawn
+    here: Ask, About this case and the sentence alone. The words are `server/views/caseBarWords.ts`'s. -#}
 {% from "ui/aiMark.njk" import aiMark %}
-{% from "ui/button.njk" import button %}
-{% from "ui/textField.njk" import textField %}
-{% if caseBar and caseBar.caseId %}{% set askPart %}{{ aiMark({ words: caseBar.words.ask, href: caseBar.askHref }) }}
-{% if caseBar.aboutOffered %}<a class="app-case-bar__about" href="{{ caseBar.aboutHref }}"{% if caseBar.aboutHere %} aria-current="page"{% endif %}>{{ caseBar.words.about }}</a>{% elif caseBar.aboutSays %}<p class="app-case-bar__about">{{ caseBar.aboutSays }}</p>{% endif %}
-<p class="app-case-bar__said">{{ caseBar.words.suggested }}</p>{% endset %}
-{% if caseBar.searchHere %}<div class="app-case-bar" data-case-bar>
-{{ askPart | safe }}
-</div>
-{% else %}<form class="app-case-bar" data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ caseBar.words.landmark }}">
+{% if not caseBar.searchHere %}<form class="app-context-bar__search-form" data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ caseBar.words.landmark }}">
 <input type="hidden" name="case" value="{{ caseBar.caseId }}">
-{{ textField({ name: "q", id: "case-bar-q", label: caseBar.words.label, hint: caseBar.words.hint, value: caseBar.q, autocomplete: "off" }) }}
-{{ button({ text: caseBar.words.search }) }}
-{{ askPart | safe }}
+<label class="govuk-visually-hidden" for="case-bar-q">{{ caseBar.words.label }}</label>
+<span class="govuk-visually-hidden" id="case-bar-q-hint">{{ caseBar.words.hint }}</span>
+<input class="govuk-input app-context-bar__input" id="case-bar-q" name="q" type="text" value="{{ caseBar.q }}" autocomplete="off" aria-describedby="case-bar-q-hint">
+<button type="submit" class="govuk-button govuk-button--secondary app-context-bar__search" data-module="govuk-button">{{ caseBar.words.search }}</button>
 </form>
-{% endif %}{% endif %}
+{% endif %}<div class="app-context-bar__case"{% if caseBar.searchHere %} data-case-bar{% endif %}>
+{{ aiMark({ words: caseBar.words.ask, href: caseBar.askHref }) }}
+{% if caseBar.aboutOffered %}<a class="app-case-bar__about" href="{{ caseBar.aboutHref }}"{% if caseBar.aboutHere %} aria-current="page"{% endif %}>{{ caseBar.words.about }}</a>{% elif caseBar.aboutSays %}<span class="app-case-bar__about">{{ caseBar.aboutSays }}</span>{% endif %}
+</div>
+<p class="app-case-bar__said">{{ caseBar.words.suggested }}</p>

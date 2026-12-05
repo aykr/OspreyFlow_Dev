@@ -42,7 +42,7 @@ export const HELP_STOP = "summary: Help with asking a question";
 // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
 export const SHOWN_MARKER = "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis";
 export const FOUND_MARKER = "[S-1] VANCE, Callum";
-export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", `a: ${SHOWN_MARKER}`, ...ACTION_STOPS(SHOWN_QUESTION), `a: ${FOUND_MARKER}`, ...ACTION_STOPS(FOUND_QUESTION), HELP_STOP, "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const ASK_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", `a: ${SHOWN_MARKER}`, ...ACTION_STOPS(SHOWN_QUESTION), `a: ${FOUND_MARKER}`, ...ACTION_STOPS(FOUND_QUESTION), HELP_STOP, "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 /** Tab through the page once and say each stop as `helpServer.ts`'s `tabOrder` says it, stopping when focus leaves the page or comes back
  * to a stop already seen, told apart by the element and not by its words (slice GA1e, as `patternsServer.ts`'s walk of slice GA1f): two
@@ -68,7 +68,7 @@ export async function askTabOrder(page: Page): Promise<string[]> {
  * question's form, then the ways back. */
 export const VIEW_NAME = "Berth four watch";
 export const VIEW_PATH = `/cases/ask?case=${WORLD.case_id}&view=v-berths`;
-export const VIEW_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "button: Accept as inferred Person · HOLT, Robin · 64%", "button: Reject Person · HOLT, Robin · 64%", HELP_STOP, "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const VIEW_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "button: Accept as inferred Person · HOLT, Robin · 64%", "button: Reject Person · HOLT, Robin · 64%", HELP_STOP, "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const ASK_ABOUT = `Ask about this view ${VIEW_NAME}`;
 
 /** A question asked in the specs (synthetic), and what the fixture's will-read says of it (slice GA1b). */

@@ -20,11 +20,12 @@ test.beforeEach(async ({ context }) => {
 const LIST = "/packs?case=case-estuary";
 const LIST_STOPS = [
   "a: Skip to main content",
+  "a: Home",
   // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
   "a: Analyse networks",
   "a: Rules and alerts",
   "a: Your account",
-  "button: Sign out",
+  "button: Sign out", "a: Search your cases",
   // Batch 9: Rules and alerts' tree, Packs current, every Reports leaf for this reader (Dashboards merged with the dashboards builder).
   ...treeStops("case-estuary", "packs"),
   "a: Estuary movements",

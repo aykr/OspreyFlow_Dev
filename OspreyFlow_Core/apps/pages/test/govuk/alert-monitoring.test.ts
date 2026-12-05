@@ -798,10 +798,13 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const stops = [...strip(res.text).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => `${attr(m[2] as string, "href") ?? "button"} ${textOf(m[3] as string)}`);
     expect(stops).toEqual([
       "#main Skip to main content",
+      "/ Home",
       // The frame's place link for this reader (HM2), before the sign-out.
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
       "/account Your account",
       "button Sign out",
+      // The context bar's Search (FRAME_SKETCH_v3, layer 5): outside a case, Search your cases.
+      "/cases Search your cases",
       // Batch 9: Rules and alerts' tree, Figures current; its Reports leaves those this reader's rights hold (GR6a1: Published, for the
       // Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in this app's page list).
       ...treeLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),

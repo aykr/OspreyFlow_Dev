@@ -89,10 +89,12 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
     expect((await frameProblems(planted, css, { inCase: true })).filter((p) => p.startsWith("C3"))).toEqual(["C3: the context bar has a primary button: \"Search\"", "C3: the context bar's Search is not secondary"]);
   }, 60_000);
 
-  it("C4: the panels at the workspace's 13px, the defect's own shape (the type token), are found", async () => {
-    const real = await html("/cases/graph?case=c-harbour", "graph");
-    const planted = real.replace("</body>", '<style>[data-brand="govuk"]{--fs-13:13px;--fs-12:14px}</style></body>');
-    expect((await frameProblems(planted, css, { inCase: true })).filter((p) => p.startsWith("C4")).some((p) => /text at 1[34]px/.test(p))).toBe(true);
+  it("C4: the design files' type tokens at the workspace's sizes (11px to 14px), the defect's own shape, are found", async () => {
+    // Alert rules draws its table's caption and headings from the design files' tokens.
+    const real = await html("/rules?case=case-b9", "b9-rules");
+    const planted = real.replace("</body>", '<style>[data-brand="govuk"]{--fs-11:11px;--fs-12:12px;--fs-13:13px;--fs-14:14px}</style></body>');
+    const said = (await frameProblems(planted, css)).filter((p) => p.startsWith("C4"));
+    expect(said.some((p) => /text at 1[1-4]px/.test(p)), said.join("\n")).toBe(true);
   }, 60_000);
 
   it("C5: GOV.UK Frontend's own link colour (#1a65a6), and the brand face, are found", async () => {
@@ -105,14 +107,14 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
 
   it("C6: the strip saying PUBLIC on a page showing an OFFICIAL item is found", async () => {
     const real = await html("/admin?section=people&person=p-alex", "admin-people");
-    const planted = real.replace('class="classification-strip">OFFICIAL<', 'class="classification-strip">PUBLIC<').replace("</main>", "<p><strong class=\"govuk-tag\">OFFICIAL</strong></p></main>");
+    const planted = real.replace(/(class="classification-strip"[^>]*>)OFFICIAL</, "$1PUBLIC<").replace("</main>", "<p><strong class=\"govuk-tag\">OFFICIAL</strong></p></main>");
     expect(planted).not.toBe(real);
     expect((await frameProblems(planted, css)).filter((p) => p.startsWith("C6"))).toEqual([expect.stringMatching(/the strip says "PUBLIC" on a page showing OFFICIAL/)]);
   }, 60_000);
 
   it("L: the service navigation drawn inverse (the earlier black row), and Ask AI outside a case, are found", async () => {
     const real = await html("/", "home");
-    const planted = real.replace('class="govuk-service-navigation', 'class="govuk-service-navigation govuk-service-navigation--inverse');
+    const planted = real.replace("govuk-service-navigation app-service-navigation", "govuk-service-navigation govuk-service-navigation--inverse");
     expect((await frameProblems(planted, css)).filter((p) => p.startsWith("L")).some((p) => /service navigation's ground/.test(p))).toBe(true);
     const caseHtml = await html("/cases?case=c-quay", "case-page");
     expect((await frameProblems(caseHtml, css, { inCase: false })).filter((p) => p.startsWith("L"))).toContain("L: Ask AI is in the context bar outside a case");

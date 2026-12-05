@@ -365,10 +365,10 @@ describe("the tree's own Help page (the govuk tree)", () => {
     const stops = focusable(res.text);
     const sections = headings(mainOf(res.text)).filter((h) => h.level === 2);
     // The guide's link (slice WL1) is the keys section's, after the contents and before the way back.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Your account", "Sign out", ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Your account", "Sign out", "Search your cases", ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
     expect(stops[0]?.href).toBe("#main");
     expect(stops.at(-1 - FOOTER_TEXTS.length)?.href).toBe("/");
-    expect(stops.slice(3, -2 - FOOTER_TEXTS.length).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
+    expect(stops.slice(5, -2 - FOOTER_TEXTS.length).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
   });
 
   it("HP6: the page's own words are British English and its own: nothing roles.ts says is written again in server/ or tree-govuk/", () => {

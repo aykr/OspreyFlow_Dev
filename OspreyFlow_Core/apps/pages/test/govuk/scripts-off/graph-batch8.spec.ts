@@ -87,7 +87,7 @@ test("B8S4: with scripts off, About this case in the graph's case bar opens the 
     assets,
     async ({ base, streams }) => {
       await openLive(page, base, GRAPH);
-      await page.locator("[data-case-bar]").getByRole("link", { name: "About this case", exact: true }).focus();
+      await page.locator(".app-context-bar").getByRole("link", { name: "About this case", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
       expect(streams).toHaveLength(0);

@@ -26,9 +26,10 @@ test.describe("published packs with scripts", () => {
       await page.goto(`${base}/reports/published?case=case-estuary`);
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
+        "a: Home",
         "a: Analyse networks",
         "a: Your account",
-        "button: Sign out",
+        "button: Sign out", "a: Search your cases",
         // Batch 9: Rules and alerts' tree, Published current, the Reports leaves this reader's rights hold (Dashboards merged with the
         // dashboards builder).
         ...treeStops("case-estuary", "published", ["figures", "feeds", "dashboards"]),

@@ -249,7 +249,7 @@ describe("the marking strip macro", () => {
 
   it("M6: is drawn when the marking is empty: there is no 'none'", () => {
     expect(markingCall("")).toBe('<div role="note" aria-label="Protective marking" class="classification-strip"></div>\n');
-    const skipped = MARKING_MACRO().replace(/(\{%-?\s*macro markingStrip\(marking\)\s*-?%\})/, "$1{% if marking %}").replace(/(\{%-?\s*endmacro)/, "{% endif %}$1");
+    const skipped = MARKING_MACRO().replace(/(\{%-?\s*macro markingStrip\([^)]*\)\s*-?%\})/, "$1{% if marking %}").replace(/(\{%-?\s*endmacro)/, "{% endif %}$1");
     expect(skipped).not.toBe(MARKING_MACRO());
     expect(markingCall("", envOver(treeWith("macros/marking.njk", skipped)))).toBe("");
   });

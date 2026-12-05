@@ -11,13 +11,15 @@
  *  - **C2 bands**: no `govuk-notification-banner` (it drew "Where you are" as a blue band); no element drawn in link blue (#1d70b8) wider
  *    than 200px, as a ground or as a rule of 4px or more.
  *  - **C3 primary**: at most one primary (green) GOV.UK button in each working area (the context bar, or the nearest `section`, `details`,
- *    `aside` or `[data-working-area]`, else `main`); the context bar's Search is secondary.
+ *    `aside` or `[data-working-area]`, else `main`); the context bar's Search is secondary (on the case's search page, whose own form is
+ *    the search, the bar draws none).
  *  - **C4 text**: reading text (a paragraph, list item or label in `main`, outside a dense area) is 19px at 641px and wider; every text
  *    size drawn is 16px or a GOV.UK heading size (19, 24, 27, 36, 48). The AI mark is a mark, not text (the sketch draws it at 11px).
  *  - **C5 links**: every link is link blue, or the visited colour, except what the sketch draws otherwise (the Generic header's home link,
  *    white; the service's name and the current place, black; a link drawn as a button); no Atkinson Hyperlegible or GDS Transport face is
  *    loaded or asked for, and none is in a computed font.
- *  - **C6 marking**: the strip never says a marking lower than one the page shows for an item (PUBLIC beside OFFICIAL).
+ *  - **C6 marking**: the strip never says a marking lower than one the page shows for an item (PUBLIC beside OFFICIAL): a marking word as
+ *    an element's whole text, outside a form's choices, and not a person's clearance (its row's key or column's heading says Clearance).
  *  - **L (the layers' own look, section 2)**: the strip white with bold black words; the Generic header black; the service navigation
  *    light grey, the current place bold and black with a 4px black underline; the phase banner's own tag and no link; the context bar
  *    says "Where you are:"; the footer light grey with no blue rule.
@@ -142,25 +144,29 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       }
 
       // ------------------------------------------------------------------------------------------------ C3: one primary button
-      const AREA = ".app-context-bar, section, details, aside, [data-working-area]";
+      // A form is a working area of its own: it has its own action (Admin's person page: Save roles, and, apart, Save access).
+      const AREA = ".app-context-bar, form, section, details, aside, [data-working-area]";
       const counts = new Map<Element, Element[]>();
       for (const button of Array.from(document.querySelectorAll(".govuk-button"))) {
         if (!seen(button) || button.matches(".govuk-button--secondary, .govuk-button--warning, .govuk-button--inverse")) continue;
-        const area = button.closest(AREA) ?? button.closest("main") ?? document.body;
+        const area = button.closest(".app-context-bar") ?? button.closest(AREA) ?? button.closest("main") ?? document.body;
         counts.set(area, [...(counts.get(area) ?? []), button]);
       }
       for (const [area, buttons] of counts) {
         if (area.matches(".app-context-bar")) say("C3", `the context bar has a primary button: ${buttons.map((b) => `"${text(b)}"`).join(", ")}`);
         else if (buttons.length > 1) say("C3", `${where(area)} has ${buttons.length} primary buttons: ${buttons.map((b) => `"${text(b)}"`).join(", ")}`);
       }
-      const search = document.querySelector(".app-context-bar form[role='search'] button");
-      if (search === null) say("C3", "the context bar has no Search");
+      // Inside a case the bar's Search is the case's search form's button; outside one, a link to the case list drawn as a button.
+      const search = document.querySelector(".app-context-bar form[role='search'] button, .app-context-bar a.app-context-bar__search");
+      // The case's search page is the one page whose own form is the search: the bar draws no second box there (no two fields share a label).
+      if (search === null && document.querySelector("main form[action='/cases/search']") === null) say("C3", "the context bar has no Search");
+      else if (search === null) void 0;
       else if (!search.matches(".govuk-button--secondary")) say("C3", "the context bar's Search is not secondary");
 
       // ------------------------------------------------------------------------------------------------ C4: text sizes
       const MARK = ".app-ai-mark, .ofx-ai";
       const DENSE = "table, .panel-frames, .app-context-bar, .govuk-service-navigation, .govuk-phase-banner, footer, .app-dense, [data-dense]";
-      const HEADING = "h1, h2, h3, h4, h5, h6, legend, caption, summary, [class*='govuk-heading'], [class*='govuk-caption'], [class*='__title'], [class*='__heading']";
+      const HEADING = "h1, h2, h3, h4, h5, h6, legend, caption, summary, [class*='govuk-heading'], [class*='caption'], [class*='__title'], [class*='__heading']";
       const odd = new Map<number, string>();
       for (const el of Array.from(document.body.querySelectorAll("*"))) {
         if (own(el) === "" || !seen(el) || el.matches(MARK)) continue;
@@ -194,9 +200,22 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       const strip = document.querySelector(".classification-strip");
       const rank = (m: string): number => a.order.indexOf(m);
       const stripRank = rank(text(strip));
+      // What a marking word labels: a summary list row's key, or a table cell's column heading. A person's clearance is not an item's marking.
+      const labelOf = (el: Element): string => {
+        const row = el.closest(".govuk-summary-list__row");
+        if (row !== null) return text(row.querySelector("dt"));
+        const cell = el.closest("td, th");
+        const table = el.closest("table");
+        if (cell !== null && table !== null) {
+          const index = Array.from(cell.parentElement?.children ?? []).indexOf(cell);
+          return text(table.querySelectorAll("thead th")[index] ?? null);
+        }
+        return "";
+      };
       for (const el of Array.from(document.querySelectorAll("main *"))) {
         const said = own(el);
         if (!a.order.includes(said) || !seen(el) || el.closest("label, option, select, legend, .govuk-radios, .govuk-checkboxes") !== null) continue;
+        if (/clearance/i.test(labelOf(el))) continue;
         if (rank(said) > stripRank) {
           say("C6", `the strip says "${text(strip)}" on a page showing ${said} (${where(el)})`);
           break;

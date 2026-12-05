@@ -644,17 +644,17 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const w = await world();
     const list = await getAs(w, listOf());
     expect(formProblems(list.text, w.csrf)).toEqual([]);
-    expect(stops(list.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", "a: Quay sketch", "a: Night shift", "input: name", "button: Make the board", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(stops(list.text)).toEqual(["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", "a: Quay sketch", "a: Night shift", "input: name", "button: Make the board", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const board = await getAs(w, boardOfPath("b-quay"));
     expect(formProblems(board.text, w.csrf)).toEqual([]);
     // Drawing's links (slice GG4d) come before the board's own writes: one item shown, so no link is offered.
-    expect(stops(board.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", "a: Add an item", "a: Change Tall man", "a: Picture Tall man", "a: Withdraw Tall man", `button: ${SHARE}`, "a: Delete this board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(stops(board.text)).toEqual(["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", "a: Add an item", "a: Change Tall man", "a: Picture Tall man", "a: Withdraw Tall man", `button: ${SHARE}`, "a: Delete this board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const asked = await getAs(w, confirmOf("b-quay"));
     expect(formProblems(asked.text, w.csrf)).toEqual([]);
-    expect(stops(asked.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(stops(asked.text)).toEqual(["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const wrong = await make(w, "");
     expect(formProblems(wrong.text, w.csrf)).toEqual([]);
-    expect(stops(wrong.text).slice(3)).toEqual([expect.stringMatching(/^a: /), "input: name", "button: Make the board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(stops(wrong.text).slice(4)).toEqual([expect.stringMatching(/^a: /), "input: name", "button: Make the board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
   });
 
   it("BD29: with scripts off every write completes by form: no script but the data block, no handler, no inline style on any page", async () => {
