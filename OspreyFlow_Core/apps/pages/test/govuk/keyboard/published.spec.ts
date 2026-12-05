@@ -27,8 +27,8 @@ test.describe("published packs with scripts", () => {
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
         "a: Analyse networks",
-        "button: Sign out",
         "a: Your account",
+        "button: Sign out",
         // Batch 9: Rules and alerts' tree, Published current, the Reports leaves this reader's rights hold (Dashboards merged with the
         // dashboards builder).
         ...treeStops("case-estuary", "published", ["figures", "feeds", "dashboards"]),

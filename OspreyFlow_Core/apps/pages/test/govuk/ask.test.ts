@@ -220,11 +220,11 @@ function structureProblems(html: string): string[] {
 
 /** The page's stops, in order: the skip link, the frame's sign-out and account link, the way back to the case, the way back to Home,
  * the frame's footer (AC13). */
-const STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
+const STOPS = ["#main", ...GLASS_PLACE_HREFS, "/account", "Sign out", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 /** The Viewer's stops on the world's conversation (slice GA1e): each answer with items carries *Save as a view*, its name and its button,
  * between the frame's account link and the way back. A pin added to, not rewritten (the owner's rule 5 widening). */
 // 0.7.5 slice A1: the view's name is named for a screen reader by its question too (the pack's field, its `aria-label`).
-const VIEWER_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "View name for “Who is Vance linked to?”", "Save as a view for “Who is Vance linked to?”", "View name for “Where is the Kestrel mentioned?”", "Save as a view for “Where is the Kestrel mentioned?”", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
+const VIEWER_STOPS = ["#main", ...GLASS_PLACE_HREFS, "/account", "Sign out", "View name for “Who is Vance linked to?”", "Save as a view for “Who is Vance linked to?”", "View name for “Where is the Kestrel mentioned?”", "Save as a view for “Where is the Kestrel mentioned?”", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string, want: string[] = STOPS): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(want)}`];

@@ -800,8 +800,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       "#main Skip to main content",
       // The frame's place link for this reader (HM2), before the sign-out.
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
-      "button Sign out",
       "/account Your account",
+      "button Sign out",
       // Batch 9: Rules and alerts' tree, Figures current; its Reports leaves those this reader's rights hold (GR6a1: Published, for the
       // Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in this app's page list).
       ...treeLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),

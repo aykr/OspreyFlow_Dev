@@ -32,11 +32,11 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.describe("the account link in the header, by keyboard (slice SI1; scenario SG7)", () => {
-  test("AK1: Your account is the stop after the sign-out, and Enter on it opens the account page, whose sign-out works by Enter", async ({ page }) => {
+  test("AK1: Your account is the stop before the sign-out (the sketches' order, R79 point 1), and Enter on it opens the account page, whose sign-out works by Enter", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base);
       await page.getByRole("button", { name: "Sign out" }).focus();
-      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
       await expect(page.getByRole("link", { name: "Your account" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/account$`));
@@ -197,8 +197,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Skip to main content");
         // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
         await tabTo(page, "a: Analyse networks");
-        await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
+        await tabTo(page, "button: Sign out");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
         // The data question is one stop, its checked radio; the arrow keys choose within it, and back again.
@@ -261,8 +261,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Skip to main content");
         // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
         await tabTo(page, "a: Analyse networks");
-        await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
+        await tabTo(page, "button: Sign out");
         // The case bar (0.7.5 batch 8): the words box, Search and Ask.
         for (const stop of CASE_BAR_STOPS_BY_LABEL) await tabTo(page, stop);
         await tabTo(page, "a: Open Load data for this case");

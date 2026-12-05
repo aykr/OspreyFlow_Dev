@@ -2,10 +2,46 @@
    written as plain HTML inside the main landmark, take GOV.UK Frontend's sizes, weights and link colours without naming a GOV.UK class.
    Each selector is wrapped in :where(), so a component's own GOV.UK class always wins, except the body's colour and the links' (below).
    Values are GOV.UK Frontend 6.6.0's. */
-/* The GOV.UK tree's text colour (ruling R18, 2 December 2026). The design files give `body` the Default tree's dark-theme text
-   colour, near-white, and GOV.UK Frontend gives this body a white background: a plain heading or paragraph, which names no GOV.UK
-   class, inherited the near-white (1.19:1). A class outranks `body`, and this file comes after the design files. */
-.govuk-template__body { color: var(--govuk-text-colour, #0b0c0c); }
+/* The page is drawn under the brand block (0.7.5 group 4 FRAME; the design-gap table's row 1): the frame puts `data-brand="govuk"` on
+   <html>, so the design files' tokens are GOV.UK's light palette and Arial, and `body` takes GOV.UK's text colour from them. R18's patch
+   of the body's colour (2 December 2026), written over the dark tokens, is gone with its cause. */
+/* One text size (the owner's R79 point 2, 5 December 2026; the sketches in `OspreyFlow_Build/design/`): the design files' type tokens take
+   GOV.UK's scale on every page, so a panel's text is the page's own 19px, never the workspace's 13px beside it (DESIGN.md §9 exception 1
+   was the workspace's, which is gone). The smallest text is GOV.UK's 16px. On a phone, GOV.UK's own smaller scale. */
+[data-brand="govuk"], [data-brand="govuk"] :is(.welcome, .home, .admin-place) {
+  --fs-11:16px; --lh-11:20px; --fs-12:16px; --lh-12:20px;
+  --fs-13:19px; --lh-13:25px; --fs-14:19px; --lh-14:25px;
+  --fs-16:19px; --lh-16:25px; --fs-19:24px; --lh-19:30px;
+  --fs-23:36px; --lh-23:40px; --fs-30:48px; --lh-30:50px;
+}
+@media (max-width: 40.0525em) {
+  [data-brand="govuk"], [data-brand="govuk"] :is(.welcome, .home, .admin-place) {
+    --fs-11:14px; --lh-11:20px; --fs-12:14px; --lh-12:20px;
+    --fs-13:16px; --lh-13:20px; --fs-14:16px; --lh-14:20px;
+    --fs-16:16px; --lh-16:20px; --fs-19:18px; --lh-19:20px;
+    --fs-23:24px; --lh-23:25px; --fs-30:32px; --lh-30:35px;
+  }
+}
+/* The header (R79 point 1; the graph sketch v0.3 and the rules walkthrough v0.4): one black row the window's width, with GOV.UK's 30px
+   gutters, a GOV.UK blue rule under it, white links, the current place underlined, and *Your account* and *Sign out* at its right. */
+.app-service-navigation { background-color: #0b0c0c; border-bottom: 8px solid var(--govuk-brand-colour, #1d70b8); --govuk-text-colour: #ffffff; color: #ffffff; }
+.app-service-navigation > .govuk-width-container { max-width: none; margin-left: 15px; margin-right: 15px; border-width: 0; }
+.app-service-navigation .govuk-service-navigation__container { margin-top: 0; }
+.app-service-navigation .govuk-service-navigation__link:link,
+.app-service-navigation .govuk-service-navigation__link:visited { color: #ffffff; border-bottom: 0; }
+.app-service-navigation .govuk-service-navigation__item--active { border-color: #ffffff; }
+.app-service-navigation .govuk-service-navigation__service-name .govuk-service-navigation__link { font-weight: 700; }
+.app-account { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 20px; }
+.app-account__sign-out { margin: 0; }
+/* *Sign out* is a POST (it works with scripts off), drawn as the header's other links are. */
+.app-account__button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: inherit; text-decoration: none; cursor: pointer; }
+.app-account__button:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+.app-account__button:focus { outline: 3px solid transparent; color: #0b0c0c; background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px #0b0c0c; text-decoration: none; }
+/* The working pages' frame (the design-gap table's row 4): the window's width less GOV.UK's gutters, asked for with `frameWidth`. */
+.app-width-container--full { max-width: none; margin-left: 15px; margin-right: 15px; }
+@media (min-width: 40.0625em) {
+  .app-service-navigation > .govuk-width-container, .app-width-container--full { margin-left: 30px; margin-right: 30px; }
+}
 :where(main) :where(h1) { font-weight: 700; font-size: 2rem; line-height: 1.09375; margin: 0 0 30px; }
 :where(main) :where(h2) { font-weight: 700; font-size: 1.5rem; line-height: 1.0416666667; margin: 0 0 15px; }
 :where(main) :where(h3) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }

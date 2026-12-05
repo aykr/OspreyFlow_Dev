@@ -59,8 +59,8 @@ const DATE_STOPS = ["From date", "To date"].flatMap((legend) => ["Day", "Month",
 /** The stops of the page before a search. */
 export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
-  "a: Your account", ...SEARCH_PAGE_BAR_STOPS,
+  "a: Your account",
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS,
   "input: Words to search for",
   ...DATE_STOPS,
   "button: Search",
@@ -71,8 +71,8 @@ export const FIRST_TAB_ORDER = [
 /** The stops of the first page of results for "berth": the groups are one stop (the chosen one), each dataset a stop of its own. */
 export const RESULTS_TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
-  "a: Your account", ...SEARCH_PAGE_BAR_STOPS,
+  "a: Your account",
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS,
   "input: Words to search for",
   "input: All (23)",
   "input: Quay ledger (12)",

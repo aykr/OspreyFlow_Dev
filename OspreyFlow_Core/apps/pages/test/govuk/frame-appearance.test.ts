@@ -458,7 +458,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const html = strip((await getAs(w.app, who.cookie)).text);
     const stops = [...html.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
     // The service's name links to Home (GOV.UK Frontend's service navigation), before the places.
-    expect(stops.slice(0, 6)).toEqual(["Skip to main content", "Test service", "Analyse networks", "Help", "Sign out", "Your account"]);
+    expect(stops.slice(0, 6)).toEqual(["Skip to main content", "Test service", "Analyse networks", "Help", "Your account", "Sign out"]);
     expect(stops.slice(-4)).toEqual(["Guidance", "Accessibility statement", "Cookies", "About this service"]);
   });
 });

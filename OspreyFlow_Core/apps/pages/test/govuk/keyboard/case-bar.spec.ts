@@ -26,7 +26,8 @@ for (const javaScriptEnabled of [true, false]) {
         await page.goto(`${base}/session/sign-in`);
         await page.goto(`${base}${ASK_PATH}`);
         const stops = await askTabOrder(page);
-        const after = stops.indexOf("a: Your account") + 1;
+        // The bar follows the header's last stop: Your account, then Sign out (the sketches' order, R79 point 1).
+        const after = stops.indexOf("button: Sign out") + 1;
         expect(stops.slice(after, after + CASE_BAR_STOPS.length)).toEqual(CASE_BAR_STOPS);
         await page.getByRole("textbox", { name: "Search this case" }).focus();
         await page.keyboard.type("berth four");

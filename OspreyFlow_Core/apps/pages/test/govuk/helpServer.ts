@@ -91,7 +91,7 @@ export async function tabOrder(page: Page): Promise<string[]> {
 /** The stops of the Help page, in the page's own order: the skip link, the layout's sign-out, a link to each section, the way back. */
 export const HELP_TAB_ORDER: string[] = [
   "a: Skip to main content",
-  "button: Sign out", "a: Your account",
+  "a: Your account", "button: Sign out",
   "a: The places",
   "a: Roles",
   "a: Your level in a case",

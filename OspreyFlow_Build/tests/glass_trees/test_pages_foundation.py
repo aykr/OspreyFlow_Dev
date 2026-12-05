@@ -130,7 +130,8 @@ def test_the_stylesheet_is_made_from_the_design_files_and_copies_none(built: Bui
     # design-gap table's row 1; R79 points 1 and 2): `tokens.css`'s `[data-brand="govuk"]` rules are in the stylesheet, so the tokens
     # resolve to GOV.UK's light palette and Arial. The GOV.UK identity's face is not (invariant I9): its conditional rule,
     # `[data-govuk-typeface="on"]`, is left out, and no rule names GDS Transport.
-    assert '[data-brand="govuk"]{' in css
+    # esbuild's minifier writes the selector unquoted (`[data-brand=govuk]{`); either spelling is the brand block.
+    assert re.search(r'\[data-brand="?govuk"?\]\{--n0:#ffffff', css)
     assert "--ui:arial,sans-serif" in css
     assert "data-govuk-typeface" not in css
     assert "GDS Transport" not in css

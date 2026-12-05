@@ -400,8 +400,9 @@ describe("the frame on every page", () => {
   it("FR12: every GOV.UK page's stops end with the footer's links, after the page's own", async () => {
     const html = await page(appWith(NAMED), "/help");
     const all = stops(html);
-    // The service's name links to Home (GOV.UK Frontend's service navigation), before the sign-out.
-    expect(all.slice(0, 4)).toEqual(["a: Skip to main content", "a: Test service", "button: Sign out", "a: Your account"]);
+    // The service's name links to Home (GOV.UK Frontend's service navigation); then, at the header row's right, Your account and
+    // Sign out, in the sketches' order (R79 point 1; the graph sketch v0.3).
+    expect(all.slice(0, 4)).toEqual(["a: Skip to main content", "a: Test service", "a: Your account", "button: Sign out"]);
     expect(all.slice(-3)).toEqual(["a: Accessibility statement", "a: Cookies", "a: About this service"]);
     // The 404 page, which every refused read answers with, ends the same way.
     const app = appWith(NAMED);

@@ -425,8 +425,8 @@ const STOPS = [
   "#main",
   // The frame's places (slice HM2): this reader's rights open the Glass.
   ...GLASS_PLACE_HREFS,
-  "Sign out",
   "/account",
+  "Sign out",
   // The page's contents (slice GR1e, the saved views among them), the drawing boards and timeline links with the case's facts
   // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
@@ -949,8 +949,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     expect(STOPS).toEqual([
       "#main",
       ...GLASS_PLACE_HREFS,
-      "Sign out",
       "/account",
+      "Sign out",
       "#about",
       "#parts",
       "#brief",

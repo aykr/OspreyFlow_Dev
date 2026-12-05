@@ -907,11 +907,11 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       expect(scriptsOffProblems(res.text), path).toEqual([]);
       expect(res.text, path).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"ownership"\}<\/script>/);
     }
-    expect(stopsOf((await getAs(e, formOf())).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", "input: #q", "button: Find", back, "/", ...FOOTER_HREFS]);
-    expect(stopsOf((await getAs(e, findOf("Aegean"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", "input: #q", "button: Find", entityOf("n-trust", "Organisation"), back, "/", ...FOOTER_HREFS]);
-    expect(stopsOf((await getAs(e, entityOf("n-halcyon", "Organisation"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", "input: #threshold", "button: Trace again", formOf(), back, "/", ...FOOTER_HREFS]);
-    expect(stopsOf((await getAs(e, entityOf("n-petrov", "Person"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", formOf(), back, "/", ...FOOTER_HREFS]);
-    expect(stopsOf((await getAs(e, findOf("A"))).text)).toEqual(["#main", "button: Sign out", "/account", "#q", "input: #q", "button: Find", back, "/", ...FOOTER_HREFS]);
+    expect(stopsOf((await getAs(e, formOf())).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "button: Sign out", "input: #q", "button: Find", back, "/", ...FOOTER_HREFS]);
+    expect(stopsOf((await getAs(e, findOf("Aegean"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "button: Sign out", "input: #q", "button: Find", entityOf("n-trust", "Organisation"), back, "/", ...FOOTER_HREFS]);
+    expect(stopsOf((await getAs(e, entityOf("n-halcyon", "Organisation"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "button: Sign out", "input: #threshold", "button: Trace again", formOf(), back, "/", ...FOOTER_HREFS]);
+    expect(stopsOf((await getAs(e, entityOf("n-petrov", "Person"))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "/account", "button: Sign out", formOf(), back, "/", ...FOOTER_HREFS]);
+    expect(stopsOf((await getAs(e, findOf("A"))).text)).toEqual(["#main", "/account", "button: Sign out", "#q", "input: #q", "button: Find", back, "/", ...FOOTER_HREFS]);
   });
 
   it("OW18: a failed read draws nothing of a part (502); an ended session says to sign in again (401)", async () => {

@@ -485,7 +485,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
   it("AC70: each action's form is a stop in the page's order, its name labelled, and the page needs no script", async () => {
     const editor = await getAs(await signedIn());
     expect(stopsOf(editor.text)).toEqual([
-      "Skip to main content", "Analyse networks", "Sign out", "Your account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
+      "Skip to main content", "Analyse networks", "Your account", "Sign out", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
       // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
       "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis",
       `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
@@ -495,7 +495,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     ]);
     expect(/<script\b(?![^>]*type="application\/json")/.test(editor.text) || /\son[a-z]+\s*=/i.test(editor.text) || /\sstyle\s*=/i.test(editor.text)).toBe(false);
     const viewer = await getAs(await signedIn({ as: "junior" }));
-    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
+    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Analyse networks", "Your account", "Sign out", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // With scripts off, Show all lands on the live page's sentence that the graph needs scripts, after the banner.
     const w = await signedIn();
     await show(w, SHOWN);

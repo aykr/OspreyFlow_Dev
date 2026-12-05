@@ -61,8 +61,8 @@ test.describe("what raises alerts with scripts", () => {
       await page.goto(`${base}/rules?case=case-rules`);
       expect(await stops(page)).toEqual([
         "a: Skip to main content",
-        "button: Sign out",
         "a: Your account",
+        "button: Sign out",
         // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
         // alert rules current.
         ...treeStops("case-rules", "rules-all"),
@@ -157,8 +157,8 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Skip to main content",
           "a: Analyse networks",
           "a: Rules and alerts",
-          "button: Sign out",
           "a: Your account",
+          "button: Sign out",
           // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
           ...treeStops("case-rulebook", null),
           "a: Download as BPMN",
@@ -203,8 +203,8 @@ test.describe("held rows with scripts (RM6)", () => {
           "a: Load data",
           "a: Rules and alerts",
           "a: Admin",
-          "button: Sign out",
           "a: Your account",
+          "button: Sign out",
           // Batch 9: Rules and alerts' tree, beside the held rows, no leaf current.
           ...tree,
           `textarea: Reason (required to reject): ${first}`,

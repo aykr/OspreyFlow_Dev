@@ -23,8 +23,8 @@ const LIST_STOPS = [
   // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
   "a: Analyse networks",
   "a: Rules and alerts",
-  "button: Sign out",
   "a: Your account",
+  "button: Sign out",
   // Batch 9: Rules and alerts' tree, Packs current, every Reports leaf for this reader (Dashboards merged with the dashboards builder).
   ...treeStops("case-estuary", "packs"),
   "a: Estuary movements",

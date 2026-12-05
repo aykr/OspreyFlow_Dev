@@ -542,8 +542,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
       ...GLASS_PLACE_STOPS,
-      "button: Sign out",
       "a: Your account",
+      "button: Sign out",
       // Batch 2 (REQ-035): with no starter question, the way to the query builder.
       "a: Build a query of your own in the query builder",
       ...items,

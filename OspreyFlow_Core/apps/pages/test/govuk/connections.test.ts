@@ -339,8 +339,8 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
     expect(focusable(matched.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
       ...GLASS_PLACE_STOPS,
-      "button: Sign out",
       "a: Your account",
+      "button: Sign out",
       "input: ",
       "input: ",
       "button: Find matches",

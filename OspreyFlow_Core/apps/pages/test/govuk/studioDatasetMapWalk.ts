@@ -34,8 +34,8 @@ export const MAP_TAB_ORDER = [
   "a: Skip to main content",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
-  "button: Sign out",
   "a: Your account",
+  "button: Sign out",
   // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
   "a: 1 Model",

@@ -24,8 +24,8 @@ export const FRAME_TAB_ORDER = [
   "a: Skip to main content",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
-  "button: Sign out",
   "a: Your account",
+  "button: Sign out",
   // Two datasets: the switch's radios (batch 1, slice 14; REQ-006), one stop at the chosen one (named by its text, which an input
   // has none of: its label is proved by `studio-frame.test.ts` SF2), and its grey button.
   "input: ",

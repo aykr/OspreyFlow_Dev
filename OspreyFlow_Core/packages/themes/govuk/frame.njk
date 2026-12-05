@@ -5,7 +5,12 @@
     `frame.markingFloor`), the header (the service's name, never the product's: REQ-062), the places (`framePlaces.links`, with
     the current one marked), the wider list's links, the account link and the sign-out form (a POST with the anti-forgery token,
     which works with scripts off), the phase banner, the context banner (`framePlaces.banner`), the one main landmark, and the
-    footer with the statements' links. Inside the main landmark, before the page's content and so above its heading, the case bar
+    footer with the statements' links. `<html>` carries `data-brand="govuk"`, so the design files' tokens resolve to GOV.UK's light
+    palette and Arial (0.7.5 group 4 FRAME; the design-gap table's row 1). The header is one black row (the owner's R79 point 1; the
+    graph sketch v0.3 in `OspreyFlow_Build/design/`): the service's name, the places, and *Your account* and *Sign out* as links at
+    its right (the account slot inline, GOV.UK Frontend's own `align: "inline"`). A working page (graph, map, the rules tree, Load
+    data: row 4) asks for the window's width, less GOV.UK's 30px gutters, with `{% set frameWidth = "full" %}` at the top of its
+    template (or `frameWidth: "full"` in its render); every other page keeps GOV.UK's 960px column. Inside the main landmark, before the page's content and so above its heading, the case bar
     (0.7.5 batch 8, R50 B): the pack-neutral partial `case-bar.njk`, which draws only when the render holds `caseBar`
     (`apps/pages/server/caseBar.ts`).
 
@@ -21,7 +26,7 @@
 {% from "govuk/components/footer/macro.njk" import govukFooter -%}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner -%}
 <!doctype html>
-<html lang="en-GB" class="govuk-template" data-tree="govuk">
+<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -39,16 +44,19 @@
 {#- A wider-list link to an `https://` address takes rel="noopener noreferrer" (slice AD4e), in the header and in the footer alike. -#}
 {%- set outsideRel = { rel: "noopener noreferrer" } -%}
 {%- for link in frame.headerLinks -%}{%- set navigation = (navigation.push({ text: link.text, href: link.href, attributes: outsideRel if link.outside else {} }), navigation) -%}{%- endfor -%}
-{%- set account -%}{% if csrfToken %}<div class="app-account"><form class="app-account__sign-out" method="post" action="/session/sign-out"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button type="submit" class="govuk-button govuk-button--secondary app-account__button" data-module="govuk-button">Sign out</button></form>
-<a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a></div>{% endif %}{%- endset -%}
+{#- The account's two links, at the header row's right (R79 point 1): *Your account*, then *Sign out*, a POST with the anti-forgery token
+    (it works with scripts off) whose button is drawn as a link. -#}
+{%- set account -%}{% if csrfToken %}<div class="app-account"><a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a>
+<form class="app-account__sign-out" method="post" action="/session/sign-out"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button type="submit" class="app-account__button">Sign out</button></form></div>{% endif %}{%- endset -%}
 {#- The appearance's logo (slice AD4c): decorative (the name is the text beside it, so its text alternative is empty), its height the
     stylesheet's, its address carrying its digest; never with the GOV.UK identity. -#}
 {%- set logo -%}{% if frame.logo and not frame.identity %}<img class="app-header__logo" src="{{ frame.logo }}" alt="">{% endif %}{%- endset -%}
 {#- With no GOV.UK header (the plain look), the service navigation is the page's banner landmark: one header, as on every page. The
     mobile menu button is left out: it needs a script, and the places are drawn whole without one. -#}
-{% if not frame.crown %}<header class="app-frame-header">{% endif %}{{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, slots: { start: logo, end: account } }) }}{% if not frame.crown %}</header>{% endif %}
-{% if frame.bannerWords %}<div class="govuk-width-container" role="region" aria-label="Service phase">{{ govukPhaseBanner({ tag: { text: frame.phaseTag } if frame.phaseTag else none, text: frame.bannerWords }) }}</div>
-{% endif %}<div class="govuk-width-container">
+{% if not frame.crown %}<header class="app-frame-header">{% endif %}{{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, classes: "govuk-service-navigation--inverse app-service-navigation", slots: { start: logo, end: { html: account, align: "inline" } if account else none } }) }}{% if not frame.crown %}</header>{% endif %}
+{%- set widthClass = "govuk-width-container app-width-container--full" if frameWidth == "full" else "govuk-width-container" -%}
+{% if frame.bannerWords %}<div class="{{ widthClass }}" role="region" aria-label="Service phase">{{ govukPhaseBanner({ tag: { text: frame.phaseTag } if frame.phaseTag else none, text: frame.bannerWords }) }}</div>
+{% endif %}<div class="{{ widthClass }}">
 {% if framePlaces and framePlaces.banner %}{{ govukNotificationBanner({ titleText: "Where you are", text: framePlaces.banner }) }}
 {% endif %}<main class="govuk-main-wrapper" id="main" tabindex="-1">
 {% if caseBar %}{% include "case-bar.njk" %}{% endif %}

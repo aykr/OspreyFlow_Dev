@@ -104,6 +104,8 @@ async function lookOf(html: string, sheet: string, width: number): Promise<Look>
       const VALUE = ".value, .identifier, td.numeric, code, kbd, samp, pre";
       const HEADING = "h1, h2, h3, h4, h5, h6, legend, caption, summary, [class*='govuk-heading'], [class*='govuk-caption'], [class*='__title'], [class*='__heading']";
       const BODY_TEXT = "p, li, td, dd, dt, label";
+      // A mark, not text: the AI mark (R50 F) is a boxed "AI" beside its words, which the graph sketch v0.3 draws at 11px beside 16px.
+      const MARK = ".app-ai-mark";
       const faces: Record<string, string> = {};
       const panelSizes: number[] = [];
       const pageSizes: number[] = [];
@@ -117,7 +119,7 @@ async function lookOf(html: string, sheet: string, width: number): Promise<Look>
         }
         if (el.closest("main") === null || el.closest(HEADING) !== null) continue;
         const size = parseFloat(style.fontSize);
-        if (smallest === null || size < smallest.size) smallest = { size, where: where(el) };
+        if (!el.matches(MARK) && (smallest === null || size < smallest.size)) smallest = { size, where: where(el) };
         if (!el.matches(BODY_TEXT)) continue;
         (el.closest(".panel-frames") === null ? pageSizes : panelSizes).push(size);
       }
