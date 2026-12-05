@@ -339,7 +339,10 @@ def test_the_queue_is_read_at_viewer_and_triaged_at_editor(
 
     with TestClient(app) as client:
         base = f"/v1/investigations/{case}/alert-queue"
-        listed = client.get(base, headers=_as(key, VIEWER))
+        # The case's typology alerts: the queue also holds watch alerts shared with the reader's unit, which other tests
+        # write to the same store (a monitor's of unit-1), so the case's own kind is asked for (`kind`, in the query).
+        typology = f"{base}?kind=typology"
+        listed = client.get(typology, headers=_as(key, VIEWER))
         assert listed.status_code == 200, listed.text
         assert [q["alert"]["id"] for q in listed.json()] == [alert_id], "the SECRET one withheld"
         assert alert_id not in listed.json()[0]["summary"]
@@ -359,8 +362,8 @@ def test_the_queue_is_read_at_viewer_and_triaged_at_editor(
         closed = client.post(f"{base}/{alert_id}/disposition", headers=_as(key, EDITOR),
                              json={"disposition": "false_positive", "reason": "payroll"})  # fmt: skip
         assert closed.status_code == 200 and closed.json()["status"] == "closed"
-        assert client.get(base, headers=_as(key, VIEWER)).json() == []
-        assert len(client.get(f"{base}?status=closed", headers=_as(key, VIEWER)).json()) == 1
+        assert client.get(typology, headers=_as(key, VIEWER)).json() == []
+        assert len(client.get(f"{typology}&status=closed", headers=_as(key, VIEWER)).json()) == 1
 
 
 # --- phase C: ownership's routes ------------------------------------------------
