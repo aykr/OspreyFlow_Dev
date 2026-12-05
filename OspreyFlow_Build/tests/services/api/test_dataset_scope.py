@@ -29,15 +29,22 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from services.api.app import PrincipalDep
-from services.api.dataset_scope import DatasetStampingGraph, case_datasets
+from services.api.dataset_scope import (
+    CompositeReadOnlyError,
+    DatasetStampingGraph,
+    UnknownDatasetError,
+    case_datasets,
+)
 from services.api.datasets import Dataset, InMemoryDatasetStore
 from services.api.working_set.models import DeltaAdd
 from services.api.working_set.service import WorkingSetService
+from services.ingest.ceiling import AboveTheDeploymentCeiling
 
 from schemas.domain import (
     AuditStub,
     Edge,
     EdgeWrite,
+    Handling,
     Node,
     NodeWrite,
     Principal,
@@ -350,3 +357,48 @@ async def test_the_create_only_write_is_stamped_and_reaches_the_adapters_insert(
     ]  # fmt: skip
     assert {n.id: n.datasets for n in inner.inserted} == {"plain": ["fixture"], "named": ["enron"]}
     assert inner.nodes == []
+
+
+class _Registry:
+    """The dataset store as the stamping graph asks it: which ids it knows, which are composites."""
+
+    def __init__(self, known: set[str], composites: set[str] = frozenset()) -> None:  # type: ignore[assignment]
+        self._known, self._composites = known, set(composites)
+
+    async def known(self, dataset_ids: list[str]) -> set[str]:
+        return self._known & set(dataset_ids)
+
+    async def composites_among(self, dataset_ids: list[str]) -> set[str]:
+        return self._composites & set(dataset_ids)
+
+
+async def test_the_create_only_write_is_refused_into_a_composite_and_writes_nothing() -> None:
+    """A write naming a composite's id is refused before the adapter's insert, as for an upsert
+    (ADR-099 Amendment 15)."""
+    inner = _InsertingGraph()
+    graph = DatasetStampingGraph(inner, registry=_Registry({"blend"}, {"blend"}))  # type: ignore[arg-type]
+    with pytest.raises(CompositeReadOnlyError):
+        await graph.insert_nodes([_write("into-blend", ["blend"])], "tx")
+    assert inner.inserted == []
+
+
+async def test_the_create_only_write_is_refused_for_a_dataset_the_registry_does_not_know() -> None:
+    inner = _InsertingGraph()
+    graph = DatasetStampingGraph(inner, registry=_Registry({"enron"}))  # type: ignore[arg-type]
+    with pytest.raises(UnknownDatasetError):
+        await graph.insert_nodes([_write("into-nowhere", ["no-such-dataset"])], "tx")
+    assert inner.inserted == []
+
+
+async def test_the_create_only_write_is_refused_above_the_deployment_ceiling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-148 decision 10's backstop, as for an upsert."""
+    monkeypatch.setenv("OSPREY_HIGHEST_MARKING", "OFFICIAL")
+    inner = _InsertingGraph()
+    graph = DatasetStampingGraph(inner, dataset="fixture")  # type: ignore[arg-type]
+    secret = _write("secret").model_copy(update={"handling": Handling(
+        classification="SECRET", handling_code="P", originator="u", owning_unit="u")})  # fmt: skip
+    with pytest.raises(AboveTheDeploymentCeiling):
+        await graph.insert_nodes([secret], "tx")
+    assert inner.inserted == []
