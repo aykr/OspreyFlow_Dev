@@ -167,6 +167,11 @@ export const askWorld = (): World => JSON.parse(readFileSync(new URL("./askWorld
 export const ROLE_RIGHTS: Record<string, string[]> = {
   analyst: ["ask_model", "extract_files", "investigate"],
   data_engineer: ["investigate"],
+  // R90's Viewer (the junior): read_cases by their role, none of the asked rights; the asked ones as single-right roles.
+  reports_viewer: [],
+  "right:ask_model": ["ask_model"],
+  "right:extract_files": ["extract_files"],
+  "right:investigate": ["investigate"],
 };
 
 /** The values `read_from` may take (`ReadFrom` in `packages/schemas/questions.py`). */

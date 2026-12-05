@@ -26,7 +26,7 @@ import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit } from "./casesConduit.js";
 import { METRICS_WORLD, metricsFixture, metricsSnapshot } from "./metricsConduit.js";
 
@@ -45,7 +45,7 @@ describe("the page the server draws", () => {
   it("MT1: the Ranking section is drawn folded, inside the canvas region that stays hidden without scripts, and the server asks no metric", async () => {
     const token = bearer();
     const cases = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
-    const conduit = await casesConduit({ readers: [{ token, unit: UNIT, rights: ["investigate", "run_analysis"], levels: { [CASE]: "viewer" } }], cases, views: [] });
+    const conduit = await casesConduit(byRole({ readers: [{ token, unit: UNIT, rights: ["investigate", "run_analysis"], levels: { [CASE]: "viewer" } }], cases, views: [] }));
     conduits.push(conduit);
     const app = createApp({
       store: new MemorySessionStore({ clock: testClock() }),

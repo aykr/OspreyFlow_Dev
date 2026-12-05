@@ -163,7 +163,7 @@ DATASETS: dict[str, Dataset] = {
     # Studio's own engine from files the seed writes into the dataset's folder of the ingest root.
     "prison-intelligence": Dataset(
         script="scripts.seed_pid",
-        case_name="Prison Intelligence Dataset (synthetic demo)",
+        case_name="Fenwick Moor throw-overs",
         highest_marking="OFFICIAL",
         rehearsal=True,
         # Chapter 12's files (R38), listed as `--release-batch-2` lists chapter 9's.

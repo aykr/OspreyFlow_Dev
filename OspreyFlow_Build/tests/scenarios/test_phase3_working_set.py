@@ -39,7 +39,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, new_case
+from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, post_new_case
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -205,7 +205,7 @@ def test_seed_expand_disconnect_reconnect_audit_cap_and_no_withheld_count(
 
     with TestClient(app) as client:
         # --- seed a working set -----------------------------------------
-        created = client.post("/v1/investigations", headers=headers, json=new_case())
+        created = post_new_case(client, headers)
         assert created.status_code == 201, created.text
         investigation_id = created.json()["id"]
         _run(give_case_its_dataset(investigation_id, _UNIT))
@@ -276,9 +276,7 @@ def test_seed_expand_disconnect_reconnect_audit_cap_and_no_withheld_count(
         # --- the cap: limit_exceeded with all three options ---------------
         # A fresh investigation, seeded with only `hub` — clean headroom so
         # the breach is caused by *this* expand, not accumulated state.
-        breach_investigation = client.post(
-            "/v1/investigations", headers=headers, json=new_case()
-        ).json()["id"]
+        breach_investigation = post_new_case(client, headers).json()["id"]
         _run(give_case_its_dataset(breach_investigation, _UNIT))
         client.post(
             f"/v1/investigations/{breach_investigation}/seed",
@@ -318,7 +316,7 @@ def test_a_principal_in_a_different_org_unit_is_denied(
     from services.api.app import app
 
     with TestClient(app) as client:
-        created = client.post("/v1/investigations", headers=creator_headers, json=new_case())
+        created = post_new_case(client, creator_headers)
         assert created.status_code == 201, created.text
         investigation_id = created.json()["id"]
         _run(give_case_its_dataset(investigation_id, _UNIT))
@@ -353,18 +351,12 @@ def test_a_lower_clearance_principal_sharing_an_investigation_sees_the_filtered_
     from services.api.app import app
 
     with TestClient(app) as client:
-        created = client.post("/v1/investigations", headers=secret_headers, json=new_case())
+        created = post_new_case(client, secret_headers)
         investigation_id = created.json()["id"]
         _run(give_case_its_dataset(investigation_id, _UNIT))
 
-        # Since ADR-052 a new case is its creator's alone until shared: the SECRET analyst shares
-        # it with the OFFICIAL one, which is the sharing this test is about.
-        shared = client.put(
-            f"/v1/investigations/{investigation_id}/access/grants/analyst-official",
-            headers=secret_headers,
-            json={"level": "viewer"},
-        )
-        assert shared.status_code == 204, shared.text
+        # R90 (ADR-052 Amendment 13): every Analyst of the case's unit works it, so the OFFICIAL
+        # analyst shares it with the SECRET one from the moment it is made, with nothing to set up.
         client.post(
             f"/v1/investigations/{investigation_id}/seed",
             headers=secret_headers,
@@ -423,7 +415,7 @@ def test_a_node_a_settle_re_marked_is_purged_before_the_socket_sends_a_snapshot(
     from conduit_common.identity import new_id
 
     with TestClient(app) as client:
-        created = client.post("/v1/investigations", headers=headers, json=new_case())
+        created = post_new_case(client, headers)
         assert created.status_code == 201, created.text
         investigation_id = created.json()["id"]
         _run(give_case_its_dataset(investigation_id, _UNIT))
@@ -484,7 +476,7 @@ def test_a_node_a_settle_re_marked_is_purged_before_a_resync_sends_its_snapshot(
     from conduit_common.identity import new_id
 
     with TestClient(app) as client:
-        created = client.post("/v1/investigations", headers=headers, json=new_case())
+        created = post_new_case(client, headers)
         assert created.status_code == 201, created.text
         investigation_id = created.json()["id"]
         _run(give_case_its_dataset(investigation_id, _UNIT))

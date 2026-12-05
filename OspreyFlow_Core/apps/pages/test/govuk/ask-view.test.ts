@@ -36,7 +36,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { CasesConduit } from "./casesConduit.js";
 import { FOOTER_TEXTS } from "../support/footerStops.js";
 import { withoutCaseBar } from "../support/caseBar.js";
@@ -370,11 +370,11 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
 
   it("AC54: GR1d's list has Ask about this view on each row, to the view's conversation by its id, named for a screen reader", async () => {
     const token = bearer();
-    const cases: CasesConduit = await casesConduit({
+    const cases: CasesConduit = await casesConduit(byRole({
       readers: [{ token, unit: WORLD.unit, rights: ["investigate"], levels: { [CASE]: "editor" }, account: "acct-senior" }],
       cases: [{ id: CASE, name: "Harbour watch", created_at: "2026-08-01T09:00:00Z", created_by: "acct-senior", owning_unit: WORLD.unit, domains: [], datasets: [], brief: { priority: "", requirements: [] } }],
       views: WORLD.saved_views.map((v) => ({ ...v, filter: v.filter as { entity_types: string[] | null; valid_from: string | null; valid_to: string | null } })),
-    });
+    }));
     conduits.push(cases);
     const app = createApp({
       store: new MemorySessionStore({ clock: testClock() }),

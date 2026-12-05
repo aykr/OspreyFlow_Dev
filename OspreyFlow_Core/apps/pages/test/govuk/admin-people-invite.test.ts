@@ -69,6 +69,8 @@ async function world(options: Partial<Omit<AdminConduitOptions, "readers">> & { 
   const conduit = await adminConduit({
     readers: [{ token, rights: [MANAGE_PEOPLE], clearance: "OFFICIAL-SENSITIVE", codes: ["OPEN"], ...reader }],
     people: [account({ id: "p-alex", username: "alex.example", name: "Alex Example", roles: ["analyst"] })],
+    // R89: the organisation's units, a person's unit chosen from them.
+    units: ["unit-north", "unit-south"],
     ...rest,
   });
   conduits.push(conduit);
@@ -133,6 +135,9 @@ describe("inviting a person (the govuk tree)", () => {
     const fields = [...mainOf(res.text).matchAll(/\sname="([^"]+)"/g)].map((m) => m[1] as string);
     for (const name of ["_csrf", "action", "username", "first_name", "last_name", "email", "clearance", "org_unit", "receivable_handling_codes", "roles"]) expect(fields).toContain(name);
     expect(choicesOf(res.text, "clearance").map((c) => c.value)).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);
+    // R89: the unit is chosen from the organisation's list, never typed.
+    expect(choicesOf(res.text, "org_unit").map((c) => c.value)).toEqual(["unit-north", "unit-south"]);
+    expect(mainOf(res.text)).not.toMatch(/<input\b[^>]*name="org_unit"[^>]*type="text"|<input\b[^>]*type="text"[^>]*name="org_unit"/);
     expect(choicesOf(res.text, "receivable_handling_codes").map((c) => c.value)).toEqual(["OPEN"]);
     const roles = choicesOf(res.text, "roles");
     expect(roles.map((r) => r.value)).toEqual(ROLES.map((r) => r.id));

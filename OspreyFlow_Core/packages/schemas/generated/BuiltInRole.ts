@@ -4,7 +4,8 @@ export type Id = string;
 export type Label = string;
 export type Right =
   | "create_case"
-  | "share_case"
+  | "work_cases"
+  | "read_cases"
   | "remove_case"
   | "export"
   | "export_override"

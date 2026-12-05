@@ -35,6 +35,7 @@ from services.api.investigations import AccessLevel, InvestigationStore
 from conduit_common.identity import new_id
 from ontology.handling import load_uk_le_scheme
 from schemas.domain import Handling, HeldRow, Principal
+from schemas.rights import ANALYST, Right
 from tests.conftest import default_claims, sign_token
 from tests.services.api.case_dataset import give_case_its_dataset
 
@@ -71,7 +72,19 @@ def api_env(jwks_url: str) -> Iterator[None]:
                 os.environ[key] = value
 
 
+#: R90 (ADR-052 Amendment 13): a level comes from the unit and the role, so the Viewer here holds
+#: every Analyst right but `work_cases`, with `read_cases`, and the outsider is of another unit.
+_VIEWER_ROLES = [f"right:{r.value}" for r in sorted(ANALYST) if r is not Right.WORK_CASES] + [
+    "right:read_cases"
+]
+_BY_SUB: dict[str, dict[str, object]] = {
+    VIEWER: {"roles": _VIEWER_ROLES},
+    OUTSIDER: {"org_unit": "unit-2"},
+}
+
+
 def _as(private_key: rsa.RSAPrivateKey, sub: str, **claims: object) -> dict[str, str]:
+    claims = {**_BY_SUB.get(sub, {}), **claims}
     return {"Authorization": f"Bearer {sign_token(private_key, default_claims(sub=sub, **claims))}"}
 
 

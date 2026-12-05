@@ -187,9 +187,11 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "set_team_cover",
         "transfer_owned_item",
         "name_an_author",
+        "hand_over_case",  # R90: a case's Author hands it over (Case settings)
+        "unit_added",  # R89 (ADR-145 Amendment 21): Admin › Organisation and units
+        "unit_removed",
         "grant_access",
         "revoke_access",
-        "set_unit_level",
     ),
     "datasets": (
         "create_dataset",
@@ -302,7 +304,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     "list_dashboards",
     "list_data_feeds", "list_dataset_cases", "list_dataset_source_files", "list_dataset_sources",
     "list_demo_packs", "list_embedded_dashboards", "list_extraction_candidates", "list_held_rows",
-    "list_ingest_source_files", "list_organisation_arrivals", "list_people",
+    "list_ingest_source_files", "list_organisation_arrivals", "list_people", "list_units",
+    "list_admin_cases", "read_person_reach",
     "list_published_packs", "list_schedule_runs", "list_schedules", "list_screening_lists",
     "list_studio_recipe_drafts", "list_studio_recipe_registry", "make_board", "map_place_search",
     "monitors_create", "neighbourhood_risk", "open_alert_at_address", "ownership_canvas", "paths",
@@ -316,6 +319,7 @@ READS_AND_OTHER: tuple[str, ...] = (
     "read_person_ownership",
     "read_published_pack", "read_report_feed", "read_rule_audit", "read_rule_runs",
     "read_rule_versions", "read_trend", "refresh_pack_item", "register_dashboard",
+    "read_dashboard_cases", "choose_dashboard_cases",
     "remove_dashboard", "remove_investigation", "remove_pack_item", "rename_investigation",
     "reorder_pack", "restore_history_step", "rule_previewed", "run_extraction", "save_case_view",
     "save_trend", "search", "seed", "set_case_domains", "set_resolution_threshold",
@@ -636,6 +640,9 @@ _PERSON_WORDS: dict[str, dict[str, str]] = {
     "change_dataset_owners": {"before": "many", "after": "many"},
     "make_home_case": {"owners": "many"},
     "transfer_owned_item": {"from": "one", "to": "one"},
+    # R90: the Authors a hand over or a Change Author replaced.
+    "hand_over_case": {"before": "many"},
+    "name_an_author": {"before": "many"},
 }
 #: The only other words a shown entry may carry. Anything else is left out, so an identifier a
 #: later action writes (an identity provider's `subject`, a `username`, an `email`) is never served

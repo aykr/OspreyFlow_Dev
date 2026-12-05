@@ -21,7 +21,7 @@ import type { WebSocket } from "ws";
 import type { Assets } from "./helpServer.js";
 import { askConduit } from "./askConduit.js";
 import type { AskConduit, World as AskWorld } from "./askConduit.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import { batchFixture, isBatchPath } from "./batchConduit.js";
 import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
@@ -167,11 +167,11 @@ export async function withLive(
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
   const cases: Case[] = [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
-  const http = await casesConduit({
+  const http = await casesConduit(byRole({
     readers: tokens.map((token, i) => ({ token, unit: UNIT, rights: options.rightsByReader?.[i] ?? options.rights ?? ["investigate"], levels: { [CASE]: options.levelsByReader?.[i] ?? options.level ?? ("viewer" as const) } })),
     cases,
     views: options.views ?? [{ id: "k-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }],
-  });
+  }));
   const snapshots = options.snapshots ?? tokens.map(() => snapshotOf(1, 40));
   const wss = new WebSocketServer({ noServer: true });
   // The stream's sequence and the reader's item count, kept as the writes add (GG2f1a).

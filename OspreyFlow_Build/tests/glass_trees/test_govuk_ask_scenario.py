@@ -953,7 +953,9 @@ def rights_problems(data: dict[str, Any]) -> list[str]:
         if gate != level:
             found.append(f"{name} asks the case at {gate}, not {level}")
         decorators = " ".join(ast.unparse(d) for d in node.decorator_list)
-        if f"require_right(Right.{right})" not in decorators:
+        # R90: a case's read asks INVESTIGATE or READ_CASES (`require_case_read`), the Reports viewer's way to read every case of its unit.
+        reads_the_case = right == "INVESTIGATE" and "Depends(require_case_read())" in decorators
+        if f"require_right(Right.{right})" not in decorators and not reads_the_case:
             found.append(f"{name} does not ask the right {right}")
     return found
 
@@ -1288,7 +1290,8 @@ def ask_fixture_problems(data: dict[str, Any], fixture: str) -> list[str]:
         found.append(f"the fixture's bound is not the Conduit's: {made.status_code} {made.body!r}")
     # The roles' rights the fixture reads, as the real table gives them.
     block = re.search(r"export const ROLE_RIGHTS[^=]*= \{(.*?)\};", fixture, flags=re.DOTALL)
-    held_rights = {m.group(1): sorted(names(m.group(2))) for m in re.finditer(r"(\w+): \[([^\]]*)\]", block.group(1) if block else "")}
+    # A role is a bare word, or quoted when it is a single-right role (`"right:ask_model"`, `SINGLE_RIGHT_PREFIX`).
+    held_rights = {m.group(1): sorted(names(m.group(2))) for m in re.finditer(r'"?([\w:]+)"?: \[([^\]]*)\]', block.group(1) if block else "")}
     for role in sorted({r for reader in data["readers"].values() for r in reader["roles"]}):
         wanted = sorted(ASKED_RIGHTS & {r.value for r in rights_for([role])})
         if held_rights.get(role) != wanted:

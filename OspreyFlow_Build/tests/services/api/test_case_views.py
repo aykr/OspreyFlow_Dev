@@ -51,11 +51,15 @@ UNIT = "unit-1"
 PEOPLE = {
     "alice": Principal(id="alice", clearance="SECRET", org_unit=UNIT, roles=["analyst"]),
     "bob": Principal(id="bob", clearance="OFFICIAL", org_unit=UNIT, roles=["analyst"]),
-    "carol": Principal(id="carol", clearance="SECRET", org_unit=UNIT, roles=["analyst"]),
+    # R90 (ADR-052 Amendment 13): an Analyst of the case's unit works it, so the one holding no
+    # level on it is of another unit.
+    "carol": Principal(
+        id="carol", clearance="SECRET", org_unit="unit-elsewhere", roles=["analyst"]
+    ),
     "rita": Principal(id="rita", clearance="SECRET", org_unit=UNIT, roles=["reports_viewer"]),
 }
 CASE = "case-k"
-#: Alice is the case's Author, Bob an Editor and Rita a Viewer; Carol, of the same unit, holds none.
+#: Alice is the case's Author, Bob an Editor and Rita a Viewer; Carol, of another unit, holds none.
 LEVELS = {"alice": AccessLevel.AUTHOR, "bob": AccessLevel.EDITOR, "rita": AccessLevel.VIEWER}
 #: A second case, Bob's, of which Alice is an Editor too: a view is reached only through its own.
 OTHER = "case-b"

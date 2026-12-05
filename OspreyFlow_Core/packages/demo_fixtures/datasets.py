@@ -62,11 +62,14 @@ SCENARIOS = SeedDataset(id="scenarios", name="Acceptance scenarios", source="fix
 #: The Prison Intelligence Dataset (ADR-120 D6). The generator writes each element's provenance
 #: `document_id` as `<source>:<dataset id>`, so `scripts.stamp_datasets` (the source, or the source
 #: and a colon) finds each dataset's elements and never the other's.
+#: R90 (the owner, 5 December 2026): the demo case is "Fenwick Moor throw-overs", reading this
+#: dataset, "Prison Intelligence Dataset (synthetic demo)". The registration's id is unchanged, so a
+#: deployment seeded before keeps its dataset under its old name (`register` keeps a held record).
 PID = SeedDataset(
     id="prison-intelligence",
-    name="Prison Intelligence Dataset (synthetic)",
+    name="Prison Intelligence Dataset (synthetic demo)",
     source="pid-generator",
-    case_name="Prison Intelligence Dataset (synthetic demo)",
+    case_name="Fenwick Moor throw-overs",
     domains=("niem",),
 )
 PID_SCALE = SeedDataset(

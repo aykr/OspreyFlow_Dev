@@ -14,7 +14,7 @@ import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
 import { boardsConduit } from "./boardsConduit.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { Board, Item, Link, SavedView } from "./boardsConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -99,10 +99,10 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
     matches: world.matches ?? [],
     ...(world.views ? { views: world.views } : {}),
   });
-  const cases = await casesConduit({
+  const cases = await casesConduit(byRole({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "author" } }],
     cases: [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: ME, owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }],
-  });
+  }));
   // Each request to whichever fixture models its route: the boards' routes to the boards fixture, every other to the cases fixture.
   const front = createServer((req, res) => {
     // Drawing's routes too (slice GG4d): a drawn item's own (`board-items`) and the model (`/v1/ontology`).

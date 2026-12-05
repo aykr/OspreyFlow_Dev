@@ -113,7 +113,7 @@ def cited(cell: str) -> list[tuple[str, list[str]]]:
 
 
 ENTRY = re.compile(
-    r'id: "(?P<id>[a-z-]+)",\s*label: "(?P<label>[^"]+)",\s*group: "(?P<group>[^"]+)",\s*order: (?P<order>\d+),\s*right: "(?P<right>[a-z_]+)"(?:,\s*coming:\s*"(?P<coming>[^"]+)")?'
+    r'id: "(?P<id>[a-z-]+)",\s*label: "(?P<label>[^"]+)",\s*group: "(?P<group>[^"]+)",\s*order: (?P<order>\d+(?:\.\d+)?),\s*right: "(?P<right>[a-z_]+)"(?:,\s*coming:\s*"(?P<coming>[^"]+)")?'
 )
 
 

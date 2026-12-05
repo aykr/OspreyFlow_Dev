@@ -547,7 +547,10 @@ class Cases:
         from services.api.investigations import AccessLevel
 
         reader = _reader_of(principal)
-        return None if reader is None or investigation_id not in reader.levels else AccessLevel(reader.levels[investigation_id])
+        if reader is None:
+            extra = EXTRA_GRANTS.get(investigation_id, {}).get(principal.id)
+            return None if extra is None else AccessLevel(extra)
+        return None if investigation_id not in reader.levels else AccessLevel(reader.levels[investigation_id])
 
     async def list_for(self, principal: Principal) -> list[Any]:
         from services.api.investigations import AccessLevel
@@ -566,6 +569,13 @@ class Cases:
         grants = {r.principal.id: AccessLevel(r.levels[investigation_id]) for r in READERS.values() if investigation_id in r.levels}
         grants.update({who: AccessLevel(level) for who, level in EXTRA_GRANTS.get(investigation_id, {}).items()})
         return grants
+
+    async def authors(self, investigation_id: str) -> list[str]:
+        """The case's Authors (R90): the readers and `EXTRA_GRANTS` holding Author, as `list_grants` gives them."""
+        return sorted(who for who, level in (await self.list_grants(investigation_id)).items() if level.value == "author")
+
+    async def get(self, investigation_id: str) -> Any:
+        return _case(investigation_id)
 
 
 def _reader_of(principal: Principal) -> Reader | None:
@@ -620,6 +630,10 @@ class NoWorkingSet:
 class Teams:
     """The custom-role store's two team reads (`app.state.custom_roles`): the wing team, led by the lead, with no cover."""
 
+    async def current_rights(self, ids: Any = None) -> dict[str, frozenset[Any]]:
+        """Each team's role's rights (R90: who works a case is read from them too): the two teams' roles confer none of their own."""
+        return {TEAM: frozenset(), TEAM_TWO: frozenset()}
+
     async def team(self, role_id: str, today: Any) -> Any:
         from schemas.admin import Team
 
@@ -639,7 +653,10 @@ class People:
     async def list_people(self) -> list[Any]:
         from types import SimpleNamespace
 
-        return [SimpleNamespace(id=r.principal.id, roles=list(r.principal.roles), enabled=True, system_account=False) for r in READERS.values()]
+        # Sam holds the words case through `EXTRA_GRANTS` and is no reader of a golden, so is listed beside them.
+        readers = [(r.principal.id, list(r.principal.roles), r.principal.org_unit) for r in READERS.values()]
+        return [SimpleNamespace(id=i, roles=roles, enabled=True, system_account=False, org_unit=unit, clearance="OFFICIAL")
+                for i, roles, unit in [*readers, ("sam", ["analyst"], "unit-1")]]  # fmt: skip
 
 
 class Audit:
