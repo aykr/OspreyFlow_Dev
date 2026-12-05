@@ -33,9 +33,17 @@ def test_no_test_module_takes_the_proxy_from_the_proxy_s_test_file() -> None:
 
 
 def test_the_proxy_and_its_skip_are_the_shared_module_s() -> None:
-    for name in ("test_access_key_proxy.py", "test_refresh_silent_round_through_the_key.py"):
-        source = (TESTS / "harness" / name).read_text(encoding="utf-8")
-        assert {"proxy", "NEEDS_CADDY"} <= set(_imports_from(source, "access_key_proxy_fixtures")), name
+    """Every module that takes the proxy from the shared module takes its skip with it. The takers are
+    found, not listed: the second, `test_refresh_silent_round_through_the_key.py`, was deleted with no
+    successor in batch 5 (`9fb844be9`, the React workspace's silent round), and a list naming it failed."""
+    takers = {
+        path.name: path.read_text(encoding="utf-8")
+        for path in sorted(TESTS.rglob("test_*.py"))
+        if "proxy" in _imports_from(path.read_text(encoding="utf-8"), "access_key_proxy_fixtures")
+    }
+    assert "test_access_key_proxy.py" in takers, sorted(takers)
+    for name, source in takers.items():
+        assert "NEEDS_CADDY" in _imports_from(source, "access_key_proxy_fixtures"), name
         assert "pytestmark = [NEEDS_CADDY]" in source, name
 
 
