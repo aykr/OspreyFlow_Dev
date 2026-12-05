@@ -42987,3 +42987,24 @@ is "Fenwick Moor throw-overs", reading "Prison Intelligence Dataset (synthetic d
 **Tests.** `tests/schemas/test_units.py`, `test_org_units_route_store.py`,
 `test_admin_cases_and_reach_route_store.py`; the adapters' conformance cases; plants U1–U4 and
 N1–N10 shown red.
+
+### ADR-052, Amendment 14 (5 December 2026) — Admin › Dashboards chooses the cases each dashboard pulls; a person whose unit is not declared opens nothing — ACCEPTED (the owner's answers to the access lane's Q2 and Q5, 5 December 2026)
+
+1. **A dashboard's cases are an administrator's choice** (Q2 (c), in 0.7.5; it replaces Amendment
+   13 decision 3's Author grant). `GET` and `PUT /v1/admin/dashboards/{client_id}/cases`
+   (`manage_dashboards`) read and set, whole, the live cases of the dashboard's unit it pulls; a
+   case of another unit, a removed one and one that does not exist are refused alike (422
+   `case_refused`); another unit's dashboard is the missing dashboard's 404. A dashboard identity
+   then lists and opens exactly those cases, at Viewer, and report-sync pulls them; no grant and no
+   role gives it any other. The grants routes (`…/access/grants/{account}`) are removed; removing a
+   dashboard clears its choices. Case settings shows its Author the dashboards that pull the case.
+2. **A person whose unit is not on the declared list opens nothing** (Q5; ADR-145 Amendment 21):
+   `get_principal` marks them (`Principal.org_unit_declared`), and the one unit helper then gives
+   them no unit, so every case, dataset and record check through it answers them as for things that
+   do not exist, and nothing is made in their unit (422 `unit_not_on_the_list`). The units data
+   belongs to are declared at every start.
+3. **Admin › Organisation and units counts the administrator's own unit only**; another unit is
+   named, uncounted (the access lane's review S1; the owner may rule that every unit is counted).
+
+**Tests.** `test_dashboard_cases_route_store.py`, `test_undeclared_unit_opens_nothing_route_store.py`,
+`test_org_units_route_store.py`; plants M1a–M1c, S1, S2, S5a, S5b, C1 shown red.
