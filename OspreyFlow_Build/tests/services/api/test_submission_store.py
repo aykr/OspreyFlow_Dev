@@ -10,6 +10,8 @@ Each invariant and the case that fails without it:
 - *Merged* only from *Verified*, by neither the adder nor the verifier (`test_merge_is_a_third_persons_on_a_verified_item`);
 - a state changes only from the state it was read in: of two people acting at once, one wins and the other is refused
   (`test_two_people_at_once_one_wins`);
+- (Postgres) when both have read the item before either writes, the second write finds the state changed and is refused,
+  never applied over the first (`test_a_write_holds_to_the_state_it_read`);
 - Load data's queue holds the verified items of the datasets asked for, and nothing else
   (`test_the_queue_holds_verified_items_of_the_datasets_asked`);
 - the refusals are in words, never a code alone, and an unknown item is said as one (`test_each_refusal_is_said_in_words`);
@@ -205,3 +207,40 @@ async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
         assert [e.action for e in await again.history("b-open")] == ["added"]
     finally:
         await again.close()
+
+
+
+async def test_a_write_holds_to_the_state_it_read(dsn: str) -> None:
+    """Both transitions read the verified item before either writes (each read waits until both have read), so only the write
+    held to the state it read stops the second from being applied over the first."""
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        await _added(store)
+        await store.verify("i-1", by=VERIFIER, comment="Checked")
+        original = store._held
+        reads = 0
+        both_read = asyncio.Event()
+
+        async def held_after_both_read(conn: asyncpg.Connection, item_id: str):  # type: ignore[no-untyped-def]
+            nonlocal reads
+            got = await original(conn, item_id)
+            reads += 1
+            if reads <= 2:
+                if reads == 2:
+                    both_read.set()
+                await asyncio.wait_for(both_read.wait(), timeout=10)
+            return got
+
+        store._held = held_after_both_read  # type: ignore[method-assign]
+        results = await asyncio.gather(
+            store.merge("i-1", by=MERGER), store.reject("i-1", by="acct-other", reason="No"), return_exceptions=True
+        )
+        won = [r for r in results if not isinstance(r, BaseException)]
+        lost = [r for r in results if isinstance(r, SubmissionRefused)]
+        assert len(won) == 1 and len(lost) == 1, results
+        assert lost[0].code == "wrong_state"
+        assert [e.action for e in await store.history("i-1")].count("merged") + [
+            e.action for e in await store.history("i-1")
+        ].count("rejected") == 1
+    finally:
+        await store.close()
