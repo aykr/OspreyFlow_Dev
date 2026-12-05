@@ -744,7 +744,6 @@ from .dataset_scope import (
     scope_to_dataset,
     unit_datasets,
 )
-from .dataset_twins import register_dataset_twins
 from .dataset_types_graph import DatasetTypesGraph
 from .datasets import (
     DRAWN,
@@ -3153,19 +3152,6 @@ def require_right_recording_refusal(right: Right) -> Any:
 
 
 InvestigationViewerDep = Annotated[Investigation, Depends(_authorized_at(AccessLevel.VIEWER))]
-
-
-def _case_of(investigation: Investigation | None) -> str:
-    """The case a pipeline route records: none (`""`) through a dataset twin (`dataset_twins.py`;
-    ADR-140 Amendment 25 draft, decision 3), whose rule gate then reads the deployment's rules
-    alone."""
-    return investigation.id if investigation is not None else ""
-
-
-def _schedule_case_of(investigation: Investigation | None) -> str | None:
-    """The case a schedule (or an orchestrator's ownership) keeps: none through a dataset twin,
-    whose scheduled runs scope the owner to the pipeline's own dataset (decision 3)."""
-    return investigation.id if investigation is not None else None
 
 
 _AT_EDITOR = _authorized_at(AccessLevel.EDITOR)
@@ -13460,14 +13446,13 @@ async def save_dataset_run_order(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/datasets/{dataset_id}/loads",
+    "/v1/datasets/{dataset_id}/loads",
     status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(require_right(Right.RUN_PIPELINES)), NoLoadingInACompositeCase],
+    dependencies=[Depends(require_right(Right.RUN_PIPELINES)), NoLoadingAComposite],
 )
 async def start_dataset_load(
     request: Request,
-    investigation: InvestigationEditorDep,
-    dataset_id: str,
+    dataset_id: StudioDatasetDep,
     body: DatasetLoadStart,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.LOADER))],
     studio_recipes: StudioRecipesDep,
@@ -13495,7 +13480,6 @@ async def start_dataset_load(
         await audit.record(
             principal=principal,
             action="refuse_dataset_load",
-            investigation_id=_case_of(investigation),
             resolved_query={"dataset_id": dataset_id, "reason": "not_found"},
             result_cardinality=0,
         )
@@ -13503,7 +13487,7 @@ async def start_dataset_load(
     try:
         load, recipes = await plan_a_load(
             dataset_id=dataset_id,
-            investigation_id=_case_of(investigation),
+            investigation_id="",
             starter=principal,
             expected_order_version=body.expected_order_version,
             listing=await studio_recipes.list_all(principal),
@@ -13516,7 +13500,6 @@ async def start_dataset_load(
         await audit.record(
             principal=principal,
             action="refuse_dataset_load",
-            investigation_id=_case_of(investigation),
             resolved_query={"dataset_id": dataset_id, "reason": refused.reason},
             result_cardinality=0,
         )
@@ -13524,7 +13507,6 @@ async def start_dataset_load(
     await audit.record(
         principal=principal,
         action="start_dataset_load",
-        investigation_id=_case_of(investigation),
         resolved_query={
             "dataset_id": dataset_id,
             "load_id": load.load_id,
@@ -13543,7 +13525,6 @@ async def start_dataset_load(
         await audit.record(
             principal=principal,
             action="finish_dataset_load",
-            investigation_id=_case_of(investigation),
             resolved_query={
                 "dataset_id": dataset_id,
                 "load_id": done.load_id,
@@ -14490,11 +14471,11 @@ async def get_grading_scheme_route(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/source-files",
+    "/v1/datasets/{dataset_id}/ingest/source-files",
     dependencies=[Depends(require_right(Right.ADD_INGEST_FILES))],
 )
 async def list_ingest_source_files(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     audit: AuditDep,
 ) -> IngestSourceListing:
@@ -14533,12 +14514,12 @@ _UPLOAD_REFUSAL_STATUS = {
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/source-files",
+    "/v1/datasets/{dataset_id}/ingest/source-files",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.ADD_INGEST_FILES)), NoLoadingInACompositeCase],
+    dependencies=[Depends(require_right(Right.ADD_INGEST_FILES)), NoLoadingAComposite],
 )
 async def upload_ingest_source_file(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     audit: AuditDep,
     request: Request,
@@ -14595,12 +14576,12 @@ def _with_default_classification(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes",
+    "/v1/datasets/{dataset_id}/ingest/recipes",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingInACompositeCase],
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingAComposite],
 )
 async def create_studio_recipe_draft(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     studio_recipes: StudioRecipesDep,
     audit: AuditDep,
@@ -14659,11 +14640,11 @@ def _check_deduplicate(config: DeduplicateConfig | None, columns: list[str] | No
 
 
 @app.patch(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}",
-    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingAComposite],
 )
 async def update_studio_recipe_draft(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     studio_recipes: StudioRecipesDep,
@@ -14779,11 +14760,11 @@ async def _save_pipeline(
 
 
 @app.put(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/pipeline",
-    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/pipeline",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingAComposite],
 )
 async def update_studio_recipe_pipeline(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     studio_recipes: StudioRecipesDep,
@@ -14813,11 +14794,11 @@ async def update_studio_recipe_pipeline(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/pipeline/yaml",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/pipeline/yaml",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def get_studio_recipe_pipeline_yaml(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     audit: AuditDep,
@@ -14835,11 +14816,11 @@ async def get_studio_recipe_pipeline_yaml(
 
 
 @app.put(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/pipeline/yaml",
-    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/pipeline/yaml",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingAComposite],
 )
 async def update_studio_recipe_pipeline_yaml(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     studio_recipes: StudioRecipesDep,
@@ -14871,11 +14852,11 @@ async def update_studio_recipe_pipeline_yaml(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/sql-check",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/sql-check",
     dependencies=[Depends(require_right(Right.WRITE_SQL_TRANSFORMS))],
 )
 async def check_studio_recipe_sql(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     audit: AuditDep,
@@ -14896,11 +14877,11 @@ async def check_studio_recipe_sql(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def get_studio_recipe_draft(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     audit: AuditDep,
@@ -14927,11 +14908,11 @@ async def get_studio_recipe_draft(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes",
+    "/v1/datasets/{dataset_id}/ingest/recipes",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def list_studio_recipe_drafts(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     principal: PrincipalDep,
     studio_recipes: StudioRecipesDep,
     audit: AuditDep,
@@ -14965,11 +14946,11 @@ async def list_studio_recipe_drafts(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/profile",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/profile",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def get_studio_recipe_profile(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     scheme: HandlingSchemeDep,
@@ -15010,11 +14991,11 @@ async def list_transforms(principal: PrincipalDep) -> list[TransformDescriptor]:
 
 
 @app.put(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/row-template",
-    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/row-template",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingAComposite],
 )
 async def update_studio_recipe_row_template(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     studio_recipes: StudioRecipesDep,
@@ -15079,11 +15060,11 @@ async def update_studio_recipe_row_template(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/map/sample-rows/{row_index}",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/map/sample-rows/{row_index}",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def get_studio_recipe_sample_row(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     row_index: int,
     principal: PrincipalDep,
@@ -15105,11 +15086,11 @@ async def get_studio_recipe_sample_row(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/staging-preview",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/staging-preview",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def preview_studio_recipe_staging(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     scheme: HandlingSchemeDep,
@@ -15161,11 +15142,11 @@ async def preview_studio_recipe_staging(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/map/handling-preview",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/map/handling-preview",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def preview_studio_recipe_element_handling(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     audit: AuditDep,
@@ -15194,7 +15175,6 @@ async def preview_studio_recipe_element_handling(
 
 async def _studio_dry_run(
     *,
-    investigation: Investigation,
     recipe: StudioRecipeDraft,
     principal: Principal,
     scheme: HandlingScheme,
@@ -15226,7 +15206,7 @@ async def _studio_dry_run(
     # load, each as its author, through a gate whose alert store, quarantine and signature set
     # refuse every call — Verify writes nothing.
     gate = await _rule_gate(
-        _case_of(investigation), loader=principal, graph=graph, analytics=analytics, scheme=scheme,
+        "", loader=principal, graph=graph, analytics=analytics, scheme=scheme,
         typology_rules=typology_rules, principal_resolver=principal_resolver,
         screening=screening_lists, compute=compute, patterns=patterns_store,
         hotlists=hotlists_store, ontology=ontology, recipe_id=recipe.recipe_id,
@@ -15252,7 +15232,7 @@ async def _studio_dry_run(
         graph,
         ontology,
         row_keys=recipe_runs,
-        investigation_id=_case_of(investigation),
+        investigation_id="",
         checks=judge_checks,
         locations=locations,
         staging=StagedTestInputs(
@@ -15268,11 +15248,11 @@ async def _studio_dry_run(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/verify",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/verify",
     dependencies=[Depends(require_right(Right.VERIFY_PIPELINES))],
 )
 async def verify_studio_recipe(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     scheme: HandlingSchemeDep,
@@ -15309,7 +15289,7 @@ async def verify_studio_recipe(
     if writes_nothing(recipe):
         return writes_nothing_refusal()  # type: ignore[return-value]
     report, checked = await _studio_dry_run(
-        investigation=investigation, recipe=recipe, principal=principal, scheme=scheme, graph=graph,
+        recipe=recipe, principal=principal, scheme=scheme, graph=graph,
         ontology=ontology, recipe_runs=recipe_runs, typology_rules=typology_rules,
         analytics=analytics, principal_resolver=principal_resolver, patterns_store=patterns_store,
         hotlists_store=hotlists_store, screening_lists=screening_lists, compute=compute,
@@ -15333,11 +15313,11 @@ async def verify_studio_recipe(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/preview-graph",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/preview-graph",
     dependencies=[Depends(require_right(Right.VERIFY_PIPELINES))],
 )
 async def preview_studio_recipe_graph(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     scheme: HandlingSchemeDep,
@@ -15367,7 +15347,7 @@ async def preview_studio_recipe_graph(
     alone (`test_studio_preview_routes.py`, shown red against `verify`, 7 November 2026)."""
     # `studio_recipes` is taken only so the route's dependencies match Test's; nothing is written.
     report, _ = await _studio_dry_run(
-        investigation=investigation, recipe=recipe, principal=principal, scheme=scheme, graph=graph,
+        recipe=recipe, principal=principal, scheme=scheme, graph=graph,
         ontology=ontology, recipe_runs=recipe_runs, typology_rules=typology_rules,
         analytics=analytics, principal_resolver=principal_resolver, patterns_store=patterns_store,
         hotlists_store=hotlists_store, screening_lists=screening_lists, compute=compute,
@@ -15377,7 +15357,6 @@ async def preview_studio_recipe_graph(
     await audit.record(
         principal=principal,
         action="preview_studio_recipe_graph",
-        investigation_id=_case_of(investigation),
         resolved_query={"recipe_id": recipe.recipe_id, "would_raise": len(report.would_raise)},
         result_cardinality=len(report.nodes) + len(report.edges),
     )
@@ -15388,11 +15367,11 @@ async def preview_studio_recipe_graph(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/checks",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def read_load_checks(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     typology_rules: TypologyRulesDep,
@@ -15401,22 +15380,21 @@ async def read_load_checks(
 ) -> LoadChecksView:
     """The pipeline's "Checks on load" step: the case's and the deployment's load-time rules the
     engineer may attach, read within their reach, and what has been chosen."""
-    rules = await typology_rules.list_for_case(_case_of(investigation), principal)
+    rules = await typology_rules.list_for_case("", principal)
     record = await typology_rules.load_checks(recipe.recipe_id)
     view = checks_view(recipe.recipe_id, rules, record, ontology)
     await audit.record(principal=principal, action="read_load_checks",
-                       investigation_id=_case_of(investigation),
                        resolved_query={"recipe_id": recipe.recipe_id},
                        result_cardinality=len(view.available))  # fmt: skip
     return view
 
 
 @app.put(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/checks",
-    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/checks",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingAComposite],
 )
 async def set_load_checks(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     typology_rules: TypologyRulesDep,
@@ -15428,7 +15406,7 @@ async def set_load_checks(
     It names rules, never carries one — engineers attach rules, they do not author analyst rules
     (decision 6). A rule not offered, or a hold on a rule that runs after commit, is refused in
     words. Audited."""
-    rules = await typology_rules.list_for_case(_case_of(investigation), principal)
+    rules = await typology_rules.list_for_case("", principal)
     try:
         checks = check_choice(body.checks, rules)
     except ChecksRefused as refused:
@@ -15437,7 +15415,6 @@ async def set_load_checks(
         ) from refused
     record = await typology_rules.set_load_checks(recipe.recipe_id, checks, principal)
     await audit.record(principal=principal, action="load_checks_set",
-                       investigation_id=_case_of(investigation),
                        resolved_query={"recipe_id": recipe.recipe_id,
                                        "checks": [c.model_dump() for c in checks]},
                        result_cardinality=len(checks))  # fmt: skip
@@ -15448,11 +15425,11 @@ async def set_load_checks(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipe-registry",
+    "/v1/datasets/{dataset_id}/ingest/recipe-registry",
     dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def list_studio_recipe_registry(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     principal: PrincipalDep,
     studio_recipes: StudioRecipesDep,
     audit: AuditDep,
@@ -15474,11 +15451,11 @@ async def list_studio_recipe_registry(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/publish",
-    dependencies=[Depends(require_right(Right.PUBLISH_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/publish",
+    dependencies=[Depends(require_right(Right.PUBLISH_PIPELINES)), NoLoadingAComposite],
 )
 async def publish_studio_recipe(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_APPROVER))],
     studio_recipes: StudioRecipesDep,
@@ -15581,7 +15558,7 @@ async def publish_studio_recipe(
         schedule_watch=body.schedule_watch,
         now=datetime.now(UTC),
         schedule_timezone=body.schedule_timezone,
-        schedule_case=_schedule_case_of(investigation),
+        schedule_case=None,
     )
     await audit.record(
         principal=principal,
@@ -15593,11 +15570,11 @@ async def publish_studio_recipe(
 
 
 @app.patch(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/schedule",
-    dependencies=[Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/schedule",
+    dependencies=[Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingAComposite],
 )
 async def update_studio_recipe_schedule(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_APPROVER))],
     studio_recipes: StudioRecipesDep,
@@ -15633,7 +15610,7 @@ async def update_studio_recipe_schedule(
         schedule_cron=body.schedule_cron,
         schedule_watch=body.schedule_watch,
         schedule_timezone=body.schedule_timezone,
-        schedule_case=_schedule_case_of(investigation),
+        schedule_case=None,
     )
     await _commit_schedule(updated, repo_root)
     await audit.record(
@@ -15680,11 +15657,11 @@ async def _set_recipe_schedule_paused(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/schedule/pause",
-    dependencies=[Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/schedule/pause",
+    dependencies=[Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingAComposite],
 )
 async def pause_recipe_schedule(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_APPROVER))],
     studio_recipes: StudioRecipesDep,
@@ -15695,11 +15672,11 @@ async def pause_recipe_schedule(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/schedule/resume",
-    dependencies=[Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/schedule/resume",
+    dependencies=[Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingAComposite],
 )
 async def resume_recipe_schedule(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_APPROVER))],
     studio_recipes: StudioRecipesDep,
@@ -15709,11 +15686,11 @@ async def resume_recipe_schedule(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/runs",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/runs",
     dependencies=[Depends(require_right(Right.RUN_PIPELINES))],
 )
 async def recipe_runs_route(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     recipe_runs: RecipeRunsDep,
@@ -15728,12 +15705,12 @@ async def recipe_runs_route(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/versions",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/versions",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingInACompositeCase],
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES)), NoLoadingAComposite],
 )
 async def create_studio_recipe_version(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_AUTHOR))],
     studio_recipes: StudioRecipesDep,
@@ -15757,11 +15734,11 @@ async def create_studio_recipe_version(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/run",
-    dependencies=[Depends(require_right(Right.RUN_PIPELINES)), NoLoadingInACompositeCase],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/run",
+    dependencies=[Depends(require_right(Right.RUN_PIPELINES)), NoLoadingAComposite],
 )
 async def run_studio_recipe(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: RunnableStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.LOADER))],
     graph: GraphDep,
@@ -15894,7 +15871,7 @@ async def run_studio_recipe(
         ),
         principal=principal,
         recipe=recipe,
-        investigation_id=_case_of(investigation),
+        investigation_id="",
         source_location=body.source_location,
         trigger="manual",
     )
@@ -20524,7 +20501,7 @@ ScheduleExecutorDep = Annotated[ScheduleExecutor, Depends(get_schedule_executor)
 # --- External orchestration and Operations (ADR-141; the redesign's phase 10) --------------------
 
 #: Who may hand a pipeline's schedule to an orchestrator: who may schedule it (ADR-110 decision 3).
-_HANDS_A_SCHEDULE = [Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingInACompositeCase]
+_HANDS_A_SCHEDULE = [Depends(require_right(Right.SCHEDULE_PIPELINES)), NoLoadingAComposite]
 _NO_SUCH_PIPELINE = (
     "no pipeline this service identity may trigger has that id in that dataset: a pipeline is "
     "triggered only by the client it is owned externally by"
@@ -20532,11 +20509,11 @@ _NO_SUCH_PIPELINE = (
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/owned-externally",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/owned-externally",
     dependencies=[Depends(require_right(Right.SCHEDULE_PIPELINES))],
 )
 async def read_pipeline_owned_externally(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     studio_recipes: StudioRecipesDep,
 ) -> ExternallyOwnedInput | None:
@@ -20547,11 +20524,11 @@ async def read_pipeline_owned_externally(
 
 
 @app.put(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/owned-externally",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/owned-externally",
     dependencies=_HANDS_A_SCHEDULE,
 )
 async def mark_pipeline_owned_externally(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_APPROVER))],
     studio_recipes: StudioRecipesDep,
@@ -20578,7 +20555,7 @@ async def mark_pipeline_owned_externally(
         recipe.recipe_id,
         client_id=body.client_id,
         owner=principal.id,
-        case=_schedule_case_of(investigation),
+        case=None,
         now=datetime.now(UTC),
     )
     await audit.record(
@@ -20591,12 +20568,12 @@ async def mark_pipeline_owned_externally(
 
 
 @app.delete(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/owned-externally",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/owned-externally",
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=_HANDS_A_SCHEDULE,
 )
 async def clear_pipeline_owned_externally(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.SOURCE_APPROVER))],
     studio_recipes: StudioRecipesDep,
@@ -20691,11 +20668,11 @@ async def read_external_run(
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/quota",
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/quota",
     dependencies=[Depends(require_right(Right.RUN_PIPELINES))],
 )
 async def read_pipeline_quota(
-    investigation: InvestigationViewerDep,
+    dataset_id: StudioDatasetDep,
     recipe: AuthorizedStudioRecipeDep,
     principal: PrincipalDep,
     recipe_runs: RecipeRunsDep,
@@ -23847,12 +23824,3 @@ async def stream(websocket: WebSocket, investigation_id: str) -> None:
     finally:
         await pubsub.unsubscribe(channel)
         await pubsub.aclose()
-
-
-# ADR-140 Amendment 25 (draft, decision 2): every pipeline route of a case has its dataset twin,
-# made last, from the routes as they stand.
-DATASET_TWINS = register_dataset_twins(
-    app,
-    gate=StudioDatasetDep,
-    instead={refuse_loading_in_a_composite_case: refuse_loading_a_composite},
-)
