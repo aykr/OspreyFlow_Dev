@@ -248,7 +248,7 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
+          "work_cases",
           "trace_ownership",
           "triage_alerts"
         ]
@@ -281,7 +281,7 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
+          "work_cases",
           "trace_ownership",
           "triage_alerts"
         ]
@@ -314,7 +314,7 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
+          "work_cases",
           "trace_ownership",
           "triage_alerts"
         ]
@@ -355,7 +355,7 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
+          "work_cases",
           "trace_ownership",
           "triage_alerts"
         ]
@@ -388,7 +388,7 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
+          "work_cases",
           "trace_ownership",
           "triage_alerts"
         ]

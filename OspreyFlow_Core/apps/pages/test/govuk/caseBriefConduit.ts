@@ -8,7 +8,7 @@
  *  - `GET …/brief` (`investigate`, then any level), and its five writes: `PUT …/brief/priority`, `POST …/brief/requirements` (201),
  *    `PUT …/brief/requirements/{id}`, `DELETE` of it and `PUT …/requirements/{id}/status`.
  * What it refuses, in the routes' order: the router on the decoded path (another method 405; any other case path 500, recorded; any
- * other path 404); no bearer 401; an unknown one 401; **the right first** (`share_case` for a write, `investigate` for the brief's read:
+ * other path 404); no bearer 401; an unknown one 401; **the right first** (`work_cases` for a write, `investigate` for the brief's read:
  * 403 `right_required`, before the case's gate); then the case's gate: no such case, another unit and no level one 404
  * `investigation_not_found`, and a write below Author the gate's 403 (`InsufficientAccessError`'s words); then the body as FastAPI reads
  * `BriefTextBody` and `BriefStatusBody`, **`extra="forbid"`**: a key the model does not have (a `status` on an add, a `_csrf`) is 422
@@ -76,13 +76,13 @@ const AT = "2026-11-03T08:30:00Z";
 export function briefWorld(): BriefWorld {
   return {
     readers: {
-      author: { id: "acct-author", unit: "u-docks", rights: ["investigate", "share_case", "run_analysis"], levels: { "c-pier": "author", "c-quay": "author" } },
+      author: { id: "acct-author", unit: "u-docks", rights: ["investigate", "work_cases", "run_analysis"], levels: { "c-pier": "author", "c-quay": "author" } },
       authorNoRight: { id: "acct-author2", unit: "u-docks", rights: ["investigate"], levels: { "c-pier": "author" } },
-      editor: { id: "acct-editor", unit: "u-docks", rights: ["investigate", "share_case"], levels: { "c-pier": "editor" } },
-      viewer: { id: "acct-viewer", unit: "u-docks", rights: ["investigate", "share_case"], levels: { "c-pier": "viewer" } },
-      outsider: { id: "acct-outsider", unit: "u-docks", rights: ["investigate", "share_case"], levels: {} },
-      elsewhere: { id: "acct-elsewhere", unit: "u-other", rights: ["investigate", "share_case"], levels: { "c-pier": "author" } },
-      noInvestigate: { id: "acct-noinv", unit: "u-docks", rights: ["share_case"], levels: { "c-pier": "author" } },
+      editor: { id: "acct-editor", unit: "u-docks", rights: ["investigate", "work_cases"], levels: { "c-pier": "editor" } },
+      viewer: { id: "acct-viewer", unit: "u-docks", rights: ["investigate", "work_cases"], levels: { "c-pier": "viewer" } },
+      outsider: { id: "acct-outsider", unit: "u-docks", rights: ["investigate", "work_cases"], levels: {} },
+      elsewhere: { id: "acct-elsewhere", unit: "u-other", rights: ["investigate", "work_cases"], levels: { "c-pier": "author" } },
+      noInvestigate: { id: "acct-noinv", unit: "u-docks", rights: ["work_cases"], levels: { "c-pier": "author" } },
     },
     cases: [
       {
@@ -270,7 +270,7 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
       return send(options.writeAnswer.status, options.writeAnswer.body);
     }
     // The route's right, before the case's gate.
-    const needs = writing ? "share_case" : route === "trends" ? "run_analysis" : route === "brief" || route === "patterns" || route === "judgements" ? "investigate" : undefined;
+    const needs = writing ? "work_cases" : route === "trends" ? "run_analysis" : route === "brief" || route === "patterns" || route === "judgements" ? "investigate" : undefined;
     if (needs !== undefined && !reader.rights.includes(needs)) return send(403, { detail: { error: "right_required", right: needs } });
     const found = world.cases.find((c) => c.id === caseId);
     const level = found === undefined ? undefined : levelOf(found);

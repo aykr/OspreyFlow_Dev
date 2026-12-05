@@ -58,14 +58,6 @@ NOT_WALKED = ("views/", "conduit.ts", "v1.ts")
 
 #: `/v1/admin` routes no section calls, each with its reason.
 NOT_A_SECTION_S = {
-    # R89 (ADR-145 Amendment 21): Admin › Organisation and units' routes, ahead of its page (the
-    # access lane's part 4 adds the section, and this line goes with it).
-    r"^/v1/admin/units(/\{name\})?$": "Organisation and units, before its page",
-    # R90: Admin › Cases and a person's reach, ahead of their pages (part 4).
-    r"^/v1/admin/cases$": "Admin › Cases, before its page",
-    r"^/v1/admin/people/\{user_id\}/reach$": "What a person can reach, before its page",
-    # ADR-052 Amendment 14: Admin › Dashboards' choice of each dashboard's cases, before its page.
-    r"^/v1/admin/dashboards/\{client_id\}/cases$": "a dashboard's cases, before its page",
     # Monitoring › Lists calls these (`test_place_routes.py`'s first rule).
     r"^/v1/admin/screening-lists": "Monitoring › Lists",
     # ADR-090 Amendment 4 (L2.7): Admin's Proposed types is removed, proposals being decided on

@@ -79,12 +79,48 @@
       }
     },
     {
+      "request": "GET /v1/admin/people/p-alex/reach",
+      "status": 200,
+      "body": {
+        "unit": null,
+        "unit_on_the_list": false,
+        "datasets": [],
+        "cases": "works",
+        "clearance": null,
+        "handling_codes": []
+      }
+    },
+    {
       "request": "GET /v1/admin/people/p-blake/disable-plan",
       "status": 200,
       "body": {
         "person": "p-blake",
         "items": [],
         "not_yet_listed": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/people/p-blake/reach",
+      "status": 200,
+      "body": {
+        "unit": null,
+        "unit_on_the_list": false,
+        "datasets": [],
+        "cases": "none",
+        "clearance": null,
+        "handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/people/p-drew/reach",
+      "status": 200,
+      "body": {
+        "unit": null,
+        "unit_on_the_list": false,
+        "datasets": [],
+        "cases": "works",
+        "clearance": null,
+        "handling_codes": []
       }
     },
     {
@@ -169,6 +205,43 @@
       }
     },
     {
+      "request": "GET /v1/admin/units",
+      "status": 200,
+      "body": {
+        "units": [
+          {
+            "name": "unit-north",
+            "people": 0,
+            "datasets": 0,
+            "cases": 0
+          },
+          {
+            "name": "unit-south",
+            "people": 0,
+            "datasets": 0,
+            "cases": 0
+          }
+        ],
+        "not_on_the_list": [
+          {
+            "id": "p-alex",
+            "name": "Alex Example",
+            "unit": null
+          },
+          {
+            "id": "p-blake",
+            "name": "Blake Sample",
+            "unit": null
+          },
+          {
+            "id": "p-drew",
+            "name": "Drew Placeholder",
+            "unit": null
+          }
+        ]
+      }
+    },
+    {
       "request": "GET /v1/handling-scheme",
       "status": 200,
       "body": {
@@ -191,7 +264,7 @@
       "request": "GET /v1/me",
       "status": 200,
       "body": {
-        "id": "id-eyJxJn",
+        "id": "id-eyJ7hX",
         "clearance": "OFFICIAL-SENSITIVE",
         "org_unit": "unit-north",
         "roles": [],

@@ -137,7 +137,6 @@ function done(req: Request, at: string, words: string): SectionOutcome {
 
 export async function lifecyclePost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
   const action = body["action"];
-  if (action === "author") return authorPost(req, conduit, body);
   const id = personIdOf(body["person"]);
   if (id === undefined) return { kind: "not-found" };
   const found = await listFor(conduit, id);
@@ -180,30 +179,3 @@ async function answered(req: Request, reply: Reply | undefined, person: Person, 
   return reply.status === 403 || reply.status === 404 ? { kind: "not-found" } : notDone(502, person);
 }
 
-async function authorPost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
-  const caseId = personIdOf(body["case"]);
-  if (caseId === undefined) return { kind: "not-found" };
-  const list = await ask(conduit, v1("admin", "people"));
-  if (list?.status === 401) return ended(list.json);
-  if (list !== undefined && refused(list)) return { kind: "not-found" };
-  const rows = await ask(conduit, v1("admin", "people", "rows"));
-  if (rows?.status === 401) return ended(rows.json);
-  if (rows !== undefined && refused(rows)) return { kind: "not-found" };
-  const candidates = list?.status === 200 ? candidatesOf(list.json) : undefined;
-  const cases = rows?.status === 200 ? ((rows.json as { without_author?: { investigation_id?: unknown; name?: unknown }[] } | null)?.without_author ?? []) : undefined;
-  if (candidates === undefined || cases === undefined) return notDone();
-  const theCase = cases.find((c) => c.investigation_id === caseId);
-  if (theCase === undefined || typeof theCase.name !== "string") return { kind: "not-found" };
-  const account = personIdOf(body["account"]);
-  if (account === undefined) return lifecyclePage(422, undefined, { kind: "message", words: ADMIN_LIFECYCLE_WORDS.chooseAuthor(theCase.name) });
-  const who = candidates.find((c) => c.id === account);
-  if (who === undefined) return { kind: "not-found" };
-  const reply = await write(conduit, { method: "PUT", path: v1("admin", "cases", caseId, "authors", account) });
-  if (reply === undefined) return notDone();
-  if (reply.status === 401) return ended(reply.json);
-  if (reply.status === 204) return done(req, PEOPLE_HREF, ADMIN_LIFECYCLE_WORDS.authorNamed(who.name, theCase.name));
-  const detail = (reply.json as { detail?: { error?: unknown; message?: unknown } } | null)?.detail;
-  if (reply.status === 409 && detail?.error === "has_an_author") return lifecyclePage(409, undefined, { kind: "message", words: ADMIN_LIFECYCLE_WORDS.hasAnAuthor(theCase.name) });
-  if (reply.status === 409 && typeof detail?.message === "string") return lifecyclePage(409, undefined, { kind: "message", words: detail.message });
-  return reply.status === 403 || reply.status === 404 ? { kind: "not-found" } : notDone();
-}

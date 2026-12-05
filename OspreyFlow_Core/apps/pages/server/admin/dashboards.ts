@@ -45,7 +45,7 @@ declare module "express-session" {
 export const DASHBOARDS_HREF = "/admin?section=dashboards";
 /** A dashboard's client id as the query and the form carry it: `osprey-dashboard-<slug>` on Keycloak, an application id on Entra ID. */
 const CLIENT_ID = /^[A-Za-z0-9._:-]{1,128}$/;
-const QUERY_KEYS = new Set(["section", "new", "remove"]);
+const QUERY_KEYS = new Set(["section", "new", "remove", "cases"]);
 const NAME_MAX = 60;
 
 type Errors = { field: string; words: string }[];
@@ -118,6 +118,7 @@ function tableView(req: Request, identities: Identity[]): SectionOutcome {
       figures: fresh.text,
       failing: fresh.failing,
       remove: { href: `${DASHBOARDS_HREF}&remove=${encodeURIComponent(d.clientId)}`, words: W.removeLink(d.clientId) },
+      cases: { href: `${DASHBOARDS_HREF}&cases=${encodeURIComponent(d.clientId)}`, words: W.casesLink(d.clientId) },
     };
   });
   return page(200, W.title, { kind: "table", said: said ?? null, rows, newHref: `${DASHBOARDS_HREF}&new=1` }, true);
@@ -233,6 +234,55 @@ async function removePost(req: Request, conduit: Conduit, body: Record<string, u
   return notDone();
 }
 
+// ------------------------------------------------------------------------------------------------ the cases a dashboard pulls
+
+/** `GET /v1/admin/dashboards/{client_id}/cases`, read strictly: each open case of the unit, by name, and whether it is chosen. */
+function casesOf(body: unknown): { value: string; text: string; checked: boolean }[] | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const out: { value: string; text: string; checked: boolean }[] = [];
+  for (const row of body as unknown[]) {
+    const r = typeof row === "object" && row !== null ? (row as Record<string, unknown>) : {};
+    if (typeof r["id"] !== "string" || typeof r["name"] !== "string" || typeof r["chosen"] !== "boolean") return undefined;
+    out.push({ value: r["id"], text: r["name"], checked: r["chosen"] });
+  }
+  return out;
+}
+
+/** A dashboard's page (ADR-052 Amendment 14, the owner's answer to the access lane's Q2 (c)): the cases of the unit it may pull, as
+ * checkboxes ticked as the Conduit holds them, and Save. Another unit's dashboard, or one not held, is the route's 404: not there. */
+async function casesPage(conduit: Conduit, clientId: string, status = 200, problem?: string, ticked?: string[]): Promise<SectionOutcome> {
+  const reply = await ask(conduit, v1("admin", "dashboards", clientId, "cases"));
+  if (reply === undefined) return message(502, W.casesUnread);
+  if (reply.status === 401) return ended();
+  if (refused(reply)) return { kind: "not-found" };
+  const items = reply.status === 200 ? casesOf(reply.json) : undefined;
+  if (items === undefined) return message(502, W.casesUnread);
+  const shown = ticked === undefined ? items : items.map((i) => ({ ...i, checked: ticked.includes(i.value) }));
+  return page(status, problem ? `${W.errorPrefix} ${W.casesTitle(clientId)}` : W.casesTitle(clientId), { kind: "cases", clientId, items: shown, problem: problem ?? null }, true);
+}
+
+async function casesPost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
+  const clientId = body["client"];
+  if (typeof clientId !== "string" || !CLIENT_ID.test(clientId)) return { kind: "not-found" };
+  const raw = body["case_ids"];
+  const ticked = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]).filter((v): v is string => typeof v === "string");
+  let reply;
+  try {
+    reply = await conduit({ method: "PUT", path: v1("admin", "dashboards", clientId, "cases"), json: { case_ids: ticked } });
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return notDone();
+    throw error;
+  }
+  if (reply.status === 401) return ended();
+  if (reply.status === 200) {
+    req.session.dashboardsSaid = W.casesSaved(clientId);
+    return { kind: "see-other", location: `${DASHBOARDS_HREF}&cases=${encodeURIComponent(clientId)}` };
+  }
+  if (reply.status === 422) return casesPage(conduit, clientId, 422, W.caseRefused, ticked);
+  if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
+  return notDone();
+}
+
 // ------------------------------------------------------------------------------------------------ the section
 
 async function dashboardsGet(req: Request, access: Access): Promise<SectionOutcome> {
@@ -240,11 +290,22 @@ async function dashboardsGet(req: Request, access: Access): Promise<SectionOutco
   if (keys.some((k) => !QUERY_KEYS.has(k)) || keys.some((k) => typeof req.query[k] !== "string")) return { kind: "not-found" };
   const fresh = req.query["new"] as string | undefined;
   const remove = req.query["remove"] as string | undefined;
+  const chooseFor = req.query["cases"] as string | undefined;
   if ((fresh !== undefined && fresh !== "1") || (fresh !== undefined && remove !== undefined)) return { kind: "not-found" };
+  if (chooseFor !== undefined && (!CLIENT_ID.test(chooseFor) || fresh !== undefined || remove !== undefined)) return { kind: "not-found" };
   if (remove !== undefined && !CLIENT_ID.test(remove)) return { kind: "not-found" };
   if ("failed" in access) return unreadable(access.failed);
   if (fresh === "1") return formGet(access.conduit);
   if (remove !== undefined) return removeGet(access.conduit, remove);
+  if (chooseFor !== undefined) {
+    const out = await casesPage(access.conduit, chooseFor);
+    const said = req.session.dashboardsSaid;
+    if (said !== undefined && out.kind === "page") {
+      delete req.session.dashboardsSaid;
+      (out.context["view"] as Record<string, unknown>)["said"] = said;
+    }
+    return out;
+  }
   const read = await listFor(access.conduit);
   return stops(read) ? read : tableView(req, read.identities);
 }
@@ -253,8 +314,9 @@ async function dashboardsPost(req: Request, access: Access): Promise<SectionOutc
   if (Object.keys(req.query).some((k) => k !== "section")) return { kind: "not-found" };
   const body = (typeof req.body === "object" && req.body !== null ? req.body : {}) as Record<string, unknown>;
   const action = body["action"];
-  if (action !== "register" && action !== "remove") return { kind: "not-found" };
+  if (action !== "register" && action !== "remove" && action !== "cases") return { kind: "not-found" };
   if ("failed" in access) return notDone(access.failed);
+  if (action === "cases") return casesPost(req, access.conduit, body);
   return action === "register" ? registerPost(req, access.conduit, body) : removePost(req, access.conduit, body);
 }
 

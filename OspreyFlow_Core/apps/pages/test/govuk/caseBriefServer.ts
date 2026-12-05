@@ -1,7 +1,7 @@
 /**
  * The pages server started for the GOV.UK tree for the brief page's keyboard and scripts-off specs (slice GR1g1; scenario CS98 and CS99).
  * Its Conduit is `caseBriefConduit.ts`, which refuses what the brief's routes refuse and keeps each write, so a form sent by keyboard is
- * drawn back on the page. The signed-in person is the world's Author of the case holding `share_case`.
+ * drawn back on the page. The signed-in person is the world's Author of the case holding `work_cases`.
  */
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
