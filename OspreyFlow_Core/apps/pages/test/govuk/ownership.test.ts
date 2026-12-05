@@ -33,7 +33,7 @@
  * Every planted fault is the real page (or the real view, or the real answer) with one thing changed, run through the same function that
  * finds nothing in the real one (OW21, rule 15).
  */
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
 import { GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
@@ -505,7 +505,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     const e = await world();
     const res = await getAs(e, findOf("Aegean"));
     expect(res.status).toBe(200);
-    expect(calls(e.conduit)).toEqual([RIGHTS, SUGGEST, ...FRAME_READS]);
+    expect(calls(e.conduit)).toEqual([RIGHTS, SUGGEST, ...CASE_FRAME_READS]);
     expect(JSON.parse(e.conduit.calls[1]?.body ?? "")).toEqual({ query: "Aegean", ...WORLD.suggest_body });
     expect(suggestBody("Aegean")).toEqual({ query: "Aegean", ...WORLD.suggest_body });
     // The hidden "Aegean Hidden Freight" is not sent, so not offered: one match, the trust, a link to its page by name and type.
@@ -635,7 +635,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
   it("OW7: the threshold 40 is one trace at 40, said in the line, kept in the field, and a party below it is no longer named", async () => {
     const e = await world();
     const res = await getAs(e, entityOf("n-halcyon", "Organisation", "40"));
-    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 40), ...FRAME_READS]);
+    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 40), ...CASE_FRAME_READS]);
     expect(lineProblems(res.text, LINE_40, [CYCLE])).toEqual([]);
     expect(LINE_40).not.toContain("Dana Reed");
     // The pack's text field (0.7.5 batch 3, slice O1): the value kept, the decimal keyboard asked for.
@@ -646,7 +646,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     // With no threshold given, 25 is asked, as the route's default and the React place's.
     e.conduit.calls.splice(0);
     await getAs(e, entityOf("n-halcyon", "Organisation"));
-    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 25), ...FRAME_READS]);
+    expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 25), ...CASE_FRAME_READS]);
   });
 
   it("OW8: a threshold of 0, 150 or not a number is the React place's sentence in an error summary, the value kept, and nothing is asked", async () => {
@@ -690,7 +690,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     const e = await world();
     const res = await getAs(e, entityOf("n-petrov", "Person"));
     expect(res.status).toBe(200);
-    expect(calls(e.conduit)).toEqual([KYC("n-petrov"), ...FRAME_READS]);
+    expect(calls(e.conduit)).toEqual([KYC("n-petrov"), ...CASE_FRAME_READS]);
     expect(headings(mainOf(res.text)).map((h) => h.text)).toEqual(["A. Petrov", "Due diligence: A. Petrov"]);
     expect(res.text).not.toContain('id="threshold"');
     expect(ownersTable(res.text)).toBeUndefined();
@@ -838,7 +838,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     for (const [path, want] of reads) {
       e.conduit.calls.splice(0);
       await getAs(e, path).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-      expect(calls(e.conduit), path).toEqual([...want, ...FRAME_READS]);
+      expect(calls(e.conduit), path).toEqual([...want, ...CASE_FRAME_READS]);
       for (const call of e.conduit.calls) {
         expect(call.headers["authorization"]).toBe(`Bearer ${e.token}`);
         for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();

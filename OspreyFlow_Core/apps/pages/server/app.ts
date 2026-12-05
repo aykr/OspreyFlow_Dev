@@ -59,6 +59,7 @@ import { SIGNIN_ASSETS_PREFIX, signinAssetsHandler } from "./signinAssets.js";
 import { markingInFrame } from "./markingStrip.js";
 import { homeHandler } from "./home.js";
 import { placesInFrame, servedRoutes } from "./places.js";
+import { requestReads } from "./requestReads.js";
 import { caseBarInFrame } from "./caseBar.js";
 
 export interface AppDeps {
@@ -542,6 +543,8 @@ export function createApp(deps: AppDeps): Express {
   // never for the 404 page or any refusal.
   if (tree === "govuk") {
     // The marking strip's scheme read (slice SB2), wrapped first so that the places' rights are read before it in each render.
+    // What the request has read of the person's own case list, so the frame names the case without reading it twice (S2 (ii)).
+    app.use(requestReads());
     app.use(markingInFrame({ forward: deps.forward, floor: deps.frame?.marking ?? null }));
     app.use(placesInFrame({ forward: deps.forward, served: servedRoutes(deps.treeDir ?? treeFolder(tree)), log: deps.log ?? ((): void => undefined) }));
     app.use(caseBarInFrame()); // "Search this case" and Ask on a case page's own render (0.7.5 batch 8, R50 B); reads nothing.

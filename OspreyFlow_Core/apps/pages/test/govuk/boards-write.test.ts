@@ -30,7 +30,7 @@
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -328,7 +328,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const res = await getAs(w, listOf());
     expect(res.status).toBe(200);
     // And, once the form is offered, the case's saved views, for what a new board starts with (REQ-071).
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}`, RIGHTS_READ, `GET /v1/investigations/${CASE}/views`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}`, RIGHTS_READ, `GET /v1/investigations/${CASE}/views`, ...CASE_FRAME_READS]);
     const form = formFor(res.text, "make");
     expect(form).toBeDefined();
     expect(form?.method).toBe("post");
@@ -458,7 +458,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     expect(form?.inner).toMatch(new RegExp(`<button type="submit"[^>]*>\\s*${SHARE}\\s*</button>`));
     expect(mainText(before.text)).toContain(NOT_UNDONE);
     // The board, then (since GG4f1) its matches, the case's drawn watches and the person's own id.
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`, `GET ${base()}/b-quay/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `GET ${base()}/b-quay/pictures`, `GET ${base()}/b-quay/promotions`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`, `GET ${base()}/b-quay/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `GET ${base()}/b-quay/pictures`, `GET ${base()}/b-quay/promotions`, ...CASE_FRAME_READS]);
     w.conduit.calls.splice(0);
     const res = await share(w, "b-quay");
     expect(redirectProblems(res, boardOfPath("b-quay"))).toEqual([]);
@@ -543,7 +543,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     expect(form?.action).toBe(boardOfPath("b-quay"));
     expect(form?.hidden).toEqual({ _csrf: w.csrf, action: "delete" });
     expect(linksOf(asked.text).map((l) => l.href)).toContain(boardOfPath("b-quay"));
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`, ...CASE_FRAME_READS]);
     expect(w.conduit.audits).toEqual([]);
     w.conduit.calls.splice(0);
     const res = await remove(w, "b-quay");

@@ -37,7 +37,7 @@ import { fileURLToPath } from "node:url";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
-import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -739,7 +739,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
   it("DR10: the Conduit is asked once per render, as the person, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, pageOf(CASE, LEDGER.id)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [`GET ${readerOf(CASE, LEDGER.id)}`, ...FRAME_READS])).toEqual([]);
+    expect(callProblems(calls(w.conduit), [`GET ${readerOf(CASE, LEDGER.id)}`, ...CASE_FRAME_READS])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();

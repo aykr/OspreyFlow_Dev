@@ -43,7 +43,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardView } from "../../server/views/boardsWords.js";
 import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, NOT_FOUND_CASE, boardsConduit, openedOf, rightRefusal } from "./boardsConduit.js";
@@ -443,7 +443,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     // Tall man and Lark are Alex's, drawn on this board; Night crew is Blake's, a reference here; Hidden man is not sent.
     expect(offeredProblems(res.text, [{ label: "Tall man", item: "i-tall" }, { label: "Lark", item: "i-sensitive" }], true)).toEqual([]);
     // The board, then (since GG4f1) its matches, the case's drawn watches and the person's own id.
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`, ...CASE_FRAME_READS]);
     // A board showing one item or none offers no link.
     expect(hrefOf((await getAs(w, boardOf("b-lone"))).text, LINK)).toBeUndefined();
     // Blake's shared board, to Alex; Alex's own board, to Alex without the right to draw: nothing, and no drawing page.
@@ -467,12 +467,12 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(choose.status).toBe(200);
     expect(h1Of(choose.text)).toBe("Add an item to this board");
     expect(linksOf(choose.text).filter((l) => l.href.includes("&type=")).map((l) => [l.text, l.href])).toEqual(["Person", "Vessel", "Organisation"].map((t) => [t, addTypeOf(t)]));
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, ...CASE_FRAME_READS]);
     w.conduit.calls.splice(0);
     const page = await getAs(w, addTypeOf("Person"));
     expect(page.status).toBe(200);
     expect(h1Of(page.text)).toBe("New Person");
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, "GET /v1/ontology", ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, "GET /v1/ontology", ...CASE_FRAME_READS]);
     const form = formFor(page.text, "add-item");
     expect(form?.action).toBe(boardOf());
     expect(labelled(form)).toEqual({ label: "The person's name", "property.family_name": "Family name", source_note: "Source note" });

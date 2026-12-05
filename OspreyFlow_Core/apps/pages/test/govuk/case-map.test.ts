@@ -25,7 +25,7 @@
  *  - the page in the Default tree, its path not in the route list once                                                  -> MP34
  * MP31 (the keyboard) is the browser's alone (`case-map.spec.ts`).
  */
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -373,7 +373,7 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(calls(w.conduit).slice(0, 4)).toEqual([`GET /v1/investigations/${CASE}/views/v-depots`, "GET /v1/ontology", "GET /v1/map/providers", "POST /v1/analytics/geometries"]);
     // 0.7.5 batch 6: the heat layer's bins and the hotspot cells' histogram, read with the places since A1 (S3; lane a1).
     expect(calls(w.conduit).slice(4, 6)).toEqual(["POST /v1/analytics/geobins", "POST /v1/analytics/histogram"]);
-    expect(calls(w.conduit).slice(6)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`, ...FRAME_READS]);
+    expect(calls(w.conduit).slice(6)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`, ...CASE_FRAME_READS]);
     const asked = (JSON.parse(w.conduit.calls[3]?.body ?? "{}") as { geometry_refs: string[] }).geometry_refs;
     expect([...asked].sort()).toEqual(Array.from({ length: 12 }, (_, i) => `g-${i + 1}`).sort());
     expect(new Set(asked).size).toBe(asked.length);

@@ -25,6 +25,7 @@ import { request as httpsRequest } from "node:https";
 
 import { SessionEnded, accessTokenFor } from "./accessToken.js";
 import type { ForwardSettings } from "./config.js";
+import { noteRead } from "./requestReads.js";
 import type { SessionRecord } from "./sessionPolicy.js";
 
 export interface Reply {
@@ -167,7 +168,10 @@ export async function conduitFor(
     }
     if (response.status >= 500) log(`pages: studio: the Conduit answered ${response.status}`);
     const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-    return { status: response.status, json, text, ...(type ? { type } : {}) };
+    const reply: Reply = { status: response.status, json, text, ...(type ? { type } : {}) };
+    // The person's own case list, kept for this request alone, so the frame does not read it again (`requestReads.ts`).
+    noteRead(call.method ?? "GET", url, reply);
+    return reply;
   };
 }
 

@@ -31,7 +31,7 @@
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 import { FOOTER_HREFS } from "../support/footerStops.js";
-import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -486,7 +486,7 @@ const caseCalls = (id: string): string[] => {
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me", ...FRAME_READS];
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me", ...CASE_FRAME_READS];
 };
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 

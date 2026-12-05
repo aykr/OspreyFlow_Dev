@@ -15,13 +15,16 @@
  * - **Where you are** (0.7.5 group 4: FRAME_SKETCH_v3's context bar, which replaced the notification banner) is the page's place,
  *   linked to its first page, then the case's name where the page is a case's (its query names `case`): from the page's own view
  *   (`view.name` on About this case and the graph, the case it already read), else the name the page's render hands over (`caseName`)
- *   from a read it made of its own, the case or the case list. No other read is made for it (HM2's question 2 (a)): a case page that reads
- *   neither shows the place alone (the frame review's S2; the one-read alternative is the conductor's to rule). No count is drawn beside a place
+ *   from a read it made of its own, the case or the case list; else the frame reads the person's own case list once (`GET
+ *   /v1/investigations`, no filter), or reuses the page's own read of it in the same request (`requestReads.ts`), and takes the name from it (the owner's answer of 5 December 2026, 12:21, S2 (ii), which replaces
+ *   HM2's question 2 (a) for this crumb). The list holds only the cases the person holds a level on, so a case they cannot open is never
+ *   named (rule 3); a list refused or unreadable names nothing and leaves the frame as it is. No count is drawn beside a place
  *   (question 3 (a)). `views/context-bar.njk` draws it as a breadcrumb line.
  *
  * Nothing is drawn under the Default tree, and nothing is read for it.
  */
 import { gatherEntries } from "./gathered.js";
+import { caseListRead } from "./requestReads.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -151,16 +154,29 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const where = whereFor(current, settings.served, told.view, casePath && typeof caseQuery === "string" && caseQuery !== "", typeof told.caseName === "string" ? told.caseName : null);
       void (async () => {
         let rights: Set<string> | null = null;
+        let named = where;
         try {
           const conduit = await conduitFor(forward, auth);
           const reply = await conduit({ path: v1("me", "rights") });
           if (reply.status === 200) rights = rightsOf(reply.json);
+          // The case's name, the last crumb on every case's page (S2 (ii)), where neither the page's view nor its render named it: from
+          // the person's own case list, read only once the rights are (the crumb is drawn only then). Its own failure names nothing.
+          if (rights !== null && where.inCase && where.caseName === null && where.place !== null && typeof caseQuery === "string") {
+            try {
+              // The page's own read of the list where it made one in this request (`requestReads.ts`), else one read here.
+              const list = caseListRead() ?? (await conduit({ path: v1("investigations") }));
+              const name = list.status === 200 ? caseNameIn(list.json, caseQuery) : null;
+              if (name !== null) named = { ...where, caseName: name };
+            } catch {
+              named = where;
+            }
+          }
         } catch {
           // Unreachable, or the session could not be renewed: no places, and nothing said. The page answers for itself.
           rights = null;
         }
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
-        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), where };
+        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), where: named };
         render(view, places === undefined ? (opts as object) : { ...(opts as object), framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;

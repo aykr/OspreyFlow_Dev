@@ -22,7 +22,7 @@
  * Each check is red against the real page or calls with one thing changed (BD70, rule 15). The keyboard and scripts-off cases are
  * `keyboard/boards.spec.ts` BK11 and `scripts-off/boards.spec.ts` BO5 (BD68).
  */
-import { FRAME_READS } from "../support/frameRead.js";
+import { CASE_FRAME_READS, FRAME_READS } from "../support/frameRead.js";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -230,7 +230,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     w.conduit.calls.splice(0);
     const asked = await getAs(w, same?.href ?? "");
     expect(asked.status).toBe(200);
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, ...CASE_FRAME_READS]);
     expect(h1Of(asked.text)).toBe("R. Halloran is Rory Halloran?");
     expect(mainText(asked.text)).toContain("R. Halloran is Rory Halloran: this keeps a link in this case. Nothing is merged and neither item is changed. It cannot be undone here; withdrawing the drawn item takes it with it.");
     const form = formsOf(asked.text)[0];
@@ -339,7 +339,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
   it("BD66: one render asks the board, its matches, the drawn watches and /v1/me once each; a part that fails says so and the rest is drawn", async () => {
     const w = await world();
     await getAs(w, boardOf());
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`, ...FRAME_READS]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`, ...CASE_FRAME_READS]);
     for (const options of [{ matches_answer: { status: 500, body: {} } }, { matches_no_answer: true }, { matches_answer: { status: 200, body: { suggestions: "x", more: false } } }] as WorldOptions[]) {
       const f = await world(options);
       const res = await getAs(f, boardOf());
