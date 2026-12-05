@@ -403,3 +403,34 @@ async def test_a12_accepting_twice_writes_one_document(
         for finding in await graph.get_nodes(made, HOLDER):
             assert [s.document_id for s in finding.provenance.sources] == [document_id]
 
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="known defect, decision pending (report 2026-12-05 rulings-extract): the accept checks "
+    "for a node through the reader's access step only, so it writes onto a Document of that id "
+    "the reader cannot read; a complete fix needs an unfiltered existence check (ADR-127 decision "
+    "6 confines it to the ingest engine) or a create-only port write",
+)
+async def test_a12_an_accept_never_writes_onto_a_document_the_reader_cannot_read(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    """A Document of that id in data the case does not read: the accept leaves it exactly as it
+    was (its properties, its datasets, its marking), and the reader still cannot read it."""
+    document_id = f"doc-{new_id().lower()}-hidden"
+    everywhere = HOLDER.model_copy(update={"datasets": None})
+    async with factory.context() as graph:
+        tx = await graph.begin_transaction()
+        await graph.upsert_nodes([_document_write(document_id, dataset=ELSEWHERE)], tx)
+        await graph.commit_transaction(tx)
+        (before,) = await graph.get_nodes([document_id], everywhere)
+        first, _ = await _extract_and_preview(graph, candidates, document_id)
+        accept = f"/ingest/candidates/{first}/accept"
+        accepted, _ = await _send(graph, candidates, HOLDER, "POST", accept, {})
+        assert accepted.status_code == 200, accepted.text
+
+        (after,) = await graph.get_nodes([document_id], everywhere)
+        assert (after.properties, after.datasets, after.handling) == (
+            before.properties, before.datasets, before.handling
+        )  # fmt: skip
+        assert await graph.get_nodes([document_id], HOLDER) == []
