@@ -1570,10 +1570,10 @@ def test_the_fixture_check_fails_for_each_planted_fault(
 def test_the_fixture_check_fails_when_a_role_is_given_another_s_rights(routes_run: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]) -> None:
     data, real, refused = routes_run
     fixture = read(FIXTURE)
-    anchor = "reports_viewer: []"
+    anchor = "rule_author: []"
     assert anchor in fixture
-    found = fixture_problems(data, fixture.replace(anchor, 'reports_viewer: ["investigate"]'), real, refused)
-    assert any("reports_viewer" in message for message in found), found
+    found = fixture_problems(data, fixture.replace(anchor, 'rule_author: ["investigate"]'), real, refused)
+    assert any("rule_author" in message for message in found), found
 
 
 def test_the_stand_in_refuses_an_open_second_root_as_the_adapter_does() -> None:

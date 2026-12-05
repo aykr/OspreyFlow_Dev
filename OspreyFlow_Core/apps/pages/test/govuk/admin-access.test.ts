@@ -9,12 +9,12 @@
  *  - a unit added with more than its name, a duplicate or a blank name not said in words, the words lost    -> OU2
  *  - Remove offered for a unit something belongs to, a refused removal not said                            -> OU3
  *  - the section offered or answered without manage_people                                                 -> OU4
- *  - a case's dataset, unit or Author not drawn, No Author not flagged, anything of the case's contents     -> AC1
- *  - Change Author sending anything but the account, a refusal said in the route's words                   -> AC2
- *  - Admin › Cases without administer_system                                                               -> AC3
+ *  - a case's dataset, unit or Author not drawn, No Author not flagged, anything of the case's contents     -> CA1
+ *  - Change Author sending anything but the account, a refusal said in the route's words                   -> CA2
+ *  - Admin › Cases without administer_system                                                               -> CA3
  *  - a person's reach missing a part, or the unit typed rather than chosen from the list                   -> PR1
  *  - a dashboard's cases sent as anything but the ticked ids, a refusal not said                           -> DC1
- *  - a script, a hidden field a script would show                                                          -> AX1
+ *  - a script, a hidden field a script would show                                                          -> OA1
  */
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
@@ -198,7 +198,7 @@ describe("Admin › Organisation and units (R89)", () => {
 });
 
 describe("Admin › Cases (R90)", () => {
-  it("AC1: every case of the unit with the dataset it reads, its unit and Author, No Author flagged; a case's page says who can work it; never its contents", async () => {
+  it("CA1: every case of the unit with the dataset it reads, its unit and Author, No Author flagged; a case's page says who can work it; never its contents", async () => {
     const w = await world();
     const res = await getAs(w, CASES);
     expect(res.status).toBe(200);
@@ -221,7 +221,7 @@ describe("Admin › Cases (R90)", () => {
     expect(said(page.text)).not.toContain("c-oc");
   });
 
-  it("AC2: Change Author is one PUT naming the account, a 303 and a banner; a refusal is said in the page's words", async () => {
+  it("CA2: Change Author is one PUT naming the account, a 303 and a banner; a refusal is said in the page's words", async () => {
     const w = await world();
     const done = await postTo(w, CASES, { action: "author", case: "c-oc", account: "p-alex" });
     expect([done.status, done.headers["location"]]).toEqual([303, CASES]);
@@ -244,7 +244,7 @@ describe("Admin › Cases (R90)", () => {
     expect(said(none.text)).toContain(CW.choose);
   });
 
-  it("AC3: without administer_system, Admin › Cases and its writes are the page that is not there", async () => {
+  it("CA3: without administer_system, Admin › Cases and its writes are the page that is not there", async () => {
     const w = await world([MANAGE_PEOPLE]);
     const res = await getAs(w, CASES);
     expect(res.status).toBe(403);
@@ -325,7 +325,7 @@ describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendmen
 });
 
 describe("the access pages with scripts off", () => {
-  it("AX1: each page is whole without a script", async () => {
+  it("OA1: each page is whole without a script", async () => {
     const w = await world();
     for (const path of [UNITS, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`, CASES, `${CASES}&case=c-oc`, "/admin?section=people&person=p-priya"]) {
       const res = await getAs(w, path);

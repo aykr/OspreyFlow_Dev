@@ -2,7 +2,7 @@
 // rule 13; scenario CS13, CS25 and CS60): the same pages, the same stops in the same order, and each link and form still does what it
 // says, because the page needs no script. `../keyboard/cases.spec.ts` is the same walk with scripts on. New case (slice GR1b; scenario
 // CS41): every field is shown and the form posts with no script. The saved views (slice GR1d): a view is saved, shared and deleted by
-// plain forms. The settings page (slice GR1f1; scenario CS72): CO6 follows its link and walks it with no script. Changing what a case
+// plain forms. The settings page (slice GR1f1; scenario CS69): CO6 follows its link and walks it with no script. Changing what a case
 // reads (slice GR1f3; scenario CS84): CO7 chooses a dataset and sends the change with no script.
 import { expect, test } from "@playwright/test";
 
@@ -154,7 +154,7 @@ test.describe("the cases page with scripts switched off", () => {
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Backwards");
     });
   });
-  test("CO6 (CS72): with no script the settings page is whole, its link and its way back work by Enter, and its stops come in order", async ({ page }) => {
+  test("CO6 (CS69): with no script the settings page is whole, its link and its way back work by Enter, and its stops come in order", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       await page.getByRole("link", { name: "Settings and access" }).focus();

@@ -6,7 +6,7 @@
 // the case for the `govuk` tree against a fixture Conduit that refuses what the real routes refuse.
 // **New case** (slice GR1b; scenario CS40): CK5 walks the form's stops, chooses an existing dataset by the arrow keys, ticks a box by
 // Space and makes the case by Enter; CK6 makes one with a new dataset, from a refused name to the banner.
-// **The settings page** (slice GR1f1; scenario CS72): CK10 follows the case's "Settings and access" link by Enter, walks the page's
+// **The settings page** (slice GR1f1; scenario CS69): CK10 follows the case's "Settings and access" link by Enter, walks the page's
 // stops and goes back to the case by Enter. **Changing what a case reads** (slice GR1f3; scenario CS84): CK11 reaches the checked radio by
 // Tab, chooses another by the arrow keys and sends the change by Enter on the button, ending on the settings page with its sentence.
 // **The saved views** (slice GR1d) are forms: CK7 to CK9 save a view, share one and delete one by keyboard (Tab, typing and Enter; a
@@ -317,7 +317,7 @@ test.describe("a case's saved views with scripts", () => {
       await expect(page.getByRole("table", { name: "Saved views in this case" }).getByRole("rowheader")).toHaveText(["Shared manifests"]);
     });
   });
-  test("CK10 (CS72): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
+  test("CK10 (CS69): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
       // The settings' link comes after the contents (slice C1), and before every page the case has.

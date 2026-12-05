@@ -526,7 +526,8 @@ def fixture_problems(data: dict[str, Any]) -> list[str]:
     route = function_source(data["app"], "search_route")
     for words in (
         '"/v1/investigations/{investigation_id}/search"',
-        "Depends(require_right(Right.INVESTIGATE))",
+        # R90: the case's read asks investigate or read_cases (`require_case_read`), a Reports viewer's way in.
+        "Depends(require_case_read())",
         "investigation: InvestigationViewerDep",
         "raise HTTPException(status_code=422, detail=str(exc))",
     ):
@@ -742,11 +743,11 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         "the search route without its right",
         _replace(
             "app",
-            '    "/v1/investigations/{investigation_id}/search",\n    dependencies=[Depends(require_right(Right.INVESTIGATE))],\n',
+            '    "/v1/investigations/{investigation_id}/search",\n    dependencies=[Depends(require_case_read())],\n',
             '    "/v1/investigations/{investigation_id}/search",\n',
         ),
         fixture_problems,
-        "Right.INVESTIGATE",
+        "require_case_read",
     ),
 ]
 

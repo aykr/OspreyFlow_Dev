@@ -112,6 +112,7 @@ PATCH  /v1/investigations/{id}                 rename and/or set the case's doma
 DELETE /v1/investigations/{id}                 remove, softly (Author, or the unit's osprey-admin)
 GET    /v1/investigations/{id}/access          anyone who opens the case: their level, the case's unit and Author by name; to its Author holding work_cases, the dashboards granted it (ADR-052 Amendment 13); audited as get_investigation_access, naming no account or level
 GET    /v1/investigations/{id}/access/history  who made, renamed, handed over and removed the case, and when (Viewer)
+GET    /v1/investigations/{id}/author-candidates  Hand over's choice: who may be the case's Author besides its Author, as {id, name} sorted by name (enabled, not a system account, of the case's unit, holding work_cases; the same list the PUT checks); to its Author holding work_cases
 PUT    /v1/investigations/{id}/author/{account}  Hand over: another Analyst of the case's unit who can sign in (work_cases) becomes its one Author (Author, work_cases); 409 cannot_be_the_author, 409 home_case_kept; audited as hand_over_case (ADR-052 Amendment 13)
 ```
 
@@ -1451,6 +1452,7 @@ GET    /v1/investigations/{id}/models/engines              the same within a cas
 GET    /v1/admin/people                                    every person in the realm with roles, clearance and unit, no service account (ADR-112); manage_people
 PUT    /v1/admin/people/{user_id}/roles                    a person's roles set whole — the built-in roles, custom roles (role:<id>, 422 for one that does not exist), right:<name>, the old role names; anything else 422; 409 in words (ADR-145 Amendment 5): an administration right newly given by someone who does not hold it (beyond_your_rights), a team's role given to a service account (service_account), or a change leaving no enabled person holding manage_people (locks_out_administrators); manage_people
 GET    /v1/admin/people/rows                               Admin › People's row (R3, R1): each person's level in each open case of the administrator's own unit, their own or through a team (`through`), and the unit's cases no enabled person is Author of; never another unit's case; manage_people
+GET    /v1/admin/cases/{case_id}/author-candidates   *Change Author*'s choice: who may be the Author of a case of the administrator's own unit, as {id, name}; another unit's case is the missing case's 404; administer_system
 PUT    /v1/admin/cases/{case_id}/authors/{account_id}   *Change Author* (R90, Admin › Cases): a case of the administrator's own unit gets one new Author, with or without one now, held as Hand over is; another unit's case is the missing case's 404; administer_system
 GET    /v1/admin/cases                                     Admin › Cases (R90): every live case of the administrator's unit with the dataset it reads, its unit, its Authors by name and no_author; never its contents; administer_system
 GET    /v1/admin/people/{user_id}/reach                    "What <name> can reach" (R90): unit and whether it is on the list, the unit's datasets, works/reads/none, clearance, codes; never a list of cases; another unit's person 404; manage_people
