@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>OspreyFlow 0.7.5: Home cards, sketch for discussion</title>
+<style>
+  body { margin: 0; background: #ffffff; color: #0b0c0c; font-family: Arial, Helvetica, sans-serif; font-size: 19px; line-height: 1.32; }
+  .note { background: #fff7bf; color: #0b0c0c; border-bottom: 2px solid #b1b4b6; padding: 10px 30px; font-size: 16px; }
+  header { background: #f3f2f1; border-bottom: 1px solid #b1b4b6; padding: 14px 30px; display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
+  header .service { font-weight: bold; color: #0b0c0c; text-decoration: none; font-size: 19px; }
+  header a { color: #1d70b8; }
+  header .right { margin-left: auto; display: flex; gap: 20px; align-items: center; }
+  .phase { padding: 8px 30px; border-bottom: 1px solid #b1b4b6; font-size: 16px; }
+  .tag { background: #d2e2f1; color: #0c2d4a; padding: 2px 8px; margin-right: 8px; }
+  main { padding: 24px 30px 40px; max-width: 1100px; }
+  h1 { font-size: 48px; margin: 10px 0 6px; color: #0b0c0c; }
+  .who { color: #505a5f; margin: 0 0 30px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 30px; }
+  .card { border-top: 6px solid #1d70b8; padding-top: 14px; }
+  .card h2 { margin: 0 0 4px; font-size: 27px; }
+  .card h2 a { color: #1d70b8; }
+  .aud { font-weight: bold; margin: 0 0 10px; font-size: 16px; color: #0b0c0c; }
+  .desc { margin: 0 0 14px; }
+  .summary { background: #f3f2f1; padding: 14px 16px; margin: 0 0 14px; }
+  .summary p { margin: 0 0 6px; }
+  .summary p:last-child { margin: 0; }
+  .big { font-size: 64px; font-weight: bold; line-height: 1; margin: 0 0 4px !important; color: #0b0c0c; }
+  .ok { color: #00703c; font-weight: bold; }
+  .summary a, .guide a { color: #1d70b8; }
+  .guide { font-size: 16px; margin: 0; }
+  .label { display: inline-block; font-size: 14px; color: #505a5f; border: 1px solid #b1b4b6; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+  h2.section { font-size: 36px; margin: 46px 0 10px; }
+</style>
+</head>
+<body>
+<div class="note"><b>Sketch for discussion, 2 December 2026.</b> Not a screen of the product. Figures are invented. Layout and colours follow the GOV.UK look without the crown, logotype or GOV.UK typeface (the address is not on gov.uk). The design system decides final sizes.</div>
+<header>
+  <a class="service" href="#">OspreyFlow preview</a>
+  <a href="#">Analyse networks</a>
+  <a href="#">Load data</a>
+  <a href="#">Rules and alerts</a>
+  <span class="right"><a href="#">Your account</a> <a href="#">Sign out</a></span>
+</header>
+<div class="phase"><span class="tag">Beta</span>This is a new service.</div>
+<main>
+  <h1>Home</h1>
+  <p class="who">Signed in as Demo Analyst, with clearance OFFICIAL.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2><a href="#">Analyse networks</a></h2>
+      <p class="aud">For analysts</p>
+      <p class="desc">Work a case on the graph, map and timeline. Record assessments with their evidence, and build trends and report packs.</p>
+      <div class="summary">
+        <p><b>6 cases</b> open to you</p>
+        <p>Continue: <a href="#">Prison Intelligence Dataset (synthetic demo)</a></p>
+      </div>
+      <p class="guide"><a href="#">Read the analyst guide</a></p>
+    </section>
+
+    <section class="card">
+      <h2><a href="#">Load data</a></h2>
+      <p class="aud">For data engineers</p>
+      <p class="desc">Declare the domain model and the sources, then build pipelines on the dataset map. Each pipeline is tested before it loads.</p>
+      <div class="summary">
+        <p><b>5 of 8</b> types in the domain model are mapped</p>
+        <p><span class="ok">&#10003;</span> No rows held for review</p>
+      </div>
+      <p class="guide"><a href="#">Read the data engineer guide</a></p>
+    </section>
+
+    <section class="card">
+      <h2><a href="#">Rules and alerts</a></h2>
+      <p class="aud">For analysts and rule authors</p>
+      <p class="desc">Work the alerts that rules and watches raise, in one queue, and see what raises them.</p>
+      <div class="summary">
+        <p class="big">0</p>
+        <p>alerts waiting for you</p>
+        <p>0 in your team's queue, 0 claimed by you</p>
+      </div>
+      <p class="guide"><a href="#">Read the rules guide</a></p>
+    </section>
+
+    <section class="card">
+      <h2><a href="#">Admin</a> <span class="label">administrators only</span></h2>
+      <p class="aud">For administrators</p>
+      <p class="desc">Manage people, roles and datasets, and watch the services.</p>
+      <div class="summary">
+        <p><span class="ok">&#10003;</span> All 6 services healthy</p>
+      </div>
+      <p class="guide"><a href="#">Read the administration guide</a></p>
+    </section>
+  </div>
+
+  <h2 class="section">Recent cases</h2>
+  <p class="who">(The table of recent cases stays as it is in the preview.)</p>
+</main>
+</body>
+</html>

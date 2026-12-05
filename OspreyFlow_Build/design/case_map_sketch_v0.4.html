@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>Case map: how it could work (sketch 0.4)</title>
+<style>
+html,body{background:#ffffff;color:#0b0c0c;margin:0;height:100%}
+body{font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.35;display:flex;flex-direction:column}
+*{box-sizing:border-box}
+.note{font-size:13px;background:#f3f2f1;border-left:5px solid #1d70b8;padding:6px 12px;color:#0b0c0c}
+.head{padding:8px 14px;border-bottom:2px solid #0b0c0c;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;background:#ffffff}
+.head h1{font-size:20px;margin:0;color:#0b0c0c}
+.head .hint{color:#505a5f;font-size:14px}
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.mapwrap{position:relative;min-height:320px;background:#f4f1ea;overflow:hidden;border-right:2px solid #0b0c0c}
+canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas.drag{cursor:grabbing}canvas.draw{cursor:crosshair}
+canvas:focus-visible{outline:4px solid #ffdd00;outline-offset:-4px}
+.ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.ctl .grp{display:flex;flex-direction:column;border:2px solid #0b0c0c;background:#ffffff}
+.ctl button{width:40px;height:36px;border:0;border-bottom:1px solid #b1b4b6;background:#ffffff;color:#0b0c0c;font-size:17px;font-weight:700;cursor:pointer;font-family:inherit}
+.ctl button:last-child{border-bottom:0}
+.ctl button.wide{width:auto;padding:0 8px;font-size:13px}
+.ctl button.on{background:#0b0c0c;color:#ffffff}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffdd00;outline-offset:0;box-shadow:inset 0 0 0 2px #0b0c0c}
+.scale{position:absolute;left:10px;bottom:10px;background:#ffffff;border:1px solid #0b0c0c;padding:2px 6px;font-size:12px;color:#0b0c0c;z-index:3}
+.scale i{display:block;height:5px;border:2px solid #0b0c0c;border-top:0;margin-top:2px}
+.legend{position:absolute;left:10px;top:10px;background:#ffffff;border:1px solid #0b0c0c;padding:6px 8px;font-size:13px;color:#0b0c0c;z-index:3}
+.legend div{display:flex;align-items:center;gap:6px;margin:2px 0}
+.legend svg{flex:none}
+.card{position:absolute;pointer-events:none;background:#ffffff;border:2px solid #0b0c0c;padding:5px 8px;font-size:13px;color:#0b0c0c;z-index:4;max-width:240px;box-shadow:3px 3px 0 #b1b4b6;display:none}
+.card b{display:block;font-size:14px}
+.status{position:absolute;left:50%;transform:translateX(-50%);top:10px;background:#d2e2f1;border-left:5px solid #144e81;color:#0b0c0c;padding:6px 10px;font-size:14px;z-index:3;display:none;max-width:60%}
+.status button{margin-left:8px}
+
+.tl{position:absolute;left:150px;right:70px;bottom:10px;background:#ffffff;border:2px solid #0b0c0c;padding:6px 10px 8px;z-index:3;display:none}
+.tl .row1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tl .clock{font-size:20px;font-weight:700;min-width:64px;color:#0b0c0c}
+.tl input[type=range]{width:100%;margin:0;accent-color:#0b0c0c}
+.tl select{font-family:inherit;font-size:14px;height:32px;border:2px solid #0b0c0c;border-radius:0;background:#ffffff;color:#0b0c0c}
+.ticks{position:relative;height:16px;margin:4px 7px 0}
+.ticks span{position:absolute;top:0;width:3px;height:14px;margin-left:-1px}
+.ticks span.b{height:9px;top:5px}
+.ticks i{position:absolute;top:0;bottom:0;background:#f3f2f1;border-left:1px solid #505a5f;border-right:1px solid #505a5f}
+.sw{display:inline-block;width:26px;height:0;border-top:4px solid;vertical-align:middle;margin-right:6px}
+.warn{background:#fff7bf;border-left:5px solid #594d00;padding:6px 10px;color:#0b0c0c;font-size:14px;margin:8px 0}
+.side{display:flex;flex-direction:column;min-height:0;background:#ffffff}
+.tabs{display:flex;border-bottom:2px solid #0b0c0c;padding:8px 8px 0;gap:4px;flex-wrap:wrap}
+.tabs button{border:2px solid #0b0c0c;border-bottom:0;background:#f3f2f1;color:#0b0c0c;padding:5px 9px;font-size:14px;cursor:pointer;font-family:inherit}
+.tabs button.on{background:#0b0c0c;color:#ffffff}
+.pane{flex:1;min-height:0;overflow:auto;padding:10px 12px}
+h2{font-size:17px;margin:0 0 6px;color:#0b0c0c}
+h3{font-size:15px;margin:10px 0 4px;color:#0b0c0c}
+p{margin:0 0 8px;color:#0b0c0c}
+.hint{color:#505a5f;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;border-bottom:2px solid #0b0c0c;padding:4px 5px;color:#0b0c0c}
+td{border-bottom:1px solid #b1b4b6;padding:4px 5px;color:#0b0c0c}
+tr.row{cursor:pointer}tr.row:hover td{background:#f3f2f1}tr.sel td{background:#d2e2f1;font-weight:700}tr.dim td{color:#505a5f}
+.btn{font-family:inherit;font-size:14px;padding:6px 11px;border:2px solid #0b0c0c;background:#f3f2f1;color:#0b0c0c;cursor:pointer;border-radius:0}
+.btn.go{background:#00703c;border-color:#00703c;color:#ffffff}
+.btn.link{border:0;background:transparent;color:#1d70b8;text-decoration:underline;padding:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.detail{border:1px solid #505a5f;border-top:4px solid #1d70b8;padding:8px 10px;margin-bottom:10px;background:#ffffff}
+.big{font-size:30px;font-weight:700;line-height:1;color:#0b0c0c}
+.hb{display:grid;grid-template-columns:120px minmax(0,1fr) 34px;gap:6px;align-items:center;margin:3px 0;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;font-family:inherit;font-size:14px;color:#0b0c0c;padding:2px 0}
+.hb i{display:block;height:16px;background:#1d70b8}
+.hb.sel i{background:#0b0c0c}
+.hb:hover{background:#f3f2f1}
+label.ck{display:flex;gap:8px;align-items:center;margin:5px 0;color:#0b0c0c}
+input[type=checkbox]{width:20px;height:20px}
+textarea,input[type=text]{font-family:Consolas,Menlo,monospace;font-size:13px;border:2px solid #0b0c0c;border-radius:0;width:100%;color:#0b0c0c;background:#ffffff;padding:4px 6px}
+details summary{cursor:pointer;font-weight:700;color:#0b0c0c;margin:8px 0 4px}
+kbd{border:1px solid #505a5f;background:#f3f2f1;padding:0 4px;font-family:Consolas,Menlo,monospace;font-size:12px;color:#0b0c0c}
+.tag{display:inline-block;padding:0 6px;font-size:12px;border:1px solid #505a5f;background:#f3f2f1;color:#0b0c0c}
+@media (max-width:900px){.main{grid-template-columns:1fr;grid-template-rows:55vh auto}.mapwrap{border-right:0;border-bottom:2px solid #0b0c0c}}
+</style>
+</head>
+<body>
+<div class="note"><b>The approved design, version 0.4</b> (0.3 with the demo's own dates and the owner's answers of 3 December). It shows behaviour: it draws its own invented town and is not a guide to using the map library. the <b>Throw-overs</b> tab walks the prison story in four steps. The <b>Trail</b> tab plays a subject's sightings over time. It shows how the case map could behave. The town, the places and every figure are invented, and the map is drawn by this page, not by the product's map library. Sizes and colours are approximate. Drag to move, scroll to zoom, hold <kbd>Ctrl</kbd> or the right button and drag to turn and tilt.</div>
+<div class="head"><h1>Case map · Fenwick Moor throw-overs</h1><span class="hint" id="strip"></span></div>
+<div class="main">
+  <div class="mapwrap" id="wrap">
+    <canvas id="cv" tabindex="0" role="application" aria-label="Map of the places in this view. Arrow keys move, plus and minus zoom, Shift with an arrow turns or tilts, square brackets step from place to place."></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="status" id="status"></div>
+    <div class="ctl">
+      <div class="grp"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+      <div class="grp"><button id="rl" aria-label="Turn left">⟲</button><button id="rr" aria-label="Turn right">⟳</button><button id="north" class="wide" aria-label="Point north and lay flat">N ↑</button></div>
+      <div class="grp"><button id="tilt" class="wide" aria-pressed="false">3D</button></div>
+      <div class="grp"><button id="fit" class="wide">Fit</button><button id="full" class="wide">Full</button></div>
+    </div>
+    <div class="scale" id="scale"></div>
+    <div class="tl" id="tl"></div>
+    <div class="card" id="card"></div>
+  </div>
+  <div class="side">
+    <div class="tabs" id="tabs"></div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+<script>
+// ---------------------------------------------------------------- invented town
+var WW = 3000, WH = 2000, seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+function riverY(x) { return 1520 + 110 * Math.sin(x / 420) - x * 0.06; }
+function inWater(x, y) { if (x > 2350 && y > 1150 && x < 2900 && y < 1900) return true; var r = riverY(x); return y > r - 85 && y < r + 85; }
+var PARKS = [[820, 620, 1180, 980], [300, 1100, 520, 1300]];
+var PRISON = [1840, 140, 2160, 460];
+function inPark(x, y) { if (x > PRISON[0] - 30 && x < PRISON[2] + 30 && y > PRISON[1] - 30 && y < PRISON[3] + 30) return true; return PARKS.some(function (p) { return x > p[0] && x < p[2] && y > p[1] && y < p[3]; }); }
+var MAJOR = [{ n: "Quay Road", a: [0, 1100], b: [3000, 1100] }, { n: "North Parade", a: [0, 500], b: [3000, 500] }, { n: "Mill Lane", a: [600, 0], b: [600, 2000] }, { n: "Station Road", a: [1500, 0], b: [1500, 2000] }, { n: "Dock Approach", a: [2400, 0], b: [2400, 1150] }, { n: "Ferry Way", a: [600, 1100], b: [1500, 500] }];
+var MINOR = []; (function () { for (var x = 200; x < WW; x += 200) if ([600, 1500, 2400].indexOf(x) < 0) MINOR.push({ a: [x, 0], b: [x, 2000] }); for (var y = 100; y < WH; y += 200) if ([500, 1100].indexOf(y) < 0) MINOR.push({ a: [0, y], b: [3000, y] }); })();
+var RAIL = [[0, 300], [900, 340], [1500, 300], [2300, 180], [3000, 160]];
+var BLD = []; (function () {
+  for (var gx = 0; gx < WW; gx += 200) for (var gy = 100; gy < WH; gy += 200) {
+    var n = rnd() < 0.5 ? 2 : 3, s = 160 / n;
+    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) {
+      if (rnd() < 0.18) continue;
+      var x = gx + 20 + i * s + 4, y = gy + 20 + j * s + 4, w = s - 8 - rnd() * 10, d = s - 8 - rnd() * 10, cx = x + w / 2, cy = y + d / 2;
+      if (inWater(cx, cy) || inWater(x, y) || inWater(x + w, y + d) || inPark(cx, cy)) continue;
+      if (MAJOR.some(function (m) { return distSeg(cx, cy, m.a, m.b) < 34; })) continue;
+      var c = Math.max(0, 1 - Math.hypot(cx - 1500, cy - 800) / 1300), h = 6 + rnd() * 10 + c * c * 46 * rnd();
+      BLD.push({ p: [[x, y], [x + w, y], [x + w, y + d], [x, y + d]], h: h, cx: cx, cy: cy });
+    }
+  }
+})();
+// the prison's wings, as buildings inside the wall
+[[1880, 180, 70, 110, "A"], [1980, 180, 70, 110, "B"], [1880, 320, 70, 110, "C"], [1980, 320, 70, 110, "D"], [2070, 170, 34, 120, "E"], [2070, 310, 34, 130, "F"]].forEach(function (w) { BLD.push({ p: [[w[0], w[1]], [w[0] + w[2], w[1]], [w[0] + w[2], w[1] + w[3]], [w[0], w[1] + w[3]]], h: 15, cx: w[0] + w[2] / 2, cy: w[1] + w[3] / 2, wing: w[4] }); });
+// throw-overs by yard over two months (invented; the hotspots are the four yards by the east wall, beside Wing F)
+var YARDS = [["03", 2135, 185, 36], ["04", 2135, 265, 35], ["05", 2135, 345, 35], ["06", 2135, 425, 30], ["01", 1865, 165, 16], ["02", 1950, 160, 16], ["07", 1865, 300, 16], ["08", 1862, 440, 16], ["09", 1950, 445, 16], ["10", 2040, 160, 16], ["11", 2040, 445, 15], ["12", 1960, 300, 15]].map(function (y) { return { c: y[0], x: y[1], y: y[2], n: y[3] }; });
+var TODAY = [{ t: 108, y: "04", ref: "0147", item: "mobile phone" }, { t: 272, y: "03", ref: "0148", item: "drugs" }, { t: 215, y: "09", ref: "0149", item: "tobacco" }];
+function yard(c) { return YARDS.filter(function (y) { return y.c === c; })[0]; }
+function distSeg(px, py, a, b) { var vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * vx + (py - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(px - a[0] - t * vx, py - a[1] - t * vy); }
+var DISTRICTS = [["Old Town", 1500, 800], ["Harbour", 2600, 1500], ["Millside", 500, 780], ["Northfield", 2650, 300], ["South Bank", 1100, 1800]];
+// ---------------------------------------------------------------- invented case data
+var TYPES = { Depot: { c: "#5e2ca5", s: "sq" }, Address: { c: "#00703c", s: "ci" }, Berth: { c: "#1d70b8", s: "di" }, Camera: { c: "#b3400b", s: "tr" } };
+var PL = [
+  ["Quayside Depot A", "Depot", 2260, 1040, 48], ["Quayside Depot B", "Depot", 2330, 1085, 31], ["Mill Lane Store", "Depot", 640, 760, 12], ["Station Yard", "Depot", 1560, 330, 9],
+  ["14 Tanner Row", "Address", 1420, 860, 22], ["3 Chandler Court", "Address", 1385, 905, 6], ["61 North Parade", "Address", 1640, 440, 4], ["8 Ropewalk", "Address", 2180, 960, 17], ["27 Weir Street", "Address", 760, 1240, 3],
+  ["Berth 4", "Berth", 2480, 1260, 26], ["Berth 7", "Berth", 2620, 1320, 14], ["Ferry Steps", "Berth", 1010, 1400, 5],
+  ["Dock Gate camera", "Camera", 2400, 1130, 40], ["Station Road camera", "Camera", 1500, 640, 11], ["Mill bridge camera", "Camera", 600, 1380, 2],
+  ["Dock Approach ANPR", "Camera", 2400, 520, 7], ["Quay Road West ANPR", "Camera", 1000, 1100, 6], ["Station Road North ANPR", "Camera", 1500, 200, 5], ["Mill Lane ANPR", "Camera", 600, 500, 4], ["Perimeter east camera", "Camera", 2200, 300, 9], ["North Parade ANPR", "Camera", 1750, 500, 8]
+].map(function (r, i) { return { i: i, n: r[0], t: r[1], x: r[2], y: r[3], ev: r[4], mark: i % 5 === 0 ? "OFFICIAL-SENSITIVE" : "OFFICIAL" }; });
+var LK = [[0, 1], [0, 12], [0, 9], [1, 7], [4, 5], [4, 13], [4, 0], [2, 14], [3, 6], [9, 10], [7, 12], [11, 8], [2, 4], [3, 13]];
+// sightings: [place index, minutes after 06:00]. Each is one read by a camera; nothing is known between two reads.
+var SUBJ = {
+  A: { n: "Grey van", c: "#d4351c", dash: [10, 6], s: [[17, 91], [20, 96], [15, 100], [19, 104], [15, 113], [12, 125], [16, 200], [13, 255], [20, 262], [19, 268], [15, 276], [12, 290], [14, 390]] },
+  B: { n: "Blue hatchback", c: "#003078", dash: [3, 5], s: [[17, 50], [13, 58], [12, 66], [16, 115], [14, 130], [12, 224], [15, 260]] }
+};
+var T0 = 0, T1 = 400;
+function hm(m) { m = Math.round(m) + 360; return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + m % 60).slice(-2); }
+function posAt(sub, t) { var s = sub.s; if (t < s[0][1]) return null; for (var i = 0; i < s.length - 1; i++) if (t <= s[i + 1][1]) { var a = PL[s[i][0]], b = PL[s[i + 1][0]], k = (t - s[i][1]) / (s[i + 1][1] - s[i][1]); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, at: t - s[i][1] < 2 ? s[i][0] : s[i + 1][1] - t < 2 ? s[i + 1][0] : null }; } var l = PL[s[s.length - 1][0]]; return { x: l.x, y: l.y, at: t - s[s.length - 1][1] < 2 ? l.i : null, gone: true }; }
+function together() { var out = []; SUBJ.A.s.forEach(function (a) { SUBJ.B.s.forEach(function (b) { if (a[0] === b[0] && Math.abs(a[1] - b[1]) <= 10) out.push({ p: a[0], a: a[1], b: b[1] }); }); }); return out; }
+function ll(x, y) { return [(50.1 - y / 111320).toFixed(5), (-6.3 + x / (111320 * 0.6414)).toFixed(5)]; }
+function xy(lat, lng) { return [(lng + 6.3) * 111320 * 0.6414, (50.1 - lat) * 111320]; }
+// ---------------------------------------------------------------- state
+var cv = document.getElementById("cv"), g = cv.getContext("2d"), wrap = document.getElementById("wrap"), W = 0, H = 0, DPR = 1;
+var C = { x: 1500, y: 1000, z: 0.3, b: 0, p: 0 };
+var S = { tab: "Throw-overs", sel: null, hov: null, heat: false, links: true, bld: true, labels: true, places: true, draw: false, pts: [], boundary: null, only: false, pulse: 0, q: "", to: { on: false, step: 0 }, tr: { on: false, A: true, B: false, t: 0, from: 0, to: 400, play: false, speed: 15, tail: 120 } };
+function q(i) { return document.getElementById(i); }
+function esc(s) { var d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; }
+function toS(x, y, h) { var dx = x - C.x, dy = y - C.y, cb = Math.cos(C.b), sb = Math.sin(C.b), rx = dx * cb - dy * sb, ry = dx * sb + dy * cb; return [W / 2 + rx * C.z, H / 2 + ry * C.z * Math.cos(C.p) - (h || 0) * C.z * Math.sin(C.p)]; }
+function toW(sx, sy) { var rx = (sx - W / 2) / C.z, ry = (sy - H / 2) / (C.z * Math.cos(C.p)), cb = Math.cos(-C.b), sb = Math.sin(-C.b); return [C.x + rx * cb - ry * sb, C.y + rx * sb + ry * cb]; }
+function inPoly(x, y, P) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+function inside() { return S.boundary ? PL.filter(function (p) { return inPoly(p.x, p.y, S.boundary); }) : []; }
+function shown(p) { return !(S.only && S.boundary && !inPoly(p.x, p.y, S.boundary)); }
+// ---------------------------------------------------------------- drawing
+var need = true; function draw() { need = true; }
+function path(pts, close) { g.beginPath(); pts.forEach(function (p, i) { var s = toS(p[0], p[1]); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); if (close) g.closePath(); }
+function line(a, b, w, col, dash) { var s = toS(a[0], a[1]), e = toS(b[0], b[1]); g.beginPath(); g.moveTo(s[0], s[1]); g.lineTo(e[0], e[1]); g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); }
+function label(t, x, y, size, col, bold) { g.font = (bold ? "700 " : "") + size + "px Arial"; g.textAlign = "center"; g.lineJoin = "round"; g.lineWidth = 4; g.strokeStyle = "#ffffff"; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
+function shape(s, x, y, r, col, sel) {
+  g.beginPath();
+  if (s === "ci") g.arc(x, y, r, 0, 6.2832); else if (s === "sq") g.rect(x - r, y - r, 2 * r, 2 * r); else if (s === "di") { g.moveTo(x, y - r * 1.25); g.lineTo(x + r * 1.25, y); g.lineTo(x, y + r * 1.25); g.lineTo(x - r * 1.25, y); g.closePath(); } else { g.moveTo(x, y - r * 1.2); g.lineTo(x + r * 1.2, y + r); g.lineTo(x - r * 1.2, y + r); g.closePath(); }
+  g.fillStyle = col; g.fill(); g.lineWidth = sel ? 4 : 2; g.strokeStyle = sel ? "#0b0c0c" : "#ffffff"; g.stroke();
+  if (sel) { g.lineWidth = 2; g.strokeStyle = "#ffdd00"; g.stroke(); }
+}
+function clusters() {
+  var out = [], used = {}, vis = PL.filter(shown);
+  vis.forEach(function (p) { if (used[p.i]) return; var s = toS(p.x, p.y), m = [p]; used[p.i] = 1;
+    if (C.z < 0.42) vis.forEach(function (o) { if (used[o.i]) return; var t = toS(o.x, o.y); if (Math.hypot(t[0] - s[0], t[1] - s[1]) < 34) { m.push(o); used[o.i] = 1; } });
+    var sx = 0, sy = 0; m.forEach(function (o) { var t = toS(o.x, o.y); sx += t[0]; sy += t[1]; });
+    out.push({ m: m, x: sx / m.length, y: sy / m.length }); });
+  return out;
+}
+var CL = [];
+function render() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = "#f4f1ea"; g.fillRect(0, 0, W, H);
+  PARKS.forEach(function (p) { path([[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]], true); g.fillStyle = "#cfe3c4"; g.fill(); });
+  var up = [], dn = []; for (var x = -200; x <= WW + 200; x += 60) { up.push([x, riverY(x) - 85]); dn.unshift([x, riverY(x) + 85]); }
+  path(up.concat(dn), true); g.fillStyle = "#b5d0e8"; g.fill();
+  path([[2350, 1150], [2900, 1150], [2900, 1900], [2350, 1900]], true); g.fill();
+  for (var i = 0; i < RAIL.length - 1; i++) { line(RAIL[i], RAIL[i + 1], Math.max(2, 5 * C.z), "#6f777b"); line(RAIL[i], RAIL[i + 1], Math.max(1, 3 * C.z), "#ffffff", [8, 8]); }
+  if (C.z > 0.22) MINOR.forEach(function (r) { line(r.a, r.b, Math.max(1, 9 * C.z), "#ffffff"); });
+  MAJOR.forEach(function (r) { line(r.a, r.b, Math.max(3, 20 * C.z) + 2, "#b1b4b6"); });
+  MAJOR.forEach(function (r) { line(r.a, r.b, Math.max(3, 20 * C.z), "#fff6d6"); });
+  path([[PRISON[0], PRISON[1]], [PRISON[2], PRISON[1]], [PRISON[2], PRISON[3]], [PRISON[0], PRISON[3]]], true); g.fillStyle = "#e9e6df"; g.fill(); g.lineWidth = Math.max(3, 7 * C.z); g.strokeStyle = "#3d4447"; g.stroke();
+  if (S.to.on) YARDS.forEach(function (y) { var s = toS(y.x, y.y), r = Math.max(8, 150 * C.z) * (0.45 + y.n / 50), gr = g.createRadialGradient(s[0], s[1], 0, s[0], s[1], r), a = 0.2 + 0.55 * y.n / 36; gr.addColorStop(0, "rgba(148,37,20," + a + ")"); gr.addColorStop(1, "rgba(244,119,56,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(s[0], s[1], r, r * Math.cos(C.p), 0, 0, 6.2832); g.fill(); });
+  if (S.heat) PL.filter(shown).forEach(function (p) { var s = toS(p.x, p.y), r = Math.max(26, 190 * C.z) * (0.6 + p.ev / 60), gr = g.createRadialGradient(s[0], s[1], 0, s[0], s[1], r), a = 0.25 + 0.5 * p.ev / 48; gr.addColorStop(0, "rgba(148,37,20," + a + ")"); gr.addColorStop(0.5, "rgba(244,119,56," + a * 0.55 + ")"); gr.addColorStop(1, "rgba(255,221,0,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(s[0], s[1], r, r * Math.cos(C.p), 0, 0, 6.2832); g.fill(); });
+  if (S.boundary || S.pts.length) { var P = S.boundary || S.pts; path(P, !!S.boundary); if (S.boundary) { g.fillStyle = "rgba(29,112,184,0.14)"; g.fill(); } g.lineWidth = 3; g.strokeStyle = "#1d70b8"; g.setLineDash(S.boundary ? [] : [6, 5]); g.stroke(); g.setLineDash([]); P.forEach(function (p) { var s = toS(p[0], p[1]); g.beginPath(); g.arc(s[0], s[1], 5, 0, 6.2832); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 2; g.strokeStyle = "#1d70b8"; g.stroke(); }); }
+  if (S.bld && C.z > 0.3) {
+    var m = 80, vis = BLD.filter(function (b) { var s = toS(b.cx, b.cy); b.sy = s[1]; return s[0] > -m && s[0] < W + m && s[1] > -m && s[1] < H + m * 2; }).sort(function (a, b) { return a.sy - b.sy; }), ex = C.p > 0.04;
+    vis.forEach(function (b) {
+      var base = b.p.map(function (p) { return toS(p[0], p[1]); });
+      if (!ex) { g.beginPath(); base.forEach(function (s, i) { if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.closePath(); g.fillStyle = "#ddd5c8"; g.fill(); g.lineWidth = 1; g.strokeStyle = "#b9ae9d"; g.stroke(); return; }
+      var top = b.p.map(function (p) { return toS(p[0], p[1], b.h); });
+      for (var k = 0; k < 4; k++) { var n = (k + 1) % 4, ax = base[k], bx = base[n]; if ((bx[0] - ax[0]) * (top[k][1] - ax[1]) - (bx[1] - ax[1]) * (top[k][0] - ax[0]) > 0) continue; g.beginPath(); g.moveTo(ax[0], ax[1]); g.lineTo(bx[0], bx[1]); g.lineTo(top[n][0], top[n][1]); g.lineTo(top[k][0], top[k][1]); g.closePath(); g.fillStyle = Math.abs(bx[0] - ax[0]) > Math.abs(bx[1] - ax[1]) ? "#b9ae9d" : "#cabfae"; g.fill(); }
+      g.beginPath(); top.forEach(function (s, i) { if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.closePath(); g.fillStyle = "#ebe5da"; g.fill(); g.lineWidth = 1; g.strokeStyle = "#a89c89"; g.stroke();
+    });
+  }
+  if (S.links && S.places && !S.tr.on) LK.forEach(function (l) { var a = PL[l[0]], b = PL[l[1]]; if (!shown(a) || !shown(b)) return; var hot = S.sel !== null && (l[0] === S.sel || l[1] === S.sel); line([a.x, a.y], [b.x, b.y], hot ? 3.5 : 1.8, hot ? "#0b0c0c" : (S.sel !== null ? "rgba(80,90,95,0.35)" : "#505a5f")); });
+  if (S.labels) {
+    if (C.z > 0.5) MAJOR.forEach(function (r) { var s = toS((r.a[0] + r.b[0]) / 2 + 90, (r.a[1] + r.b[1]) / 2 + 40); label(r.n, s[0], s[1], 12, "#505a5f"); });
+    if (C.z < 1.3) DISTRICTS.forEach(function (d) { var s = toS(d[1], d[2]); label(d[0].toUpperCase(), s[0], s[1], C.z < 0.4 ? 12 : 14, "#3d4447", true); });
+    var s2 = toS(2620, 1700); label("Harbour basin", s2[0], s2[1], 12, "#144e81"); 
+  }
+  if (S.tr.on) ["A", "B"].forEach(function (k) { if (!S.tr[k]) return; var sub = SUBJ[k], T = S.tr, t = T.t;
+    for (var i = 0; i < sub.s.length - 1; i++) { var a = sub.s[i], b = sub.s[i + 1]; if (a[1] > t || a[1] < T.from) continue; var pa = PL[a[0]], pb = PL[b[0]], kk = Math.min(1, (t - a[1]) / (b[1] - a[1])), age = t - Math.min(t, b[1]), al = T.tail ? Math.max(0.12, 1 - age / T.tail) : 1;
+      g.globalAlpha = al; line([pa.x, pa.y], [pa.x + (pb.x - pa.x) * kk, pa.y + (pb.y - pa.y) * kk], 4, sub.c, sub.dash); g.globalAlpha = 1; }
+    sub.s.forEach(function (a, n) { if (a[1] > t || a[1] < T.from) return; var p = PL[a[0]], s = toS(p.x, p.y), al = T.tail ? Math.max(0.25, 1 - (t - a[1]) / T.tail) : 1; g.globalAlpha = al; g.beginPath(); g.arc(s[0], s[1], 13, 0, 6.2832); g.lineWidth = 4; g.strokeStyle = sub.c; g.stroke(); g.globalAlpha = 1; if (S.labels && al > 0.3) label(hm(a[1]), s[0] + (k === "A" ? -30 : 30), s[1] + 26 + (n % 2) * 13, 12, sub.c, true); });
+    var pos = posAt(sub, Math.max(t, 0)); if (pos && t >= T.from) { var s = toS(pos.x, pos.y); g.beginPath(); g.arc(s[0], s[1], 9, 0, 6.2832); if (pos.at !== null) { g.fillStyle = sub.c; g.fill(); g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke(); } else { g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 3; g.strokeStyle = sub.c; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]); g.fillStyle = sub.c; g.font = "700 11px Arial"; g.textAlign = "center"; g.fillText("?", s[0], s[1] + 4); } }
+  });
+  if (S.labels && C.z > 0.25) { var ps = toS(1930, 300); label("FENWICK MOOR PRISON", ps[0], ps[1] - (C.z > 0.6 ? 0 : 0), 13, "#0b0c0c", true); if (C.z > 0.9) { var wf = toS(2087, 375, C.p > 0.04 ? 15 : 0); label("Wing F", wf[0], wf[1], 12, "#0b0c0c", true); } }
+  if (S.to.on) { YARDS.forEach(function (y) { var s = toS(y.x, y.y), hot = y.n >= 30, r = hot ? 13 : 9; if (C.z < 0.5 && !hot) return; g.beginPath(); g.moveTo(s[0], s[1] - r); g.lineTo(s[0] + r, s[1]); g.lineTo(s[0], s[1] + r); g.lineTo(s[0] - r, s[1]); g.closePath(); g.fillStyle = hot ? "#942514" : "#ffffff"; g.fill(); g.lineWidth = 2; g.strokeStyle = hot ? "#ffffff" : "#942514"; g.stroke(); g.fillStyle = hot ? "#ffffff" : "#942514"; g.font = "700 11px Arial"; g.textAlign = "center"; g.fillText(y.n, s[0], s[1] + 4); });
+    if (S.tr.on) TODAY.forEach(function (i) { if (S.tr.t < i.t || i.t < S.tr.from) return; var y = yard(i.y), s = toS(y.x, y.y), fresh = Math.max(0, 1 - (S.tr.t - i.t) / 12); if (fresh > 0) { g.beginPath(); g.arc(s[0], s[1], 16 + 26 * (1 - fresh), 0, 6.2832); g.lineWidth = 4; g.strokeStyle = "rgba(148,37,20," + fresh + ")"; g.stroke(); } label("Throw-over " + hm(i.t) + ", yard " + i.y, s[0] - 96, s[1] + 4, 12, "#942514", true); }); }
+  CL = S.places ? clusters() : [];
+  CL.forEach(function (c) {
+    if (c.m.length > 1) { var tot = c.m.reduce(function (a, o) { return a + o.ev; }, 0); g.beginPath(); g.arc(c.x, c.y, 17, 0, 6.2832); g.fillStyle = "#0b0c0c"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#ffffff"; g.stroke(); g.fillStyle = "#ffffff"; g.font = "700 13px Arial"; g.textAlign = "center"; g.fillText(c.m.length, c.x, c.y + 4.5); return; }
+    var p = c.m[0], t = TYPES[p.t], r = 6 + Math.sqrt(p.ev) * 1.3, sel = S.sel === p.i, hov = S.hov === p.i;
+    if (S.pulse && sel) { g.beginPath(); g.arc(c.x, c.y, r + 10 + 14 * (1 - S.pulse), 0, 6.2832); g.lineWidth = 3; g.strokeStyle = "rgba(11,12,12," + S.pulse + ")"; g.stroke(); }
+    shape(t.s, c.x, c.y, hov ? r + 2 : r, t.c, sel);
+    if (S.labels && (sel || hov || C.z > 0.75)) label(p.n, c.x, c.y - r - 7, 13, "#0b0c0c", sel);
+  });
+  var mPer = 100 / C.z, nice = [20, 50, 100, 200, 500, 1000, 2000].filter(function (n) { return n <= mPer * 1.2; }).pop() || 20;
+  q("scale").innerHTML = (nice >= 1000 ? nice / 1000 + " km" : nice + " m") + "<i style='width:" + Math.round(nice * C.z) + "px'></i>";
+  q("strip").textContent = PL.filter(shown).length + " places · " + LK.length + " links · " + PL.reduce(function (a, p) { return a + p.ev; }, 0) + " events" + (S.boundary ? " · " + inside().length + " inside the boundary" : "") + " · facing " + ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((C.b * -180 / Math.PI) % 360 + 360) % 360 / 45) % 8] + (C.p > 0.04 ? ", tilted " + Math.round(C.p * 180 / Math.PI) + "°" : ", flat");
+}
+var lastT = 0;
+function loop(now) { var dt = Math.min(0.1, ((now || 0) - lastT) / 1000); lastT = now || 0; if (S.tr.on && S.tr.play) { S.tr.t += dt * S.tr.speed; if (S.tr.t >= S.tr.to) { S.tr.t = S.tr.to; S.tr.play = false; tline(); if (S.tab === "Throw-overs") panel(); } else tick(); need = true; } if (anim) stepAnim(); if (S.pulse > 0) { S.pulse = Math.max(0, S.pulse - 0.02); need = true; } if (need) { need = false; render(); } requestAnimationFrame(loop); }
+function size() { var r = wrap.getBoundingClientRect(); W = r.width; H = r.height; DPR = window.devicePixelRatio || 1; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); draw(); }
+// ---------------------------------------------------------------- camera
+var anim = null;
+function fly(to, ms) { anim = { f: { x: C.x, y: C.y, z: C.z, b: C.b, p: C.p }, t: to, s: performance.now(), d: ms || 450 }; }
+function stepAnim() { var k = Math.min(1, (performance.now() - anim.s) / anim.d), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; ["x", "y", "z", "b", "p"].forEach(function (a) { if (anim.t[a] !== undefined) C[a] = anim.f[a] + (anim.t[a] - anim.f[a]) * e; }); need = true; if (k >= 1) anim = null; }
+function clampZ(z) { return Math.max(0.14, Math.min(3.2, z)); }
+function zoomAt(f, sx, sy) { var w = toW(sx, sy); C.z = clampZ(C.z * f); var n = toW(sx, sy); C.x += w[0] - n[0]; C.y += w[1] - n[1]; draw(); }
+function fit() { var v = PL.filter(shown), xs = v.map(function (p) { return p.x; }), ys = v.map(function (p) { return p.y; }); if (!v.length) return; var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys); fly({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: clampZ(Math.min((W - 160) / (x1 - x0 + 1), (H - 160) / (y1 - y0 + 1))), b: 0, p: 0 }, 500); setTilt(false); }
+function setTilt(on) { q("tilt").className = "wide" + (on ? " on" : ""); q("tilt").setAttribute("aria-pressed", on); q("tilt").textContent = on ? "2D" : "3D"; }
+function select(i, go) { S.sel = i; if (i !== null && go) { var p = PL[i]; fly({ x: p.x, y: p.y, z: Math.max(C.z, 0.9) }); S.pulse = 1; } panel(); draw(); }
+// ---------------------------------------------------------------- pointer
+var D = null;
+function hit(sx, sy) { var best = null, bd = 16; CL.forEach(function (c) { var d = Math.hypot(c.x - sx, c.y - sy); if (d < bd) { bd = d; best = c; } }); return best; }
+cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+cv.addEventListener("pointerdown", function (e) { cv.focus(); var r = cv.getBoundingClientRect(); D = { x: e.clientX, y: e.clientY, sx: e.clientX - r.left, sy: e.clientY - r.top, turn: e.button === 2 || e.ctrlKey, moved: false, w: toW(e.clientX - r.left, e.clientY - r.top), b: C.b, p: C.p }; cv.setPointerCapture(e.pointerId); anim = null; });
+cv.addEventListener("pointermove", function (e) {
+  var r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  if (D) { var dx = e.clientX - D.x, dy = e.clientY - D.y; if (Math.abs(dx) + Math.abs(dy) > 4) D.moved = true;
+    if (D.turn) { C.b = D.b + dx * 0.006; C.p = Math.max(0, Math.min(1.05, D.p - dy * 0.006)); setTilt(C.p > 0.04); }
+    else if (D.moved) { cv.className = "drag"; var n = toW(sx, sy); C.x += D.w[0] - n[0]; C.y += D.w[1] - n[1]; }
+    hideCard(); draw(); return; }
+  var h = hit(sx, sy), was = S.hov; S.hov = h && h.m.length === 1 ? h.m[0].i : null; if (was !== S.hov) draw();
+  if (h && !S.draw) { var c = q("card"); c.innerHTML = h.m.length > 1 ? "<b>" + h.m.length + " places here</b>" + h.m.map(function (o) { return esc(o.n); }).join("<br>") + "<br><span style='color:#505a5f'>Press to zoom in</span>" : "<b>" + esc(h.m[0].n) + "</b>" + h.m[0].t + " · " + h.m[0].ev + " events · " + h.m[0].mark; c.style.display = "block"; c.style.left = Math.min(W - 250, sx + 16) + "px"; c.style.top = Math.min(H - 80, sy + 16) + "px"; cv.style.cursor = "pointer"; } else { hideCard(); cv.style.cursor = ""; }
+});
+function hideCard() { q("card").style.display = "none"; }
+cv.addEventListener("pointerup", function (e) {
+  var d = D; D = null; cv.className = S.draw ? "draw" : ""; if (!d || d.moved || d.turn) return;
+  if (S.draw) { S.pts.push(toW(d.sx, d.sy)); status(); panel(); draw(); return; }
+  var h = hit(d.sx, d.sy);
+  if (!h) { select(null); return; }
+  if (h.m.length > 1) { var w = toW(h.x, h.y); fly({ x: w[0], y: w[1], z: clampZ(C.z * 2.2) }); return; }
+  select(h.m[0].i, false); S.pulse = 1;
+});
+cv.addEventListener("pointerleave", function () { hideCard(); if (S.hov !== null) { S.hov = null; draw(); } });
+cv.addEventListener("dblclick", function (e) { if (S.draw) { S.pts.pop(); finish(); return; } var r = cv.getBoundingClientRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
+cv.addEventListener("wheel", function (e) { e.preventDefault(); var r = cv.getBoundingClientRect(); anim = null; zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+cv.addEventListener("keydown", function (e) {
+  var st = 70 / C.z, k = e.key, used = true, cb = Math.cos(-C.b), sb = Math.sin(-C.b);
+  function pan(rx, ry) { C.x += rx * cb - ry * sb; C.y += rx * sb + ry * cb; }
+  if (e.shiftKey && k === "ArrowLeft") C.b += 0.15; else if (e.shiftKey && k === "ArrowRight") C.b -= 0.15;
+  else if (e.shiftKey && k === "ArrowUp") { C.p = Math.min(1.05, C.p + 0.12); setTilt(true); } else if (e.shiftKey && k === "ArrowDown") { C.p = Math.max(0, C.p - 0.12); setTilt(C.p > 0.04); }
+  else if (k === "ArrowLeft") pan(-st, 0); else if (k === "ArrowRight") pan(st, 0); else if (k === "ArrowUp") pan(0, -st); else if (k === "ArrowDown") pan(0, st);
+  else if (k === "+" || k === "=") zoomAt(1.3, W / 2, H / 2); else if (k === "-") zoomAt(1 / 1.3, W / 2, H / 2);
+  else if (k === "]" || k === "[") { var v = PL.filter(shown), at = v.findIndex(function (p) { return p.i === S.sel; }); at = (at + (k === "]" ? 1 : v.length - 1) + (at < 0 && k === "[" ? 1 : 0)) % v.length; select(v[at].i, true); }
+  else if (k === "Enter" && S.draw) finish(); else if (k === "Escape" && S.draw) cancelDraw(); else used = false;
+  if (used) { e.preventDefault(); draw(); }
+});
+// ---------------------------------------------------------------- boundary
+function status() { var s = q("status"); if (!S.draw) { s.style.display = "none"; return; } s.style.display = "block"; s.innerHTML = "<b>Drawing a boundary.</b> Press the map to add each corner (" + S.pts.length + " so far). " + (S.pts.length >= 3 ? "<button class='btn go' data-act='finish'>Finish</button>" : "At least three.") + "<button class='btn' data-act='cancel'>Cancel</button>"; }
+function startDraw() { S.draw = true; S.pts = []; S.boundary = null; S.only = false; cv.className = "draw"; S.tab = "Boundary"; status(); panel(); draw(); cv.focus(); }
+function finish() { if (S.pts.length < 3) return; S.boundary = S.pts; S.pts = []; S.draw = false; cv.className = ""; status(); panel(); draw(); }
+function cancelDraw() { S.draw = false; S.pts = []; cv.className = ""; status(); panel(); draw(); }
+// ---------------------------------------------------------------- the timeline under the map
+function tline() { var el = q("tl"), T = S.tr; if (!T.on) { el.style.display = "none"; return; } el.style.display = "block";
+  var ticks = "<i style='left:" + (100 * T.from / T1) + "%;width:" + (100 * (T.to - T.from) / T1) + "%'></i>";
+  ["A", "B"].forEach(function (k) { if (T[k]) SUBJ[k].s.forEach(function (a) { ticks += "<span class='" + (k === "B" ? "b" : "") + "' style='left:" + (100 * a[1] / T1) + "%;background:" + SUBJ[k].c + "' title='" + hm(a[1]) + " " + esc(PL[a[0]].n) + "'></span>"; }); });
+  el.innerHTML = "<div class='row1'><button class='btn go' data-act='play' id='playb'>" + (T.play ? "Pause" : "Play") + "</button><button class='btn' data-act='step' data-v='-1' aria-label='Previous sighting'>◀ Sighting</button><button class='btn' data-act='step' data-v='1' aria-label='Next sighting'>Sighting ▶</button><span class='clock' id='clock'>" + hm(T.t) + "</span><label for='spd' style='font-weight:700'>Speed</label><select id='spd'>" + [[5, "5 minutes a second"], [15, "15 minutes a second"], [60, "1 hour a second"]].map(function (o) { return "<option value='" + o[0] + "'" + (T.speed === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select><span class='hint'>" + hm(0) + " to " + hm(T1) + ", Sunday 8 March 2026 (invented)</span></div><div class='ticks'>" + ticks + "</div><input type='range' id='head' min='0' max='" + T1 + "' step='1' value='" + Math.round(T.t) + "' aria-label='Time'>"; }
+function tick() { var c = q("clock"), h = q("head"); if (c) c.textContent = hm(S.tr.t); if (h) h.value = Math.round(S.tr.t); }
+function setTrail(on) { S.tr.on = on; if (on) { S.tr.t = S.tr.from; S.sel = null; } S.tr.play = false; tline(); panel(); draw(); }
+// ---------------------------------------------------------------- side panel
+var TABS = ["Throw-overs", "Places", "Trail", "Hotspots", "Boundary", "Layers", "Keys"];
+function panel() {
+  q("tabs").innerHTML = TABS.map(function (t) { return "<button data-act='tab' data-v='" + t + "' class='" + (S.tab === t ? "on" : "") + "'>" + t + "</button>"; }).join("");
+  var h = "";
+  if (S.sel !== null) { var p = PL[S.sel], near = LK.filter(function (l) { return l[0] === p.i || l[1] === p.i; }).map(function (l) { return PL[l[0] === p.i ? l[1] : l[0]]; }), c = ll(p.x, p.y);
+    h += "<div class='detail'><h2>" + esc(p.n) + "</h2><p class='hint'>" + p.t + " · <span class='tag'>" + p.mark + "</span></p><table><tr><td>Events here</td><td><b>" + p.ev + "</b></td></tr><tr><td>Position</td><td>" + c[0] + ", " + c[1] + "</td></tr><tr><td>Linked to</td><td>" + (near.map(function (o) { return "<button class='btn link' data-act='go' data-v='" + o.i + "'>" + esc(o.n) + "</button>"; }).join(", ") || "nothing in this view") + "</td></tr></table><div class='bar'><button class='btn'>Open in the graph</button><button class='btn'>Open the record</button><button class='btn link' data-act='unsel'>Close</button></div></div>"; }
+  if (S.tab === "Places") {
+    var rows = PL.filter(function (p) { return !S.q || p.n.toLowerCase().indexOf(S.q) >= 0 || p.t.toLowerCase().indexOf(S.q) >= 0; });
+    h += "<h2>Places in this view</h2><label for='flt' style='font-weight:700'>Filter</label><input type='text' id='flt' value='" + esc(S.q) + "' placeholder='name or type' style='margin:3px 0 8px'><table><tr><th>Place</th><th>Type</th><th>Events</th></tr>" + rows.map(function (p) { return "<tr class='row" + (S.sel === p.i ? " sel" : "") + (shown(p) ? "" : " dim") + "' data-act='go' data-v='" + p.i + "' tabindex='0'><td>" + esc(p.n) + "</td><td>" + p.t + "</td><td>" + p.ev + "</td></tr>"; }).join("") + "</table><p class='hint' style='margin-top:8px'>Choose a row and the map moves to it. Choose a place on the map and its row is marked.</p>";
+  }
+  if (S.tab === "Throw-overs") { var st = S.to.step, names = ["Where and when", "Who was near", "Play one morning", "Who is behind it"];
+    h += "<h2>Throw-overs at Fenwick Moor</h2><p class='hint'>An invented prison and invented data. Four steps, each a button; the map follows.</p><div class='bar'>" + names.map(function (n, i) { return "<button class='btn" + (st === i + 1 ? " go" : "") + "' data-act='tostep' data-v='" + (i + 1) + "'>" + (i + 1) + ". " + n + "</button>"; }).join("") + "</div>";
+    if (st === 0) h += "<p>Items are thrown over the wall into the exercise yards. The incident log, the number-plate cameras on the approach roads, the perimeter cameras and the prisoners' phone records are four separate sources. Press step 1.</p>";
+    if (st === 1) h += "<h3>1. Where and when</h3><p><span class='big'>262</span> throw-overs in two months. <b>136</b> of them land in four yards by the east wall, beside Wing F.</p><table><tr><th>Yard</th><th>Beside</th><th>Throw-overs</th></tr>" + YARDS.slice(0, 5).map(function (y) { return "<tr><td>Yard " + y.c + "</td><td>" + (y.n >= 30 ? "Wing F, east wall" : "Wing A") + "</td><td>" + y.n + "</td></tr>"; }).join("") + "<tr><td colspan='2'>Seven other yards</td><td>15 or 16 each</td></tr></table><p style='margin-top:8px'>They peak on <b>Sundays</b>, between <b>08:00 and 11:00</b> and between <b>13:00 and 15:00</b>.</p><p class='hint'>This much the demo holds today. The next three steps need vehicles and cameras, which it does not hold yet.</p>";
+    if (st === 2) h += "<h3>2. Who was near</h3><p>A boundary is drawn round the perimeter road. Which vehicles were read inside it within <b>15 minutes</b> of a throw-over, more than once?</p><p class='hint'>The person sets the tolerance. 15 minutes is the default, and the page always shows it.</p><table><tr><th>Vehicle</th><th>Near a throw-over</th><th>On</th></tr><tr class='row sel' data-act='tostep' data-v='3' tabindex='0'><td>Grey van</td><td>14 times</td><td>9 days</td></tr><tr><td>White pickup</td><td>6 times</td><td>5 days</td></tr><tr><td>Blue hatchback</td><td>2 times</td><td>2 days</td></tr><tr class='dim'><td>431 other vehicles</td><td>once or never</td><td></td></tr></table><div class='warn'><b>Inferred.</b> Near in time and place. It is a reason to look, not evidence of taking part, and the page says so wherever it is shown.</div><p class='hint'>This list is the one part that needs new work in the Conduit: matching reads to incidents across every vehicle.</p>";
+    if (st === 3) h += "<h3>3. Play one morning</h3><p>The grey van on Sunday morning, from 07:20 to 08:15. In from the north, along the east wall at 07:44, a throw-over into yard 04 at <b>07:48</b>, out by Dock Approach at 07:53.</p><div class='bar'><button class='btn go' data-act='play'>" + (S.tr.play ? "Pause" : "Play") + "</button><button class='btn' data-act='tostep' data-v='3'>Start again</button><button class='btn' data-act='again'>The 10:32 throw-over</button></div><p class='hint'>The timeline under the map drives it. Tilt the map with <b>3D</b> to look along the wall.</p><div class='warn'><b>Between two cameras the position is not known.</b> The broken line is not a route.</div>";
+    if (st === 4) h += "<h3>4. Who is behind it</h3><svg viewBox='0 0 340 300' width='100%' role='img' aria-label='The van, its keeper, a prisoner on Wing F and a phone call'><g font-family='Arial' font-size='12' fill='#0b0c0c'><rect x='10' y='10' width='130' height='40' fill='#ffffff' stroke='#942514' stroke-width='2'/><text x='75' y='27' text-anchor='middle' font-weight='700'>Throw-over 0147</text><text x='75' y='43' text-anchor='middle'>07:48, yard 04</text><rect x='200' y='10' width='130' height='40' fill='#ffffff' stroke='#d4351c' stroke-width='2'/><text x='265' y='27' text-anchor='middle' font-weight='700'>Grey van</text><text x='265' y='43' text-anchor='middle'>read 07:44, east wall</text><line x1='140' y1='30' x2='200' y2='30' stroke='#0b0c0c' stroke-width='2' stroke-dasharray='5 4'/><text x='170' y='22' text-anchor='middle' font-size='11'>seen near</text><text x='170' y='44' text-anchor='middle' font-size='11' font-style='italic'>inferred</text><rect x='200' y='100' width='130' height='40' fill='#ffffff' stroke='#0b0c0c' stroke-width='2'/><text x='265' y='117' text-anchor='middle' font-weight='700'>The van\u2019s keeper</text><text x='265' y='133' text-anchor='middle'>a person outside</text><line x1='265' y1='50' x2='265' y2='100' stroke='#0b0c0c' stroke-width='2'/><text x='272' y='80' font-size='11'>keeper of</text><rect x='200' y='190' width='130' height='40' fill='#ffffff' stroke='#0b0c0c' stroke-width='2'/><text x='265' y='207' text-anchor='middle' font-weight='700'>An outside number</text><text x='265' y='223' text-anchor='middle'>the keeper\u2019s phone</text><line x1='265' y1='140' x2='265' y2='190' stroke='#0b0c0c' stroke-width='2'/><text x='272' y='170' font-size='11'>uses</text><rect x='10' y='190' width='130' height='40' fill='#ffffff' stroke='#0b0c0c' stroke-width='2'/><text x='75' y='207' text-anchor='middle' font-weight='700'>A prisoner, Wing F</text><text x='75' y='223' text-anchor='middle'>PIN phone account</text><line x1='140' y1='210' x2='200' y2='210' stroke='#0b0c0c' stroke-width='2'/><text x='170' y='202' text-anchor='middle' font-size='11'>called 07:22</text><line x1='75' y1='190' x2='75' y2='50' stroke='#0b0c0c' stroke-width='2'/><text x='82' y='120' font-size='11'>yard 04 is</text><text x='82' y='134' font-size='11'>Wing F\u2019s yard</text><text x='170' y='270' text-anchor='middle' font-size='12'>Solid: recorded by a source. Broken: inferred.</text></g></svg><p>A call from a Wing F prisoner at <b>07:22</b>. The van at the east wall at <b>07:44</b>. The throw-over at <b>07:48</b>. Four sources that nobody had joined now point at one person.</p><div class='bar'><button class='btn'>Open in the graph</button><button class='btn'>Save as a view</button></div>";
+  }
+  if (S.tab === "Trail") { var T = S.tr;
+    h += "<h2>Trail</h2><p class='hint'>Play where a subject was seen, in time order, from camera and number-plate reads. Subjects are chosen from this list, or sent here from the graph with \"Play on the map\".</p>";
+    if (!T.on) h += "<div class='bar'><button class='btn go' data-act='trail' data-v='1'>Show the trail</button></div>";
+    else {
+      h += "<h3>Subjects</h3>" + ["A", "B"].map(function (k) { return "<label class='ck'><input type='checkbox' data-sub='" + k + "'" + (T[k] ? " checked" : "") + "><span class='sw' style='border-top-color:" + SUBJ[k].c + ";border-top-style:" + (k === "A" ? "dashed" : "dotted") + "'></span>" + SUBJ[k].n + " <span class='hint'>(" + SUBJ[k].s.length + " sightings)</span></label>"; }).join("");
+      h += "<div class='warn'><b>Between two sightings the position is not known.</b> The broken line joins sightings in time order. It is not a route. The hollow marker with a question mark shows only that time is passing.</div>";
+      h += "<h3>Time slice</h3><label for='tfrom'>From <b>" + hm(T.from) + "</b></label><input type='range' id='tfrom' min='0' max='" + T1 + "' step='5' value='" + T.from + "' style='width:100%'><label for='tto'>To <b>" + hm(T.to) + "</b></label><input type='range' id='tto' min='0' max='" + T1 + "' step='5' value='" + T.to + "' style='width:100%'>";
+      h += "<label for='tail' style='font-weight:700;display:block;margin-top:6px'>How long the trail stays</label><select id='tail' style='font-family:inherit;font-size:14px;height:32px;border:2px solid #0b0c0c;background:#ffffff;color:#0b0c0c'>" + [[30, "30 minutes"], [120, "2 hours"], [0, "The whole slice"]].map(function (o) { return "<option value='" + o[0] + "'" + (T.tail === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+      var tg = T.A && T.B ? together() : [];
+      if (T.A && T.B) h += "<h3>Seen at the same camera within 10 minutes</h3>" + (tg.length ? "<table><tr><th>Camera</th><th>" + SUBJ.A.n + "</th><th>" + SUBJ.B.n + "</th></tr>" + tg.map(function (r) { return "<tr class='row' data-act='jump' data-v='" + Math.min(r.a, r.b) + "' tabindex='0'><td>" + esc(PL[r.p].n) + "</td><td>" + hm(r.a) + "</td><td>" + hm(r.b) + "</td></tr>"; }).join("") + "</table>" : "<p>None in this slice.</p>");
+      var all = []; ["A", "B"].forEach(function (k) { if (T[k]) SUBJ[k].s.forEach(function (a, i) { all.push({ k: k, p: a[0], t: a[1], gap: i ? a[1] - SUBJ[k].s[i - 1][1] : null }); }); }); all.sort(function (a, b) { return a.t - b.t; });
+      h += "<h3>Sightings</h3><table><tr><th>Time</th><th>Subject</th><th>Seen at</th><th>Since last</th></tr>" + all.filter(function (r) { return r.t >= T.from && r.t <= T.to; }).map(function (r) { return "<tr class='row" + (Math.abs(r.t - T.t) < 1 ? " sel" : "") + "' data-act='jump' data-v='" + r.t + "' tabindex='0'><td>" + hm(r.t) + "</td><td><span class='sw' style='width:14px;border-top-color:" + SUBJ[r.k].c + "'></span>" + SUBJ[r.k].n + "</td><td>" + esc(PL[r.p].n) + "</td><td>" + (r.gap === null ? "first" : r.gap >= 60 ? Math.floor(r.gap / 60) + " h " + r.gap % 60 + " min" : r.gap + " min") + "</td></tr>"; }).join("") + "</table><div class='bar'><button class='btn' data-act='trail' data-v='0'>Hide the trail</button></div>";
+    }
+  }
+  if (S.tab === "Hotspots") { var mx = Math.max.apply(0, PL.map(function (p) { return p.ev; })); h += "<h2>Hotspot cells</h2><p class='hint'>Where events are densest. Choose a bar and the map moves to that place and marks it.</p>" + PL.slice().sort(function (a, b) { return b.ev - a.ev; }).slice(0, 10).map(function (p) { return "<button class='hb" + (S.sel === p.i ? " sel" : "") + "' data-act='go' data-v='" + p.i + "'><span>" + esc(p.n) + "</span><i style='width:" + Math.round(100 * p.ev / mx) + "%'></i><span>" + p.ev + "</span></button>"; }).join("") + "<label class='ck'><input type='checkbox' data-tog='heat'" + (S.heat ? " checked" : "") + "> Show the heat layer on the map</label>"; }
+  if (S.tab === "Boundary") {
+    h += "<h2>Boundary</h2>";
+    if (S.boundary) { var ins = inside(); h += "<p><span class='big'>" + ins.length + "</span> of " + PL.length + " places are inside, with <b>" + ins.reduce(function (a, p) { return a + p.ev; }, 0) + "</b> events.</p><div class='bar'><button class='btn go' data-act='only'>" + (S.only ? "Show every place" : "Show only these") + "</button><button class='btn'>Save as a view</button><button class='btn' data-act='clear'>Remove boundary</button></div><table><tr><th>Inside</th><th>Type</th><th>Events</th></tr>" + ins.map(function (p) { return "<tr class='row' data-act='go' data-v='" + p.i + "' tabindex='0'><td>" + esc(p.n) + "</td><td>" + p.t + "</td><td>" + p.ev + "</td></tr>"; }).join("") + "</table><div class='bar'><button class='btn' data-act='draw'>Draw another</button></div>"; }
+    else if (S.draw) h += "<p>Press the map to add each corner. " + S.pts.length + " so far.</p><p class='hint'><kbd>Enter</kbd> or a double press finishes. <kbd>Esc</kbd> cancels.</p>";
+    else h += "<p>Draw a shape on the map to count and work with the places inside it.</p><div class='bar'><button class='btn go' data-act='draw'>Draw boundary</button></div>";
+    var P = S.boundary || S.pts; h += "<details" + (P.length ? "" : " open") + "><summary>Type the corners</summary><p class='hint'>Latitude, longitude; one corner to a line; at least three. This form works without the map and with scripts off.</p><textarea id='corners' rows='5'>" + P.map(function (p) { return ll(p[0], p[1]).join(", "); }).join("\n") + "</textarea><div class='bar'><button class='btn' data-act='typed'>Use these corners</button><button class='btn link' data-act='sample'>Fill in an example</button></div><p class='hint' id='terr'></p></details>";
+  }
+  if (S.tab === "Layers") h += "<h2>Layers</h2>" + [["places", "Places"], ["links", "Links between places"], ["heat", "Heat: where events are densest"], ["bld", "Buildings"], ["labels", "Names"]].map(function (l) { return "<label class='ck'><input type='checkbox' data-tog='" + l[0] + "'" + (S[l[0]] ? " checked" : "") + "> " + l[1] + "</label>"; }).join("") + "<p class='hint' style='margin-top:8px'>Each switch changes the map at once. Nothing reloads.</p>";
+  if (S.tab === "Keys") h += "<h2>Mouse and keyboard</h2><table><tr><th>To</th><th>Mouse</th><th>Keyboard, on the map</th></tr><tr><td>Move</td><td>Drag</td><td>Arrow keys</td></tr><tr><td>Zoom</td><td>Scroll, or double press</td><td><kbd>+</kbd> <kbd>-</kbd></td></tr><tr><td>Turn</td><td><kbd>Ctrl</kbd> or right button, drag sideways</td><td><kbd>Shift</kbd> with left or right</td></tr><tr><td>Tilt</td><td><kbd>Ctrl</kbd> or right button, drag up or down</td><td><kbd>Shift</kbd> with up or down</td></tr><tr><td>Next place</td><td>Press it</td><td><kbd>]</kbd> <kbd>[</kbd></td></tr><tr><td>Flat, north up</td><td colspan='2'>The <b>N ↑</b> button</td></tr></table><p class='hint' style='margin-top:8px'>Every action also has a button. Dragging is never the only way.</p>";
+  q("pane").innerHTML = h;
+}
+q("legend").innerHTML = Object.keys(TYPES).map(function (k) { var t = TYPES[k], s = t.s === "ci" ? "<circle cx='8' cy='8' r='6'/>" : t.s === "sq" ? "<rect x='2' y='2' width='12' height='12'/>" : t.s === "di" ? "<path d='M8 1 15 8 8 15 1 8z'/>" : "<path d='M8 1 15 14 1 14z'/>"; return "<div><svg width='16' height='16' fill='" + t.c + "'>" + s + "</svg>" + k + "</div>"; }).join("") + "<div style='color:#505a5f;font-size:12px;margin-top:4px'>Larger = more events</div>";
+function act(a, v) {
+  if (a === "tab") { S.tab = v; panel(); }
+  else if (a === "trail") setTrail(v === "1");
+  else if (a === "tostep" || a === "again") { var n = a === "again" ? 3 : +v, T = S.tr; S.to.on = true; S.to.step = n; S.sel = null; S.only = false; S.draw = false; S.pts = []; status();
+    S.boundary = n === 2 ? [[1780, 80], [2220, 80], [2220, 520], [1780, 520]] : null;
+    T.on = n === 3; T.play = n === 3; T.A = true; T.B = false; if (n === 3) { T.from = a === "again" ? 245 : 80; T.to = a === "again" ? 300 : 135; T.t = T.from; T.speed = 5; T.tail = 0; }
+    fly(n === 3 ? { x: 2050, y: 330, z: Math.min(1.5, Math.max(0.5, Math.min(W / 1150, H / 720))), b: 0, p: 0 } : n === 4 ? { x: 2120, y: 300, z: 1.6, b: 0.5, p: 0.85 } : { x: 2000, y: 300, z: Math.min(1.6, Math.max(0.5, Math.min(W / 700, H / 620))), b: 0, p: 0 }, 600); setTilt(n === 4); tline(); panel(); draw(); }
+  else if (a === "play") { var T = S.tr; if (!T.play && T.t >= T.to) T.t = T.from; T.play = !T.play; tline(); if (S.tab === "Throw-overs") panel(); }
+  else if (a === "jump") { S.tr.t = +v; S.tr.play = false; tline(); panel(); draw(); }
+  else if (a === "step") { var ts = []; ["A", "B"].forEach(function (k) { if (S.tr[k]) SUBJ[k].s.forEach(function (x) { if (x[1] >= S.tr.from && x[1] <= S.tr.to) ts.push(x[1]); }); }); ts.sort(function (x, y) { return x - y; }); var nx = v === "1" ? ts.filter(function (x) { return x > S.tr.t + 0.5; })[0] : ts.filter(function (x) { return x < S.tr.t - 0.5; }).pop(); if (nx !== undefined) { S.tr.t = nx; S.tr.play = false; tline(); panel(); draw(); } }
+  else if (a === "go") select(+v, true);
+  else if (a === "unsel") select(null);
+  else if (a === "draw") startDraw(); else if (a === "finish") finish(); else if (a === "cancel") cancelDraw();
+  else if (a === "clear") { S.boundary = null; S.only = false; panel(); draw(); }
+  else if (a === "only") { S.only = !S.only; panel(); fit(); }
+  else if (a === "sample") { q("corners").value = [[2100, 900], [2750, 900], [2750, 1400], [2100, 1400]].map(function (p) { return ll(p[0], p[1]).join(", "); }).join("\n"); }
+  else if (a === "typed") { var pts = q("corners").value.split(/\n+/).map(function (l) { var m = l.split(","); return m.length === 2 && !isNaN(+m[0]) && !isNaN(+m[1]) && l.trim() ? xy(+m[0], +m[1]) : null; }).filter(function (l, i, arr) { return true; }); if (pts.some(function (p) { return !p; }) || pts.length < 3) { q("terr").innerHTML = "<b style='color:#942514'>Enter at least three corners, each as latitude, longitude.</b>"; return; } S.boundary = pts; S.draw = false; S.pts = []; S.only = false; status(); panel(); var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; }); fly({ x: (Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2, y: (Math.min.apply(0, ys) + Math.max.apply(0, ys)) / 2 }); draw(); }
+}
+document.addEventListener("click", function (e) { var t = e.target.closest ? e.target.closest("[data-act]") : null; if (t) act(t.getAttribute("data-act"), t.getAttribute("data-v")); });
+document.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; var t = e.target.closest ? e.target.closest("tr[data-act]") : null; if (t) act(t.getAttribute("data-act"), t.getAttribute("data-v")); });
+document.addEventListener("change", function (e) { var k = e.target.getAttribute && e.target.getAttribute("data-tog"); if (k) { S[k] = e.target.checked; draw(); }
+  var sb = e.target.getAttribute && e.target.getAttribute("data-sub"); if (sb) { S.tr[sb] = e.target.checked; tline(); panel(); draw(); }
+  if (e.target.id === "spd") S.tr.speed = +e.target.value; if (e.target.id === "tail") { S.tr.tail = +e.target.value; draw(); } });
+document.addEventListener("input", function (e) {
+  if (e.target.id === "head") { S.tr.t = +e.target.value; S.tr.play = false; q("clock").textContent = hm(S.tr.t); q("playb").textContent = "Play"; draw(); return; }
+  if (e.target.id === "tfrom" || e.target.id === "tto") { var T = S.tr; if (e.target.id === "tfrom") T.from = Math.min(+e.target.value, T.to - 10); else T.to = Math.max(+e.target.value, T.from + 10); T.t = Math.max(T.from, Math.min(T.to, T.t)); e.target.previousElementSibling.querySelector("b").textContent = hm(e.target.id === "tfrom" ? T.from : T.to); tline(); draw(); return; }
+  if (e.target.id === "flt") { S.q = e.target.value.toLowerCase(); var at = e.target.selectionStart; panel(); var f = q("flt"); f.focus(); f.setSelectionRange(at, at); } });
+q("zin").onclick = function () { fly({ z: clampZ(C.z * 1.5) }, 200); }; q("zout").onclick = function () { fly({ z: clampZ(C.z / 1.5) }, 200); };
+q("rl").onclick = function () { fly({ b: C.b + 0.5 }, 250); }; q("rr").onclick = function () { fly({ b: C.b - 0.5 }, 250); };
+q("north").onclick = function () { fly({ b: 0, p: 0 }, 350); setTilt(false); };
+q("tilt").onclick = function () { var on = C.p < 0.04; fly({ p: on ? 0.9 : 0, z: on ? Math.max(C.z, 0.8) : C.z }, 450); setTilt(on); };
+q("fit").onclick = fit;
+q("full").onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else if (wrap.requestFullscreen) wrap.requestFullscreen(); };
+new ResizeObserver(size).observe(wrap);
+size(); C.z = clampZ(Math.min(W / 3100, H / 2100)); panel(); tline(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
