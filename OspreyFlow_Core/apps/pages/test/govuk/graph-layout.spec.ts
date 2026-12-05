@@ -136,6 +136,30 @@ for (const width of [1280, 1440]) {
     });
   });
 
+  // The owner's answer 2 (5 December 2026): Communities and Ranking are display options in the toolbar beside Layout; the ranking's
+  // figures are in the side column's Metrics panel.
+  test(`GLB1b at ${width}: Communities and Ranking in the toolbar beside Layout; Ranking's figures in the side column's Metrics`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      const toolbar = page.locator(".live-graph__toolbar");
+      const communities = toolbar.getByRole("button", { name: "Communities", exact: true });
+      const ranking = toolbar.getByRole("button", { name: "Ranking", exact: true });
+      await expect(communities).toBeVisible();
+      await expect(ranking).toBeVisible();
+      // Beside Layout: the layout's list, then Communities and Ranking, in that order, before Labels.
+      const order = await toolbar.locator("select, button").evaluateAll((els) => els.map((el) => (el.tagName === "SELECT" ? "Layout" : (el.textContent ?? "").trim())));
+      const at = (name: string): number => order.indexOf(name);
+      expect(at("Layout")).toBeGreaterThanOrEqual(0);
+      expect(at("Communities")).toBeGreaterThan(at("Layout"));
+      expect(at("Ranking")).toBeGreaterThan(at("Communities"));
+      expect(at("Labels")).toBeGreaterThan(at("Ranking"));
+      await ranking.click();
+      await expect(ranking).toHaveAttribute("aria-expanded", "true");
+      const figures = page.locator('[data-panel-body="metrics"] #live-metrics-body');
+      await expect(figures).toBeVisible();
+      await expect(page.locator('[data-panel-body="metrics"] #live-metrics-table table')).toBeVisible();
+    });
+  });
+
   test(`GLB2 at ${width}: the graph and the side column fill the window's height, and the canvas grows with a taller window`, async ({ page }) => {
     let short = 0;
     await open(page, width, 900, async () => {
