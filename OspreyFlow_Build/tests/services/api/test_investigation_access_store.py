@@ -21,7 +21,7 @@ from services.api.investigations import (
     InvestigationStore,
 )
 
-from schemas.domain import Interval, Principal
+from schemas.domain import Principal
 from tests.services.api.export_ledger_fakes import RefusingLedger
 
 AUTHOR = Principal(id="alice", clearance="OFFICIAL", org_unit="unit-1")

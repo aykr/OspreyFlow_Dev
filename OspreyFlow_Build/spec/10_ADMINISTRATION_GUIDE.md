@@ -2245,7 +2245,8 @@ Each right, in plain words:
 | Right | Lets a person |
 | --- | --- |
 | `create_case` | Start a case. |
-| `share_case` | Give people a level in a case. |
+| `work_cases` | Work every case of your unit; as a case's Author, rename it, change what it reads and hand it over. |
+| `read_cases` | Read every case of your unit: its views and reports, changing nothing. |
 | `remove_case` | Remove a case they are an Author of. |
 | `export` | Export from a case, through the export checks. |
 | `export_override` | Export an item that asks its originator first, with a reason. |

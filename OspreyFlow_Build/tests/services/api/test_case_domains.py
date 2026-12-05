@@ -507,6 +507,11 @@ class _Valkey:
 # --- the store's read side, without Postgres ---------------------------------------------------
 
 
+#: Who the row is parsed for: a person whose role opens no case, so the row's Author grant is
+#: their level.
+ROW_READER = Principal(id="alice", clearance="OFFICIAL", org_unit="unit-1")
+
+
 def _row(domains: list[str] | None, **extra: object) -> dict[str, object]:
     """A row as every column list in the store returns it."""
     return {
@@ -523,13 +528,13 @@ def _row(domains: list[str] | None, **extra: object) -> dict[str, object]:
 
 
 def test_a_row_with_null_reads_as_the_empty_list() -> None:
-    found = InvestigationStore._parse_level_row(_row(None))
+    found = InvestigationStore._parse_level_row(_row(None), ROW_READER)
 
     assert found is not None and found[0].domains == []
 
 
 def test_a_row_with_packs_reads_them_sorted_and_without_repeats() -> None:
-    found = InvestigationStore._parse_level_row(_row(["niem", "fibo", "niem"]))
+    found = InvestigationStore._parse_level_row(_row(["niem", "fibo", "niem"]), ROW_READER)
 
     assert found is not None and found[0].domains == ["fibo", "niem"]
 
@@ -540,7 +545,7 @@ def test_a_stored_pack_the_model_does_not_know_is_dropped_with_a_warning_not_an_
     """Written by hand, or left by a removed pack. A strict read would make the case unreadable by
     every route, since each reads it through `get_authorized`."""
     with caplog.at_level(logging.WARNING, logger="services.api.investigations"):
-        found = InvestigationStore._parse_level_row(_row(["fibo", "gone"]))
+        found = InvestigationStore._parse_level_row(_row(["fibo", "gone"]), ROW_READER)
 
     assert found is not None
     assert found[0].domains == ["fibo"]
@@ -549,7 +554,7 @@ def test_a_stored_pack_the_model_does_not_know_is_dropped_with_a_warning_not_an_
 
 
 def test_a_case_whose_every_stored_pack_is_unknown_reads_as_the_core_model() -> None:
-    found = InvestigationStore._parse_level_row(_row(["gone", "also-gone"]))
+    found = InvestigationStore._parse_level_row(_row(["gone", "also-gone"]), ROW_READER)
 
     assert found is not None and found[0].domains == []
 
@@ -557,9 +562,9 @@ def test_a_case_whose_every_stored_pack_is_unknown_reads_as_the_core_model() -> 
 def test_a_row_says_whether_anyone_chose_and_a_branch_inherits_the_stored_value() -> None:
     """NULL and `{}` both read as `[]`; only the flag tells them apart, and
     `domains_to_inherit` is what a branch is created with."""
-    never = InvestigationStore._parse_level_row(_row(None))
-    pole = InvestigationStore._parse_level_row(_row([]))
-    mixed = InvestigationStore._parse_level_row(_row(["niem"]))
+    never = InvestigationStore._parse_level_row(_row(None), ROW_READER)
+    pole = InvestigationStore._parse_level_row(_row([]), ROW_READER)
+    mixed = InvestigationStore._parse_level_row(_row(["niem"]), ROW_READER)
 
     assert never is not None and pole is not None and mixed is not None
     assert never[0].domains == pole[0].domains == []

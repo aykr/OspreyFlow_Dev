@@ -35,7 +35,7 @@ from services.api.investigations import AccessLevel, Investigation, Investigatio
 from services.api.target_models import InMemoryTargetModelStore
 
 from schemas.domain import Principal
-from schemas.rights import Right, rights_for
+from schemas.rights import rights_for
 
 CASE = "case-1"
 NO_SUCH_CASE = "case-that-is-not"
@@ -50,8 +50,8 @@ VIEWER = _person("bob")
 NO_LEVEL = _person("carol")
 OTHER_UNIT = _person("eve", unit="unit-2")
 ADMIN_WITHOUT_A_LEVEL = _person("root", roles=("osprey-admin",))
-#: A level on the case and no right at all: the access route refuses them, the datasets route
-#: answers them none (ADR-099 Amendment 11).
+#: A level on the case and no right at all: the access route answers them (R90), the datasets
+#: route answers them none (ADR-099 Amendment 11).
 VIEWER_WITHOUT_A_RIGHT = _person("dan", roles=())
 
 #: The two reads, each with the action its granted read is recorded under.
@@ -102,8 +102,8 @@ class _Cases:
     async def list_grants(self, investigation_id: str) -> dict[str, AccessLevel]:
         return dict(self.grants)
 
-    async def unit_level(self, investigation_id: str) -> AccessLevel | None:
-        return AccessLevel.VIEWER
+    async def authors(self, investigation_id: str) -> list[str]:
+        return sorted(a for a, level in self.grants.items() if level is AccessLevel.AUTHOR)
 
 
 class _Names:
@@ -212,15 +212,23 @@ def test_a_granted_read_writes_one_row_of_the_siblings_shape(
 
 
 def test_the_granted_reads_still_answer_what_they_answered(world: _World) -> None:
+    """R90 (ADR-052 Amendment 13): the case's unit and Author, by name, to anyone who opens it;
+    the grants left (a dashboard's, here the stand-in's Viewer rows) to its Author alone."""
     access, _ = world.get(AUTHOR, CASE, "access")
-    assert access.json()["grants"] == {"alice": "author", "bob": "viewer", "dan": "viewer"}
-    assert access.json()["names"]["bob"] == "Name of bob"
+    assert access.json() == {
+        "your_level": "author",
+        "unit": "unit-1",
+        "authors": ["alice"],
+        "names": {"alice": "Name of alice", "bob": "Name of bob", "dan": "Name of dan"},
+        "dashboards": ["bob", "dan"],
+    }
     own, _ = world.get(VIEWER, CASE, "access")
     assert own.json() == {
         "your_level": "viewer",
-        "unit_level": None,
-        "grants": None,
-        "names": None,
+        "unit": "unit-1",
+        "authors": ["alice"],
+        "names": {"alice": "Name of alice"},
+        "dashboards": None,
     }
     datasets, _ = world.get(AUTHOR, CASE, "datasets")
     assert [d["id"] for d in datasets.json()] == ["ds-a", "ds-b"]
@@ -256,37 +264,22 @@ def test_a_refusal_at_the_cases_level_writes_the_siblings_one_refusal_row(
     assert rows == sibling
 
 
-@pytest.mark.parametrize(
-    ("who", "case"),
-    [
-        (VIEWER_WITHOUT_A_RIGHT, CASE),
-        (_person("carol", roles=()), CASE),
-        (_person("eve", unit="unit-2", roles=()), CASE),
-        (VIEWER_WITHOUT_A_RIGHT, NO_SUCH_CASE),
-    ],
-    ids=["with a level", "with no level", "another unit", "no such case"],
-)
-def test_the_access_reads_refusal_for_want_of_the_right_writes_one_row(
-    world: _World, who: Principal, case: str
-) -> None:
-    """The access route's other refusal, `share_case`'s 403, made before the case is looked for:
-    the row is `access_denied` as the level's 403 is, saying what was needed. The answer and the
-    row are the same whether or not the case exists or the person holds a level on it, and the
-    case store is never asked."""
-    assert Right.SHARE_CASE not in rights_for(who.roles)
-    response, rows = world.get(who, case, "access")
-    assert response.status_code == 403, response.text
-    assert response.json() == {"detail": {"error": "right_required", "right": "share_case"}}
+def test_the_access_read_needs_the_cases_level_and_no_right(world: _World) -> None:
+    """R90: `share_case` is gone, and Case settings' access read is the case's to anyone who opens
+    it: a reader holding a level and no right at all reads it, one row like any other."""
+    assert not rights_for(VIEWER_WITHOUT_A_RIGHT.roles)
+    response, rows = world.get(VIEWER_WITHOUT_A_RIGHT, CASE, "access")
+    assert response.status_code == 200, response.text
+    assert response.json()["dashboards"] is None
     assert rows == [
         {
-            "principal": who,
-            "action": "access_denied",
-            "investigation_id": case,
-            "resolved_query": {"needed": "share_case"},
-            "result_cardinality": 0,
+            "principal": VIEWER_WITHOUT_A_RIGHT,
+            "action": READS["access"],
+            "investigation_id": CASE,
+            "resolved_query": {},
+            "result_cardinality": 1,
         }
     ]
-    assert world.cases.asked == []
 
 
 @pytest.mark.parametrize(

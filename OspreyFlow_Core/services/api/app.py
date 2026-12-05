@@ -509,6 +509,7 @@ from schemas.release import (
 from schemas.rights import (
     CUSTOM_ROLE_PREFIX,
     ROLE_RIGHTS,
+    SINGLE_RIGHT_PREFIX,
     SUPER_USER_PRESET,
     MeResponse,
     Right,
@@ -799,7 +800,6 @@ from .entity_pictures import (
     PictureSetResponse,
 )
 from .entra_people import (
-    STALE_ACCESS_WORDS,
     AccessBeyondTheSetter,
     EntraPeopleAdmin,
     NoSuchPerson,
@@ -2926,6 +2926,28 @@ def require_right(right: Right) -> Any:
     return _dependency
 
 
+def require_case_read() -> Any:
+    """R90 (ADR-112 Amendment 9): a case read a Reports viewer opens, the case's views and what
+    they rest on: `investigate` (I1), or `read_cases`. The case's own level still applies, and
+    `read_cases` gives Viewer and nothing more, so no write opens to it; a read that is a drawing
+    aid, a rule-writing aid or part of how additions reach a dataset keeps `investigate` alone.
+    `required_right` is `investigate`, what `test_route_rights.py` reads; `also_by` is the case
+    read right, what `test_reports_viewer_case_reads.py` reads."""
+
+    async def _dependency(principal: PrincipalDep) -> Principal:
+        held = rights_for(principal.roles)
+        if Right.INVESTIGATE not in held and Right.READ_CASES not in held:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"error": "right_required", "right": Right.INVESTIGATE.value},
+            )
+        return principal
+
+    _dependency.required_right = Right.INVESTIGATE  # type: ignore[attr-defined]
+    _dependency.also_by = Right.READ_CASES  # type: ignore[attr-defined]
+    return _dependency
+
+
 def refuse_override_without_the_right(
     principal: Principal, body: ExportRequest | PackExportRequest
 ) -> None:
@@ -4593,7 +4615,7 @@ async def case_datasets_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/datasets",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def set_case_datasets_route(
     investigation: InvestigationAuthorDep,
@@ -4734,7 +4756,7 @@ class CaseChangeInput(BaseModel):
 
 
 @app.patch(
-    "/v1/investigations/{investigation_id}", dependencies=[Depends(require_right(Right.SHARE_CASE))]
+    "/v1/investigations/{investigation_id}", dependencies=[Depends(require_right(Right.WORK_CASES))]
 )
 async def rename_investigation(
     investigation: InvestigationAuthorDep,
@@ -4821,21 +4843,21 @@ async def remove_investigation(
 
 
 class AccessView(BaseModel):
-    """What `GET .../access` shows. Everyone sees their own level; only an Author sees who else
-    holds one, so a Viewer cannot learn the case's other participants."""
+    """What `GET .../access` shows to anyone who can open the case (R90, ADR-052 Amendment 13): the
+    reader's own level, the case's unit and its Author, by name where one is known. Who works and
+    reads the case follows from its unit and their role, so no list of people is sent. Only to an
+    Author holding `work_cases`: the dashboard identities granted it (ADR-148 Amendment 10)."""
 
-    your_level: AccessLevel | None
-    unit_level: AccessLevel | None
-    grants: dict[str, AccessLevel] | None
-    #: Display names for the accounts in `grants` (ADR-106: only ids this response already
-    #: carries); an account with no name to give is absent, and the Glass shows its id.
-    names: dict[str, str] | None = None
+    your_level: AccessLevel
+    unit: str
+    authors: list[str]
+    #: Display names for the accounts named here (ADR-106: only ids this response already carries);
+    #: an account with no name to give is absent, and the page shows its id.
+    names: dict[str, str] = Field(default_factory=dict)
+    dashboards: list[str] | None = None
 
 
-@app.get(
-    "/v1/investigations/{investigation_id}/access",
-    dependencies=[Depends(require_right_recording_refusal(Right.SHARE_CASE))],
-)
+@app.get("/v1/investigations/{investigation_id}/access")
 async def get_investigation_access(
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
@@ -4843,18 +4865,24 @@ async def get_investigation_access(
     principal_names: PrincipalNamesDep,
     audit: AuditDep,
 ) -> AccessView:
-    """The caller's level, and to an Author who else holds one. Audited as `get_investigation` is,
-    naming no grantee and no level (SE9h); the right's refusal is recorded by its dependency."""
+    """The caller's level, the case's unit and Author, and to its Author the dashboards granted
+    it. Audited as `get_investigation` is, naming no account and no level (SE9h)."""
     level = await investigations.effective_level(investigation.id, principal)
-    view = AccessView(your_level=level, unit_level=None, grants=None)
-    if level is AccessLevel.AUTHOR:
+    if level is None:  # removed between the gate and here: the gate's own answer
+        raise InvestigationNotFoundError(investigation.id)
+    authors = await investigations.authors(investigation.id)
+    dashboards = None
+    if level is AccessLevel.AUTHOR and Right.WORK_CASES in rights_for(principal.roles):
         grants = await investigations.list_grants(investigation.id)
-        view = AccessView(
-            your_level=level,
-            unit_level=await investigations.unit_level(investigation.id),
-            grants=grants,
-            names=await principal_names.display_names(grants),
-        )
+        dashboards = sorted(a for a, held in grants.items() if held is not AccessLevel.AUTHOR)
+    named = [*authors, *(dashboards or [])]
+    view = AccessView(
+        your_level=level,
+        unit=investigation.owning_unit,
+        authors=authors,
+        names=await principal_names.display_names(dict.fromkeys(named, AccessLevel.VIEWER)) or {},
+        dashboards=dashboards,
+    )
     await audit.record(
         principal=principal,
         action="get_investigation_access",
@@ -4865,42 +4893,12 @@ async def get_investigation_access(
     return view
 
 
-class UnitLevelInput(BaseModel):
-    """`author` is deliberately not accepted: the unit-wide level is none, Viewer or Editor
-    (ADR-052 §5). Authority over a case is always named."""
-
-    unit_level: Literal["viewer", "editor"] | None
-
-
-@app.put(
-    "/v1/investigations/{investigation_id}/access",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
-)
-async def set_investigation_unit_level(
-    investigation: InvestigationAccessManagerDep,
-    body: UnitLevelInput,
-    principal: PrincipalDep,
-    investigations: InvestigationsDep,
-    audit: AuditDep,
-) -> None:
-    level = None if body.unit_level is None else AccessLevel(body.unit_level)
-    await investigations.set_unit_level(investigation.id, level, by=principal)
-    await audit.record(
-        principal=principal,
-        action="set_unit_level",
-        investigation_id=investigation.id,
-        resolved_query={"unit_level": body.unit_level},
-        result_cardinality=1,
-    )
-
-
 class GrantInput(BaseModel):
     level: AccessLevel
 
 
 def _grantee(account_id: str) -> str:
-    """The account name the identity provider knows the person by (ADR-052 P3, confirmed). A
+    """The account name the identity provider knows the account by (ADR-052 P3, confirmed). A
     mistyped name grants nothing to anyone, so the only check is that it is a plain, sensible
     string."""
     name = account_id.strip()
@@ -4912,44 +4910,25 @@ def _grantee(account_id: str) -> str:
     return name
 
 
-async def _may_hold_a_level(
-    request: Request, grantee: str, level: AccessLevel, names: PrincipalNameDirectory
-) -> None:
-    """Who may hold a level in a case (ADR-112 Amendment 5 decisions 3 and 5, reconciled with
-    ADR-111 decision 7 by ADR-145 Amendment 5 point 7): a team that exists (`team:<role id>`); an
-    enabled person; a dashboard identity as Viewer and no higher. Any other account the directory
-    holds that is no person (a service account, or a disabled account), and a dashboard above
-    Viewer, is refused in words (409 `service_account`). A deployment with no directory cannot
-    tell, and a name it does not hold grants nothing to anyone, as before."""
-    if grantee.startswith(TEAM_GRANT_PREFIX):
-        store = getattr(request.app.state, "custom_roles", None)
-        role_id = grantee[len(TEAM_GRANT_PREFIX) :]
-        if store is None or await store.team(role_id, _today()) is None:
-            raise HTTPException(
-                status_code=409,
-                detail={
-                    "error": "no_such_team",
-                    "message": f"there is no team {role_id} to give a level to",
-                },
-            )
-        return
-    people = await names.people([grantee])
-    if people is not None and grantee in people:
-        return
-    # Not a person the directory holds, so its registration is read: on Entra ID the names
-    # directory holds no people (`people` is None) and a registered dashboard is still a Viewer
-    # and nothing more (ADR-148 Amendment 10). With no directory, an identity provider that
-    # cannot answer leaves the grant as before: the deployment cannot tell.
+_NOT_SHARED_ONE_AT_A_TIME = (
+    "a case is never shared one person or one team at a time: everyone in its unit works or reads "
+    "it through their role. Only a dashboard identity is granted a case, as a Viewer"
+)
+
+
+async def _a_dashboard_as_viewer(request: Request, grantee: str, level: AccessLevel) -> None:
+    """R90 (ADR-052 Amendment 13; the access lane's Q2, pending the owner): the one grant left is a
+    dashboard identity's, at Viewer and no higher (ADR-148 Amendment 10). Anyone else, a person,
+    a team or an account the deployment doesn't know as a dashboard, is refused in words (409
+    `not_shared_one_at_a_time`), and a dashboard above Viewer (409 `service_account`)."""
     admin = getattr(request.app.state, "identity_admin", None)
-    try:
-        dashboards = {d.account_id for d in await admin.list_dashboards()} if admin else set()
-    except IdentityAdminRefused:
-        if people is None:
-            return
-        raise
-    if grantee in dashboards:
-        if level is AccessLevel.VIEWER:
-            return
+    dashboards = {d.account_id for d in await admin.list_dashboards()} if admin else set()
+    if grantee not in dashboards:
+        raise HTTPException(
+            status_code=409,
+            detail={"error": "not_shared_one_at_a_time", "message": _NOT_SHARED_ONE_AT_A_TIME},
+        )
+    if level is not AccessLevel.VIEWER:
         raise HTTPException(
             status_code=409,
             detail={
@@ -4958,35 +4937,26 @@ async def _may_hold_a_level(
                 f"{grantee} was asked to be {level.value}",
             },
         )
-    if people is None:
-        return
-    raise HTTPException(
-        status_code=409,
-        detail={
-            "error": "service_account",
-            "message": f"{grantee} is not an enabled person: a service account owns nothing and "
-            "is never a case member, and a disabled account holds no level",
-        },
-    )
 
 
 @app.put(
     "/v1/investigations/{investigation_id}/access/grants/{account_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def set_investigation_grant(
     request: Request,
-    investigation: InvestigationAccessManagerDep,
+    investigation: InvestigationAuthorDep,
     account_id: str,
     body: GrantInput,
     principal: PrincipalDep,
-    principal_names: PrincipalNamesDep,
     investigations: InvestigationsDep,
     audit: AuditDep,
 ) -> None:
+    """A dashboard identity given Viewer of the case by its Author (scenario row C9), and nobody
+    else (`_a_dashboard_as_viewer`)."""
     grantee = _grantee(account_id)
-    await _may_hold_a_level(request, grantee, body.level, principal_names)
+    await _a_dashboard_as_viewer(request, grantee, body.level)
     await investigations.set_grant(investigation.id, grantee, body.level, by=principal)
     await audit.record(
         principal=principal,
@@ -5000,16 +4970,26 @@ async def set_investigation_grant(
 @app.delete(
     "/v1/investigations/{investigation_id}/access/grants/{account_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def remove_investigation_grant(
-    investigation: InvestigationAccessManagerDep,
+    investigation: InvestigationAuthorDep,
     account_id: str,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
     audit: AuditDep,
 ) -> None:
+    """A dashboard's grant ended by the case's Author. An Author grant is never ended here: the
+    Author hands the case over instead (409 `hand_over_instead`)."""
     grantee = _grantee(account_id)
+    if grantee in await investigations.authors(investigation.id):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "hand_over_instead",
+                "message": "a case always has an Author: hand it over to another Analyst instead",
+            },
+        )
     await investigations.remove_grant(investigation.id, grantee, by=principal)
     await audit.record(
         principal=principal,
@@ -5020,14 +5000,96 @@ async def remove_investigation_grant(
     )
 
 
-@app.get(
-    "/v1/investigations/{investigation_id}/access/history",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
-)
+@app.get("/v1/investigations/{investigation_id}/access/history")
 async def get_investigation_access_history(
-    investigation: InvestigationAccessManagerDep, investigations: InvestigationsDep
+    investigation: InvestigationViewerDep, investigations: InvestigationsDep
 ) -> list[AccessHistoryEntry]:
+    """The case's history of who made, renamed, handed over and removed it (Case settings'
+    History): to anyone who can open the case."""
     return await investigations.access_history(investigation.id)
+
+
+async def _may_be_the_author(
+    request: Request, case: Investigation, account_id: str
+) -> PersonAccount:
+    """Who may be a case's Author (R90): a person who can sign in (enabled, no service account, a
+    unit read recently enough on Entra ID), in the case's unit (`schemas.units`), holding
+    `work_cases` (an Analyst or a Data engineer). Anyone else is refused in words (409
+    `cannot_be_the_author`), naming the person only by the name the caller already gave."""
+    people = {p.id: p for p in await get_identity_admin(request).list_people()}
+    custom = await request.app.state.custom_roles.current_rights()
+    person = people.get(account_id)
+    may = (
+        person is not None
+        and person.enabled
+        and not person.system_account
+        and access_current(person)
+        and unit_among(case.owning_unit, person)
+        and Right.WORK_CASES in rights_for(person.roles, custom)
+    )
+    if person is None or not may:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "cannot_be_the_author",
+                "message": f"{person.name if person else account_id} can't be this case's "
+                f"Author: its Author is an Analyst in {case.owning_unit} who can sign in",
+            },
+        )
+    return person
+
+
+async def _not_a_home_case(datasets: DatasetStore, case: Investigation) -> None:
+    """A dataset's home case keeps its Authors, the dataset's owners, who change in Admin ›
+    Datasets (ADR-145 Amendment 4 decision 6; held with everything about how analysts' additions
+    reach a dataset)."""
+    if await datasets.dataset_of_home_case(case.id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "home_case_kept",
+                "message": "this is its dataset's home case, whose Authors are the dataset's "
+                "owners: they change in Admin › Datasets",
+            },
+        )
+
+
+class AuthorChanged(BaseModel):
+    author: str
+    before: list[str]
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/author/{account_id}",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def hand_over_case_route(
+    request: Request,
+    investigation: InvestigationAuthorDep,
+    account_id: str,
+    principal: PrincipalDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
+) -> AuthorChanged:
+    """Hand over (R90): the case's Author names another Analyst of its unit, who becomes its one
+    Author (`_may_be_the_author`); the one handing over keeps working it through their role. A
+    home case is refused (`_not_a_home_case`). Audited as `hand_over_case`, and in the case's
+    history as `hand_over`."""
+    grantee = _grantee(account_id)
+    await _not_a_home_case(datasets, investigation)
+    await _may_be_the_author(request, investigation, grantee)
+    before = await investigations.set_author(
+        investigation.id, grantee, by=principal, action="hand_over"
+    )
+    await audit.record(
+        principal=principal,
+        action="hand_over_case",
+        investigation_id=investigation.id,
+        resolved_query={"account": grantee, "before": before},
+        result_cardinality=1,
+    )
+    return AuthorChanged(author=grantee, before=before)
 
 
 @app.get("/v1/investigations/{investigation_id}")
@@ -5276,6 +5338,9 @@ async def delete_case_view(
 #: board it could not open (the orchestrator's review of L3.3, finding 6).
 _DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]
 _READS_BOARDS = [Depends(require_right(Right.INVESTIGATE))]
+#: R90: a board read a Reports viewer opens too (`require_case_read`); a drawing aid (the matches)
+#: and the board's promotions keep `investigate` alone.
+_READ_BOARDS_CASE_READ = [Depends(require_case_read())]
 
 
 def get_boards(
@@ -5319,7 +5384,7 @@ async def _audit_board(
     )
 
 
-@app.get("/v1/investigations/{investigation_id}/boards", dependencies=_READS_BOARDS)
+@app.get("/v1/investigations/{investigation_id}/boards", dependencies=_READ_BOARDS_CASE_READ)
 async def list_boards(
     investigation: InvestigationViewerDep, principal: PrincipalDep, boards: BoardsDep
 ) -> list[Board]:
@@ -5348,7 +5413,10 @@ async def make_board(
     return await boards.wire(made, principal)
 
 
-@app.get("/v1/investigations/{investigation_id}/boards/{board_id}", dependencies=_READS_BOARDS)
+@app.get(
+    "/v1/investigations/{investigation_id}/boards/{board_id}",
+    dependencies=_READ_BOARDS_CASE_READ,
+)
 async def open_board(
     investigation: InvestigationViewerDep,
     board_id: str,
@@ -5681,7 +5749,7 @@ async def choose_drawn_picture(
 
 @app.get(
     "/v1/investigations/{investigation_id}/boards/{board_id}/pictures",
-    dependencies=_READS_BOARDS,
+    dependencies=_READ_BOARDS_CASE_READ,
 )
 async def board_pictures(
     investigation: InvestigationViewerDep,
@@ -5696,7 +5764,7 @@ async def board_pictures(
 
 @app.get(
     "/v1/investigations/{investigation_id}/boards/{board_id}/nodes/{node_id}/picture",
-    dependencies=_READS_BOARDS,
+    dependencies=_READ_BOARDS_CASE_READ,
 )
 async def board_picture_file(
     investigation: InvestigationViewerDep,
@@ -5711,7 +5779,7 @@ async def board_picture_file(
     return Response(content=data, media_type=content_type)
 
 
-@app.get("/v1/investigations/{investigation_id}/drawn-watches", dependencies=_READS_BOARDS)
+@app.get("/v1/investigations/{investigation_id}/drawn-watches", dependencies=_READ_BOARDS_CASE_READ)
 async def list_drawn_watches(
     investigation: InvestigationViewerDep, principal: PrincipalDep, boards: BoardsDep
 ) -> list[DrawnWatch]:
@@ -6121,7 +6189,7 @@ async def links_among_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/expand/preview",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def expand_preview(
     investigation: InvestigationViewerDep,
@@ -6248,7 +6316,7 @@ async def remove_nodes(
 
 @app.get(
     "/v1/investigations/{investigation_id}/resolution/threshold",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_resolution_threshold_route(
     investigation: InvestigationViewerDep,
@@ -6384,7 +6452,7 @@ async def split_resolution_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/resolution/explain/{cluster_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explain_resolution_route(
     investigation: InvestigationViewerDep,
@@ -6624,7 +6692,7 @@ async def reject_extraction_candidate_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/dossier/documents/{document_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_dossier_document_route(
     investigation: InvestigationViewerDep,
@@ -6652,7 +6720,7 @@ async def get_dossier_document_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/documents",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def item_documents_route(
     investigation: InvestigationViewerDep,
@@ -6746,7 +6814,7 @@ class SuppressionMarkInput(BaseModel):
     # canvas reads it, which only a holder of `investigate` is offered (`offeredViews`). So it
     # names `investigate`, and the Reports Viewer is refused 403 `right_required` with the rest
     # (`test_reports_viewer_journey.py`'s sweep).
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_suppression_marks(
     investigation: InvestigationViewerDep,
@@ -6883,7 +6951,7 @@ async def retract_node_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/history",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_investigation_history(
     investigation: InvestigationViewerDep,
@@ -7081,7 +7149,7 @@ def _case_search(
 
 @app.post(
     "/v1/investigations/{investigation_id}/search",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def search_route(
     investigation: InvestigationViewerDep,
@@ -7140,7 +7208,7 @@ async def search_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/suggest",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def suggest_route(
     investigation: InvestigationViewerDep,
@@ -7207,7 +7275,7 @@ ExploreDep = Annotated[ExploreService, Depends(get_explore)]
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/counts",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_counts_route(
     investigation: InvestigationViewerDep,
@@ -7228,7 +7296,7 @@ async def explore_counts_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/most-connected",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_most_connected_route(
     investigation: InvestigationViewerDep,
@@ -7254,7 +7322,7 @@ async def explore_most_connected_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/busiest-links",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_busiest_links_route(
     investigation: InvestigationViewerDep,
@@ -7289,7 +7357,7 @@ async def explore_busiest_links_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/busiest-days",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_busiest_days_route(
     investigation: InvestigationViewerDep,
@@ -7324,7 +7392,7 @@ async def explore_busiest_days_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/groups",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_groups_route(
     investigation: InvestigationViewerDep,
@@ -7348,7 +7416,7 @@ async def explore_groups_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/whats-new",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_whats_new_route(
     investigation: InvestigationViewerDep,
@@ -7373,7 +7441,7 @@ async def explore_whats_new_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/starter-questions",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_starter_questions_route(
     investigation: InvestigationViewerDep,
@@ -7459,7 +7527,7 @@ def _shared_link_type(ontology: OntologySchema, edge_type: str) -> str:
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/shared-contacts",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def shared_contacts_route(
     investigation: InvestigationViewerDep,
@@ -7554,7 +7622,7 @@ async def _too_many_matches_handler(request: Request, exc: TooManyMatches) -> JS
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/preview",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_preview_route(
     investigation: InvestigationViewerDep,
@@ -7577,7 +7645,7 @@ async def patterns_preview_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/run",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_run_route(
     investigation: InvestigationViewerDep,
@@ -7684,7 +7752,7 @@ async def patterns_save_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/patterns",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_list_route(
     investigation: InvestigationViewerDep,
@@ -7698,7 +7766,7 @@ async def patterns_list_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/patterns/{pattern_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_load_route(
     investigation: InvestigationViewerDep,
@@ -7925,7 +7993,7 @@ async def save_judgement_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/judgements",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_judgements_route(
     investigation: InvestigationViewerDep,
@@ -7995,7 +8063,7 @@ async def change_link_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/link-types",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_link_types_route(
     investigation: InvestigationViewerDep, principal: PrincipalDep, link_types: LinkTypesDep
@@ -8189,7 +8257,7 @@ async def retire_link_type_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/history",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def link_history_route(
     investigation: InvestigationViewerDep,
@@ -8205,7 +8273,7 @@ async def link_history_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/ends",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def link_ends_route(
     investigation: InvestigationViewerDep,
@@ -8225,7 +8293,7 @@ async def link_ends_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_link_events_route(
     investigation: InvestigationViewerDep,
@@ -8283,7 +8351,7 @@ async def extract_email_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/documents/{document_id}/reader",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def read_document_route(
     investigation: InvestigationViewerDep,
@@ -8414,7 +8482,7 @@ PDF_DISPOSITION = 'attachment; filename="document.pdf"'
 
 @app.get(
     "/v1/investigations/{investigation_id}/documents/{document_id}/file",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def document_file_route(
     investigation: InvestigationViewerDep,
@@ -8534,7 +8602,7 @@ async def remove_entity_picture_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/pictures",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def entity_pictures_route(
     investigation: InvestigationViewerDep,
@@ -8557,7 +8625,7 @@ async def entity_pictures_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/picture",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def entity_picture_file_route(
     investigation: InvestigationViewerDep,
@@ -8831,7 +8899,7 @@ async def _view_node_ids(
 
 @app.get(
     "/v1/investigations/{investigation_id}/questions",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_questions_route(
     investigation: InvestigationViewerDep,
@@ -9007,8 +9075,8 @@ async def reject_email_candidate_route(
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #
-# Read at Viewer, every edit at Author (the case's own level, and the `share_case` right the Author
-# role holds, as the case's datasets and domain models are). The service's own docstring has the
+# Read at Viewer, every edit at Author (the case's own level, and the `work_cases` right the Author
+# holds, R90; as the case's datasets and domain models are). The service's own docstring has the
 # rules: rule 3 (an attachment the reader may not read is not there at all), rule 5 (only
 # `set_brief_requirement_status_route` sets a status), rule 2 (a limit is refused by name).
 # Each edit is audited by id, never by text, and is a History step except an attach or a detach: a
@@ -9017,7 +9085,7 @@ async def reject_email_candidate_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/brief",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_case_brief_route(
     investigation: InvestigationViewerDep,
@@ -9030,7 +9098,7 @@ async def get_case_brief_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/priority",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def set_brief_priority_route(
     investigation: InvestigationAuthorDep,
@@ -9055,7 +9123,7 @@ async def set_brief_priority_route(
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def add_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9079,7 +9147,7 @@ async def add_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def edit_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9106,7 +9174,7 @@ async def edit_brief_requirement_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def remove_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9130,7 +9198,7 @@ async def remove_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/status",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def set_brief_requirement_status_route(
     investigation: InvestigationAuthorDep,
@@ -9157,7 +9225,7 @@ async def set_brief_requirement_status_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/attachments",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def attach_to_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9182,7 +9250,7 @@ async def attach_to_brief_requirement_route(
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}"
     "/attachments/{kind}/{attachment_id}",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def detach_from_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9208,7 +9276,7 @@ async def detach_from_brief_requirement_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_link_notes_route(
     investigation: InvestigationViewerDep,
@@ -9333,7 +9401,7 @@ async def save_gap_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/gaps",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_gaps_route(
     investigation: InvestigationViewerDep,
@@ -9388,7 +9456,7 @@ async def save_assumption_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/assumptions",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_assumptions_route(
     investigation: InvestigationViewerDep,
@@ -9653,7 +9721,7 @@ async def _alert_at_address(
 
 @app.post(
     "/v1/investigations/{investigation_id}/paths",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def paths_route(
     investigation: InvestigationViewerDep,
@@ -9682,7 +9750,7 @@ async def paths_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/connections",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def connections_route(
     investigation: InvestigationViewerDep,
@@ -9848,7 +9916,7 @@ async def get_map_providers_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/map/places",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def map_place_search_route(
     investigation: InvestigationViewerDep,
@@ -9919,7 +9987,7 @@ async def _gazetteers_view(
 
 @app.get(
     "/v1/investigations/{investigation_id}/map/gazetteers",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_gazetteers_route(
     investigation: InvestigationViewerDep,
@@ -10938,7 +11006,7 @@ async def _site_upload_marking(
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_sites(
     investigation: InvestigationViewerDep,
@@ -11022,7 +11090,7 @@ async def create_site(
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites/{site_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_site(site: SiteViewerDep, principal: PrincipalDep, audit: AuditDep) -> Site:
     await audit.record(
@@ -11037,7 +11105,7 @@ async def get_site(site: SiteViewerDep, principal: PrincipalDep, audit: AuditDep
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites/{site_id}/image",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> Response:
     """The browser never talks to the object store directly — the same
@@ -16707,6 +16775,7 @@ async def read_alert_queue(
     ],
 )
 async def read_alert_assignees(
+    request: Request,
     investigation: InvestigationEditorDep,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
@@ -16715,24 +16784,56 @@ async def read_alert_assignees(
     """ADR-133 stage (a): whom an alert may be given to — the case's Editors and Authors by grant,
     by name. Read at Editor, by those who triage; a Viewer is not shown the case's member list.
     People only (build order step 15): never a seed's own principal or a service account."""
-    ids = await _alert_assignee_ids(investigations, investigation.id, principal, principal_names)
+    ids = await _alert_assignee_ids(
+        request, investigations, investigation, principal, principal_names
+    )
     names = await principal_names.display_names(sorted(ids))
     return [AlertAssignee(id=i, name=names.get(i)) for i in sorted(ids)]
 
 
+async def _case_workers(
+    request: Request, investigations: InvestigationStore, case: Investigation
+) -> set[str]:
+    """Who works the case at Editor or above, as the case store itself decides it (R90: its unit's
+    people holding `work_cases`, and its Author, in their own name or a team's): each enabled
+    person the directory holds (never a service account), asked as the principal they sign in as,
+    their custom roles' current rights included. A deployment whose directory can't be read names
+    no one."""
+    try:
+        people = await get_identity_admin(request).list_people()
+    except Exception:  # no directory: no one can be told apart, so no one is offered
+        return set()
+    store = getattr(request.app.state, "custom_roles", None)
+    custom = await store.current_rights() if store is not None else {}
+    workers: set[str] = set()
+    for person in people:
+        if not person.enabled or person.system_account or not unit_among(case.owning_unit, person):
+            continue
+        rights = rights_for(person.roles, custom)
+        principal = Principal(
+            id=person.id,
+            clearance=getattr(person, "clearance", None) or "",
+            org_unit=person.org_unit or "",
+            roles=[*person.roles, *(f"{SINGLE_RIGHT_PREFIX}{r.value}" for r in rights)],
+        )
+        level = await investigations.effective_level(case.id, principal)
+        if level is not None and level.rank >= AccessLevel.EDITOR.rank:
+            workers.add(person.id)
+    return workers
+
+
 async def _alert_assignee_ids(
+    request: Request,
     investigations: InvestigationStore,
-    investigation_id: str,
+    case: Investigation,
     principal: Principal,
     principal_names: PrincipalNameDirectory,
 ) -> set[str]:
-    """The case's Editors and Authors, and the caller, that the identity provider holds as people:
-    a grant held by a seed's own principal (the account that made the case) or by a service
-    account is no one to give an alert to. A deployment with no directory cannot tell, and keeps
-    them all."""
-    grants = await investigations.list_grants(investigation_id)
-    ids = {i for i, level in grants.items() if level.rank >= AccessLevel.EDITOR.rank}
-    ids |= {principal.id}
+    """The case's Editors and Authors (R90: its unit's people holding `work_cases`, and its
+    Author), and the caller, that the identity provider holds as people: a grant held by a seed's
+    own principal (the account that made the case) or by a service account is no one to give an
+    alert to. A deployment with no directory cannot tell, and keeps them all."""
+    ids = await _case_workers(request, investigations, case) | {principal.id}
     people = await principal_names.people(sorted(ids))
     return ids if people is None else ids & people
 
@@ -17078,7 +17179,7 @@ async def assign_alert(
     person (never a service account). Only a case (typology) alert is given to someone else; one
     shared with a team is claimed."""
     allowed = await _alert_assignee_ids(
-        investigations, investigation.id, principal, principal_names
+        request, investigations, investigation, principal, principal_names
     )
     # ADR-146 Amendment 1: the lead's hand-off, to a member of a team they lead today.
     lead_of = await _leads_today(request, principal)
@@ -17102,20 +17203,17 @@ async def _team_members_in_case(
     request: Request, investigations: InvestigationStore, investigation_id: str, team_id: str
 ) -> set[str]:
     """Whom a lead may give one of the team's alerts to: the team's enabled members (its role's
-    holders, ADR-145 Amendment 5 point 5, never a service account) who hold the case at Editor or
-    above, in their own name or through the team's own grant."""
+    holders, ADR-145 Amendment 5 point 5, never a service account) who work the case at Editor or
+    above: through their role in its unit (R90), as its Author, or through the team's Author
+    grant."""
     try:
         people = await get_identity_admin(request).list_people()
     except Exception:  # no directory: no one can be told apart, so no one is offered
         return set()
     role = f"{CUSTOM_ROLE_PREFIX}{team_id}"
     holders = {p.id for p in people if role in p.roles and p.enabled and not p.system_account}
-    grants = await investigations.list_grants(investigation_id)
-    team_level = grants.get(f"{TEAM_GRANT_PREFIX}{team_id}")
-    if team_level is not None and team_level.rank >= AccessLevel.EDITOR.rank:
-        return holders
-    editor = AccessLevel.EDITOR.rank
-    return {h for h in holders if (g := grants.get(h)) is not None and g.rank >= editor}
+    case = await investigations.get(investigation_id)
+    return holders & await _case_workers(request, investigations, case)
 
 
 @app.post(
@@ -17510,7 +17608,7 @@ async def send_back_strength_influencers_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/strength-influencers",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_strength_influencers_route(
     investigation: InvestigationViewerDep,
@@ -17582,7 +17680,7 @@ async def set_case_strength_influencers_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/connection-strength",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def connection_strength_route(
     body: ConnectionStrengthRequest,
@@ -17604,7 +17702,7 @@ async def connection_strength_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/rarity",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def rarity_route(
     body: RarityRequest,
@@ -19441,89 +19539,40 @@ async def people_rows_route(
 @app.put(
     "/v1/admin/cases/{case_id}/authors/{account_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+    dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))],
 )
 async def name_an_author_route(
     case_id: str,
     account_id: str,
     request: Request,
     principal: PrincipalDep,
-    principal_names: PrincipalNamesDep,
     investigations: InvestigationsDep,
-    identity_admin: IdentityAdminDep,
-    custom_roles: CustomRolesDep,
+    datasets: DatasetsDep,
     audit: AuditDep,
 ) -> None:
-    """*Name an Author* (ADR-145 decision 6, R1): a case of the administrator's own unit with no
-    Author an enabled person holds, in their own name or through a team, is given one. Another
-    unit's case, or one that does not exist, is 404 alike (ADR-052 §4's reach); a case that has an
-    Author is 409 `has_an_author`, since naming one is then its Authors' to do; the person is held
-    to who may hold a level (`_may_hold_a_level`). It reads nothing of the case. Audited as
-    name_an_author."""
+    """*Change Author* (R90, Admin › Cases, behind `administer_system` as Admin › Datasets' *Change
+    owner* was, the owner's answer of 5 December 12:20; ADR-145 decision 6's *Name an Author* before
+    it): a case
+    of the administrator's own unit is given a new, single Author, whether it has one or not (a
+    case whose Author left shows "No Author"). Another unit's case, or one that does not exist, is
+    404 alike (ADR-052 §4's reach); the person is held to who may be an Author
+    (`_may_be_the_author`); a dataset's home case is refused (`_not_a_home_case`). It reads nothing
+    of the case. Audited as name_an_author, and in the case's history as `change_author`."""
     try:
         case = await investigations.get_for_access_admin(case_id, principal)
     except InvestigationNotFoundError:
         raise HTTPException(status_code=404, detail={"error": "case_not_found"}) from None
-    people = {p.id: p for p in await identity_admin.list_people()}
-    teams = {t.role_id for t in await custom_roles.teams(_today())}
-
-    def answers(account: str) -> bool:
-        if account.startswith(TEAM_GRANT_PREFIX):
-            team = account[len(TEAM_GRANT_PREFIX) :]
-            return team in teams and any(
-                f"{CUSTOM_ROLE_PREFIX}{team}" in p.roles
-                and p.enabled
-                and not p.system_account
-                and p.org_unit == case.owning_unit
-                for p in people.values()
-            )
-        person = people.get(account)
-        return (
-            person is not None
-            and person.enabled
-            and not person.system_account
-            and person.org_unit == case.owning_unit
-        )
-
-    grants = await investigations.list_grants(case.id)
-    if any(answers(a) for a, level in grants.items() if level is AccessLevel.AUTHOR):
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "has_an_author",
-                "message": (
-                    f"{case.name or case.id} has an Author already: its Authors name another"
-                ),
-            },
-        )
     grantee = _grantee(account_id)
-    await _may_hold_a_level(request, grantee, AccessLevel.AUTHOR, principal_names)
-    named = people.get(grantee)
-    if named is not None and not access_current(named):
-        # ADR-148 Amendment 8: a unit read from Entra ID over a day ago is not trusted to place
-        # them in the case's unit (the orchestrator's second review, note 13; as a transfer).
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "access_out_of_date",
-                "message": f"{named.name}: {STALE_ACCESS_WORDS}",
-            },
-        )
-    if named is not None and named.org_unit != case.owning_unit:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "other_unit",
-                "message": f"{named.name} is of another unit: a case's level is held only within "
-                "its unit",
-            },
-        )
-    await investigations.set_grant(case.id, grantee, AccessLevel.AUTHOR, by=principal)
+    await _not_a_home_case(datasets, case)
+    await _may_be_the_author(request, case, grantee)
+    before = await investigations.set_author(
+        case.id, grantee, by=principal, action="change_author"
+    )
     await audit.record(
         principal=principal,
         action="name_an_author",
         investigation_id=case.id,
-        resolved_query={"account": grantee},
+        resolved_query={"account": grantee, "before": before},
         result_cardinality=1,
     )
 
@@ -21225,7 +21274,7 @@ async def system_status_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/events/holders",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_event_holders_route(
     investigation: InvestigationViewerDep,

@@ -57,6 +57,7 @@ from schemas.admin import (
 )
 from schemas.domain import Principal
 from schemas.rights import CUSTOM_ROLE_PREFIX, Right, rights_for
+from schemas.units import unit_among, units_of
 
 from .audit import AuditWriter
 from .entra_people import STALE_ACCESS_WORDS, access_current
@@ -219,12 +220,14 @@ def answering(
                 role in p.roles
                 and p.enabled
                 and not p.system_account
-                and p.org_unit == unit
+                and unit_among(unit, p)
                 and p.id != person
                 for p in people
             )
         other = by_id.get(account)
-        return bool(other and other.enabled and not other.system_account and other.org_unit == unit)
+        return bool(
+            other and other.enabled and not other.system_account and unit_among(unit, other)
+        )
 
     return answers
 
@@ -457,17 +460,21 @@ async def _case_levels_hold(
             if r.startswith(CUSTOM_ROLE_PREFIX)
         ]
         needed = LEVEL_NEEDED.get(key[0], AccessLevel.AUTHOR)
-        # The level `InvestigationStore` reads (`_LEVEL_SQL`): the highest grant in their own
-        # name or a team's, or the case's unit-wide level for a member of its unit (the L2.5b
-        # review's finding 4; `check_transfers` has already held the recipient to the unit).
+        # The level `InvestigationStore` reads (R90, ADR-052 Amendment 13): an Author grant in
+        # their own name or a team's, or the level their rights give them in the case's unit
+        # (`check_transfers` has already held the recipient to the unit).
         levels = await conn.fetch(
             "SELECT g.level FROM investigation_grants g WHERE g.investigation_id = $1 "
-            "AND g.account_id = ANY($2::text[]) UNION ALL SELECT i.unit_level FROM "
-            "investigations i WHERE i.id = $1 AND i.unit_level IS NOT NULL "
-            "AND i.owning_unit = $3",
+            "AND g.account_id = ANY($2::text[]) AND g.level = 'author' "
+            "UNION ALL SELECT 'editor' FROM investigations i WHERE i.id = $1 "
+            "AND i.owning_unit = ANY($3::text[]) AND $4::boolean "
+            "UNION ALL SELECT 'viewer' FROM investigations i WHERE i.id = $1 "
+            "AND i.owning_unit = ANY($3::text[]) AND $5::boolean",
             case_id,
             [to, *teams],
-            person.org_unit if person else None,
+            units_of(person) if person else [],
+            Right.WORK_CASES in who.rights.get(to, frozenset()),
+            Right.READ_CASES in who.rights.get(to, frozenset()),
         )
         if any(AccessLevel(r["level"]).rank >= needed.rank for r in levels):
             continue
@@ -619,7 +626,7 @@ def check_transfers(
             why = f"{to}: {STALE_ACCESS_WORDS}"
         elif (
             item.kind in ("case_author", "home_case_author") or item.kind in CASE_KINDS
-        ) and account.org_unit != unit:
+        ) and not unit_among(unit, account):
             why = f"{to} is of another unit, and a case's level is held only within its unit"
         elif item.kind == "team_lead" and to not in who.team_members.get(item.id, frozenset()):
             why = f"{to} is not a member of the team"

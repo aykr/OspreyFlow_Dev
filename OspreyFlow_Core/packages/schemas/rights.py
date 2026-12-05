@@ -2,8 +2,8 @@
 
 **A right is a named action, never a licence to see.** What a person sees when they act is still
 decided by their clearance and the case's datasets, in the adapter (rule 3); inside a case a right
-also needs the case grant (ADR-052). Every right is checked in the Conduit (`require_right`), never
-only in the interface.
+also needs the case level, which comes from the person's unit and role (ADR-052 Amendment 13).
+Every right is checked in the Conduit (`require_right`), never only in the interface.
 
 **A role is a bundle of rights,** arriving in the token's `roles` claim from the identity provider:
 `analyst`, `data_engineer`, `osprey-admin` (the realm's administrator role keeps the name the
@@ -24,7 +24,13 @@ from pydantic import BaseModel
 class Right(StrEnum):
     # Cases
     CREATE_CASE = "create_case"  # C1
-    SHARE_CASE = "share_case"  # C2, Author (the administrator's safety net: an orphaned case)
+    # C2 (the owner's ruling R90, 5 December 2026; ADR-112 Amendment 9): access is by unit and
+    # role, never one person at a time, so `share_case` is gone. A holder of `work_cases` works
+    # every case of their unit at Editor, and with the Author level renames it, changes what it
+    # reads, edits its brief and hands it over; a holder of `read_cases` reads every case of their
+    # unit at Viewer: its views and reports, and nothing it does changes the case.
+    WORK_CASES = "work_cases"  # C2
+    READ_CASES = "read_cases"  # C4, Viewer
     REMOVE_CASE = "remove_case"  # C3, Author
     EXPORT = "export"  # C5, Editor, through the export gate
     EXPORT_OVERRIDE = "export_override"  # C6, Editor: a consult-originator item, justified
@@ -113,7 +119,7 @@ class Right(StrEnum):
 
 R = Right
 ANALYST = frozenset({
-    R.CREATE_CASE, R.SHARE_CASE, R.REMOVE_CASE, R.EXPORT, R.EXPORT_OVERRIDE,
+    R.CREATE_CASE, R.WORK_CASES, R.REMOVE_CASE, R.EXPORT, R.EXPORT_OVERRIDE,
     R.INVESTIGATE, R.EDIT_GRAPH, R.CONFIRM_INFERRED, R.EXTRACT_FILES, R.RESOLVE_ENTITIES,
     R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
     R.DRAW_ON_BOARDS, R.PROMOTE_TO_DATASET, R.PROPOSE_TYPES,
@@ -122,7 +128,7 @@ ANALYST = frozenset({
     R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS,
 })  # fmt: skip
 DATA_ENGINEER = frozenset({
-    R.CREATE_CASE, R.SHARE_CASE, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
+    R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
     R.READ_ALERT_QUEUE, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS, R.DECIDE_HELD_ROWS,
     R.LOAD_SCREENING_LISTS,
     R.EDIT_PIPELINES, R.VERIFY_PIPELINES, R.PUBLISH_PIPELINES, R.RUN_PIPELINES,
@@ -131,13 +137,14 @@ DATA_ENGINEER = frozenset({
     R.OPERATE_SCHEDULES,
 })  # fmt: skip
 ADMIN = frozenset({
-    R.SHARE_CASE, R.REMOVE_CASE, R.READ_RULE_AUDIT, R.LOAD_SCREENING_LISTS, R.SCHEDULE_PIPELINES,
+    R.REMOVE_CASE, R.READ_RULE_AUDIT, R.LOAD_SCREENING_LISTS, R.SCHEDULE_PIPELINES,
     R.REVERT_LOADS, R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_DASHBOARDS, R.OPERATE_SCHEDULES,
     R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER,
     R.MANAGE_STRENGTH_INFLUENCERS, R.MANAGE_MODELS,
 })  # fmt: skip
+#: R90: a Reports viewer reads every case of their unit (`read_cases`), its views and reports.
 REPORTS_VIEWER = frozenset(
-    {R.READ_ALERT_QUEUE, R.READ_REPORTS, R.READ_REPORT_FEED, R.READ_DATA_FEEDS}
+    {R.READ_CASES, R.READ_ALERT_QUEUE, R.READ_REPORTS, R.READ_REPORT_FEED, R.READ_DATA_FEEDS}
 )
 
 #: ADR-112 Amendment 5 decision 2: works alerts and writes rules; holds no Studio right. It reads

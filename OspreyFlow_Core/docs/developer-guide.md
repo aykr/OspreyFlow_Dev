@@ -138,7 +138,7 @@ act), and their **rights** (what they may do). A right never widens what a perso
 | `read_held_rows`, `decide_held_rows` | See, release and reject rows a rule held |
 | `read_data_feeds`, `operate_schedules` | See what feeds a case; Admin → Operations |
 | `load_screening_lists`, `deploy_rules`, `read_rule_audit`, `read_alert_queue` | Screening lists and the rules that judge loads |
-| `create_case`, `share_case`, `investigate`, `run_analysis`, `read_reports` | Work in cases alongside analysts |
+| `create_case`, `work_cases`, `investigate`, `run_analysis`, `read_reports` | Work in cases alongside analysts |
 
 It also carries `revert_loads`, for reverting a load (section 6.4). It attaches rules to a pipeline (section 3.8a) but does not write them: a rule written as a
 sentence needs the analyst's `keep_watches` as well as `deploy_rules`, so an analyst writes it in

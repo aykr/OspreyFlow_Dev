@@ -34,9 +34,9 @@
               "remove_case",
               "resolve_entities",
               "run_analysis",
-              "share_case",
               "trace_ownership",
-              "triage_alerts"
+              "triage_alerts",
+              "work_cases"
             ]
           },
           {
@@ -67,8 +67,8 @@
               "run_analysis",
               "run_pipelines",
               "schedule_pipelines",
-              "share_case",
-              "verify_pipelines"
+              "verify_pipelines",
+              "work_cases"
             ]
           },
           {
@@ -90,8 +90,7 @@
               "read_rule_audit",
               "remove_case",
               "revert_loads",
-              "schedule_pipelines",
-              "share_case"
+              "schedule_pipelines"
             ]
           },
           {
@@ -100,6 +99,7 @@
             "label": "Reports Viewer",
             "rights": [
               "read_alert_queue",
+              "read_cases",
               "read_data_feeds",
               "read_report_feed",
               "read_reports"
@@ -162,10 +162,10 @@
               "run_analysis",
               "run_pipelines",
               "schedule_pipelines",
-              "share_case",
               "trace_ownership",
               "triage_alerts",
-              "verify_pipelines"
+              "verify_pipelines",
+              "work_cases"
             ]
           }
         ],

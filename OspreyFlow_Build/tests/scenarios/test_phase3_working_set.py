@@ -357,14 +357,8 @@ def test_a_lower_clearance_principal_sharing_an_investigation_sees_the_filtered_
         investigation_id = created.json()["id"]
         _run(give_case_its_dataset(investigation_id, _UNIT))
 
-        # Since ADR-052 a new case is its creator's alone until shared: the SECRET analyst shares
-        # it with the OFFICIAL one, which is the sharing this test is about.
-        shared = client.put(
-            f"/v1/investigations/{investigation_id}/access/grants/analyst-official",
-            headers=secret_headers,
-            json={"level": "viewer"},
-        )
-        assert shared.status_code == 204, shared.text
+        # R90 (ADR-052 Amendment 13): every Analyst of the case's unit works it, so the OFFICIAL
+        # analyst shares it with the SECRET one from the moment it is made, with nothing to set up.
         client.post(
             f"/v1/investigations/{investigation_id}/seed",
             headers=secret_headers,

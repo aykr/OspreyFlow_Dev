@@ -391,13 +391,16 @@ def test_the_left_out_fields_are_the_generated_types_own() -> None:
 
 CASE_WITH_NO_LEVEL = "case-nobody-shared"
 MISSING_CASE = "case-that-is-not-there"
-READS = Principal(id="reader-1", clearance="SECRET", org_unit="unit-1", roles=["reports_viewer"])
+#: R90 (ADR-052 Amendment 13): a Reports viewer of the case's unit reads it, so the one holding no
+#: level on it is of another unit.
+READS = Principal(id="reader-1", clearance="SECRET", org_unit="unit-2", roles=["reports_viewer"])
 NO_RIGHT = Principal(id="analyst-0", clearance="SECRET", org_unit="unit-1", roles=["viewer"])
 
 
 class _Connection:
     async def fetchrow(self, sql: str, *args: Any) -> dict[str, Any] | None:
-        if args[0] != CASE_WITH_NO_LEVEL:
+        # As the real query answers: the case, when its unit is among the reader's units ($2).
+        if args[0] != CASE_WITH_NO_LEVEL or "unit-1" not in args[1]:
             return None
         from datetime import UTC, datetime
 

@@ -27,8 +27,8 @@
         "remove_case",
         "resolve_entities",
         "run_analysis",
-        "share_case",
-        "trace_ownership"
+        "trace_ownership",
+        "work_cases"
       ]
     },
     {

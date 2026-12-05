@@ -55,7 +55,7 @@ PLACE_RIGHTS: dict[str, frozenset[Right]] = {
         Right.EXTRACT_FILES, Right.INVESTIGATE, Right.MANAGE_STRENGTH_INFLUENCERS,
         Right.PROPOSE_TYPES, Right.READ_ALERT_QUEUE, Right.READ_DATA_FEEDS, Right.READ_REPORT_FEED,
         Right.READ_REPORTS, Right.RECORD_ASSESSMENT, Right.REMOVE_CASE, Right.RESOLVE_ENTITIES,
-        Right.RUN_ANALYSIS, Right.SHARE_CASE, Right.TRACE_OWNERSHIP,
+        Right.RUN_ANALYSIS, Right.TRACE_OWNERSHIP, Right.WORK_CASES,
     }),
     "ingest": frozenset({Right.EDIT_PIPELINES}),
     "admin": frozenset({
