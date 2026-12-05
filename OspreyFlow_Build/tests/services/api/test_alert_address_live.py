@@ -161,3 +161,15 @@ def test_the_address_answers_through_the_real_stores_and_refuses_alike_on_one_qu
 async def _no_wait(seconds: float) -> None:
     return None
 
+
+
+def test_the_alerts_store_does_not_outlive_the_app(api_env: None) -> None:
+    """The lifespan closes the alerts store's pool at shutdown (with the run's resources), so a
+    store left on `app.state` would hand a later app, a test's with no lifespan, a closed pool
+    ("pool is closed"). It is cleared there, as the other closed stores are (the proof lane's
+    review, 5 December 2026)."""
+    from services.api.app import app
+
+    with TestClient(app):
+        assert app.state.alerts_store is not None
+    assert getattr(app.state, "alerts_store", None) is None
