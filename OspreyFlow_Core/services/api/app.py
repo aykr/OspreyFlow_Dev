@@ -803,7 +803,7 @@ from .entra_people import (
     NoSuchPerson,
     access_current,
 )
-from .event_scope import own_events_only
+from .event_scope import own_events_only, with_case_datasets
 from .explore import (
     ExploreService,
     StarterNotOffered,
@@ -1349,7 +1349,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     recipe_runs = resources.recipe_runs
     extraction_candidates = resources.extraction_candidates
     datasets_store = resources.datasets_store
-    analytics = resources.analytics
+    # WP-DS item 4 (ADR-140 Amendment 25): every case's read of events counts the datasets it
+    # reads, a load's events being its dataset's (`event_scope.CaseDatasetEvents`).
+    analytics = with_case_datasets(resources.analytics, datasets_store)
     media = resources.media
     recogniser = resources.recogniser
     compute = resources.compute
