@@ -54,6 +54,7 @@ import { readGraphTimeline } from "./graphTimeline.js";
 import { timelineAskOf } from "./views/graphTimelineWords.js";
 import type { TimelineAsk } from "./views/graphTimelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { markingsDrawn } from "./markingStrip.js";
 import {
   CONTACTS_FIRST,
   CONTACTS_MAX,
@@ -264,17 +265,6 @@ export function belowHrefs(caseId: string, query?: URLSearchParams): { hide: str
   const shown = `/cases/graph?${kept.toString()}`;
   kept.append("below", "hidden");
   return { hide: `/cases/graph?${kept.toString()}#graph-below`, show: `${shown}#graph-below` };
-}
-
-/** The classifications of the nodes and links in a members answer (`Subgraph`): what the graph draws, for the strip. */
-export function markingsDrawn(body: unknown): string[] {
-  const items = (key: string): unknown[] => {
-    const list = (body as Record<string, unknown> | null)?.[key];
-    return Array.isArray(list) ? list : [];
-  };
-  return [...items("nodes"), ...items("edges")]
-    .map((item) => (item as { handling?: { classification?: unknown } } | null)?.handling?.classification)
-    .filter((c): c is string => typeof c === "string" && c !== "");
 }
 
 /** The page, read and drawn: the case, its views, the inspector's reads, its match strictness; the banner said once. */

@@ -41,6 +41,18 @@ export function viewMarkings(view: unknown): string[] {
   return Array.isArray(markings) ? markings.filter((m): m is string => typeof m === "string" && m !== "") : [];
 }
 
+/** The classifications of the nodes and links in a `Subgraph`-shaped answer (the working set's members, a saved view): what a graph
+ * or a map draws of it, for its own `view.markings` (0.7.5 group 4, point f). */
+export function markingsDrawn(body: unknown): string[] {
+  const items = (key: string): unknown[] => {
+    const list = (body as Record<string, unknown> | null)?.[key];
+    return Array.isArray(list) ? list : [];
+  };
+  return [...items("nodes"), ...items("edges")]
+    .map((item) => (item as { handling?: { classification?: unknown } } | null)?.handling?.classification)
+    .filter((c): c is string => typeof c === "string" && c !== "");
+}
+
 export interface MarkingSettings {
   forward: ForwardSettings | undefined;
   floor: string | null;

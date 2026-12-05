@@ -69,6 +69,7 @@ import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } f
 import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { saveOffer } from "./viewsList.js";
+import { markingsDrawn } from "./markingStrip.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -289,6 +290,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   try {
     // 1. The view, or (R68) the case and its working set as the person may see it.
     let opened: { name: string; heading: string; nodes: ItemRead[]; edges: LinkRead[] };
+    // 0.7.5 group 4 (f): the classifications of what was opened, for the strip (ADR-115 decision 2): only what the person was sent.
+    let markings: string[] = [];
     if (graphMode) {
       const found = await call({ path: v1("investigations", caseId) });
       if (found.status === 401) throw new Ended();
@@ -309,6 +312,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       const read = members.status === 200 ? readMembers(members.json) : undefined;
       if (read === undefined) throw new Unreadable();
       opened = { name, heading: GRAPH_MAP_WORDS.title(name), ...read };
+      markings = markingsDrawn(members.json);
     } else {
       const reply = await call({ path: v1("investigations", caseId, "views", viewId as string) });
       if (reply.status === 401) throw new Ended();
@@ -322,6 +326,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       const read = reply.status === 200 ? readOpened(caseId, viewId as string, reply.json) : undefined;
       if (read === undefined) throw new Unreadable();
       opened = { ...read, heading: CASE_MAP_WORDS.title(read.name) };
+      markings = markingsDrawn(reply.json);
     }
     // 2. The ontology.
     const typesReply = await call({ path: v1("ontology") });
@@ -403,6 +408,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       : undefined;
     const view = {
       kind: "map",
+      markings,
       name: opened.name,
       heading: opened.heading,
       lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
