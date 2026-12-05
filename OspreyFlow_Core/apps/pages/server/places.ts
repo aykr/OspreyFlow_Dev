@@ -34,7 +34,7 @@ import { PLACE_NAME } from "@ospreyflow/glass-shared";
 import type { PlaceId } from "@ospreyflow/glass-shared";
 
 import { conduitFor, v1 } from "./conduit.js";
-import { sectionsFor } from "./navSections.js";
+import { sectionsFor, treeFor } from "./navSections.js";
 import type { ForwardSettings } from "./config.js";
 
 /** Each place's GOV.UK page, in the order a place's own page is chosen when it has more than one (Admin's `/admin` once it exists). */
@@ -177,6 +177,9 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         }
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
         const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), where: named };
+        // A section's side tree (Rules and alerts'), its leaves drawn only where the reader can open the page (review should-fix 2).
+        const tree = res.locals["placeTree"] as Parameters<typeof treeFor>[0] | undefined;
+        if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
         render(view, places === undefined ? (opts as object) : { ...(opts as object), framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;

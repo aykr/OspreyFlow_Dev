@@ -810,7 +810,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       "button Search",
       // Batch 9: Rules and alerts' tree, Figures current; its Reports leaves those this reader's rights hold (GR6a1: Published, for the
       // Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in this app's page list).
-      ...treeLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),
+      ...treeLinks(CASE, "figures", ["published", "feeds"], ["read_alert_queue", "read_reports", "read_data_feeds"]).map((l) => `${l.href} ${l.text}`),
       // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).
       "button Show",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,

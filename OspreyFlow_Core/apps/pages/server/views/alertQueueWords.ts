@@ -17,16 +17,18 @@
  */
 
 export const ALERT_QUEUE_WORDS = {
-  title: "Alert queue",
+  // The walkthrough v0.4, step 1: the page is "Alerts", captioned "Rules and alerts" (group 4, gap row 13).
+  title: "Alerts",
   queueLede: "The alerts the service sends you for this case. This page only shows them.",
   casesLede: "Choose a case to see its alert queue.",
   columns: ["Alert", "Kind", "State", "When", "Case"],
   captionFor: "Open, claimed and closing alerts in",
   thisCaseLower: "this case",
   thisCase: "This case",
-  empty: "There are no alerts for you to see in this case.",
+  // The walkthrough v0.4, step 1's inset (gap row 13).
+  empty: "No alerts yet.",
   /** Batch 4, REQ-040: where alerts are set up, with the case. */
-  emptyNext: "Set up alert rules",
+  emptyNext: "Set up what raises alerts",
   /** Batch 4, REQ-040: a filtered queue with nothing in it. */
   showAll: "Show every alert",
   /** Batch 4, REQ-057: "watch" explained where it is first met. Batch 9: said once, here at the top of the place's first page, with "alert

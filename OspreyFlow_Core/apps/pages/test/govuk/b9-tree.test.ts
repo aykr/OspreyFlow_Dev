@@ -22,7 +22,8 @@ import { createApp } from "../../server/app.js";
 import { ALL_PAGES } from "../../server/allPages.js";
 import { packTemplateFolders } from "../../server/pack.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
-import { closeAll, openPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
+import { opensLeaf } from "../support/placeTree.js";
 import { checkPage } from "../kit/pageRules.js";
 import { testClock } from "../support/clock.js";
 import { FRAME_READS } from "../support/frameRead.js";
@@ -75,7 +76,7 @@ describe("batch 9, part T: the pack's side navigation", () => {
     const row = dom.window.document.querySelector(".govuk-grid-row");
     expect(row).not.toBeNull();
     const columns = Array.from(row!.children);
-    expect(columns.map((c) => c.className)).toEqual(["govuk-grid-column-one-quarter", "govuk-grid-column-three-quarters"]);
+    expect(columns.map((c) => c.className)).toEqual(["govuk-grid-column-one-quarter app-side-nav__column", "govuk-grid-column-three-quarters"]);
     expect(columns[0]?.querySelector("nav[aria-label='Rules and alerts']")).not.toBeNull();
     expect(columns[1]?.querySelector("h1")?.textContent).toBe("All alert rules");
     dom.window.close();
@@ -136,14 +137,15 @@ const REPORTS: [string, string, string][] = [
 const EVERY_REPORT = REPORTS.map(([id]) => id);
 
 /** The whole tree in case `k` with `current` marked (no address), and only the Reports leaves `reports` names (every one by default). */
-function expected(k: string, current: string | null, reports: string[] = EVERY_REPORT): Drawn {
+/** The tree drawn for `current` in case `k`: with `rights`, only the leaves the reader can open (`opensLeaf`), the current one always, and
+ * a group left with none left out (the frame answers review, should-fix 2). */
+function expected(k: string, current: string | null, reports: string[] = EVERY_REPORT, rights?: readonly string[]): Drawn {
   const leaf = (id: string, text: string, href: string): [string, Item] => [id, [text, id === current ? null : href]];
-  const group = (heading: string, leaves: [string, Item][]): Drawn["groups"][number] => ({
-    heading,
-    items: leaves.map(([, item]) => item),
-    current: leaves.filter(([id]) => id === current).map(([, [text]]) => text),
-  });
-  return {
+  const group = (heading: string, all: [string, Item][]): Drawn["groups"][number] => {
+    const leaves = all.filter(([id]) => id === current || opensLeaf(id, rights));
+    return { heading, items: leaves.map(([, item]) => item), current: leaves.filter(([id]) => id === current).map(([, [text]]) => text) };
+  };
+  const drawn: Drawn = {
     groups: [
       group("Alert rules", [
         leaf("rules-one", "One kind of item", `/rules?case=${k}&new=1`),
@@ -159,7 +161,11 @@ function expected(k: string, current: string | null, reports: string[] = EVERY_R
       ),
     ],
   };
+  return { groups: drawn.groups.filter((g) => g.items.length > 0) };
 }
+
+/** The reader's rights as the recording says them. */
+const rightsIn = (name: string): string[] => ((recording(name).answers.find((a) => a.request === "GET /v1/me/rights")?.body as { rights?: string[] } | undefined)?.rights ?? []);
 
 afterEach(closeAll);
 
@@ -229,11 +235,11 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
   it("B9T7: the new-rule editor is One kind of item; a draft draws the tree with no leaf current", async () => {
     const editor = await openPage(`/rules?case=${B4}&new=1`, { recording: "b4-rule-editor" });
     expect(editor.status).toBe(200);
-    expect(treeOf(editor.html)).toEqual(expected(B4, "rules-one"));
+    expect(treeOf(editor.html)).toEqual(expected(B4, "rules-one", EVERY_REPORT, rightsIn("b4-rule-editor")));
     await checkPage(editor);
     const draft = await openPage(`/rules?case=${B4}&draft=rule-b4-1`, { recording: "b4-rule-editor" });
     expect(draft.status).toBe(200);
-    expect(treeOf(draft.html)).toEqual(expected(B4, null));
+    expect(treeOf(draft.html)).toEqual(expected(B4, null, EVERY_REPORT, rightsIn("b4-rule-editor")));
     await checkPage(draft);
   });
 
@@ -278,7 +284,7 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
       const page = await openPage(path, { recording: rec });
       expect(page.status, path).toBe(200);
       const k = new URL(path, "http://x").searchParams.get("case") as string;
-      expect(treeOf(page.html), path).toEqual(expected(k, current, reports));
+      expect(treeOf(page.html), path).toEqual(expected(k, current, reports, rightsIn(rec)));
       expect(besideTheTree(page.html), path).not.toBeNull();
       await checkPage(page);
     }
@@ -292,7 +298,7 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
   });
 
   it("B9T13: a person lacking every Reports right still gets the tree, with every Reports leaf, on a page that reads no rights (R25)", async () => {
-    // b4-watches' person holds keep_watches, investigate, read_alert_queue and triage_alerts: no Reports right at all.
+    // b4-watches' person: an analyst (the recording corrected to its role's real rights: review should-fix 1).
     const page = await openPage(`/watches?case=${B4}`, { recording: "b4-watches" });
     expect(page.status).toBe(200);
     expect(treeOf(page.html)).toEqual(expected(B4, "hotlists"));
@@ -302,7 +308,8 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
   it("B9T14: on a Reports page, a person who holds read_reports alone is drawn Figures, Published and Dashboards, and the rest of the tree", async () => {
     const page = await openPage("/reports/dashboards?case=case-harbour", { recording: "reports-dashboards-two" });
     const tree = treeOf(page.html);
-    expect(tree?.groups.map((g) => g.heading)).toEqual(["Alert rules", "Alerts", "Reports"]);
+    // This reader holds no gate: Alert rules' and Alerts' pages refuse them, so only Reports is drawn (review should-fix 2).
+    expect(tree?.groups.map((g) => g.heading)).toEqual(["Reports"]);
     expect(tree?.groups.find((g) => g.heading === "Reports")?.items.map(([text]) => text)).toEqual(["Figures", "Published", "Dashboards"]);
   });
 });

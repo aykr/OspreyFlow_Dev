@@ -53,7 +53,7 @@ describe("the Dashboards page lists the dashboards the person may open (scripts 
       { text: "Compliance board", href: "/reports/dashboards?case=c-harbour&dashboard=compliance-board" },
     ]);
     // Batch 9: the Reports places are Rules and alerts' tree (`b9-tree.test.ts`).
-    expect(page.html).toMatch(/<nav class="app-side-nav" aria-label="Rules and alerts">[\s\S]*<strong aria-current="page">Dashboards<\/strong>[\s\S]*<\/nav>/);
+    expect(page.html).toMatch(/<nav class="app-side-nav" aria-label="Rules and alerts">[\s\S]*<strong class="app-side-nav__current" aria-current="page">Dashboards<\/strong>[\s\S]*<\/nav>/);
     expect(all).toContainEqual({ text: "Figures", href: "/reports?case=c-harbour" });
     // The list, then the person's rights for the places; then the frame's two reads. No pass is asked for a list.
     expect(page.calls).toEqual([LIST, RIGHTS, ...FRAME_READS]);

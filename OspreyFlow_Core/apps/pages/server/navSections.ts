@@ -37,6 +37,28 @@ function opens(rights: ReadonlySet<string>, offered: readonly PlaceId[], section
   return (page.checks ?? []).every((check) => (check.startsWith("place:") ? offered.includes(check.slice("place:".length) as PlaceId) : rights.has(check)));
 }
 
+/** Whether the person can open the section's page at `path` (its pathname): `undefined` when the table lists no such page. */
+export function pageOpens(rights: ReadonlySet<string>, path: string): boolean | undefined {
+  const offered = placesFor(rights);
+  for (const section of SECTIONS) {
+    const page = section.pages.find((p) => p.path === path);
+    if (page !== undefined) return opens(rights, offered, section, page);
+  }
+  return undefined;
+}
+
+interface TreeLike {
+  groups: { heading: string; items: { href: string | null; current: boolean }[] }[];
+}
+
+/** A section's side tree with only the leaves whose pages the person can open (the frame answers review, should-fix 2): the current leaf
+ * always; a leaf with no address, or one the table lists no page for, as it was; a group left with no leaf left out. */
+export function treeFor<T extends TreeLike>(tree: T, rights: ReadonlySet<string>): T {
+  const keep = (item: { href: string | null; current: boolean }): boolean =>
+    item.current || item.href === null || pageOpens(rights, new URL(item.href, "http://pages").pathname) !== false;
+  return { ...tree, groups: tree.groups.map((g) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length > 0) };
+}
+
 /** Each section the person can open a page of, with the first such page the tree serves, in the places' order. */
 export function sectionsFor(rights: ReadonlySet<string>, served: ReadonlySet<string>): { place: PlaceId; href: string }[] {
   const offered = placesFor(rights);

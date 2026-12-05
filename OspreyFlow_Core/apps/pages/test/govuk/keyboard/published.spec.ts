@@ -2,7 +2,7 @@
 // pack routes' goldens, signed in as a reader of reports: the stops in the page's order, and a published pack opened by Enter. The
 // page is read-only, so its only actions are links. No `page.mouse`, no `.click()`.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
-import { treeStops } from "../../support/placeTree.js";
+import { NO_GATE, treeStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 
 import { goldenConduit, goldenReaders } from "../../support/goldenConduit.js";
@@ -33,7 +33,7 @@ test.describe("published packs with scripts", () => {
         "button: Sign out", "input: ", "button: Search",
         // Batch 9: Rules and alerts' tree, Published current, the Reports leaves this reader's rights hold (Dashboards merged with the
         // dashboards builder).
-        ...treeStops("case-estuary", "published", ["figures", "feeds", "dashboards"]),
+        ...treeStops("case-estuary", "published", ["figures", "feeds", "dashboards"], NO_GATE),
         "a: Estuary movements · Version 2, 10 November 2026",
         "a: Quayside review · Version 1, 12 November 2026",
         "a: Back to Home",

@@ -24,7 +24,7 @@ test.describe("Rules and alerts' tree with scripts switched off", () => {
       const tree = page.getByRole("navigation", { name: "Rules and alerts" });
       await expect(tree.getByText("Open alerts", { exact: true })).toHaveAttribute("aria-current", "page");
       for (const [leaf, address, heading] of [
-        ["Closed alerts", `/alert-queue?case=${TREE_CASE}&status=closed`, "Alert queue"],
+        ["Closed alerts", `/alert-queue?case=${TREE_CASE}&status=closed`, "Alerts"],
         ["All alert rules", `/rules?case=${TREE_CASE}`, "All alert rules"],
         ["Screening lists", `/rules?case=${TREE_CASE}&part=screening`, "Screening lists"],
         ["Figures", `/reports?case=${TREE_CASE}`, null],
