@@ -102,7 +102,8 @@ function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/c
 const askHrefOf = (path: string, caseId: string): string =>
   path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open#graph-ask` : `/cases/ask?case=${caseId}`;
 
-function expectAsk(bar: Element, href: string, name: string): void {
+/** `described`: the page is whole, so the Ask link's description (said by the frame or the Ask panel, not the bar) is on it. */
+function expectAsk(bar: Element, href: string, name: string, described = true): void {
   const ask = Array.from(bar.querySelectorAll("a")).find((a) => spoken(a) === "Ask AI about this case");
   expect(ask, `${name}: no Ask link`).toBeDefined();
   expect(ask?.getAttribute("href")).toBe(href);
@@ -113,6 +114,7 @@ function expectAsk(bar: Element, href: string, name: string): void {
   // The sentence that answers are suggested by AI is off the context bar (the owner's answer of 5 December 2026, 12:21, point 2) and still
   // describes the Ask link for a screen reader: the link's description is an element outside the bar that says it.
   expect(words(bar), `${name}: the sentence in the context bar`).not.toContain(SENTENCE);
+  if (!described) return;
   const said = (ask?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter((id) => id !== "").map((id) => bar.ownerDocument.getElementById(id));
   expect(said.map((el) => words(el)), `${name}: the Ask link's description`).toEqual([SENTENCE]);
   expect(said[0]?.closest(".app-context-bar"), `${name}: the description inside the context bar`).toBeNull();
@@ -266,6 +268,7 @@ describe("a page's own Ask address (R50 B; the graph page opens Ask beside the g
     render("timeline", { caseBar: { askHref: own } });
     const drawn = (page.app.render as unknown) as (view: string, options: object, cb: (err: Error | null, html: string) => void) => void;
     const html = await new Promise<string>((resolve, reject) => drawn.call(page.app, "case-bar.njk", seen[0]?.options ?? {}, (err, out) => (err ? reject(err) : resolve(out))));
-    expectAsk(doc(`<div id="bar">${html}</div>`).querySelector("#bar") as Element, own, "the page's own");
+    // The bar's partial alone: its Ask link, without the frame that says the link's description.
+    expectAsk(doc(`<div id="bar">${html}</div>`).querySelector("#bar") as Element, own, "the page's own", false);
   });
 });

@@ -330,7 +330,7 @@ const hiddenProblems = (html: string): string[] =>
  * are set aside: any other hidden field is read with the rest. And the address of a drawing link to one of the reader's own items (slice
  * GG4d: an item's id travels in a link's query, as a board's does, never in text): only that attribute, as written, is set aside. */
 const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw|picture)=[^"&]+"/g;
-const neverProblems = (html: string): string[] => NEVER.filter((word) => mainOf(html).replace(FORM_FIELDS, "").includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
+const neverProblems = (html: string): string[] => NEVER.filter((word) => mainOf(withoutCaseBar(html)).replace(FORM_FIELDS, "").includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
 
 // ------------------------------------------------------------------------------------------------ what the page should draw
 

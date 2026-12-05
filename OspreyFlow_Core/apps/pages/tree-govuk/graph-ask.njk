@@ -12,7 +12,7 @@
 {% set W = a.words %}
 <section class="graph-ask" id="graph-ask" aria-labelledby="graph-ask-heading">
 <h3 id="graph-ask-heading">{{ aiMark({ words: W.beside.heading }) }}</h3>
-<p>{{ W.beside.says }}</p>
+<p id="ask-ai-said">{{ W.beside.says }}</p>
 {% if a.unread %}<p role="alert">{{ W.beside.unread }}</p>
 {% elif a.latest %}{% set e = a.latest %}
 <h4>{{ W.beside.latest }}: {{ e.question }}</h4>

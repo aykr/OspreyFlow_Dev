@@ -68,7 +68,10 @@
 {%- set widthClass = "govuk-width-container app-width-container--full" if frameWidth == "full" else "govuk-width-container" %}
 <div class="{{ widthClass }}">
 <main class="govuk-main-wrapper" id="main" tabindex="-1">
-{% block content %}{% endblock %}
+{#- On a case's page whose Ask panel is not open, the sentence that answers are suggested by AI, the bar's Ask link's description, for a
+    screen reader alone; off the context bar (the owner's answer of 5 December 2026, 12:21, point 2), inside a landmark. -#}
+{% if caseBar and caseBar.caseId and not caseBar.askPanelOpen %}<p class="app-ask-said govuk-visually-hidden" id="ask-ai-said">{{ caseBar.words.suggested }}</p>
+{% endif %}{% block content %}{% endblock %}
 </main>
 </div>
 {%- set metaItems = [] -%}

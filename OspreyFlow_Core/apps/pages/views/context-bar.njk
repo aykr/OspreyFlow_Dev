@@ -9,7 +9,10 @@
       passes to the Conduit's own filter (`GET /v1/investigations?q=`), the words kept in the box. Each box's label is shown (the frame
       review's S1). On the case's search page itself the page's own form is the search, so the bar draws no second box there (no two
       fields share a label).
-    - **Ask AI**, only inside a case (`views/case-bar.njk`); hidden elsewhere in 0.7.5, since there is no case for it to answer about.
+    - **Ask AI**, only inside a case (`views/case-bar.njk`); hidden elsewhere in 0.7.5, since there is no case for it to answer about. The
+      sentence that answers are suggested by AI is not in the bar (the owner's answer of 12:21, point 2): where the Ask panel is open on the
+      page it is the panel's own; elsewhere the frame says it at the start of the main landmark, for a screen reader alone, as the Ask link's
+      description (`packages/themes/govuk/frame.njk`).
 
     A GET form needs no script and gives a search an address. -#}
 {%- set where = framePlaces.where if framePlaces else none -%}

@@ -9,8 +9,13 @@
 /** Where the context bar starts; it ends at the `</div>` that closes it. */
 const BAR_START = /<div class="app-context-bar"[^>]*>/;
 
-/** The page as served, without the frame's context bar (and so without the case bar inside it). */
-export function withoutCaseBar(html: string): string {
+/** The bar's Ask link's description, which the frame says at the start of the main landmark where no Ask panel says it (the owner's
+ * answer of 5 December 2026, 12:21, point 2): the bar's, not the page's. */
+const ASK_SAID = /<p class="app-ask-said govuk-visually-hidden" id="ask-ai-said">[^<]*<\/p>\s*/;
+
+/** The page as served, without the frame's context bar (and so without the case bar inside it), and without the bar's Ask description. */
+export function withoutCaseBar(served: string): string {
+  const html = served.replace(ASK_SAID, "");
   const start = BAR_START.exec(html);
   if (start === null) return html;
   const tags = /<\/?div\b[^>]*>/g;
