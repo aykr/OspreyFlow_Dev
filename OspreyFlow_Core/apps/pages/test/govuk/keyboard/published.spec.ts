@@ -28,6 +28,7 @@ test.describe("published packs with scripts", () => {
         "a: Skip to main content",
         "a: Home",
         "a: Analyse networks",
+        "a: Rules and alerts",
         "a: Your account",
         "button: Sign out", "input: ", "button: Search",
         // Batch 9: Rules and alerts' tree, Published current, the Reports leaves this reader's rights hold (Dashboards merged with the

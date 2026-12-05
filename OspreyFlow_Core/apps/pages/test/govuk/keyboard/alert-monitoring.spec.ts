@@ -38,6 +38,8 @@ const TAB_ORDER = [
   "a: Home",
   // The frame's place for this reader (HM2).
   "a: Analyse networks",
+  // Rules and alerts: this reader can open a Reports page, a page of it (the owner's answer of 5 December 2026, 12:21, point 3).
+  "a: Rules and alerts",
   "a: Your account", "button: Sign out", "input: ", "button: Search",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served. Batch 9: the places are Rules and alerts' tree, Figures
   // current, the Reports leaves this reader's rights hold (Dashboards merged with the dashboards builder).
