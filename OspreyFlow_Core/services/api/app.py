@@ -6560,9 +6560,9 @@ async def reject_extraction_candidate_route(
 
 # --- the Dossier (B6, Phase 6a Stage 4) ---------------------------------------
 #
-# Nested under investigations for the same audit-context reason the extraction/review routes
-# above are — `investigation_id` is not this route's own access-control scope (`owning_unit`,
-# via `principal`, already is), only what the audit row is attributed against.
+# Nested under investigations: the case's gate, and the caller's case-scoped principal, with which
+# the graph adapter decides whether the document's node is readable in this case (A12). The text
+# store's own `owning_unit` clause stays beneath it.
 
 
 @app.get(
@@ -6577,7 +6577,10 @@ async def get_dossier_document_route(
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> DocumentView:
-    view = await dossier_module.get_document_view(
+    """A document's text and spans, only where the caller can read a Document node for it in
+    this case (A12, the owner's ruling (a): `readable_document_view`, in the graph adapter, rule
+    3); otherwise the 404 for a document that does not exist."""
+    view = await dossier_module.readable_document_view(
         extraction_candidates, graph, document_id, principal
     )
     await audit.record(
