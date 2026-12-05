@@ -13,8 +13,10 @@
  * - **A read that fails** (the Conduit unreachable, an answer that is not the route's, a 401, the session not renewable) draws no
  *   places and no banner and says nothing: the page is what it was before this part, and a 401 is the page's own to answer.
  * - **Where you are** (0.7.5 group 4: FRAME_SKETCH_v3's context bar, which replaced the notification banner) is the page's place,
- *   linked to its first page, then the case's name where the page is a case's (its query names `case`), taken from the page's own view
- *   (`view.name`, the case it already read): no other read is made for it (question 2 (a)). No count is drawn beside a place
+ *   linked to its first page, then the case's name where the page is a case's (its query names `case`): from the page's own view
+ *   (`view.name` on About this case and the graph, the case it already read), else the name the page's render hands over (`caseName`)
+ *   from a read it made of its own, the case or the case list. No other read is made for it (HM2's question 2 (a)): a case page that reads
+ *   neither shows the place alone (the frame review's S2; the one-read alternative is the conductor's to rule). No count is drawn beside a place
  *   (question 3 (a)). `views/context-bar.njk` draws it as a breadcrumb line.
  *
  * Nothing is drawn under the Default tree, and nothing is read for it.
@@ -89,10 +91,15 @@ export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlyS
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
  * own view names it (`view.name`, the case the page already read). */
-export function whereFor(current: PlaceId | null, served: ReadonlySet<string>, view: unknown, inCase: boolean): WhereView {
+export function whereFor(current: PlaceId | null, served: ReadonlySet<string>, view: unknown, inCase: boolean, caseNameTold: string | null = null): WhereView {
   if (current === null) return { place: null, inCase, caseName: null };
-  const v = view as { name?: unknown } | null | undefined;
-  const caseName = current === "glass" && inCase && typeof v?.name === "string" && v.name !== "" ? v.name : null;
+  // Only a view that is the case itself names it: About this case (`kind: "case"`) and the live graph (`kind: "live"`). Another page's
+  // `view.name` is its own thing's (the map's is the saved view's: "Quay sketch"), so it is never taken for the case's.
+  const v = view as { kind?: unknown; name?: unknown } | null | undefined;
+  const isCase = v?.kind === "case" || v?.kind === "live";
+  const fromView = isCase && typeof v?.name === "string" && v.name !== "" ? v.name : null;
+  // Else the name the page's render hands over (`caseName`), from a read the page made of its own (the case, or the case list).
+  const caseName = current === "glass" && inCase ? (fromView ?? (caseNameTold !== null && caseNameTold !== "" ? caseNameTold : null)) : null;
   return { place: { name: PLACE_NAME[current], href: PLACE_PAGES[current].find((path) => served.has(path)) ?? null }, inCase, caseName };
 }
 
@@ -100,6 +107,13 @@ export function whereFor(current: PlaceId | null, served: ReadonlySet<string>, v
 export function servedRoutes(treeDir: string): Set<string> {
   // 0.7.5 (slice L2): the base list, then each batch's own file in `routes.d/`; a route given twice is refused.
   return new Set(gatherEntries(join(treeDir, "routes.yaml"), join(treeDir, "routes.d"), /^ {2}- (\/[^\s#]*)\s*$/m));
+}
+
+/** The name of the case `caseId` in the person's own case list (`GET /v1/investigations`'s answer), or null when it is not there. */
+export function caseNameIn(body: unknown, caseId: string): string | null {
+  if (!Array.isArray(body)) return null;
+  const found = (body as unknown[]).find((row) => (row as { id?: unknown } | null)?.id === caseId) as { name?: unknown } | undefined;
+  return typeof found?.name === "string" && found.name !== "" ? found.name : null;
 }
 
 function rightsOf(body: unknown): Set<string> | null {
@@ -133,7 +147,8 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const caseQuery = req.query["case"];
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
       const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
-      const where = whereFor(current, settings.served, (opts as { view?: unknown }).view, casePath && typeof caseQuery === "string" && caseQuery !== "");
+      const told = opts as { view?: unknown; caseName?: unknown };
+      const where = whereFor(current, settings.served, told.view, casePath && typeof caseQuery === "string" && caseQuery !== "", typeof told.caseName === "string" ? told.caseName : null);
       void (async () => {
         let rights: Set<string> | null = null;
         try {

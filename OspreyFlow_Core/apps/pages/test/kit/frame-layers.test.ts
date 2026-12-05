@@ -17,7 +17,7 @@
  *    strip, raised as the module draws, is `test/govuk/live-graph-marking.spec.ts`'s
  *  - a layer drawn in the wrong colours (black service navigation, blue footer rule, a black strip)       -> FX1 (L)
  *  - a page of a place with its place not current, or "Where you are" not naming it (review M1)          -> FX1 (L)
- *  - a case's page whose "Where you are" does not end with the case's name (review S2)                    -> FX1 (L)
+ *  - a case's page that has read its case (or the case list) whose "Where you are" does not end with its name (S2) -> FX1 (L)
  *  - Ask AI outside a case, or missing inside one                                                         -> FX1 (L)
  *  - a context bar box with no label one can see (review S1), or a layer off the sketch's height (S7)     -> FX1 (L)
  *  - each check shown red on a real page with one thing changed, in the shape the defect takes (rule 15)  -> FX0
@@ -45,13 +45,15 @@ export const ROUTES: readonly (readonly [string, string, string, boolean, string
   ["Your cases", "/cases", "batch8-cases-list", false, AN],
   ["About this case", "/cases?case=c-quay", "case-page", true, AN, "Quay lights"],
   ["The graph", "/cases/graph?case=c-harbour", "graph", true, AN, "Harbour inquiry"],
-  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN, "Quay lights"],
+  // The map, Sites, the whiteboards, the timeline and Ask read neither the case nor the case list, so "Where you are" names the place alone
+  // there (HM2's question 2 (a): the frame reads nothing for it). The one-read alternative is the conductor's to rule (review S2).
+  ["The map", "/cases/map?case=c-quay&view=v-quay", "batch8-case-map", true, AN],
   ["Search this case", "/cases/search?case=c-quay&q=harbour", "search-results", true, AN, "Quay lights"],
-  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN, "Harbour inquiry"],
+  ["Sites", "/cases/sites?case=c-harbour", "sites-list", true, AN],
   // The review's other case pages (S2): Ask, the whiteboards, the timeline, risk and saved views.
-  ["Ask", "/cases/ask?case=c-harbour", "ask-editor", true, AN, "Harbour watch"],
-  ["Whiteboards", "/cases/boards?case=c-quay", "batch8-boards", true, AN, "Quay lights"],
-  ["The timeline", "/cases/timeline?case=c-quay", "timeline-days", true, AN, "Quay inquiry"],
+  ["Ask", "/cases/ask?case=c-harbour", "ask-editor", true, AN],
+  ["Whiteboards", "/cases/boards?case=c-quay", "batch8-boards", true, AN],
+  ["The timeline", "/cases/timeline?case=c-quay", "timeline-days", true, AN],
   ["Alerts, every case", "/alert-queue", "b4-queue-one-alert", false, RA],
   ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", false, RA],
   // This reader holds investigate and read_alert_queue alone: no Rules and alerts link (as Figures, below), so nothing can be current.
