@@ -7,12 +7,13 @@
  *  - another unit's reader: none, whatever the world says; an Author grant on another unit's case refused        -> LV3
  *  - a stated level that is not the derived one (an Editor with no work_cases) refused                            -> LV4
  *  - the brief fake: the same derivation, and its outsider is another unit's                                      -> LV5
+ *  - an Author's access answer lists them among the case's Authors: never "No Author" to its own Author          -> LV6
  */
 import { describe, expect, it } from "vitest";
 
 import { briefLevelOf, briefWorld } from "./caseBriefConduit.js";
 import type { Case, Reader } from "./casesConduit.js";
-import { casesConduit, levelOf, refuseUnproducibleWorld } from "./casesConduit.js";
+import { accessOf, casesConduit, levelOf, refuseUnproducibleWorld } from "./casesConduit.js";
 
 const CASE: Case = { id: "c-1", name: "One", created_at: "2026-11-01T09:00:00Z", created_by: "acct-a", owning_unit: "u-north", domains: [], datasets: [], brief: { priority: "", requirements: [] } };
 const reader = (over: Partial<Reader>): Reader => ({ token: "t", unit: "u-north", rights: [], levels: {}, ...over });
@@ -57,5 +58,12 @@ describe("the fixture Conduits' levels follow R90", () => {
     expect(levels).toEqual({ author: "author", authorNoRight: "author", editor: "editor", viewer: "viewer", outsider: "none", elsewhere: "none", noInvestigate: "author" });
     // Every reader of the case's unit who holds work_cases is an Editor at least: no same-unit outsider.
     for (const r of Object.values(w.readers)) if (r.unit === pier.owning_unit && r.rights.includes("work_cases")) expect(briefLevelOf(r, pier)).not.toBeUndefined();
+  });
+
+  it("LV6: the case's access answer lists the asking Author among its Authors, as the real Conduit lists every Author grant", () => {
+    const author = reader({ rights: ["work_cases"], levels: { "c-1": "author" }, account: "acct-avery" });
+    expect((accessOf(CASE, "author", author) as { authors: string[] }).authors).toEqual(["acct-avery"]);
+    const editor = reader({ rights: ["work_cases"], account: "acct-ed" });
+    expect((accessOf(CASE, "editor", editor) as { authors: string[] }).authors).toEqual([]);
   });
 });

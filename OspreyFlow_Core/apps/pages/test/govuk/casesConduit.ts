@@ -376,10 +376,12 @@ export const datasetOf = (d: UnitDataset): Record<string, unknown> => ({
  * Conduit has for them, and the dashboards granted the case to its Author holding `work_cases` alone. */
 export const accessOf = (c: Case, level: Level, reader: Reader): Record<string, unknown> => {
   const held = c.access ?? { authors: [] };
+  // The recheck's S4 (rule 15): an Author holds an Author grant, which the real Conduit lists, so the asking Author is among them.
+  const authors = level === "author" && !held.authors.includes(accountOf(reader)) ? [...held.authors, accountOf(reader)] : [...held.authors];
   const dashboards = level === "author" && reader.rights.includes("work_cases") ? [...(held.dashboards ?? [])] : null;
   const names: Record<string, string> = {};
-  for (const id of [...held.authors, ...(dashboards ?? [])]) if (held.names?.[id] !== undefined) names[id] = held.names[id] as string;
-  return { your_level: level, unit: c.owning_unit, authors: [...held.authors], names, dashboards };
+  for (const id of [...authors, ...(dashboards ?? [])]) if (held.names?.[id] !== undefined) names[id] = held.names[id] as string;
+  return { your_level: level, unit: c.owning_unit, authors, names, dashboards };
 };
 
 export const DATASET_REFUSED = { error: "dataset_refused" };
