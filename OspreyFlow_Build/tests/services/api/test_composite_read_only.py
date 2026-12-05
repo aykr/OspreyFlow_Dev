@@ -16,7 +16,11 @@ check, each is shown holding with the other removed, and the write made only wit
   path's shared write), and a finding the reader cannot read still answering not found;
 - email extraction (`EmailExtractionService.extract`), with nothing written and nothing stored;
 - the case's loading routes (`ingest/recipes/{recipe}/run`) and the Studio's own routes of a
-  composite (`POST /v1/datasets/{dataset}/sources`), with a non-member still answered 404;
+  composite (`POST /v1/datasets/{dataset}/sources`), with a non-member of the case, and another
+  unit's person on the composite's own route, still answered 404
+  (`test_someone_the_case_is_not_for_is_answered_404_not_409`), and a person of the composite's
+  unit with no case refused in words
+  (`test_someone_of_the_composites_unit_with_no_case_is_refused_in_words`);
 - the stamping graph's last word: a write naming no dataset in a composite case, and one naming a
   composite's id as the Studio would;
 - and what still works: an entity marked by hand and a manual link, into the case's layer.
@@ -159,11 +163,14 @@ def _without(monkeypatch: pytest.MonkeyPatch, *checks: str) -> None:
 
 
 class _Resolver:
+    def __init__(self, unit: str | None = None) -> None:
+        self.unit = unit
+
     async def resolve_principal(self, token: str) -> Principal:
         return self.resolve(token)
 
     def resolve(self, token: str) -> Principal:
-        return ROLED
+        return ROLED if self.unit is None else ROLED.model_copy(update={"org_unit": self.unit})
 
 
 class _NodeGraph(FakeGraphPort):
@@ -203,9 +210,11 @@ async def _http(
     member: bool = True,
     body: dict[str, Any] | None = None,
     without_dependency: Any = None,
+    unit: str | None = None,
 ) -> Any:
     """`path` under a case reading the composite, through the real `get_principal` (so the case is
-    in scope as in a deployment). With `member=False` the caller holds no level on the case."""
+    in scope as in a deployment). With `member=False` the caller holds no level on the case; with
+    `unit`, the caller is of that unit (the composite and its members are unit-1's)."""
     from fastapi.testclient import TestClient
     from services.api.app import (
         app,
@@ -228,7 +237,7 @@ async def _http(
     saved = {
         k: getattr(app.state, k, None) for k in ("principal_resolver", "datasets", "investigations")
     }
-    app.state.principal_resolver = _Resolver()
+    app.state.principal_resolver = _Resolver() if unit is None else _Resolver(unit)
     app.state.datasets = store
     app.state.investigations = investigations
     app.dependency_overrides[get_investigations] = lambda: investigations
@@ -818,14 +827,39 @@ async def test_the_studios_dependency_alone_holds_its_routes() -> None:
 
 
 @pytest.mark.parametrize(
-    "path",
-    ["/v1/investigations/{case}/ingest/recipes/r-1/run", "/v1/datasets/{dataset}/sources"],
+    ("path", "unit"),
+    [
+        # A case's route is the case's members' alone, whatever their unit: one of the same unit.
+        ("/v1/investigations/{case}/ingest/recipes/r-1/run", None),
+        # A dataset's route is reached by every person of its unit, case or none (R90, R102), so
+        # the person it is not for is another unit's.
+        ("/v1/datasets/{dataset}/sources", "unit-9"),
+    ],
 )
-async def test_someone_the_case_is_not_for_is_answered_404_not_409(path: str) -> None:
+async def test_someone_the_case_is_not_for_is_answered_404_not_409(
+    path: str, unit: str | None
+) -> None:
     answer = await _http(
-        "POST", path, FakeGraphPort(Subgraph(nodes=[], edges=[])), {}, member=False
+        "POST", path, FakeGraphPort(Subgraph(nodes=[], edges=[])), {}, member=False, unit=unit
     )
     assert answer.status_code == 404, answer.text
+    assert WORDS not in answer.text
+
+
+async def test_someone_of_the_composites_unit_with_no_case_is_refused_in_words() -> None:
+    """The other side of the case above: Load data opens on a dataset of the person's unit, never
+    through a case (R90, R102), so one of the composite's unit holding no level on any case of it
+    reaches its route, and is told the composite is read-only (409, in words), not 404."""
+    answer = await _http(
+        "POST",
+        "/v1/datasets/{dataset}/sources",
+        FakeGraphPort(Subgraph(nodes=[], edges=[])),
+        {},
+        member=False,
+    )
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["error"] == "composite_read_only"
+    assert WORDS in answer.json()["detail"]
 
 
 # --- the stamping graph's last word -----------------------------------------------------------

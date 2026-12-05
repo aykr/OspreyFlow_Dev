@@ -336,8 +336,8 @@ def test_the_dataset_files_are_listed_only_for_a_reached_dataset_and_only_its_ow
     assert names == ["cells.csv"]
     other = world.client.get("/v1/datasets/ds-s/source-files", headers=_as("engineer"))
     missing = world.client.get("/v1/datasets/no-such/source-files", headers=_as("engineer"))
-    only_read = world.client.get("/v1/datasets/ds-a/source-files", headers=_as("reader"))
-    assert other.status_code == missing.status_code == only_read.status_code == 404
+    layer = world.client.get("/v1/datasets/ds-layer/source-files", headers=_as("engineer"))
+    assert other.status_code == missing.status_code == layer.status_code == 404
     assert other.json() == missing.json()
 
 
@@ -577,8 +577,8 @@ def test_the_default_is_read_with_the_source_and_only_where_the_source_is_read(
     world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Rule 4 on the read: the list and the source page carry it for a person reaching the
-    dataset; another dataset's route, another unit, a case that only reads the dataset and a
-    person without Add ingest files are each refused, so the setting is never read there."""
+    dataset; another dataset's route, another unit, a case's layer and a person without Add ingest
+    files are each refused, so the setting is never read there."""
     made = _register(world).json()
     assert _default(world, made["id"], "OFFICIAL").status_code == 200
     listed = world.client.get("/v1/datasets/ds-a/sources", headers=_as("engineer")).json()
@@ -589,14 +589,14 @@ def test_the_default_is_read_with_the_source_and_only_where_the_source_is_read(
     monkeypatch.setitem(PEOPLE, "viewer", viewer)
     monkeypatch.setitem(CASES, "vw-1", {"case-v": ["ds-a"]})
     for who, dataset, code in (
-        ("engineer", "ds-c", 404), ("stranger", "ds-a", 404), ("reader", "ds-a", 404),
+        ("engineer", "ds-c", 404), ("stranger", "ds-a", 404), ("engineer", "ds-layer", 404),
         ("viewer", "ds-a", 403),
     ):  # fmt: skip
         one = world.client.get(f"/v1/datasets/{dataset}/sources/{made['id']}", headers=_as(who))
         every = world.client.get(f"/v1/datasets/{dataset}/sources", headers=_as(who))
         assert (one.status_code, who) == (code, who)
         assert "OFFICIAL" not in one.text
-        if dataset == "ds-a":
+        if dataset != "ds-c":
             assert (every.status_code, who) == (code, who)
             assert "default_marking" not in every.text
 
@@ -628,11 +628,10 @@ def test_the_default_is_set_only_by_a_source_approver_reaching_the_dataset(
     world: SimpleNamespace,
 ) -> None:
     """Rule 4 on the write: a source author (no Deploy pipelines) is 403; another dataset's
-    route, another unit and a case that only reads the dataset are 404 alike; nothing is set,
-    audited or flagged."""
+    route, another unit and a case's layer are 404 alike; nothing is set, audited or flagged."""
     made = _register(world).json()
     assert _default(world, made["id"], "OFFICIAL", who="author").status_code == 403
-    for who, dataset in (("engineer", "ds-c"), ("stranger", "ds-a"), ("reader", "ds-a")):
+    for who, dataset in (("engineer", "ds-c"), ("stranger", "ds-a"), ("engineer", "ds-layer")):
         assert _default(world, made["id"], "OFFICIAL", who=who, dataset=dataset).status_code == 404
     assert world.sources._sources[made["id"]].default_marking is None
     assert world.sources._sources[made["id"]].version == 1

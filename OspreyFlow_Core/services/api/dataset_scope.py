@@ -348,6 +348,13 @@ async def scope_a_monitor(
     return deployer.model_copy(update={"datasets": [rule_dataset]})
 
 
+async def unit_datasets(principal: Principal, store: DatasetStore) -> list[str]:
+    """Load data's reach (ADR-140 Amendment 25 draft, decision 1; R90, R102): the ids of the
+    datasets of the reader's unit that `GET /v1/datasets` lists for them (`DatasetStore.list_for`:
+    holding any right, never a case's analyst layer or a drawn dataset). No case is asked."""
+    return [d.id for d in await store.list_for(principal)]
+
+
 class _CasesOf(Protocol):
     async def list_for(self, principal: Principal) -> Sequence[tuple[Any, Any]]: ...
 
@@ -355,17 +362,24 @@ class _CasesOf(Protocol):
 async def scope_to_dataset(
     principal: Principal, dataset_id: str, cases: _CasesOf, store: DatasetStore
 ) -> Principal | None:
-    """`principal`, reading `dataset_id` alone, when one of the cases it holds a level in loads into
-    that dataset (the case's first, ADR-099 decision 6; a composite's own id, Amendment 14);
-    otherwise `None`. The reach is exactly the Studio's dataset switcher's (ADR-140 Amendment 2): a
-    dataset a case of theirs only reads, and another unit's, are not reached. Writes made through it
-    are stamped with the dataset, and refused when it is a composite (Amendment 15)."""
-    for case, _level in await cases.list_for(principal):
-        ids = await store.ids_of_case(case.id)
-        if ids and ids[0] == dataset_id:
-            set_case_datasets([dataset_id])
-            return principal.model_copy(update={"datasets": [dataset_id]})
-    return None
+    """`principal`, reading `dataset_id` alone, when it is one of the datasets of their unit
+    (`unit_datasets`), or the dataset one of their cases loads into (its first, ADR-099 decision 6:
+    how a drawn dataset is reached, by its home case alone, ADR-143 Amendment 2); otherwise `None`.
+    Load data opens on a dataset, never through a case (R102): a data engineer holding no case
+    reaches their unit's datasets, and another unit's, a case's layer and a missing one are not
+    reached, alike (rule 3). Writes made through it are stamped with the dataset, and refused when
+    it is a composite (ADR-099 Amendment 15)."""
+    reached = dataset_id in await unit_datasets(principal, store)
+    if not reached:
+        for case, _level in await cases.list_for(principal):
+            ids = await store.ids_of_case(case.id)
+            if ids and ids[0] == dataset_id:
+                reached = True
+                break
+    if not reached:
+        return None
+    set_case_datasets([dataset_id])
+    return principal.model_copy(update={"datasets": [dataset_id]})
 
 
 def reach_clause(principal: Principal, position: int) -> tuple[str, list[object]]:

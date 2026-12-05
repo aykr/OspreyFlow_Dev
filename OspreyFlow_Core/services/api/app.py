@@ -742,6 +742,7 @@ from .dataset_scope import (
     refuse_writing_a_node_in_a_composite_case,
     scope_to_case,
     scope_to_dataset,
+    unit_datasets,
 )
 from .dataset_types_graph import DatasetTypesGraph
 from .datasets import (
@@ -2454,8 +2455,9 @@ async def get_principal(
         and dataset_id is not None
         and request.url.path.startswith("/v1/datasets/")
     ):
-        # ADR-140 Amendment 4: a Studio route of a dataset reads that dataset alone, and only for
-        # someone one of whose cases loads into it; for anyone else it reads none, and
+        # ADR-140 Amendment 25 (draft, decision 1): a Load data route of a dataset reads that
+        # dataset alone, and only for someone of its unit (or, for a drawn dataset, of its home
+        # case); for anyone else it reads none, and
         # `require_studio_dataset` answers 404.
         scoped = await scope_to_dataset(
             identity, dataset_id, get_investigations(request), get_datasets(request)
@@ -11597,19 +11599,14 @@ async def list_ingest_connections(
     kinds only, nothing read through them. A connection's settings (a database's host and login, an
     API's address, a secret's name) and the datasets it is bound to are for whoever administers the
     deployment (Admin › Connections), never sent here (the lane review of L1.6). A SQL, API or JSON
-    connection is listed only when it is bound to a dataset one of the asker's cases loads into, by
-    that dataset's own gate (`scope_to_dataset`, as every `/v1/datasets/{id}` route), so no one
+    connection is listed only when it is bound to a dataset of the asker's unit, by the reach of
+    every `/v1/datasets/{id}` route (`unit_datasets`, ADR-140 Amendment 25 draft), so no one
     learns of a connection, or a dataset, they may not read (ADR-140 Amendment 13 decision 1's
     ruling, rule 3)."""
-    reachable: dict[str, bool] = {}
+    reached = set(await unit_datasets(principal, get_datasets(request)))
 
     async def reaches(dataset_id: str) -> bool:
-        if dataset_id not in reachable:
-            scoped = await scope_to_dataset(
-                principal, dataset_id, get_investigations(request), get_datasets(request)
-            )
-            reachable[dataset_id] = scoped is not None
-        return reachable[dataset_id]
+        return dataset_id in reached
 
     shown: list[Connection] = []
     for c in await sources.connections():

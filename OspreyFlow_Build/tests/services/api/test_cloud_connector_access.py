@@ -52,7 +52,9 @@ HANDLING = {"classification": "OFFICIAL", "handling_code": "P", "originator": "u
             "owning_unit": "unit-1"}  # fmt: skip
 PEOPLE = {
     "author_a": Principal(id="a-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
-    "author_b": Principal(id="b-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
+    # Of another unit, with a dataset of its own (ds-b): every dataset of a unit is reached by
+    # every data engineer of it (R90, R102), so the one not reaching ds-a is another unit's.
+    "author_b": Principal(id="b-1", clearance="SECRET", org_unit="unit-2", roles=["data_engineer"]),
     "admin": Principal(id="adm-1", clearance="SECRET", org_unit="unit-1", roles=["osprey-admin"]),
 }
 CASES = {"a-1": {"case-a": ["ds-a"]}, "b-1": {"case-b": ["ds-b"]}, "adm-1": {}}
@@ -110,8 +112,8 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleNam
     # AWS's own public names resolve to a public address (synthetic; nothing leaves this machine).
     monkeypatch.setattr(connector_reads, "resolve_host", lambda host: ["52.95.150.10"])
     datasets = InMemoryDatasetStore()
-    for d in ("ds-a", "ds-b"):
-        datasets.add(Dataset(id=d, name=d, owning_unit="unit-1", created_by="s",
+    for d, unit in (("ds-a", "unit-1"), ("ds-b", "unit-2")):
+        datasets.add(Dataset(id=d, name=d, owning_unit=unit, created_by="s",
                              created_at=datetime(2026, 1, 1, tzinfo=UTC)))  # fmt: skip
     for person in CASES.values():
         for case, loads in person.items():
@@ -206,7 +208,7 @@ def test_another_dataset_s_author_cannot_read_through_it(world: SimpleNamespace,
     assert refused.status_code == 404
     assert _reads(world) == 0  # nothing was asked of the bucket or Athena
     assert list((world.root / "uploaded" / "ds-b").iterdir()) == []
-    # And through dataset A's own route, which author B does not author: refused at the dataset,
+    # And through dataset A's own route, another unit's to author B: refused at the dataset,
     # in the reply a dataset that does not exist gets, whole (rules 3 and 4; the orchestrator's
     # review of L1.9, round 1, item 5: a status of 403 or 404 told the two apart).
     theirs = _register(world, "ds-a", connection_id, "author_b", kind)
@@ -254,7 +256,7 @@ def test_another_dataset_s_source_is_refused(world: SimpleNamespace, kind: str) 
         # Through author B's own dataset: as a source that does not exist.
         assert reply("ds-b", made["id"], read) == reply("ds-b", "no-such-source", read)
         assert reply("ds-b", made["id"], read)[0] == 404
-        # Through dataset A's route, which author B does not author: as a dataset that does not.
+        # Through dataset A's route, another unit's to author B: as a dataset that does not exist.
         assert reply("ds-a", made["id"], read) == reply("ds-nowhere", made["id"], read)
         assert reply("ds-a", made["id"], read)[0] == 404
     assert _reads(world) == asked

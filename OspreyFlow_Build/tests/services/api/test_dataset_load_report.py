@@ -61,8 +61,9 @@ PEOPLE = {
     "cy": Principal(id="cy", clearance="SECRET", org_unit="south", roles=["data_engineer"]),
     # North, reaches the dataset, but holds no edit_pipelines.
     "ana": Principal(id="ana", clearance="SECRET", org_unit="north", roles=["analyst"]),
-    # North, Edit pipelines, and no case of theirs reads the dataset.
-    "sid": Principal(id="sid", clearance="SECRET", org_unit="north", roles=["data_engineer"]),
+    # West, Edit pipelines, and no case of theirs reads the dataset: another unit's dataset, so not
+    # reached (a data engineer of North reaches every North dataset, case or none: R90, R102).
+    "sid": Principal(id="sid", clearance="SECRET", org_unit="west", roles=["data_engineer"]),
 }
 CASES = {"bea": {"case-b": [DATASET]}, "cy": {"case-c": [DATASET]}, "ana": {"case-n": [DATASET]},
          "sid": {"case-s": [OTHER]}}  # fmt: skip
@@ -295,7 +296,7 @@ async def test_dl27_a_load_of_another_dataset_is_answered_as_for_none(world: Sim
 
 @pytest.mark.parametrize(("person", "dataset", "status"), [
     ("ana", DATASET, 403), ("sid", DATASET, 404), ("bea", "ds-no-such", 404),
-], ids=["no-edit-pipelines", "not-their-cases-dataset", "no-such-dataset"])  # fmt: skip
+], ids=["no-edit-pipelines", "another-units-dataset", "no-such-dataset"])  # fmt: skip
 async def test_dl28_each_read_without_its_right_or_its_dataset_is_refused(
     world: SimpleNamespace, person: str, dataset: str, status: int
 ) -> None:
