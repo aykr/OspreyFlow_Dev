@@ -86,6 +86,10 @@ interface PageData {
 const CANVAS_HEIGHT = "max(480px, calc(100vh - 420px))";
 /** The drawing's margin inside the canvas's edges (Sigma's `stagePadding`, 30px by default), clear of the selection bar at the foot. */
 const STAGE_PADDING_PX = 80;
+/** The gap kept between the drawing and the legend's box (the review's S1). */
+const LEGEND_GAP_PX = 16;
+/** The most items whose drawn extent is worked out after each render: past it the page says none, as it measures every label. */
+const EXTENT_MOST = 2000;
 function setCanvasHeight(element: HTMLElement, height: string): void {
   element.style.height = height;
 }
@@ -1294,10 +1298,12 @@ function start(): void {
     legend = legend.fold();
     drawLegend();
     drawLegendIcons();
+    refit();
   });
   legendBox?.querySelector('button[data-action="legend-move"]')?.addEventListener("click", () => {
     legend = legend.move();
     drawLegend();
+    refit();
   });
 
   // ------------------------------------------------------------------------------------------ Labels (GG2h2)
@@ -1871,10 +1877,17 @@ function start(): void {
     });
     strip.textContent = screenMarking(drawn, stripOrder, stripFloor);
   };
+  // The review's S5: while the graph holds nothing, the canvas says how to start, and the legend, with nothing to list, is not shown.
+  const emptyWords = byId("live-graph-empty");
+  const showEmpty = (empty: boolean): void => {
+    if (emptyWords) emptyWords.hidden = !empty;
+    if (legendBox) legendBox.hidden = empty;
+  };
   const draw = (): void => {
     const store = graph();
     if (!store) return;
     raiseStrip(store);
+    showEmpty(store.order === 0);
     if (!handle) {
       handle = mountGraph(
         canvas,
@@ -1930,6 +1943,66 @@ function start(): void {
     show();
   };
 
+  // ------------------------------------------------------------------------------------------ clear of the legend (the review's S1)
+  /** How much of the canvas's width the legend takes on each side, with a gap: none while it is folded or hidden. */
+  const legendReserve = (): { left: number; right: number } => {
+    if (!canvas || !legendBox || legendBox.hidden || legend.folded || legendBox.offsetParent === null) return { left: 0, right: 0 };
+    const c = canvas.getBoundingClientRect();
+    const l = legendBox.getBoundingClientRect();
+    if (l.width === 0) return { left: 0, right: 0 };
+    return legend.position.endsWith("right") ? { left: 0, right: Math.max(0, c.right - l.left) + LEGEND_GAP_PX } : { left: Math.max(0, l.right - c.left) + LEGEND_GAP_PX, right: 0 };
+  };
+  /** The camera that fits the drawing to the canvas less the legend's side: the whole-canvas fit scaled to the room left, and moved
+   * so the drawing's middle is the room's middle. */
+  const clearFit = (h: GraphHandle): { x: number; y: number; ratio: number; angle: number } => {
+    const whole = { x: 0.5, y: 0.5, ratio: 1, angle: 0 };
+    const { width } = h.renderer.getDimensions();
+    const reserve = legendReserve();
+    const room = width - reserve.left - reserve.right;
+    if (width <= 0 || room <= width / 3 || reserve.left + reserve.right === 0) return whole;
+    const ratio = width / room;
+    const scaled = { ...whole, ratio };
+    const middle = h.renderer.viewportToFramedGraph({ x: width / 2, y: 0 }, { cameraState: scaled });
+    const roomMiddle = h.renderer.viewportToFramedGraph({ x: reserve.left + room / 2, y: 0 }, { cameraState: scaled });
+    return { ...scaled, x: 0.5 + (middle.x - roomMiddle.x) };
+  };
+  let refit = (): void => undefined;
+  /** The drawing's extent on the canvas, its labels' ends included, said on the canvas for the page and its tests (`data-drawn-extent`:
+   * left, top, right, bottom, in the canvas's pixels; never an id). Worked out after a render, once a frame, for a graph a page can draw. */
+  let extentAsked = false;
+  const measure = document.createElement("canvas").getContext("2d");
+  const sayExtent = (h: GraphHandle): void => {
+    if (extentAsked || !canvas) return;
+    extentAsked = true;
+    requestAnimationFrame(() => {
+      extentAsked = false;
+      const g = h.graph;
+      if (g.order === 0 || g.order > EXTENT_MOST) {
+        canvas.removeAttribute("data-drawn-extent");
+        return;
+      }
+      const size = Number(h.renderer.getSetting("labelSize")) || 14;
+      if (measure) measure.font = `${String(h.renderer.getSetting("labelWeight") ?? "normal")} ${size}px ${String(h.renderer.getSetting("labelFont") ?? "Arial")}`;
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      g.forEachNode((id) => {
+        const shown = h.renderer.getNodeDisplayData(id);
+        if (!shown || shown.hidden) return;
+        const at = h.renderer.framedGraphToViewport(shown);
+        const radius = h.renderer.scaleSize(shown.size);
+        const label = typeof shown.label === "string" ? shown.label : "";
+        const labelWidth = label !== "" && measure ? measure.measureText(label).width + 3 : 0;
+        left = Math.min(left, at.x - radius);
+        top = Math.min(top, at.y - Math.max(radius, size / 2));
+        right = Math.max(right, at.x + radius + labelWidth);
+        bottom = Math.max(bottom, at.y + Math.max(radius, size / 2));
+      });
+      if (Number.isFinite(left)) canvas.setAttribute("data-drawn-extent", [left, top, right, bottom].map((n) => n.toFixed(0)).join(","));
+    });
+  };
+
   // ------------------------------------------------------------------------------------------ the canvas's keys
   const wire = (h: GraphHandle): void => {
     if (!canvas) return;
@@ -1943,7 +2016,13 @@ function start(): void {
     const ZOOM_STEP = 1.5;
     const zoomIn = (): void => void camera.animate({ ratio: camera.getBoundedRatio(camera.ratio / ZOOM_STEP) }, { duration: 150 });
     const zoomOut = (): void => void camera.animate({ ratio: camera.getBoundedRatio(camera.ratio * ZOOM_STEP) }, { duration: 150 });
-    const fit = (): void => void camera.animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 150 });
+    const fit = (): void => void camera.animate(clearFit(h), { duration: 150 });
+    // G4 GRAPH (d, the review's S1): the drawing fitted clear of the legend's box from the start, and again when the legend moves,
+    // folds or unfolds, or the window changes.
+    camera.setState(clearFit(h));
+    refit = () => void camera.animate(clearFit(h), { duration: 150 });
+    window.addEventListener("resize", () => refit());
+    h.renderer.on("afterRender", () => sayExtent(h));
     for (const button of Array.from(region?.querySelectorAll<HTMLButtonElement>(".live-graph__zoom button[data-action]") ?? [])) {
       const action = button.getAttribute("data-action");
       button.addEventListener("click", () => (action === "zoom-in" ? zoomIn() : action === "zoom-out" ? zoomOut() : fit()));

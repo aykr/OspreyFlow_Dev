@@ -142,6 +142,8 @@
 <ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading" hidden></ul>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
+{#- The review's S5: an empty graph says on the canvas how to start; the module shows it while the graph holds nothing. -#}
+<p class="live-graph__empty" id="live-graph-empty" role="status" hidden>{{ words.emptyGraph }}</p>
 <div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <div class="live-graph__selection" id="live-graph-selection" role="region" aria-label="{{ words.selection }}" hidden>
 <p id="live-graph-selection-count" role="status" aria-live="polite"></p>
