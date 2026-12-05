@@ -327,3 +327,26 @@ async def test_the_stamping_graph_passes_who_and_when_to_every_deletion_write() 
         ("withdraw", "carol", None),  # a drawn item's withdrawal names who; the store times it
         ("layer", "dana", when),
     ]
+
+
+class _InsertingGraph(_RecordingGraph):
+    def __init__(self) -> None:
+        super().__init__()
+        self.inserted: list[NodeWrite] = []
+
+    async def insert_nodes(self, nodes: list[NodeWrite], tx: Any) -> list[str]:
+        self.inserted.extend(nodes)
+        return [n.id for n in nodes]
+
+
+async def test_the_create_only_write_is_stamped_and_reaches_the_adapters_insert() -> None:
+    """`DatasetStampingGraph.insert_nodes` (the owner's A12 ruling, 5 December 2026): stamped as
+    `upsert_nodes` is, a write naming its own dataset kept, and sent to the adapter's create-only
+    write, never to its upsert, which would merge into a node already holding the id."""
+    inner = _InsertingGraph()
+    graph = DatasetStampingGraph(inner, dataset="fixture")  # type: ignore[arg-type]
+    assert await graph.insert_nodes([_write("plain"), _write("named", ["enron"])], "tx") == [
+        "plain", "named",
+    ]  # fmt: skip
+    assert {n.id: n.datasets for n in inner.inserted} == {"plain": ["fixture"], "named": ["enron"]}
+    assert inner.nodes == []
