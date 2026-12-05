@@ -20,7 +20,6 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-// @ts-expect-error a plain .mjs build script, as `helpServer.ts` reads it
 import { buildAssets } from "../../scripts/assets.mjs";
 // @ts-expect-error a plain .mjs build script
 import { packStylesheet } from "../../../../packages/themes/govuk/pack.mjs";
@@ -165,6 +164,9 @@ for (const width of [1280, 1440]) {
     let short = 0;
     await open(page, width, 900, async () => {
       await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      // A little past the frames' top, so the side column is held there: a scroll lands on a whole pixel, and the frame above may not
+      // (FE2's case header), so at the frames' very top the column can sit a fraction of a pixel below the window's top, not yet held.
+      await page.evaluate(() => window.scrollBy(0, 40));
       const canvas = await box(canvasOf(page));
       const column = await box(side(page));
       expect(canvas.y + canvas.height).toBeLessThanOrEqual(900);
@@ -317,9 +319,13 @@ for (const width of [1280, 1440]) {
         return found;
       });
       expect(small).toEqual([]);
-      const primaries = page.locator("[data-panel-frames] .govuk-button:not(.govuk-button--secondary):not(.govuk-button--warning):visible");
+      // One primary button where the graph is worked, Draw your graph; the side column's only one is the chosen item's Expand, green, as
+      // the final prototype draws it beside its grey Provenance (FE4, R97).
+      const primaries = page.locator("[data-panel-frames] .panel-frames__main .govuk-button:not(.govuk-button--secondary):not(.govuk-button--warning):visible");
       await expect(primaries).toHaveCount(1);
       await expect(primaries).toHaveText("Draw your graph");
+      const sidePrimaries = page.locator('[data-panel-frames] [data-panel-frame="side"] .govuk-button:not(.govuk-button--secondary):not(.govuk-button--warning):visible');
+      expect(await sidePrimaries.allTextContents()).toEqual(["Expand"]);
     });
   });
 

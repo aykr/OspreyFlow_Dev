@@ -853,6 +853,8 @@ export const INSPECTOR_ACTIONS = defineActionRegistry("INSPECTOR_ACTIONS", [
   "score-a-neighbourhoods-risk-by-keyboard",
   // ADR-115 E4: Expand from the Inspector, through the canvas's own preview.
   "expand-a-node-from-the-inspector-by-keyboard",
+  // FE4 (R97, 5 December 2026): the item's Provenance, a grey button beside Expand, opens its Provenance part.
+  "open-an-items-provenance-from-the-inspector-by-keyboard",
   // ADR-139 decision 9: a link's strength explained, and what its ends share ranked by rarity.
   "explain-a-links-strength-by-keyboard",
   // ADR-139 Amendment 2: under rarity plus adds, the composition and the raw sum on the raw-sum scale.

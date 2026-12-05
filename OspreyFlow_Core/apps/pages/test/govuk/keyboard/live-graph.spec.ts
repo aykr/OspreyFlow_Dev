@@ -162,17 +162,20 @@ test.describe("the live graph's canvas by keyboard", () => {
 
   test("LK9: F, and Fit to view by Enter, bring the whole graph back into view", run(async (page, base) => {
     await onCanvas(page, base);
+    // The whole graph's view is the drawing fitted clear of the legend (G4 GRAPH d, the review's S1), not the camera's ratio of 1.
+    const fitted = await settled(page);
     await page.keyboard.press("+");
     await page.keyboard.press("+");
-    await expect.poll(() => ratio(page)).toBeLessThan(0.9);
+    await expect.poll(() => ratio(page)).toBeLessThan(fitted * 0.9);
     await settled(page);
     await page.keyboard.press("f");
-    await expect.poll(() => ratio(page)).toBeCloseTo(1);
+    await expect.poll(() => ratio(page)).toBeCloseTo(fitted);
     await page.keyboard.press("+");
+    await expect.poll(() => ratio(page)).toBeLessThan(fitted * 0.95);
     await settled(page);
     await page.getByRole("button", { name: "Fit to view" }).focus();
     await page.keyboard.press("Enter");
-    await expect.poll(() => ratio(page)).toBeCloseTo(1);
+    await expect.poll(() => ratio(page)).toBeCloseTo(fitted);
     registerCovered("CANVAS_ACTIONS", "fit-to-view-by-keyboard");
   }));
 

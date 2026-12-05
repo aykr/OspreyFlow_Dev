@@ -36,6 +36,21 @@ export const SELECT_WORDS = {
   failed: "The view could not be saved just now. Nothing was saved. Try again in a few minutes.",
 } as const;
 
+/** FE4 (R97): how many items Shift-click chooses at most, for How are these connected (FC2): 2 to 25. */
+export const MAX_CHOSEN = 25;
+
+export const SHIFT_WORDS = {
+  atMost: `You can choose at most ${MAX_CHOSEN} items.`,
+} as const;
+
+/** A Shift-click on `node` (FE4, R97): it is added to what is chosen, or taken out if it was; a 26th is refused in words and the choice
+ * stays as it was, never cut. Ctrl-click and Space (GG2g1) are unchanged. */
+export function shiftChoice(ring: readonly string[], node: string): { ring: string[]; refused?: string } {
+  if (ring.includes(node)) return { ring: ring.filter((id) => id !== node) };
+  if (ring.length >= MAX_CHOSEN) return { ring: [...ring], refused: SHIFT_WORDS.atMost };
+  return { ring: [...ring, node] };
+}
+
 /** `CaseViewInput.node_ids`' own limit. */
 export const MAX_VIEW_NODES = 10_000;
 

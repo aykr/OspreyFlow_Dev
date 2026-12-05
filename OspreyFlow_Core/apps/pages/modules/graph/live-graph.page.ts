@@ -34,7 +34,7 @@ import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, u
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
 import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
 import { attachExpansion } from "./liveExpandUi.js";
-import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf } from "./liveSelection.js";
+import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf, shiftChoice } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
 import { MARK_WORDS, boardHref, boardOf, markCalls, reasonOf } from "./liveMarks.js";
@@ -246,6 +246,11 @@ function start(): void {
         relink: (newId) => {
           relinkTo = newId;
           relink();
+        },
+        // FE4 (R97): the item open in the Inspector offers Expand, as the selection bar does: to an Editor, never for a drawn item.
+        expand: {
+          offered: (id) => expansion.canChange() && !isDrawn(dataOf(id) as never),
+          run: (id) => expansion.expand(id),
         },
       })
     : null;
@@ -1994,15 +1999,16 @@ function start(): void {
         canvas.removeAttribute("data-drawn-extent");
         return;
       }
-      const size = Number(h.renderer.getSetting("labelSize")) || 14;
-      if (measure) measure.font = `${String(h.renderer.getSetting("labelWeight") ?? "normal")} ${size}px ${String(h.renderer.getSetting("labelFont") ?? "Arial")}`;
+      // Sigma 4 holds no label size, weight or font among its settings: its labels are drawn in its own default, 14px Arial, normal.
+      const size = 14;
+      if (measure) measure.font = `normal ${size}px Arial`;
       let left = Infinity;
       let top = Infinity;
       let right = -Infinity;
       let bottom = -Infinity;
       g.forEachNode((id) => {
         const shown = h.renderer.getNodeDisplayData(id);
-        if (!shown || shown.hidden) return;
+        if (!shown || shown.visibility === "hidden") return;
         const at = h.renderer.framedGraphToViewport(shown);
         const radius = h.renderer.scaleSize(shown.size);
         const label = typeof shown.label === "string" ? shown.label : "";
@@ -2073,7 +2079,12 @@ function start(): void {
     h.renderer.on("clickNode", ({ node, event }) => {
       const original = event.original as MouseEvent;
       if (original.ctrlKey || original.metaKey) ring = ring.includes(node) ? ring.filter((id) => id !== node) : [...ring, node];
-      else ring = [node];
+      else if (original.shiftKey) {
+        // FE4 (R97): Shift-click chooses 2 to 25 items; a 26th is refused in words and nothing changes.
+        const chosen = shiftChoice(ring, node);
+        ring = chosen.ring;
+        if (chosen.refused !== undefined && announce) announce.textContent = chosen.refused;
+      } else ring = [node];
       focused = node;
       show();
     });
