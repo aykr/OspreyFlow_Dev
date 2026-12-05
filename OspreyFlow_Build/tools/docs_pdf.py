@@ -44,6 +44,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -213,7 +214,9 @@ def _plain(fragment: str) -> str:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", "", text).lower()
+    # NFKC reads a printed ligature as its letters (Chromium prints "fi" as U+FB01), so the words the
+    # guide wrote are found in the printed text.
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text)).lower()
 
 
 @dataclass(frozen=True)
