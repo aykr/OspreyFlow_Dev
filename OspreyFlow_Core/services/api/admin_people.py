@@ -191,8 +191,8 @@ SELECT
 @dataclass(frozen=True)
 class _Plan:
     items: list[OwnedItem]
-    #: The case a rule's or a pipeline schedule's runs are judged against, by item; and the case
-    #: of each of L3.8's items, whose level its recipient must hold (`LEVEL_NEEDED`).
+    #: The case a rule's runs are judged against, by item; and the case of each of L3.8's items,
+    #: whose level its recipient must hold (`LEVEL_NEEDED`).
     case_of: dict[tuple[str, str], str]
     #: Items of the same kinds in another unit, counted only.
     elsewhere: int
@@ -302,8 +302,10 @@ async def _plan_items(
         label = f"A rule of the case {case}, whose runs act as them"
         items.append(OwnedItem(kind="typology_rule", id=row["id"], label=label))
         case_of[("typology_rule", row["id"])] = row["investigation_id"]
+    # A pipeline's schedule keeps no case (ADR-140 Amendment 25, decision 3; WP-DS item 3): it runs
+    # in the pipeline's dataset, so its recipient is held to no case's level.
     for row in await conn.fetch(
-        "SELECT recipe_id, max(label) AS label, max(schedule_case) AS schedule_case "
+        "SELECT recipe_id, max(label) AS label "
         "FROM studio_recipes WHERE schedule_owner = $1 AND owning_unit = $2 "
         "GROUP BY recipe_id ORDER BY recipe_id",
         person,
@@ -316,8 +318,6 @@ async def _plan_items(
                 label=f"The schedule of the pipeline {row['label']}, which runs as them",
             )
         )
-        if row["schedule_case"]:
-            case_of[("pipeline_schedule", row["recipe_id"])] = row["schedule_case"]
     # A list's schedule, read through the lists' own clearance filter, in the query (ADR-146
     # Amendment 7 point 8; `screening._admitted_sql`). One the administrator is not cleared for is
     # left out, its kind, number and place unsaid: `person_ownership`'s withheld check refuses the
@@ -436,11 +436,11 @@ async def _case_levels_hold(
     chosen: Mapping[tuple[str, str], str],
     who: Recipients,
 ) -> None:
-    """A rule's or a pipeline schedule's runs are judged against its case (`rule_schedule.py`
-    asks an Editor of a rule kept to its author, an Author otherwise; the scheduler, its case). The
-    recipient is held to the stricter, Author, which every such run accepts: already, in their own
-    name or through a team they are in now, or made its Author in this same transfer. A pipeline
-    schedule naming no case has nothing to hold it to."""
+    """A rule's runs are judged against its case (`rule_schedule.py` asks an Editor of a rule kept
+    to its author, an Author otherwise). The recipient is held to the stricter, Author, which every
+    such run accepts: already, in their own name or through a team they are in now, or made its
+    Author in this same transfer. A pipeline schedule keeps no case (ADR-140 Amendment 25,
+    decision 3), so has nothing to hold it to."""
     made_author = {
         (item_id, to)
         for (kind, item_id), to in chosen.items()

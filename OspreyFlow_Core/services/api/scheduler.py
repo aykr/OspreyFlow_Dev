@@ -48,7 +48,6 @@ from schemas.ingest import StudioRecipeDraft, StudioRecipeStatus
 from schemas.rights import Right, rights_for
 
 from .dataset_scope import CompositeReadOnlyError
-from .investigations import InsufficientAccessError, InvestigationNotFoundError
 from .recipe_runs import NotRunOutcome, RecipeRunStore, RunTrigger
 from .run_quotas import QuotaRefused
 from .schedule_notices import NOTICE_RULE_PREFIX, NoticeKind, notice_words
@@ -158,14 +157,15 @@ def describe(cron: str, timezone: str) -> str:
 def schedule_notice(owner_id: str, recipe: StudioRecipeDraft, words: str, now: datetime) -> Alert:
     """Decision 10's notice (Amendment 3, point 1): an alert in the owner's own inbox, carrying its
     words and no referent, and no typology — so the case team's queue, which reads typology alerts
-    only, never shows it. `rule_id` names the recipe as `schedule:<recipe id>`."""
+    only, never shows it. `rule_id` names the recipe as `schedule:<recipe id>`. A schedule keeps no
+    case (ADR-140 Amendment 25, decision 3), so the notice names none."""
     return Alert(
         id=new_id(),
         rule_id=f"{NOTICE_RULE_PREFIX}{recipe.recipe_id}",
         owner_id=owner_id,
         mode=AlertMode.FULL,
         referent_node_ids=[],
-        investigation_id=recipe.schedule_case,
+        investigation_id=None,
         created_at=now,
         words=words,
     )
@@ -238,7 +238,7 @@ class RunAs(Protocol):
         self,
         owner: Principal,
         recipe: StudioRecipeDraft,
-        case: str,
+        dataset: str,
         slot: datetime | None,
         source_file: WatchedFile | None = None,
         trigger: RunTrigger | None = None,
@@ -250,11 +250,13 @@ class ScheduleRunRefused(ValueError):
     """The Admin area's *Run now* refused, in words (ADR-110 Amendment 3, point 2)."""
 
 
-#: ADR-099 Amendment 15: a run whose case reads a composite, refused before anything is written.
-_COMPOSITE_CASE = (
-    "its case reads a composite, which is read-only for now: run it in a case that reads that "
-    "dataset"
+#: ADR-099 Amendment 15: a run into a composite, refused before anything is written.
+_COMPOSITE_DATASET = (
+    "the pipeline's dataset is a composite, which is read-only for now: a composite is read, "
+    "never loaded"
 )
+#: WP-DS item 3: a schedule keeps no case, so a pipeline naming no dataset has nowhere to run.
+NO_DATASET = "the pipeline names no dataset; set its schedule again in Load data"
 
 
 def failure_kind(error: BaseException) -> NoticeKind:
@@ -305,8 +307,9 @@ class ScheduleExecutor:
       recorded *missed*;
     - **flagged is blocked**: a recipe flagged by an ontology change is recorded *blocked*;
     - **as its owner, never as the system**: the owner is resolved afresh (ADR-043) and must still
-      hold `schedule_pipelines`, still be an Editor of the schedule's case, and still be cleared for
-      the source; otherwise the slot is *refused*, in words, and three refusals in a row pause it;
+      hold `schedule_pipelines`, still reach the pipeline's dataset as Load data does (a schedule
+      keeps no case: ADR-140 Amendment 25, decision 3), and still be cleared for the source;
+      otherwise the slot is *refused*, in words, and three refusals in a row pause it;
     - **no overlap**: while a run of the recipe is still going, a newly due slot is *skipped*.
 
     A recipe's **folder watch** (decision 5, Amendment 4) is judged in the same tick: the earliest
@@ -322,9 +325,10 @@ class ScheduleExecutor:
     #: `PrincipalResolver.resolve_for_owner_detailed`: raises rather than collapsing to `None`,
     #: so the ledger can say which refusal it was.
     resolve_owner: Callable[[str], Awaitable[Principal]]
-    #: The case's own Editor check (`InvestigationStore.get_authorized`) and `scope_to_case`;
-    #: raises `CompositeReadOnlyError` for a case reading a composite (ADR-099 Amendment 15).
-    check_case: Callable[[Principal, str], Awaitable[Principal]]
+    #: ADR-140 Amendment 25, decision 3: every slot runs as the owner scoped to the pipeline's own
+    #: dataset by Load data's reach (`scope_to_dataset`), `None` when they no longer reach it.
+    #: Raises `CompositeReadOnlyError` for a composite (ADR-099 Amendment 15).
+    check_dataset: Callable[[Principal, str], Awaitable[Principal | None]]
     run: RunAs
     #: Decision 10: a notice in the owner's own inbox when a scheduled run fails or is refused.
     notify: Callable[[str, StudioRecipeDraft, str], Awaitable[None]] | None = None
@@ -333,14 +337,6 @@ class ScheduleExecutor:
     #: ADR-110 Amendment 6 point 5: the sources' folder watches, each run by every pipeline that
     #: reads the source.
     source_watches: SourceWatches | None = None
-    #: Amendment 6 point 6: a case of the owner's that loads into a dataset (`scope_to_dataset`'s
-    #: reach), for a pipeline whose own case does not.
-    case_for_dataset: Callable[[Principal, str], Awaitable[str | None]] | None = None
-    #: ADR-140 Amendment 25 draft, decision 3: a schedule set through Load data on a dataset keeps
-    #: no case; its slot runs as the owner scoped to the pipeline's own dataset by Load data's reach
-    #: (`scope_to_dataset`), `None` when they no longer reach it. Raises `CompositeReadOnlyError`
-    #: for a composite, as `check_case` does for a case reading one.
-    check_dataset: Callable[[Principal, str], Awaitable[Principal | None]] | None = None
 
     async def tick(self, now: datetime) -> None:
         by_source: set[str] = set()
@@ -410,7 +406,7 @@ class ScheduleExecutor:
             )  # fmt: skip
             return
         try:
-            owner, case = await self._owner(recipe)
+            owner, dataset = await self._owner(recipe)
         except _Refused as refused:
             await self._not_run(
                 recipe, latest, "refused", str(refused), counts=refused.about_the_owner
@@ -426,7 +422,7 @@ class ScheduleExecutor:
             )
             return
         try:
-            await self.run(owner, recipe, case, latest)
+            await self.run(owner, recipe, dataset, latest)
         except QuotaRefused:  # ADR-141 decision 6: its own words stay in the ledger
             await self._tell_owner(recipe, notice_words(self._due(recipe, latest), "refused_quota"))
         except Exception as error:  # noqa: BLE001 - the ledger has it as failed, in words
@@ -476,14 +472,14 @@ class ScheduleExecutor:
                 await self._tell_owner(recipe, notice_words(words, "keyless_refresh"))
                 return
             try:
-                owner, case = await self._owner(
+                owner, dataset = await self._owner(
                     recipe, dataset=source.dataset_id if source is not None else None
                 )
                 if recipe.dataset_id not in (owner.datasets or []):
-                    # Rule 4: the folder is the dataset's, read only through a case that has it.
+                    # Rule 4: the folder is the source's dataset's, read only into that dataset.
                     raise _Refused(
-                        f"the pipeline's dataset, {recipe.dataset_id}, is no longer in the case "
-                        "the watch was set in",
+                        f"the pipeline's dataset, {recipe.dataset_id}, is not the dataset its "
+                        "source loads into",
                         kind="refused_reach",
                     )
             except _Refused as refused:
@@ -496,7 +492,7 @@ class ScheduleExecutor:
                 return
             try:
                 await self.run(
-                    owner, recipe, case, None, file, trigger=trigger,
+                    owner, recipe, dataset, None, file, trigger=trigger,
                     refresh=source.read if source is not None else None,
                 )  # fmt: skip
             except QuotaRefused:  # ADR-141 decision 6: its own words stay in the ledger
@@ -536,7 +532,7 @@ class ScheduleExecutor:
         every check a scheduled slot gets — refused in words if the owner may not run it, or while
         a run of the recipe is still going."""
         try:
-            owner, case = await self._owner(recipe)
+            owner, dataset = await self._owner(recipe)
         except _Refused as refused:
             raise ScheduleRunRefused(_asked_for(refused, recipe)) from refused
         lock = f"schedule:lock:{recipe.recipe_id}"
@@ -544,7 +540,7 @@ class ScheduleExecutor:
         if not await reply(self.valkey.set(lock, token, nx=True, ex=_LOCK_SECONDS)):
             raise ScheduleRunRefused("the previous run of this pipeline is still going")
         try:
-            return await self.run(owner, recipe, case, None)
+            return await self.run(owner, recipe, dataset, None)
         finally:
             await self._release(lock, token)
 
@@ -554,7 +550,7 @@ class ScheduleExecutor:
         scheduled slot gets, and the loader's studio role (`run_pipelines`) besides; refused in
         words (`ScheduleRunRefused`) otherwise. Never as the service identity."""
         try:
-            owner, case = await self._owner(recipe)
+            owner, dataset = await self._owner(recipe)
         except _Refused as refused:
             raise ScheduleRunRefused(_asked_for(refused, recipe)) from refused
         if Right.RUN_PIPELINES not in rights_for(owner.roles):
@@ -562,7 +558,7 @@ class ScheduleExecutor:
                 f"the pipeline's owner, {recipe.schedule_owner}, no longer holds the loader's "
                 "studio role (run_pipelines)"
             )
-        return owner, case
+        return owner, dataset
 
     @staticmethod
     def _due(recipe: StudioRecipeDraft, slot: datetime) -> str:
@@ -581,27 +577,23 @@ class ScheduleExecutor:
     async def _owner(
         self, recipe: StudioRecipeDraft, *, dataset: str | None = None
     ) -> tuple[Principal, str]:
-        """`dataset`: a source refresh's (Amendment 6 point 6), whose run goes through the
-        pipeline's own case when that case loads into the dataset, else through a case of the
-        owner's that does, else is refused."""
-        owner_id, case = recipe.schedule_owner, recipe.schedule_case
-        in_dataset = recipe.dataset_id
-        if dataset is not None:
-            if owner_id is None:
-                raise _Refused(
-                    "the source's refresh has no owner; set it again on the source",
-                    kind="refused_rights",
-                )
-            case = await self._case_into(owner_id, case, dataset)
-            in_dataset = dataset
-        if owner_id is not None and case is None and self.check_dataset and in_dataset:
-            return await self._owner_in_dataset(recipe, owner_id, in_dataset)
-        if owner_id is None or case is None:
+        """The owner a slot runs as, and the dataset it runs in (ADR-140 Amendment 25, decision 3;
+        WP-DS item 3): the pipeline's own dataset, or a source refresh's (`dataset`, Amendment 6
+        point 6). A schedule keeps no case: the owner, resolved afresh, must still hold
+        `schedule_pipelines`, still reach the dataset as Load data does, and still be cleared for
+        the source; the run's scope is the dataset (WP-DS item 4), so its kept rows, watermarks
+        and fingerprints are the dataset's."""
+        owner_id = recipe.schedule_owner
+        if owner_id is None:
             raise _Refused(
-                "the schedule has no owner; set it again from the case it runs in",
-                # No owner: who may run it is gone. An owner with no case to run in: its reach.
-                kind="refused_rights" if owner_id is None else "refused_reach",
+                "the source's refresh has no owner; set it again on the source"
+                if dataset is not None
+                else "the schedule has no owner; set it again in Load data",
+                kind="refused_rights",
             )
+        in_dataset = dataset if dataset is not None else recipe.dataset_id
+        if in_dataset is None:
+            raise _Refused(NO_DATASET, kind="refused_reach")
         owner = await self._resolve(owner_id)
         if Right.SCHEDULE_PIPELINES not in rights_for(owner.roles):
             raise _Refused(
@@ -609,42 +601,12 @@ class ScheduleExecutor:
                 kind="refused_rights",
             )
         try:
-            owner = await self.check_case(owner, case)
-        except (InsufficientAccessError, InvestigationNotFoundError) as error:
-            raise _Refused(
-                f"the schedule's owner, {owner_id}, is no longer an Editor of its case",
-                kind="refused_rights",
-            ) from error
+            scoped = await self.check_dataset(owner, in_dataset)
         except CompositeReadOnlyError as error:
-            # Every run, so a case switched to a composite after its schedule was set starts none;
-            # a lasting refusal, so after three in a row the schedule is paused, saying why,
-            # rather than the owner told at every slot (Amendment 3).
-            raise _Refused(_COMPOSITE_CASE, kind="refused_reach") from error
-        if not principal_may_view(resolve_source_handling(recipe), owner, self.scheme):
-            raise _Refused(
-                f"the source is marked above the clearance of the schedule's owner, {owner_id}",
-                kind="refused_rights",
-            )
-        return owner, case
-
-    async def _owner_in_dataset(
-        self, recipe: StudioRecipeDraft, owner_id: str, dataset: str
-    ) -> tuple[Principal, str]:
-        """A slot with no case (ADR-140 Amendment 25 draft, decision 3): the owner, resolved afresh,
-        still holding `schedule_pipelines`, still reaching the dataset as Load data does, and still
-        cleared for the source; the run's scope is the dataset, never a case (WP-DS item 4), so its
-        kept rows, watermarks and fingerprints are the dataset's."""
-        assert self.check_dataset is not None
-        owner = await self._resolve(owner_id)
-        if Right.SCHEDULE_PIPELINES not in rights_for(owner.roles):
-            raise _Refused(
-                f"the schedule's owner, {owner_id}, no longer holds schedule_pipelines",
-                kind="refused_rights",
-            )
-        try:
-            scoped = await self.check_dataset(owner, dataset)
-        except CompositeReadOnlyError as error:
-            raise _Refused(_COMPOSITE_CASE, kind="refused_reach") from error
+            # Every run, so none starts into a composite; a lasting refusal, so after three in a
+            # row the schedule is paused, saying why, rather than the owner told at every slot
+            # (Amendment 3).
+            raise _Refused(_COMPOSITE_DATASET, kind="refused_reach") from error
         if scoped is None:
             raise _Refused(
                 f"the schedule's owner, {owner_id}, no longer reaches the pipeline's dataset",
@@ -655,31 +617,7 @@ class ScheduleExecutor:
                 f"the source is marked above the clearance of the schedule's owner, {owner_id}",
                 kind="refused_rights",
             )
-        return scoped, dataset
-
-    async def _case_into(self, owner_id: str, case: str | None, dataset: str) -> str | None:
-        owner = await self._resolve(owner_id)
-        if case is not None:
-            try:
-                scoped = await self.check_case(owner, case)
-                if scoped.datasets and scoped.datasets[0] == dataset:
-                    return case
-            except (InsufficientAccessError, InvestigationNotFoundError, CompositeReadOnlyError):
-                # A pipeline's own case reading a composite loads nothing; another case of the
-                # owner's that loads into the source's dataset may (ADR-110 Amendment 6 point 6).
-                pass
-        found = await self.case_for_dataset(owner, dataset) if self.case_for_dataset else None
-        if found is None and self.check_dataset is not None:
-            # No case of theirs loads into it: the refresh runs in the dataset itself, by Load
-            # data's reach (ADR-140 Amendment 25 draft, decision 3), refused there if not reached.
-            return None
-        if found is None:
-            raise _Refused(
-                f"the refresh's owner, {owner_id}, has no case that loads into the source's "
-                "dataset",
-                kind="refused_reach",
-            )
-        return found
+        return scoped, in_dataset
 
     async def _resolve(self, owner_id: str) -> Principal:
         try:
@@ -750,7 +688,8 @@ class ScheduleExecutor:
         await self.runs.record_not_run(
             recipe_id=recipe.recipe_id,
             recipe_version=recipe.version,
-            investigation_id=recipe.schedule_case or "",
+            # The run's scope, as for a slot that ran: the pipeline's dataset (WP-DS item 4).
+            investigation_id=recipe.dataset_id or "",
             trigger=trigger,
             source_file=source_file,
             slot=slot,

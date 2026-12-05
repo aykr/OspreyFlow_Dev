@@ -15561,7 +15561,6 @@ async def publish_studio_recipe(
         schedule_watch=body.schedule_watch,
         now=datetime.now(UTC),
         schedule_timezone=body.schedule_timezone,
-        schedule_case=None,
     )
     await audit.record(
         principal=principal,
@@ -15613,7 +15612,6 @@ async def update_studio_recipe_schedule(
         schedule_cron=body.schedule_cron,
         schedule_watch=body.schedule_watch,
         schedule_timezone=body.schedule_timezone,
-        schedule_case=None,
     )
     await _commit_schedule(updated, repo_root)
     await audit.record(
@@ -15887,20 +15885,10 @@ def _schedule_executor(application: FastAPI) -> ScheduleExecutor:
     """The executor over the running Conduit's own stores (ADR-110 decisions 2 and 3)."""
     state = application.state
 
-    async def check_case(owner: Principal, case: str) -> Principal:
-        await state.investigations.get_authorized(case, owner, need=AccessLevel.EDITOR)
-        scoped = await scope_to_case(
-            owner, case, state.datasets, holds_a_level=holds_a_level_in(state.investigations)
-        )
-        # ADR-099 Amendment 15: a run is a load, so none in a case reading a composite, before
-        # `run_recipe_as` writes anything; the executor says so in words.
-        await refuse_in_a_composite_case()
-        return scoped
-
     async def run(
         owner: Principal,
         recipe: StudioRecipeDraft,
-        case: str,
+        dataset: str,
         slot: datetime | None,
         source_file: WatchedFile | None = None,
         trigger: RunTrigger | None = None,
@@ -15910,7 +15898,8 @@ def _schedule_executor(application: FastAPI) -> ScheduleExecutor:
             RecipeRunDeps.from_state(state),
             principal=owner,
             recipe=recipe,
-            investigation_id=case,
+            # The run's scope is the pipeline's dataset, never a case (WP-DS item 4).
+            investigation_id=dataset,
             source_location=source_file.location if source_file else None,
             trigger=trigger or ("watch" if source_file else "schedule" if slot else "manual"),
             slot=slot,
@@ -15925,22 +15914,9 @@ def _schedule_executor(application: FastAPI) -> ScheduleExecutor:
     async def notify(owner_id: str, recipe: StudioRecipeDraft, words: str) -> None:
         await state.alerts_store.save(schedule_notice(owner_id, recipe, words, datetime.now(UTC)))
 
-    async def case_for_dataset(owner: Principal, dataset_id: str) -> str | None:
-        """ADR-110 Amendment 6 point 6: a case the owner is an Editor of that loads into the
-        dataset (its first, the same reach as `scope_to_dataset`); the executor's own checks then
-        run against it as against any case."""
-        for case, level in await state.investigations.list_for(owner):
-            if level.rank < AccessLevel.EDITOR.rank:
-                continue
-            ids = await state.datasets.ids_of_case(case.id)
-            if ids and ids[0] == dataset_id:
-                return str(case.id)
-        return None
-
     async def check_dataset(owner: Principal, dataset_id: str) -> Principal | None:
-        """ADR-140 Amendment 25 draft, decision 3: a schedule with no case runs as its owner
-        scoped to the pipeline's own dataset, by Load data's reach; a composite is read, never
-        loaded."""
+        """ADR-140 Amendment 25, decision 3: a schedule keeps no case; it runs as its owner scoped
+        to the pipeline's own dataset, by Load data's reach; a composite is read, never loaded."""
         scoped = await scope_to_dataset(owner, dataset_id, state.investigations, state.datasets)
         if scoped is not None and await state.datasets.composites_among([dataset_id]):
             raise CompositeReadOnlyError(
@@ -15956,13 +15932,11 @@ def _schedule_executor(application: FastAPI) -> ScheduleExecutor:
         resolve_owner=_owner_with_custom_roles(
             application, state.principal_resolver.resolve_for_owner_detailed
         ),
-        check_case=check_case,
+        check_dataset=check_dataset,
         run=run,
         notify=notify,
         watch_files=watch_files,
         source_watches=StoredSourceWatches(state.sources, state.studio_recipes),
-        case_for_dataset=case_for_dataset,
-        check_dataset=check_dataset,
     )
 
 
@@ -20196,7 +20170,8 @@ async def _admin_schedule(
     return AdminSchedule(
         recipe_id=recipe.recipe_id,
         label=recipe.label,
-        case_id=recipe.schedule_case,
+        # A schedule keeps no case (ADR-140 Amendment 25, decision 3; WP-DS item 3).
+        case_id=None,
         cron=recipe.schedule_cron,
         watch=recipe.schedule_watch,
         timezone=zone,
@@ -20231,12 +20206,10 @@ async def _scheduled_recipe(studio_recipes: StudioRecipeStore, recipe_id: str) -
 
 async def _refuse_a_composite_schedule(recipe: StudioRecipeDraft, datasets: DatasetStore) -> None:
     """ADR-099 Amendment 15, for the Admin area's schedule routes, after the schedule is found: a
-    schedule whose case reads a composite, or whose recipe's dataset is one, is neither run,
-    re-timed nor resumed (409 `composite_read_only`), so none starts a run that would write in
-    part. The executor refuses each slot again (`check_case`), for a case switched since."""
+    schedule whose pipeline's dataset is a composite is neither run, re-timed nor resumed (409
+    `composite_read_only`), so none starts a run that would write in part. The executor refuses
+    each slot again (`check_dataset`). A schedule keeps no case (ADR-140 Amendment 25)."""
     ids = [recipe.dataset_id] if recipe.dataset_id else []
-    if recipe.schedule_case:
-        ids.extend(d.id for d in await datasets.chosen_of_case(recipe.schedule_case))
     if ids and (found := await datasets.composites_among(ids)):
         # Named: an operator of schedules holds a right, so may be told dataset names (A11).
         raise CompositeReadOnlyError(await _first_name(datasets, sorted(found)), in_a_case=False)
@@ -20540,7 +20513,8 @@ async def mark_pipeline_owned_externally(
 ) -> ExternallyOwnedInput:
     """*Owned externally* (ADR-141 decision 11): the pipeline's schedule handed to an orchestrator,
     triggered by `body.client_id` alone; the person marking it is the owner every external run
-    acts as, in this case (decision 10). Refused in words while it has a schedule of its own, so
+    acts as, in the pipeline's dataset (decision 10; a pipeline keeps no case, ADR-140 Amendment
+    25). Refused in words while it has a schedule of its own, so
     nobody sets both."""
     if recipe.status is not StudioRecipeStatus.PUBLISHED:
         raise HTTPException(
@@ -20558,7 +20532,6 @@ async def mark_pipeline_owned_externally(
         recipe.recipe_id,
         client_id=body.client_id,
         owner=principal.id,
-        case=None,
         now=datetime.now(UTC),
     )
     await audit.record(

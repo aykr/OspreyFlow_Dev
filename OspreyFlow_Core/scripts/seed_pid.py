@@ -569,22 +569,22 @@ class _Schedules(Protocol):
         schedule_watch: str | None,
         schedule_timezone: str | None = None,
         now: datetime | None = None,
-        schedule_case: str | None = None,
     ) -> Any: ...
 
     async def set_paused(self, recipe_id: str, *, paused: bool, reason: str | None) -> None: ...
 
 
 async def set_chapter_9_watches(
-    store: _Schedules, principal: Principal, *, case_id: str, now: datetime
+    store: _Schedules, principal: Principal, *, now: datetime
 ) -> list[str]:
     """Chapter 9 loads by folder watch (ADR-140 Amendment 3, the owner's ruling "Folder watch"):
     since build-order step 30 a run reads only the file Test checked, so no run can name a released
     file. Each pipeline watches the dataset's listed folder for its own file, owned by `principal`
-    (the demo engineer, who runs it), in the case; and each starts **paused**, so nothing loads
-    until the engineer resumes it at its step on the Runs tab: the seized batch after the analyst's
-    hotlist, the first contacts after the Author's rule. A watch takes only a file that arrived
-    after it was set, so setting it here, before any release, leaves every release to it."""
+    (the demo engineer, who runs it), in the pipeline's dataset; and each starts **paused**, so
+    nothing loads until the engineer resumes it at its step on the Runs tab: the seized batch after
+    the analyst's hotlist, the first contacts after the Author's rule. A watch takes only a file
+    that arrived after it was set, so setting it here, before any release, leaves every release to
+    it."""
     said: list[str] = []
     for recipe_id, file in chapter_9_watches():
         await store.update_schedule(
@@ -593,7 +593,6 @@ async def set_chapter_9_watches(
             schedule_cron=None,
             schedule_watch=file,
             now=now,
-            schedule_case=case_id,
         )
         await store.set_paused(recipe_id, paused=True, reason=CHAPTER_9_PAUSED)
         said.append(f"watch set on {file}, paused until its chapter 9 step")
@@ -615,10 +614,10 @@ def chapter_12_watches() -> list[tuple[str, str]]:
 
 
 async def set_chapter_12_watches(
-    store: _Schedules, principal: Principal, *, case_id: str, now: datetime
+    store: _Schedules, principal: Principal, *, now: datetime
 ) -> list[str]:
     """Chapter 12 loads as chapter 9 does (R38; ADR-140 Amendment 3): each pipeline watches the
-    listed folder for its own file, owned by `principal` (the demo engineer), in the case, and
+    listed folder for its own file, owned by `principal` (the demo engineer), in its dataset, and
     starts paused, so nothing loads before chapter 12, after every figure chapters 10 and 11 quote.
     Set before any release, so every release is the watch's."""
     said: list[str] = []
@@ -629,7 +628,6 @@ async def set_chapter_12_watches(
             schedule_cron=None,
             schedule_watch=file,
             now=now,
-            schedule_case=case_id,
         )
         await store.set_paused(recipe_id, paused=True, reason=CHAPTER_12_PAUSED)
         said.append(f"watch set on {file}, paused until its chapter 12 step")
@@ -2538,8 +2536,8 @@ async def _seed_into(
     async def watches(principal: Principal) -> None:
         now = datetime.now(UTC)
         for line in [
-            *await set_chapter_9_watches(store, principal, case_id=case_id, now=now),
-            *await set_chapter_12_watches(store, principal, case_id=case_id, now=now),
+            *await set_chapter_9_watches(store, principal, now=now),
+            *await set_chapter_12_watches(store, principal, now=now),
         ]:
             print(f"  {line}")
 
@@ -2710,7 +2708,7 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
             rewrite_reports=lambda: rewrite_reports_file(plan, root),
             say=print,
             show_ids=args.show_ids,
-            set_watches=lambda: _set_watches_quietly(store, scoped, case_id),
+            set_watches=lambda: _set_watches_quietly(store, scoped),
         )
     finally:
         await history.close()
@@ -2718,10 +2716,10 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
         await resources.close()
 
 
-async def _set_watches_quietly(store: _Schedules, principal: Principal, case_id: str) -> None:
+async def _set_watches_quietly(store: _Schedules, principal: Principal) -> None:
     now = datetime.now(UTC)
-    await set_chapter_9_watches(store, principal, case_id=case_id, now=now)
-    await set_chapter_12_watches(store, principal, case_id=case_id, now=now)
+    await set_chapter_9_watches(store, principal, now=now)
+    await set_chapter_12_watches(store, principal, now=now)
 
 
 async def _fallback(args: argparse.Namespace, root: Path) -> int:
