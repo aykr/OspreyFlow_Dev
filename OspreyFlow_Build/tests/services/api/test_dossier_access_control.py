@@ -21,9 +21,9 @@ import httpx
 import pytest
 from services.api.app import (
     app,
+    get_analytics,
     get_audit,
     get_datasets,
-    get_analytics,
     get_extraction_candidates,
     get_graph,
     get_investigations,
@@ -41,8 +41,8 @@ from services.extract.candidates import ExtractionCandidate
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from conduit_common.identity import new_id, new_node_id, now_utc
 from ontology.loader import load_default_ontology
-from schemas.domain import NodeWrite, Principal, Provenance, ProvenanceState, SourceRef
 from schemas.analytics import EventListRequest, EventListResult, EventRecord
+from schemas.domain import NodeWrite, Principal, Provenance, ProvenanceState, SourceRef
 from schemas.model import ExtractionResult
 from tests.conformance.registry import GRAPH_PORT_ADAPTERS, GraphAdapterFactory
 
@@ -578,6 +578,8 @@ async def test_a12_the_review_queues_list_answers_a_reader_who_cannot_read_the_d
 async def test_a12_the_review_queues_accept_answers_a_reader_who_cannot_read_the_document_as_none(
     factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
 ) -> None:
+    """Accept, and reject (group 3's gate, 16c2ad88a, brought in by the merge of 2f613fcdc): a
+    reader who cannot read the Document gets exactly a never-existing finding's answer."""
     async with factory.context() as graph:
         world = _World(graph, candidates)
         document_id = await _held_text(world)
@@ -587,10 +589,119 @@ async def test_a12_the_review_queues_accept_answers_a_reader_who_cannot_read_the
 
         told = []
         for name, who in REFUSED:
-            never = _answer(*await _send(world, who, "POST", f"/ingest/candidates/{new_id()}/accept", {}))
-            got = _answer(*await _send(world, who, "POST", f"/ingest/candidates/{pending[0]}/accept", {}))
-            if got != never:
-                told.append(name)
+            for verb in ("accept", "reject"):
+                never = _answer(*await _send(world, who, "POST", f"/ingest/candidates/{new_id()}/{verb}", {}))
+                got = _answer(*await _send(world, who, "POST", f"/ingest/candidates/{pending[0]}/{verb}", {}))
+                if got != never:
+                    told.append(f"{verb}, {name}")
         assert told == []
-        # Nothing was accepted: both findings are still pending for the holder.
+        # Nothing was accepted or rejected: both findings are still pending for the holder.
         assert sorted(await _preview(world, document_id)) == sorted(pending)
+
+
+async def test_a12_findings_kept_under_an_id_no_document_names_are_answered_as_none(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    """Group 3's case, on the held-document contract: findings and text kept under an id no
+    Document names (as an extract before the gate could keep them; the extract now refuses that
+    id) are answered, even to their extractor, as a document and a finding that do not exist, on
+    the list, accept and reject."""
+    async with factory.context() as graph:
+        world = _World(graph, candidates)
+        document_id = f"content:{new_id().lower()}-no-document"
+        await candidates.store_document_text(document_id, EXTRACT_TEXT, HOLDER)
+        records = await candidates.store(
+            [_candidate(document_id, "char span 5-11"), _candidate(document_id, "char span 21-25")],
+            HOLDER,
+            dataset_id=HERE,
+        )
+        never_id = f"content:{new_id().lower()}-never"
+        never_list = _answer(*await _send(world, HOLDER, "GET", _queue(never_id)))
+        assert _answer(*await _send(world, HOLDER, "GET", _queue(document_id))) == never_list
+        for verb in ("accept", "reject"):
+            never = _answer(*await _send(world, HOLDER, "POST", f"/ingest/candidates/{new_id()}/{verb}", {}))
+            got = _answer(*await _send(world, HOLDER, "POST", f"/ingest/candidates/{records[0].id}/{verb}", {}))
+            assert got == never, verb
+
+
+# --- The Ingest Studio pipeline's extract stage (the recheck of 10:55): a review-queue override
+# above its Document's own marking is refused at the source, so no finding is queued marked above
+# the Document a reader of it is let through to. A raising override for a direct graph write stays
+# allowed, where the adapter's own access applies to the nodes written. ------------------------------
+
+
+class _Recogniser:
+    """Finds MERCER and QUAY in `EXTRACT_TEXT`, as a recogniser would."""
+
+    async def recognise(self, text: str) -> Any:
+        from ports.recognise import RecognisedEntity, RecogniseResult
+
+        found = [RecognisedEntity(label="PERSON", text=n, start=text.index(n), end=text.index(n) + len(n))
+                 for n in ("MERCER", "QUAY") if n in text]  # fmt: skip
+        return RecogniseResult(recogniser="fake:1", entities=found)
+
+
+async def _pipeline_extract(graph: Any, candidates: ExtractionCandidateStore, output: str) -> tuple[Any, str]:  # fmt: skip
+    """The pipeline's extract stage over one held text Document marked P (LACKING may read it),
+    with a handling override of R and its reason: the stage's report and the Document's id."""
+    from types import SimpleNamespace
+
+    from services.api import pipeline_run
+
+    from adapters.media_objectstore.testing import InMemoryMediaStore
+    from ontology.handling import load_uk_le_scheme
+    from schemas.ingest import PipelineEdge, PipelineGraph, PipelineNode, PipelineNodeKind
+
+    media = InMemoryMediaStore()
+    ref = await media.put(EXTRACT_TEXT.encode(), "text/plain")
+    document_id = f"content:{new_id().lower()}"
+    write = NodeWrite(
+        id=document_id, type="Document", properties={"title": "Open log.txt", "media_kind": "text", "object_ref": ref},
+        provenance=_provenance(), handling={**SOURCE_HANDLING, "handling_code": "P"},  # type: ignore[arg-type]
+        created_by="loader-1", created_at=now_utc(), datasets=[HERE],
+    )  # fmt: skip
+    tx = await graph.begin_transaction()
+    await graph.upsert_nodes([write], tx)
+    await graph.commit_transaction(tx)
+    extract = PipelineNode(id="ext", kind=PipelineNodeKind.EXTRACT, label="Extract", config={
+        "library": "stanza", "output": output, "media": "text",
+        "handling_override": SOURCE_HANDLING, "override_reason": "the source is restricted",
+    })  # fmt: skip
+    pipeline = PipelineGraph(
+        nodes=[PipelineNode(id="src", kind=PipelineNodeKind.SOURCE, label="Files"), extract],
+        edges=[PipelineEdge(source="src", target="ext")],
+    )
+    branch = SimpleNamespace(source_id="src", report=SimpleNamespace(created_node_ids=[document_id]))
+    report, _written = await pipeline_run._run_extract_stage(
+        extract, pipeline=pipeline, branches=[branch], graph=DatasetStampingGraph(graph, dataset=HERE),  # type: ignore[list-item]
+        ontology=load_default_ontology(), principal=HOLDER, recogniser_for=lambda _name: _Recogniser(),
+        candidates=candidates, media=media, scheme=load_uk_le_scheme(),
+    )  # fmt: skip
+    return report, document_id
+
+
+async def test_pipeline_a_review_queue_override_above_its_document_is_refused_at_the_source(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    """R findings under a P Document LACKING may read: refused in the run's own words, nothing
+    queued, and LACKING lists, accepts and rejects nothing of it."""
+    async with factory.context() as graph:
+        report, document_id = await _pipeline_extract(graph, candidates, "review_queue")
+        assert report.candidates_queued == 0, report
+        assert any("above" in r and "marking" in r for r in report.refusals), report.refusals
+        assert await candidates.list_for_document(document_id, HOLDER) == []
+
+        listed, _ = await _send(_World(graph, candidates), LACKING, "GET", _queue(document_id))
+        assert listed.status_code == 200, listed.text
+        assert listed.json() == []
+
+
+async def test_pipeline_a_raising_override_still_writes_to_the_graph(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    """For a direct graph write the override stands: the nodes are R, and the adapter's own access
+    keeps them from LACKING."""
+    async with factory.context() as graph:
+        report, _document_id = await _pipeline_extract(graph, candidates, "inferred_graph")
+        assert report.refusals == [], report.refusals
+        assert report.handling_overridden == report.nodes_written_inferred == 2

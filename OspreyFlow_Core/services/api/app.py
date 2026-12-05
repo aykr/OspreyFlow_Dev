@@ -6586,9 +6586,18 @@ async def reject_extraction_candidate_route(
     investigation: InvestigationEditorDep,
     candidate_id: str,
     principal: PrincipalDep,
+    graph: GraphDep,
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> RejectedResponse:
+    """The accept's own gate (the review of 5 December 2026 on group 3's gate): the finding is read
+    as the store reads it, then its Document node through the graph adapter as the caller, before
+    anything is written; one they cannot read is answered as a finding that does not exist."""
+    record = await extraction_candidates.get_authorized(candidate_id, principal)
+    try:
+        await document_reader_module.held_document(graph, record.document_id, principal)
+    except DocumentNotFoundError as error:
+        raise ExtractionCandidateNotFoundError(candidate_id) from error
     await review_module.reject_candidate(extraction_candidates, candidate_id, principal)
     await audit.record(
         principal=principal,

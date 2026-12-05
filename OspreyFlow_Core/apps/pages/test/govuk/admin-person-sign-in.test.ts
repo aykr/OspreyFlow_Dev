@@ -102,9 +102,8 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
 }
 
 describe("who can sign in, on Admin › People (the govuk tree)", () => {
-  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
-  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
-  it("AP51: access control: the arrivals are read after the people, and a reader the Conduit refuses gets the 404 page with the arrivals not asked", async () => {
+  // AX16 (0.7.5 batch 5, slice A11; REQ-044): a refusal for want of a right names the right (rightRefusalProblems).
+  it("AP51: access control: the arrivals are read after the people, and a reader the Conduit refuses is told the missing right, with the arrivals not asked", async () => {
     const w = await world();
     const res = await getAs(w, PEOPLE_PAGE);
     expect(res.status).toBe(200);
@@ -126,9 +125,8 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(main).toContain("Blake Sample");
   });
 
-  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
-  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
-  it("AP52: access control: on Entra ID the guests' setting is read behind the right; a reader without it gets the 404 page", async () => {
+  // AX16 (0.7.5 batch 5, slice A11; REQ-044): a refusal for want of a right names the right (rightRefusalProblems).
+  it("AP52: access control: on Entra ID the guests' setting is read behind the right; a reader without it is told the missing right", async () => {
     const w = await world({ sign_in_kind: "entra", guests_admitted: true });
     const res = await getAs(w, PEOPLE_PAGE);
     expect(res.status).toBe(200);
@@ -251,9 +249,8 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     expect(res.text).not.toContain("not_entra");
   });
 
-  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
-  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
-  it("AP62: access control: every write by a person without the right is the 404 page", async () => {
+  // AX16 (0.7.5 batch 5, slice A11; REQ-044): a refusal for want of a right names the right (rightRefusalProblems).
+  it("AP62: access control: every write by a person without the right is told the missing right", async () => {
     for (const [kind, fields] of [
       ["keycloak", { action: "reset", person: "p-blake" }],
       ["keycloak", { action: "join-ask", subject: SUBJECT, person: "p-blake" }],

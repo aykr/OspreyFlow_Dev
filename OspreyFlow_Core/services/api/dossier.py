@@ -28,7 +28,7 @@ from services.api.review import CandidateStatus, DocumentNotFoundError, Extracti
 
 from ontology.handling import sources_within_case
 from ports.graph import GraphPort
-from schemas.domain import NodeId, Principal, ProvenanceState
+from schemas.domain import Node, NodeId, Principal, ProvenanceState
 
 #: The most documents one answer of `item_documents` carries; `more` counts the rest.
 ITEM_DOCUMENTS_CAP = 20
@@ -102,6 +102,19 @@ async def get_document_view(
     return DocumentView(document_id=document_id, text=text, spans=spans)
 
 
+async def readable_document(graph: GraphPort, document_id: str, principal: Principal) -> Node:
+    """The Document node of that id as `principal` reads it in the case, through the graph
+    adapter's own access step with the caller's case-scoped principal (rule 3): the gate of the
+    dossier route and of the review queue's list and accept (the owner's rulings of 5 December
+    2026). One above the caller, in data the case does not read, with no node, or whose node is no
+    Document is `DocumentNotFoundError`: the answer for a document that does not exist."""
+    found = await graph.get_nodes([document_id], principal)
+    node = next((n for n in found if n.id == document_id and n.type == DOCUMENT_TYPE), None)
+    if node is None:
+        raise DocumentNotFoundError(document_id)
+    return node
+
+
 async def readable_document_view(
     candidates: ExtractionCandidateStore,
     graph: GraphPort,
@@ -114,9 +127,7 @@ async def readable_document_view(
     as `item_documents` reads its cites. One above them, in data the case does not read, with no
     node, or whose node is no Document is `DocumentNotFoundError` before any text is read: the
     answer for a document that does not exist."""
-    found = await graph.get_nodes([document_id], principal)
-    if not any(n.id == document_id and n.type == DOCUMENT_TYPE for n in found):
-        raise DocumentNotFoundError(document_id)
+    await readable_document(graph, document_id, principal)
     return await get_document_view(candidates, graph, document_id, principal)
 
 
