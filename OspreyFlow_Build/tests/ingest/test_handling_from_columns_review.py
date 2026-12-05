@@ -288,13 +288,12 @@ def test_a_held_row_is_marked_by_its_own_row() -> None:
         verdict,  # type: ignore[arg-type]
         rows,
         row_numbers=None,
-        investigation_id="case-1",
         recipe_id="review",
         recipe_version=1,
         load_id="l",
         source="s.csv",
         handling=Handling.model_validate(BASE),
-        dataset_id=None,
+        dataset_id="ds-1",  # a held row is its run's dataset's (WP-DS item 3)
         row_handling=lambda row: row_marking(recipe, row, SCHEME),
     )
     assert [(h.handling.handling_code, h.handling.owning_unit) for h in held] == [
