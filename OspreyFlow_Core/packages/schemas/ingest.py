@@ -884,7 +884,7 @@ class SchedulePreview(BaseModel):
 
 
 class RunRecipeInput(BaseModel):
-    """Body of `POST /v1/investigations/{id}/ingest/recipes/{id}/run` —
+    """Body of `POST /v1/datasets/{id}/ingest/recipes/{id}/run` —
     §8: "Loader: run a published recipe against a file", not necessarily
     the one Connect recorded. `source_location` is optional: omitted, the
     run repeats against the recipe's own recorded location (a plain
