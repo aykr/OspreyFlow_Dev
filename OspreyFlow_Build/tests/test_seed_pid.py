@@ -1732,7 +1732,8 @@ async def test_a_reset_reverts_newest_first_then_restores_the_draft_and_the_file
     code = await seed_pid.reset_live(**_reset_args(tmp_path, world, said))
     assert code == 0
     assert world.log == [
-        f"query:{CASE}", "revert:01G", "revert:01F:source", "revert:01E", "revert:01D",
+        # WP-DS (ADR-140 Amendment 25): a load carries no case, so the reset asks for the dataset's.
+        f"query:{PID.id}", "revert:01G", "revert:01F:source", "revert:01E", "revert:01D",
         "revert:01C", "restore-draft", "rewrite-reports",
     ]  # fmt: skip
     assert "links-asked" not in world.log, "Amendment 32 withdrew the precheck of every refusal"
@@ -2432,8 +2433,10 @@ class _Registry:
 class _RunLedger:
     def __init__(self, standing: list[LoadRecord] | None = None) -> None:
         self.standing = standing or []
+        self.asked: list[str] = []
 
     async def unreverted_loads(self, case: str, recipe_ids: Sequence[str]) -> list[LoadRecord]:
+        self.asked.append(case)
         return [r for r in self.standing if r.recipe_id in recipe_ids]
 
     async def for_recipe(self, recipe_id: str, *, limit: int = 50) -> list[Any]:
@@ -2457,12 +2460,20 @@ def _wire_the_seed(
         return CASE
 
     async def scope_to_case(principal: Principal, case: str, store: Any) -> Principal:
-        return principal.model_copy(update={"datasets": [PID.id]})
+        log.append(("case-scoped", case))
+        return principal.model_copy(update={"datasets": [PID.id, f"layer-{case}"]})
+
+    async def scope_to_dataset(
+        principal: Principal, dataset_id: str, cases: Any, store: Any
+    ) -> Principal:
+        log.append(("scoped", dataset_id))
+        return principal.model_copy(update={"datasets": [dataset_id]})
 
     async def run_recipe_as(
         deps: Any, *, recipe: Any, source_location: str, **kw: Any
     ) -> LoadReport:
         log.append(("run", Path(source_location).name))
+        log.append(("run-scope", (kw["investigation_id"], tuple(kw["principal"].datasets or ()))))
         return LoadReport(
             load_id=f"load-{len(log)}", recipe_id=recipe.recipe_id, recipe_version=recipe.version,
             rows_read=10, nodes_created=1,
@@ -2497,6 +2508,7 @@ def _wire_the_seed(
     monkeypatch.setattr(seed_pid, "_seed_brief_into", seed_brief_into)
     monkeypatch.setattr(seed_pid, "scope_for", scope_for)
     monkeypatch.setattr(seed_pid, "scope_to_case", scope_to_case)
+    monkeypatch.setattr(seed_pid, "scope_to_dataset", scope_to_dataset, raising=False)
     monkeypatch.setattr(seed_pid, "write_listed_files", lambda plan, root: files)
     monkeypatch.setattr(seed_pid, "run_recipe_as", run_recipe_as)
     monkeypatch.setattr(seed_pid, "commit_recipe_file", commit)
@@ -2634,6 +2646,40 @@ async def test_a_reseed_reports_each_standing_load_and_runs_nothing_again(
         out.count("already loaded, not read again; its run: 10 rows read, 0 rejected, 0 held") == 15
     )
     assert "check ok: " in out and "check FAILED" not in out
+
+
+async def test_the_seed_loads_into_its_dataset_and_never_through_the_case(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """WP-DS (ADR-140 Amendment 25, approved): a load carries no case. The seed's loader is scoped
+    to the dataset alone, as Load data scopes a data engineer, so no load is written under the case
+    or into the case's layer. Each run's scope is the dataset, and every question the seed asks the
+    run ledger (what is loaded so far, the moment the numbers are checked at) names the dataset.
+    Wired through the case, the runs would be keyed by the case, a reseed would find nothing loaded,
+    and every load would be read twice."""
+    ledger = _RunLedger()
+    resources, registry, log = _wire_the_seed(
+        monkeypatch, tmp_path, PlanGraph(PLAN, "seed"), ledger
+    )
+    code = await seed_pid._seed_into(
+        _seed_args(), _root(tmp_path), resources, registry, tmp_path / "repo", seed_pid.engineer()
+    )
+    assert code == 0, capsys.readouterr().out
+    assert [e for n, e in log if n == "scoped"] == [PID.id]
+    assert [e for n, e in log if n == "case-scoped"] == [], "the loader is never scoped to the case"
+    scopes = {e for n, e in log if n == "run-scope"}
+    assert scopes == {(PID.id, (PID.id,))}, scopes
+    assert ledger.asked and set(ledger.asked) == {PID.id}, ledger.asked
+
+
+async def test_the_check_reads_its_moment_from_the_datasets_loads() -> None:
+    """WP-DS: `--check` finds the moment from the dataset's stored loads; a case holds none."""
+    ledger = _RunLedger()
+    await seed_pid.check_case(
+        graph=PlanGraph(PLAN, "seed"), ledger=ledger, principal=_persona(), plan=PLAN,
+        case_id=CASE, say=lambda _: None,
+    )  # fmt: skip
+    assert ledger.asked == [PID.id]
 
 
 # --- the inferred links the loads leave out (the plan's "graph port" shapes) --------------------
