@@ -456,6 +456,7 @@ async def run_extraction(
     principal: Principal,
     extraction_model: str,
     datasets: Sequence[str] | None = None,
+    dataset_id: str | None = None,
     window_chars: int = 40_000,
     overlap_chars: int = 2_000,
     laurium_may_read: bool = False,
@@ -496,7 +497,9 @@ async def run_extraction(
                 seen.add(key)
                 candidates.append(located)
     await store.store_document_text(document_id, text, principal)
-    return await store.store(candidates, principal)
+    # `dataset_id`: the review queue keeps a finding in its Document's dataset (the review of 5
+    # December 2026, M1), so no finding is left with none, in reach of every case.
+    return await store.store(candidates, principal, dataset_id=dataset_id)
 
 
 #: ADR-098 decision 2: how much text one call to the recogniser reads (its sidecar refuses past

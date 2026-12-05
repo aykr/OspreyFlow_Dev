@@ -422,6 +422,9 @@ class _GraphOf(WritingGraph):
 async def test_another_entity_types_properties_are_accepted_as_before(served: _App) -> None:
     candidates = InMemoryCandidates()
     graph = _GraphOf(_where_a_person_has_those_properties_too())
+    # The review queue accepts only a finding of a Document the reader can read (the review of 5
+    # December 2026, M1): `doc-1`, held, in the fake's world.
+    graph.expand_result = Subgraph(nodes=[_held(InMemoryMediaStore())], edges=[])
     served.serve(candidates=candidates, graph=stamping(graph))
     finding = await _pending(
         candidates, "Person", {"family_name": "MERCER", "media_kind": "text"}, "doc-1"

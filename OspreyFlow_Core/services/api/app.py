@@ -6493,6 +6493,8 @@ async def run_extraction_route(
             extraction_model=body.model,
             # ADR-136: the Document's own datasets, as a document's content extraction reads.
             datasets=source.datasets,
+            # The finding is kept in the Document's dataset the case reads (the review, M1).
+            dataset_id=document_reader_module.held_in(source, principal),
             # ADR-135 Amendment 9: the review queue's extraction, the one call Laurium serves.
             laurium_may_read=True,
         )
@@ -6514,9 +6516,14 @@ async def list_extraction_candidates_route(
     investigation: InvestigationViewerDep,
     document_id: str,
     principal: PrincipalDep,
+    graph: GraphDep,
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
+    """A document's findings, only where the caller can read its Document in the case (the review
+    of 5 December 2026, M1): read through the graph adapter as the caller first, so one they cannot
+    read is the 404 of a document that does not exist, before any finding is read."""
+    await document_reader_module.held_document(graph, document_id, principal)
     records = await extraction_candidates.list_for_document(document_id, principal)
     await audit.record(
         principal=principal,
@@ -6543,7 +6550,17 @@ async def accept_extraction_candidate_route(
 ) -> NodeIdResponse:
     """`09_INGEST_STUDIO.md` §7: exactly one `candidate_id` per call, no list, no filter, no
     threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
-    here, not a checked rule."""
+    here, not a checked rule.
+
+    Only a finding of a Document the caller can read in the case (the review of 5 December 2026,
+    M1): the finding is read as the store reads it (its unit and case), then its Document through
+    the graph adapter as the caller, before anything is written. One they cannot read is answered
+    as a finding that does not exist."""
+    record = await extraction_candidates.get_authorized(candidate_id, principal)
+    try:
+        await document_reader_module.held_document(graph, record.document_id, principal)
+    except DocumentNotFoundError as error:
+        raise ExtractionCandidateNotFoundError(candidate_id) from error
     node_id = await review_module.accept_candidate(
         extraction_candidates,
         graph,

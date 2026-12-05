@@ -122,6 +122,10 @@ class _World:
             _in("src", node("secret", "SECRET")),
             # Readable by its marking, but in a dataset the case does not read.
             _in("other", node("elsewhere")),
+            # The document the proposals below are of: the review queue lists and accepts only a
+            # finding of a Document the reader can read in the case (the review of 5 December 2026).
+            _in("src", node("doc-1").model_copy(update={"type": "Document",
+                                                        "properties": {"title": "Statement"}})),  # fmt: skip
         ]
         self.graph_edges = [_in("src", edge("e-open-near", "open", "near"))]
         self.graph = FakeGraphPort(

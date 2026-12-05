@@ -281,6 +281,26 @@ class NoTextToExtractError(Exception):
     video, extracted from the document itself (`POST .../documents/{document_id}/extract`)."""
 
 
+async def held_document(graph: GraphPort, document_id: str, principal: Principal) -> Node:
+    """The Document of that id as `principal` reads it in the case, through the graph adapter's
+    access step (rule 3): the gate of every review-queue route (the owner's A12 ruling and the
+    review of 5 December 2026). One the reader cannot read, or an id naming no Document, is
+    `DocumentNotFoundError`, the answer for a document that does not exist."""
+    found = await graph.get_nodes([document_id], principal)
+    node = next((n for n in found if n.id == document_id and n.type == DOCUMENT_TYPE), None)
+    if node is None:
+        raise DocumentNotFoundError(document_id)
+    return node
+
+
+def held_in(node: Node, principal: Principal) -> str | None:
+    """The dataset a finding of `node` is kept in: the first of the Document's datasets the case
+    reads (the one the reader read it through), or its first where the reader is not limited to a
+    case. `None` only for a Document that names no dataset."""
+    reads = principal.datasets
+    return next((d for d in node.datasets if reads is None or d in reads), None)
+
+
 async def held_document_text(
     graph: GraphPort,
     media: MediaStore,
@@ -295,10 +315,7 @@ async def held_document_text(
     email's is the excerpt of the event it was made from, read in the case. A Document the reader
     cannot read, an id naming no Document, a file or event no longer there: `DocumentNotFoundError`,
     the answer for a document that does not exist. An image or a video: `NoTextToExtractError`."""
-    found = await graph.get_nodes([document_id], principal)
-    node = next((n for n in found if n.id == document_id and n.type == DOCUMENT_TYPE), None)
-    if node is None:
-        raise DocumentNotFoundError(document_id)
+    node = await held_document(graph, document_id, principal)
     event_id = node.properties.get("event_id")
     if isinstance(event_id, str):
         event_filter = own_events_only(

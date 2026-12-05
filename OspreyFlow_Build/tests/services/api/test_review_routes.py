@@ -132,7 +132,12 @@ class _FakeExtractionCandidates:
         return stored[0]
 
     async def store(
-        self, candidates: list, principal: Principal
+        self,
+        candidates: list,
+        principal: Principal,
+        *,
+        dataset_id: str | None = None,
+        view_id: str | None = None,
     ) -> list[ExtractionCandidateRecord]:
         stored = []
         for candidate in candidates:
@@ -142,6 +147,8 @@ class _FakeExtractionCandidates:
                 owning_unit=principal.org_unit,
                 created_by=principal.id,
                 created_at=datetime(2026, 1, 1, tzinfo=UTC),
+                dataset_id=dataset_id,
+                view_id=view_id,
             )
             self.records[record.id] = record
             stored.append(record)
