@@ -17,10 +17,13 @@ Real ArcadeDB: whether a chain is formed is the store's walk under the access st
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
 
 import pytest
+from services.api.cache import CachedQuery
 from services.api.explore import ExploreService
+from valkey.asyncio import Valkey
 
 from adapters.graph_arcadedb.testing import arcadedb_adapter
 from conduit_common.identity import new_id
@@ -135,3 +138,35 @@ async def test_every_offered_question_runs_to_something() -> None:
                 nodes, _ = await explore.run_starter(principal, ONTOLOGY, question.id)
                 said = f"{question.id} was offered to {principal.clearance} and matched nothing"
                 assert nodes, said
+
+
+async def test_the_formed_check_through_the_shared_cache_is_kept_per_access_class() -> None:
+    """The graph review's S4 (G4 GRAPH): the Conduit runs the formed check through the shared Explore cache
+    (`run_resources.py`: a `CachedQuery` over Valkey, prefix "explore"), kept by the reader's access class,
+    never the case alone. A SECRET reader asks first and the second chain, formed through the hidden link,
+    is kept as formed for that class; the OFFICIAL reader asking next through the same cache is offered,
+    and counted, only the chain it can see. Kept under the question alone, the SECRET answer would be
+    served to the OFFICIAL reader (red, with the class left out of the key)."""
+    port = int(os.environ.get("VALKEY_PORT", "6379"))
+    client = Valkey(host=os.environ.get("VALKEY_HOST", "localhost"), port=port, db=0)
+    try:
+        await client.ping()
+    except Exception as error:
+        await client.aclose()
+        pytest.fail(f"no Valkey at VALKEY_PORT {port}: this case needs one; {type(error).__name__}: {error}", pytrace=False)
+    cache = CachedQuery(client, prefix=f"explore-test-{new_id().lower()}", ttl_seconds=60)
+    try:
+        async with arcadedb_adapter(ONTOLOGY, load_uk_le_scheme()) as graph:
+            await _case(graph, hidden_second_call=True)
+            explore = ExploreService(graph, cache)
+            cleared = await explore.starter_questions(CLEARED, ONTOLOGY)
+            assert {q.id for q in cleared.questions} == {USES_THEN_CALLS, CALLS_THEN_CALLS}
+            seen = await explore.starter_questions(READER, ONTOLOGY)
+            assert [q.id for q in seen.questions] == [USES_THEN_CALLS]
+            assert seen.total == 1
+            # And the other way round, from what is now kept for each class.
+            again = await explore.starter_questions(CLEARED, ONTOLOGY)
+            assert again.total == 2
+    finally:
+        await cache.invalidate_prefix()
+        await client.aclose()
