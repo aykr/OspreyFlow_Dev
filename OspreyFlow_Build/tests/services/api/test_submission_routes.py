@@ -1,0 +1,118 @@
+"""Submitted data at the route (FS1; the owner's ruling R94; B3's draft ADR-143 Amendment 10 and ADR-145 Amendment 22; rules 3 and 4).
+
+On the boards' own test world (`test_boards.py`: its graph stand-in withholds an element from a reader whose clearance is below
+its marking, as the adapter does), with the in-memory submission store:
+
+- an item drawn on a board is *Added*, by its drawer, and the case's list shows it to a reader of the case
+  (`test_a_drawn_item_is_added_by_its_drawer`);
+- *Verify* needs `verify_submitted` and Editor or above on the case; never one's own item; a comment required; each refusal
+  in the route's words (`test_verify_is_another_editors_with_a_comment`);
+- *Reject* returns the item to *Added* with its reason (`test_a_rejection_returns_the_item_with_its_reason`);
+- Load data's queue needs `merge_submitted`, holds the verified items of the caller's unit's datasets alone, and its merger
+  may reject one (`test_the_queue_is_the_mergers_and_holds_their_units_verified_items`);
+- (rule 3) an item whose element the reader may not read is not listed, and acting on it is the missing item's 404, word for
+  word (`test_an_item_the_reader_may_not_read_is_never_told`).
+
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from types import SimpleNamespace
+
+import pytest
+from services.api.app import app
+from services.api.submissions import InMemorySubmissionStore
+
+from schemas.domain import Principal
+
+from .test_boards import PEOPLE, UNIT, K, _as, _board, _item
+from .test_boards import world as world  # noqa: F401  (the boards' fixture, used below)
+
+ERIN = Principal(id="erin", clearance="SECRET", org_unit=UNIT, roles=["data_engineer"])
+OTTO = Principal(id="otto", clearance="SECRET", org_unit="unit-2", roles=["data_engineer"])
+MISSING = {"error": "submission_not_found", "message": "There is no such submitted item."}
+
+
+@pytest.fixture
+def subs(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[InMemorySubmissionStore]:  # noqa: F811
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    monkeypatch.setitem(PEOPLE, "erin", ERIN)
+    monkeypatch.setitem(PEOPLE, "otto", OTTO)
+    yield store
+
+
+def _drawn(who: str = "alice", marking: str = "OFFICIAL") -> str:
+    board = _board(who)
+    return str(_item(board, who=who, marking=marking)["item_id"])
+
+
+def _verify(item: str, who: str, comment: str = "Matches the custody record") -> tuple[int, dict]:  # type: ignore[type-arg]
+    answer = _as(who).post(f"/v1/investigations/{K}/submissions/{item}/verify", json={"comment": comment})
+    return answer.status_code, answer.json()
+
+
+def test_a_drawn_item_is_added_by_its_drawer(subs: InMemorySubmissionStore) -> None:
+    item = _drawn()
+    listed = _as("bob").get(f"/v1/investigations/{K}/submissions")
+    assert listed.status_code == 200, listed.text
+    [row] = [r for r in listed.json() if r["item_id"] == item]
+    assert (row["state"], row["added_by"], row["kind"]) == ("added", "alice", "node")
+
+
+def test_verify_is_another_editors_with_a_comment(subs: InMemorySubmissionStore) -> None:
+    item = _drawn()
+    status, body = _verify(item, "alice")
+    assert (status, body["detail"]["error"]) == (409, "own_item")
+    assert "another person" in body["detail"]["message"]
+    status, body = _verify(item, "bob", comment="   ")
+    assert (status, body["detail"]["error"]) == (422, "words_required")
+    # A Reports viewer reads the case but holds no verify right: the right's refusal, before anything else.
+    status, body = _verify(item, "rita")
+    assert (status, body["detail"]) == (403, {"error": "right_required", "right": "verify_submitted"})
+    status, body = _verify(item, "bob")
+    assert status == 200, body
+    assert (body["state"], body["verified_by"], body["verified_comment"]) == ("verified", "bob", "Matches the custody record")
+    status, body = _verify(item, "carol")  # another unit's case is not carol's: the case's own 404
+    assert status == 404
+
+
+def test_a_rejection_returns_the_item_with_its_reason(subs: InMemorySubmissionStore) -> None:
+    item = _drawn()
+    answer = _as("bob").post(f"/v1/investigations/{K}/submissions/{item}/reject", json={"reason": "The date is wrong"})
+    assert answer.status_code == 200, answer.text
+    assert (answer.json()["state"], answer.json()["rejected_reason"]) == ("added", "The date is wrong")
+    refused = _as("alice").post(f"/v1/investigations/{K}/submissions/{item}/reject", json={"reason": "Mine"})
+    assert (refused.status_code, refused.json()["detail"]["error"]) == (409, "own_item")
+
+
+def test_the_queue_is_the_mergers_and_holds_their_units_verified_items(subs: InMemorySubmissionStore) -> None:
+    item, waiting = _drawn(), _drawn()
+    assert _verify(item, "bob")[0] == 200
+    refused = _as("bob").get("/v1/submissions/queue")
+    assert refused.status_code == 403
+    assert refused.json()["detail"] == {"error": "right_required", "right": "merge_submitted"}
+    queue = _as("erin").get("/v1/submissions/queue")
+    assert queue.status_code == 200, queue.text
+    assert [r["item_id"] for r in queue.json()] == [item]
+    assert waiting not in [r["item_id"] for r in queue.json()]
+    assert _as("otto").get("/v1/submissions/queue").json() == []
+    back = _as("erin").post(f"/v1/submissions/{item}/reject", json={"reason": "Wrong dataset"})
+    assert back.status_code == 200, back.text
+    assert (back.json()["state"], back.json()["rejected_by"]) == ("added", "erin")
+    assert _as("erin").get("/v1/submissions/queue").json() == []
+    # Another unit's merger cannot reach it either: the missing item's answer.
+    assert _verify(item, "bob")[0] == 200
+    gone = _as("otto").post(f"/v1/submissions/{item}/reject", json={"reason": "x"})
+    assert (gone.status_code, gone.json()["detail"]) == (404, MISSING)
+
+
+def test_an_item_the_reader_may_not_read_is_never_told(subs: InMemorySubmissionStore) -> None:
+    secret = _drawn("alice", marking="SECRET")
+    listed = _as("bob").get(f"/v1/investigations/{K}/submissions").json()
+    assert secret not in [r["item_id"] for r in listed]
+    status, body = _verify(secret, "bob")
+    missing_status, missing_body = _verify("no-such-item", "bob")
+    assert (status, body) == (missing_status, missing_body) == (404, {"detail": MISSING})
