@@ -19,10 +19,10 @@ refuses a non-empty unit (`UnitNotEmptyError`), and refuses a unit it doesn't li
 
 **The units data already belongs to are always on the list.** At every start, every unit a
 dataset or a live case belongs to is declared (a deployment from before the list, and a seed that
-registers its dataset in a unit directly). A unit taken off is never put back by this: it can be taken off only
-when nothing belongs to it. People's directory units are deliberately not copied: a unit spelt
-differently in the directory is exactly what Admin's warning is for, and its people open nothing
-(`Principal.org_unit_declared`).
+registers its dataset in a unit directly). A unit taken off is never put back by this: it can be
+taken off only when nothing belongs to it. People's directory units are deliberately not copied: a
+unit spelt differently in the directory is exactly what Admin's warning is for, and its people open
+nothing (`Principal.org_unit_declared`).
 
 **Every change is audited** in its own transaction (`AuditWriter.record(conn=...)`), as
 `unit_added` and `unit_removed`, with the unit's name.
