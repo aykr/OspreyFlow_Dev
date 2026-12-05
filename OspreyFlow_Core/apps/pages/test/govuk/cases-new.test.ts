@@ -52,7 +52,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { DATASET_REFUSED, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
+import { DATASET_REFUSED, byRole, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
 import { closedAddress } from "./pageChecks.js";
 import { withoutCaseBar } from "../support/caseBar.js";
@@ -157,7 +157,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: options.rights ?? CREATOR, levels: { ...(options.levels ?? LEVELS) }, hidden: [] };
   const { rights: _r, levels: _l, tree: _t, conduitUrl: _c, ...answers } = options;
-  const conduit = await casesConduit({ ...answers, readers: [reader], cases: options.cases ?? CASES, datasets: options.datasets ?? DATASETS });
+  const conduit = await casesConduit(byRole({ ...answers, readers: [reader], cases: options.cases ?? CASES, datasets: options.datasets ?? DATASETS }));
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),

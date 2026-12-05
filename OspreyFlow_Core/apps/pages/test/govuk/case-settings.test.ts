@@ -33,7 +33,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, textOf } from "../support/studioWorld.js";
-import { accessOf, casesConduit } from "./casesConduit.js";
+import { accessOf, byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Person, Reader } from "./casesConduit.js";
 import { withoutCaseBar } from "../support/caseBar.js";
 
@@ -89,7 +89,7 @@ const PEOPLE: Person[] = [
 
 type Who = "author" | "editor" | "reader" | "authorNoWork";
 const READERS: Record<Who, Omit<Reader, "token">> = {
-  author: { unit: UNIT, rights: ["investigate", "work_cases"], levels: { "c-harbour": "author", "c-elsewhere": "author" }, account: "acct-author" },
+  author: { unit: UNIT, rights: ["investigate", "work_cases"], levels: { "c-harbour": "author" }, account: "acct-author" },
   editor: { unit: UNIT, rights: ["investigate", "work_cases"], levels: { "c-harbour": "editor" }, account: "acct-zed" },
   reader: { unit: UNIT, rights: ["read_cases", "read_reports"], levels: { "c-harbour": "viewer" }, account: "acct-rae" },
   authorNoWork: { unit: UNIT, rights: ["investigate"], levels: { "c-harbour": "author" }, account: "acct-author" },
@@ -117,7 +117,7 @@ async function world(answers: Partial<Omit<CasesConduitOptions, "readers">> = {}
   }
   // Copies, so a write in one world changes nothing in another.
   const cases = CASES.map((c) => ({ ...c, home_of: homes[c.id], access: c.access ? { ...c.access, authors: [...c.access.authors], history: [...(c.access.history ?? [])] } : undefined }));
-  const conduit = await casesConduit({ readers, cases, people: PEOPLE, ...answers });
+  const conduit = await casesConduit(byRole({ readers, cases, people: PEOPLE, ...answers }));
   conduits.push(conduit);
   let next = "";
   const provider: IdentityProvider = {

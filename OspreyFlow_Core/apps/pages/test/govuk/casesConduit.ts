@@ -95,7 +95,11 @@ export interface Reader {
   token: string;
   unit: string;
   rights: string[];
-  /** The reader's level on each case, by id: a case not named is one they hold no level on. */
+  /**
+   * R90 (ADR-052 Amendment 13): a level is never given one reader at a time; `levelOf` derives it as `InvestigationStore` does. An
+   * `author` entry is the case's Author grant to this reader's account; an `editor` or `viewer` entry is only a statement of what the
+   * reader's role gives, and a world whose statement is not what R90 derives is refused (`refuseUnproducibleWorld`).
+   */
   levels: Record<string, Level>;
   /** The cases whose tab this reader closed (ADR-084, a flag per account). */
   hidden?: string[];
@@ -296,11 +300,25 @@ export const investigationOf = (c: Case): Record<string, unknown> => ({
   domains: c.domains,
 });
 
+
+/**
+ * The reader's level on a case, as `InvestigationStore` derives it (R90): none for a case of another unit (the missing case's 404);
+ * Author for the case's Author grant (`access.authors`, or an `author` entry of the reader's `levels` naming this case); else Editor
+ * for a holder of `work_cases`, Viewer for a holder of `read_cases`, and none otherwise.
+ */
+export function levelOf(reader: Reader, c: Case): Level | undefined {
+  if (c.owning_unit !== reader.unit) return undefined;
+  if ((c.access?.authors ?? []).includes(accountOf(reader)) || reader.levels[c.id] === "author") return "author";
+  if (reader.rights.includes("work_cases")) return "editor";
+  if (reader.rights.includes("read_cases")) return "viewer";
+  return undefined;
+}
+
 /** What the Conduit sends for one row of the list (`InvestigationListing`). */
 export const listingOf = (c: Case, reader: Reader): Record<string, unknown> => ({
   id: c.id,
   name: c.name,
-  level: reader.levels[c.id],
+  level: levelOf(reader, c),
   created_at: c.created_at,
   created_by: c.created_by,
   domains: c.domains,
@@ -464,9 +482,47 @@ export function refusalOfInput(body: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * A world written by level, given as R90 gives it (rule 15): each reader whose world states an Editor level on a case of their unit is
+ * given `work_cases`, and one stating a Viewer level `read_cases`, the role that derives it; an Author statement stays the case's Author
+ * grant. The fake still derives every level (`levelOf`) and refuses what R90 cannot produce (`refuseUnproducibleWorld`): a reader stated
+ * Viewer who holds `work_cases`, or Editor on one case and Viewer on another of the same unit, is refused, not mended.
+ */
+export function byRole<T extends { readers: Reader[] }>(options: T): T {
+  return {
+    ...options,
+    readers: options.readers.map((r) => {
+      const stated = Object.values(r.levels);
+      const role = [...(stated.includes("editor") ? ["work_cases"] : []), ...(stated.includes("viewer") && !stated.includes("editor") ? ["read_cases"] : [])];
+      return Object.assign(r, { rights: [...r.rights, ...role.filter((x) => !r.rights.includes(x))] });
+    }),
+  };
+}
+
+/**
+ * Rule 15: a world the real Conduit could not produce is refused before any test runs on it. A reader's `levels` entry other than
+ * `author` must be the level `levelOf` derives from their unit and role; one that is not (an Editor with no `work_cases`, a level on
+ * another unit's case) names the reader, the case and both levels. A case a reader's `levels` does not name gets the derived level, so a
+ * same-unit holder of `work_cases` is an Editor there whatever the world meant: an outsider is another unit's.
+ */
+export function refuseUnproducibleWorld(readers: readonly Reader[], cases: readonly Case[]): void {
+  for (const reader of readers) {
+    for (const c of cases) {
+      const stated = reader.levels[c.id];
+      if (stated === "author") {
+        if (c.owning_unit !== reader.unit) throw new Error(`R90 cannot produce ${reader.token}'s Author grant on ${c.id}, a case of another unit`);
+        continue;
+      }
+      const derived = levelOf(reader, c);
+      if (stated !== undefined && stated !== derived) throw new Error(`R90 cannot produce ${reader.token}'s level on ${c.id}: stated ${stated ?? "none"}, derived ${derived ?? "none"}`);
+    }
+  }
+}
+
 export async function casesConduit(options: CasesConduitOptions): Promise<CasesConduit> {
   const calls: Call[] = [];
   const cases: Case[] = [...options.cases];
+  refuseUnproducibleWorld(options.readers, cases);
   const datasets: UnitDataset[] = [...(options.datasets ?? [])];
   const views: View[] = (options.views ?? []).map((v) => ({ ...v }));
   let madeViews = 0;
@@ -576,7 +632,7 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       const writes = method !== "GET";
       if (writes && !reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
       const found = cases.find((c) => c.id === caseId);
-      if (!found || found.owning_unit !== reader.unit || reader.levels[found.id] === undefined) return send(404, NOT_FOUND_CASE);
+      if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
       if (route === "views" && method === "GET") {
         return canned(options.views_answer, options.views_no_answer, () =>
           send(
@@ -655,7 +711,7 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       if (reader === undefined) return;
       if (!reader.rights.includes("work_cases")) return send(403, rightRefusal("work_cases"));
       const found = cases.find((c) => c.id === handRoute[1]);
-      const level = found ? reader.levels[found.id] : undefined;
+      const level = found ? levelOf(reader, found) : undefined;
       if (!found || found.owning_unit !== reader.unit || level === undefined) return send(404, NOT_FOUND_CASE);
       if (level !== "author") return send(403, { detail: "author access is needed on this case" });
       if (found.home_of !== undefined) return send(409, { detail: { error: "home_case_kept", message: "this is its dataset's home case, whose Authors are the dataset's owners: they change in Admin › Datasets" } });
@@ -668,9 +724,9 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
         const before = [...(found.access?.authors ?? [])].sort();
         const history = found.access?.history ?? [];
         found.access = { ...(found.access ?? { authors: [] }), authors: [account], history: [...history, { changed_at: "2026-12-05T12:00:00Z", changed_by: accountOf(reader), action: "hand_over", subject: account, level: "author" }] };
-        // The one handing over keeps working it through their role, as an Editor; the new Author, if a reader, holds Author.
-        reader.levels = { ...reader.levels, [found.id]: "editor" };
-        for (const other of options.readers) if (accountOf(other) === account) other.levels = { ...other.levels, [found.id]: "author" };
+        // The one handing over keeps working it through their role (`levelOf`): their `author` entry for this case ends with the grant.
+        const { [found.id]: _ended, ...kept } = reader.levels;
+        reader.levels = kept;
         send(200, { author: account, before });
       });
     }
@@ -685,7 +741,7 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       if (reader === undefined) return;
       if (method === "PUT" && !reader.rights.includes("work_cases")) return send(403, rightRefusal("work_cases"));
       const found = cases.find((c) => c.id === caseId);
-      const level = found ? reader.levels[found.id] : undefined;
+      const level = found ? levelOf(reader, found) : undefined;
       if (!found || found.owning_unit !== reader.unit || level === undefined) return send(404, NOT_FOUND_CASE);
       if (method === "PUT" && level !== "author") return send(403, { detail: "this needs the author level on the case" });
       if (method === "PUT") {
@@ -751,12 +807,12 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
         });
       }
       return canned(options.list_answer, options.list_no_answer, () =>
-        send(200, cases.filter((c) => c.owning_unit === reader.unit && reader.levels[c.id] !== undefined).map((c) => listingOf(c, reader))),
+        send(200, cases.filter((c) => levelOf(reader, c) !== undefined).map((c) => listingOf(c, reader))),
       );
     }
     // The case's gate: no such case, another unit, no level: one 404.
     const found = cases.find((c) => c.id === id);
-    const level = found ? reader.levels[found.id] : undefined;
+    const level = found ? levelOf(reader, found) : undefined;
     if (!found || found.owning_unit !== reader.unit || level === undefined) return send(404, NOT_FOUND_CASE);
     const needed: Level = method === "GET" ? "viewer" : route === "restore" ? "editor" : "author";
     if (RANK[level] < RANK[needed]) return send(403, { detail: `this needs the ${needed} level on the case` });

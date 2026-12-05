@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import { exploreConduit } from "./exploreConduit.js";
 import { depotCase, routeCase } from "./exploreWorld.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -62,10 +62,10 @@ export async function withExplore(assets: Assets, run: (base: string) => Promise
   const levels = { [CASE_ID]: "viewer" as const, [ROUTE_ID]: "viewer" as const };
   // The depot's figures for Explore, and the supplier routes for Find connections, each a case of its own.
   const explore = await exploreConduit({ readers: [{ token, unit: UNIT, rights: ["investigate"], levels, clearance: 2 }], cases: [depotCase({ id: CASE_ID }), routeCase({ id: ROUTE_ID })] });
-  const cases = await casesConduit({
+  const cases = await casesConduit(byRole({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels }],
     cases: [CASE_ID, ROUTE_ID].map((id) => ({ id, name: id === CASE_ID ? "Depot deliveries" : "Supplier routes", created_at: "2026-10-02T09:05:00Z", created_by: "acct-k", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } })),
-  });
+  }));
   const front: Server = createServer((req, res) => {
     const ours = /^\/v1\/investigations\/[^/]+\/(?:explore\/|suggest$|connections$)/.test((req.url ?? "").split("?")[0] ?? "");
     const target = new URL(ours ? explore.url : cases.url);

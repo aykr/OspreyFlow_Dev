@@ -27,7 +27,9 @@
       "unit": "keyboard-unit",
       "clearance": "OFFICIAL",
       "roles": [
-        "analyst"
+        "reports_viewer",
+        "right:investigate",
+        "right:resolve_entities"
       ],
       "level": "viewer"
     },
@@ -36,13 +38,13 @@
       "unit": "keyboard-unit",
       "clearance": "OFFICIAL",
       "roles": [
-        "reports_viewer"
+        "rule_author"
       ],
-      "level": "editor"
+      "level": null
     },
     "unshared": {
       "id": "acct-unshared",
-      "unit": "keyboard-unit",
+      "unit": "third-unit",
       "clearance": "OFFICIAL",
       "roles": [
         "analyst"
@@ -56,7 +58,7 @@
       "roles": [
         "analyst"
       ],
-      "level": "editor"
+      "level": null
     }
   },
   "nodes": [
@@ -248,9 +250,9 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "work_cases",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       },
       "cleared": {
@@ -281,50 +283,27 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "work_cases",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       },
       "viewer": {
         "rights": [
-          "add_ingest_files",
-          "ask_model",
-          "confirm_inferred",
-          "create_case",
-          "decide_held_rows",
-          "deploy_rules",
-          "draw_on_boards",
-          "edit_graph",
-          "export",
-          "export_override",
-          "extract_files",
           "investigate",
-          "keep_watches",
-          "manage_strength_influencers",
-          "promote_to_dataset",
-          "propose_link_type",
-          "propose_types",
           "read_alert_queue",
+          "read_cases",
           "read_data_feeds",
-          "read_held_rows",
+          "read_report_feed",
           "read_reports",
-          "read_rule_audit",
-          "record_assessment",
-          "remove_case",
-          "resolve_entities",
-          "run_analysis",
-          "work_cases",
-          "trace_ownership",
-          "triage_alerts"
+          "resolve_entities"
         ]
       },
       "no-right": {
         "rights": [
+          "author_rules",
           "read_alert_queue",
-          "read_data_feeds",
-          "read_report_feed",
-          "read_reports"
+          "triage_alerts"
         ]
       },
       "unshared": {
@@ -355,9 +334,9 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "work_cases",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       },
       "elsewhere": {
@@ -388,9 +367,9 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "work_cases",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       }
     },
@@ -439,9 +418,9 @@
           "op": "reproject",
           "reason": "resolution_threshold",
           "affected_cluster_ids": {
-            "p-dana-3": "p-dana-1",
             "p-dana-1": "p-dana-1",
-            "p-dana-2": "p-dana-1"
+            "p-dana-2": "p-dana-1",
+            "p-dana-3": "p-dana-1"
           }
         },
         "merged": 1,
@@ -454,10 +433,10 @@
           "op": "reproject",
           "reason": "resolution_threshold",
           "affected_cluster_ids": {
-            "p-dana-3": "p-dana-1",
-            "p-dana-s": "p-dana-1",
             "p-dana-1": "p-dana-1",
-            "p-dana-2": "p-dana-1"
+            "p-dana-2": "p-dana-1",
+            "p-dana-3": "p-dana-1",
+            "p-dana-s": "p-dana-1"
           }
         },
         "merged": 1,
@@ -470,10 +449,10 @@
           "op": "reproject",
           "reason": "resolution_threshold",
           "affected_cluster_ids": {
-            "p-dara": "p-dana-1",
-            "p-dana-3": "p-dana-1",
             "p-dana-1": "p-dana-1",
-            "p-dana-2": "p-dana-1"
+            "p-dana-2": "p-dana-1",
+            "p-dana-3": "p-dana-1",
+            "p-dara": "p-dana-1"
           }
         },
         "merged": 1,
@@ -486,9 +465,9 @@
           "op": "reproject",
           "reason": "resolution_threshold",
           "affected_cluster_ids": {
-            "p-dana-3": "p-dana-2",
             "p-dana-1": "p-dana-1",
-            "p-dana-2": "p-dana-2"
+            "p-dana-2": "p-dana-2",
+            "p-dana-3": "p-dana-2"
           }
         },
         "merged": 0,
@@ -512,10 +491,10 @@
           "op": "reproject",
           "reason": "resolution_threshold",
           "affected_cluster_ids": {
-            "p-dara": "p-dara",
-            "p-dana-3": "p-dana-2",
             "p-dana-1": "p-dana-1",
-            "p-dana-2": "p-dana-2"
+            "p-dana-2": "p-dana-2",
+            "p-dana-3": "p-dana-2",
+            "p-dara": "p-dara"
           }
         },
         "merged": 0,

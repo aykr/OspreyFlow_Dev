@@ -10,7 +10,7 @@ import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, UnitDataset, View } from "./casesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -145,14 +145,16 @@ export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", ...GLASS_PL
 
 export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" | "sharer" = "reader"): Promise<void> {
   const token = bearer();
-  const conduit = await casesConduit({
-    readers: [{ token, unit: UNIT, rights: [...KEYBOARD_RIGHTS[who]], levels: { "k-harbour": "author", "k-ferry": "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
+  const conduit = await casesConduit(byRole({
+    // R90: the sharer holds work_cases, so is an Editor of the unit's other case; the others hold no role but investigate, so are given
+    // read_cases (`byRole`) and are its Viewer.
+    readers: [{ token, unit: UNIT, rights: [...KEYBOARD_RIGHTS[who]], levels: { "k-harbour": "author", "k-ferry": who === "sharer" ? "editor" : "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
     cases: KEYBOARD_CASES,
     datasets: KEYBOARD_DATASETS,
     views: KEYBOARD_VIEWS,
     // Who may be the Author (R90's Hand over): one Analyst of the unit, an account id apart from the name.
     people: [{ id: "acct-alex", name: "Alex Analyst", unit: UNIT, works_cases: true, enabled: true }],
-  });
+  }));
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {

@@ -5,7 +5,8 @@
  *
  *  1. The reader holds the Analyst level on the case and every right but `investigate` (`GET /v1/me/rights`).
  *  2. The Conduit is a fake that refuses what the real one refuses: every route `services/api/app.py` gates on
- *     `require_right(Right.INVESTIGATE)`, read from the Conduit's own source, answers 403 `right_required` (rule 15). Every other request
+ *     `require_right(Right.INVESTIGATE)`, or on `require_case_read()` (R90: investigate or read_cases, and the reader holds neither),
+ *     read from the Conduit's own source, answers 403 `right_required` (rule 15). Every other request
  *     is answered from the recordings, made one case's; a request no recording answers fails the test by name.
  *  3. From the graph and each page answered on the level alone, every link in the page's main landmark (the case bar's among them) is
  *     followed, and every form there sent by GET is sent with its own values (a search's words filled in). A page of the case reached that way is walked in turn.
@@ -37,14 +38,16 @@ const CASE = "c-harbour";
 const APP_PY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "services", "api", "app.py");
 
 /** Every route the Conduit gates on the right to investigate, as its method and a pattern of its path, read from `app.py`: the
- * decorator's own `dependencies`, inline or by a module-level list's name. */
+ * decorator's own `dependencies`, inline or by a module-level list's name. A case read on `require_case_read()` (R90) is one too: it
+ * refuses a reader holding neither investigate nor read_cases, as this sweep's reader holds neither. */
 export function investigateGates(source: string): { method: string; path: RegExp; route: string }[] {
   const lists = new Set<string>();
-  for (const m of source.matchAll(/^(_[A-Z_]+)\s*=\s*\[([\s\S]*?)\]\n/gm)) if ((m[2] ?? "").includes("Right.INVESTIGATE")) lists.add(m[1] ?? "");
+  const refuses = (deps: string): boolean => deps.includes("Right.INVESTIGATE") || deps.includes("require_case_read()");
+  for (const m of source.matchAll(/^(_[A-Z_]+)\s*=\s*\[([\s\S]*?)\]\n/gm)) if (refuses(m[2] ?? "")) lists.add(m[1] ?? "");
   const gates: { method: string; path: RegExp; route: string }[] = [];
   for (const m of source.matchAll(/@app\.(get|post|put|patch|delete)\(\s*"([^"]+)"([\s\S]*?)\)\n(?:@|async def|def)/g)) {
     const deps = m[3] ?? "";
-    const gated = deps.includes("Right.INVESTIGATE") || [...lists].some((name) => new RegExp(`dependencies=${name}\\b`).test(deps));
+    const gated = refuses(deps) || [...lists].some((name) => new RegExp(`dependencies=${name}\\b`).test(deps));
     if (!gated) continue;
     const route = m[2] ?? "";
     const pattern = route.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{[^}:]+:path\}/g, ".+").replace(/\{[^}]+\}/g, "[^/]+");
@@ -327,6 +330,9 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     expect(gated("POST", "/v1/investigations/c/expand")).toBe(true);
     expect(gated("GET", "/v1/investigations/c/strength-influencers")).toBe(true);
     expect(gated("POST", "/v1/investigations/c/connections")).toBe(true);
+    // R90: a case read on investigate or read_cases (`require_case_read()`) refuses this reader too.
+    expect(gated("GET", "/v1/investigations/c/questions")).toBe(true);
+    expect(gated("GET", "/v1/investigations/c/boards")).toBe(true);
     // A route on the case's level alone is not.
     expect(gated("GET", "/v1/me/rights")).toBe(false);
     expect(gates.length).toBeGreaterThanOrEqual(74);

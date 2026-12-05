@@ -240,7 +240,11 @@ describe("a case's brief written by form (scenario CS, GR1g1)", () => {
   });
 
   it("CS94: access control, the case: another unit, no level, no such case: the 404 page on the page and each post; nothing more asked", async () => {
-    for (const [who, caseId] of [["elsewhere", CASE], ["outsider", CASE], ["author", "c-missing"]] as [string, string][]) {
+    // Another unit's reader holding work_cases (`outsider`): the 404 on the page and the post. One holding read_cases (`elsewhere`) is
+    // refused a write for the right before the case's gate (R90), so only their read is the 404 here.
+    const elsewhere = await signedIn("elsewhere");
+    expect(refusalProblems(await getAs(elsewhere, `/cases?case=${CASE}&brief=1`), await getAs(elsewhere, NOWHERE)), "elsewhere").toEqual([]);
+    for (const [who, caseId] of [["outsider", CASE], ["author", "c-missing"]] as [string, string][]) {
       const w = await signedIn(who);
       const unknown = await getAs(w, NOWHERE);
       w.conduit.calls.splice(0);

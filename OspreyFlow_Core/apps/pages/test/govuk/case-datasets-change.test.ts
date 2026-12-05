@@ -37,7 +37,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, textOf } from "../support/studioWorld.js";
-import { DATASET_REFUSED, NOT_FOUND_CASE, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
+import { DATASET_REFUSED, NOT_FOUND_CASE, byRole, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
 import { withoutCaseBar } from "../support/caseBar.js";
 
@@ -69,13 +69,14 @@ const blankBrief = { priority: "", requirements: [] };
 const CASES: Case[] = [
   { id: "c-harbour", name: "Wharf watch", created_at: "2026-08-01T09:05:00Z", created_by: "acct-author", owning_unit: UNIT, domains: ["fibo"], datasets: [{ id: "ds-quay", name: "Quay ledger" }], brief: blankBrief },
   { id: "c-home", name: "Home case", created_at: "2026-08-02T09:05:00Z", created_by: "acct-author", owning_unit: UNIT, domains: [], datasets: [{ id: "ds-home", name: "Home ledger" }], brief: blankBrief, home_of: "ds-home" },
-  { id: "c-unshared", name: "Unshared case", created_at: "2026-10-06T09:00:00Z", created_by: "acct-zed", owning_unit: UNIT, domains: [], datasets: [], brief: blankBrief },
+  // R90: a case the reader holds no level on is another unit's (a same-unit case is the reader's role's level).
+  { id: "c-unshared", name: "Unshared case", created_at: "2026-10-06T09:00:00Z", created_by: "acct-zed", owning_unit: "third-unit", domains: [], datasets: [], brief: blankBrief },
   { id: "c-elsewhere", name: "Elsewhere case", created_at: "2026-10-05T09:00:00Z", created_by: "acct-zed", owning_unit: "other-unit", domains: [], datasets: [], brief: blankBrief },
 ];
 
 type Who = "author" | "editor" | "authorNoShare";
 const READERS: Record<Who, Omit<Reader, "token">> = {
-  author: { unit: UNIT, rights: ["investigate", "work_cases"], levels: { "c-harbour": "author", "c-home": "author", "c-elsewhere": "author" }, account: "acct-author" },
+  author: { unit: UNIT, rights: ["investigate", "work_cases"], levels: { "c-harbour": "author", "c-home": "author" }, account: "acct-author" },
   editor: { unit: UNIT, rights: ["investigate", "work_cases"], levels: { "c-harbour": "editor" }, account: "acct-zed" },
   authorNoShare: { unit: UNIT, rights: ["investigate"], levels: { "c-harbour": "author" }, account: "acct-anon" },
 };
@@ -104,7 +105,7 @@ async function world(answers: Partial<Omit<CasesConduitOptions, "readers">> = {}
     tokens.set(who, token);
     readers.push({ token, ...READERS[who], levels: { ...READERS[who].levels } });
   }
-  const conduit = await casesConduit({ readers, cases: CASES, datasets: DATASETS, ...answers });
+  const conduit = await casesConduit(byRole({ readers, cases: CASES, datasets: DATASETS, ...answers }));
   conduits.push(conduit);
   let next = "";
   const provider: IdentityProvider = {
@@ -469,7 +470,7 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
 
   it("CS82: the fixture refuses as the route does, in its order, and keeps the change", async () => {
     const readers: Reader[] = (Object.keys(READERS) as Who[]).map((who) => ({ token: `token-${who}`, ...READERS[who] }));
-    const c = await casesConduit({ readers, cases: CASES, datasets: DATASETS });
+    const c = await casesConduit(byRole({ readers, cases: CASES, datasets: DATASETS }));
     conduits.push(c);
     const put = async (id: string, token: string | undefined, body: unknown): Promise<{ status: number; body: unknown }> => {
       const res = await fetch(`${c.url}/v1/investigations/${id}/datasets`, { method: "PUT", headers: { "Content-Type": "application/json", ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });

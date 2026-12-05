@@ -56,7 +56,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { NOT_FOUND_CASE, SHOWN_LABELS, UNKNOWN_BEARER, briefOf, casesConduit, historyOf, investigationOf, listingOf, rightRefusal } from "./casesConduit.js";
+import { NOT_FOUND_CASE, SHOWN_LABELS, UNKNOWN_BEARER, briefOf, byRole, casesConduit, historyOf, investigationOf, listingOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { closedAddress } from "./pageChecks.js";
@@ -160,9 +160,12 @@ const CASES: Case[] = [
   },
   // Not the reader's: another unit's (a grant on it does not count), and one of the unit's nobody shared with the reader.
   { id: "c-elsewhere", name: "Elsewhere case", created_at: "2026-10-05T09:00:00Z", created_by: "acct-drew", owning_unit: "other-unit", domains: [], datasets: [], brief: { priority: "Not yours", requirements: [] } },
-  { id: "c-unshared", name: "Unshared case", created_at: "2026-10-06T09:00:00Z", created_by: "acct-drew", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "Not yours", requirements: [] } },
+  // R90: a case the reader holds no level on is another unit's; a same-unit case is an Editor's to a holder of work_cases.
+  { id: "c-unshared", name: "Unshared case", created_at: "2026-10-06T09:00:00Z", created_by: "acct-drew", owning_unit: "third-unit", domains: [], datasets: [], brief: { priority: "Not yours", requirements: [] } },
 ];
-const LEVELS: Reader["levels"] = { "c-toll": "editor", "c-harbour": "author", "c-ferry": "viewer", "c-elsewhere": "author" };
+// R90: one reader's level on every case of their unit but the one they are Author of comes from one role, here work_cases; another
+// unit's case is none, with no grant to state (the fake refuses one, rule 15).
+const LEVELS: Reader["levels"] = { "c-toll": "editor", "c-harbour": "author", "c-ferry": "editor" };
 const MINE = ["c-toll", "c-harbour", "c-ferry"];
 
 interface World {
@@ -186,7 +189,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: options.levels ?? LEVELS, hidden: options.hidden ?? ["c-ferry"] };
   const { rights: _r, levels: _l, hidden: _h, tree: _t, conduitUrl: _c, unknownBearer: _u, ...answers } = options;
-  const conduit = await casesConduit({ readers: options.unknownBearer === true ? [] : [reader], cases: options.cases ?? CASES, ...answers });
+  const conduit = await casesConduit(byRole({ readers: options.unknownBearer === true ? [] : [reader], cases: options.cases ?? CASES, ...answers }));
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),
@@ -455,7 +458,7 @@ const SHARED_SENTENCES = [POLE_LABEL, ...DOMAIN_PACKS.map((p) => p.label), ...Ob
 // ------------------------------------------------------------------------------------------------ the bodies, for the census and the reader
 
 const harbour = CASES[1] as Case;
-const sampleReader: Reader = { token: "t", unit: UNIT, rights: ["investigate"], levels: LEVELS, hidden: [] };
+const sampleReader: Reader = { token: "t", unit: UNIT, rights: ["investigate", "work_cases"], levels: LEVELS, hidden: [] };
 const listBody = (): Record<string, unknown>[] => MINE.map((id) => listingOf(CASES.find((c) => c.id === id) as Case, sampleReader));
 const caseBody = (): Record<string, unknown> => investigationOf(harbour);
 const briefBody = (): { priority: string; requirements: Record<string, unknown>[] } => briefOf(harbour, sampleReader) as never;
@@ -541,10 +544,11 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     // Not the other unit's case, though the reader holds a grant on it, and not the unshared one: the Conduit's list, nothing added.
     expect(mainText(res.text)).not.toMatch(/Elsewhere case|Unshared case/);
     expect(neverProblems(res.text)).toEqual([]);
-    // A reader holding no right is sent no dataset (the route's rule): each row says none shown, never that the case reads none.
-    const unrighted = await world({ rights: [] });
+    // A reader holding no right is sent no dataset (the route's rule): the row says none shown, never that the case reads none. R90: with
+    // no role such a reader holds only an Author grant, so the list is that one case.
+    const unrighted = await world({ rights: [], levels: { "c-harbour": "author" } });
     const rows = tableOf((await getAs(unrighted, PATH)).text)?.rows ?? [];
-    expect(rows.map((r) => r.cells[3])).toEqual(["None shown", "None shown", "None shown"]);
+    expect(rows.map((r) => r.cells[3])).toEqual(["None shown"]);
     expect(CASES_WORDS.noDatasets).toBe("None shown");
   });
 
@@ -936,7 +940,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     });
 
     it("CS15: the fixture Conduit refuses what the real routes refuse, in their order", async () => {
-      const w = await world({ rights: [] });
+      // R90: a reader with no role holds a level only by an Author grant.
+      const w = await world({ rights: [], levels: { "c-harbour": "author" } });
       const ask = async (path: string, init: RequestInit = {}): Promise<{ status: number; body: unknown }> => {
         const res = await fetch(`${w.conduit.url}${path}`, init);
         return { status: res.status, body: await res.json() };
@@ -959,7 +964,7 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       const w2 = await world({ rights: ["investigate", "work_cases"] });
       const as2 = { headers: { Authorization: `Bearer ${w2.reader.token}` } };
       const ask2 = async (path: string, init: RequestInit = {}): Promise<number> => (await fetch(`${w2.conduit.url}${path}`, init)).status;
-      expect(await ask2("/v1/investigations/c-ferry", { method: "PATCH", ...as2 })).toBe(403); // a Viewer, and a rename needs Author
+      expect(await ask2("/v1/investigations/c-ferry", { method: "PATCH", ...as2 })).toBe(403); // an Editor, and a rename needs Author
       expect(await ask2("/v1/investigations/c-harbour", { method: "PATCH", ...as2 })).toBe(422); // R90: a rename is modelled now, and a body with no name is refused as the route refuses it
       const brief = (await (await fetch(`${w2.conduit.url}/v1/investigations/c-harbour/brief`, as2)).json()) as { requirements: { attachments: { id: string }[] }[] };
       expect(brief.requirements[0]?.attachments.map((a) => a.id)).toEqual(["t-berths", "v-quay"]);
@@ -969,7 +974,7 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       expect(listed.map((c) => c.id)).toEqual(MINE);
       // A reader holding no right is sent the list with no dataset in it (`datasets.of_case`'s `reads_dataset_names`).
       const bare = (await (await fetch(w.conduit.url + "/v1/investigations", as)).json()) as { datasets: string[]; dataset_ids: string[] }[];
-      expect(bare.map((c) => [c.datasets, c.dataset_ids])).toEqual([[[], []], [[], []], [[], []]]);
+      expect(bare.map((c) => [c.datasets, c.dataset_ids])).toEqual([[[], []]]);
       const one = (await (await fetch(`${w2.conduit.url}/v1/investigations/c-harbour`, as2)).json()) as Record<string, unknown>;
       expect("domains_chosen" in one).toBe(false);
     });
@@ -1321,7 +1326,10 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       const w2 = await world();
       const as2 = { headers: { Authorization: `Bearer ${w2.reader.token}` } };
       for (const id of ["c-unshared", "c-elsewhere", "c-no-such-case"]) expect(await ask(w2.conduit.url, `/v1/investigations/${id}/history`, as2), id).toEqual({ status: 404, body: NOT_FOUND_CASE });
-      expect((await ask(w2.conduit.url, "/v1/investigations/c-ferry/history/h-x", { method: "POST", ...as2 })).status).toBe(403); // a Viewer: a restore needs Editor
+      // A Viewer (R90: read_cases, not work_cases): a restore needs Editor.
+      const viewer = await world({ levels: { "c-ferry": "viewer" } });
+      const asViewer = { headers: { Authorization: `Bearer ${viewer.reader.token}` } };
+      expect((await ask(viewer.conduit.url, "/v1/investigations/c-ferry/history/h-x", { method: "POST", ...asViewer })).status).toBe(403);
       // An Editor: the restore, modelled since slice GR1e2 (`case-history.test.ts`, CS122, has its refusals).
       expect(await ask(w2.conduit.url, "/v1/investigations/c-toll/history/h-toll", { method: "POST", ...as2 })).toEqual({ status: 200, body: { seq: 2, op: "snapshot", nodes: [], edges: [], withheld: null } });
       const sent = (await ask(w2.conduit.url, H, as2)).body as Record<string, unknown>[];
