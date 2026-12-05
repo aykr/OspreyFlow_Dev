@@ -4486,10 +4486,10 @@ DEFAULT_CASE_NAME = "Untitled case"
 
 class CreateInvestigationInput(BaseModel):
     name: str | None = None
-    #: ADR-099 Amendment 12 item 6 (R16): *Use an existing dataset* names exactly one, a source or a
-    #: composite of the creator's unit; *Make a new dataset* names it instead (`new_dataset_name`,
-    #: an empty dataset of the creator's unit). One or the other; neither, or both, is refused.
-    #: The Conduit no longer makes a case a dataset of its own when it names none.
+    #: ADR-099 Amendment 12 item 6 (R16), and R86 (Amendment 17): a new case names exactly one
+    #: existing dataset, a source or a composite of the creator's unit, and never makes one: new
+    #: datasets come only through Load data. `new_dataset_name` is still read only to refuse it
+    #: in the route's words (`dataset_refused`), alone or beside a named dataset.
     dataset_ids: list[str] | None = None
     new_dataset_name: str | None = Field(default=None, max_length=MAX_DATASET_NAME)
     #: ADR-126: the domain packs the case carries. Left out, the column stays NULL, "never chosen",
@@ -4513,21 +4513,21 @@ async def create_investigation(
 ) -> Investigation:
     """Needs no grant: whoever creates a case is its first Author (ADR-052 §4). The name is
     optional here only until the Glass proposes one (stage 3), after which it is required.
-    ADR-099 Amendment 12: the case reads exactly one dataset, named or made here, checked before
-    the case exists, so a refusal leaves none. ADR-143 decision 1: the case's analyst layer is made
-    with it (`set_for_case`)."""
+    ADR-099 Amendment 12 and R86 (Amendment 17): the case reads exactly one existing dataset of
+    the creator's unit, checked before the case exists, so a refusal leaves none; a request to
+    make a dataset is refused, and nothing is made. ADR-143 decision 1: the case's analyst layer
+    is made with it (`set_for_case`)."""
     name = (body.name if body is not None else None) or DEFAULT_CASE_NAME
     named = list(dict.fromkeys(body.dataset_ids or [])) if body is not None else []
-    new_name = (body.new_dataset_name or "").strip() if body is not None else ""
-    if bool(named) == bool(new_name) or len(named) > 1:
-        raise DatasetRefusedError("a case reads exactly one dataset: name one, or a new one")
-    if named:
-        own = {d.id for d in await datasets.list_for(principal)}
-        if not set(named) <= own:
-            raise DatasetRefusedError("not every dataset is one of this unit's")
-    else:
-        # Made before the case, so a name already taken refuses the whole request.
-        named = [(await datasets.create(principal, new_name)).id]
+    if body is not None and body.new_dataset_name is not None:
+        raise DatasetRefusedError(
+            "a new case names an existing dataset; datasets are made in Load data"
+        )
+    if len(named) != 1:
+        raise DatasetRefusedError("a case reads exactly one existing dataset of the unit")
+    own = {d.id for d in await datasets.list_for(principal)}
+    if not set(named) <= own:
+        raise DatasetRefusedError("not every dataset is one of this unit's")
     # ADR-126 Amendment 2: a case reading a dataset with a live model takes its packs from the
     # model, so packs sent with it are not stored (they would only stand again were the model
     # gone, which it never is). They are kept for a dataset with no model yet (Amendment 3).

@@ -216,7 +216,9 @@ def test_create_investigation_returns_201_and_audits(client: TestClient) -> None
 
     assert response.status_code == 201
     assert response.json()["id"] == "inv-1"
-    assert client.audit.records[0]["action"] == "create_investigation"  # type: ignore[attr-defined]
+    # R86: the dataset is made first (`post_new_case`), then the case.
+    actions = [r["action"] for r in client.audit.records]  # type: ignore[attr-defined]
+    assert actions == ["create_dataset", "create_investigation"]
 
 
 def test_get_investigation_returns_404_for_an_unknown_id(client: TestClient) -> None:
