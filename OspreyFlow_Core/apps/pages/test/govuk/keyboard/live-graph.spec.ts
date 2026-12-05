@@ -482,8 +482,10 @@ test.describe("the live graph's selection by keyboard", () => {
     await page.keyboard.press("\\");
     const folded = page.getByRole("menuitem", { name: /types with no links$/ });
     await expect(folded).toBeVisible();
-    // The item's own entries come last (GG4g2's Find paths… is one for every reader), so the folded line is one above End.
+    // The item's own entries come last (GG4g2's Find paths… is one for every reader). Item a is a Person, so batch 7's Play on the map
+    // (R62) heads them, above Find paths…: the folded line is two above End.
     await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await expect(folded).toBeFocused();
     await page.keyboard.press("Enter");
