@@ -23,6 +23,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { SITE_LIST_WORDS } from "../../server/views/batch6SitesWords.js";
+import { MAPS_WORDS } from "../../server/views/mapsAndSitesWords.js";
 import { closeAll, openPage } from "../kit/page.js";
 import { announced, checkPage } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
@@ -43,17 +44,16 @@ describe("a case's list of site plans (slice S1, to A11's answer)", () => {
     expect(listed).toHaveLength(2);
     expect(listed[0]).toContain("North depot yard");
     expect(listed[0]).toContain("OFFICIAL");
-    expect(listed[0]).toContain(SITE_LIST_WORDS.onMap);
-    expect(listed[0]).toContain(SITE_LIST_WORDS.gridDrawn);
+    // B2 FE8: one Plan column says whether it is pinned and its grid drawn.
+    expect(listed[0]).toContain(MAPS_WORDS.pinnedGrid);
     expect(listed[1]).toContain("Quay sheds");
     expect(listed[1]).toContain("OFFICIAL-SENSITIVE");
-    expect(listed[1]).toContain(SITE_LIST_WORDS.notOnMap);
-    expect(listed[1]).toContain(SITE_LIST_WORDS.noGrid);
+    expect(listed[1]).toContain(MAPS_WORDS.notPinned);
     expect(page.html).toContain('href="/cases/sites?case=c-harbour&amp;site=site-north"');
     expect(page.text).not.toMatch(/site-north|site-quay/);
     // The ways on: add a plan (the page's main action), and the case's map.
     expect(page.html).toContain('href="/cases/sites?case=c-harbour&amp;add=1"');
-    const map = await follow(page, SITE_LIST_WORDS.toMap);
+    const map = await follow(page, MAPS_WORDS.toMap);
     expect(map.url).toBe("/cases/map?case=c-harbour");
   }, 30_000);
 

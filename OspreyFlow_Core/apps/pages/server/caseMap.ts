@@ -69,6 +69,8 @@ import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } f
 import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { saveOffer } from "./viewsList.js";
+import { basemapFor } from "./basemapChoice.js";
+import { MAPS_WORDS } from "./views/mapsAndSitesWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -407,6 +409,9 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       heading: opened.heading,
       lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
       graphSwitch: switchOf(caseId, graphMode ? "map" : null),
+      // B2 FE8: the map the person chose (Maps and sites), drawn from the map region's own tokens, and the link there.
+      basemapChoice: basemapFor(req),
+      maps: { text: MAPS_WORDS.link, href: `/cases/sites?case=${encodeURIComponent(caseId)}&tab=map` },
       graphWords: GRAPH_MAP_WORDS,
       items,
       noPlaces,

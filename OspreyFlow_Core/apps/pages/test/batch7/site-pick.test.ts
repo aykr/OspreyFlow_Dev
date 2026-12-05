@@ -22,15 +22,16 @@ afterEach(closeAll);
 
 describe("clicking a site plan's corner with scripts off (batch 6's review W2)", () => {
   it("SP1: the point step draws the plan as an image button named pick, with alt text, out of the tab order, and keeps the typed pixel", async () => {
-    const page = await openPage("/cases/sites?case=c-harbour&site=site-new", { recording: "sites-add" });
+    // B2 FE8: the points are placed on step 3 of Add a site, the site's own pin page.
+    const page = await openPage("/cases/sites?case=c-harbour&site=site-new&pin=1", { recording: "sites-add" });
     expect(page.status).toBe(200);
     await checkPage(page);
-    const form = new JSDOM(page.html).window.document.querySelector("main form input[name='px']")?.closest("form");
+    const form = new JSDOM(page.html).window.document.querySelector("main form input[name='p1x']")?.closest("form");
     const pick = form?.querySelector("input[type='image']");
     expect(pick?.getAttribute("name")).toBe("pick");
     expect((pick?.getAttribute("alt") ?? "").trim()).not.toBe("");
     expect(pick?.getAttribute("src")).toMatch(/^\/v1\/investigations\/c-harbour\/sites\/site-new\/image/);
     expect(pick?.getAttribute("tabindex")).toBe("-1");
-    expect(form?.querySelector("input[name='py']")).not.toBeNull();
+    for (const n of [1, 2, 3]) expect(form?.querySelector(`input[name='p${n}y']`)).not.toBeNull();
   }, 30_000);
 });

@@ -1,0 +1,138 @@
+{#- Maps and sites (0.7.5 group 4, lane B2, task FE8; the final prototype's `mapx`), drawn on the server and complete without a script
+    (`server/mapsAndSites.ts`). The heading, then two tabs, each its own address, the current one said and not linked; then the tab's own
+    part: Choose a map (four cards, radios with one button), Sites (the table and Add a site), or one of Add a site's four steps, the
+    step bar above it. Each form's own action is its one green button (REQ-002). The words are `server/views/mapsAndSitesWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/fileUpload.njk" import fileUpload %}
+{% from "ui/imageButton.njk" import imageButton %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.errors and view.errors.length %}<div tabindex="-1" autofocus>{{ errorSummary({ errors: view.errors }) }}</div>{% endif %}
+{% if view.said %}{{ notification({ title: mw.done, text: view.said, kind: "success" }) }}{% endif %}
+<h1>{{ mw.title }}</h1>
+<nav class="maps-tabs" aria-label="{{ mw.tabsLabel }}"><ul class="maps-tabs__list">
+{% for t in view.tabs %}<li class="maps-tabs__item{% if t.current %} maps-tabs__item--current{% endif %}">{% if t.current and view.kind != "add" %}<span aria-current="page">{{ t.text }}</span>{% else %}<a href="{{ t.href }}"{% if t.current %} aria-current="true"{% endif %}>{{ t.text }}</a>{% endif %}</li>
+{% endfor %}</ul></nav>
+
+{% if view.kind == "choose" %}
+<h2 id="maps-choose-heading">{{ mw.chooseHeading }}</h2>
+<p>{{ mw.chooseLede }}</p>
+<form method="post" action="/cases/sites" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="action" value="map">
+<fieldset class="maps-cards" aria-labelledby="maps-choose-heading"{% if view.problem %} aria-describedby="maps-choice-error"{% endif %}>
+{% if view.problem %}<p class="maps-cards__error" id="maps-choice-error">{{ view.problem }}</p>{% endif %}
+{% for c in view.cards %}<div class="maps-card">
+<input class="maps-card__input" type="radio" id="map-{{ c.id }}" name="map" value="{{ c.id }}"{% if c.checked %} checked{% endif %}>
+<label class="maps-card__label" for="map-{{ c.id }}">
+<svg class="maps-card__picture" viewBox="0 0 200 110" aria-hidden="true" focusable="false" data-basemap="{{ c.id }}">
+{% if c.id == "site" %}<rect class="maps-card__land" width="200" height="110"/><rect class="maps-card__room" x="10" y="10" width="70" height="40"/><rect class="maps-card__room" x="90" y="10" width="50" height="40"/><rect class="maps-card__yard" x="10" y="60" width="40" height="40"/><rect class="maps-card__yard" x="60" y="60" width="40" height="40"/>
+{% elif c.id == "streets" %}<rect class="maps-card__land" width="200" height="110"/><path class="maps-card__road" d="M0 30 L200 20 M0 80 L200 90 M70 0 L75 110 M140 0 L130 110"/><rect class="maps-card__building" x="80" y="40" width="40" height="30"/>
+{% else %}<rect class="maps-card__land" width="200" height="110"/><path class="maps-card__road" d="M0 30 L200 20 M0 80 L200 90 M60 0 L70 110 M140 0 L130 110"/>{% endif %}
+</svg>
+<span class="maps-card__name">{{ c.name }}</span>
+<span class="maps-card__says">{{ c.says }}</span>
+</label>
+</div>
+{% endfor %}</fieldset>
+{{ button({ text: mw.use, attributes: { "data-maps": "use" } }) }}
+</form>
+<p class="maps-note">{{ mw.note }}</p>
+
+{% elif view.kind == "sites" %}
+<h2>{{ mw.sitesHeading }}</h2>
+{% if view.refused %}{{ problem({ happened: view.refused.happened, todo: view.refused.todo, next: { text: aw.toCase, href: view.toCase } }) }}
+{% else %}
+<p>{{ mw.sitesLede }}</p>
+{% if view.says %}<p>{{ view.says }}</p>{% endif %}
+{% if view.sites and view.sites.length %}{% set rows = [] %}{% for s in view.sites %}{% set nameCell %}<a href="{{ s.href }}">{{ s.label }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: s.marking }, { text: s.plan }]), rows) %}{% endfor %}
+<div id="site-plans">{{ table({ caption: mw.sitesHeading, head: [{ text: mw.headers.site }, { text: mw.headers.marking }, { text: mw.headers.plan }], rows: rows, firstCellIsHeader: true }) }}</div>{% endif %}
+{% if view.addHref %}{{ button({ text: mw.add, href: view.addHref }) }}{% endif %}
+{% if view.needsEdit %}<p>{{ view.needsEdit }}</p>{% endif %}
+<p class="maps-note">{{ mw.clearance }}</p>
+{% endif %}
+
+{% elif view.kind == "add" %}
+<p class="maps-back"><a href="{{ view.toSites }}">{{ aw.toSites }}</a></p>
+<h2>{{ aw.title }}</h2>
+<ol class="maps-steps" aria-label="{{ aw.stepsLabel }}">
+{% for s in view.steps %}<li class="maps-steps__step maps-steps__step--{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>{{ s.text }}</li>
+{% endfor %}</ol>
+{% if view.refused %}{{ problem({ happened: view.refused.happened, todo: view.refused.todo, next: { text: aw.toSites, href: view.toSites } }) }}
+{% elif view.markingsFailed %}<div role="alert"><p>{{ aw.markingsFailed }}</p></div>
+{% elif view.step == 1 %}
+<form method="post" action="/cases/sites" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="action" value="named">
+{{ textField({ id: "site-label", name: "label", label: aw.name, value: view.typed.label, error: view.fieldErrors.label or false }) }}
+{% set items = [] %}{% for m in view.markings %}{% set items = (items.push({ value: m, text: m, checked: m == view.typed.marking }), items) %}{% endfor %}
+{{ radios({ id: "site-marking", name: "marking", legend: aw.marking, hint: aw.markingHint, items: items, error: view.fieldErrors.marking or false }) }}
+{{ button({ text: aw.continue, attributes: { "data-site": "named" } }) }}
+</form>
+{% elif view.step == 2 %}
+<p>{{ aw.planLede }}</p>
+<form method="post" action="/cases/sites" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="label" value="{{ view.typed.label }}">
+<input type="hidden" name="marking" value="{{ view.typed.marking }}">
+{{ fileUpload({ id: "site-image", name: "image", label: aw.plan, error: view.fieldErrors.image or false }) }}
+{{ button({ text: aw.continue, attributes: { "data-site": "upload" } }) }}
+</form>
+{% elif view.step == 3 %}
+<p>{{ aw.pinLede }} <span id="site-pin-counts">{{ view.counts }}</span></p>
+{% if view.said %}<p role="status">{{ view.said }}</p>{% endif %}
+<form method="post" action="/cases/sites" novalidate id="site-pin">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="site" value="{{ view.siteId }}">
+<div class="maps-pair">
+<div class="maps-pair__side"><h3 class="maps-pair__heading">{{ aw.planHeading }}</h3>
+{#- The scripts-off mouse's way (batch 6's review W2): a press on the plan places the next point; out of the tab order, since a keyboard
+    types the pixel or places the corners. -#}
+{{ imageButton({ name: "pick", src: view.image, alt: aw.pickAlt(view.label), width: view.width, height: view.height, focusable: false }) }}
+</div>
+<div class="maps-pair__side"><h3 class="maps-pair__heading">{{ aw.mapHeading }}</h3>
+<div class="maps-pair__map" id="site-pin-map" role="region" aria-label="{{ aw.mapRegion }}" hidden></div>
+<p class="maps-pair__typed">{{ aw.typedOnMap }}</p>
+</div>
+</div>
+{% for p in view.points %}<fieldset class="maps-point" id="site-point-{{ p.n }}"><legend class="maps-point__legend">{{ aw.pointLegend(p.n) }}</legend>
+{{ textField({ id: "p" + p.n + "x", name: "p" + p.n + "x", label: aw.across, value: p.px, numeric: true, width: "short", error: p.error if p.field == "p" + p.n + "x" else false }) }}
+{{ textField({ id: "p" + p.n + "y", name: "p" + p.n + "y", label: aw.down, value: p.py, numeric: true, width: "short" }) }}
+{{ textField({ id: "p" + p.n + "where", name: "p" + p.n + "where", label: aw.where, hint: aw.whereHint, value: p.where, width: "medium", error: p.error if p.field == "p" + p.n + "where" else false }) }}
+</fieldset>
+{% endfor %}
+<div class="maps-actions">{{ button({ text: aw.checkFit, name: "action", value: "pin", attributes: { "data-site": "pin" } }) }}</div>
+<p class="maps-note">{{ aw.keyboard }} {{ button({ text: aw.placeCorners, name: "action", value: "corners", kind: "secondary", attributes: { "data-site": "corners" } }) }}</p>
+</form>
+{% elif view.step == 4 %}
+<div class="maps-fit" id="site-fit">
+<div class="maps-fit__figure"><span class="maps-fit__number">{{ view.furthest }}</span> {{ aw.furthestSays }}</div>
+<div class="maps-fit__figure maps-fit__figure--{{ view.gradeId }}"><span class="maps-fit__number">{{ view.grade }}</span> {{ view.gradeSays }}</div>
+</div>
+<div class="maps-pair__map" id="site-check-map" role="region" aria-label="{{ aw.checkRegion }}" hidden></div>
+<p>{{ aw.checkLede }}</p>
+<form method="post" action="/cases/sites" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="site" value="{{ view.siteId }}">
+{% for c in view.carried %}<input type="hidden" name="{{ c.name }}" value="{{ c.value }}">
+{% endfor %}<div class="maps-actions">{{ button({ text: aw.save, name: "action", value: "save", attributes: { "data-site": "save" } }) }}
+{{ button({ text: aw.again, name: "action", value: "again", kind: "secondary", attributes: { "data-site": "again" } }) }}</div>
+</form>
+{% endif %}
+{% endif %}
+{#- A way back to the case, its graph (R54), on every tab and step. -#}
+{% if view.kind != "add" %}<p class="maps-to-case"><a href="{{ view.toMap }}">{{ mw.toMap }}</a></p>{% endif %}
+<p class="maps-to-case"><a href="{{ view.toCase }}">{{ aw.toCase }}</a></p>
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}

@@ -36,6 +36,7 @@ import { planBearing } from "@ospreyflow/glass-shared";
 
 import { CORNERS, SITE_WORDS, bearingSentence } from "../../server/views/sitePlansWords.js";
 import { SITE_LIST_WORDS } from "../../server/views/batch6SitesWords.js";
+import { ADD_WORDS } from "../../server/views/mapsAndSitesWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
@@ -151,20 +152,20 @@ const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const mainText = (html: string): string => unescape(textOf(/<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? ""));
 
-/** The four steps' posts, each step's own fields beside the earlier steps' carried in the form. */
-function stepPairs(step: number, earlier: string[][], px: string, py: string, where: string, extra: [string, string][] = []): [string, string][] {
-  return [["case", CASE], ["site", "site-yard"], ["action", "point"], ["step", String(step)], ...earlier.map((p, i) => [`p${i + 1}`, p.join(";")] as [string, string]), ["px", px], ["py", py], ["where", where], ...extra];
+/** Step 3 of Add a site (B2 FE8): three points, each its pixel on the plan and its place on the map, as the form's own fields. */
+function pinPairs(action: string, points: readonly { px: number | string; py: number | string; where: string }[], extra: [string, string][] = []): [string, string][] {
+  const fields = [1, 2, 3].flatMap((n) => {
+    const p = points[n - 1] ?? { px: "", py: "", where: "" };
+    return [[`p${n}x`, String(p.px)], [`p${n}y`, String(p.py)], [`p${n}where`, p.where]] as [string, string][];
+  });
+  return [["case", CASE], ["site", "site-yard"], ["action", action], ...fields, ...extra];
 }
-async function placeFour(w: World, points: typeof POINTS, how: "fields" | "button" = "fields"): Promise<import("supertest").Response> {
-  const earlier: string[][] = [];
-  let res: import("supertest").Response | undefined;
-  for (const [i, p] of points.entries()) {
-    const pairs = how === "button" ? stepPairs(i + 1, earlier, "", "", `${p.lat}, ${p.lon}`, [["pick.x", String(p.px)], ["pick.y", String(p.py)]]) : stepPairs(i + 1, earlier, String(p.px), String(p.py), `${p.lat}, ${p.lon}`);
-    res = await postAs(w, pairs);
-    earlier.push([String(p.px), String(p.py), String(p.lat), String(p.lon)]);
-    if (i < 3) expect(res.status, `step ${i + 1}`).toBe(200);
-  }
-  return res as import("supertest").Response;
+const pinned = (p: (typeof POINTS)[number]) => ({ px: p.px, py: p.py, where: `${p.lat}, ${p.lon}` });
+/** Three points checked (step 4), then saved: the save's answer. */
+async function placeThree(w: World, points: readonly (typeof POINTS)[number][]): Promise<import("supertest").Response> {
+  const checked = await postAs(w, pinPairs("pin", points.map(pinned)));
+  if (checked.status !== 200) return checked;
+  return postAs(w, pinPairs("save", points.map(pinned)));
 }
 
 describe("site plans (scenario MP, GG5e1)", () => {
@@ -172,7 +173,8 @@ describe("site plans (scenario MP, GG5e1)", () => {
     const w = await world();
     const res = await upload(w, pngOf(800, 600));
     expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(`/cases/sites?case=${CASE}&site=site-new-1`);
+    // B2 FE8: a stored plan opens step 3 of Add a site, pinning it to the map.
+    expect(res.headers["location"]).toBe(`/cases/sites?case=${CASE}&site=site-new-1&pin=1`);
     const posts = w.conduit.calls.filter((c) => c.method === "POST" && c.url === `/v1/investigations/${CASE}/sites`);
     expect(posts).toHaveLength(1);
     expect(String(posts[0]?.headers["content-type"])).toMatch(/^multipart\/form-data; boundary=/);
@@ -191,10 +193,10 @@ describe("site plans (scenario MP, GG5e1)", () => {
     for (const m of CLASSIFICATIONS) expect(list.text).toContain(`name="marking" type="radio" value="${m}"`);
     const none = await upload(w, pngOf(800, 600), "yard.png", 0, true, null);
     expect(none.status).toBe(422);
-    expect(mainText(none.text)).toContain(SITE_WORDS.noMarking);
+    expect(mainText(none.text)).toContain(ADD_WORDS.noMarking);
     const odd = await upload(w, pngOf(800, 600), "yard.png", 0, true, "TOP-HAT");
     expect(odd.status).toBe(422);
-    expect(mainText(odd.text)).toContain(SITE_WORDS.noMarking);
+    expect(mainText(odd.text)).toContain(ADD_WORDS.noMarking);
     expect(odd.text).not.toContain("choose one of this deployment");
     const high = await upload(w, pngOf(800, 600), "yard.png", 0, true, "SECRET");
     expect(high.status).toBe(409);
@@ -225,7 +227,7 @@ describe("site plans (scenario MP, GG5e1)", () => {
   it("MP49: a reader whose markings cannot be read is not offered the upload, in words", async () => {
     const w = await world({ listRoute: true, answers: { "GET /v1/handling-scheme": { status: 503, body: {} } } });
     const list = await request(w.app).get(`/cases/sites?case=${CASE}&add=1`).set("Cookie", w.cookies[0] as string);
-    expect(mainText(list.text)).toContain(SITE_WORDS.markingsFailed);
+    expect(mainText(list.text)).toContain(ADD_WORDS.markingsFailed);
     expect(list.text).not.toContain('data-site="upload"');
   });
 
@@ -261,38 +263,59 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(w.conduit.calls).toEqual([]);
   });
 
-  it("MP53: the four points by the picture button and the map field are one PATCH, in top-left, top-right, bottom-right, bottom-left order", async () => {
+  it("MP53: three points, pressed on the picture and placed by the map field, are one PATCH of the picture's four corners, top left first", async () => {
     expect(CORNERS).toEqual(["top-left", "top-right", "bottom-right", "bottom-left"]);
     const w = await world();
-    const res = await placeFour(w, POINTS, "button");
+    // B2 FE8: each press on the plan places the next point; then each point's place on the map is typed, the fit checked, and saved.
+    let points: { px: number | string; py: number | string; where: string }[] = [];
+    // (A press at 0, 0 is read as a keyboard's, MP54, so the presses are the top right, bottom right and bottom left corners.)
+    const fieldValue = (html: string, field: string): string => new RegExp(`name="${field}"[^>]*value="([^"]*)"`).exec(html)?.[1] ?? "";
+    for (const p of POINTS.slice(1, 4)) {
+      const pressed = await postAs(w, pinPairs("pin", points, [["pick.x", String(p.px)], ["pick.y", String(p.py)]]));
+      expect(pressed.status).toBe(200);
+      points = [1, 2, 3].map((n) => ({ px: fieldValue(pressed.text, `p${n}x`), py: fieldValue(pressed.text, `p${n}y`), where: "" }));
+    }
+    expect(points.map((p) => [p.px, p.py])).toEqual([["800", "0"], ["800", "600"], ["0", "600"]]);
+    const res = await placeThree(w, POINTS.slice(1, 4));
     expect(res.status).toBe(303);
     const patches = w.conduit.calls.filter((c) => c.method === "PATCH");
     expect(patches).toHaveLength(1);
-    expect(JSON.parse(patches[0]?.body.toString() ?? "{}")).toEqual({ control_points: POINTS });
-    const after = await getAs(w, SITE_PATH);
-    expect(mainText(after.text)).toContain(SITE_WORDS.pointsSaved);
+    const sent = (JSON.parse(patches[0]?.body.toString() ?? "{}") as { control_points: typeof POINTS }).control_points;
+    expect(sent.map((p) => [p.px, p.py])).toEqual(POINTS.map((p) => [p.px, p.py]));
+    for (const [i, p] of sent.entries()) {
+      expect(p.lat, `corner ${i + 1}`).toBeCloseTo(POINTS[i]?.lat ?? 0, 6);
+      expect(p.lon, `corner ${i + 1}`).toBeCloseTo(POINTS[i]?.lon ?? 0, 6);
+    }
   });
 
-  it("MP54: typed pixel fields win over the picture button's 0, 0, which a keyboard press sends", async () => {
+  it("MP54: typed pixel fields win over the picture button's 0, 0, which a keyboard press or Enter in a field sends", async () => {
     const w = await world();
-    const res = await postAs(w, stepPairs(1, [], "120", "80", "51.52, -0.12", [["pick.x", "0"], ["pick.y", "0"]]));
+    // Enter in a field sends the form by its first button, the picture, at 0, 0 and with no action: the typed points are checked.
+    const typed = POINTS.slice(0, 3).map(pinned);
+    const res = await postAs(w, pinPairs("pin", typed, [["pick.x", "0"], ["pick.y", "0"]]).filter(([k]) => k !== "action"));
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/name="p1" value="120;80;51.52;-0.12"/);
+    expect(mainText(res.text)).toContain(ADD_WORDS.furthestSays);
+    expect(res.text).toMatch(/name="p1x"[^>]*value="0"/);
+    expect(res.text).toMatch(/name="p2x"[^>]*value="800"/);
     // A pixel off the picture, and a map position that is not one, are said and the step stays.
-    for (const [px, py, where, words] of [["900", "10", "51.5, -0.1", SITE_WORDS.badPixel(800, 600)], ["10", "10", "north", SITE_WORDS.badWhere]] as const) {
-      const bad = await postAs(w, stepPairs(1, [], px, py, where));
+    for (const [points, words] of [[[{ ...typed[0], px: 900 }, typed[1], typed[2]], ADD_WORDS.badPixel(1, 800, 600)], [[typed[0], { ...typed[1], where: "north" }, typed[2]], ADD_WORDS.badWhere(2)]] as const) {
+      const bad = await postAs(w, pinPairs("pin", points as unknown as typeof typed));
       expect(bad.status).toBe(422);
       expect(mainText(bad.text)).toContain(words);
     }
     expect(w.conduit.calls.filter((c) => c.method === "PATCH")).toEqual([]);
   });
 
-  it("MP55: four points that cross are refused in words, and no PATCH is sent", async () => {
+  it("MP55: three points that would draw the plan mirrored, or in a line, are refused in words, and no PATCH is sent", async () => {
     const w = await world();
-    const crossed = [POINTS[0], POINTS[2], POINTS[1], POINTS[3]] as typeof POINTS;
-    const res = await placeFour(w, crossed);
+    const [a, b, c] = POINTS as [(typeof POINTS)[number], (typeof POINTS)[number], (typeof POINTS)[number]];
+    const mirrored = [a, { ...b, lat: c.lat, lon: c.lon }, { ...c, lat: b.lat, lon: b.lon }];
+    const res = await placeThree(w, mirrored);
     expect(res.status).toBe(422);
-    expect(mainText(res.text)).toContain(SITE_WORDS.crossed);
+    expect(mainText(res.text)).toContain(ADD_WORDS.mirrored);
+    const line = await placeThree(w, [a, { px: 400, py: 300, lat: 51.515, lon: -0.11 }, c]);
+    expect(line.status).toBe(422);
+    expect(mainText(line.text)).toContain(ADD_WORDS.inALine);
     expect(w.conduit.calls.filter((c) => c.method === "PATCH")).toEqual([]);
   });
 
@@ -373,14 +396,20 @@ describe("site plans (scenario MP, GG5e1)", () => {
 
   it("MP62: a Viewer sees the plan and no form; a reader holding edit_graph gets the forms", async () => {
     const w = await world({ readers: [{ rights: ["investigate"], levels: { [CASE]: "viewer" } }, {}] });
+    const PIN = `${SITE_PATH}&pin=1`;
     const viewer = await getAs(w, SITE_PATH, 0);
     expect(viewer.status).toBe(200);
     expect(viewer.text).not.toContain('method="post" action="/cases/sites"');
+    expect(viewer.text).not.toContain(`href="${PIN.replace(/&/g, "&amp;")}"`);
+    expect((await getAs(w, PIN, 0)).text).not.toContain('method="post" action="/cases/sites"');
+    // B2 FE8: the editor's site page offers Pin it to the map, whose page is the form.
     const editor = await getAs(w, SITE_PATH, 1);
-    expect(editor.text).toContain('method="post" action="/cases/sites"');
+    expect(editor.text).toContain(`href="${PIN.replace(/&/g, "&amp;")}"`);
+    expect((await getAs(w, PIN, 1)).text).toContain('method="post" action="/cases/sites"');
     // A reader whose case level is Editor but who lacks edit_graph: no form (the right, not the level, decides what is offered).
     const levelOnly = await world({ readers: [{ rights: ["investigate"] }] });
-    expect((await getAs(levelOnly, SITE_PATH)).text).not.toContain('method="post" action="/cases/sites"');
+    expect((await getAs(levelOnly, SITE_PATH)).text).not.toContain(`href="${PIN.replace(/&/g, "&amp;")}"`);
+    expect((await getAs(levelOnly, PIN)).text).not.toContain('method="post" action="/cases/sites"');
   });
 
   it("MP63: no site id in the page's text", async () => {

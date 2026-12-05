@@ -306,7 +306,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(data.places.map((p) => [p.name, p.type, p.where])).toEqual(ALEX_TWELVE);
     expect(tableRows(res.text)).toEqual(ALEX_TWELVE);
     // The map region is hidden until the module draws; the table stands below it.
-    expect(res.text).toMatch(/<div class="case-map" id="case-map" hidden>/);
+    // B2 FE8: the map region carries the map the person chose (Streets unless they chose another).
+    expect(res.text).toMatch(/<div class="case-map" id="case-map" data-basemap="streets" hidden>/);
     expect(mainText(res.text)).toContain(CASE_MAP_WORDS.caption(12));
   });
 

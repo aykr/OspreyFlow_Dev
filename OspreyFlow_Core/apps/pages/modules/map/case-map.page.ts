@@ -83,12 +83,13 @@ function pageData(): CaseMapData | undefined {
   }
 }
 
-/** A token's value from the page's own stylesheet (`packages/design/tokens.css`, bundled into `pages.css`), read once a token. */
+/** A token's value from the page's own stylesheet (`packages/design/tokens.css`, bundled into `pages.css`), read once a token, from the map
+ * region itself: the map the person chose (B2 FE8, `data-basemap`) sets its own map tokens there. */
 const tokens = new Map<string, string>();
 function tokenValue(token: string): string {
   let value = tokens.get(token);
   if (value === undefined) {
-    value = getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
+    value = getComputedStyle(document.getElementById("case-map") ?? document.documentElement).getPropertyValue(`--${token}`).trim();
     tokens.set(token, value);
   }
   return value;
