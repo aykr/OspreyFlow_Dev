@@ -44,6 +44,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -213,7 +214,8 @@ def _plain(fragment: str) -> str:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", "", text).lower()
+    # NFKC unjoins a printed ligature ("ﬁ" -> "fi"): DejaVu Sans, a Linux printing's font, joins them.
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text)).lower()
 
 
 @dataclass(frozen=True)
