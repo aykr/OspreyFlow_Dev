@@ -664,7 +664,10 @@ def test_every_right_guards_at_least_one_route() -> None:
                "propose_link_type",
                # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
                # no route names it: what it opens is by the case's level, not a route's right.
-               "read_cases"}  # fmt: skip
+               "read_cases",
+               # R94: `submit_data` guards the board's routes when FC8 moves them to it from
+               # `draw_on_boards` (the draft ADR-145 Amendment 22, question 3).
+               "submit_data"}  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet
 
