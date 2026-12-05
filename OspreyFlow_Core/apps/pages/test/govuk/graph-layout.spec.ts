@@ -1,0 +1,231 @@
+// 0.7.5 group 4, GRAPH (d): the live graph page as the browser lays it out, at 1280 and 1440 wide, against the owner's ruling R79 and
+// the agreed design (wave2f screen 2; the design-gap table's rows 6 to 10). What the server draws is `test/batch8/graph-layout.test.ts`'s.
+// The stylesheet is built as the real build builds it (`scripts/build.mjs`): GOV.UK Frontend's own sheet joins the one stylesheet, so
+// every size measured here is the deployed page's. The world is `liveGraphServer.ts`'s, its items synthetic.
+//
+// Which test fails if it is broken (rule 12):
+//  - the case's title, the switch and the jumps on more than one row; the toolbar more than two rows, or not the column's width;
+//    the canvas pushed down the page by what is above it (row 6, A)                                                          -> GLB1
+//  - the graph and the side column not filling the window's height, or the canvas not growing with a taller window (B)       -> GLB2
+//  - the legend, the zoom or the selection bar anywhere but on the canvas; the legend a long list (rows 6 and 7)             -> GLB3
+//  - the chosen item shown under the canvas, not at the top of the side column's Inspector; no Provenance there (row 8)       -> GLB4
+//  - the side column scrolling away with the page, or not scrolling on its own (C)                                           -> GLB5
+//  - text in the page at 14 or 15px, or smaller (R79: 19px for reading, 16px for dense areas, nothing at 14 or 15px)          -> GLB6
+//  - more than one primary (green) button in the graph's working area (R79)                                                  -> GLB6
+//  - the Matrix view's rows unreadable (row 10: dark on dark)                                                                -> GLB7
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+// @ts-expect-error a plain .mjs build script, as `helpServer.ts` reads it
+import { buildAssets } from "../../scripts/assets.mjs";
+// @ts-expect-error a plain .mjs build script
+import { packStylesheet } from "../../../../packages/themes/govuk/pack.mjs";
+import { viaProxy } from "./helpServer.js";
+import type { Assets } from "./helpServer.js";
+import { READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  const dir = mkdtempSync(join(tmpdir(), "graph-layout-"));
+  const pack = join(dir, "pack.css");
+  writeFileSync(pack, packStylesheet());
+  const built = (await buildAssets({ outDir: join(dir, "assets"), extraStylesheets: [pack] })) as { manifest: Assets["manifest"] };
+  assets = { dir: join(dir, "assets"), manifest: built.manifest };
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+// Ten items and twelve links, shaped like the design's case; synthetic.
+const ITEMS: [string, string, Record<string, unknown>][] = [
+  ["s-incident", "Incident", { name: "Throw-over, Yard 04" }],
+  ["s-prison", "Establishment", { name: "Fenwick Moor Prison" }],
+  ["s-wing", "Location", { name: "Wing F" }],
+  ["s-yard3", "Location", { name: "Yard 03" }],
+  ["s-yard4", "Location", { name: "Yard 04" }],
+  ["s-okafor", "Person", { family_name: "Okafor", given_names: "Lee" }],
+  ["s-vance", "Person", { family_name: "Vance", given_names: "Ryan" }],
+  ["s-fairlop", "Person", { family_name: "Fairlop", given_names: "Dominic" }],
+  ["s-handset", "Device", { name: "Seized handset" }],
+  ["s-phone", "Phone", { number: "07700 900418" }],
+];
+const LINKS: [string, string, string][] = [
+  ["s-wing", "s-prison", "PART_OF"],
+  ["s-yard3", "s-prison", "PART_OF"],
+  ["s-yard4", "s-prison", "PART_OF"],
+  ["s-yard3", "s-wing", "BESIDE"],
+  ["s-yard4", "s-wing", "BESIDE"],
+  ["s-incident", "s-yard4", "HAPPENED_AT"],
+  ["s-okafor", "s-wing", "HELD_AT"],
+  ["s-vance", "s-wing", "HELD_AT"],
+  ["s-fairlop", "s-wing", "HELD_AT"],
+  ["s-fairlop", "s-incident", "NAMED_IN"],
+  ["s-handset", "s-wing", "FOUND_IN"],
+  ["s-vance", "s-phone", "USED"],
+];
+const SNAPSHOT = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: ITEMS.map(([id, type, p]) => nodeOf(id, type, p)),
+  edges: LINKS.map(([s, t, type], i) => ({ ...edgeOf(`s-e${i}`, s, t), type })),
+};
+
+type Box = { x: number; y: number; width: number; height: number };
+const box = async (l: Locator): Promise<Box> => {
+  const b = await l.boundingBox();
+  if (b === null) throw new Error("not drawn");
+  return b;
+};
+const inside = (inner: Box, outer: Box): boolean =>
+  inner.x >= outer.x - 1 && inner.y >= outer.y - 1 && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
+
+const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
+const side = (page: Page): Locator => page.locator('[data-panel-frame="side"]');
+
+async function open(page: Page, width: number, height: number, body: (page: Page) => Promise<void>): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await openLive(page, base);
+      await expect(page.locator(READY)).toHaveCount(1);
+      await body(page);
+    },
+    { snapshots: [SNAPSHOT], level: "editor" },
+  );
+}
+
+for (const width of [1280, 1440]) {
+  test(`GLB1 at ${width}: one title row; the toolbar one or two rows across the column; the canvas close under the title`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      const h1 = await box(page.locator("main h1"));
+      const tabs = await box(page.locator("main .app-graph-map-switch"));
+      const jumps = await box(page.locator("main .live-graph__jumps-line"));
+      // One row: each part's middle lies within the title's own height.
+      for (const part of [tabs, jumps]) expect(Math.abs(part.y + part.height / 2 - (h1.y + h1.height / 2))).toBeLessThan(h1.height / 2 + 4);
+      const toolbar = await box(page.locator(".live-graph__toolbar"));
+      const main = await box(page.locator(".panel-frames__main"));
+      expect(toolbar.height).toBeLessThanOrEqual(2 * 48 + 24);
+      expect(toolbar.width).toBeGreaterThan(main.width - 2);
+      const canvas = await box(canvasOf(page));
+      expect(canvas.y - h1.y).toBeLessThan(260);
+    });
+  });
+
+  test(`GLB2 at ${width}: the graph and the side column fill the window's height, and the canvas grows with a taller window`, async ({ page }) => {
+    let short = 0;
+    await open(page, width, 900, async () => {
+      await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      const canvas = await box(canvasOf(page));
+      const column = await box(side(page));
+      expect(canvas.y + canvas.height).toBeLessThanOrEqual(900);
+      expect(canvas.height).toBeGreaterThanOrEqual(380);
+      expect(column.y).toBeLessThanOrEqual(1);
+      expect(column.y + column.height).toBeGreaterThanOrEqual(899);
+      short = canvas.height;
+    });
+    await open(page, width, 1200, async () => {
+      expect((await box(canvasOf(page))).height).toBeGreaterThanOrEqual(short + 250);
+    });
+  });
+
+  test(`GLB3 at ${width}: the legend, the zoom and the selection bar lie on the canvas; the legend is a compact box with counts`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      await canvasOf(page).focus();
+      await expect(page.locator("#live-graph-selection")).toBeVisible();
+      const canvas = await box(canvasOf(page));
+      for (const part of ["#live-graph-legend", ".live-graph__zoom", "#live-graph-selection"]) expect(inside(await box(page.locator(part)), canvas), part).toBe(true);
+      const legend = await box(page.locator("#live-graph-legend"));
+      expect(legend.width).toBeLessThanOrEqual(280);
+      // The design's legend: each item type and each link type, with how many are on the graph.
+      await expect(page.locator("#live-graph-legend-items")).toContainText("Location 3");
+      await expect(page.locator("#live-graph-legend-types")).toContainText("Held at");
+      await expect(page.locator("#live-graph-legend-types li").filter({ hasText: "Held at" })).toContainText("3");
+    });
+  });
+
+  test(`GLB4 at ${width}: the chosen item is at the top of the side column's Inspector, with its Provenance`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      await canvasOf(page).focus();
+      const chosen = page.locator('[data-panel-body="inspector"] #live-graph-panel');
+      await expect(chosen).toBeVisible();
+      await expect(page.locator("#live-graph-panel-label")).not.toHaveText("Nothing selected");
+      expect(await chosen.evaluate((el) => (el.compareDocumentPosition(document.getElementById("inspector") as Node) & 4) === 4)).toBe(true);
+      const provenance = page.locator('#inspector [data-part="provenance"]');
+      await expect(provenance).toContainText("Provenance");
+      await expect(provenance).toContainText("Recorded");
+      await expect(provenance).toContainText("First seen");
+    });
+  });
+
+  test(`GLB5 at ${width}: the side column is held in view as the page scrolls, and scrolls on its own`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(200);
+      const column = await box(side(page));
+      const canvas = await box(canvasOf(page));
+      expect(column.y).toBeLessThanOrEqual(1);
+      expect(canvas.y).toBeLessThan(0);
+      expect(await side(page).evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+    });
+  });
+
+  test(`GLB6 at ${width}: no text at 14 or 15px or smaller; one primary button in the graph's working area`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      await canvasOf(page).focus();
+      const small = await page.evaluate(() => {
+        const found: string[] = [];
+        for (const el of Array.from(document.querySelectorAll("main *"))) {
+          if (el.closest("svg, canvas")) continue;
+          const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? "").trim() !== "");
+          if (!own) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) continue;
+          const style = getComputedStyle(el);
+          if (style.visibility === "hidden" || style.clip === "rect(0px, 0px, 0px, 0px)" || style.clipPath === "inset(50%)") continue;
+          const size = parseFloat(style.fontSize);
+          if (size < 16) found.push(`${el.tagName.toLowerCase()}.${el.className} "${(el.textContent ?? "").trim().slice(0, 30)}" ${size}px`);
+        }
+        return found;
+      });
+      expect(small).toEqual([]);
+      const primaries = page.locator("[data-panel-frames] .govuk-button:not(.govuk-button--secondary):not(.govuk-button--warning):visible");
+      await expect(primaries).toHaveCount(1);
+      await expect(primaries).toHaveText("Draw your graph");
+    });
+  });
+
+  test(`GLB7 at ${width}: the Matrix view's rows are readable: dark text on a light ground`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      const cell = page.locator("#live-matrix-entities td").first();
+      await expect(cell).toBeVisible();
+      const contrast = await cell.evaluate((el) => {
+        const rgb = (c: string): number[] => (c.match(/[\d.]+/g) ?? []).slice(0, 4).map(Number);
+        const lum = ([r, g, b]: number[]): number => {
+          const ch = (v: number): number => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * ch(r ?? 0) + 0.7152 * ch(g ?? 0) + 0.0722 * ch(b ?? 0);
+        };
+        let ground: Element | null = el;
+        let bg = "rgba(0, 0, 0, 0)";
+        while (ground && (bg === "rgba(0, 0, 0, 0)" || bg === "transparent")) {
+          bg = getComputedStyle(ground).backgroundColor;
+          ground = ground.parentElement;
+        }
+        if (bg === "rgba(0, 0, 0, 0)") bg = "rgb(255, 255, 255)";
+        const a = lum(rgb(getComputedStyle(el).color));
+        const b = lum(rgb(bg));
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      });
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+}
