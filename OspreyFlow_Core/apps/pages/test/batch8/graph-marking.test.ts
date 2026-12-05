@@ -9,8 +9,12 @@
  *  - the strip the floor alone above a graph holding a higher-marked item                                         -> GK1
  *  - a link's marking left out (a link is on screen as much as a node)                                            -> GK1
  *  - a marking taken from anything but what the person is sent (rule 3): the members answer is the reader's own   -> GK2
- *  - a members read past the cap (409) or that fails drawn as anything but the floor, or the page refused for it  -> GK3
- *  - an empty graph not the floor                                                                                 -> GK3
+ *  - an empty graph not the floor, or read as unread                                                              -> GK3a
+ *  - a members read past the cap (409) or that fails drawn as the floor (the owner, 5 December: never the floor),
+ *    not the person's clearance, or the page refused for it                                                      -> GK3b
+ *  - unread with the person's record unreadable too: not the scheme's highest                                     -> GK3c
+ *  - the person's clearance taken below the floor                                                                 -> GK3d
+ *  - the person read on the 404 page of a case the reader may not open (rule 4)                                   -> GK3e
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -36,6 +40,12 @@ function world(members: Answer): Recording {
   return { ...base, answers: [...base.answers.filter((a) => !replaced.includes(a.request)), SCHEME, members] };
 }
 
+/** The owner's answer of 5 December (10:37): past the cap, or when the read fails, the strip is never the floor. */
+const OVER_CAP: Answer = { request: MEMBERS, status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["save_as_view", "filter", "promote_to_batch"] } };
+const FAILED: Answer = { request: MEMBERS, status: 502, body: { detail: "unavailable" } };
+const ME = (clearance: string): Answer => ({ request: "GET /v1/me", status: 200, body: { id: "sub-kit-graph", clearance, org_unit: "unit-1", roles: [], receivable_handling_codes: [] } });
+const withMe = (rec: Recording, me: Answer): Recording => ({ ...rec, answers: [...rec.answers.filter((a) => a.request !== me.request), me] });
+
 const strip = (html: string): string => (new JSDOM(html).window.document.querySelector(".classification-strip")?.textContent ?? "").trim();
 
 describe("the case graph's marking strip", () => {
@@ -58,14 +68,42 @@ describe("the case graph's marking strip", () => {
     expect(strip((await openPage(`/cases/graph?case=${CASE}`, { recording: world(cleared), ...FLOOR })).html)).toBe("SECRET");
   }, 30_000);
 
-  it("GK3: an empty graph, a graph past the cap (409) and a failed read are the floor, and the page is still drawn", async () => {
+  it("GK3a: an empty graph is read, not unread: the floor, and no read of the person", async () => {
     const empty = { request: MEMBERS, status: 200, body: { nodes: [], edges: [] } };
-    const overCap = { request: MEMBERS, status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 2000, would_be: 2400, options: ["save_as_view", "filter", "promote_to_batch"] } };
-    const failed = { request: MEMBERS, status: 502, body: { detail: "unavailable" } };
-    for (const members of [empty, overCap, failed]) {
-      const page = await openPage(`/cases/graph?case=${CASE}`, { recording: world(members), ...FLOOR });
+    const page = await openPage(`/cases/graph?case=${CASE}`, { recording: withMe(world(empty), ME("OFFICIAL-SENSITIVE")), ...FLOOR });
+    expect(page.status).toBe(200);
+    expect(strip(page.html)).toBe("PUBLIC");
+    expect(page.calls).not.toContain("GET /v1/me");
+  }, 30_000);
+
+  it("GK3b: past the cap (409) and on a failed read the graph's items are unread: never the floor, the person's clearance", async () => {
+    for (const members of [OVER_CAP, FAILED]) {
+      const page = await openPage(`/cases/graph?case=${CASE}`, { recording: withMe(world(members), ME("OFFICIAL-SENSITIVE")), ...FLOOR });
       expect(page.status).toBe(200);
-      expect(strip(page.html)).toBe("PUBLIC");
+      expect(strip(page.html)).toBe("OFFICIAL-SENSITIVE");
+      expect(page.calls.filter((c) => c === "GET /v1/me")).toHaveLength(1);
     }
+  }, 30_000);
+
+  it("GK3c: unread, with the person's own record unreadable too: the scheme's highest", async () => {
+    for (const members of [OVER_CAP, FAILED]) {
+      const page = await openPage(`/cases/graph?case=${CASE}`, { recording: withMe(world(members), { request: "GET /v1/me", status: 502, body: { detail: "unavailable" } }), ...FLOOR });
+      expect(strip(page.html)).toBe("SECRET");
+    }
+  }, 30_000);
+
+  it("GK3d: unread, with a clearance below the floor: never below the floor", async () => {
+    const lowFloor = { app: { frame: { ...FLOOR.app.frame, marking: "OFFICIAL" } } };
+    const page = await openPage(`/cases/graph?case=${CASE}`, { recording: withMe(world(FAILED), ME("PUBLIC")), ...lowFloor });
+    expect(strip(page.html)).toBe("OFFICIAL");
+  }, 30_000);
+
+  it("GK3e: access control: a case the reader may not open is the 404 page: the floor, with no read of the person", async () => {
+    const base = world(FAILED);
+    const refused = { ...base, answers: [...base.answers.filter((a) => a.request !== `GET /v1/investigations/${CASE}`), { request: `GET /v1/investigations/${CASE}`, status: 404, body: { detail: "investigation_not_found" } }] };
+    const page = await openPage(`/cases/graph?case=${CASE}`, { recording: withMe(refused, ME("SECRET")), ...FLOOR });
+    expect(page.status).toBe(404);
+    expect(strip(page.html)).toBe("PUBLIC");
+    expect(page.calls).not.toContain("GET /v1/me");
   }, 30_000);
 });
