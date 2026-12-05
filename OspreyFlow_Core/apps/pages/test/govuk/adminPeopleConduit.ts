@@ -117,6 +117,9 @@ export interface Canned {
 export interface AdminConduitOptions {
   readers: Reader[];
   people: Account[];
+  /** The organisation's units (R89); left out, every unit the world's people hold. */
+  units?: string[];
+  units_answer?: Canned;
   /** The roles catalogue's custom roles; the built-in roles are the real ones' ids and labels. */
   custom?: { id: string; name: string; rights?: string[] }[];
   /** A failing or odd answer for the people route, given to a reader who holds the right. */
@@ -393,6 +396,38 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     // In pydantic's order: the parent model's fields first (`AccessInput`: clearance, org_unit), then `InviteInput`'s own (username).
     const required: Record<string, string[]> = { "/v1/admin/people": ["clearance", "org_unit", "username"], "/v1/admin/roles": ["name", "rights"] };
     // The router answers first, as FastAPI's does: a route it has not is 404 and a method the route does not serve is 405, for anyone.
+    // R89 and R90 (ADR-145 Amendment 21, ADR-052 Amendment 13): the organisation's units and a person's reach, each a GET behind
+    // `manage_people` after the bearer, as the routes are (`list_units_route`, `person_reach_route`). The units are the world's
+    // `units`, else every unit its people hold; a person's reach is their unit, whether it is listed, no dataset, what their roles do
+    // with cases, their clearance and codes. A person the world does not hold is the route's 404.
+    const reachOf = /^\/v1\/admin\/people\/([^/]+)\/reach$/.exec(path);
+    if (path === "/v1/admin/units" || reachOf) {
+      if (req.method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: "Not authenticated" });
+      if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
+      const listed = options.units ?? [...new Set(options.people.map((p) => p.org_unit).filter((u): u is string => typeof u === "string" && u !== ""))].sort();
+      if (path === "/v1/admin/units") {
+        if (options.units_answer) return send(options.units_answer.status, options.units_answer.body);
+        return send(200, {
+          units: listed.map((name) => ({ name, people: options.people.filter((p) => p.org_unit === name).length, datasets: 0, cases: 0 })),
+          not_on_the_list: options.people.filter((p) => !listed.includes(p.org_unit ?? "")).map((p) => ({ id: p.id, name: p.name, unit: p.org_unit ?? null })),
+        });
+      }
+      const who = options.people.find((p) => p.id === decodeURIComponent((reachOf as RegExpExecArray)[1] as string));
+      if (who === undefined) return send(404, { detail: { error: "person_not_found" } });
+      const works = who.roles.includes("analyst") || who.roles.includes("data_engineer");
+      return send(200, {
+        unit: who.org_unit ?? null,
+        unit_on_the_list: listed.includes(who.org_unit ?? ""),
+        datasets: [],
+        cases: works ? "works" : who.roles.includes("reports_viewer") ? "reads" : "none",
+        clearance: who.clearance ?? null,
+        handling_codes: [...(who.receivable_handling_codes ?? [])],
+      });
+    }
     // A person's own address (one path segment after `/v1/admin/people/`) serves DELETE, and a DELETE on the rows path is that route too.
     const person = /^\/v1\/admin\/people\/([^/]+)$/.exec(path);
     const removal = person !== null && (path !== "/v1/admin/people/rows" || req.method === "DELETE");

@@ -25,7 +25,7 @@
 {{ textField({ name: "email", label: words.email, value: view.kept.email if view.kept else "", error: view.errorOn.email, autocomplete: "off", attributes: { maxlength: "254" } }) }}
 {% set items = [] %}{% for l in view.levels %}{% set items = (items.push({ value: l.value, text: l.value, checked: l.checked }), items) %}{% endfor %}
 {{ radios({ name: "clearance", legend: words.clearance, items: items, error: view.errorOn.clearance }) }}
-{{ textField({ name: "org_unit", label: words.unit, value: view.kept.org_unit if view.kept else "", error: view.errorOn.org_unit, autocomplete: "off" }) }}
+{{ radios({ name: "org_unit", id: "org_unit", legend: words.unit, hint: words.unitHint, items: view.unitChoices, error: view.errorOn.org_unit }) }}
 {% if view.codes | length %}{% set items = [] %}{% for c in view.codes %}{% set items = (items.push({ value: c.value, text: c.value, checked: c.checked }), items) %}{% endfor %}
 {{ checkboxes({ name: "receivable_handling_codes", id: "codes", legend: words.codes, items: items, error: view.errorOn.codes }) }}
 {% else %}<h2>{{ words.codes }}</h2>
