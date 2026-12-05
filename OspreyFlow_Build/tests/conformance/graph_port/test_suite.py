@@ -3987,6 +3987,29 @@ async def test_restricted_record_visible_only_to_the_owning_unit_and_receivable_
         assert (await adapter.get_node(restricted, OFFICIAL)) is None
 
 
+async def test_a_restricted_record_is_read_by_its_originating_unit_too(
+    factory: GraphAdapterFactory,
+) -> None:
+    """The access lane's review S5: a restricted record owned by one unit and originated by
+    another is read by the originating unit's receiver of its code, and by no third unit's. Red
+    with either half of the filter's unit clause dropped."""
+    async with factory.context() as adapter:
+        (record,), _ = await _write(
+            adapter,
+            [_node("Person", classification="OFFICIAL", handling_code="R",
+                   owning_unit="unit-owner", originator="unit-origin")],
+            [],
+        )  # fmt: skip
+
+        def receiver(unit: str) -> Principal:
+            return Principal(id=f"r-{unit}", clearance="OFFICIAL", org_unit=unit,
+                             receivable_handling_codes=["R"])  # fmt: skip
+
+        assert (await adapter.get_node(record, receiver("unit-owner"))) is not None
+        assert (await adapter.get_node(record, receiver("unit-origin"))) is not None
+        assert (await adapter.get_node(record, receiver("unit-third"))) is None
+
+
 async def test_unauthorised_degree_count_matches_a_graph_without_the_wrong_unit_neighbour(
     factory: GraphAdapterFactory,
 ) -> None:

@@ -155,3 +155,18 @@ def test_another_units_reports_viewer_finds_no_case(
             if (here.status_code, here.content) != (gone.status_code, gone.content):
                 told.append((method, route.path, here.status_code, gone.status_code))
     assert told == []
+
+
+#: The review's C1: the case routes opened to a Reports viewer that are not GETs, each a read (or
+#: the reader's own tab flag), pinned by name so a write opened by a decorator fails here until it
+#: is classed on purpose.
+OPENED_NOT_GET = {
+    "search_route", "paths_route", "connections_route", "connection_strength_route",
+    "entity_pictures_route", "patterns_preview_route", "patterns_run_route", "rarity_route",
+    "suggest_route", "map_place_search_route", "expand_preview", "set_tab_state",
+}  # fmt: skip
+
+
+def test_the_opened_routes_that_are_not_gets_are_the_reads_pinned() -> None:
+    opened, _ = _classes()
+    assert {r.endpoint.__name__ for m, r in opened if m != "GET"} == OPENED_NOT_GET

@@ -12,8 +12,9 @@ Each invariant and the case that fails without it:
   added (`test_a_duplicate_or_a_blank_name_is_refused`);
 - a unit is removed only when no person, dataset or case belongs to it, each counted on its own,
   and a unit the list doesn't hold is 404 (`test_a_unit_is_removed_only_when_empty`);
-- the list counts each unit's people, datasets and live cases, and names each person whose unit
-  is not on the list, with the unit they hold (`test_the_list_counts_and_names_the_unknown`);
+- the list counts the administrator's own unit's people, datasets and live cases (another unit is
+  named, uncounted), and names each person whose unit is not on the list, with the unit they hold
+  (`test_the_list_counts_and_names_the_unknown`);
 - the units datasets and live cases belong to are declared at every start, never people's units,
   and a unit taken off stays off (`test_the_first_list_holds_the_units_already_in_use`).
 
@@ -241,10 +242,12 @@ async def test_the_list_counts_and_names_the_unknown(world: SimpleNamespace) -> 
     await world.cases.remove(removed.id, by=north)
     answer = await call(world, ADMIN, "GET")
     assert answer.status_code == 200, answer.text
+    # Review S1: only the administrator's own unit is counted; another unit is named, uncounted,
+    # so nothing made there shows here.
     assert answer.json() == {
         "units": [
             {"name": NORTH, "people": 2, "datasets": 2, "cases": 1},
-            {"name": SOUTH, "people": 1, "datasets": 0, "cases": 0},
+            {"name": SOUTH, "people": None, "datasets": None, "cases": None},
         ],
         "not_on_the_list": [
             {"id": "p4", "name": "Jo Hart", "unit": "Intel North"},
