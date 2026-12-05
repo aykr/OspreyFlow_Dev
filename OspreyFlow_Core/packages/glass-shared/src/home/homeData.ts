@@ -290,6 +290,15 @@ export async function loadHome(args: {
   const may = (right: string) => args.rights.has(right);
   const cases = (await get<CaseListing[]>("/v1/investigations")) ?? "unreadable";
   const perCase: Record<string, CaseFigures> = {};
+  // A case's pipelines are the dataset's it loads into (its first), read through the dataset's own routes, never the case's
+  // (ADR-140 Amendment 25); once for each dataset, however many cases read it. A case reading no dataset has none to read.
+  const pipelinesOf = new Map<string, Promise<RecipeLite[] | Unreadable | undefined>>();
+  const recipesOf = (c: CaseListing): Promise<RecipeLite[] | Unreadable | undefined> | undefined => {
+    const dataset = c.dataset_ids?.[0];
+    if (!may("edit_pipelines") || dataset === undefined) return undefined;
+    if (!pipelinesOf.has(dataset)) pipelinesOf.set(dataset, get<RecipeLite[]>(`/v1/datasets/${encodeURIComponent(dataset)}/ingest/recipes`));
+    return pipelinesOf.get(dataset);
+  };
   if (readable(cases)) {
     await Promise.all(
       cases.map(async (c) => {
@@ -297,7 +306,7 @@ export async function loadHome(args: {
         const [alerts, held, recipes, counts] = await Promise.all([
           may("read_alert_queue") ? get<QueuedAlertLite[]>(`${at}/alert-queue`) : undefined,
           may("read_held_rows") ? get<HeldRowLite[]>(`${at}/held-rows`) : undefined,
-          may("edit_pipelines") ? get<RecipeLite[]>(`${at}/ingest/recipes`) : undefined,
+          recipesOf(c),
           may("investigate") ? get<{ nodes: Record<string, number> }>(`${at}/explore/counts`) : undefined,
         ]);
         // Refused the rows (the place not offered), the queue is read as counts alone.

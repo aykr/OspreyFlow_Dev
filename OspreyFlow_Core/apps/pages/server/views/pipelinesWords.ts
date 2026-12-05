@@ -224,7 +224,7 @@ export interface DrawnPipeline {
 }
 
 /**
- * One pipeline as the Conduit's own read of it answers (`GET /v1/investigations/{id}/ingest/recipes/{recipe_id}`, which reads a
+ * One pipeline as the Conduit's own read of it answers (`GET /v1/datasets/{id}/ingest/recipes/{recipe_id}`, which reads a
  * pipeline kept without a graph as its chain of stages). `"refused"` for one that is not this dataset's, or is a previous version;
  * `"unreadable"` for an answer that is not the pipeline that was asked for.
  */

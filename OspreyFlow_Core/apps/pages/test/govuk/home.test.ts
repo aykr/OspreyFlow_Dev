@@ -47,8 +47,8 @@ interface Fixture {
 }
 
 const CASES = [
-  { id: "c-quay-0001", name: "Quay watch", level: "editor", created_at: "2026-11-20T09:00:00Z", created_by: "acct-1" },
-  { id: "c-ferry-0002", name: "Ferry routes", level: "viewer", created_at: "2026-11-25T09:00:00Z", created_by: "acct-2" },
+  { id: "c-quay-0001", name: "Quay watch", level: "editor", created_at: "2026-11-20T09:00:00Z", created_by: "acct-1", dataset_ids: ["d-quay"] },
+  { id: "c-ferry-0002", name: "Ferry routes", level: "viewer", created_at: "2026-11-25T09:00:00Z", created_by: "acct-2", dataset_ids: ["d-ferry"] },
 ];
 
 async function homeConduit(token: string, rights: string[], options: { refuse?: string[]; fail?: string[] } = {}): Promise<Fixture> {
@@ -71,7 +71,8 @@ async function homeConduit(token: string, rights: string[], options: { refuse?: 
     if (tail === "/alert-queue") return send(200, []);
     if (tail === "/alert-queue/counts") return send(200, { open: 0, claimed: 0, closing: 0 });
     if (tail === "/held-rows") return send(200, []);
-    if (tail === "/ingest/recipes") return send(200, []);
+    // A case's pipelines are its dataset's, read through the dataset (ADR-140 Amendment 25).
+    if (/^\/v1\/datasets\/[^/]+\/ingest\/recipes$/.test(path)) return send(200, []);
     if (tail === "/explore/counts") return send(200, { nodes: { Person: 3, Vessel: 2 } });
     if (path === "/v1/admin/system") return send(200, { components: [{ name: "Graph store", ok: true }] });
     if (path === "/v1/admin/dashboards") return send(200, []);
@@ -192,7 +193,7 @@ describe("the GOV.UK Home", () => {
     expect(textOf(main)).not.toMatch(/c-quay-0001|c-ferry-0002/);
   });
 
-  it("HO7: one render reads each route once overall and once per case, as the person", async () => {
+  it("HO7: one render reads each route once overall, once per case, and a case's pipelines once through its dataset, as the person", async () => {
     const w = await world(["investigate", "read_alert_queue", "triage_alerts", "edit_pipelines"]);
     await home(w);
     const counts = new Map<string, number>();
@@ -203,7 +204,9 @@ describe("the GOV.UK Home", () => {
     expect(counts.get("GET /v1/handling-scheme")).toBe(1);
     expect(counts.get("GET /v1/investigations")).toBe(1);
     for (const c of CASES) {
-      for (const tail of ["/alert-queue", "/ingest/recipes", "/explore/counts"]) expect(counts.get(`GET /v1/investigations/${c.id}${tail}`), tail).toBe(1);
+      for (const tail of ["/alert-queue", "/explore/counts"]) expect(counts.get(`GET /v1/investigations/${c.id}${tail}`), tail).toBe(1);
+      expect(counts.get(`GET /v1/datasets/${c.dataset_ids[0]}/ingest/recipes`), c.id).toBe(1);
+      expect(counts.has(`GET /v1/investigations/${c.id}/ingest/recipes`), c.id).toBe(false);
     }
     expect([...counts.values()].every((n) => n <= 2)).toBe(true);
   });

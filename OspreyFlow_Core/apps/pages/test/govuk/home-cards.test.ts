@@ -78,7 +78,7 @@ async function homeConduit(token: string, rights: string[], figures: Figures): P
     if (path === "/v1/investigations") return send(200, CASES);
     if (tail === "/alert-queue") return send(200, quay ? (figures.queue ?? []) : []);
     if (tail === "/held-rows") return send(200, quay ? (figures.held ?? []) : []);
-    if (tail === "/ingest/recipes") return send(200, [{ status: "flagged" }]);
+    if (/^\/v1\/datasets\/[^/]+\/ingest\/recipes$/.test(path)) return send(200, [{ status: "flagged" }]);
     if (tail === "/explore/counts") return send(200, { nodes: { Person: 3 } });
     if (path === "/v1/admin/system") return send(200, { components: figures.system ?? [] });
     if (path === "/v1/admin/dashboards") return send(200, []);
