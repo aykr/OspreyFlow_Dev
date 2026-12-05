@@ -28,7 +28,7 @@
 <p>{{ words.none }}</p>
 {% endif %}
 {% if view.notOnTheList.length %}{{ warning({ text: words.notOnTheList(view.notOnTheList.length) }) }}
-<ul class="govuk-list govuk-list--bullet">{% for p in view.notOnTheList %}<li>{{ p }}</li>{% endfor %}</ul>
+<ul>{% for p in view.notOnTheList %}<li>{{ p }}</li>{% endfor %}</ul>
 {% endif %}<h2 id="add">{{ words.addHeading }}</h2>
 <form method="post" action="{{ sectionHref }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

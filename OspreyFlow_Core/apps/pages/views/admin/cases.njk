@@ -10,6 +10,7 @@
 {% from "ui/radios.njk" import radios %}
 {% from "ui/summaryList.njk" import summaryList %}
 {% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
 {% from "ui/warning.njk" import warning %}
 {% block section %}
 {% if view.kind == "list" %}
@@ -17,7 +18,7 @@
 {% endif %}<p>{{ words.lede }}</p>
 {% if view.rows.length %}
 {% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
-{% set rows = [] %}{% for r in view.rows %}{% set rows = (rows.push([{ html: '<a href="' + (r.href | escape) + '">' + (r.name | escape) + '</a>' }, { text: r.dataset }, { text: r.unit }, { html: ('<strong class="govuk-tag govuk-tag--yellow">' + (r.author | escape) + '</strong>') if r.noAuthor else (r.author | escape) }]), rows) %}{% endfor %}
+{% set rows = [] %}{% for r in view.rows %}{% set rows = (rows.push([{ html: '<a href="' + (r.href | escape) + '">' + (r.name | escape) + '</a>' }, { text: r.dataset }, { text: r.unit }, { html: tag({ text: r.author, kind: "warning" }) if r.noAuthor else (r.author | escape) }]), rows) %}{% endfor %}
 {{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% else %}
 <p>{{ words.none }}</p>
