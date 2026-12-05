@@ -75,6 +75,16 @@ const SNAPSHOT = {
   edges: LINKS.map(([s, t, type], i) => ({ ...edgeOf(`s-e${i}`, s, t), type })),
 };
 
+// Dated events over March and April, so the timeline is open under the canvas, as on a case that has them.
+const DAY_MS = 86_400_000;
+const START = Date.UTC(2026, 2, 1);
+const dayBuckets = Array.from({ length: 61 }, (_, i) => ({ start: new Date(START + i * DAY_MS).toISOString(), end: new Date(START + (i + 1) * DAY_MS).toISOString(), weekday: null, hour: null, label: null, count: (i * 7) % 9 }));
+const weekBuckets = Array.from({ length: 168 }, (_, i) => ({ start: null, end: null, weekday: Math.floor(i / 24), hour: i % 24, label: null, count: (i * 5) % 4 }));
+const HISTOGRAM = {
+  day: { bucketing: "fixed_interval", buckets: dayBuckets, total: dayBuckets.reduce((n, b) => n + b.count, 0) },
+  week: { bucketing: "weekday_hour", buckets: weekBuckets, total: weekBuckets.reduce((n, b) => n + b.count, 0) },
+};
+
 type Box = { x: number; y: number; width: number; height: number };
 const box = async (l: Locator): Promise<Box> => {
   const b = await l.boundingBox();
@@ -96,7 +106,7 @@ async function open(page: Page, width: number, height: number, body: (page: Page
       await expect(page.locator(READY)).toHaveCount(1);
       await body(page);
     },
-    { snapshots: [SNAPSHOT], level: "editor" },
+    { snapshots: [SNAPSHOT], level: "editor", histogram: HISTOGRAM },
   );
 }
 
@@ -125,7 +135,7 @@ for (const width of [1280, 1440]) {
       const column = await box(side(page));
       expect(canvas.y + canvas.height).toBeLessThanOrEqual(900);
       expect(canvas.height).toBeGreaterThanOrEqual(380);
-      expect(column.y).toBeLessThanOrEqual(1);
+      expect(Math.abs(column.y)).toBeLessThanOrEqual(1);
       expect(column.y + column.height).toBeGreaterThanOrEqual(899);
       short = canvas.height;
     });
@@ -167,11 +177,13 @@ for (const width of [1280, 1440]) {
     await open(page, width, 900, async () => {
       await page.locator("[data-panel-frames]").evaluate((el) => el.scrollIntoView({ block: "start" }));
       // The page's own scroll (a wheel over the canvas would zoom the graph).
-      await page.evaluate(() => window.scrollBy(0, 300));
+      // Within the frame: the side column is held while the graph's column, here with its timeline open, scrolls past.
+      await page.evaluate(() => window.scrollBy(0, 200));
       await page.waitForTimeout(200);
       const column = await box(side(page));
       const canvas = await box(canvasOf(page));
-      expect(column.y).toBeLessThanOrEqual(1);
+      // Held at the top of the window, not scrolled away with the page (plant 4: a static column passed "at most 1").
+      expect(Math.abs(column.y)).toBeLessThanOrEqual(1);
       expect(canvas.y).toBeLessThan(0);
       expect(await side(page).evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
     });
