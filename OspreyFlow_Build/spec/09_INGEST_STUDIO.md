@@ -1716,7 +1716,8 @@ first kept it revert in that order. Two limits stand (Amendment 15). A row dropp
 back is left in place, its events too, in words, until the owner rules. And a failure to set the events aside after the record is in fails the run in words; the keys are
 already aside, so the refresh's revert reconciles them. That path is not tested. A cross-case link
 merge was examined in Part A2 and is not real on main, by its tests. A Studio load is stamped with
-its case's dataset and its loader confined to it, through *Run now* and through the scheduler's slots
+its dataset and its loader confined to it (since ADR-140 Amendment 25, through no case: its run's scope is the dataset),
+through *Run now* and through the scheduler's slots
 and its run now, so two cases each reading one dataset never share a link. A source refresh's run takes the same
 path but is not driven by those tests. Two cases loading into one dataset share it by design
 (ADR-102 Amendment 3), and read it alike. Until Part C, the stamp is the case's first dataset, not
@@ -1750,12 +1751,13 @@ offers every hour, every day, every weekday or every week at a time, in a named 
 London by default), or an advanced cron expression; before anything is saved the Conduit explains it
 in words with its next five runs (`POST /v1/ingest/schedule-preview`), and a schedule it could not keep
 — not five fields, an unknown zone, more often than every 15 minutes — is refused in words. **The
-owner** is whoever last set the schedule (holding `schedule_pipelines`), and **the case** is the one it
-was set in: a scheduled run acts as that person, through the case's datasets and rules, exactly as
-their *Run now* there would (`run_recipe_as`, the one run path). **The executor** ticks each minute on
+owner** is whoever last set the schedule (holding `schedule_pipelines`), and **the dataset** is the
+pipeline's own (ADR-140 Amendment 25: a schedule keeps no case): a scheduled run acts as that person, in
+that dataset, with the deployment's checks, exactly as their *Run now* there would (`run_recipe_as`, the one run path). **The executor** ticks each minute on
 every replica; the replica that claims a slot runs it; after downtime only the latest due slot runs and
 the others are recorded *missed*; a flagged recipe's slot is *blocked*; an owner who can no longer
-sign in, no longer holds `schedule_pipelines`, is no longer an Editor of the case, or is cleared below
+sign in, no longer holds `schedule_pipelines`, no longer reaches the pipeline's dataset (ADR-140 Amendment 25: the
+schedule keeps no case), or is cleared below
 the source is *refused* in words, and three refusals in a row pause the schedule with the reason; a
 slot due while the last run is still going is *skipped*. **Daylight saving**: a schedule naming its
 hours runs a repeated October wall-clock time once; an hourly one runs both real hours; a missing March
