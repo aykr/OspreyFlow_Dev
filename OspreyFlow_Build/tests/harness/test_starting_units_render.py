@@ -34,7 +34,9 @@ from services.api.org_units import STARTING_UNITS_SETTING, starting_units_from
 from tools.cp_policy_check import FIXTURES
 
 from schemas.deployment import OspreyConfig
+from tests.harness.test_cloud_platform_render import _containers as _cloud_containers
 from tests.harness.test_cloud_platform_render import _values as _cloud_values
+from tests.harness.test_cluster_render import _containers as _cluster_containers
 from tests.harness.test_cluster_render import cluster_config, values_for
 
 
@@ -56,12 +58,11 @@ def _compose_conduit_environment() -> dict[str, str]:
     return dict(compose["services"]["api"]["environment"])
 
 
-def _conduit_container_value(values: dict[str, Any]) -> str:
-    """The setting in the chart values' Conduit container (`api`), the one container that carries it."""
+def _conduit_container_value(containers: list[dict[str, Any]]) -> str:
+    """The setting in the chart's Conduit container (`api`), the one container that carries it."""
     found = [
         entry["value"]
-        for pod in [*values["workloads"], *values.get("jobs", [])]
-        for container in pod.get("containers", [])
+        for container in containers
         for entry in container.get("env") or []
         if isinstance(entry, dict) and entry.get("name") == STARTING_UNITS_SETTING
     ]
@@ -78,12 +79,14 @@ def test_a_fresh_render_declares_the_installers_units() -> None:
 
 
 def test_the_cluster_render_carries_them() -> None:
-    assert json.loads(_conduit_container_value(values_for(cluster_config()))) == list(realm.STARTING_UNITS)
+    containers = _cluster_containers(values_for(cluster_config()))
+    assert json.loads(_conduit_container_value(containers)) == list(realm.STARTING_UNITS)
 
 
 def test_the_cloud_platform_render_carries_them() -> None:
     raw = yaml.safe_load((FIXTURES / "development.yaml").read_text(encoding="utf-8"))
-    assert json.loads(_conduit_container_value(_cloud_values(OspreyConfig.model_validate(raw)))) == list(realm.STARTING_UNITS)
+    containers = _cloud_containers(_cloud_values(OspreyConfig.model_validate(raw)))
+    assert json.loads(_conduit_container_value(containers)) == list(realm.STARTING_UNITS)
 
 
 def test_the_rendered_setting_is_what_the_conduit_reads() -> None:
