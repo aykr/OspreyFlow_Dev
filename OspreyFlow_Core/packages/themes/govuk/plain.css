@@ -39,6 +39,11 @@
 .app-service-navigation { background-color: #f3f2f1; border-bottom: 1px solid #b1b4b6; font-size: 1rem; line-height: 1.25; }
 .app-service-navigation > .govuk-width-container { max-width: none; margin-left: 15px; margin-right: 15px; border-width: 0; }
 .app-service-navigation .govuk-service-navigation__container { margin-top: 0; }
+/* 49px, as the sketch: each item 12px above and 8px below a 24px line, over its 4px marker (transparent but on the current place). */
+.app-service-navigation .govuk-service-navigation__item,
+.app-service-navigation .govuk-service-navigation__service-name { padding: 12px 0 8px; margin-top: 0; margin-bottom: 0; line-height: 24px; border-bottom: 4px solid transparent; }
+.app-service-navigation .govuk-service-navigation__item--active { padding-left: 0; margin-left: 0; border-left-width: 0; }
+.app-account { padding: 12px 0 12px; line-height: 24px; }
 .app-service-navigation .govuk-service-navigation__link:link,
 .app-service-navigation .govuk-service-navigation__link:visited { color: #1d70b8; text-decoration: underline; border-bottom: 0; }
 .app-service-navigation .govuk-service-navigation__service-name .govuk-service-navigation__link:link,
@@ -55,17 +60,28 @@
 /* 4. The phase banner: the component's own tag, 16px, a grey rule under it. */
 .app-phase { border-bottom: 1px solid #b1b4b6; }
 .app-phase .govuk-phase-banner { border-bottom: 0; padding-top: 8px; padding-bottom: 8px; }
+.app-phase .govuk-phase-banner__content { margin: 0; line-height: 24px; }
+.app-phase .govuk-phase-banner__content__tag { margin-right: 10px; }
 /* 5. The context bar: "Where you are" on the left, Search (and inside a case, Ask AI) on the right, 16px. */
 .app-context-bar { border-bottom: 1px solid #b1b4b6; background: #ffffff; font-size: 1rem; line-height: 1.25; }
 .app-context-bar__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
 .app-context-bar__where { margin: 0 auto 0 0; font-size: 1rem; line-height: 1.25; }
 .app-context-bar__sep { color: #505a5f; }
 .app-context-bar__search-form, .app-context-bar__case { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
-.app-context-bar__input { width: 16rem; max-width: 100%; margin: 0; font-size: 1rem; }
-.app-context-bar .govuk-button { margin: 0; font-size: 1rem; }
+.app-context-bar__label { font-size: 1rem; line-height: 1.25; }
+/* 51px, as the sketch: 8px above and below a 34px box and its buttons. */
+.app-context-bar__input { width: 16rem; max-width: 100%; height: 34px; margin: 0; padding: 5px 8px; font-size: 1rem; line-height: 1.25; }
+.app-context-bar .govuk-button { margin: 0; padding: 6px 10px 5px; font-size: 1rem; line-height: 1.25; }
 .app-case-bar__said { flex-basis: 100%; margin: 0; text-align: right; font-size: 1rem; color: var(--govuk-secondary-text-colour, #505a5f); }
 /* 7. The footer: light grey, a grey rule above it and no blue band, 16px. */
-.app-footer { border-top: 1px solid #b1b4b6; background: #f3f2f1; font-size: 1rem; line-height: 1.25; }
+.app-footer { border-top: 1px solid #b1b4b6; background: #f3f2f1; font-size: 1rem; line-height: 1.25; padding-top: 15px; padding-bottom: 15px; }
+/* 51px, as the sketch: one line, the statements' links then Run by. */
+.app-footer .govuk-footer__meta { display: block; margin: 0; }
+.app-footer .govuk-footer__meta-item { margin: 0; }
+.app-footer__line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; }
+.app-footer .govuk-footer__inline-list { margin: 0; }
+.app-footer .govuk-footer__inline-list-item { margin-bottom: 0; }
+.app-footer__run-by { margin: 0; }
 /* The working pages' column (the design-gap table's row 4): the window's width less GOV.UK's gutters, asked for with `frameWidth`. */
 .app-width-container--full { max-width: none; margin-left: 15px; margin-right: 15px; }
 @media (min-width: 40.0625em) {

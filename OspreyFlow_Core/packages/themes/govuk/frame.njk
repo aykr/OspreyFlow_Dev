@@ -79,10 +79,10 @@
 {%- set metaItems = (metaItems.push({ text: "About this service", href: frame.aboutHref }), metaItems) -%}
 {% if frame.crown %}{{ govukFooter({ meta: { items: metaItems, text: frame.footerStatement } }) }}
 {% else %}<footer class="govuk-footer app-footer"><div class="app-frame-bar"><div class="govuk-footer__meta"><div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
-<h2 class="govuk-visually-hidden">Support links</h2><ul class="govuk-footer__inline-list">
+<h2 class="govuk-visually-hidden">Support links</h2><div class="app-footer__line"><ul class="govuk-footer__inline-list">
 {% for item in metaItems %}<li class="govuk-footer__inline-list-item"><a class="govuk-footer__link" href="{{ item.href }}"{% if item.outside %} rel="noopener noreferrer"{% endif %}>{{ item.text }}</a></li>
 {% endfor %}</ul>
-{% if frame.organisation %}<p class="govuk-footer__meta-custom">Run by {{ frame.organisation }}</p>{% endif %}
+{% if frame.organisation %}<p class="govuk-footer__meta-custom app-footer__run-by">Run by {{ frame.organisation }}</p>{% endif %}</div>
 {% if frame.footerStatement %}<p class="govuk-footer__meta-custom">{{ frame.footerStatement }}</p>{% endif %}
 </div></div></div></footer>
 {% endif %}
