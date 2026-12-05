@@ -517,7 +517,7 @@
         {
           "id": "c-supply",
           "name": "Supply",
-          "level": "viewer",
+          "level": "editor",
           "created_at": "2026-10-02T09:05:00Z",
           "created_by": "acct-reader",
           "domains": [],
