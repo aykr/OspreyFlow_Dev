@@ -37,6 +37,8 @@ HISTORY = (
     "OspreyFlow_Build/process/",
     "OspreyFlow_Build/spec/",
     "OspreyFlow_Build/marketing_site/",
+    # Designs the final prototype replaced, moved aside by the owner (5 December 2026, evening): a record, read by nothing.
+    "OspreyFlow_Build/design/superseded/",
     "OspreyFlow_Build/scripts/slice_line/",
     "OspreyFlow_Core/CHANGELOG.md",
     "OspreyFlow_Core/notices/",
