@@ -8,10 +8,13 @@
  *  - This case's links out of order (Reports after Dossiers), a link to a page not served, or to one the reader's
  *    rights do not open (R54: nothing offered leads to Page not found)                                          -> CT3
  *  - the navigation on a page that is no case's, or on a refusal                                                  -> CT4
+ *  - the dates chosen on the graph's timeline (or the map's) not carried by the Graph and Map tabs, carried by another tab, or
+ *    carried when they are not two plain days (G4 GRAPH e, D; the switch carried them before the tabs replaced it)  -> CT5
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { caseTabsFor } from "../../server/caseTabs.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 
 afterEach(closeAll);
@@ -81,5 +84,26 @@ describe("the case's own navigation (FE2)", () => {
     const refused = await openPage("/cases/timeline?case=c-quay", { recording: "timeline-gone" });
     expect(refused.status).toBe(404);
     expect(doc(refused.html).querySelector("nav[aria-label='Views of this case']")).toBeNull();
+  });
+
+  it("CT5: the dates chosen go with the Graph and Map tabs, and only two plain days do (G4 GRAPH e, D)", () => {
+    const served = new Set(["/cases/graph", "/cases/map", "/cases/timeline", "/cases/boards"]);
+    const hrefs = (path: string, dates?: { from: string; to: string } | null): (string | null)[] => caseTabsFor(path, "c-harbour", served, dates).views.map((v) => v.href);
+    expect(hrefs("/cases/timeline", { from: "2026-03-01", to: "2026-03-31" })).toEqual([
+      "/cases/graph?case=c-harbour&from=2026-03-01&to=2026-03-31",
+      "/cases/map?case=c-harbour&graph=now&from=2026-03-01&to=2026-03-31",
+      null,
+      "/cases/boards?case=c-harbour",
+    ]);
+    // None asked, or not two plain days: nothing carried.
+    for (const dates of [null, undefined, { from: "2026-03-01", to: "" }, { from: "2026-03-01T00:00", to: "2026-03-31" }, { from: "1 March", to: "2026-03-31" }]) {
+      expect(hrefs("/cases/timeline", dates), JSON.stringify(dates)).toEqual(["/cases/graph?case=c-harbour", "/cases/map?case=c-harbour&graph=now", null, "/cases/boards?case=c-harbour"]);
+    }
+  });
+
+  it("CT5: the graph's page with dates gives them to its Map tab", async () => {
+    const graph = await openPage("/cases/graph?case=c-harbour&from=2026-03-01&to=2026-03-31", { recording: "graph-timeline" });
+    expect(graph.status).toBe(200);
+    expect(tabs(doc(graph.html)).find(([t]) => t === "Map")?.[1]).toBe("/cases/map?case=c-harbour&graph=now&from=2026-03-01&to=2026-03-31");
   });
 });

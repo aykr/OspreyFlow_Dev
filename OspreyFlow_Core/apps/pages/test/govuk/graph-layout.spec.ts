@@ -4,7 +4,7 @@
 // every size measured here is the deployed page's. The world is `liveGraphServer.ts`'s, its items synthetic.
 //
 // Which test fails if it is broken (rule 12):
-//  - the case's title, the switch and the jumps on more than one row; the toolbar more than two rows, or not the column's width;
+//  - the case's title and the jumps on more than one row (the views are the case's tabs, FE2); the toolbar more than two rows, or not the column's width;
 //    the canvas pushed down the page by what is above it (row 6, A)                                                          -> GLB1
 //  - the graph and the side column not filling the window's height, or the canvas not growing with a taller window (B)       -> GLB2
 //  - the legend, the zoom or the selection bar anywhere but on the canvas; the legend a long list (rows 6 and 7)             -> GLB3
@@ -123,10 +123,9 @@ for (const width of [1280, 1440]) {
   test(`GLB1 at ${width}: one title row; the toolbar one or two rows across the column; the canvas close under the title`, async ({ page }) => {
     await open(page, width, 900, async () => {
       const h1 = await box(page.locator("main h1"));
-      const tabs = await box(page.locator("main .app-graph-map-switch"));
       const jumps = await box(page.locator("main .live-graph__jumps-line"));
       // One row: each part's middle lies within the title's own height.
-      for (const part of [tabs, jumps]) expect(Math.abs(part.y + part.height / 2 - (h1.y + h1.height / 2))).toBeLessThan(h1.height / 2 + 4);
+      for (const part of [jumps]) expect(Math.abs(part.y + part.height / 2 - (h1.y + h1.height / 2))).toBeLessThan(h1.height / 2 + 4);
       const toolbar = await box(page.locator(".live-graph__toolbar"));
       const main = await box(page.locator(".panel-frames__main"));
       expect(toolbar.height).toBeLessThanOrEqual(2 * 48 + 24);

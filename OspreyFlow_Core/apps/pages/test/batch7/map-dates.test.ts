@@ -2,7 +2,7 @@
  * The case map's dates, their data side (0.7.5 group 4, the owner's point e, D: "a date strip under the map, like the graph's, with its
  * dates shared with the graph; places with events in the chosen dates drawn in full colour; places without, and the links touching them,
  * dimmed; the Places list and the count under the title follow the dates; the Trail's clock unchanged"). The dates are the graph
- * timeline's own `from` and `to` (GG3h, `windowOf`), carried by the Graph | Map switch both ways. Which places have events in them is the
+ * timeline's own `from` and `to` (GG3h, `windowOf`), carried by the case's Graph and Map tabs both ways (FE2's tabs replaced the Graph | Map switch). Which places have events in them is the
  * hotspot read asked again with the window (`EventFilter.window`, `intervalOf`): the categorical histogram of events by their place
  * (`target_id`), over the case and this render's own items, as the person; its access is the analytics adapter's `WHERE` (rule 3), proved
  * at the route by `tests/services/api/test_analytics_hidden_end_routes.py`'s date-strip cases, asked exactly as `caseMapDates.ts` sends it.
@@ -15,7 +15,7 @@
  *  - a link touching a dim place drawn in full                                                                                      -> MD4
  *  - the Places list or its count not following the dates; the module not told which places are lit                                -> MD5
  *  - a refused window dimming anything, or read                                                                                     -> MD5
- *  - the dates not carried by the Graph | Map switch, either way                                                                    -> MD6
+ *  - the dates not carried by the Graph and Map tabs, either way                                                                     -> MD6
  *  - the trail's own clock (`trail_from`, `trail_to`) taken for the dates                                                           -> MD5
  */
 import { JSDOM } from "jsdom";
@@ -126,7 +126,7 @@ describe("the case map with dates chosen", () => {
     expect(pageData(trail.html)["dates"]).toBeUndefined();
   }, 60_000);
 
-  it("MD6: the Graph | Map switch carries the dates both ways", async () => {
+  it("MD6: the case's Graph and Map tabs carry the dates both ways", async () => {
     const map = await openPage(`${GRAPH_MAP}&from=2026-03-08&to=2026-03-21`, { recording: graphMapWorld() });
     expect(map.status).toBe(200);
     const graphLink = Array.from(doc(map.html).querySelectorAll("main nav a")).find((a) => words(a) === "Graph");

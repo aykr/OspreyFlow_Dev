@@ -6,7 +6,7 @@
  *
  * Which test fails if it is broken (rule 12):
  *  - the graph page held to GOV.UK's 960px column, where a working page uses the window's width (row 4)                       -> GL1
- *  - the case's title, the Graph | Map switch and the jumps on more than one row (A)                                           -> GL1
+ *  - the case's title and the jumps on more than one row (A; the views are the case's tabs, FE2)                                       -> GL1
  *  - the jumps a list of ten lines again, or a tool lost from the page, or its whole name lost (the link's name says it all)   -> GL2
  *  - a tool for which the person lacks the right offered on the line, or the sentence that says why gone                       -> GL2
  *  - the timeline folded when the case has dated events, or open when it has none (R79 point 5)                               -> GL3
@@ -47,7 +47,7 @@ const withRights = (...held: string[]): Recording => {
 };
 
 describe("the live graph page's layout (G4 GRAPH d)", () => {
-  it("GL1: a working page at the window's width, with the case's title, the Graph | Map switch and the jumps in one title row", async () => {
+  it("GL1: a working page at the window's width, with the case's title and the jumps in one title row, the views the case's tabs above it", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const doc = docOf(page.html);
     // Row 4 (the owner's answer 3 of 10:37): the graph is a working page, so its column is the window's, less the gutters.
@@ -56,10 +56,15 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     const row = doc.querySelector("main .live-graph__title-row");
     expect(row).not.toBeNull();
     const parts = Array.from(row?.children ?? []);
-    expect(parts.map((p) => p.tagName.toLowerCase())).toEqual(["h1", "nav", "nav"]);
+    expect(parts.map((p) => p.tagName.toLowerCase())).toEqual(["h1", "nav"]);
     expect(parts[0]?.textContent).toBe("Live graph: Harbour inquiry");
-    expect(parts[1]?.classList.contains("app-graph-map-switch")).toBe(true);
-    expect(parts[2]?.classList.contains("live-graph__tools")).toBe(true);
+    expect(parts[1]?.classList.contains("live-graph__tools")).toBe(true);
+    // The Graph | Map switch is the case's views' tabs now (FE2), above the title row, with no switch of its own.
+    expect(doc.querySelector("main .app-graph-map-switch")).toBeNull();
+    const tabs = doc.querySelector("main nav[aria-label='Views of this case']");
+    expect(tabs).not.toBeNull();
+    // The title row follows the tabs (4: DOCUMENT_POSITION_FOLLOWING).
+    expect(((tabs as Element).compareDocumentPosition(row as Element) & 4) !== 0).toBe(true);
     await checkPage(page);
   });
 
