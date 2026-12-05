@@ -17,11 +17,12 @@ Each invariant and the case that fails without it:
   (`test_the_list_counts_and_names_the_unknown`);
 - the units datasets and live cases belong to are declared at every start, never people's units,
   and a unit taken off stays off (`test_the_first_list_holds_the_units_already_in_use`).
-- a fresh install's list starts with the installer's units, each added by the installer; a unit
-  taken off later is not put back, and a list that holds any unit is given none
-  (`test_a_fresh_list_starts_with_the_installers_units`);
-- the setting is a JSON list of unit names, and anything else stops the start in words
-  (`test_the_starting_units_setting_is_a_list_of_names`).
+- the installer's units are given once ever, each added by the installer: a unit taken off later
+  is not put back, even when every unit is taken off (`test_a_fresh_list_starts_with_the_installers_units`);
+- a deployment upgraded with data already in a unit is given them too, beside the units in use
+  (`test_an_upgraded_list_is_given_the_installers_units_once`);
+- the setting is a JSON list of unit names, never the arrivals' unit, and anything else stops the
+  start in words (`test_the_starting_units_setting_is_a_list_of_names`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -289,16 +290,26 @@ async def test_a_fresh_list_starts_with_the_installers_units(world: SimpleNamesp
     assert [(r["name"], r["added_by"]) for r in added_by] == [
         ("administration", "installer"), ("verify", "installer"),
     ]  # fmt: skip
-    # Taken off by an administrator, it stays off at the next start: the list is no longer fresh.
+    # Taken off by an administrator, it stays off at the next start: they were given once.
     assert (await call(world, ADMIN, "DELETE", at("verify"))).status_code == 204
     await open_units(world, ("administration", "verify"))
     assert await listed(world) == ["administration"]
-
-
-async def test_a_held_list_is_given_no_starting_unit(world: SimpleNamespace) -> None:
-    await world.datasets.create(Principal(id="d", clearance="S", org_unit=NORTH), "Seized phones")
+    # Every unit taken off: still not refilled (the recheck's S2).
+    assert (await call(world, ADMIN, "DELETE", at("administration"))).status_code == 204
     await open_units(world, ("administration", "verify"))
-    assert await listed(world) == [NORTH]
+    assert await listed(world) == []
+
+
+async def test_an_upgraded_list_is_given_the_installers_units_once(world: SimpleNamespace) -> None:
+    """The recheck's S1: a deployment from before the list, holding data in a unit, is given the
+    installer's units beside the units in use, so its first administrator's unit is declared too."""
+    await world.datasets.create(Principal(id="d", clearance="S", org_unit="verify"), "Seized phones")
+    await open_units(world, ("administration", "verify"))
+    assert await listed(world) == ["administration", "verify"]
+    await world.datasets.create(Principal(id="d", clearance="S", org_unit=NORTH), "Later")
+    assert (await call(world, ADMIN, "DELETE", at("administration"))).status_code == 204
+    await open_units(world, ("administration", "verify"))
+    assert await listed(world) == [NORTH, "verify"]
 
 
 def test_the_starting_units_setting_is_a_list_of_names() -> None:
@@ -307,6 +318,7 @@ def test_the_starting_units_setting_is_a_list_of_names() -> None:
     assert starting_units_from({"OSPREY_INITIAL_UNITS": '["verify", "Intelligence unit, North"]'}) == (
         "verify", "Intelligence unit, North",
     )  # fmt: skip
-    for wrong in ("verify", '{"unit": "verify"}', '["verify", 3]', '["  "]'):
+    # N1: the arrivals' unit is never a starting unit (they open nothing until given a unit).
+    for wrong in ("verify", '{"unit": "verify"}', '["verify", 3]', '["  "]', '["verify", "unassigned"]'):
         with pytest.raises(ValueError, match="OSPREY_INITIAL_UNITS"):
             starting_units_from({"OSPREY_INITIAL_UNITS": wrong})

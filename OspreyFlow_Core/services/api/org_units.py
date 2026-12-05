@@ -47,6 +47,11 @@ CREATE TABLE IF NOT EXISTS org_units (
     added_at TIMESTAMPTZ NOT NULL,
     added_by TEXT NOT NULL
 );
+-- The installer's starting units, given once ever (the recheck's S1 and S2).
+CREATE TABLE IF NOT EXISTS org_units_given (
+    given_at TIMESTAMPTZ NOT NULL,
+    units TEXT[] NOT NULL
+);
 """
 
 #: The longest unit name: what a person's unit may hold (`schemas.admin.AccessInput.org_unit`).
@@ -73,6 +78,10 @@ def clean_unit_name(name: str) -> str:
 #: 5 December 2026, 20:43, on R89): a JSON list of unit names, since a name may hold a comma. The
 #: installer writes the units its own accounts are given (`harness.realm.STARTING_UNITS`).
 STARTING_UNITS_SETTING = "OSPREY_INITIAL_UNITS"
+#: The unit a person arriving through the organisation's identity provider is given until an
+#: administrator gives them one (`harness.realm.ORGANISATION_ARRIVAL_ATTRIBUTES`): never declared
+#: by the setting, so arrivals open nothing (the recheck's N1).
+ARRIVALS_UNIT = "unassigned"
 
 
 def starting_units_from(environ: Mapping[str, str]) -> tuple[str, ...]:
@@ -89,9 +98,15 @@ def starting_units_from(environ: Mapping[str, str]) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ValueError(f"{STARTING_UNITS_SETTING} must be a JSON list of unit names")
     try:
-        return tuple(clean_unit_name(v) for v in value)
+        named = tuple(clean_unit_name(v) for v in value)
     except ValueError as exc:
         raise ValueError(f"{STARTING_UNITS_SETTING}: {exc}") from exc
+    if any(unit_key(n) == unit_key(ARRIVALS_UNIT) for n in named):
+        raise ValueError(
+            f"{STARTING_UNITS_SETTING} names {ARRIVALS_UNIT!r}, the unit people arriving from the "
+            "organisation's sign-in hold until given one: it is never declared"
+        )
+    return named
 
 
 class OrgUnit(BaseModel):
@@ -142,17 +157,22 @@ class OrgUnitStore:
 
     @classmethod
     async def connect(cls, dsn: str, *, starting_units: Sequence[str] = ()) -> OrgUnitStore:
-        """`starting_units` are declared only into an empty list, a fresh install's: a unit an
-        administrator later takes off is not put back at the next start."""
+        """`starting_units` are given once ever, beside any units already in use (an upgrade's), and
+        the giving is recorded (`org_units_given`), so a unit an administrator later takes off is not
+        put back, even with every unit taken off (the recheck's S1 and S2)."""
         # Two connections: an administrator's rare write, and the reads of Admin's pages.
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=2)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(89089)")
             await conn.execute(_BOOTSTRAP_SQL)
-            fresh = await conn.fetchval("SELECT NOT EXISTS (SELECT 1 FROM org_units)")
             await cls._declare_units_in_use(conn)
-            if fresh and not await conn.fetchval("SELECT EXISTS (SELECT 1 FROM org_units)"):
+            if starting_units and not await conn.fetchval("SELECT EXISTS (SELECT 1 FROM org_units_given)"):
                 await cls._declare(conn, starting_units, by="installer")
+                await conn.execute(
+                    "INSERT INTO org_units_given (given_at, units) VALUES ($1, $2)",
+                    datetime.now(UTC),
+                    list(starting_units),
+                )
         return cls(pool)
 
     @staticmethod

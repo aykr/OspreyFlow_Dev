@@ -76,6 +76,10 @@ def test_a_fresh_render_declares_the_installers_units() -> None:
     assert "verify" in named and "administration" in named
     # A person arriving through the organisation's provider is meant to open nothing until an administrator gives them a unit.
     assert realm.ORGANISATION_ARRIVAL_ATTRIBUTES["org_unit"] not in named
+    # The Conduit refuses that unit in the setting too, by the same name (N1).
+    from services.api.org_units import ARRIVALS_UNIT
+
+    assert realm.ORGANISATION_ARRIVAL_ATTRIBUTES["org_unit"] == ARRIVALS_UNIT
 
 
 def test_the_cluster_render_carries_them() -> None:
