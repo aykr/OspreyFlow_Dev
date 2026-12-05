@@ -201,17 +201,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Your account");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
-        // The data question is one stop, its checked radio; the arrow keys choose within it, and back again.
-        await tabTo(page, `input: ${MAKE_NEW}`);
-        await page.keyboard.press("ArrowDown");
-        expect(await focused(page)).toBe(`input: ${EXISTING}`);
-        await expect(page.getByRole("radio", { name: EXISTING })).toBeChecked();
-        await page.keyboard.press("ArrowUp");
-        await expect(page.getByRole("radio", { name: MAKE_NEW })).toBeChecked();
-        await tabTo(page, "input: Name of the new dataset");
-        await page.keyboard.press("Shift+Tab");
-        await page.keyboard.press("ArrowDown");
-        await expect(page.getByRole("radio", { name: EXISTING })).toBeChecked();
+        // R86: the case names one existing dataset of the unit, a group of radios, none chosen; nothing makes a dataset here.
+        await expect(page.getByRole("radio", { name: MAKE_NEW })).toHaveCount(0);
         // The datasets are a group of their own: none chosen, then chosen by Space and moved by the arrows.
         await tabTo(page, "input: Gate camera log");
         await page.keyboard.press("Space");
@@ -229,7 +220,7 @@ test.describe("New case by keyboard", () => {
         // The case's page is About this case, its name the caption above the heading (R54).
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
         await expect(page.locator("[data-case-caption]")).toHaveText("Keyboard watch");
-        await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in Load data");
+        await expect(page.getByRole("alert")).toContainText("Case made.");
         await expect(page.getByRole("main")).toContainText("Quay ledger");
         await expect(page.getByRole("main")).toContainText("Financial fraud and AML (FIBO)");
         await expect(page.getByRole("link", { name: "Open Load data for this case" })).toHaveCount(0);
@@ -238,46 +229,24 @@ test.describe("New case by keyboard", () => {
     );
   });
 
-  test("CK6 (CS40): a new dataset by keyboard; a refused name is reached from the error summary's link; the banner's link to the Studio is a stop", async ({ page }) => {
+  test("CK6 (CS40, R86): no dataset chosen is refused, its summary link reaches the choice, and a dataset chosen by Space makes the case", async ({ page }) => {
     await withCases(
       assets,
       async (base) => {
         await openCases(page, base, "/cases?new=1");
-        await page.getByRole("textbox", { name: "Name of the new dataset" }).focus();
-        await page.keyboard.type("Quay ledger");
-        // Enter in a field sends the form.
+        await page.getByRole("textbox", { name: "Case name" }).focus();
+        await page.keyboard.type("Night berths");
+        // Enter in a field sends the form: no dataset is chosen, so it is refused and nothing is made.
         await page.keyboard.press("Enter");
         await expect(page.getByRole("alert")).toContainText("There is a problem");
-        await page.getByRole("link", { name: "A dataset with that name may already exist. Choose another name" }).focus();
+        await page.getByRole("link", { name: "Choose the dataset this case reads" }).focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("textbox", { name: "Name of the new dataset" })).toBeFocused();
-        await page.keyboard.press("ControlOrMeta+a");
-        await page.keyboard.type("Night berths");
+        await expect(page.getByRole("radio", { name: "Gate camera log" })).toBeFocused();
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Create case" }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
-        // The case's page is About this case, its name the caption above the heading (R54).
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
-        await expect(page.locator("[data-case-caption]")).toHaveText("Untitled case");
-        await tabTo(page, "a: Skip to main content");
-        // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
-        await tabTo(page, "a: Analyse networks");
-        await tabTo(page, "button: Sign out");
-        await tabTo(page, "a: Your account");
-        // The case bar (0.7.5 batch 8): the words box, Search and Ask.
-        for (const stop of CASE_BAR_STOPS_BY_LABEL) await tabTo(page, stop);
-        await tabTo(page, "a: Open Load data for this case");
-        await tabTo(page, "a: Case details");
-        await tabTo(page, "a: What you can do in this case");
-        await tabTo(page, "a: Brief");
-        await tabTo(page, "a: History");
-        await tabTo(page, "a: Saved views");
-        await tabTo(page, "a: Settings and access");
-        // Every page the case has (slice C1), in the list's order.
-        for (const words of partTexts("k-harbour", ALL_PAGES)) await tabTo(page, `a: ${words}`);
-        await tabTo(page, "a: Change the brief");
-        await tabTo(page, "a: See this case's whiteboards");
-        for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
-        await tabTo(page, "a: Back to your cases");
+        await expect(page.locator("[data-case-caption]")).toHaveText("Night berths");
       },
       "creator",
     );
@@ -360,10 +329,9 @@ test.describe("a case's saved views with scripts", () => {
       await page.getByRole("link", { name: "Settings and access" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
-      // The page's own headings, in its main: the frame's (the banner's and the footer's) are outside it.
-      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Data this case reads", "Domain models", "Who can open this case"]);
-      await expect(page.getByText("Quay ledger · ds-k")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Case settings");
+      // The page's own headings, in its main (R90's Case settings): the frame's are outside it.
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["This case", "Who can work this case", "Domain models", "History"]);
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
@@ -388,6 +356,28 @@ test.describe("a case's saved views with scripts", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
         await expect(page.getByRole("status")).toHaveText("This case now reads Gate camera log.");
         await expect(page.getByRole("radio", { name: "Gate camera log · ds-k-gate" })).toBeChecked();
+      },
+      "sharer",
+    );
+  });
+
+  test("CK12 (R90, rule 13): Hand over by keyboard: the link, the new Author chosen by the arrow keys among who may be it, Enter, said once", async ({ page }) => {
+    await withCases(
+      assets,
+      async (base) => {
+        await openCases(page, base, "/cases?case=k-harbour&settings=1");
+        await page.getByRole("link", { name: "Hand over the case" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hand the case over");
+        const first = page.getByRole("radio").first();
+        await first.focus();
+        await page.keyboard.press("Space");
+        await expect(first).toBeChecked();
+        await page.keyboard.press("Tab");
+        expect(await focused(page)).toBe("button: Hand over");
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
+        await expect(page.getByRole("status")).toContainText("is now the Author.");
       },
       "sharer",
     );

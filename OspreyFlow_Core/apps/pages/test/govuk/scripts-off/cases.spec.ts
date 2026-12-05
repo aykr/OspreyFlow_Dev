@@ -100,19 +100,21 @@ test.describe("the cases page with scripts switched off", () => {
         await openCases(page, base);
         await page.getByRole("button", { name: "New case" }).focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("textbox", { name: "Name of the new dataset" })).toBeVisible();
+        // R86: no field makes a dataset; the case names one of the unit's, chosen by Space.
+        await expect(page.getByRole("textbox", { name: "Name of the new dataset" })).toHaveCount(0);
         await expect(page.getByRole("radio", { name: "Gate camera log" })).toBeVisible();
         await expect(page.getByRole("checkbox")).toHaveCount(3);
         await expect(page.getByText("With no box ticked: Bespoke POLE (the core model)")).toBeVisible();
         await page.getByRole("textbox", { name: "Case name" }).focus();
         await page.keyboard.type("No script");
+        await page.getByRole("radio", { name: "Gate camera log" }).focus();
+        await page.keyboard.press("Space");
         await page.getByRole("button", { name: "Create case" }).focus();
         await page.keyboard.press("Enter");
         // The case's page is About this case, its name the caption above the heading (R54).
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
         await expect(page.locator("[data-case-caption]")).toHaveText("No script");
-        await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in Load data");
-        await expect(page.getByRole("link", { name: "Open Load data for this case" })).toBeVisible();
+        await expect(page.getByRole("alert")).toContainText("Case made.");
       },
       "creator",
     );
@@ -158,9 +160,9 @@ test.describe("the cases page with scripts switched off", () => {
       await page.getByRole("link", { name: "Settings and access" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Case settings");
       await expect(page.getByText("These come from the dataset's domain model, and change there, in Load data.")).toBeVisible();
-      await expect(page.getByText("Your level")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Who can work this case" })).toBeVisible();
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
@@ -179,7 +181,7 @@ test.describe("the cases page with scripts switched off", () => {
         await page.getByRole("button", { name: "Change the dataset" }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("status")).toHaveText("This case now reads Gate camera log.");
-        await expect(page.getByRole("list").filter({ hasText: "Gate camera log · ds-k-gate" })).toBeVisible();
+        await expect(page.getByRole("radio", { name: "Gate camera log · ds-k-gate" })).toBeChecked();
       },
       "sharer",
     );
