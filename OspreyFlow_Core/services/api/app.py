@@ -2402,6 +2402,17 @@ async def _note_session_seen(app_: Any, token: str, identity: Principal) -> None
         await watch.note_seen(token, identity)
 
 
+async def _with_declared_unit(app_: FastAPI, identity: Principal) -> Principal:
+    """R89 as the owner ruled it (his answer to Q5; ADR-145 Amendment 21): a person whose unit is
+    not on the organisation's declared list opens nothing. Marked here, once per request, and read
+    by the one unit helper (`schemas.units.units_of`), so every case, dataset and record check that
+    goes through it answers them as for things that do not exist (rule 3)."""
+    units = getattr(app_.state, "org_units", None)
+    if units is None or await units.is_declared(identity.org_unit):
+        return identity
+    return identity.model_copy(update={"org_unit_declared": False})
+
+
 async def get_principal(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
@@ -2457,6 +2468,7 @@ async def get_principal(
     # (the delta socket's ticket, `issue_ws_ticket`).
     request.state.token_roles = list(identity.roles)
     identity = await with_custom_roles(request.app, identity)
+    identity = await _with_declared_unit(request.app, identity)
     investigation_id = request.path_params.get("investigation_id")
     dataset_id = request.path_params.get("dataset_id")
     if (
@@ -4547,6 +4559,20 @@ async def create_investigation(
     return await with_derived_packs(investigation, datasets, models)
 
 
+def _your_unit_is_declared(principal: Principal) -> None:
+    """R89: nothing is made under a unit not on the organisation's declared list; refused in words
+    (422 `unit_not_on_the_list`)."""
+    if not units_of(principal):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "unit_not_on_the_list",
+                "message": "your unit is not one of the organisation's units, so nothing can be "
+                "made in it: ask an administrator",
+            },
+        )
+
+
 @app.get("/v1/datasets")
 async def list_datasets_route(principal: PrincipalDep, datasets: DatasetsDep) -> list[Dataset]:
     """The datasets of the caller's unit, for a new case to name (ADR-099); none to a caller holding
@@ -4562,7 +4588,9 @@ async def list_datasets_route(principal: PrincipalDep, datasets: DatasetsDep) ->
 async def create_dataset_route(
     body: CreateDatasetRequest, principal: PrincipalDep, datasets: DatasetsDep, audit: AuditDep
 ) -> Dataset:
-    """A new, empty dataset of the caller's unit (ADR-099)."""
+    """A new, empty dataset of the caller's unit (ADR-099); none for a unit not on the declared
+    list (`_your_unit_is_declared`, R89)."""
+    _your_unit_is_declared(principal)
     dataset = await datasets.create(principal, body.name)
     await audit.record(
         principal=principal,
@@ -4583,7 +4611,9 @@ async def create_composite_route(
 ) -> Dataset:
     """ADR-099 Amendment 12 item 2: a composite of the caller's unit's source datasets, read at read
     time as its members; nothing is copied. A member of another unit, a missing one, a composite and
-    an analyst layer are refused alike (`dataset_refused`)."""
+    an analyst layer are refused alike (`dataset_refused`); none for a unit not on the declared list
+    (R89)."""
+    _your_unit_is_declared(principal)
     composite = await datasets.create_composite(principal, body.name, body.member_ids)
     await audit.record(
         principal=principal,

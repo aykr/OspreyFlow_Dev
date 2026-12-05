@@ -5,8 +5,8 @@
 later release. Every check asking "is this record's unit one of this person's units?" (a case's,
 a dataset's, a restricted record's owning unit or originator, an alert routed to a unit) goes
 through `unit_among`, or, where the check is built into a store's own query (rule 3), through the
-list `units_of` gives. No check compares `principal.org_unit` to a record's unit by hand, so when
-a person can hold several units only `units_of` changes.
+list `units_of` gives, so when a person can hold several units only `units_of` changes. The checks
+on the paths the access model touched go through it; `test_units.py` names the files held to it.
 """
 
 from __future__ import annotations
@@ -37,7 +37,11 @@ def held_to_one(units: Sequence[str]) -> list[str]:
 
 
 def units_of(person: HoldsAUnit) -> list[str]:
-    """The person's units: today their one unit as a list of one, or none when they have none."""
+    """The person's units: today their one unit as a list of one, or none when they have none, or
+    when their unit is not on the organisation's declared list (`Principal.org_unit_declared`,
+    which `get_principal` sets): such a person opens nothing (the owner's answer to Q5)."""
+    if not getattr(person, "org_unit_declared", True):
+        return []
     unit = person.org_unit
     return [unit] if unit else []
 

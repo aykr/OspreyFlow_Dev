@@ -682,6 +682,10 @@ class Principal(BaseModel):
     #: `"<METHOD> <path template>"` (a dashboard identity on Entra ID: the case list and the report
     #: feed); `None`, every route its rights allow. `get_principal` refuses any other with 403.
     routes: list[str] | None = None
+    #: R89 (the owner's answer to Q5; ADR-145 Amendment 21): whether the principal's unit is on the
+    #: organisation's declared list, as `get_principal` found it. A person whose unit is not opens
+    #: nothing: `schemas.units.units_of` then gives them no unit.
+    org_unit_declared: bool = True
 
 
 # --- GraphPort request/response types (00_ARCHITECTURE.md §2.1) --------
