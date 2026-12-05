@@ -533,3 +533,64 @@ async def test_a12_extract_preview_and_two_accepts_write_nothing_new(
         for finding in findings:
             assert finding.audit.revision == 1
             assert [s.document_id for s in finding.provenance.sources] == [document_id]
+
+
+# --- The review queue's own list and accept (the review of 5 December 2026, M1; rules 3 and 4) -----
+#
+# Both read a document's findings only where the caller can read its Document in the case, read
+# through the graph adapter as the caller before anything is read or written: a reader of the same
+# unit without the Document's code, and a reader whose case does not read the Document's data, are
+# each answered exactly as for a document, or a finding, that does not exist. A finding is kept in
+# the Document's dataset, so no finding is left with no dataset, in reach of every case.
+
+#: Holds R in the same unit, in a case that reads only the other dataset.
+OTHER_CASE = HOLDER.model_copy(update={"id": "analyst-other-case", "datasets": [ELSEWHERE]})
+REFUSED = (("without the Document's code", LACKING), ("in another case", OTHER_CASE))
+
+
+def _queue(document_id: str) -> str:
+    return f"/ingest/candidates?document_id={document_id}"
+
+
+async def test_a12_the_review_queues_list_answers_a_reader_who_cannot_read_the_document_as_none(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    async with factory.context() as graph:
+        world = _World(graph, candidates)
+        document_id = await _held_text(world)
+        extracted, _ = await _extract(world, document_id)
+        assert extracted.status_code == 200, extracted.text
+
+        never_id = f"content:{new_id().lower()}"
+        told = []
+        for name, who in REFUSED:
+            never = _answer(*await _send(world, who, "GET", _queue(never_id)))
+            got = await _send(world, who, "GET", _queue(document_id))
+            if _answer(*got) != never or "MERCER" in got[0].text:
+                told.append(name)
+        assert told == []
+
+        listed, _ = await _send(world, HOLDER, "GET", _queue(document_id))
+        assert listed.status_code == 200, listed.text
+        assert {c["dataset_id"] for c in listed.json()} == {HERE}, listed.json()
+
+
+async def test_a12_the_review_queues_accept_answers_a_reader_who_cannot_read_the_document_as_none(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    async with factory.context() as graph:
+        world = _World(graph, candidates)
+        document_id = await _held_text(world)
+        extracted, _ = await _extract(world, document_id)
+        assert extracted.status_code == 200, extracted.text
+        pending = await _preview(world, document_id)
+
+        told = []
+        for name, who in REFUSED:
+            never = _answer(*await _send(world, who, "POST", f"/ingest/candidates/{new_id()}/accept", {}))
+            got = _answer(*await _send(world, who, "POST", f"/ingest/candidates/{pending[0]}/accept", {}))
+            if got != never:
+                told.append(name)
+        assert told == []
+        # Nothing was accepted: both findings are still pending for the holder.
+        assert sorted(await _preview(world, document_id)) == sorted(pending)
