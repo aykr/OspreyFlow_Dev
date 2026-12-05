@@ -10791,6 +10791,37 @@ are single server pages and "all" is the canvas's own expand).
    walkthrough now opens its fold by keyboard, with `add-a-node-with-its-busiest-links-by-keyboard`
    and `add-a-node-with-all-its-links-by-keyboard` registered (rule 13).
 
+### ADR-100, Amendment 10 (5 December 2026) — a starter question is offered only where the case's data forms it
+
+Status: accepted 5 December 2026 by the group 4 graph builder, as the reading of decision 8's
+"suit" that its own words need; recorded so it can be overruled. It changes nothing the analyst
+asks for, and adds no read to the port.
+
+1. **The defect.** On the preview's PID case all six offered questions put "0 items and 0 links"
+   on the graph, or, for the one the data does form (a person `USES` a PIN that
+   `COMMUNICATED_WITH` a number), "At least 1,000 items match". Amendment 7's generator offered a
+   chain whenever its three types and two link types were each present in the counts and the
+   ontology allowed the shape. The PID recipes write `PRESENT_AT` from vehicles and prisoners (not
+   devices), `TRANSACTED` between money accounts, and `COMMUNICATED_WITH` from a PIN or SIM to a
+   number that calls nobody, so five of the six chains join no record. A question that cannot
+   answer does not "suit the dataset's types".
+2. **The rule.** A chain is offered, and counted in `total`, only when the store finds at least
+   one instance of it for this reader: `GraphPort.match_count(pattern, principal, ceiling=1)`,
+   the same compiled walk `run` uses, with the access step on every node and link, so a chain
+   formed only through a hidden link or node is neither offered nor counted (rule 3). The ceiling
+   of one stops the walk at its first instance. `run` rebuilds its question from the same formed
+   list, so a question no longer formed answers `not_offered`.
+3. **Cost.** At most one bounded count per candidate (44 for every link type the PID recipes
+   write), eight at a time, kept with the case's other Explore figures by question id
+   (`explore:v1:starters-formed`, keyed by the reader's access class and cleared on every graph
+   write, Amendment 3). A question is always rebuilt from the counts and the ontology, never read
+   back from what is kept.
+4. **Tests** (`tests/services/api/test_starter_questions_formed.py`, real ArcadeDB, each red
+   before the fix): a chain the data never forms is not offered; one formed only by a SECRET link
+   is neither offered to nor counted for an OFFICIAL reader, and is for a SECRET one; every
+   offered question runs to something. Planted: the formed check run as an all-seeing reader
+   (red). `test_explore_routes.py` asserts the check is asked with the case's datasets.
+
 ## ADR-102 — Writing an element again never lowers its handling; lowering it is an explicit change
 
 Status: accepted 8 October 2026 (the owner: "allow the analyst to explicitly select whether the it should be downgraded for the whole set goes to the higher rating"; then, of the choices put, "Most restrictive of each" and "On the link, as a change"). It replaces the "latest write's handling wins" rule `schemas.merge` stated, found building ADR-100 (Amendment 6 item 7).
