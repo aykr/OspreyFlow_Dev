@@ -118,6 +118,14 @@ ROUTE_RIGHTS = {
     "board_pictures": "investigate",
     "board_picture_file": "investigate",
     "list_drawn_watches": "investigate",
+    # R94 (FS1; the draft ADR-143 Amendment 10): each submitted item's state. Listing a case's is a
+    # case read; verifying or rejecting one there needs verify_submitted at Editor; Load data's
+    # queue of verified items, and rejecting one from it, need merge_submitted.
+    "list_submissions_route": "investigate",
+    "verify_submission_route": "verify_submitted",
+    "reject_submission_route": "verify_submitted",
+    "submissions_queue_route": "merge_submitted",
+    "reject_queued_submission_route": "merge_submitted",
     # ADR-143 decisions 8 and 10 (L3.4): promoting at the case's Author level with
     # promote_to_dataset; the Studio's Analyst promotions behind the dataset's gate and
     # review_promotions; a removed case's layer merged or deleted by one of the dataset's Authors

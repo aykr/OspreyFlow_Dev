@@ -5423,6 +5423,8 @@ BoardsDep = Annotated[Boards, Depends(get_boards)]
 
 _SUBMISSION_MISSING = {"error": "submission_not_found", "message": "There is no such submitted item."}
 _SUBMISSION_STATUS = {"own_item": 409, "wrong_state": 409, "exists": 409, "words_required": 422, "too_long": 422}
+#: Verifying or rejecting on the case works the case, as drawing does (`_DRAWS`): the right, and `investigate`.
+_VERIFIES = [Depends(require_right(Right.VERIFY_SUBMITTED)), Depends(require_right(Right.INVESTIGATE))]
 
 
 class SubmissionView(BaseModel):
@@ -5482,7 +5484,7 @@ async def list_submissions_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/submissions/{item_id}/verify",
-    dependencies=[Depends(require_right(Right.VERIFY_SUBMITTED))],
+    dependencies=_VERIFIES,
 )
 async def verify_submission_route(
     item_id: str, body: VerifySubmissionBody, investigation: InvestigationEditorDep, principal: PrincipalDep,
@@ -5500,7 +5502,7 @@ async def verify_submission_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/submissions/{item_id}/reject",
-    dependencies=[Depends(require_right(Right.VERIFY_SUBMITTED))],
+    dependencies=_VERIFIES,
 )
 async def reject_submission_route(
     item_id: str, body: RejectSubmissionBody, investigation: InvestigationEditorDep, principal: PrincipalDep,

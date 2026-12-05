@@ -91,6 +91,9 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # promotions stay the Glass's (the rule below).
     (r"^/v1/datasets/\{dataset_id\}/(promotions|removed-cases|layer-merges)",
      frozenset({"ingest"}), "the Studio's Analyst promotions (ingest/runs/promotions.tsx)"),
+    # R94 (FS1): verified items wait in Load data's queue for a holder of `merge_submitted`, who merges or rejects them there
+    # (FC11 draws the page). A case's own submitted items, listed, verified and rejected on the case, stay the Glass's.
+    (r"^/v1/submissions/", frozenset({"ingest"}), "Load data's Review submitted data (FC11)"),
     # IS6a: a dataset's run order, read and saved on the Studio's dataset map (`edit_pipelines`, the Studio's right); the page is
     # the pages service's own (apps/pages/server/datasetMap.ts), and the workspace's generic dataset calls reach it by their shape.
     (r"^/v1/datasets/\{dataset_id\}/run-order$", frozenset({"ingest"}),

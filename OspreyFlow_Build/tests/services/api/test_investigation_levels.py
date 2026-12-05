@@ -58,6 +58,11 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/boards/{board_id}/pictures"): V,
     ("GET", P + "/boards/{board_id}/nodes/{node_id}/picture"): V,
     ("GET", P + "/drawn-watches"): V,
+    # R94 (FS1): a case's submitted items are read at Viewer; verifying or rejecting one there is
+    # Editor's (the draft ADR-143 Amendment 10, question 1 (a)).
+    ("GET", P + "/submissions"): V,
+    ("POST", P + "/submissions/{item_id}/verify"): E,
+    ("POST", P + "/submissions/{item_id}/reject"): E,
     # ADR-143 decision 8 (L3.4): promoting is the case's Author's (ADR-112 Amendment 4, I12, with
     # promote_to_dataset); the board's own promotions are read at Viewer.
     ("GET", P + "/boards/{board_id}/promotion-sheet"): A,
