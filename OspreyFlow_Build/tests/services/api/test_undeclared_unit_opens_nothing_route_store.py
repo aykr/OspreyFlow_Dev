@@ -128,10 +128,13 @@ async def test_an_undeclared_units_people_reach_no_dataset(world: SimpleNamespac
 
 
 async def test_an_undeclared_unit_makes_no_dataset(world: SimpleNamespace) -> None:
-    for who in ("analyst", "engineer"):
-        made = await ask(who, "POST", "/v1/datasets", {"name": "New data"})
-        assert made.status_code == 422, (who, made.text)
-        assert made.json()["detail"]["error"] == "unit_not_on_the_list"
+    made = await ask("engineer", "POST", "/v1/datasets", {"name": "New data"})
+    assert made.status_code == 422, made.text
+    assert made.json()["detail"]["error"] == "unit_not_on_the_list"
+    # C2: making a dataset is the Load data right's (edit_pipelines), so an analyst is refused for it first.
+    refused = await ask("analyst", "POST", "/v1/datasets", {"name": "New data"})
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"] == {"error": "right_required", "right": "edit_pipelines"}
     assert [d.id for d in await world.datasets.list_all()] == ["theirs"]
 
 
