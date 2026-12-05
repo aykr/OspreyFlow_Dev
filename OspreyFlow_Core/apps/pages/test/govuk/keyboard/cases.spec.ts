@@ -382,4 +382,35 @@ test.describe("a case's saved views with scripts", () => {
       "sharer",
     );
   });
+  test("CK13 (CS64, R90, rule 13): Change name by keyboard: the link by Enter, the name replaced by keys, Save by Enter, said once; an emptied name is refused and its summary link reaches the field", async ({ page }) => {
+    await withCases(
+      assets,
+      async (base) => {
+        await openCases(page, base, "/cases?case=k-harbour&settings=1");
+        await page.getByRole("link", { name: "Change name" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1&edit=name$`));
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change the case's name");
+        const field = page.getByRole("textbox", { name: "Name" });
+        await field.focus();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.press("Delete");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Save" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        // Refused in words, nothing sent: the summary's link takes the focus to the field.
+        await expect(page.getByRole("alert")).toContainText("Enter the case's name");
+        await page.getByRole("link", { name: "Enter the case's name" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(field).toBeFocused();
+        await page.keyboard.type("Harbour night watch");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Save" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
+        await expect(page.getByRole("status").filter({ hasText: "The case is now called Harbour night watch." })).toHaveCount(1);
+      },
+      "sharer",
+    );
+  });
 });
