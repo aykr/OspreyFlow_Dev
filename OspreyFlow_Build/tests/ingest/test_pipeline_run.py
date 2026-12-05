@@ -438,7 +438,9 @@ async def test_extract_handling_override_is_loud_in_the_report(
     a = _csv(
         tmp_path / "a.csv", ["a_party", "notes"], [{"a_party": "07960112005", "notes": _NOTE_A + " Case 3."}]
     )
-    override = {**_HANDLING, "handling_code": "D"}
+    # An override no higher than the document's own marking (the recheck of 5 December 2026: a
+    # review-queue override above it is refused): the same marking, with an action code.
+    override = {**_HANDLING, "action_code": "A2"}
     published = await _publish_pipeline(
         store, git_repo, label="extract override", source_location=str(a),
         row_template=_endpoint_notes_template(),
@@ -462,7 +464,7 @@ async def test_extract_handling_override_is_loud_in_the_report(
             if node_id.startswith("content:")
         )
         queued = await candidates.list_for_document(document_id, LOADER)
-        assert {c.handling.handling_code for c in queued} == {"D"}
+        assert {(c.handling.handling_code, c.handling.action_code) for c in queued} == {("P", "A2")}
 
 
 async def test_extract_handling_override_without_a_reason_is_refused(

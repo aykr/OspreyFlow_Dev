@@ -835,6 +835,7 @@ async def test_a_pipeline_runs_markings_take_none(override: bool) -> None:
         recogniser_for=lambda name: _NothingFound(),
         candidates=None,
         media=media,
+        scheme=load_uk_le_scheme(),
     )
     assert report.documents_read == 1
     assert report.markings == [_handling(), *([_handling("SECRET")] if override else [])]

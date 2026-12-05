@@ -109,7 +109,7 @@ async def _stage(document_marking: str, **config: Any) -> Any:
     report, _written = await _run_extract_stage(
         node, pipeline=pipeline, branches=[branch], graph=_Graph(document),  # type: ignore[arg-type]
         ontology=ONTOLOGY, principal=LOADER, recogniser_for=lambda name: _Recogniser(),
-        candidates=None, media=media,
+        candidates=None, media=media, scheme=load_uk_le_scheme(),
     )  # fmt: skip
     return report
 
@@ -156,3 +156,32 @@ async def test_a_pipeline_whose_extract_wrote_above_the_branches_reports_that_ma
     assert [b.report.markings for b in report.branches] == [[_h("OFFICIAL")]]
     assert {m.classification for m in report.markings} == {"OFFICIAL", "SECRET"}
     assert MergingGraph  # keep the import honest for the checker
+
+
+# --- `queues_above` (the recheck of 5 December 2026): which review-queue overrides would mark a
+# finding above its Document, so the extract stage refuses them -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("override", "above"),
+    [
+        pytest.param({}, False, id="the document's own marking"),
+        pytest.param({"action_code": "A2"}, False, id="an action code alone"),
+        pytest.param({"classification": "SECRET"}, True, id="a higher classification"),
+        pytest.param({"handling_code": "C"}, True, id="a narrower handling code"),
+        pytest.param({"handling_code": "R"}, True, id="a restricted code"),
+        pytest.param({"handling_code": "R", "owning_unit": "unit-2"}, True, id="restricted, another unit"),
+    ],
+)
+def test_queues_above_names_each_override_that_marks_above_the_document(
+    override: dict[str, str], above: bool
+) -> None:
+    document = _h("OFFICIAL")
+    assert pipeline_run.queues_above(document, document.model_copy(update=override), SCHEME) is above
+
+
+def test_queues_above_a_restricted_document_only_for_another_unit_or_a_higher_level() -> None:
+    document = _h("OFFICIAL").model_copy(update={"handling_code": "R"})
+    assert pipeline_run.queues_above(document, document, SCHEME) is False
+    assert pipeline_run.queues_above(document, document.model_copy(update={"handling_code": "P"}), SCHEME) is False
+    assert pipeline_run.queues_above(document, document.model_copy(update={"originator": "unit-9"}), SCHEME) is True
