@@ -153,7 +153,7 @@ describe("inviting a person (the govuk tree)", () => {
 
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
   // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
-  it("AP15: the invitation posted by a person without the right is refused by the Conduit, and it is the 404 page", async () => {
+  it("AP15: the invitation posted by a person without the right is refused by the Conduit, and the page names the right", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
     const sent = await post(w, VALID);
     expect(rightRefusalProblems(sent, "manage_people")).toEqual([]);
@@ -163,10 +163,10 @@ describe("inviting a person (the govuk tree)", () => {
     expect(calls(w.conduit).filter((c) => !c.startsWith("GET /v1/admin/sign-in"))).toEqual(["POST /v1/admin/people"]);
   });
 
-  it("AP65: the sign-in kind's read (AD3d): refused, the People list is the 404 page; failing, the list is drawn with no invitation offered; failing on the form, its words", async () => {
+  it("AP65: the sign-in kind's read (AD3d): refused, the People list names the right; failing, the list is drawn with no invitation offered; failing on the form, its words", async () => {
     const refusal = { status: 403, body: { detail: { error: "right_required", right: "manage_people" } } };
     const refused = await world({ sign_in_answer: refusal });
-    expect(notFoundProblems(await getAs(refused, PEOPLE_PAGE), await getAs(refused, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(refused, PEOPLE_PAGE), "manage_people")).toEqual([]);
     const failing = await world({ sign_in_answer: { status: 500, body: { detail: "Internal Server Error" } } });
     const list = await getAs(failing, PEOPLE_PAGE);
     expect(list.status).toBe(200);
