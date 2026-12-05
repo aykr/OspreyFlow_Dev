@@ -64,8 +64,9 @@ async function draw(req: Request, conduit: Conduit, unit: string | undefined, ov
   if (unit !== undefined) {
     const row = view.units.find((u) => u.name === unit);
     if (row === undefined) return { kind: "not-found" };
+    const counted = row.people !== null && row.datasets !== null && row.cases !== null;
     const empty = row.people === 0 && row.datasets === 0 && row.cases === 0;
-    return page(over?.status ?? 200, { kind: "unit", unit: row, empty, problem: over?.problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
+    return page(over?.status ?? 200, { kind: "unit", unit: row, counted, empty, problem: over?.problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
   }
   const frame = req.res?.locals["frame"] as FrameView | undefined;
   return page(over?.status ?? 200, { kind: "list", ...view, organisation: frame?.organisation ?? null, said, problem: over?.problem, typed: over?.typed ?? "" }, true, {

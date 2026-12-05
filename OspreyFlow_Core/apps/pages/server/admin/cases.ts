@@ -3,7 +3,8 @@
  * prototype's screen, wave 2f; Change Author moved here from People's "cases with no Author" offer):
  *
  *   GET   /admin?section=cases                  GET /v1/admin/cases: every case of the unit, its dataset, unit and Author, No Author flagged
- *   GET   /admin?section=cases&case=<id>        the same read and GET /v1/admin/people: the case's page with Change Author
+ *   GET   /admin?section=cases&case=<id>        the same read: the case's page with Change Author (the new Author's sign-in name: Admin's
+ *                                               people list is `manage_people`'s, not this section's right; the access lane's report)
  *   POST  /admin?section=cases  action=author   PUT /v1/admin/cases/{case}/authors/{account}, then a 303 and a banner said once
  *
  * The routes are behind `administer_system` (`test_admin_cases_and_reach_route_store.py`, `test_case_author_routes_store.py`); a refusal
@@ -13,7 +14,7 @@ import type { Request } from "express";
 
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
-import { ADMIN_CASES_WORDS as W, CASES_SECTION_HREF, adminCaseHref, adminCasesOf, candidatesOf } from "../views/adminCasesWords.js";
+import { ADMIN_CASES_WORDS as W, CASES_SECTION_HREF, adminCaseHref, adminCasesOf } from "../views/adminCasesWords.js";
 import { refusalWords } from "../views/studioWords.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, SectionOutcome } from "./section.js";
@@ -42,7 +43,7 @@ async function write(conduit: Conduit, call: Call): Promise<Reply | undefined> {
   }
 }
 
-async function draw(req: Request, conduit: Conduit, caseId: string | undefined, over?: { status: number; problem: string }): Promise<SectionOutcome> {
+async function draw(req: Request, conduit: Conduit, caseId: string | undefined, over?: { status: number; problem: string; typed?: string }): Promise<SectionOutcome> {
   const reply = await ask(conduit, ROUTE);
   if (reply === undefined) return message(502, W.unreadable);
   if (reply.status === 401) return ended();
@@ -54,14 +55,8 @@ async function draw(req: Request, conduit: Conduit, caseId: string | undefined, 
   if (caseId === undefined) return page(200, { kind: "list", rows, said }, true);
   const row = rows.find((r) => r.id === caseId);
   if (row === undefined) return { kind: "not-found" };
-  const people = await ask(conduit, v1("admin", "people"));
-  if (people === undefined) return message(502, W.unreadable);
-  if (people.status === 401) return ended();
-  if (refused(people)) return { kind: "not-found" };
-  const candidates = people.status === 200 ? candidatesOf(people.json, row.unit) : undefined;
-  if (candidates === undefined) return message(502, W.unreadable);
   const problem = over?.problem === "cannot" ? W.cannot(row.unit) : over?.problem;
-  return page(over?.status ?? 200, { kind: "case", row, candidates, problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
+  return page(over?.status ?? 200, { kind: "case", row, typed: over?.typed ?? "", problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
 }
 
 async function casesGet(req: Request, access: Access): Promise<SectionOutcome> {
@@ -78,9 +73,10 @@ async function casesPost(req: Request, access: Access): Promise<SectionOutcome> 
   const caseId = body?.["case"];
   if (body?.["action"] !== "author" || typeof caseId !== "string" || caseId === "" || caseId.includes("/")) return { kind: "not-found" };
   if ("failed" in access) return message(access.failed, W.notDone);
-  const account = body["account"];
-  if (account === undefined || account === "") return draw(req, access.conduit, caseId, { status: 422, problem: W.choose });
-  if (typeof account !== "string" || account.includes("/")) return { kind: "not-found" };
+  const typed = body["account"];
+  if (typed !== undefined && typeof typed !== "string") return { kind: "not-found" };
+  const account = (typed ?? "").trim();
+  if (account === "" || account.includes("/") || account === "." || account === "..") return draw(req, access.conduit, caseId, { status: 422, problem: W.choose, typed: typed ?? "" });
   // The case's name, for the banner: the list, read first, holds it (and a case not of the unit is not there).
   const list = await ask(access.conduit, ROUTE);
   if (list === undefined) return message(502, W.notDone);
@@ -92,14 +88,12 @@ async function casesPost(req: Request, access: Access): Promise<SectionOutcome> 
   if (reply === undefined || reply.status >= 500) return message(502, W.notDone);
   if (reply.status === 401) return ended();
   if (reply.status === 204) {
-    const people = await ask(access.conduit, v1("admin", "people"));
-    const named = people?.status === 200 ? candidatesOf(people.json, row.unit)?.find((c) => c.value === account)?.text : undefined;
-    req.session.casesSaid = W.changed(named ?? account, row.name);
+    req.session.casesSaid = W.changed(account, row.name);
     return { kind: "see-other", location: CASES_SECTION_HREF };
   }
   const code = (reply.json as { detail?: { error?: unknown } } | null | undefined)?.detail?.error;
-  if (reply.status === 409 && code === "cannot_be_the_author") return draw(req, access.conduit, caseId, { status: 409, problem: "cannot" });
-  if (reply.status === 409 && code === "home_case_kept") return draw(req, access.conduit, caseId, { status: 409, problem: W.homeCase });
+  if (reply.status === 409 && code === "cannot_be_the_author") return draw(req, access.conduit, caseId, { status: 409, problem: "cannot", typed: account });
+  if (reply.status === 409 && code === "home_case_kept") return draw(req, access.conduit, caseId, { status: 409, problem: W.homeCase, typed: account });
   return { kind: "not-found" };
 }
 

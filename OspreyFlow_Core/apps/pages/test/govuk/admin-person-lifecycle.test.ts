@@ -266,31 +266,26 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     expect(writes(lead.conduit).filter((c) => c.startsWith("DELETE"))).toEqual(["DELETE /v1/admin/people/p-casey"]);
   });
 
-  it("AP46: the cases with no Author above the table, in React's sentence, each with its choice and button; no case id in the text", async () => {
+  it("AP46: the cases with no Author above the table, in React's sentence, with the way to Admin › Cases, where an Author is named (R90); no case id in the text", async () => {
     const res = await getAs(await world(), PEOPLE_PAGE);
     const text = textOf(mainOf(res.text));
     expect(text).toContain("2 cases of your unit have no Author: nobody can share them, or answer for them.");
-    expect(selects(res.text).map((s) => s.label)).toEqual(["Author for Moorland", "Author for Fenland"]);
-    expect(text).toContain("Name an Author of Moorland");
+    expect(mainOf(res.text)).toContain('<a href="/admin?section=cases">');
+    expect(text).toContain(ADMIN_LIFECYCLE_WORDS.nameInCases);
+    expect(selects(res.text)).toEqual([]);
     expect(textOf(res.text)).not.toMatch(/case-moorland|case-fenland/);
   });
 
-  it("AP47: Name an Author is one PUT, then a 303 and a banner; a case with an Author already is said in words", async () => {
+  it("AP47: People names no Author since R90: a post of the old form is no write of the page, and nothing is sent", async () => {
     const w = await world();
     const sent = await request(w.app).post(PEOPLE_PAGE).set("Cookie", w.cookie).type("form").send({ _csrf: w.csrf, action: "author", case: "case-moorland", account: "p-casey" });
-    expect(sent.status).toBe(303);
-    expect(writes(w.conduit)).toEqual(["PUT /v1/admin/cases/case-moorland/authors/p-casey"]);
-    expect(textOf(mainOf((await getAs(w, PEOPLE_PAGE)).text))).toContain("Casey Test is now an Author of Moorland.");
-    const v = await world({ with_author: ["case-moorland"] });
-    const had = await request(v.app).post(PEOPLE_PAGE).set("Cookie", v.cookie).type("form").send({ _csrf: v.csrf, action: "author", case: "case-moorland", account: "p-casey" });
-    expect(had.status).toBe(409);
-    expect(textOf(mainOf(had.text))).toContain(ADMIN_LIFECYCLE_WORDS.hasAnAuthor("Moorland"));
-    expect(mainOf(had.text)).not.toContain("has_an_author");
+    expect(sent.status).toBe(404);
+    expect(writes(w.conduit)).toEqual([]);
   });
 
   // AX16 (0.7.5 batch 5, slice A11; REQ-044): a refusal for want of a right names the right (rightRefusalProblems).
   it("AP48: every write here by a person without the right is told the missing right", async () => {
-    for (const fields of [TRANSFERS, { action: "enable" }, { action: "remove" }, { action: "author", case: "case-moorland", account: "p-casey" }] as Record<string, string>[]) {
+    for (const fields of [TRANSFERS, { action: "enable" }, { action: "remove" }] as Record<string, string>[]) {
       const w = await world({ reader: { rights: ["administer_system"] } });
       expect(rightRefusalProblems(await post(w, fields), "manage_people"), fields["action"]).toEqual([]);
       expect(writes(w.conduit)).toEqual([]);

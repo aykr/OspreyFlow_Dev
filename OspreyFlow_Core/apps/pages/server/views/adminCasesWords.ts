@@ -12,7 +12,7 @@ export const ADMIN_CASES_WORDS = {
   lede: "Every case in your unit. A case reads one dataset and belongs to that dataset's unit; every Analyst in the unit can work it and every Reports viewer can read it.",
   caption: "The cases of your unit",
   columns: ["Case", "Reads dataset", "Unit", "Author"],
-  none: "Your unit has no case yet.",
+  noCaseYet: "Your unit has no case yet.",
   noAuthor: "No Author",
   noDataset: "None",
   unit: "Unit",
@@ -22,12 +22,12 @@ export const ADMIN_CASES_WORDS = {
   who: (unit: string): string => `Every Analyst in ${unit}; every Reports viewer there can read it`,
   stranded: "Nobody can rename this case, hand it over or send its additions to the dataset until it has an Author.",
   changeHeading: "Change Author",
-  changeHint: (unit: string): string => `Choose an Analyst in ${unit} who can sign in.`,
+  changeHint: (unit: string): string => `An Analyst in ${unit} who can sign in: the name they sign in with.`,
   newAuthor: "New Author",
   change: "Change Author",
   noCandidate: (unit: string): string => `Nobody in ${unit} who can sign in works cases, so there is no one to choose.`,
   changed: (who: string, caseName: string): string => `${who} is now the Author of ${caseName}.`,
-  choose: "Choose the new Author",
+  choose: "Enter the new Author's sign-in name",
   cannot: (unit: string): string => `That person can't be this case's Author: its Author is an Analyst in ${unit} who can sign in.`,
   homeCase: "This case is its dataset's home case: its Authors are the dataset's owners, who change in Admin › Datasets.",
   problem: "There is a problem",
@@ -77,6 +77,7 @@ export function adminCasesOf(body: unknown): AdminCaseRow[] | undefined {
 
 /** Who Change Author offers (an offer: the route decides): each enabled person of the unit holding the Analyst or the Data engineer role,
  * by name, from `GET /v1/admin/people`; `undefined` when it is not the route's answer. */
+/** Unused since Change Author takes a sign-in name; kept for the parent to source candidates from a route of this section's right. */
 export function candidatesOf(body: unknown, unit: string): { value: string; text: string }[] | undefined {
   if (!Array.isArray(body)) return undefined;
   const out: { value: string; text: string }[] = [];

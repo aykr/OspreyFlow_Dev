@@ -46,6 +46,8 @@ export interface DashboardWorld {
   last_failure?: string | null;
   failed_at?: string | null;
   cases_pulled?: number;
+  /** The cases chosen for it to pull (ADR-052 Amendment 14), by id. */
+  chosen?: string[];
 }
 
 export interface DashboardsConduitOptions {
@@ -56,6 +58,8 @@ export interface DashboardsConduitOptions {
   idp_refuses?: boolean;
   /** The reporting mart cannot be reached, at registration or at removal. */
   mart_unreachable?: boolean;
+  /** The open cases of the dashboards' unit, which a dashboard may be chosen to pull (ADR-052 Amendment 14). */
+  cases?: { id: string; name: string }[];
 }
 
 export interface DashboardsConduit {
@@ -107,14 +111,17 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
     };
     const path = url.split("?")[0] ?? url;
     const one = /^\/v1\/admin\/dashboards\/([^/]+)$/.exec(path);
+    const pulls = /^\/v1\/admin\/dashboards\/([^/]+)\/cases$/.exec(path);
     const served =
       path === "/v1/me/rights" || path === "/v1/handling-scheme" || path === "/v1/admin/dashboards/sign-in"
         ? ["GET"]
         : path === "/v1/admin/dashboards"
           ? ["GET", "POST"]
-          : one
-            ? ["DELETE"]
-            : undefined;
+          : pulls
+            ? ["GET", "PUT"]
+            : one
+              ? ["DELETE"]
+              : undefined;
     if (!served) return send(404, { detail: "Not Found" });
     if (!served.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
     const header = req.headers["authorization"];
@@ -126,6 +133,25 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
     if (!reader.rights.includes(MANAGE_DASHBOARDS)) return send(403, REFUSAL);
     if (path === "/v1/admin/dashboards/sign-in") return send(200, { kind: options.kind ?? "keycloak" });
     if (path === "/v1/admin/dashboards" && req.method === "GET") return send(200, world.map(identityOf));
+    // ADR-052 Amendment 14: the cases a dashboard pulls, `manage_dashboards`, a dashboard not held the route's 404; a PUT sets the whole
+    // choice, refused whole (422 `case_refused`) when it names a case that is not an open case of the unit.
+    if (pulls) {
+      const d = world.find((w) => w.client_id === decodeURIComponent(pulls[1] as string));
+      if (d === undefined) return send(404, { detail: { error: "dashboard_not_found" } });
+      const open = options.cases ?? [];
+      if (req.method === "GET") return send(200, open.map((c) => ({ id: c.id, name: c.name, chosen: (d.chosen ?? []).includes(c.id) })));
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0] }] });
+      }
+      const ids = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>)["case_ids"] : undefined;
+      if (!Array.isArray(ids) || !(ids as unknown[]).every((i) => typeof i === "string")) return send(422, { detail: [{ type: "list_type", loc: ["body", "case_ids"] }] });
+      if (!(ids as string[]).every((i) => open.some((c) => c.id === i))) return send(422, { detail: { error: "case_refused", message: "a dashboard pulls only open cases of its own unit" } });
+      d.chosen = [...new Set(ids as string[])];
+      return send(200, open.map((c) => ({ id: c.id, name: c.name, chosen: (d.chosen ?? []).includes(c.id) })));
+    }
     if (one) {
       const id = decodeURIComponent(one[1] as string);
       if (options.mart_unreachable === true) {

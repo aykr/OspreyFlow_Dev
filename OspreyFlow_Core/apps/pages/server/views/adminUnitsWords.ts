@@ -22,7 +22,7 @@ export const ADMIN_UNITS_WORDS = {
     "A unit is a wall: people see only their own unit's datasets and cases. Every person belongs to one unit on this list; every dataset to exactly one.",
   caption: "The organisation's units",
   columns: ["Unit", "People", "Datasets", "Cases"],
-  none: "No unit is on the list yet.",
+  noUnits: "No unit is on the list yet.",
   notOnTheList: (n: number): string =>
     n === 1
       ? "1 person has a unit that isn't on this list. They can't open anything until it matches:"
@@ -44,6 +44,9 @@ export const ADMIN_UNITS_WORDS = {
   removable: "Nobody, no dataset and no case belongs to it, so it can be removed.",
   notRemovable: "A unit can be removed only when no person, dataset or case belongs to it. Move people to another unit first, on each person's page.",
   remove: "Remove the unit",
+  // Another unit's counts are not sent (only the administrator's own unit is counted): said in words, never as none.
+  notCounted: "Not counted",
+  uncounted: "Only your own unit's people, datasets and cases are counted here. It can be removed only when nothing belongs to it, which is checked when you remove it.",
   removed: (name: string): string => `${name} is removed from the list.`,
   notEmpty: "Something belongs to this unit now, so it cannot be removed.",
   problem: "There is a problem",
@@ -56,9 +59,10 @@ export const ADMIN_UNITS_WORDS = {
 
 export interface UnitRow {
   name: string;
-  people: number;
-  datasets: number;
-  cases: number;
+  /** Each count, or `null` for another unit's (the route counts the administrator's own unit alone). */
+  people: number | null;
+  datasets: number | null;
+  cases: number | null;
   href: string;
 }
 
@@ -68,7 +72,7 @@ export interface UnitsView {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+const isCount = (value: unknown): value is number | null => value === null || (typeof value === "number" && Number.isInteger(value) && value >= 0);
 
 /** `GET /v1/admin/units`, read strictly, in the order sent; `undefined` when it is not the route's answer. */
 export function unitsView(body: unknown): UnitsView | undefined {

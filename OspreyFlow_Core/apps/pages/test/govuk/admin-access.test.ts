@@ -1,0 +1,315 @@
+/**
+ * Admin's access pages on the GOV.UK tree (the owner's rulings R89 and R90 of 5 December 2026; ADR-145 Amendment 21, ADR-052
+ * Amendments 13 and 14; the prototype's screens, wave 2f): Organisation and units, Cases with Change Author, a person's "What <name> can
+ * reach" and unit choice, and the cases a dashboard pulls. Each against a fixture Conduit that refuses what the real routes refuse, in
+ * their order (`adminPeopleConduit.ts`, `adminDashboardsConduit.ts`; rule 15).
+ *
+ * Which test fails if the invariant is broken (rule 12):
+ *  - a unit's counts, the people not on the list or the organisation's name not drawn                      -> OU1
+ *  - a unit added with more than its name, a duplicate or a blank name not said in words, the words lost    -> OU2
+ *  - Remove offered for a unit something belongs to, a refused removal not said                            -> OU3
+ *  - the section offered or answered without manage_people                                                 -> OU4
+ *  - a case's dataset, unit or Author not drawn, No Author not flagged, anything of the case's contents     -> AC1
+ *  - Change Author sending anything but the account, a refusal said in the route's words                   -> AC2
+ *  - Admin › Cases without administer_system                                                               -> AC3
+ *  - a person's reach missing a part, or the unit typed rather than chosen from the list                   -> PR1
+ *  - a dashboard's cases sent as anything but the ticked ids, a refusal not said                           -> DC1
+ *  - a script, a hidden field a script would show                                                          -> AX1
+ */
+import type { Express } from "express";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createApp } from "../../server/app.js";
+import { PAGES } from "../../server/pageList.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { ADMIN_CASES_WORDS as CW } from "../../server/views/adminCasesWords.js";
+import { ADMIN_DASHBOARDS_WORDS as DW } from "../../server/views/adminDashboardsWords.js";
+import { ADMIN_PERSON_WORDS as PW } from "../../server/views/adminPersonWords.js";
+import { ADMIN_UNITS_WORDS as UW } from "../../server/views/adminUnitsWords.js";
+import { testClock } from "../support/clock.js";
+import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { choicesOf } from "../batch5/support/read.js";
+import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
+import type { AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
+import { MANAGE_DASHBOARDS, dashboardsConduit } from "./adminDashboardsConduit.js";
+import type { DashboardsConduit } from "./adminDashboardsConduit.js";
+
+const UNITS = "/admin?section=units";
+const CASES = "/admin?section=cases";
+const DASHBOARDS = "/admin?section=dashboards";
+const NOWHERE = "/nothing-is-served-here";
+const NORTH = "Intelligence unit, North";
+const SOUTH = "Intelligence unit, South";
+
+const stops: { stop(): Promise<void> }[] = [];
+afterEach(async () => {
+  while (stops.length > 0) await stops.pop()?.stop();
+});
+
+const PEOPLE = [
+  account({ id: "p-priya", username: "priya.shah", name: "Priya Shah", roles: ["analyst"], org_unit: NORTH, clearance: "OFFICIAL", receivable_handling_codes: ["H"] }),
+  account({ id: "p-alex", username: "alex.morgan", name: "Alex Morgan", roles: ["analyst"], org_unit: NORTH }),
+  account({ id: "p-rae", username: "rae.viewer", name: "Rae Viewer", roles: ["reports_viewer"], org_unit: NORTH }),
+  account({ id: "p-chris", username: "chris.byrne", name: "Chris Byrne", roles: ["analyst"], org_unit: NORTH, enabled: false }),
+  account({ id: "p-kim", username: "kim.hart", name: "Kim Hart", roles: ["analyst"], org_unit: "Intel North" }),
+];
+
+const CASE_ROWS = (): NonNullable<AdminConduitOptions["cases"]> => [
+  { id: "c-fm", name: "Fenwick Moor throw-overs", unit: NORTH, dataset: { id: "pid", name: "Prison Intelligence Dataset (synthetic demo)" }, authors: [{ id: "p-priya", name: "Priya Shah" }], no_author: false },
+  { id: "c-oc", name: "Old contraband review", unit: NORTH, dataset: { id: "pid", name: "Prison Intelligence Dataset (synthetic demo)" }, authors: [{ id: "p-chris", name: "Chris Byrne" }], no_author: true },
+  { id: "c-home", name: "Prison Intelligence Dataset (synthetic demo)", unit: NORTH, dataset: { id: "pid", name: "Prison Intelligence Dataset (synthetic demo)" }, authors: [], no_author: true, home: true },
+];
+
+interface World {
+  app: Express;
+  conduit: AdminConduit;
+  cookie: string;
+  csrf: string;
+}
+
+async function world(rights: string[] = [MANAGE_PEOPLE, "administer_system"], options: Partial<AdminConduitOptions> = {}): Promise<World> {
+  const token = bearer();
+  const conduit = await adminConduit({
+    readers: [{ token, rights, clearance: "SECRET", codes: ["H"] }],
+    people: PEOPLE.map((p) => ({ ...p })),
+    units: [NORTH, SOUTH],
+    cases: CASE_ROWS(),
+    ...options,
+  });
+  stops.push(conduit);
+  const app = createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: PAGES,
+    tree: "govuk",
+    forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+  });
+  const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+  const home = await request(app).get("/").set("Cookie", cookie);
+  conduit.calls.splice(0);
+  return { app, conduit, cookie, csrf: csrfFromPage(home.text) };
+}
+
+const getAs = (w: { app: Express; cookie: string }, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
+const postTo = (w: { app: Express; cookie: string; csrf: string }, path: string, fields: Record<string, string | string[]>) => {
+  const pairs: [string, string][] = [["_csrf", w.csrf]];
+  for (const [k, v] of Object.entries(fields)) for (const one of Array.isArray(v) ? v : [v]) pairs.push([k, one]);
+  return request(w.app).post(path).set("Cookie", w.cookie).type("form").send(new URLSearchParams(pairs).toString());
+};
+const writes = (c: { calls: { method: string; url: string; body?: string }[] }): string[] => c.calls.filter((x) => x.method !== "GET").map((x) => `${x.method} ${x.url} ${x.body ?? ""}`.trim());
+const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";
+const said = (html: string): string => textOf(mainOf(html)).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const tableRows = (html: string): string[] =>
+  [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
+    [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string).replace(/&quot;/g, '"').replace(/\s+/g, " ").trim()).join(" | "),
+  );
+const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=|name="_csrf" value=)"[^"]*"/g, '$1"T"');
+async function isNotFound(w: World, res: { status: number; text: string }): Promise<boolean> {
+  const nowhere = await getAs(w, NOWHERE);
+  return res.status === 404 && steady(res.text) === steady(nowhere.text);
+}
+const scriptsOff = (html: string): string[] => {
+  const found: string[] = [];
+  for (const s of strip(html).matchAll(/<script\b([^>]*)>/g)) if (!/type="application\/json"/.test(s[1] as string)) found.push("a script");
+  if (/\son[a-z]+\s*=/i.test(strip(html))) found.push("an event handler");
+  return found;
+};
+
+describe("Admin › Organisation and units (R89)", () => {
+  it("OU1: the organisation's name with Change, each unit with its people, datasets and cases, and each person whose unit is not on the list", async () => {
+    const w = await world();
+    const res = await getAs(w, UNITS);
+    expect(res.status).toBe(200);
+    expect(tableRows(res.text)).toEqual([`${NORTH} | 4 | 0 | 0`, `${SOUTH} | 0 | 0 | 0`]);
+    expect(said(res.text)).toContain(UW.notOnTheList(1));
+    expect(said(res.text)).toContain(UW.personNotOnTheList("Kim Hart", "Intel North"));
+    expect(mainOf(res.text)).toContain('href="/admin?section=themes"');
+    expect(said(res.text)).toContain(UW.unitsSays);
+    // Another unit's counts not sent are said as not counted, never as none.
+    const uncounted = await world(undefined, { units_answer: { status: 200, body: { units: [{ name: SOUTH, people: null, datasets: null, cases: null }], not_on_the_list: [] } } });
+    expect(tableRows((await getAs(uncounted, UNITS)).text)).toEqual([`${SOUTH} | ${UW.notCounted} | ${UW.notCounted} | ${UW.notCounted}`]);
+  });
+
+  it("OU2: Add a unit is one POST of exactly the name, a 303 and a banner said once; a duplicate or a blank name is said at the field, the words kept", async () => {
+    const w = await world();
+    const done = await postTo(w, UNITS, { action: "add", name: "  Intelligence unit, East " });
+    expect([done.status, done.headers["location"]]).toEqual([303, UNITS]);
+    expect(writes(w.conduit)).toEqual(['POST /v1/admin/units {"name":"  Intelligence unit, East "}']);
+    const after = await getAs(w, UNITS);
+    expect(said(after.text)).toContain(UW.added("Intelligence unit, East"));
+    expect(said((await getAs(w, UNITS)).text)).not.toContain(UW.added("Intelligence unit, East"));
+    for (const [typed, sentence, status] of [["intelligence UNIT,  north", UW.taken, 409], ["   ", UW.enterName, 422], ["x".repeat(61), UW.tooLong, 422]] as const) {
+      w.conduit.calls.splice(0);
+      const res = await postTo(w, UNITS, { action: "add", name: typed });
+      expect(res.status, typed).toBe(status);
+      expect(mainOf(res.text), typed).toMatch(/govuk-error-summary/);
+      expect(said(res.text), typed).toContain(sentence);
+      expect(/<input\b[^>]*id="unit-name"[^>]*>/.exec(mainOf(res.text))?.[0], typed).toContain(`value="${typed}"`);
+      expect(res.text, typed).not.toContain("unit_taken");
+    }
+  });
+
+  it("OU3: a unit's page offers Remove only when nothing belongs to it; a removal is one DELETE, a 303 and a banner; a refused one is said", async () => {
+    const w = await world();
+    const north = await getAs(w, `${UNITS}&unit=${encodeURIComponent(NORTH)}`);
+    expect(north.status).toBe(200);
+    expect(said(north.text)).toContain(UW.notRemovable);
+    expect(mainOf(north.text)).not.toMatch(/<form\b/);
+    const south = await getAs(w, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
+    expect(said(south.text)).toContain(UW.removable);
+    w.conduit.calls.splice(0);
+    const gone = await postTo(w, UNITS, { action: "remove", unit: SOUTH });
+    expect([gone.status, gone.headers["location"]]).toEqual([303, UNITS]);
+    expect(writes(w.conduit)).toEqual([`DELETE /v1/admin/units/${encodeURIComponent(SOUTH)}`]);
+    expect(said((await getAs(w, UNITS)).text)).toContain(UW.removed(SOUTH));
+    const refused = await postTo(w, UNITS, { action: "remove", unit: NORTH });
+    expect(refused.status).toBe(409);
+    expect(said(refused.text)).toContain(UW.notEmpty);
+    expect(await isNotFound(w, await getAs(w, `${UNITS}&unit=No%20such%20unit`))).toBe(true);
+  });
+
+  it("OU4: without manage_people the section and its writes are the page that is not there, and nothing is sent", async () => {
+    const w = await world(["administer_system"]);
+    // The Admin page names the missing right (slice A11), never the section's content.
+    const res = await getAs(w, UNITS);
+    expect(res.status).toBe(403);
+    expect(said(res.text)).toContain("Manage people");
+    expect(said(res.text)).not.toContain(NORTH);
+    w.conduit.calls.splice(0);
+    const posted = await postTo(w, UNITS, { action: "add", name: "East" });
+    // The route judges a write: asked once, refused, said as the missing right, and nothing added.
+    expect(posted.status).not.toBe(303);
+    expect(said((await getAs(await world(), UNITS)).text)).not.toContain("East");
+  });
+});
+
+describe("Admin › Cases (R90)", () => {
+  it("AC1: every case of the unit with the dataset it reads, its unit and Author, No Author flagged; a case's page says who can work it; never its contents", async () => {
+    const w = await world();
+    const res = await getAs(w, CASES);
+    expect(res.status).toBe(200);
+    expect(tableRows(res.text)).toEqual([
+      `Fenwick Moor throw-overs | Prison Intelligence Dataset (synthetic demo) | ${NORTH} | Priya Shah`,
+      `Old contraband review | Prison Intelligence Dataset (synthetic demo) | ${NORTH} | ${CW.noAuthor}`,
+      `Prison Intelligence Dataset (synthetic demo) | Prison Intelligence Dataset (synthetic demo) | ${NORTH} | ${CW.noAuthor}`,
+    ]);
+    expect(said(res.text)).toContain(CW.lede);
+    const page = await getAs(w, `${CASES}&case=c-oc`);
+    expect(said(page.text)).toContain(CW.who(NORTH));
+    expect(said(page.text)).toContain(CW.stranded);
+    // The new Author by sign-in name (Admin's people list is manage_people's, not this section's right).
+    expect(said(page.text)).toContain(CW.changeHint(NORTH));
+    // The case's id is in the form's value alone, never in the words.
+    expect(said(page.text)).not.toContain("c-oc");
+  });
+
+  it("AC2: Change Author is one PUT naming the account, a 303 and a banner; a refusal is said in the page's words", async () => {
+    const w = await world();
+    const done = await postTo(w, CASES, { action: "author", case: "c-oc", account: "p-alex" });
+    expect([done.status, done.headers["location"]]).toEqual([303, CASES]);
+    expect(writes(w.conduit)).toEqual(["PUT /v1/admin/cases/c-oc/authors/p-alex"]);
+    const after = await getAs(w, CASES);
+    expect(said(after.text)).toContain(CW.changed("p-alex", "Old contraband review"));
+    expect(tableRows(after.text)[1]).toBe(`Old contraband review | Prison Intelligence Dataset (synthetic demo) | ${NORTH} | Alex Morgan`);
+    const rae = await postTo(w, CASES, { action: "author", case: "c-fm", account: "p-rae" });
+    expect(rae.status).toBe(409);
+    expect(said(rae.text)).toContain(CW.cannot(NORTH));
+    expect(rae.text).not.toContain("who can sign in</");
+    const home = await postTo(w, CASES, { action: "author", case: "c-home", account: "p-alex" });
+    expect(said(home.text)).toContain(CW.homeCase);
+    const none = await postTo(w, CASES, { action: "author", case: "c-fm" });
+    expect(none.status).toBe(422);
+    expect(said(none.text)).toContain(CW.choose);
+  });
+
+  it("AC3: without administer_system, Admin › Cases and its writes are the page that is not there", async () => {
+    const w = await world([MANAGE_PEOPLE]);
+    const res = await getAs(w, CASES);
+    expect(res.status).toBe(403);
+    expect(said(res.text)).toContain("Administer system");
+    expect(said(res.text)).not.toContain("Fenwick");
+    const posted = await postTo(w, CASES, { action: "author", case: "c-oc", account: "p-alex" });
+    expect(posted.status).not.toBe(303);
+    expect(writes(w.conduit).filter((x) => x.startsWith("PUT"))).toEqual([]);
+  });
+});
+
+describe("Admin › a person (R89, R90)", () => {
+  it("PR1: what the person can reach, by unit, datasets, role, clearance and codes, and the unit chosen from the list, never typed", async () => {
+    const w = await world();
+    const res = await getAs(w, "/admin?section=people&person=p-priya");
+    expect(res.status).toBe(200);
+    expect(said(res.text)).toContain(PW.reachHeading("Priya Shah"));
+    expect(said(res.text)).toContain(PW.reachWorks);
+    expect(said(res.text)).toContain(NORTH);
+    expect(choicesOf(res.text, "org_unit").map((c) => c.value)).toEqual([NORTH, SOUTH]);
+    expect(choicesOf(res.text, "org_unit").filter((c) => c.checked).map((c) => c.value)).toEqual([NORTH]);
+    const kim = await getAs(w, "/admin?section=people&person=p-kim");
+    expect(said(kim.text)).toContain(PW.unitOffList("Intel North"));
+    expect(said(kim.text)).toContain(PW.reachNotOnList("Intel North"));
+    expect(mainOf(res.text)).not.toMatch(/<input\b[^>]*name="org_unit"[^>]*type="text"/);
+  });
+});
+
+describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendment 14)", () => {
+  async function dashWorld(): Promise<{ app: Express; conduit: DashboardsConduit; cookie: string; csrf: string }> {
+    const token = bearer();
+    const conduit = await dashboardsConduit({
+      readers: [{ token, rights: [MANAGE_DASHBOARDS], clearance: "SECRET" }],
+      dashboards: [{ client_id: "osprey-dashboard-orders", account_id: "svc-1", name: "orders", clearance: "OFFICIAL", org_unit: NORTH, chosen: ["c-fm"] }],
+      cases: [{ id: "c-fm", name: "Fenwick Moor throw-overs" }, { id: "c-wf", name: "Wing F phones" }],
+    });
+    stops.push(conduit);
+    const app = createApp({
+      store: new MemorySessionStore({ clock: testClock() }),
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const home = await request(app).get("/").set("Cookie", cookie);
+    conduit.calls.splice(0);
+    return { app, conduit, cookie, csrf: csrfFromPage(home.text) };
+  }
+
+  it("DC1: a dashboard's page ticks the cases it pulls; Save is one PUT of exactly the ticked ids, a 303 and a banner; a refused choice is said", async () => {
+    const w = await dashWorld();
+    const list = await getAs(w, DASHBOARDS);
+    expect(mainOf(list.text)).toContain('href="/admin?section=dashboards&amp;cases=osprey-dashboard-orders"');
+    const page = await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`);
+    expect(page.status).toBe(200);
+    expect(choicesOf(page.text, "case_ids").map((c) => [c.label, c.checked])).toEqual([["Fenwick Moor throw-overs", true], ["Wing F phones", false]]);
+    w.conduit.calls.splice(0);
+    const done = await postTo(w, DASHBOARDS, { action: "cases", client: "osprey-dashboard-orders", case_ids: ["c-fm", "c-wf"] });
+    expect([done.status, done.headers["location"]]).toEqual([303, `${DASHBOARDS}&cases=osprey-dashboard-orders`]);
+    expect(writes(w.conduit)).toEqual(['PUT /v1/admin/dashboards/osprey-dashboard-orders/cases {"case_ids":["c-fm","c-wf"]}']);
+    const after = await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`);
+    expect(said(after.text)).toContain(DW.casesSaved("osprey-dashboard-orders"));
+    expect(choicesOf(after.text, "case_ids").filter((c) => c.checked).length).toBe(2);
+    const none = await postTo(w, DASHBOARDS, { action: "cases", client: "osprey-dashboard-orders" });
+    expect(none.status).toBe(303);
+    expect(writes(w.conduit).at(-1)).toBe('PUT /v1/admin/dashboards/osprey-dashboard-orders/cases {"case_ids":[]}');
+    const refused = await postTo(w, DASHBOARDS, { action: "cases", client: "osprey-dashboard-orders", case_ids: ["c-elsewhere"] });
+    expect(refused.status).toBe(422);
+    expect(said(refused.text)).toContain(DW.caseRefused);
+    const unknown = await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-gone`);
+    expect(unknown.status).toBe(404);
+  });
+});
+
+describe("the access pages with scripts off", () => {
+  it("AX1: each page is whole without a script", async () => {
+    const w = await world();
+    for (const path of [UNITS, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`, CASES, `${CASES}&case=c-oc`, "/admin?section=people&person=p-priya"]) {
+      const res = await getAs(w, path);
+      expect(res.status, path).toBe(200);
+      expect(scriptsOff(res.text), path).toEqual([]);
+    }
+  });
+});

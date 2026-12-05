@@ -22,10 +22,10 @@
 <p>{{ words.unitsSays }}</p>
 {% if view.units.length %}
 {% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
-{% set rows = [] %}{% for u in view.units %}{% set rows = (rows.push([{ html: '<a href="' + (u.href | escape) + '">' + (u.name | escape) + '</a>' }, { text: u.people }, { text: u.datasets }, { text: u.cases }]), rows) %}{% endfor %}
+{% set rows = [] %}{% for u in view.units %}{% set rows = (rows.push([{ html: '<a href="' + (u.href | escape) + '">' + (u.name | escape) + '</a>' }, { text: u.people if u.people !== none else words.notCounted }, { text: u.datasets if u.datasets !== none else words.notCounted }, { text: u.cases if u.cases !== none else words.notCounted }]), rows) %}{% endfor %}
 {{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% else %}
-<p>{{ words.none }}</p>
+<p>{{ words.noUnits }}</p>
 {% endif %}
 {% if view.notOnTheList.length %}{{ warning({ text: words.notOnTheList(view.notOnTheList.length) }) }}
 <ul>{% for p in view.notOnTheList %}<li>{{ p }}</li>{% endfor %}</ul>
@@ -39,10 +39,10 @@
 {% elif view.kind == "unit" %}
 {% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem }] }) }}
 {% endif %}<h2 id="unit">{{ view.unit.name }}</h2>
-{{ summaryList({ rows: [{ key: words.people, value: view.unit.people }, { key: words.datasets, value: view.unit.datasets }, { key: words.cases, value: view.unit.cases }] }) }}
+{{ summaryList({ rows: [{ key: words.people, value: view.unit.people if view.counted else words.notCounted }, { key: words.datasets, value: view.unit.datasets if view.counted else words.notCounted }, { key: words.cases, value: view.unit.cases if view.counted else words.notCounted }] }) }}
 <h2 id="remove">{{ words.removeHeading }}</h2>
-{% if view.empty %}
-<p>{{ words.removable }}</p>
+{% if view.empty or not view.counted %}
+<p>{{ words.removable if view.counted else words.uncounted }}</p>
 <form method="post" action="{{ sectionHref }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="remove">
