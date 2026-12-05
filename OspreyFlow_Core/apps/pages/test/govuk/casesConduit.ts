@@ -193,9 +193,10 @@ export interface HistoryEntry {
   level: Level | null;
 }
 
-/** A person the directory holds, for who may be a case's Author (`_may_be_the_author`). */
+/** A person the directory holds, for who may be a case's Author (`_author_candidates`): an account id and, apart from it, a name. */
 export interface Person {
   id: string;
+  name?: string;
   unit: string;
   works_cases: boolean;
   enabled: boolean;
@@ -625,6 +626,25 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       views.splice(views.indexOf(view), 1);
       res.statusCode = 204;
       return void res.end();
+    }
+    // Who may be the Author (the access pages review M1), in the real route's order: router, bearer, `work_cases`, the case's gate
+    // (Author), then each enabled person of the case's unit holding `work_cases`, by name, but its Author: an id apart from a name.
+    const candidatesRoute = /^\/v1\/investigations\/([^/]+)\/author-candidates$/.exec(path);
+    if (candidatesRoute) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf();
+      if (reader === undefined) return;
+      if (!reader.rights.includes("work_cases")) return send(403, rightRefusal("work_cases"));
+      const found = cases.find((c) => c.id === candidatesRoute[1]);
+      const level = found ? reader.levels[found.id] : undefined;
+      if (!found || found.owning_unit !== reader.unit || level === undefined) return send(404, NOT_FOUND_CASE);
+      if (level !== "author") return send(403, { detail: "author access is needed on this case" });
+      const authors = new Set(found.access?.authors ?? []);
+      const offered = (options.people ?? [])
+        .filter((p) => p.enabled && p.unit === found.owning_unit && p.works_cases && !authors.has(p.id))
+        .map((p) => ({ id: p.id, name: p.name ?? p.id }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      return send(200, offered);
     }
     // Hand over (R90), in the real route's order: router, bearer, `work_cases`, the case's gate (Author), the home case, who may be the
     // Author, then the change.

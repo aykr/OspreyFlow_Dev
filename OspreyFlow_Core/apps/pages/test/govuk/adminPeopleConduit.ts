@@ -77,7 +77,13 @@ export interface Reader {
   codes?: string[];
   /** Their roles, as `GET /v1/me` names them. */
   roles?: string[];
+  /** Their unit (`GET /v1/me`'s `org_unit`); "unit-north" when not given. Admin's case, unit and reach reads are held to it, as the
+   *  real routes are (the access pages review M3). */
+  unit?: string;
 }
+
+/** The reader's unit, as the real principal carries it. */
+const unitOfReader = (reader: Reader): string => reader.unit ?? "unit-north";
 
 export interface Account {
   id: string;
@@ -368,7 +374,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       "/v1/me": (reader) =>
         options.me_answer
           ? send(options.me_answer.status, options.me_answer.body)
-          : send(200, { id: `id-${reader.token.slice(0, 6)}`, clearance: reader.clearance ?? "OFFICIAL-SENSITIVE", org_unit: "unit-north", roles: reader.roles ?? [], receivable_handling_codes: reader.codes ?? ["OPEN"] }),
+          : send(200, { id: `id-${reader.token.slice(0, 6)}`, clearance: reader.clearance ?? "OFFICIAL-SENSITIVE", org_unit: unitOfReader(reader), roles: reader.roles ?? [], receivable_handling_codes: reader.codes ?? ["OPEN"] }),
       "/v1/handling-scheme": () =>
         options.scheme_answer
           ? send(options.scheme_answer.status, options.scheme_answer.body)
@@ -407,23 +413,36 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
     const reachOf = /^\/v1\/admin\/people\/([^/]+)\/reach$/.exec(path);
     const oneUnit = /^\/v1\/admin\/units\/([^/]+)$/.exec(path);
     const changeAuthor = /^\/v1\/admin\/cases\/([^/]+)\/authors\/([^/]+)$/.exec(path);
-    // R90: Admin › Cases (`administer_system`): every case of the world, and Change Author with the route's refusals, in its order.
-    if (path === "/v1/admin/cases" || changeAuthor) {
+    const candidatesOf = /^\/v1\/admin\/cases\/([^/]+)\/author-candidates$/.exec(path);
+    // R90: Admin › Cases (`administer_system`): every case of the administrator's unit, its Change Author choice (the people of the
+    // case's unit who may be its Author, by id and name, besides its Author) and Change Author, with the routes' refusals in their order;
+    // another unit's case is the missing case's 404 (the access pages review M1 and M3).
+    if (path === "/v1/admin/cases" || changeAuthor || candidatesOf) {
       if (req.method !== (changeAuthor ? "PUT" : "GET")) return send(405, { detail: "Method Not Allowed" });
       const header = req.headers["authorization"];
       const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "Not authenticated" });
       if (!reader.rights.includes("administer_system")) return send(403, { detail: { error: "right_required", right: "administer_system" } });
-      const cases = options.cases ?? [];
-      if (!changeAuthor) return send(200, cases.map((c) => ({ ...c, authors: c.authors.map((a) => ({ ...a })) })));
-      const found = cases.find((c) => c.id === decodeURIComponent(changeAuthor[1] as string));
+      const cases = (options.cases ?? []).filter((c) => c.unit === unitOfReader(reader));
+      const mayBeAuthor = (p: Account, unit: string): boolean =>
+        p.enabled && p.org_unit === unit && (p.roles.includes("analyst") || p.roles.includes("data_engineer"));
+      if (path === "/v1/admin/cases") return send(200, cases.map((c) => ({ ...c, authors: c.authors.map((a) => ({ ...a })) })));
+      const found = cases.find((c) => c.id === decodeURIComponent(((changeAuthor ?? candidatesOf) as RegExpExecArray)[1] as string));
       if (found === undefined) return send(404, { detail: { error: "case_not_found" } });
+      if (candidatesOf) {
+        const authors = new Set(found.authors.map((a) => a.id));
+        return send(200, options.people
+          .filter((p) => mayBeAuthor(p, found.unit) && !authors.has(p.id))
+          .map((p) => ({ id: p.id, name: p.name }))
+          .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)));
+      }
+      if (!changeAuthor) return send(405, { detail: "Method Not Allowed" });
       if (found.home) return send(409, { detail: { error: "home_case_kept", message: "this is its dataset's home case" } });
       const account = decodeURIComponent(changeAuthor[2] as string);
       const who = options.people.find((p) => p.id === account);
-      const works = who !== undefined && who.enabled && who.org_unit === found.unit && (who.roles.includes("analyst") || who.roles.includes("data_engineer"));
-      if (!works) return send(409, { detail: { error: "cannot_be_the_author", message: `${account} can't be this case's Author: its Author is an Analyst in ${found.unit} who can sign in` } });
+      const works = who !== undefined && mayBeAuthor(who, found.unit);
+      if (!works || who === undefined) return send(409, { detail: { error: "cannot_be_the_author", message: `${account} can't be this case's Author: its Author is an Analyst in ${found.unit} who can sign in` } });
       found.authors = [{ id: account, name: who.name }];
       found.no_author = false;
       return send(204);
@@ -442,7 +461,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (oneUnit) {
         const name = decodeURIComponent(oneUnit[1] as string);
         if (!options.units.includes(name)) return send(404, { detail: { error: "unit_not_found", message: `${name} is not on the list` } });
-        if (options.people.some((p) => p.org_unit === name)) return send(409, { detail: { error: "unit_not_empty", message: `${name} can be removed only when no person, dataset or case belongs to it` } });
+        if (options.people.some((p) => p.org_unit === name) || (options.cases ?? []).some((c) => c.unit === name)) return send(409, { detail: { error: "unit_not_empty", message: `${name} can be removed only when no person, dataset or case belongs to it` } });
         options.units = options.units.filter((u) => u !== name);
         return send(204);
       }
@@ -472,12 +491,16 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (path === "/v1/admin/units") {
         if (options.units_answer) return send(options.units_answer.status, options.units_answer.body);
         return send(200, {
-          units: listed.map((name) => ({ name, people: options.people.filter((p) => p.org_unit === name).length, datasets: 0, cases: 0 })),
+          // Review S1: only the administrator's own unit is counted; another unit is named, its counts null.
+          units: listed.map((name) => name === unitOfReader(reader)
+            ? { name, people: options.people.filter((p) => p.org_unit === name).length, datasets: 0, cases: (options.cases ?? []).filter((c) => c.unit === name).length }
+            : { name, people: null, datasets: null, cases: null }),
           not_on_the_list: options.people.filter((p) => !listed.includes(p.org_unit ?? "")).map((p) => ({ id: p.id, name: p.name, unit: p.org_unit ?? null })),
         });
       }
       const who = options.people.find((p) => p.id === decodeURIComponent((reachOf as RegExpExecArray)[1] as string));
-      if (who === undefined) return send(404, { detail: { error: "person_not_found" } });
+      // Another unit's person is the missing person's 404 (`person_reach_route`).
+      if (who === undefined || who.org_unit !== unitOfReader(reader)) return send(404, { detail: { error: "person_not_found" } });
       const works = who.roles.includes("analyst") || who.roles.includes("data_engineer");
       return send(200, {
         unit: who.org_unit ?? null,

@@ -63,7 +63,7 @@ const CASES: Case[] = [
     brief: { priority: "", requirements: [] },
     access: {
       authors: ["acct-author"],
-      names: { "acct-author": "Avery Author", alex: "Alex Analyst" },
+      names: { "acct-author": "Avery Author", "acct-alex": "Alex Analyst" },
       dashboards: ["dash-1"],
       history: [
         { changed_at: "2026-08-01T09:05:00Z", changed_by: "acct-author", action: "create", subject: "acct-author", level: "author" },
@@ -78,11 +78,13 @@ const CASES: Case[] = [
 /** Every account id in the world: none may be on a page. */
 const ACCOUNT_IDS = ["acct-author", "acct-old", "acct-zed", "dash-1"];
 
+/** The directory: each person's account id apart from their name, as Keycloak's user id is apart from the name they sign in with (the
+ *  access pages review M1: a page that sent what a person types would send no id the Conduit holds). */
 const PEOPLE: Person[] = [
-  { id: "alex", unit: UNIT, works_cases: true, enabled: true },
-  { id: "rae", unit: UNIT, works_cases: false, enabled: true },
-  { id: "fay", unit: "Intelligence unit, South", works_cases: true, enabled: true },
-  { id: "gone", unit: UNIT, works_cases: true, enabled: false },
+  { id: "acct-alex", name: "Alex Analyst", unit: UNIT, works_cases: true, enabled: true },
+  { id: "acct-rae", name: "Rae Reader", unit: UNIT, works_cases: false, enabled: true },
+  { id: "acct-fay", name: "Fay Far", unit: "Intelligence unit, South", works_cases: true, enabled: true },
+  { id: "acct-gone", name: "Gil Gone", unit: UNIT, works_cases: true, enabled: false },
 ];
 
 type Who = "author" | "editor" | "reader" | "authorNoWork";
@@ -197,6 +199,24 @@ const whoProblems = (html: string, unit: string): string[] => {
   return found;
 };
 
+/** A refused Hand over: the error summary linked to the choice, the same sentence at it, the person chosen still chosen (none for one
+ *  the page never offered). */
+const chooseProblems = (html: string, sentence: string, chosen: string | undefined): string[] => {
+  const found: string[] = [];
+  const summary = /<div class="govuk-error-summary"[\s\S]*?<\/ul>/.exec(mainOf(html))?.[0] ?? "";
+  if (!summary.includes(`href="#new-author"`) || !tidy(unescape(textOf(summary))).includes(sentence)) found.push(`the summary is ${JSON.stringify(tidy(textOf(summary)))}`);
+  const checked = [...mainOf(html).matchAll(/<input\b[^>]*name="account"[^>]*>/g)].map((m) => m[0]).filter((i) => /\schecked\b/.test(i)).map((i) => attr(i, "value"));
+  if (JSON.stringify(checked) !== JSON.stringify(chosen === undefined ? [] : [chosen])) found.push(`the choice holds ${JSON.stringify(checked)}`);
+  if (!/govuk-error-message/.test(mainOf(html))) found.push("the choice says no error");
+  return found;
+};
+
+/** The people the Hand over page offers, by the name each radio says. */
+const offeredOf = (html: string): string[] =>
+  [...mainOf(html).matchAll(/<input\b([^>]*)>\s*<label[^>]*>([\s\S]*?)<\/label>/g)]
+    .filter((m) => attr(m[1] as string, "name") === "account")
+    .map((m) => tidy(textOf(m[2] as string)));
+
 /** A refused edit page: the error summary linked to the field, the same sentence at the field, the words typed kept. */
 const editProblems = (html: string, sentence: string, field: string, typed: string): string[] => {
   const found: string[] = [];
@@ -288,25 +308,32 @@ describe("A case's settings on the GOV.UK tree (scenario CS, R90)", () => {
     expect(page.status).toBe(200);
     expect(mainText(page.text)).toContain(SETTINGS_WORDS.handSays);
     expect(mainText(page.text)).toContain(SETTINGS_WORDS.newAuthorHint(UNIT));
-    const refusals: [string, string][] = [
-      ["rae", SETTINGS_WORDS.cannotBeAuthor(UNIT)],
-      ["fay", SETTINGS_WORDS.cannotBeAuthor(UNIT)],
-      ["gone", SETTINGS_WORDS.cannotBeAuthor(UNIT)],
-      ["   ", SETTINGS_WORDS.enterAuthor],
+    // The access pages review M1: the people who may be the Author are offered by name, each radio sending their account id; no one
+    // else (a Reports viewer, another unit's Analyst, a disabled person) is offered, and nothing is typed.
+    expect(offeredOf(page.text)).toEqual(["Alex Analyst"]);
+    expect(page.text).toContain('value="acct-alex"');
+    expect(page.text).not.toMatch(/<input\b[^>]*name="account"[^>]*type="text"/);
+    // A forged id, and the name a person signs in with, are refused as the route refuses them.
+    const refusals: [string, string, string | undefined][] = [
+      ["acct-rae", SETTINGS_WORDS.cannotBeAuthor(UNIT), undefined],
+      ["acct-fay", SETTINGS_WORDS.cannotBeAuthor(UNIT), undefined],
+      ["acct-gone", SETTINGS_WORDS.cannotBeAuthor(UNIT), undefined],
+      ["alex", SETTINGS_WORDS.cannotBeAuthor(UNIT), undefined],
+      ["   ", SETTINGS_WORDS.enterAuthor, undefined],
     ];
-    for (const [typed, sentence] of refusals) {
+    for (const [sent, sentence, chosen] of refusals) {
       w.conduit.calls.splice(0);
-      const res = await postAs(w, s, [["action", "hand"], ["case", "c-harbour"], ["account", typed]]);
-      expect(editProblems(res.text, sentence, "new-author", typed), typed).toEqual([]);
-      expect(res.text, typed).not.toContain("cannot_be_the_author");
-      expect(res.text, typed).not.toContain("who can sign in</");
+      const res = await postAs(w, s, [["action", "hand"], ["case", "c-harbour"], ["account", sent]]);
+      expect(chooseProblems(res.text, sentence, chosen), sent).toEqual([]);
+      expect(res.text, sent).not.toContain("cannot_be_the_author");
+      expect(res.text, sent).not.toContain("who can sign in</");
     }
     w.conduit.calls.splice(0);
-    const done = await postAs(w, s, [["action", "hand"], ["case", "c-harbour"], ["account", "alex"]]);
+    const done = await postAs(w, s, [["action", "hand"], ["case", "c-harbour"], ["account", "acct-alex"]]);
     expect([done.status, done.headers["location"]]).toEqual([303, settingsOf("c-harbour")]);
-    expect(writes(w.conduit)).toEqual(["PUT /v1/investigations/c-harbour/author/alex "]);
+    expect(writes(w.conduit)).toEqual(["PUT /v1/investigations/c-harbour/author/acct-alex "]);
     const after = await getAs(w, s, settingsOf("c-harbour"));
-    expect(mainText(after.text)).toContain(SETTINGS_WORDS.nowAuthor("alex"));
+    expect(mainText(after.text)).toContain(SETTINGS_WORDS.nowAuthor("Alex Analyst"));
     // The one handing over is an Editor now: the store answers so, and the page offers no Change or Hand over.
     expect(summaryOf(after.text)[3]).toBe(`Author: Alex Analyst`);
     // ADR-106: the access answer names only the accounts it carries (the Author, now Alex), so the one who handed over has no name here.
@@ -314,8 +341,8 @@ describe("A case's settings on the GOV.UK tree (scenario CS, R90)", () => {
     // A home case is kept.
     const home = await world({}, undefined, { "c-harbour": "ds-home" });
     const hs = await home.as("author");
-    const kept = await postAs(home, hs, [["action", "hand"], ["case", "c-harbour"], ["account", "alex"]]);
-    expect(editProblems(kept.text, SETTINGS_WORDS.homeCaseAuthor, "new-author", "alex")).toEqual([]);
+    const kept = await postAs(home, hs, [["action", "hand"], ["case", "c-harbour"], ["account", "acct-alex"]]);
+    expect(chooseProblems(kept.text, SETTINGS_WORDS.homeCaseAuthor, "acct-alex")).toEqual([]);
   });
 
   it("CS66: the edit pages and the writes are offered to the Author holding work_cases alone; any other edit, or a case not theirs, is a page that is not there", async () => {
@@ -399,16 +426,22 @@ describe("A case's settings on the GOV.UK tree (scenario CS, R90)", () => {
       const w = await world({}, undefined, { "c-harbour": "ds-home" });
       const s = await w.as("author");
       const put = (token: string, account: string) => fetch(`${w.conduit.url}/v1/investigations/c-harbour/author/${account}`, { method: "PUT", headers: { Authorization: `Bearer ${token}` } });
-      expect((await put(s.token, "alex")).status).toBe(409);
+      expect((await put(s.token, "acct-alex")).status).toBe(409);
       const plain = await world();
       const ps = await plain.as("author");
       const put2 = (token: string, account: string) => fetch(`${plain.conduit.url}/v1/investigations/c-harbour/author/${account}`, { method: "PUT", headers: { Authorization: `Bearer ${token}` } });
-      expect((await put2(ps.token, "rae")).status).toBe(409);
+      expect((await put2(ps.token, "acct-rae")).status).toBe(409);
       const ed = await plain.as("editor");
-      expect((await put2(ed.token, "alex")).status).toBe(403);
+      expect((await put2(ed.token, "acct-alex")).status).toBe(403);
       const nw = await plain.as("authorNoWork");
-      expect((await put2(nw.token, "alex")).status).toBe(403);
-      expect((await put2(ps.token, "alex")).status).toBe(200);
+      expect((await put2(nw.token, "acct-alex")).status).toBe(403);
+      // The name a person signs in with is no account id: refused, as the real route refuses it (the access pages review M1).
+      expect((await put2(ps.token, "alex")).status).toBe(409);
+      const listed = await fetch(`${plain.conduit.url}/v1/investigations/c-harbour/author-candidates`, { headers: { Authorization: `Bearer ${ps.token}` } });
+      expect(await listed.json()).toEqual([{ id: "acct-alex", name: "Alex Analyst" }]);
+      const notAuthor = await fetch(`${plain.conduit.url}/v1/investigations/c-harbour/author-candidates`, { headers: { Authorization: `Bearer ${ed.token}` } });
+      expect(notAuthor.status).toBe(403);
+      expect((await put2(ps.token, "acct-alex")).status).toBe(200);
     });
   });
 });

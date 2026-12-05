@@ -59,6 +59,7 @@ const PEOPLE = [
 const CASE_ROWS = (): NonNullable<AdminConduitOptions["cases"]> => [
   { id: "c-fm", name: "Fenwick Moor throw-overs", unit: NORTH, dataset: { id: "pid", name: "Prison Intelligence Dataset (synthetic demo)" }, authors: [{ id: "p-priya", name: "Priya Shah" }], no_author: false },
   { id: "c-oc", name: "Old contraband review", unit: NORTH, dataset: { id: "pid", name: "Prison Intelligence Dataset (synthetic demo)" }, authors: [{ id: "p-chris", name: "Chris Byrne" }], no_author: true },
+  { id: "c-south", name: "East's own case", unit: "Intelligence unit, East", dataset: null, authors: [{ id: "p-sam", name: "Sam South" }], no_author: false },
   { id: "c-home", name: "Prison Intelligence Dataset (synthetic demo)", unit: NORTH, dataset: { id: "pid", name: "Prison Intelligence Dataset (synthetic demo)" }, authors: [], no_author: true, home: true },
 ];
 
@@ -69,10 +70,11 @@ interface World {
   csrf: string;
 }
 
-async function world(rights: string[] = [MANAGE_PEOPLE, "administer_system"], options: Partial<AdminConduitOptions> = {}): Promise<World> {
+async function world(rights: string[] = [MANAGE_PEOPLE, "administer_system"], options: Partial<AdminConduitOptions> = {}, unit = NORTH): Promise<World> {
   const token = bearer();
   const conduit = await adminConduit({
-    readers: [{ token, rights, clearance: "SECRET", codes: ["H"] }],
+    // The access pages review M3: the administrator is of a unit, and every read is held to it as the real routes are.
+    readers: [{ token, rights, clearance: "SECRET", codes: ["H"], unit }],
     people: PEOPLE.map((p) => ({ ...p })),
     units: [NORTH, SOUTH],
     cases: CASE_ROWS(),
@@ -124,7 +126,8 @@ describe("Admin › Organisation and units (R89)", () => {
     const w = await world();
     const res = await getAs(w, UNITS);
     expect(res.status).toBe(200);
-    expect(tableRows(res.text)).toEqual([`${NORTH} | 4 | 0 | 0`, `${SOUTH} | 0 | 0 | 0`]);
+    // Review S1: the administrator's own unit is counted; another unit is named, not counted.
+    expect(tableRows(res.text)).toEqual([`${NORTH} | 4 | 0 | 3`, `${SOUTH} | ${UW.notCounted} | ${UW.notCounted} | ${UW.notCounted}`]);
     expect(said(res.text)).toContain(UW.notOnTheList(1));
     expect(said(res.text)).toContain(UW.personNotOnTheList("Kim Hart", "Intel North"));
     expect(mainOf(res.text)).toContain('href="/admin?section=themes"');
@@ -159,13 +162,20 @@ describe("Admin › Organisation and units (R89)", () => {
     expect(north.status).toBe(200);
     expect(said(north.text)).toContain(UW.notRemovable);
     expect(mainOf(north.text)).not.toMatch(/<form\b/);
+    // Another unit is not counted for this administrator (review S1): its page says so, and Remove is offered as R89 has it today,
+    // the route checking emptiness (holding removal to Manage the organisation is task C3's, on this lane's FS8).
     const south = await getAs(w, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
-    expect(said(south.text)).toContain(UW.removable);
-    w.conduit.calls.splice(0);
-    const gone = await postTo(w, UNITS, { action: "remove", unit: SOUTH });
+    expect(said(south.text)).toContain(UW.notCounted);
+    expect(said(south.text)).toContain(UW.uncounted);
+    // South's own administrator sees it counted, and empty: Remove is offered and done.
+    const s = await world(undefined, {}, SOUTH);
+    const own = await getAs(s, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
+    expect(said(own.text)).toContain(UW.removable);
+    s.conduit.calls.splice(0);
+    const gone = await postTo(s, UNITS, { action: "remove", unit: SOUTH });
     expect([gone.status, gone.headers["location"]]).toEqual([303, UNITS]);
-    expect(writes(w.conduit)).toEqual([`DELETE /v1/admin/units/${encodeURIComponent(SOUTH)}`]);
-    expect(said((await getAs(w, UNITS)).text)).toContain(UW.removed(SOUTH));
+    expect(writes(s.conduit)).toEqual([`DELETE /v1/admin/units/${encodeURIComponent(SOUTH)}`]);
+    expect(said((await getAs(s, UNITS)).text)).toContain(UW.removed(SOUTH));
     const refused = await postTo(w, UNITS, { action: "remove", unit: NORTH });
     expect(refused.status).toBe(409);
     expect(said(refused.text)).toContain(UW.notEmpty);
@@ -201,8 +211,12 @@ describe("Admin › Cases (R90)", () => {
     const page = await getAs(w, `${CASES}&case=c-oc`);
     expect(said(page.text)).toContain(CW.who(NORTH));
     expect(said(page.text)).toContain(CW.stranded);
-    // The new Author by sign-in name (Admin's people list is manage_people's, not this section's right).
+    // The access pages review M1: the people who may be the Author, by name, each radio sending their account id; no one typed.
     expect(said(page.text)).toContain(CW.changeHint(NORTH));
+    expect(choicesOf(page.text, "account").map((c) => [c.value, c.checked])).toEqual([["p-alex", false], ["p-priya", false]]);
+    expect(mainOf(page.text)).not.toMatch(/<input\b[^>]*name="account"[^>]*type="text"/);
+    // Another unit's case is the page that is not there (M3).
+    expect((await getAs(w, `${CASES}&case=c-south`)).status).toBe(404);
     // The case's id is in the form's value alone, never in the words.
     expect(said(page.text)).not.toContain("c-oc");
   });
@@ -213,7 +227,11 @@ describe("Admin › Cases (R90)", () => {
     expect([done.status, done.headers["location"]]).toEqual([303, CASES]);
     expect(writes(w.conduit)).toEqual(["PUT /v1/admin/cases/c-oc/authors/p-alex"]);
     const after = await getAs(w, CASES);
-    expect(said(after.text)).toContain(CW.changed("p-alex", "Old contraband review"));
+    expect(said(after.text)).toContain(CW.changed("Alex Morgan", "Old contraband review"));
+    // The name a person signs in with is no account id: refused (M1); another unit's case is not there (M3).
+    const byName = await postTo(w, CASES, { action: "author", case: "c-fm", account: "alex.morgan" });
+    expect(said(byName.text)).toContain(CW.cannot(NORTH));
+    expect((await postTo(w, CASES, { action: "author", case: "c-south", account: "p-alex" })).status).toBe(404);
     expect(tableRows(after.text)[1]).toBe(`Old contraband review | Prison Intelligence Dataset (synthetic demo) | ${NORTH} | Alex Morgan`);
     const rae = await postTo(w, CASES, { action: "author", case: "c-fm", account: "p-rae" });
     expect(rae.status).toBe(409);
@@ -248,9 +266,12 @@ describe("Admin › a person (R89, R90)", () => {
     expect(said(res.text)).toContain(NORTH);
     expect(choicesOf(res.text, "org_unit").map((c) => c.value)).toEqual([NORTH, SOUTH]);
     expect(choicesOf(res.text, "org_unit").filter((c) => c.checked).map((c) => c.value)).toEqual([NORTH]);
+    // Kim's directory unit is not on the list, so not this administrator's unit: their page warns of it, and their reach is the
+    // route's 404, said as a person not of the unit (the access pages review M3 and S2).
     const kim = await getAs(w, "/admin?section=people&person=p-kim");
     expect(said(kim.text)).toContain(PW.unitOffList("Intel North"));
-    expect(said(kim.text)).toContain(PW.reachNotOnList("Intel North"));
+    expect(said(kim.text)).toContain(PW.reachNotYours("Kim Hart"));
+    expect(said(kim.text)).not.toContain(PW.reachUnread);
     expect(mainOf(res.text)).not.toMatch(/<input\b[^>]*name="org_unit"[^>]*type="text"/);
   });
 });
