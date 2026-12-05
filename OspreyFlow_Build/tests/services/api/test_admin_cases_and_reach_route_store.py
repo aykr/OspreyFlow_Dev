@@ -56,7 +56,9 @@ CHRIS = Principal(id="chris", clearance="OFFICIAL", org_unit=NORTH, roles=["anal
 FAY = Principal(id="fay", clearance="OFFICIAL", org_unit=SOUTH, roles=["analyst"])
 
 
-def _account(p: Principal, *, enabled: bool = True, codes: list[str] | None = None) -> PersonAccount:
+def _account(
+    p: Principal, *, enabled: bool = True, codes: list[str] | None = None
+) -> PersonAccount:
     return PersonAccount(id=p.id, username=p.id, name=f"Name {p.id}", enabled=enabled,
                          roles=list(p.roles), org_unit=p.org_unit, clearance=p.clearance,
                          receivable_handling_codes=codes or [])  # fmt: skip
