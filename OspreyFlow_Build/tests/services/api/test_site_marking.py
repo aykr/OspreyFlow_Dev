@@ -115,6 +115,12 @@ class _DuckPool:
             return None
         return dict(zip([c[0] for c in cursor.description], row, strict=True))
 
+    async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
+        self.statements.append((sql, args))
+        cursor = self.con.execute(sql, list(args))
+        names = [c[0] for c in cursor.description]
+        return [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
+
     def rows(self) -> list[dict[str, Any]]:
         cursor = self.con.execute("SELECT * FROM sites ORDER BY id")
         names = [c[0] for c in cursor.description]
@@ -399,6 +405,38 @@ def test_the_marking_is_asked_in_the_stores_own_query(world: _World) -> None:
         assert "owning_unit = $2" in where
         assert "COALESCE(marking, $3) = ANY($4::text[])" in where
         assert args == (site_id, "unit-1", "OFFICIAL", cleared)
+
+
+def test_the_cases_list_leaves_out_a_site_above_the_reader_as_for_one_never_made(
+    world: _World,
+) -> None:
+    """`GET …/sites`, a case's sites (security batch S7, slice A11). A list has no site id to read
+    through `_authorized_site_at`; its gate is the store's own query (`SiteStore.list_of_case`),
+    the marking in its `WHERE` beside the owning unit, as `get_authorized` asks them (rule 3). A
+    reader below the marking is answered byte for byte as before the site was made, its audit
+    record too, so nothing says the site is there; a cleared reader is sent it."""
+    shown = world.site("PUBLIC")
+    before: dict[str, tuple[int, bytes, list[dict[str, object]]]] = {}
+    for reader in (PUBLIC, OFFICIAL, UNKNOWN):
+        world.audit.records.clear()
+        answer = world.call("GET", "", None, reader)
+        before[reader.clearance] = (answer.status_code, answer.content, list(world.audit.records))
+    hidden = world.site("SECRET")
+
+    for reader in (PUBLIC, OFFICIAL, UNKNOWN):
+        world.audit.records.clear()
+        world.pool.statements.clear()
+        answer = world.call("GET", "", None, reader)
+        assert answer.status_code == 200, answer.text
+        assert (answer.status_code, answer.content, world.audit.records) == before[reader.clearance]
+        assert hidden not in answer.text
+        ((sql, args),) = world.pool.statements
+        where = sql.split("WHERE", 1)[1]
+        assert "owning_unit = $2" in where
+        assert "COALESCE(marking, $3) = ANY($4::text[])" in where
+        assert args[1:] == ("unit-1", "OFFICIAL", SCHEME.cleared_by(reader.clearance))
+    assert [s["id"] for s in world.call("GET", "", None, PUBLIC).json()] == [shown]
+    assert [s["id"] for s in world.call("GET", "", None, SECRET).json()] == [shown, hidden]
 
 
 def test_every_site_route_reads_its_site_through_the_gate(world: _World) -> None:
