@@ -336,10 +336,10 @@ class ScheduleExecutor:
     #: Amendment 6 point 6: a case of the owner's that loads into a dataset (`scope_to_dataset`'s
     #: reach), for a pipeline whose own case does not.
     case_for_dataset: Callable[[Principal, str], Awaitable[str | None]] | None = None
-    #: ADR-140 Amendment 25 draft, decision 3: a schedule set through Load data on a dataset keeps no
-    #: case; its slot runs as the owner scoped to the pipeline's own dataset by Load data's reach
-    #: (`scope_to_dataset`), `None` when they no longer reach it. Raises `CompositeReadOnlyError` for a
-    #: composite, as `check_case` does for a case reading one.
+    #: ADR-140 Amendment 25 draft, decision 3: a schedule set through Load data on a dataset keeps
+    #: no case; its slot runs as the owner scoped to the pipeline's own dataset by Load data's reach
+    #: (`scope_to_dataset`), `None` when they no longer reach it. Raises `CompositeReadOnlyError`
+    #: for a composite, as `check_case` does for a case reading one.
     check_dataset: Callable[[Principal, str], Awaitable[Principal | None]] | None = None
 
     async def tick(self, now: datetime) -> None:

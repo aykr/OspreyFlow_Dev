@@ -15958,8 +15958,9 @@ def _schedule_executor(application: FastAPI) -> ScheduleExecutor:
         return None
 
     async def check_dataset(owner: Principal, dataset_id: str) -> Principal | None:
-        """ADR-140 Amendment 25 draft, decision 3: a schedule with no case runs as its owner scoped to
-        the pipeline's own dataset, by Load data's reach; a composite is read, never loaded."""
+        """ADR-140 Amendment 25 draft, decision 3: a schedule with no case runs as its owner
+        scoped to the pipeline's own dataset, by Load data's reach; a composite is read, never
+        loaded."""
         scoped = await scope_to_dataset(owner, dataset_id, state.investigations, state.datasets)
         if scoped is not None and await state.datasets.composites_among([dataset_id]):
             raise CompositeReadOnlyError(
