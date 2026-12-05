@@ -12,7 +12,7 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "3ae2fc75d11f82f7c195e7ccb7e2a5cd514171b38b893ff3622c71e0a0acf7c8",
+    "pdf": "312838cd206c0cd5ff7e536581f1fea9552c83817cbf631e033711afb8d47677",
     "source": "d0234dab22d9028aa2733d693b9ae91cad83ff32015b8c93b17f919d7c0c8b3e",
     "version": "2.48"
   },
@@ -22,7 +22,7 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "f043a89bb5798aab8d2be9701d35a5a31e085c04bf7f136832c4467fadeeebd4",
+    "pdf": "81df2a80e102e709b5afb881799629acad2fb7c5dcb32af2a4afe40bc9e9cb30",
     "source": "1ed66f2fd5ee3528ae2ddfe7a884182493099d3a1365415ed4cee769b58d4413",
     "version": "1.16"
   },
@@ -45,18 +45,18 @@
       "images/developer/12-verify-would-raise.png": "e00c85fa9c746c8160f12c633e97d7d508af88f495d577b9ce9f826eec5d4763",
       "images/developer/13-checks-on-load.png": "41e838f55d1448a3c20ab70bbc7f587db063982847c85015ab5a656a85c7b492"
     },
-    "pdf": "16a532d0249331d094265fbd262039f5baff7bf0a093dfef38c37f326eee096c",
+    "pdf": "49e767947e429b57f7c9e7171d79554c9aa05521d07a18b8b69f3c41fa904fef",
     "source": "eea96e07f78a08b4a8e8ee7c476b67917623d9829c232da401864f98159156ed",
     "version": "1.46"
   },
   "user-guide.md": {
-    "body": "40fdce0dc20655638ad66aea3bf85fc59254d8904441d0413c0eace7f3039a95",
+    "body": "88e6a3ac600c0a22808bf420521dacc20b267bfd3a3a8b87a870ddf919f6f558",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
       "images/user/03-start.png": "2e652492c61da862ed3ce13e800a9b41da3bc75400afbc6a7b0e8bea3aac8c98",
       "images/user/04-case-where-to-start.png": "800ee675d30dd4551269650c8e00ed3c4a7527d627f91b345a9d8908387779e2",
-      "images/user/05-canvas.png": "e45c63eb26b21158748b277eb382fec2c78b237d63e6d4ffaccb4e2cc5da28a9",
+      "images/user/05-canvas.png": "397498dae14ae790fa352aad3cea920ff2e57516e5eb30e71c56264db6770af6",
       "images/user/06-map.png": "b6ae274fee9848859ba9603a90a22ccf22a33cfe30ddf3a6293c742eeaea0936",
       "images/user/07-reports-figures.png": "08f2d4337191d0803b43ab67989d4fb68bbf5362b63abc71fad0e75dd1f13b66",
       "images/user/08-reports-dashboard.png": "7003c438bd3ec3c87dd238b5e7c8be459bdd559e5c47ef9f7df706c9b3ef8d39",
@@ -68,7 +68,7 @@
       "images/user/14-timeline.png": "daeabfabf41ca7ac92f3be489d2c4e4156dc0ee991e14b6222a4b1040f40c2ee",
       "images/user/15-timeline-weekly.png": "a1b4e771b840cbf42c7532d17a270c6b6c2d8e65b6a360b445a66b821294186c",
       "images/user/16-search.png": "301570cd3996899b4d579634104fec087a3bf5edc0e631bd7efbbb8557a0ff22",
-      "images/user/17-inspector.png": "53a39068b9c7f2adb56b299bdd77323fae4144ce01cd8db1c4d2376cc3323f3b",
+      "images/user/17-inspector.png": "d381ecbfbf77d863b7fff9381b41f2b1a7aa0da4ea6d4119cbcf57dd745f9f61",
       "images/user/18-find-connections.png": "29f42fd0d166becfcc7b7edcea4096f15fb940f22509380ad8b57b7e401023e3",
       "images/user/19-export.png": "b28c8956e0c450791b4e7a83577c1085c2b5fdfe6af7db4eff20f4491e5abb54",
       "images/user/20-metrics.png": "bb0659af72c65773c860d4d261299171bc0a4a997318af3fec7ae326ee6bcdbc",
@@ -79,8 +79,8 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "5660560709186350ebde905ae1aa88a8ee1a4b1b4171b9f2a7949689a76eb29b",
-    "source": "7f81b14648c3153fc43c8f2a56e95b84809cd61d455281445e09a468e04b36f1",
-    "version": "1.84"
+    "pdf": "86084de71af96066db7111459c6bb5f1d89c12dbca865c375b9378e30306fd1e",
+    "source": "82d2810fd8195b4d8d233d56ed1f04de2b6cdb766fc3393a036e92a8ca55dc4b",
+    "version": "1.85"
   }
 }
