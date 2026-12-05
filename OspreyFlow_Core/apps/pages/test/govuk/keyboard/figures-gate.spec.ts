@@ -17,11 +17,18 @@ import type { Assets } from "../helpServer.js";
 
 const CASE = "case-wing";
 const NEWEST = "a-5";
-/** A gate holder: the queue's read and triage (the Rules and alerts gate), with Figures' own rights. */
-const RIGHTS = ["read_alert_queue", "triage_alerts", "investigate", "read_reports", "read_data_feeds", "read_report_feed"];
+/** A gate holder: an analyst, with the analyst role's real rights (the queue's read and triage, the Rules and alerts gate, among them), as
+ * b9-alert's recording gives them beside the same role (rule 15: roles and rights agree, `test_recordings_match_conduit.py`). */
+const analyst = recording("b9-alert").answers;
+const RIGHTS = (analyst.find((a) => a.request === "GET /v1/me/rights")?.body as { rights: string[] }).rights;
 
 function world(): Recording {
   const answers = recording("reports-figures").answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: RIGHTS } } : a));
+  // With investigate, Figures reads the case's counts for its summary: answered as b9-tree-walk records it, readdressed to this case.
+  const counts = recording("b9-tree-walk").answers.find((a) => a.request.endsWith("/explore/counts"));
+  if (counts !== undefined) answers.push({ ...counts, request: `GET /v1/investigations/${CASE}/explore/counts` });
+  // An analyst may read held rows: Home asks the case's (none held, the route's list shape).
+  answers.push({ request: `GET /v1/investigations/${CASE}/held-rows`, status: 200, body: [] });
   // The alert page's reads, as b9-alert records them, readdressed to this case's newest alert.
   const readdressed = JSON.parse(JSON.stringify(recording("b9-alert").answers).split("alert-b9-s1").join(NEWEST).split("case-b9").join(CASE)) as Recording["answers"];
   for (const answer of [...readdressed, ...recording("home").answers]) if (!answers.some((a) => a.request === answer.request)) answers.push(answer);
@@ -49,6 +56,8 @@ async function withFigures(assets: Assets, run: (base: string) => Promise<void>)
   if (!running) throw new Error("the pages server did not start");
   try {
     await run(`http://127.0.0.1:${running.port}`);
+    // A read the world has no answer for fails the walk (rule 15): the kit's Conduit answers it 501, which a page could hide.
+    expect(conduit.unrecorded).toEqual([]);
   } finally {
     await running.stop();
     await conduit.close();
