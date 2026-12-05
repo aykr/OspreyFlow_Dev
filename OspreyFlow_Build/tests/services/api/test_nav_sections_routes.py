@@ -110,11 +110,11 @@ def test_a_planted_table_is_refused() -> None:
     # An alert's page listed without the gate: a reader with the queue's read alone would be shown a link the route refuses.
     no_gate = planted(lambda t: rules_page(t, "/alerts")["checks"].remove("place:rules"))
     assert any(p.startswith("/alerts: the table says") for p in _problems(no_gate, routes))
-    # Figures listed with the gate it does not need: its reader would be shown no link to a page they can open.
-    extra = planted(lambda t: rules_page(t, "/reports")["checks"].append("place:rules"))
-    assert any(p.startswith("/reports: the table says") for p in _problems(extra, routes))
+    # A right the route does not ask, on a page still listed (Reports left the section, owner 14:55; the G4-RA review's M1).
+    extra = planted(lambda t: rules_page(t, "/rules")["checks"].append("keep_watches"))
+    assert any(p.startswith("/rules: the table says") for p in _problems(extra, routes))
     # The queue without its rows mark, and a read that is no route.
     no_rows = planted(lambda t: rules_page(t, "/alert-queue").pop("rows"))
     assert any(p.startswith("/alert-queue: rows is False") for p in _problems(no_rows, routes))
-    gone = planted(lambda t: rules_page(t, "/packs").update(read="GET /v1/investigations/{investigation_id}/no-such"))
+    gone = planted(lambda t: rules_page(t, "/watches").update(read="GET /v1/investigations/{investigation_id}/no-such"))
     assert any("is no route of the Conduit" in p for p in _problems(gone, routes))
