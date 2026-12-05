@@ -241,3 +241,16 @@ async def test_admin_change_author(world: SimpleNamespace) -> None:
     # The administrator reads nothing of the case.
     opened = await call(world, ADMIN, "GET", f"/v1/investigations/{world.case}")
     assert opened.status_code == 404
+
+
+async def test_a_refusal_names_only_the_account_given(world: SimpleNamespace) -> None:
+    """Review S2: the refusal says the account id as given, never a directory name, so another
+    unit's person and an account no directory holds get the same words (rule 3)."""
+    for who, path_of in ((PRIYA, lambda to: hand(world.case, to)),
+                         (ADMIN, lambda to: change(world.case, to))):  # fmt: skip
+        theirs = await call(world, who, "PUT", path_of("fay"))
+        nobody = await call(world, who, "PUT", path_of("nobody-known"))
+        assert theirs.status_code == nobody.status_code == 409
+        assert "Name fay" not in theirs.text
+        said = theirs.json()["detail"]["message"].replace("fay", "<account>")
+        assert said == nobody.json()["detail"]["message"].replace("nobody-known", "<account>")
