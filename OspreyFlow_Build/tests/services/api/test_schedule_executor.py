@@ -126,6 +126,18 @@ class _Edges:
     async def case_for_dataset(self, owner: Principal, dataset_id: str) -> str | None:
         return self.case_loading_into.get(dataset_id)
 
+    #: ADR-140 Amendment 25 draft, decision 3: the datasets the owner reaches with no case (their unit's), and the
+    #: datasets each check was asked for.
+    reaches: set[str] = field(default_factory=lambda: {"ds-1"})
+    datasets_checked: list[str] = field(default_factory=list)
+
+    async def check_dataset(self, owner: Principal, dataset_id: str) -> Principal | None:
+        """As `scope_to_dataset`: the owner scoped to the dataset, or `None` when they no longer reach it."""
+        self.datasets_checked.append(dataset_id)
+        if dataset_id not in self.reaches:
+            return None
+        return owner.model_copy(update={"datasets": [dataset_id]})
+
     async def watch_files(self, recipe: StudioRecipeDraft, now: datetime) -> list[WatchedFile]:
         """As `folder_watch.waiting_files`: only the files whose whole name the watch's pattern
         matches (a fake that ignored the pattern hid a pipeline running by two watches at once)."""
@@ -220,6 +232,7 @@ def _executor(
         watch_files=edges.watch_files,
         source_watches=source_watches,
         case_for_dataset=edges.case_for_dataset,
+        check_dataset=edges.check_dataset,
     )
 
 
@@ -279,6 +292,29 @@ async def test_a_paused_schedule_does_nothing(runs: RecipeRunStore, valkey: Valk
     await _executor(_Recipes([recipe], paused={recipe.recipe_id: "by hand"}), edges, runs,
                     valkey).tick(FIRST_SLOT)  # fmt: skip
     assert edges.runs_made == [] and await _outcomes(runs, recipe) == []
+
+
+async def test_a_schedule_set_with_no_case_runs_as_its_owner_in_the_pipelines_dataset(
+    runs: RecipeRunStore, valkey: Valkey
+) -> None:
+    """ADR-140 Amendment 25 draft, decision 3: a schedule set through Load data on a dataset keeps no case. Its slot
+    runs as its owner scoped to the pipeline's own dataset, by Load data's reach, and records no case."""
+    recipe, edges = _recipe(schedule_case=None, dataset_id="ds-1"), _Edges()
+    await _executor(_Recipes([recipe]), edges, runs, valkey).tick(FIRST_SLOT + timedelta(seconds=20))
+    assert edges.runs_made == [(OWNER.id, FIRST_SLOT)]
+    assert edges.cases_run == [""] and edges.datasets_checked == ["ds-1"]
+    assert await _outcomes(runs, recipe) == [("succeeded", FIRST_SLOT)]
+
+
+async def test_a_schedule_with_no_case_is_refused_once_its_owner_no_longer_reaches_the_dataset(
+    runs: RecipeRunStore, valkey: Valkey
+) -> None:
+    recipe, edges = _recipe(schedule_case=None, dataset_id="ds-1"), _Edges(reaches=set())
+    await _executor(_Recipes([recipe]), edges, runs, valkey).tick(FIRST_SLOT)
+    assert edges.runs_made == []
+    (row,) = await runs.for_recipe(recipe.recipe_id)
+    assert row.outcome == "refused"
+    assert "no longer reaches the pipeline's dataset" in (row.failure or "")
 
 
 @pytest.mark.parametrize(
@@ -1131,21 +1167,29 @@ async def test_the_run_goes_through_the_owners_case_loading_into_the_dataset_or_
     runs: RecipeRunStore, valkey: Valkey
 ) -> None:
     """ADR-110 Amendment 6 point 6: a pipeline that names no case runs through a case of the owner's
-    that loads into the source's dataset; with none, it is refused in words and reads nothing."""
+    that loads into the source's dataset; with none, in the dataset itself by Load data's reach
+    (ADR-140 Amendment 25 draft, decision 3), recording no case; and where the owner reaches neither,
+    it is refused in words and reads nothing."""
     caseless = _keyed(schedule_case=None)
     edges = _Edges(waiting=[_file("calls-0601.csv")], case_loading_into={"ds-1": "case-9"})
     executor = _executor(_Recipes([]), edges, runs, valkey, _SourceWatches([(caseless, WATCH)]))
     await executor.tick(FIRST_SLOT)
     assert edges.cases_run == ["case-9"]
 
+    in_dataset = _keyed(schedule_case=None, label="In the dataset")
+    edges = _Edges(waiting=[_file("calls-0603.csv")], case_loading_into={})
+    executor = _executor(_Recipes([]), edges, runs, valkey, _SourceWatches([(in_dataset, WATCH)]))
+    await executor.tick(FIRST_SLOT)
+    assert edges.cases_run == [""] and edges.datasets_checked == ["ds-1"]
+
     stranded = _keyed(schedule_case=None, label="Stranded")
-    edges = _Edges(waiting=[_file("calls-0602.csv")], case_loading_into={})
+    edges = _Edges(waiting=[_file("calls-0602.csv")], case_loading_into={}, reaches=set())
     executor = _executor(_Recipes([]), edges, runs, valkey, _SourceWatches([(stranded, WATCH)]))
     await executor.tick(FIRST_SLOT)
     assert edges.files_run == []
     (row,) = await runs.for_recipe(stranded.recipe_id)
     assert row.outcome == "refused"
-    assert "loads into" in (row.failure or "")
+    assert "no longer reaches the pipeline's dataset" in (row.failure or "")
 
 
 async def test_a_file_a_refresh_took_is_not_taken_again_once_valkey_lost_its_claims(
