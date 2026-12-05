@@ -664,9 +664,11 @@ async def test_dl16_one_load_at_a_time_of_one_units_pipelines(world: SimpleNames
         f"This dataset is already being loaded: ash started a load of your unit's pipelines on {when}. "
         "Wait for it to finish, then load it again."
     )
+    # WP-DS (ADR-140 Amendment 25 decision 1): Sol (South) reaches North's dataset through no case, and is answered as
+    # for a dataset that does not exist, told nothing of North's load.
     south = await _start(world, "sol", wait=False)
-    assert south.status_code == 202, south.text
-    assert "ash" not in south.text and "running" == south.json()["status"]
+    assert south.status_code == 404, south.text
+    assert "ash" not in south.text and south.json() == {"detail": "not_found"}
     world.script.hold["p-suppliers"].set()
     await _settle()
     assert [s.outcome for s in (await world.loads.get(first.json()["load_id"])).steps] == ["ran"] * 4

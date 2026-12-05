@@ -736,6 +736,7 @@ from .dataset_scope import (
     holds_a_level_in,
     made_in,
     outside_any_case,
+    reached_through_cases,
     read_in_view,
     refuse_correcting_a_drawn_node,
     refuse_in_a_composite_case,
@@ -2457,12 +2458,16 @@ async def get_principal(
         and dataset_id is not None
         and request.url.path.startswith("/v1/datasets/")
     ):
-        # ADR-140 Amendment 25 (draft, decision 1): a Load data route of a dataset reads that
-        # dataset alone, and only for someone of its unit (or, for a drawn dataset, of its home
-        # case); for anyone else it reads none, and
-        # `require_studio_dataset` answers 404.
+        # ADR-140 Amendment 25 (decision 1): a route of a dataset reads that dataset alone, and only
+        # for someone of its unit; a case's own work on a dataset (a drawn dataset's, reached by its
+        # home case: `reached_through_cases`) is also reached through the case. Load data asks no
+        # case. For anyone else it reads none, and `require_studio_dataset` answers 404.
         scoped = await scope_to_dataset(
-            identity, dataset_id, get_investigations(request), get_datasets(request)
+            identity,
+            dataset_id,
+            get_investigations(request),
+            get_datasets(request),
+            through_cases=reached_through_cases(request.url.path, dataset_id),
         )
         return scoped if scoped is not None else outside_any_case(identity)
     if investigation_id is None:

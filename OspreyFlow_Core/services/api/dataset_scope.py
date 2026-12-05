@@ -359,18 +359,51 @@ class _CasesOf(Protocol):
     async def list_for(self, principal: Principal) -> Sequence[tuple[Any, Any]]: ...
 
 
+#: The route families under `/v1/datasets/{dataset_id}/` that are a case's work on the dataset it
+#: reads, not Load data's: a drawn dataset's promotions, merges and release, and a removed case's
+#: layer (ADR-143 Amendment 2: a drawn dataset is reached by its home case alone). Only these are
+#: also reached through a case (`scope_to_dataset`'s `through_cases`). Every other family, Load
+#: data's included (its pipelines, sources, model, runs, loads and held rows), is reached by the
+#: unit alone and asks no case (ADR-140 Amendment 25 decision 1; WP-DS item 1).
+CASE_WORK_ON_A_DATASET = frozenset(
+    {
+        "promotions",
+        "merges",
+        "merge-targets",
+        "merge-sheet",
+        "layer-merges",
+        "removed-cases",
+        "release",
+    }
+)
+
+
+def reached_through_cases(path: str, dataset_id: str) -> bool:
+    """Whether a `/v1/datasets/{dataset_id}/…` request's route family is a case's work on the
+    dataset (`CASE_WORK_ON_A_DATASET`), the one kind a case may reach it for."""
+    rest = path.removeprefix(f"/v1/datasets/{dataset_id}/")
+    return rest != path and rest.split("/", 1)[0] in CASE_WORK_ON_A_DATASET
+
+
 async def scope_to_dataset(
-    principal: Principal, dataset_id: str, cases: _CasesOf, store: DatasetStore
+    principal: Principal,
+    dataset_id: str,
+    cases: _CasesOf,
+    store: DatasetStore,
+    *,
+    through_cases: bool = False,
 ) -> Principal | None:
     """`principal`, reading `dataset_id` alone, when it is one of the datasets of their unit
-    (`unit_datasets`), or the dataset one of their cases loads into (its first, ADR-099 decision 6:
-    how a drawn dataset is reached, by its home case alone, ADR-143 Amendment 2); otherwise `None`.
-    Load data opens on a dataset, never through a case (R102): a data engineer holding no case
-    reaches their unit's datasets, and another unit's, a case's layer and a missing one are not
-    reached, alike (rule 3). Writes made through it are stamped with the dataset, and refused when
-    it is a composite (ADR-099 Amendment 15)."""
+    (`unit_datasets`); otherwise `None`. Load data opens on a dataset, never through a case (R102,
+    ADR-140 Amendment 25 decision 1): a data engineer holding no case reaches their unit's datasets,
+    and another unit's, a case's layer and a missing one are not reached, alike (rule 3), whatever
+    case the reader holds. `through_cases` (a case's own work on a dataset alone,
+    `reached_through_cases`): also the dataset one of their cases loads into (its first, ADR-099
+    decision 6: how a drawn dataset is reached, by its home case alone, ADR-143 Amendment 2).
+    Writes made through it are stamped with the dataset, and refused when it is a composite
+    (ADR-099 Amendment 15)."""
     reached = dataset_id in await unit_datasets(principal, store)
-    if not reached:
+    if not reached and through_cases:
         for case, _level in await cases.list_for(principal):
             ids = await store.ids_of_case(case.id)
             if ids and ids[0] == dataset_id:

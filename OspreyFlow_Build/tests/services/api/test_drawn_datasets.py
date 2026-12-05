@@ -166,12 +166,16 @@ def test_each_choice_check_holds_alone(
 
 
 def test_nothing_is_loaded_into_it(world: SimpleNamespace) -> None:  # noqa: F811
-    """A Studio route of the dataset that loads refuses, in words, before anything is read."""
+    """A Studio route of the dataset that loads is not reached: Load data reaches a unit's datasets alone, never a drawn
+    one, and asks no case (ADR-140 Amendment 25 decision 1), so its home case's analyst is answered as for a dataset that
+    does not exist, before anything is read."""
     _draw(world)
     drawn = _the_drawn(world)
     loading = world.client.post(f"/v1/datasets/{drawn.id}/sources", json={}, headers=_as("analyst"))
-    assert loading.status_code == 409, loading.text
-    assert loading.json()["error"] == "drawn_not_loaded"
+    missing = world.client.post("/v1/datasets/no-such/sources", json={}, headers=_as("analyst"))
+    assert (loading.status_code, loading.json()) == (missing.status_code, missing.json()) == (
+        404, {"detail": "not_found"}
+    ), loading.text
 
 
 def test_the_loading_refusal_fails_planted_out(

@@ -254,10 +254,11 @@ async def test_dl24_another_units_reader_is_not_shown_the_load_in_the_list(world
         await _ashs_load(world)
     south = await _put(world, [_step("p-returns", "Returns")], owning_unit="south", started_by="cy",
                        started_at=AT - timedelta(days=1))  # fmt: skip
-    body = _get(world, "", "cy").json()
-    assert [entry["load_id"] for entry in body["loads"]] == [south.load_id]
-    assert body["next_before"] is None
-    assert "ash" not in repr(body)
+    # WP-DS (ADR-140 Amendment 25 decision 1): Cy reaches North's dataset through no case, so the list is refused as for
+    # a dataset that does not exist, naming none of Ash's loads nor South's own.
+    listed = _get(world, "", "cy")
+    assert listed.status_code == 404 and listed.json() == {"detail": "not_found"}
+    assert "ash" not in listed.text and south.load_id not in listed.text
 
 
 async def test_dl25_another_units_reader_reading_the_load_by_id_is_answered_as_for_none(world: SimpleNamespace) -> None:
@@ -283,7 +284,7 @@ async def test_dl26_a_load_with_no_step_is_shown_only_to_its_starters_unit(world
     "every pipeline in it" read alone (South's Cy would read who started it and when)."""
     load = await _put(world, [])
     assert _get(world, f"/{load.load_id}", "cy").status_code == 404
-    assert _get(world, "", "cy").json()["loads"] == []
+    assert _get(world, "", "cy").status_code == 404, "WP-DS: South reaches North's dataset through no case"
     assert _get(world, f"/{load.load_id}", "bea").status_code == 200
 
 
