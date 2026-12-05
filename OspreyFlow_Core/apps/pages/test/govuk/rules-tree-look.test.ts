@@ -1,5 +1,5 @@
 /**
- * Rules and alerts' tree as the walkthrough v0.4 draws it (`OspreyFlow_Build/design/RULES_ALERTS_REPORTS_WALKTHROUGH_v0.4_2026-12-03.html`,
+ * Rules and alerts' tree as the walkthrough v0.4 draws it (`design/RULES_ALERTS_REPORTS_WALKTHROUGH_v0.4_2026-12-03.html`,
  * step 1; wave2f's Rules and alerts; group 4's gap rows 12 and 13), and drawn for what the reader can open (the frame answers review,
  * should-fix 2: the navigation sends a Reports reader into the place, so its tree shows them only pages they can open).
  * Which test fails (rule 12):

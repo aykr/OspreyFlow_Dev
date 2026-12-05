@@ -1,5 +1,5 @@
 /**
- * The frame's checks (0.7.5 group 4, FRAME; the owner's frame ruling of 5 December 2026, 08:20; `OspreyFlow_Build/design/
+ * The frame's checks (0.7.5 group 4, FRAME; the owner's frame ruling of 5 December 2026, 08:20; `design/
  * FRAME_SKETCH_v3_2026-12-05.html`, sections 1, 2 and 6). Every page has the same seven layers, in the same order and colours, and only
  * the page itself changes. `frameProblems` renders a page's HTML in Chromium (Playwright's, headless, no network) with the stylesheet
  * the build writes, its scripts left out (what the page is with scripts off), and says each way it breaks the frame, under the check's

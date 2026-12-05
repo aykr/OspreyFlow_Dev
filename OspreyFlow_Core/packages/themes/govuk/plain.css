@@ -5,7 +5,7 @@
 /* The page is drawn under the brand block (0.7.5 group 4 FRAME; the design-gap table's row 1): the frame puts `data-brand="govuk"` on
    <html>, so the design files' tokens are GOV.UK's light palette and Arial, and `body` takes GOV.UK's text colour from them. R18's patch
    of the body's colour (2 December 2026), written over the dark tokens, is gone with its cause. */
-/* The frame (the owner's frame ruling of 5 December 2026; `OspreyFlow_Build/design/FRAME_SKETCH_v3_2026-12-05.html`, sections 1 and 2):
+/* The frame (the owner's frame ruling of 5 December 2026; `design/FRAME_SKETCH_v3_2026-12-05.html`, sections 1 and 2):
    seven layers on every page, one job for each colour, and GOV.UK's scale with two body sizes. `test/kit/frame-layers.test.ts` holds it. */
 /* Text: 19px for reading text (GOV.UK's own classes, and a page's plain paragraphs below), 16px (GOV.UK's small body) for dense working
    areas: the design files' type tokens, which their panels, tables, toolbars and timelines read, are 16px; their heading tokens take
