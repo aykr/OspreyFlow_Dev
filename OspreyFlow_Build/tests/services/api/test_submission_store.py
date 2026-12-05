@@ -67,7 +67,7 @@ async def dsn() -> AsyncIterator[str]:
         yield url
 
 
-@pytest.fixture(params=["memory", "postgres"])
+@pytest.fixture(params=["memory", pytest.param("postgres", marks=pytest.mark.store)])
 async def store(request: pytest.FixtureRequest) -> AsyncIterator[SubmissionStore]:
     if request.param == "memory":
         yield InMemorySubmissionStore()
@@ -181,6 +181,7 @@ async def test_each_refusal_is_said_in_words(store: SubmissionStore) -> None:
         assert code not in str(refused), (code, str(refused))
 
 
+@pytest.mark.store
 async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
     at = datetime(2026, 11, 20, tzinfo=UTC)
     items = await PostgresBoardItemStore.connect(dsn)
@@ -210,6 +211,7 @@ async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
 
 
 
+@pytest.mark.store
 async def test_a_write_holds_to_the_state_it_read(dsn: str) -> None:
     """Both transitions read the verified item before either writes (each read waits until both have read), so only the write
     held to the state it read stops the second from being applied over the first."""
