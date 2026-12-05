@@ -59,7 +59,7 @@ async def test_the_creator_is_the_first_author_and_the_case_has_its_name(
     assert (await store.get_authorized(case.id, AUTHOR, need=AccessLevel.AUTHOR)).id == case.id
 
 
-async def test_a_new_case_is_invisible_to_the_rest_of_the_unit_until_shared(
+async def test_a_new_case_is_invisible_to_anyone_of_the_unit_with_no_case_role(
     store: InvestigationStore,
 ) -> None:
     case = await store.create(AUTHOR, name="Private")
@@ -74,25 +74,55 @@ async def test_a_blank_name_is_refused(store: InvestigationStore) -> None:
         await store.create(AUTHOR, name="   ")
 
 
-async def test_each_level_includes_the_one_below_it_and_no_more(
+# --- R90 (ADR-052 Amendment 13): a level comes from the person's unit and role ----------------
+
+ANALYST = Principal(id="bob", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+ENGINEER = Principal(id="dee", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"])
+READER = Principal(id="rae", clearance="OFFICIAL", org_unit="unit-1", roles=["reports_viewer"])
+FAR_ANALYST = Principal(id="fay", clearance="OFFICIAL", org_unit="unit-2", roles=["analyst"])
+FAR_READER = Principal(id="fred", clearance="OFFICIAL", org_unit="unit-2", roles=["reports_viewer"])
+
+
+async def test_every_analyst_and_data_engineer_of_the_unit_works_every_case_at_editor(
     store: InvestigationStore,
 ) -> None:
-    case = await store.create(AUTHOR, name="Shared")
-    await store.set_grant(case.id, "bob", AccessLevel.EDITOR, by=AUTHOR)
+    """No sharing to set up: a case's unit's Analysts and Data engineers work it, at Editor, from
+    the moment it is made; the Author level stays the Author's."""
+    case = await store.create(AUTHOR, name="Fenwick Moor throw-overs")
 
-    await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.VIEWER)
-    await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.EDITOR)
-    with pytest.raises(InsufficientAccessError):
-        await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.AUTHOR)
+    for person in (ANALYST, ENGINEER):
+        assert await store.effective_level(case.id, person) is AccessLevel.EDITOR
+        await store.get_authorized(case.id, person, need=AccessLevel.EDITOR)
+        with pytest.raises(InsufficientAccessError):
+            await store.get_authorized(case.id, person, need=AccessLevel.AUTHOR)
 
 
-async def test_a_viewer_cannot_do_what_needs_an_editor(store: InvestigationStore) -> None:
+async def test_every_reports_viewer_of_the_unit_reads_every_case_and_changes_nothing(
+    store: InvestigationStore,
+) -> None:
     case = await store.create(AUTHOR, name="Read only")
-    await store.set_grant(case.id, "bob", AccessLevel.VIEWER, by=AUTHOR)
 
-    await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.VIEWER)
+    assert await store.effective_level(case.id, READER) is AccessLevel.VIEWER
+    await store.get_authorized(case.id, READER, need=AccessLevel.VIEWER)
     with pytest.raises(InsufficientAccessError):
-        await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.EDITOR)
+        await store.get_authorized(case.id, READER, need=AccessLevel.EDITOR)
+
+
+async def test_another_units_people_find_the_same_nothing_as_a_case_that_never_existed(
+    store: InvestigationStore,
+) -> None:
+    """Rule 3: whatever their role, another unit's people get the not-found a missing case gets,
+    and their list holds none of it."""
+    case = await store.create(AUTHOR, name="Unit one only")
+    for person in (FAR_ANALYST, FAR_READER):
+        for need in AccessLevel:
+            with pytest.raises(InvestigationNotFoundError) as there:
+                await store.get_authorized(case.id, person, need=need)
+            with pytest.raises(InvestigationNotFoundError) as missing:
+                await store.get_authorized("no-such-case", person, need=need)
+            assert type(there.value) is type(missing.value)
+        assert await store.effective_level(case.id, person) is None
+        assert await store.list_for(person) == []
 
 
 async def test_a_grant_never_widens_the_unit_check(store: InvestigationStore) -> None:
@@ -105,60 +135,139 @@ async def test_a_grant_never_widens_the_unit_check(store: InvestigationStore) ->
         await store.get_authorized(case.id, OUTSIDER, need=AccessLevel.VIEWER)
 
 
-async def test_the_unit_wide_level_applies_to_everyone_in_the_unit_and_only_them(
+async def test_a_role_with_no_case_right_opens_no_case(store: InvestigationStore) -> None:
+    """A rule author, an administrator, or a person with no role, of the case's own unit, reach no
+    case: neither works or reads cases (R90; the administrator sees Admin › Cases only)."""
+    case = await store.create(AUTHOR, name="Unit one")
+    for roles in (["rule_author"], ["osprey-admin"], []):
+        person = Principal(id="pat", clearance="OFFICIAL", org_unit="unit-1", roles=roles)
+        assert await store.effective_level(case.id, person) is None, roles
+        with pytest.raises(InvestigationNotFoundError):
+            await store.get_authorized(case.id, person, need=AccessLevel.VIEWER)
+
+
+async def test_a_right_given_singly_or_by_a_custom_role_confers_its_level(
     store: InvestigationStore,
 ) -> None:
-    case = await store.create(AUTHOR, name="Whole unit")
-    await store.set_unit_level(case.id, AccessLevel.VIEWER, by=AUTHOR)
+    """`right:<name>` is how a single grant and a custom role's current rights reach the principal
+    (`custom_roles.with_custom_rights`), so a level follows the right, not the role's name."""
+    case = await store.create(AUTHOR, name="Unit one")
+    worker = Principal(id="w", clearance="OFFICIAL", org_unit="unit-1", roles=["right:work_cases"])
+    reader = Principal(id="r", clearance="OFFICIAL", org_unit="unit-1", roles=["right:read_cases"])
+    assert await store.effective_level(case.id, worker) is AccessLevel.EDITOR
+    assert await store.effective_level(case.id, reader) is AccessLevel.VIEWER
 
-    await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.VIEWER)
-    with pytest.raises(InsufficientAccessError):
-        await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.EDITOR)
-    with pytest.raises(InvestigationNotFoundError):
-        await store.get_authorized(case.id, OUTSIDER, need=AccessLevel.VIEWER)
+
+async def test_no_person_or_team_grant_and_no_unit_wide_level_opens_a_case_any_more(
+    store: InvestigationStore, schema: str
+) -> None:
+    """R90 removes sharing one person (or one team) at a time. Rows left from before (an Editor or
+    Viewer grant to a person or a team, a unit-wide level) open nothing for someone whose role
+    opens nothing, and add nothing to someone whose role does."""
+    case = await store.create(AUTHOR, name="Shared the old way")
+    dsn = f"{PostgresConfig.from_env().dsn}?search_path={schema}"
+    conn = await asyncpg.connect(dsn=dsn)
+    try:
+        await conn.execute(
+            "INSERT INTO investigation_grants (investigation_id, account_id, level) VALUES "
+            "($1, 'pat', 'editor'), ($1, 'team:leads', 'editor'), ($1, 'rae', 'author')",
+            case.id,
+        )
+        await conn.execute("UPDATE investigations SET unit_level = 'editor' WHERE id = $1", case.id)
+    finally:
+        await conn.close()
+    pat = Principal(id="pat", clearance="OFFICIAL", org_unit="unit-1", roles=["rule_author"])
+    lead = Principal(id="lee", clearance="OFFICIAL", org_unit="unit-1", roles=["role:leads"])
+    nobody = Principal(id="nia", clearance="OFFICIAL", org_unit="unit-1")
+    for person in (pat, lead, nobody):
+        assert await store.effective_level(case.id, person) is None, person.id
+    assert await store.effective_level(case.id, READER) is AccessLevel.AUTHOR
+    assert await store.effective_level(case.id, ANALYST) is AccessLevel.EDITOR
 
 
-async def test_the_higher_of_a_grant_and_the_unit_wide_level_wins(
+async def test_the_list_holds_every_live_case_of_the_unit_for_whoever_works_or_reads_cases(
     store: InvestigationStore,
 ) -> None:
-    case = await store.create(AUTHOR, name="Both")
-    await store.set_unit_level(case.id, AccessLevel.EDITOR, by=AUTHOR)
-    await store.set_grant(case.id, "bob", AccessLevel.VIEWER, by=AUTHOR)
+    mine = await store.create(AUTHOR, name="Mine")
+    theirs = await store.create(ANALYST, name="Bob's")
+    gone = await store.create(AUTHOR, name="Removed")
+    await store.remove(gone.id, by=AUTHOR)
+    await store.create(FAR_ANALYST, name="Unit two's")
 
-    assert await store.effective_level(case.id, COLLEAGUE) is AccessLevel.EDITOR
+    assert {c.name: lvl for c, lvl in await store.list_for(ANALYST)} == {
+        "Mine": AccessLevel.EDITOR, "Bob's": AccessLevel.AUTHOR,
+    }  # fmt: skip
+    assert {c.name: lvl for c, lvl in await store.list_for(READER)} == {
+        "Mine": AccessLevel.VIEWER, "Bob's": AccessLevel.VIEWER,
+    }  # fmt: skip
+    # The creator here holds no role, so only their Author grant opens anything.
+    assert {c.name: lvl for c, lvl in await store.list_for(AUTHOR)} == {"Mine": AccessLevel.AUTHOR}
+    assert mine.id != theirs.id
 
 
-async def test_removing_a_grant_removes_the_access(store: InvestigationStore) -> None:
-    case = await store.create(AUTHOR, name="Revoked")
-    await store.set_grant(case.id, "bob", AccessLevel.EDITOR, by=AUTHOR)
-    await store.remove_grant(case.id, "bob", by=AUTHOR)
+async def test_a_dashboard_identity_reads_only_a_case_it_was_granted_whatever_its_role(
+    store: InvestigationStore,
+) -> None:
+    """Dashboard identities hold the Reports viewer role (`identity_admin.create_dashboard`) but
+    read only the case its Author granted it (ADR-148 Amendment 10; the access lane's Q2, pending
+    the owner): a principal whose routes are limited takes no level from its role."""
+    granted = await store.create(AUTHOR, name="Pulled")
+    other = await store.create(AUTHOR, name="Not pulled")
+    dashboard = Principal(id="dash-1", clearance="OFFICIAL", org_unit="unit-1",
+                          roles=["reports_viewer"], routes=["GET /v1/investigations"])  # fmt: skip
+    await store.set_grant(granted.id, dashboard.id, AccessLevel.VIEWER, by=AUTHOR)
 
+    assert await store.effective_level(granted.id, dashboard) is AccessLevel.VIEWER
+    assert await store.effective_level(other.id, dashboard) is None
+    assert [c.name for c, _ in await store.list_for(dashboard)] == ["Pulled"]
+    await store.remove_grant(granted.id, dashboard.id, by=AUTHOR)
     with pytest.raises(InvestigationNotFoundError):
-        await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.VIEWER)
+        await store.get_authorized(granted.id, dashboard, need=AccessLevel.VIEWER)
 
 
 async def test_an_account_removed_everywhere_holds_no_level_in_any_case(
     store: InvestigationStore,
 ) -> None:
     """A dashboard identity removed from Admin › Dashboards (ADR-148 Amendment 10): every grant its
-    account holds goes, each recorded as a revoke; another account's grant in the same case
+    account holds goes, each recorded as a revoke; another dashboard's grant in the same case
     stays."""
     first = await store.create(AUTHOR, name="First")
     second = await store.create(AUTHOR, name="Second")
-    await store.set_grant(first.id, "bob", AccessLevel.VIEWER, by=AUTHOR)
-    await store.set_grant(second.id, "bob", AccessLevel.VIEWER, by=AUTHOR)
-    # Another account of the same unit: a grant never widens past the unit, so OUTSIDER would hold
-    # no level here whatever the revoke did.
-    other = Principal(id="erin", clearance="OFFICIAL", org_unit="unit-1")
+    routes = ["GET /v1/investigations"]
+    dash = Principal(id="bob", clearance="OFFICIAL", org_unit="unit-1", routes=routes)
+    other = Principal(id="erin", clearance="OFFICIAL", org_unit="unit-1", routes=routes)
+    await store.set_grant(first.id, dash.id, AccessLevel.VIEWER, by=AUTHOR)
+    await store.set_grant(second.id, dash.id, AccessLevel.VIEWER, by=AUTHOR)
     await store.set_grant(second.id, other.id, AccessLevel.VIEWER, by=AUTHOR)
 
     assert sorted(await store.revoke_everywhere("bob", by=AUTHOR)) == sorted([first.id, second.id])
     for case in (first, second):
         with pytest.raises(InvestigationNotFoundError):
-            await store.get_authorized(case.id, COLLEAGUE, need=AccessLevel.VIEWER)
+            await store.get_authorized(case.id, dash, need=AccessLevel.VIEWER)
     assert await store.effective_level(second.id, other) is AccessLevel.VIEWER
     assert [h.action for h in await store.access_history(first.id)][-1] == "revoke"
     assert await store.revoke_everywhere("bob", by=AUTHOR) == []
+
+
+async def test_handing_over_leaves_one_author_and_says_so_in_the_history(
+    store: InvestigationStore,
+) -> None:
+    """R90's Hand over (and Admin › Cases' Change Author): the named person becomes the case's one
+    Author and every other Author grant ends, a person's or a team's; the one who handed over keeps
+    working it through their role. One history entry, who to whom."""
+    case = await store.create(ANALYST, name="Wing F phones")
+    await store.set_grant(case.id, "team:leads", AccessLevel.AUTHOR, by=ANALYST)
+
+    await store.set_author(case.id, "dee", by=ANALYST, action="hand_over")
+
+    assert await store.authors(case.id) == ["dee"]
+    assert await store.effective_level(case.id, ENGINEER) is AccessLevel.AUTHOR
+    assert await store.effective_level(case.id, ANALYST) is AccessLevel.EDITOR
+    assert [(h.action, h.subject, h.level, h.changed_by) for h in await store.access_history(
+        case.id
+    )][-1] == ("hand_over", "dee", "author", "bob")
+    with pytest.raises(InvestigationNotFoundError):
+        await store.set_author("no-such-case", "dee", by=ANALYST, action="hand_over")
 
 
 async def test_a_case_that_does_not_exist_is_not_found_at_every_level(
@@ -188,15 +297,17 @@ async def test_cases_from_before_this_change_keep_their_creator_as_author_and_th
     store = await InvestigationStore.connect(dsn)
     try:
         assert await store.effective_level("old-case", AUTHOR) is AccessLevel.AUTHOR
-        assert await store.effective_level("old-case", COLLEAGUE) is AccessLevel.VIEWER
+        # R90: the unit-wide Viewer the migration wrote opens nothing now; a role does.
+        assert await store.effective_level("old-case", COLLEAGUE) is None
+        assert await store.effective_level("old-case", ANALYST) is AccessLevel.EDITOR
         assert await store.effective_level("old-case", OUTSIDER) is None
-        # Migrated once: an Author who removes the creator's grant is not undone by a restart.
+        # Migrated once: an Author grant removed is not put back by a restart.
         await store.remove_grant("old-case", "alice", by=AUTHOR)
     finally:
         await store.close()
     again = await InvestigationStore.connect(dsn)
     try:
-        assert await again.effective_level("old-case", AUTHOR) is AccessLevel.VIEWER
+        assert await again.effective_level("old-case", AUTHOR) is None
     finally:
         await again.close()
 
@@ -205,51 +316,22 @@ async def test_every_change_of_access_is_recorded_with_who_what_to_whom(
     store: InvestigationStore,
 ) -> None:
     case = await store.create(AUTHOR, name="Audited")
-    await store.set_grant(case.id, "bob", AccessLevel.VIEWER, by=AUTHOR)
-    await store.set_grant(case.id, "bob", AccessLevel.EDITOR, by=AUTHOR)
-    await store.set_unit_level(case.id, AccessLevel.VIEWER, by=AUTHOR)
-    await store.set_unit_level(case.id, None, by=AUTHOR)
-    await store.remove_grant(case.id, "bob", by=AUTHOR)
+    await store.set_grant(case.id, "dash-1", AccessLevel.VIEWER, by=AUTHOR)
+    await store.remove_grant(case.id, "dash-1", by=AUTHOR)
+    await store.set_author(case.id, "bob", by=AUTHOR, action="hand_over")
 
     history = await store.access_history(case.id)
 
     assert [(h.action, h.subject, h.level) for h in history] == [
         ("create", "alice", "author"),
-        ("grant", "bob", "viewer"),
-        ("grant", "bob", "editor"),
-        ("unit_level", "unit-1", "viewer"),
-        ("unit_level", "unit-1", None),
-        ("revoke", "bob", None),
+        ("grant", "dash-1", "viewer"),
+        ("revoke", "dash-1", None),
+        ("hand_over", "bob", "author"),
     ]
     assert all(h.changed_by == "alice" for h in history)
 
 
 # --- stage 2: listing, renaming, reading who holds what ----------------------------------------
-
-
-async def test_the_list_holds_only_the_cases_the_account_holds_a_level_on(
-    store: InvestigationStore,
-) -> None:
-    mine = await store.create(AUTHOR, name="Mine")
-    shared = await store.create(AUTHOR, name="Shared with bob")
-    await store.set_grant(shared.id, "bob", AccessLevel.VIEWER, by=AUTHOR)
-    whole_unit = await store.create(AUTHOR, name="Whole unit")
-    await store.set_unit_level(whole_unit.id, AccessLevel.EDITOR, by=AUTHOR)
-    await store.create(AUTHOR, name="Private")
-
-    bobs = {c.name: level for c, level in await store.list_for(COLLEAGUE)}
-    alices = {c.name: level for c, level in await store.list_for(AUTHOR)}
-
-    assert bobs == {
-        "Shared with bob": AccessLevel.VIEWER,
-        "Whole unit": AccessLevel.EDITOR,
-    }
-    assert set(alices) == {"Mine", "Shared with bob", "Whole unit", "Private"}
-    assert alices["Mine"] is AccessLevel.AUTHOR
-    assert mine.name in alices
-    # Another unit sees nothing, whatever grants exist.
-    await store.set_grant(shared.id, "carol", AccessLevel.AUTHOR, by=AUTHOR)
-    assert await store.list_for(OUTSIDER) == []
 
 
 async def test_an_author_can_rename_a_case_and_the_rename_is_recorded(
@@ -268,17 +350,14 @@ async def test_an_author_can_rename_a_case_and_the_rename_is_recorded(
         await store.rename(case.id, " ", by=AUTHOR)
 
 
-async def test_the_grants_and_the_unit_wide_level_can_be_read_back(
-    store: InvestigationStore,
-) -> None:
+async def test_the_grants_can_be_read_back(store: InvestigationStore) -> None:
     case = await store.create(AUTHOR, name="Read back")
-    await store.set_grant(case.id, "bob", AccessLevel.EDITOR, by=AUTHOR)
-    await store.set_unit_level(case.id, AccessLevel.VIEWER, by=AUTHOR)
+    await store.set_grant(case.id, "dash-1", AccessLevel.VIEWER, by=AUTHOR)
 
-    grants = await store.list_grants(case.id)
-
-    assert grants == {"alice": AccessLevel.AUTHOR, "bob": AccessLevel.EDITOR}
-    assert await store.unit_level(case.id) is AccessLevel.VIEWER
+    assert await store.list_grants(case.id) == {
+        "alice": AccessLevel.AUTHOR, "dash-1": AccessLevel.VIEWER,
+    }  # fmt: skip
+    assert await store.authors(case.id) == ["alice"]
 
 
 async def test_the_administrator_lookup_finds_a_case_in_the_unit_without_any_level(
@@ -306,12 +385,10 @@ async def test_a_removed_case_is_the_same_not_found_as_one_that_never_existed(
     """The existence-leak rule (ADR-041): every read of a removed case, at every level, by anyone
     holding any grant, is `InvestigationNotFoundError`, not a 403 and not a special message."""
     case = await store.create(AUTHOR, name="To go")
-    await store.set_grant(case.id, "bob", AccessLevel.EDITOR, by=AUTHOR)
-    await store.set_unit_level(case.id, AccessLevel.VIEWER, by=AUTHOR)
 
     await store.remove(case.id, by=AUTHOR)
 
-    for who in (AUTHOR, COLLEAGUE):
+    for who in (AUTHOR, ANALYST, READER):
         with pytest.raises(InvestigationNotFoundError):
             await store.get_authorized(case.id, who, need=AccessLevel.VIEWER)
         assert await store.effective_level(case.id, who) is None
