@@ -817,13 +817,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
       // GR3c: the download, for a holder of read_report_feed (the Reports Viewer's role holds it).
       `/reports?case=${CASE}&weeks=12&format=csv Download the figures (CSV)`,
-      // GR3d: the five newest alerts, newest first, each to its own page, and the way to the whole queue.
-      "/alerts?alert=a-5 Structuring: Synthetic alert number 5",
-      "/alerts?alert=a-7 Rapid movement: Synthetic alert number 7",
-      "/alerts?alert=a-8 Rapid movement: Synthetic alert number 8",
-      "/alerts?alert=a-1 Structuring: Synthetic alert number 1",
-      "/alerts?alert=a-4 Hotlists: Synthetic alert number 4",
-      `/alert-queue?case=${CASE} See every alert in the queue`,
+      // GR3d: the five newest alerts are words for this reader, who holds no Rules and alerts gate, and there is no way to a queue they
+      // cannot open (hold review S3): no stop. A gate holder's links are `rules-tree-look.test.ts` RT7's.
       "/ Back to Home",
       ...FOOTER_TEXTS.map((text, i) => `${FOOTER_HREFS[i]} ${text}`),
     ]);

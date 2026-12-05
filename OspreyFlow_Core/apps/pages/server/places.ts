@@ -185,7 +185,7 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         const tree = res.locals["placeTree"] as (Parameters<typeof treeFor>[0] & { groups: { items: { text?: string; current: boolean }[] }[] }) | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
         // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
-        const leaf = tree?.groups.flatMap((g) => g.items).find((i) => i.current)?.text;
+        const leaf = (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text;
         if (places !== undefined && leaf !== undefined && places.where.place !== null) places.where = { ...places.where, here: leaf };
         render(view, places === undefined ? (opts as object) : { ...(opts as object), framePlaces: places }, cb);
       })().catch(next);
