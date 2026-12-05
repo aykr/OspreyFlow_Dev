@@ -201,6 +201,8 @@ WORDS_SHOWN_ACTIONS = frozenset({
     # ADR-148 Amendment 17: whether guests are admitted, its before and after a setting's.
     "set_guest_sign_in",
     "set_person_access",
+    # R89 (ADR-145 Amendment 21): a unit added to or taken off the organisation's list, by name.
+    "unit_added", "unit_removed",
     "disable_person", "disable_person_incomplete", "enable_person", "remove_person", "reset_person_sign_in",
     "link_organisation_account", "create_custom_role", "change_custom_role", "make_team",
     "set_team_lead", "set_team_cover", "transfer_owned_item", "name_an_author", "grant_access",

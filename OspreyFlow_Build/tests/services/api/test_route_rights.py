@@ -309,6 +309,10 @@ ROUTE_RIGHTS = {
     "list_ingest_connections": "add_ingest_files",
     "list_admin_connections": "administer_system",
     "get_places_shown_route": "administer_system",
+    # R89 (ADR-145 Amendment 21): Admin › Organisation and units.
+    "list_units_route": "manage_people",
+    "add_unit_route": "manage_people",
+    "remove_unit_route": "manage_people",
     "put_places_shown_route": "administer_system",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",

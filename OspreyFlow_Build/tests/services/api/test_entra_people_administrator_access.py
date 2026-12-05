@@ -12,6 +12,7 @@ Amendment 15 section. Synthetic values only (rule 9).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import asyncio
 import re
 from datetime import UTC, datetime
@@ -46,6 +47,21 @@ from ontology.handling import load_uk_le_scheme
 from principal_auth import StoredPerson
 from schemas.admin import PersonAccessInput
 from schemas.domain import Principal
+
+
+@pytest.fixture(autouse=True)
+def _units_on_the_list() -> Iterator[None]:
+    """R89 (ADR-145 Amendment 21): a person is given only a unit on the organisation's list; these
+    are the units this file gives."""
+    from services.api.org_units import InMemoryOrgUnitStore
+
+    before = getattr(app.state, "org_units", None)
+    app.state.org_units = InMemoryOrgUnitStore(
+        ["unit-1", "unit-2", "unit-3", "u", "intel", "verify", "x"]
+    )
+    yield
+    app.state.org_units = before
+
 
 TENANT = "00000000-1111-4222-8333-444444444444"
 OTHER_TENANT = "99999999-8888-4777-8666-555555555555"

@@ -187,6 +187,8 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "set_team_cover",
         "transfer_owned_item",
         "name_an_author",
+        "unit_added",  # R89 (ADR-145 Amendment 21): Admin › Organisation and units
+        "unit_removed",
         "grant_access",
         "revoke_access",
         "set_unit_level",
@@ -295,7 +297,7 @@ READS_AND_OTHER: tuple[str, ...] = (
     "list_dashboards",
     "list_data_feeds", "list_dataset_cases", "list_dataset_source_files", "list_dataset_sources",
     "list_demo_packs", "list_embedded_dashboards", "list_extraction_candidates", "list_held_rows",
-    "list_ingest_source_files", "list_organisation_arrivals", "list_people",
+    "list_ingest_source_files", "list_organisation_arrivals", "list_people", "list_units",
     "list_published_packs", "list_schedule_runs", "list_schedules", "list_screening_lists",
     "list_studio_recipe_drafts", "list_studio_recipe_registry", "make_board", "map_place_search",
     "monitors_create", "neighbourhood_risk", "open_alert_at_address", "ownership_canvas", "paths",

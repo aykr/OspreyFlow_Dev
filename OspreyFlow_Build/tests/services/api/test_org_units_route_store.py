@@ -141,7 +141,7 @@ async def audited(w: SimpleNamespace) -> list[tuple[str, str]]:
     )
     import json
 
-    return [(r["action"], json.loads(r["resolved_query"])["unit"]) for r in rows]
+    return [(r["action"], json.loads(r["resolved_query"])["org_unit"]) for r in rows]
 
 
 async def listed(w: SimpleNamespace) -> list[str]:
@@ -256,7 +256,9 @@ async def test_the_list_counts_and_names_the_unknown(world: SimpleNamespace) -> 
 async def test_the_first_list_holds_the_units_already_in_use(world: SimpleNamespace) -> None:
     await world.datasets.create(Principal(id="d", clearance="S", org_unit=NORTH), "Seized phones")
     await world.cases.create(Principal(id="a", clearance="S", org_unit=SOUTH), name="Wing F")
-    gone = await world.cases.create(Principal(id="a", clearance="S", org_unit="Gone unit"), name="X")
+    gone = await world.cases.create(
+        Principal(id="a", clearance="S", org_unit="Gone unit"), name="X"
+    )
     await world.cases.remove(gone.id, by=Principal(id="a", clearance="S", org_unit="Gone unit"))
     world.people.people = [_person("p1", "Intel North")]
     await open_units(world)
@@ -266,3 +268,84 @@ async def test_the_first_list_holds_the_units_already_in_use(world: SimpleNamesp
     await world.units.remove(SOUTH, ADMIN, world.audit, belonging=0)
     await open_units(world)
     assert await listed(world) == [NORTH]
+
+
+# --- a person's unit is chosen from the list (R89) ---------------------------------------------
+
+
+class _Directory(_People):
+    """The identity provider, refusing nothing, recording what it is asked to write."""
+
+    def __init__(self) -> None:
+        super().__init__([_person("p1", NORTH)])
+        self.written: list[tuple[str, str]] = []
+
+    async def invite(self, body: Any) -> Any:
+        from schemas.admin import SignInDelivery
+
+        self.written.append(("invite", body.org_unit))
+        return SignInDelivery(person=_person("p9", body.org_unit), delivery="email")
+
+    async def set_access(self, user_id: str, access: Any, *, givable: Any) -> PersonAccount:
+        self.written.append(("access", access.org_unit))
+        return _person(user_id, access.org_unit)
+
+
+class _Roles:
+    async def current_rights(self) -> dict[str, Any]:
+        return {}
+
+
+async def people_call(
+    w: SimpleNamespace, method: str, path: str, body: Any, directory: _Directory
+) -> httpx.Response:
+    from services.api.app import get_custom_roles, get_handling_scheme
+
+    from ontology.handling import load_uk_le_scheme
+
+    app.dependency_overrides[get_principal] = lambda: ADMIN
+    app.dependency_overrides[get_audit] = lambda: w.audit
+    app.dependency_overrides[get_org_units] = lambda: w.units
+    app.dependency_overrides[get_identity_admin] = lambda: directory
+    app.dependency_overrides[get_custom_roles] = lambda: _Roles()
+    app.dependency_overrides[get_handling_scheme] = load_uk_le_scheme
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
+            return await client.request(method, path, json=body)
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_a_person_is_given_only_a_unit_on_the_list(world: SimpleNamespace) -> None:
+    """Invite and a person's access each refuse a unit the list doesn't hold, in words, before the
+    identity provider is asked; a listed unit is written."""
+    await open_units(world)
+    assert (await call(world, ADMIN, "POST", body={"name": NORTH})).status_code == 201
+    directory = _Directory()
+    invite = {"username": "jo.hart", "clearance": "OFFICIAL", "roles": ["analyst"]}
+    access = {"clearance": "OFFICIAL", "receivable_handling_codes": []}
+    for unit in ("Intel North", "intelligence unit, north"):
+        for method, path, body in (
+            ("POST", "/v1/admin/people", {**invite, "org_unit": unit}),
+            ("PUT", "/v1/admin/people/p1/access", {**access, "org_unit": unit}),
+        ):
+            answer = await people_call(world, method, path, body, directory)
+            assert answer.status_code == 422, (unit, path, answer.text)
+            assert answer.json()["detail"] == {
+                "error": "unit_not_on_the_list",
+                "message": f"{unit} is not one of the organisation's units: choose one from "
+                "the list, or add it in Admin › Organisation and units",
+            }
+    assert directory.written == []
+    made = await people_call(
+        world, "POST", "/v1/admin/people", {**invite, "org_unit": NORTH}, directory
+    )
+    assert made.status_code == 201, made.text
+    changed = await people_call(
+        world, "PUT", "/v1/admin/people/p1/access", {**access, "org_unit": NORTH}, directory
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["org_unit"] == NORTH
+    assert directory.written == [("invite", NORTH), ("access", NORTH)]

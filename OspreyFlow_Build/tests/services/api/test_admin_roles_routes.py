@@ -46,6 +46,21 @@ from schemas.admin import (
 from schemas.domain import Principal
 from schemas.rights import Right
 
+
+@pytest.fixture(autouse=True)
+def _units_on_the_list() -> Iterator[None]:
+    """R89 (ADR-145 Amendment 21): a person is given only a unit on the organisation's list; these
+    are the units this file gives."""
+    from services.api.org_units import InMemoryOrgUnitStore
+
+    before = getattr(app.state, "org_units", None)
+    app.state.org_units = InMemoryOrgUnitStore(
+        ["unit-1", "unit-2", "unit-3", "u", "intel", "verify", "x"]
+    )
+    yield
+    app.state.org_units = before
+
+
 T0 = datetime(2026, 11, 8, tzinfo=UTC)
 
 PEOPLE: dict[str, PersonAccount] = {}

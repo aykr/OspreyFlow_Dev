@@ -696,6 +696,17 @@ class InvestigationStore:
             )
         return {r["id"]: (r["name"] or "", bool(r["removed"])) for r in rows}
 
+    async def live_cases_by_unit(self) -> dict[str, int]:
+        """How many live (not removed) cases each unit holds: Admin › Organisation and units'
+        counts (R89), and what keeps a unit from being removed. Names nothing of any case; the
+        route's right (`manage_people`) is the gate."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT owning_unit, count(*) AS n FROM investigations "
+                "WHERE removed_at IS NULL GROUP BY owning_unit"
+            )
+        return {r["owning_unit"]: int(r["n"]) for r in rows}
+
     async def list_grants(self, investigation_id: str) -> dict[str, AccessLevel]:
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(

@@ -70,6 +70,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
     TypeAdapter,
     ValidationError,
@@ -568,6 +569,7 @@ from schemas.trends import (
     TrendLimitExceededBody,
     TrendOptions,
 )
+from schemas.units import unit_among, units_of
 
 from . import (
     alert_queue,
@@ -594,6 +596,7 @@ from . import map_admin as map_admin_module
 from . import model_admin as model_admin_module
 from . import model_usage as model_usage_module
 from . import needs_you as needs_you_module
+from . import org_units as org_units_module
 from . import ownership as ownership_module
 from . import places_shown as places_shown_module
 from . import promotion_ageing as promotion_ageing_module
@@ -1355,6 +1358,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     jobs = resources.jobs
     yardstick = load_phia_yardstick()
     investigations = await InvestigationStore.connect(config.postgres.dsn)
+    # R89 (ADR-145 Amendment 21): the organisation's declared units. Opened after the dataset and
+    # case stores, so a deployment from before the list starts with the units already in use.
+    org_units = await org_units_module.OrgUnitStore.connect(config.postgres.dsn)
     # ADR-145 Amendment 5: custom roles and teams, and Admin › People's reads and Disable….
     custom_roles = await CustomRoleStore.connect(config.postgres.dsn)
     admin_people = await AdminPeopleStore.connect(config.postgres.dsn)
@@ -1518,6 +1524,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.judgements_store = judgements_store
     app.state.link_notes = LinkNoteService(link_notes_store, app.state.working_set)
     app.state.places_shown = places_shown_store
+    app.state.org_units = org_units
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
     # store gives that reader (`case_brief_resolvers.py`); each kind keeps its own access rule.
     app.state.case_brief = CaseBriefService(
@@ -1861,6 +1868,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await judgements_store.close()
         await link_notes_store.close()
         await places_shown_store.close()
+        app.state.org_units = None
+        await org_units.close()
         await case_brief_store.close()
         await link_changes_store.close()
         await link_type_store.close()
@@ -2605,6 +2614,10 @@ def get_places_shown(request: Request) -> places_shown_module.PlacesShownStore:
     return request.app.state.places_shown  # type: ignore[no-any-return]
 
 
+def get_org_units(request: Request) -> org_units_module.OrgUnits:
+    return request.app.state.org_units  # type: ignore[no-any-return]
+
+
 def get_link_notes(request: Request) -> LinkNoteService:
     return request.app.state.link_notes  # type: ignore[no-any-return]
 
@@ -2751,6 +2764,7 @@ def get_superset_embedder(request: Request) -> SupersetEmbedder | None:
 SupersetEmbedderDep = Annotated[SupersetEmbedder | None, Depends(get_superset_embedder)]
 LinkNotesDep = Annotated[LinkNoteService, Depends(get_link_notes)]
 PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_places_shown)]
+OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 
 
@@ -11593,6 +11607,149 @@ async def list_ingest_connections(
     return shown
 
 
+# --- Admin › Organisation and units (R89, ADR-145 Amendment 21) -----------------------------------
+
+
+class UnitRow(BaseModel):
+    """A unit on the list, with how many people, datasets and live cases belong to it: names and
+    counts an administrator manages, never anything inside a dataset or a case."""
+
+    name: str
+    people: int
+    datasets: int
+    cases: int
+
+
+class PersonNotOnTheList(BaseModel):
+    """A person whose unit, as the directory gives it, is not on the list (or who has none): they
+    reach nothing, since nothing belongs to that unit."""
+
+    id: str
+    name: str
+    unit: str | None
+
+
+class UnitsView(BaseModel):
+    units: list[UnitRow]
+    not_on_the_list: list[PersonNotOnTheList]
+
+
+class UnitInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+
+
+async def _belonging_by_unit(
+    people: Sequence[PersonAccount], datasets: DatasetStore, investigations: InvestigationStore
+) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+    """People, datasets and live cases, counted by the unit each belongs to."""
+    by_people: dict[str, int] = {}
+    for person in people:
+        for unit in units_of(person):
+            by_people[unit] = by_people.get(unit, 0) + 1
+    by_datasets: dict[str, int] = {}
+    for dataset in await datasets.list_all():
+        by_datasets[dataset.owning_unit] = by_datasets.get(dataset.owning_unit, 0) + 1
+    return by_people, by_datasets, await investigations.live_cases_by_unit()
+
+
+@app.get("/v1/admin/units", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
+async def list_units_route(
+    principal: PrincipalDep,
+    units: OrgUnitsDep,
+    identity_admin: IdentityAdminDep,
+    datasets: DatasetsDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> UnitsView:
+    """Every unit on the list, by name, with its people, datasets and live cases counted, and each
+    person whose directory unit is not on the list (R89's warning), by name."""
+    names = await units.names()
+    people = await identity_admin.list_people()
+    by_people, by_datasets, by_cases = await _belonging_by_unit(people, datasets, investigations)
+    rows = [
+        UnitRow(
+            name=name,
+            people=by_people.get(name, 0),
+            datasets=by_datasets.get(name, 0),
+            cases=by_cases.get(name, 0),
+        )
+        for name in names
+    ]
+    unknown = sorted(
+        (
+            PersonNotOnTheList(id=p.id, name=p.name, unit=p.org_unit or None)
+            for p in people
+            if not any(unit_among(name, p) for name in names)
+        ),
+        key=lambda p: (p.name.casefold(), p.id),
+    )
+    await audit.record(principal=principal, action="list_units", resolved_query={},
+                       result_cardinality=len(rows))  # fmt: skip
+    return UnitsView(units=rows, not_on_the_list=unknown)
+
+
+@app.post(
+    "/v1/admin/units",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+)
+async def add_unit_route(
+    body: UnitInput, principal: PrincipalDep, units: OrgUnitsDep, audit: AuditDep
+) -> org_units_module.OrgUnit:
+    """A unit added to the list: a blank or too-long name is 422 `unit_name`, one already listed
+    (ignoring case and spacing) 409 `unit_taken`, each in words with nothing added. Audited as
+    `unit_added` in the same transaction."""
+    try:
+        return await units.add(body.name, principal, audit)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "unit_name", "message": str(error)},
+        ) from None
+    except org_units_module.UnitTakenError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "unit_taken", "message": str(error)},
+        ) from None
+
+
+@app.delete(
+    "/v1/admin/units/{name}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+)
+async def remove_unit_route(
+    name: str,
+    principal: PrincipalDep,
+    units: OrgUnitsDep,
+    identity_admin: IdentityAdminDep,
+    datasets: DatasetsDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> None:
+    """A unit taken off the list, only when no person, dataset or live case belongs to it (409
+    `unit_not_empty`, in words); a unit not on the list is 404 `unit_not_found`. Audited as
+    `unit_removed` in the same transaction."""
+    by_people, by_datasets, by_cases = await _belonging_by_unit(
+        await identity_admin.list_people(), datasets, investigations
+    )
+    belonging = by_people.get(name, 0) + by_datasets.get(name, 0) + by_cases.get(name, 0)
+    try:
+        await units.remove(name, principal, audit, belonging=belonging)
+    except org_units_module.UnitNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "unit_not_found", "message": f"{name} is not on the list"},
+        ) from None
+    except org_units_module.UnitNotEmptyError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "unit_not_empty", "message": str(error)},
+        ) from None
+
+
 @app.get("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
 async def get_places_shown_route(
     store: PlacesShownDep,
@@ -19432,6 +19589,22 @@ async def person_ownership_route(
     return owned
 
 
+async def _unit_on_the_list(unit: str | None, units: org_units_module.OrgUnits) -> None:
+    """R89 (ADR-145 Amendment 21): a person is given only a unit on the organisation's list,
+    exactly as listed, refused in words (422 `unit_not_on_the_list`) before the identity provider
+    is asked. A unit not given (ADR-148 Amendment 15: one Entra sends) is not being given."""
+    if unit is None or await units.is_declared(unit):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail={
+            "error": "unit_not_on_the_list",
+            "message": f"{unit} is not one of the organisation's units: choose one from the "
+            "list, or add it in Admin › Organisation and units",
+        },
+    )
+
+
 def _within_your_reach(
     principal: Principal, access: AccessInput | PersonAccessInput, handling_scheme: HandlingScheme
 ) -> None:
@@ -19497,12 +19670,15 @@ async def invite_person_route(
     identity_admin: IdentityAdminDep,
     custom_roles: CustomRolesDep,
     handling_scheme: HandlingSchemeDep,
+    units: OrgUnitsDep,
     audit: AuditDep,
 ) -> SignInDelivery:
     """A new person (ADR-114 Amendment 5). The one-time code, when there is one, is in this answer
     only — never in the audit record, never stored. ADR-145 Amendment 5: no role whose rights the
-    inviter may not give (`_may_give`), before the identity provider is asked."""
+    inviter may not give (`_may_give`), before the identity provider is asked. R89: their unit is
+    one on the organisation's list (`_unit_on_the_list`)."""
     _within_your_reach(principal, body, handling_scheme)
+    await _unit_on_the_list(body.org_unit, units)
     try:
         _may_give(principal, body.roles, [], await custom_roles.current_rights())
     except RoleRefused as error:
@@ -19622,9 +19798,12 @@ async def set_person_access_route(
     principal: PrincipalDep,
     identity_admin: IdentityAdminDep,
     handling_scheme: HandlingSchemeDep,
+    units: OrgUnitsDep,
     audit: AuditDep,
 ) -> PersonAccount:
-    """A person's clearance, unit and receivable handling codes — none above the administrator's."""
+    """A person's clearance, unit and receivable handling codes — none above the administrator's,
+    and the unit one on the organisation's list (R89, `_unit_on_the_list`)."""
+    await _unit_on_the_list(body.org_unit, units)
     if isinstance(identity_admin, EntraPeopleAdmin):
         # ADR-148 Amendment 15: on Entra ID, only the values the claim mapping sources from the
         # administrator, within the setter's own as the people store holds them (rule 3), audited
