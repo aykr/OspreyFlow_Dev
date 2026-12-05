@@ -54,21 +54,38 @@ def _provenance() -> Provenance:
 
 
 def _handling(classification: str) -> Handling:
-    return Handling(classification=classification, handling_code="P", originator="unit-1",
-                    owning_unit="unit-1")
+    return Handling(
+        classification=classification, handling_code="P", originator="unit-1", owning_unit="unit-1"
+    )
 
 
 def _node(kind: str) -> NodeWrite:
-    props = {"family_name": "Test"} if kind == "Person" else {"value_normalised": f"+44{new_id()[:9]}"}
-    return NodeWrite(id=new_id(), type=kind, properties=props, provenance=_provenance(),
-                     handling=_handling("OFFICIAL"), created_by="loader",
-                     created_at=datetime.now(UTC), datasets=["fixture"])
+    phone = {"value_normalised": f"+44{new_id()[:9]}"}
+    props = {"family_name": "Test"} if kind == "Person" else phone
+    return NodeWrite(
+        id=new_id(),
+        type=kind,
+        properties=props,
+        provenance=_provenance(),
+        handling=_handling("OFFICIAL"),
+        created_by="loader",
+        created_at=datetime.now(UTC),
+        datasets=["fixture"],
+    )
 
 
 def _link(kind: str, a: str, b: str, classification: str = "OFFICIAL") -> EdgeWrite:
-    return EdgeWrite(id=new_id(), type=kind, source=a, target=b, provenance=_provenance(),
-                     handling=_handling(classification), created_by="loader",
-                     created_at=datetime.now(UTC), datasets=["fixture"])
+    return EdgeWrite(
+        id=new_id(),
+        type=kind,
+        source=a,
+        target=b,
+        provenance=_provenance(),
+        handling=_handling(classification),
+        created_by="loader",
+        created_at=datetime.now(UTC),
+        datasets=["fixture"],
+    )
 
 
 async def _case(graph: object, *, hidden_second_call: bool) -> None:
@@ -116,4 +133,5 @@ async def test_every_offered_question_runs_to_something() -> None:
         for principal in (READER, CLEARED):
             for question in (await explore.starter_questions(principal, ONTOLOGY)).questions:
                 nodes, _ = await explore.run_starter(principal, ONTOLOGY, question.id)
-                assert nodes, f"{question.id} was offered to {principal.clearance} and matched nothing"
+                said = f"{question.id} was offered to {principal.clearance} and matched nothing"
+                assert nodes, said
