@@ -23,6 +23,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from fastapi.testclient import TestClient
+from services.api.app import app, get_audit, get_handling_scheme, get_identity_admin, get_principal
 from services.api.identity_admin import (
     CODE_ALPHABET,
     CONDUIT_ACCOUNTS,
@@ -34,8 +36,10 @@ from services.api.identity_admin import (
     UnknownRoleError,
 )
 
+from ontology.handling import load_uk_le_scheme
 from principal_auth import OidcResolverSettings
 from schemas.admin import AccessInput, InviteInput
+from schemas.domain import Principal
 
 CLIENT_ID, CLIENT_SECRET, BEARER = "osprey-conduit", "conduit-secret", "fixture-issued-token"
 
@@ -466,6 +470,72 @@ async def test_setting_access_keeps_everything_else_the_person_holds(idp: tuple[
     assert realm.users["u-analyst"]["username"] == "osprey-demo-analyst"
     assert (realm.users["u-analyst"]["firstName"], realm.users["u-analyst"]["email"]) == ("Demo", "analyst@example.org")
     await admin.aclose()
+
+
+class _Audit:
+    def __init__(self) -> None:
+        self.records: list[dict[str, object]] = []
+
+    async def record(self, **kwargs: object) -> None:
+        self.records.append(kwargs)
+
+
+def _access_route(idp: tuple[IdentityAdmin, _Realm], giver_codes: list[str]) -> tuple[TestClient, _Audit]:
+    """Admin › a person's access through the real route and the real `IdentityAdmin`, the giver an
+    administrator at OFFICIAL-SENSITIVE holding `giver_codes`."""
+    admin, _ = idp
+    audit = _Audit()
+    giver = Principal(id="admin-1", clearance="OFFICIAL-SENSITIVE", org_unit="verify",
+                      roles=["osprey-admin"], receivable_handling_codes=giver_codes)  # fmt: skip
+    fresh = IdentityAdmin(admin._settings)  # noqa: SLF001 - one per event loop, as the Conduit's
+    app.dependency_overrides.update({get_identity_admin: lambda: fresh, get_principal: lambda: giver,
+                                     get_audit: lambda: audit, get_handling_scheme: load_uk_le_scheme})  # fmt: skip
+    return TestClient(app), audit
+
+
+@pytest.fixture
+def _no_overrides() -> Iterator[None]:
+    yield
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.usefixtures("_no_overrides")
+def test_an_access_save_keeps_the_codes_the_giver_cannot_give(idp: tuple[IdentityAdmin, _Realm]) -> None:
+    """AD3e1 point 1, the owner's ruling (a) of 5 December 2026: Admin › a person's access draws only
+    the codes the giver holds, so a giver holding P who changes only the unit sends `["P"]`. The
+    person's R, which the giver cannot give, is kept as they hold it — never dropped."""
+    _, realm = idp
+    realm.users["u-analyst"]["attributes"]["receivable_handling_codes"] = ["P", "R"]  # type: ignore[index]
+    client, audit = _access_route(idp, ["P"])
+    saved = client.put("/v1/admin/people/u-analyst/access",
+                       json={"clearance": "OFFICIAL", "org_unit": "intel", "receivable_handling_codes": ["P"]})  # fmt: skip
+    assert saved.status_code == 200, saved.text
+    held = realm.users["u-analyst"]["attributes"]
+    assert (held["org_unit"], sorted(held["receivable_handling_codes"])) == (["intel"], ["P", "R"])  # type: ignore[index]
+    assert sorted(saved.json()["receivable_handling_codes"]) == ["P", "R"]
+    assert sorted(audit.records[-1]["resolved_query"]["receivable_handling_codes"]) == ["P", "R"]  # type: ignore[index]
+    # The giver still changes the codes they hold: P unticked is P removed, and R still kept.
+    unticked = client.put("/v1/admin/people/u-analyst/access",
+                          json={"clearance": "OFFICIAL", "org_unit": "intel", "receivable_handling_codes": []})  # fmt: skip
+    assert unticked.status_code == 200, unticked.text
+    assert realm.users["u-analyst"]["attributes"]["receivable_handling_codes"] == ["R"]  # type: ignore[index]
+
+
+@pytest.mark.usefixtures("_no_overrides")
+def test_an_access_save_still_refuses_a_code_the_giver_does_not_hold(idp: tuple[IdentityAdmin, _Realm]) -> None:
+    """The refusal stands (ADR-114 Amendment 5): a giver holding P cannot add C, which neither they
+    nor the person hold, alone or beside P; nothing is written and nothing audited."""
+    _, realm = idp
+    realm.users["u-analyst"]["attributes"]["receivable_handling_codes"] = ["P", "R"]  # type: ignore[index]
+    client, audit = _access_route(idp, ["P"])
+    for codes in (["P", "C"], ["C"]):
+        added = client.put("/v1/admin/people/u-analyst/access",
+                           json={"clearance": "OFFICIAL", "org_unit": "intel", "receivable_handling_codes": codes})  # fmt: skip
+        assert added.status_code == 403, added.text
+        assert added.json()["detail"] == {"error": "handling_code_you_do_not_hold", "codes": ["C"]}
+    assert realm.users["u-analyst"]["attributes"]["org_unit"] == ["verify"]  # type: ignore[index]
+    assert realm.users["u-analyst"]["attributes"]["receivable_handling_codes"] == ["P", "R"]  # type: ignore[index]
+    assert not [c for c in realm.calls if c.startswith("PUT")] and audit.records == []
 
 
 async def test_disabling_ends_the_persons_sessions_and_enabling_brings_them_back(idp: tuple[IdentityAdmin, _Realm]) -> None:

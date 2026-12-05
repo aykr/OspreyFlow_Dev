@@ -709,6 +709,35 @@ async def test_am15_the_store_s_limits_read_the_setter_s_own_row(am15_world, acc
     assert (await am15_world.store.standing(AM15_PERSON)).clearance is None
 
 
+async def test_am15_a_save_keeps_the_codes_the_setter_cannot_give(am15_world) -> None:
+    """AD3e1 point 1, the owner's ruling (a) of 5 December 2026, in the store: a setter holding P (as
+    the store holds them) who changes only the unit sends `["P"]`; the person's R, which the setter
+    cannot give, is kept as they hold it, never dropped. P is still the setter's to remove, and C is
+    still refused, with nothing written."""
+    await am15_world.store.seed_first_administrators([AM15_SETTER], None, {**AM15_FIRST, "handling_codes": ["P"]})  # type: ignore[arg-type]
+    await am15_world.store.person(TENANT, AM15_PERSON, AM15_SEEN)
+    async with am15_world.store.pool.acquire() as conn:
+        await conn.execute("UPDATE entra_people SET admin_clearance = 'OFFICIAL', admin_org_unit = 'unit-1', "
+                           "admin_codes = ARRAY['P', 'R'] WHERE tenant_id = $1 AND oid = $2", TENANT, AM15_PERSON)  # fmt: skip
+    audit = _Am15Audit()
+    _, after = await am15_world.store.set_administrator_access(
+        AM15_PERSON, AM15_BY, PersonAccessInput(org_unit="unit-2", receivable_handling_codes=["P"]), AM15_CLASSES, audit,
+    )  # fmt: skip
+    assert (after.org_unit, sorted(after.receivable_handling_codes)) == ("unit-2", ["P", "R"])
+    assert sorted((await am15_world.store.standing(AM15_PERSON)).receivable_handling_codes) == ["P", "R"]
+    assert sorted(audit.records[-1]["resolved_query"]["after"]["receivable_handling_codes"]) == ["P", "R"]  # type: ignore[index]
+    _, unticked = await am15_world.store.set_administrator_access(
+        AM15_PERSON, AM15_BY, PersonAccessInput(receivable_handling_codes=[]), AM15_CLASSES,
+    )  # fmt: skip
+    assert list(unticked.receivable_handling_codes) == ["R"]
+    with pytest.raises(AccessBeyondTheSetter, match="handling_code_you_do_not_hold"):
+        await am15_world.store.set_administrator_access(
+            AM15_PERSON, AM15_BY, PersonAccessInput(org_unit="unit-3", receivable_handling_codes=["C"]), AM15_CLASSES,
+        )  # fmt: skip
+    standing = await am15_world.store.standing(AM15_PERSON)
+    assert (standing.org_unit, list(standing.receivable_handling_codes)) == ("unit-2", ["R"])
+
+
 async def test_am15_another_tenant_s_row_is_never_read_or_written(am15_world) -> None:
     """The same object ids in the other tenant: an administrator there holds nothing here, a person
     only there is no one here, and what is set here is never the other tenant's."""
