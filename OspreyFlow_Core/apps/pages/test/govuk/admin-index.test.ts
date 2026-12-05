@@ -34,7 +34,7 @@ import { SECTIONS } from "../../server/admin/sections.js";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
-import { ADMIN_WORDS } from "../../server/views/adminWords.js";
+import { ADMIN_WORDS, REFUSED_WORDS } from "../../server/views/adminWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -278,6 +278,21 @@ describe("who may open a section, and which addresses are pages", () => {
     const res = await getAs(w, PEOPLE);
     expect(rightRefusalProblems(res, "manage_people")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
+  });
+
+  // 0.7.5 batch 5 (slice A11; REQ-044, REQ-043), recorded as AX16: for a right's refusal this supersedes "the 404 page" in each section's rows.
+  it("AX16: a section's refusal for want of a right is a 403 naming the right, what it lets a person do and how to ask, with no side navigation and nothing more asked; any other refusal is still the page of a path nothing serves", async () => {
+    const w = await world({ rights: [ADMINISTER_SYSTEM] });
+    const res = await getAs(w, PEOPLE);
+    expect(rightRefusalProblems(res, "manage_people")).toEqual([]);
+    const words = textOf(res.text);
+    expect(words).toContain("That right lets a person: ");
+    // This deployment names no help with accounts (`welcome.account_help`), so whom to ask is said.
+    expect(words).toContain(REFUSED_WORDS.askWithout);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
+    // Another refusal, a person the list does not hold, names no right: the page of a path nothing serves.
+    const holder = await world();
+    expect(notFoundProblems(await getAs(holder, `${PEOPLE}&person=p-unknown`), await getAs(holder, NOWHERE))).toEqual([]);
   });
 
   it("AX5: with no sign-in, the index and a section are sent to sign-in, and nothing is asked", async () => {

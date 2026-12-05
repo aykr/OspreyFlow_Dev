@@ -50,7 +50,7 @@ SECTION = "## Scenario SY"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SY\d+): """)
 PAGE_TEST_NAME = "admin-system.test.ts"
 EXPECTED_IDS = [f"SY{n}" for n in range(1, 10)]
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)]
+BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)]
 
 
 def read(path: Path) -> str:
