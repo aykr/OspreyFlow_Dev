@@ -215,6 +215,9 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         "working_set": WorkingSetService(graph, FakeWorkingSetStore(), SCHEME),
         # No proposed link types unless a test gives the case some (`_case_types`).
         "link_types": None,
+        # No analytics store (`Boards.analytics`'s None): else an earlier module's lifespan leaves its closed one here, and
+        # a marking raised by an edit answers 503 (found by B3 running test_route_rights.py before this file).
+        "analytics": None,
     }  # fmt: skip
     for key, value in state.items():
         monkeypatch.setattr(app.state, key, value, raising=False)
