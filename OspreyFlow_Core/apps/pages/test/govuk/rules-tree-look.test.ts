@@ -9,6 +9,7 @@
  *  - a leaf drawn to a page the reader cannot open, on a page that reads no rights (hold review S4)                   -> RT4, RT4b
  *  - a gate holder's tree losing a leaf they can open                                                                  -> RT4
  *  - Reports in the tree, or a Reports page not Analyse networks' with its tab row (owner, 14:55)                    -> RT5
+ *  - Figures linking alerts or the queue for a reader the alert pages refuse (hold review S3)                        -> RT7
  *  - a tree page's crumb not naming its leaf after the place (S2; the final prototype: "Rules and alerts › Open alerts") -> RT6
  */
 import { JSDOM } from "jsdom";
@@ -44,6 +45,20 @@ describe("Reports out of Rules and alerts (owner, 5 December 2026, 14:55; the fi
     expect(words(tabs?.querySelector("[aria-current='page']"))).toBe("Figures");
     expect(Array.from(tabs?.querySelectorAll("li") ?? []).map((li) => words(li))).toEqual(expect.arrayContaining(["Figures", "Trends", "Published", "Data feeds"]));
     expect(page.html).not.toContain("Alert rules");
+  });
+});
+
+describe("Figures for a reader without the gate (hold review S3)", () => {
+  it("RT7: the newest alerts are words, and no link to the queue, for a reader the alert pages refuse; links for one they open", async () => {
+    const without = doc((await openPage("/reports?case=case-wing", { recording: "reports-figures" })).html);
+    const main = without.querySelector("main");
+    expect(words(main)).toContain("Structuring:");
+    expect(Array.from(main?.querySelectorAll("a") ?? []).filter((a) => /^\/(alerts|alert-queue)\?/.test(a.getAttribute("href") ?? ""))).toEqual([]);
+    const gate = withRights("reports-figures", ["read_alert_queue", "triage_alerts", "read_reports", "read_data_feeds", "read_report_feed", "run_analysis", "record_assessment"]);
+    const withGate = doc((await openPage("/reports?case=case-wing", { recording: gate })).html);
+    const links = Array.from(withGate.querySelector("main")?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
+    expect(links.some((h) => h.startsWith("/alerts?alert="))).toBe(true);
+    expect(links).toContain("/alert-queue?case=case-wing");
   });
 });
 
