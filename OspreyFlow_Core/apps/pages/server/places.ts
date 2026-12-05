@@ -187,7 +187,10 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
         const leaf = (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text;
         if (places !== undefined && leaf !== undefined && places.where.place !== null) places.where = { ...places.where, here: leaf };
-        render(view, places === undefined ? (opts as object) : { ...(opts as object), framePlaces: places }, cb);
+        // A page of a side tree is drawn the window's width, the tree at its edge (the final prototype's Rules and alerts). Only here, on
+        // a page's own render below 400, so a refusal stays the unknown path's page byte for byte.
+        const width = tree !== undefined && (tree as { layout?: string }).layout === undefined ? { frameWidth: "full" } : {};
+        render(view, places === undefined ? { ...(opts as object), ...width } : { ...(opts as object), ...width, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;
     next();

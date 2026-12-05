@@ -112,6 +112,9 @@
 .app-side-nav .govuk-list > li { border-left: 4px solid transparent; padding: 5px 0 5px 12px; margin-bottom: 0; }
 .app-side-nav .govuk-list > li:has(.app-side-nav__current) { border-left-color: #0b0c0c; background: #f3f2f1; }
 .app-side-nav__column { border-right: 1px solid #b1b4b6; }
+/* All alert rules as the final prototype draws it: a rule's name in the body weight, its state a small bold tag. */
+.rules__table tbody th { font-weight: 400; }
+.rules__table .govuk-tag { font-size: 1rem; font-weight: 700; }
 /* A case's Reports pages as a tab row (the final prototype's one tabs look): grey tabs, the current one white on the rule, bold. */
 .app-sub-tabs__list { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 30px; padding: 0; border-bottom: 1px solid #b1b4b6; }
 .app-sub-tabs__item { margin: 0 4px 0 0; padding: 8px 16px; background: #f3f2f1; border: 1px solid transparent; border-bottom: 0; font-size: 1rem; }
