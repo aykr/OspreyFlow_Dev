@@ -1,0 +1,72 @@
+{
+  "answers": [
+    {
+      "body": {
+        "rights": [
+          "author_rules",
+          "read_alert_queue",
+          "triage_alerts"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "read_held_rows"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/datasets/harbour-extract/held-rows",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "decide_held_rows"
+        }
+      },
+      "json": {
+        "ids": [
+          "held-a-1",
+          "held-a-2"
+        ],
+        "reason": null
+      },
+      "method": "POST",
+      "path": "/v1/datasets/harbour-extract/ingest/recipes/recipe-held-a/held-rows/release",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "decide_held_rows"
+        }
+      },
+      "json": {
+        "ids": [
+          "held-b-1"
+        ],
+        "reason": "Checked with the bank: the payments are a payroll run"
+      },
+      "method": "POST",
+      "path": "/v1/datasets/harbour-extract/held-rows/reject",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {},
+  "reader": "held-no-right",
+  "route": "held-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write held-routes"
+}

@@ -40,8 +40,10 @@
     "cancel_layer_merge",
     "delete_removed_case_layer",
     "dry_run_delete_removed_case_layer",
+    "list_held_rows",
     "merge_removed_case_layer",
-    "open_layer_merge"
+    "open_layer_merge",
+    "reject_held_rows"
    ]
   },
   "compliance": {
@@ -215,7 +217,9 @@
     "decide_held_rows"
    ],
    "places": [],
-   "answered_hidden": []
+   "answered_hidden": [
+    "reject_held_rows"
+   ]
   },
   "right:deploy_rules": {
    "rights": [
@@ -493,7 +497,9 @@
     "read_held_rows"
    ],
    "places": [],
-   "answered_hidden": []
+   "answered_hidden": [
+    "list_held_rows"
+   ]
   },
   "right:read_report_feed": {
    "rights": [

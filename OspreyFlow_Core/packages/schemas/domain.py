@@ -1409,10 +1409,12 @@ class HeldRow(BaseModel):
     """A source row a pre-commit rule could not judge — it errored or overran its budget — held
     out of the graph for a reviewer (ADR-109 ruling 1, fail closed). Carries the row as read and its
     original row number, so a release loads it with its provenance unchanged; `handling` is the
-    marking the recipe would have given it, and a reader is filtered by it (rule 3)."""
+    marking the recipe would have given it, and a reader is filtered by it (rule 3). It is the
+    dataset's (WP-DS item 3 and Q1; ADR-140 Amendment 25): `dataset_id` is the run's, and it names
+    no case; it is released or rejected in Load data > the dataset > Runs."""
 
     id: str
-    investigation_id: str
+    dataset_id: str
     recipe_id: str
     recipe_version: int
     load_id: str
@@ -1427,7 +1429,6 @@ class HeldRow(BaseModel):
     decided_by: str | None = None
     decided_at: datetime | None = None
     decision_reason: str | None = None
-    dataset_id: str | None = None
 
 
 class RuleAuditEntry(BaseModel):

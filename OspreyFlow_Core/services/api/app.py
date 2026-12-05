@@ -3175,14 +3175,6 @@ async def refuse_loading_in_a_composite_case(
     await _refuse_in_a_drawn_case(investigation, datasets, DrawnNotLoaded)
 
 
-async def refuse_deciding_held_rows_in_a_composite_case(
-    investigation: InvestigationAuthorDep, datasets: DatasetsDep
-) -> None:
-    """The same refusal for the held-rows routes, which need an author."""
-    await refuse_in_a_composite_case()
-    await _refuse_in_a_drawn_case(investigation, datasets, DrawnNotLoaded)
-
-
 class NoRuleOnADrawnDataset(Exception):
     """ADR-143 Amendment 2 decision 5: no rule runs on a drawn dataset until it is merged."""
 
@@ -3222,7 +3214,6 @@ async def refuse_rules_in_a_drawn_case_as_editor(
 
 
 NoLoadingInACompositeCase = Depends(refuse_loading_in_a_composite_case)
-NoHeldRowsInACompositeCase = Depends(refuse_deciding_held_rows_in_a_composite_case)
 #: Access management: an Author, or the administrator's safety net (ADR-052 §4).
 InvestigationAccessManagerDep = Annotated[
     Investigation, Depends(_authorized_at(AccessLevel.AUTHOR, admin_safety_net=True))
@@ -18504,23 +18495,29 @@ async def read_rule_audit(
     return page
 
 
+# --- held rows: the dataset's (WP-DS item 3 and Q1; ADR-140 Amendment 25, approved) ------------
+# Rows held by a check on a run are the run's dataset's: read, released and rejected in Load data >
+# the dataset > Runs > the run, through the dataset's own gate and each route's right, no case
+# asked; another unit's dataset is answered as one that does not exist (rule 3).
+
+
 @app.get(
-    "/v1/investigations/{investigation_id}/held-rows",
+    "/v1/datasets/{dataset_id}/held-rows",
     dependencies=[Depends(require_right(Right.READ_HELD_ROWS))],
 )
 async def list_held_rows(
-    investigation: InvestigationEditorDep,
+    dataset_id: StudioDatasetDep,
     principal: PrincipalDep,
     held_rows: HeldRowsDep,
     audit: AuditDep,
 ) -> list[HeldRow]:
-    """Rows held by a failing pre-commit rule, waiting for review — only those whose marking
+    """Rows of the dataset held by a check on a run, waiting for review — only those whose marking
     the reader may read, filtered in the store's own query (rule 3)."""
-    rows = await held_rows.list_authorized(investigation.id, principal)
+    rows = await held_rows.list_authorized([dataset_id], principal)
     await audit.record(
         principal=principal,
         action="list_held_rows",
-        investigation_id=investigation.id,
+        investigation_id=dataset_id,
         resolved_query={},
         result_cardinality=len(rows),
     )
@@ -18528,14 +18525,11 @@ async def list_held_rows(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/held-rows/release",
-    dependencies=[
-        Depends(require_right(Right.DECIDE_HELD_ROWS)),
-        NoHeldRowsInACompositeCase,
-    ],
+    "/v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/held-rows/release",
+    dependencies=[Depends(require_right(Right.DECIDE_HELD_ROWS)), NoLoadingAComposite],
 )
 async def release_held_rows_route(
-    investigation: InvestigationAuthorDep,
+    dataset_id: StudioDatasetDep,
     recipe: RunnableStudioRecipeDep,
     principal: Annotated[Principal, Depends(require_studio_role(StudioRole.LOADER))],
     body: HeldRowDecision,
@@ -18564,12 +18558,13 @@ async def release_held_rows_route(
     rule_reach: RuleReachDep = None,  # type: ignore[assignment]
 ) -> LoadReportView:
     """A reviewer releases named held rows of one load: they are loaded now, under a new load
-    id, with their provenance as it would have been. The case's rules judge them again, but a
-    failing rule no longer holds them (ruling 1: the release is the human judgement). A load of its
-    own, it runs the drawn watches as every load does (spec 01; L3.H2), and its answer says how
-    many alerts they raised for the releaser alone."""
+    id, with their provenance as it would have been, in the dataset they were held in. The load
+    rules judge them again, as at the dataset's own run, but a failing rule no longer holds them
+    (ruling 1: the release is the human judgement). A load of its own, it runs the drawn watches
+    as every load does (spec 01; L3.H2), and its answer says how many alerts they raised for the
+    releaser alone."""
     held = [
-        await held_rows.get_authorized(held_id, investigation.id, principal)
+        await held_rows.get_authorized(held_id, dataset_id, principal)
         for held_id in dict.fromkeys(body.ids)
     ]
     if any(h.status != "held" for h in held):
@@ -18583,7 +18578,7 @@ async def release_held_rows_route(
             )
         return await _release_use_it_only(
             held,
-            investigation_id=investigation.id,
+            dataset_id=dataset_id,
             recipe=recipe,
             releaser=principal,
             reason=body.reason,
@@ -18612,7 +18607,7 @@ async def release_held_rows_route(
             rule_reach=rule_reach,
         )
     rules = await _rule_gate(
-        investigation.id,
+        dataset_id,
         loader=principal,
         graph=graph,
         analytics=analytics,
@@ -18634,7 +18629,7 @@ async def release_held_rows_route(
         rule_reach=rule_reach,
     ) or RuleGate(
         rules=[],
-        investigation_id=investigation.id,
+        investigation_id=dataset_id,
         graph=graph,
         analytics=analytics,
         scheme=handling_scheme,
@@ -18657,7 +18652,7 @@ async def release_held_rows_route(
     run_id = await recipe_runs.start(
         recipe_id=recipe.recipe_id,
         recipe_version=recipe.version,
-        investigation_id=investigation.id,
+        investigation_id=dataset_id,
         trigger="release",
         slot=None,
         run_as=principal.id,
@@ -18668,7 +18663,7 @@ async def release_held_rows_route(
         recipe_runs,
         run_id,
         created_by=principal.id,
-        investigation_id=investigation.id,
+        investigation_id=dataset_id,
         started_at=released_at,
         released_from=released_from,
     )
@@ -18695,12 +18690,12 @@ async def release_held_rows_route(
         raise
     await recipe_runs.finish(run_id, report=report, now=datetime.now(UTC))
     decided = await held_rows.decide_for_reader(
-        [h.id for h in held], investigation.id, principal, status="released", reason=body.reason
+        [h.id for h in held], dataset_id, principal, status="released", reason=body.reason
     )
     await audit.record(
         principal=principal,
         action="rows_released",
-        investigation_id=investigation.id,
+        investigation_id=dataset_id,
         resolved_query={
             "load_id": load_id,
             "held_ids": [h.id for h in decided],
@@ -18711,7 +18706,7 @@ async def release_held_rows_route(
     )
     report.drawn_watch_alerts = await run_drawn_watches_best_effort(
         node_ids=touched_node_ids(report), dataset_id=recipe.dataset_id, principal=principal,
-        investigation_id=investigation.id, load_id=report.load_id, board_items=board_items,
+        investigation_id=dataset_id, load_id=report.load_id, board_items=board_items,
         datasets=datasets, investigations=investigations, graph=graph, ontology=ontology,
         principal_resolver=principal_resolver, alerts_store=alerts_store, audit=audit,
     )  # fmt: skip
@@ -18749,7 +18744,7 @@ async def _held_runs_principal(
 async def _release_use_it_only(
     held: list[HeldRow],
     *,
-    investigation_id: str,
+    dataset_id: str,
     recipe: StudioRecipeDraft,
     releaser: Principal,
     reason: str | None,
@@ -18782,11 +18777,11 @@ async def _release_use_it_only(
     principal (O4 (a), `_held_runs_principal`). Each row whose item is found now is written and its
     hold closed as released; each whose item is still not found stays held, said in words in the
     answer (`release_notes`), and the same whether the item is missing or one only the releaser may
-    see. The case's rules judge the rows as for any load, failing closed (no person has judged
-    them: the release decides only whether to try again)."""
+    see. The load rules judge the rows as for the dataset's own run, failing closed (no person has
+    judged them: the release decides only whether to try again)."""
     run_principal = await _held_runs_principal(held, releaser, recipe_runs, principal_resolver)
     rules = await _rule_gate(
-        investigation_id,
+        dataset_id,
         loader=run_principal,
         graph=graph,
         analytics=analytics,
@@ -18813,7 +18808,7 @@ async def _release_use_it_only(
     run_id = await recipe_runs.start(
         recipe_id=recipe.recipe_id,
         recipe_version=recipe.version,
-        investigation_id=investigation_id,
+        investigation_id=dataset_id,
         trigger="release",
         slot=None,
         run_as=run_principal.id,
@@ -18824,7 +18819,7 @@ async def _release_use_it_only(
         recipe_runs,
         run_id,
         created_by=run_principal.id,
-        investigation_id=investigation_id,
+        investigation_id=dataset_id,
         started_at=released_at,
         released_from=released_from,
     )
@@ -18855,7 +18850,7 @@ async def _release_use_it_only(
     written = [h for h in held if h.id not in still_ids]
     decided = (
         await held_rows.decide_for_reader(
-            [h.id for h in written], investigation_id, releaser, status="released", reason=reason
+            [h.id for h in written], dataset_id, releaser, status="released", reason=reason
         )
         if written
         else []
@@ -18863,7 +18858,7 @@ async def _release_use_it_only(
     await audit.record(
         principal=releaser,
         action="rows_released",
-        investigation_id=investigation_id,
+        investigation_id=dataset_id,
         resolved_query={
             "load_id": load_id,
             "held_ids": [h.id for h in decided],
@@ -18876,7 +18871,7 @@ async def _release_use_it_only(
     )
     alerts = await run_drawn_watches_best_effort(
         node_ids=touched_node_ids(report), dataset_id=recipe.dataset_id, principal=run_principal,
-        investigation_id=investigation_id, load_id=report.load_id, board_items=board_items,
+        investigation_id=dataset_id, load_id=report.load_id, board_items=board_items,
         datasets=datasets, investigations=investigations, graph=graph, ontology=ontology,
         principal_resolver=principal_resolver, alerts_store=alerts_store, audit=audit,
     )  # fmt: skip
@@ -18887,14 +18882,11 @@ async def _release_use_it_only(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/held-rows/reject",
-    dependencies=[
-        Depends(require_right(Right.DECIDE_HELD_ROWS)),
-        NoHeldRowsInACompositeCase,
-    ],
+    "/v1/datasets/{dataset_id}/held-rows/reject",
+    dependencies=[Depends(require_right(Right.DECIDE_HELD_ROWS)), NoLoadingAComposite],
 )
 async def reject_held_rows(
-    investigation: InvestigationAuthorDep,
+    dataset_id: StudioDatasetDep,
     principal: PrincipalDep,
     body: HeldRowDecision,
     held_rows: HeldRowsDep,
@@ -18905,12 +18897,12 @@ async def reject_held_rows(
     if not (body.reason and body.reason.strip()):
         raise ReleaseRefused("a rejection needs its reason")
     decided = await held_rows.decide_for_reader(
-        body.ids, investigation.id, principal, status="rejected", reason=body.reason
+        body.ids, dataset_id, principal, status="rejected", reason=body.reason
     )
     await audit.record(
         principal=principal,
         action="rows_rejected",
-        investigation_id=investigation.id,
+        investigation_id=dataset_id,
         resolved_query={
             "held_ids": [h.id for h in decided],
             "rows": [h.row_index for h in decided],

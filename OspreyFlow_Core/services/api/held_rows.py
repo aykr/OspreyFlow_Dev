@@ -6,8 +6,13 @@ releases it (it is loaded then, provenance unchanged) or rejects it.
 **Access control in the query (rule 3).** A held row is source content at the marking its recipe
 would have given it, so every read filters on that marking in the `WHERE` clause — the same two
 axes the adapters' `AccessFilter` compiles (classification within clearance; a restricted handling
-code only to a principal who may receive it from their own unit) — and on the case. A row the
+code only to a principal who may receive it from their own unit) — and on the dataset. A row the
 reader may not see is neither listed nor counted, and a decision on one is refused as not found.
+
+**A held row is the dataset's** (WP-DS item 3 and Q1; ADR-140 Amendment 25): it is read and
+decided by `dataset_id`, the run's dataset, and no case is written. A table made before keeps its
+`investigation_id` column, and what is in it, for the migration; it no longer refuses a row
+without one.
 """
 
 from __future__ import annotations
@@ -26,7 +31,6 @@ from .dataset_scope import reach_clause
 _BOOTSTRAP_SQL = """
 CREATE TABLE IF NOT EXISTS held_rows (
     id TEXT PRIMARY KEY,
-    investigation_id TEXT NOT NULL,
     recipe_id TEXT NOT NULL,
     recipe_version INTEGER NOT NULL,
     load_id TEXT NOT NULL,
@@ -47,18 +51,26 @@ CREATE TABLE IF NOT EXISTS held_rows (
     decision_reason TEXT,
     dataset_id TEXT
 );
-CREATE INDEX IF NOT EXISTS held_rows_investigation_idx ON held_rows (investigation_id, status);
+CREATE INDEX IF NOT EXISTS held_rows_dataset_idx ON held_rows (dataset_id, status);
+DO $$ BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'held_rows' AND column_name = 'investigation_id'
+          AND table_schema = current_schema()
+    ) THEN
+        ALTER TABLE held_rows ALTER COLUMN investigation_id DROP NOT NULL;
+    END IF;
+END $$;
 """
 
 _COLUMNS = (
-    "id, investigation_id, recipe_id, recipe_version, load_id, source, row_index, row_content, "
-    "rule_id, reason, handling, status, held_at, decided_by, decided_at, decision_reason, "
-    "dataset_id"
+    "id, dataset_id, recipe_id, recipe_version, load_id, source, row_index, row_content, "
+    "rule_id, reason, handling, status, held_at, decided_by, decided_at, decision_reason"
 )
 
 
 class HeldRowNotFoundError(Exception):
-    """No such held row in this case that the reader may see — or it was already decided."""
+    """No such held row in this dataset that the reader may see — or it was already decided."""
 
 
 def handling_sql(
@@ -91,7 +103,7 @@ def _row_to_held(row: asyncpg.Record) -> HeldRow:
 
     return HeldRow(
         id=row["id"],
-        investigation_id=row["investigation_id"],
+        dataset_id=row["dataset_id"],
         recipe_id=row["recipe_id"],
         recipe_version=row["recipe_version"],
         load_id=row["load_id"],
@@ -106,7 +118,6 @@ def _row_to_held(row: asyncpg.Record) -> HeldRow:
         decided_by=row["decided_by"],
         decided_at=row["decided_at"],
         decision_reason=row["decision_reason"],
-        dataset_id=row["dataset_id"],
     )
 
 
@@ -167,11 +178,11 @@ class HeldRowStore:
             await conn.executemany(
                 f"INSERT INTO held_rows ({_COLUMNS}, handling_classification, handling_code, "
                 "owning_unit, originator) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, "
-                "$12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
+                "$12, $13, $14, $15, $16, $17, $18, $19, $20)",
                 [
                     (
                         r.id,
-                        r.investigation_id,
+                        r.dataset_id,
                         r.recipe_id,
                         r.recipe_version,
                         r.load_id,
@@ -186,7 +197,6 @@ class HeldRowStore:
                         r.decided_by,
                         r.decided_at,
                         r.decision_reason,
-                        r.dataset_id,
                         r.handling.classification,
                         r.handling.handling_code,
                         r.handling.owning_unit,
@@ -197,15 +207,17 @@ class HeldRowStore:
             )
 
     async def list_authorized(
-        self, investigation_id: str, principal: Principal, *, status: HeldRowStatus = "held"
+        self, dataset_ids: Sequence[str], principal: Principal, *, status: HeldRowStatus = "held"
     ) -> list[HeldRow]:
+        """The rows of `dataset_ids` of this status that `principal` may read: a route's one
+        dataset, or the datasets a case reads (its report's held figures)."""
         marking, marking_params = handling_sql(self._scheme, principal, 3)
         reach, extra = reach_clause(principal, 7)
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                f"SELECT {_COLUMNS} FROM held_rows WHERE investigation_id = $1 AND status = $2"
-                f"{marking}{reach} ORDER BY held_at, row_index",
-                investigation_id,
+                f"SELECT {_COLUMNS} FROM held_rows WHERE dataset_id = ANY($1::text[]) "
+                f"AND status = $2{marking}{reach} ORDER BY held_at, row_index",
+                list(dataset_ids),
                 status,
                 *marking_params,
                 principal.org_unit,
@@ -214,20 +226,20 @@ class HeldRowStore:
             return await _without_finding_words(conn, [_row_to_held(r) for r in rows])
 
     async def left_out_for(
-        self, investigation_id: str, principal: Principal, *, status: HeldRowStatus = "held"
+        self, dataset_ids: Sequence[str], principal: Principal, *, status: HeldRowStatus = "held"
     ) -> bool:
-        """Whether `list_authorized` leaves out any row of this status in the case: a yes or no,
-        never a count (SE8b: what a report's ledger row says as `withheld` for its held figures).
-        The same marking and reach clauses as `list_authorized`, counted beside every row of the
-        case in one query, so the two cannot be asked differently."""
+        """Whether `list_authorized` leaves out any row of this status in these datasets: a yes or
+        no, never a count (SE8b: what a report's ledger row says as `withheld` for its held
+        figures). The same marking and reach clauses as `list_authorized`, counted beside every row
+        of the datasets in one query, so the two cannot be asked differently."""
         marking, marking_params = handling_sql(self._scheme, principal, 3)
         reach, extra = reach_clause(principal, 7)
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 "SELECT count(*) AS every,"
                 f" count(*) FILTER (WHERE true{marking}{reach}) AS readable"
-                " FROM held_rows WHERE investigation_id = $1 AND status = $2",
-                investigation_id,
+                " FROM held_rows WHERE dataset_id = ANY($1::text[]) AND status = $2",
+                list(dataset_ids),
                 status,
                 *marking_params,
                 principal.org_unit,
@@ -235,17 +247,15 @@ class HeldRowStore:
             )
         return row is not None and row["every"] > row["readable"]
 
-    async def get_authorized(
-        self, held_id: str, investigation_id: str, principal: Principal
-    ) -> HeldRow:
+    async def get_authorized(self, held_id: str, dataset_id: str, principal: Principal) -> HeldRow:
         marking, marking_params = handling_sql(self._scheme, principal, 3)
         reach, extra = reach_clause(principal, 7)
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                f"SELECT {_COLUMNS} FROM held_rows WHERE id = $1 AND investigation_id = $2"
+                f"SELECT {_COLUMNS} FROM held_rows WHERE id = $1 AND dataset_id = $2"
                 f"{marking}{reach}",
                 held_id,
-                investigation_id,
+                dataset_id,
                 *marking_params,
                 principal.org_unit,
                 *extra,
@@ -257,7 +267,7 @@ class HeldRowStore:
 
     async def discard_for_load(self, load_id: str, *, discarded_by: str, at: datetime) -> int:
         """Rejects the rows of a load that are still held, because the load was reverted and a row
-        released into a case where its load no longer exists would be one nothing could explain
+        released into a dataset where its load no longer exists would be one nothing could explain
         (ADR-127 Amendment 5). Not scoped to a reader: it removes the load's own rows, as the revert
         removes its own elements. Rows already released or rejected are left as decided. Idempotent:
         a second call finds none still held and returns 0."""
@@ -275,7 +285,7 @@ class HeldRowStore:
     async def decide_for_reader(
         self,
         held_ids: Sequence[str],
-        investigation_id: str,
+        dataset_id: str,
         principal: Principal,
         *,
         status: HeldRowStatus,
@@ -289,10 +299,10 @@ class HeldRowStore:
         async with self._pool.acquire() as conn, conn.transaction():
             rows = await conn.fetch(
                 "UPDATE held_rows SET status = $3, decided_by = $4, decided_at = $5, "
-                f"decision_reason = $6 WHERE id = ANY($1::text[]) AND investigation_id = $2 "
+                f"decision_reason = $6 WHERE id = ANY($1::text[]) AND dataset_id = $2 "
                 f"AND status = 'held'{marking}{reach} RETURNING {_COLUMNS}",
                 list(held_ids),
-                investigation_id,
+                dataset_id,
                 status,
                 principal.id,
                 datetime.now(UTC),

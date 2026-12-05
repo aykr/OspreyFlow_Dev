@@ -428,8 +428,11 @@ async def case_report_and_withheld(
       layer this case borrows read-only and an alert of theirs on it was left out of their read set
       (`AlertStore.left_out_on_borrowed_layer`), either of which lowers every alert and monitoring
       figure; or
-    - held rows are shown (`show_held`) and the case holds a row of any status the reader's marking
-      or reach leaves out (`HeldRowStore.left_out_for`, the same clauses as the count).
+    - held rows are shown (`show_held`) and the datasets the case reads hold a row of any status the
+      reader's marking or reach leaves out (`HeldRowStore.left_out_for`, the same clauses as the
+      count). Held rows are the dataset's (WP-DS item 3): the case's figures are the held rows of
+      the datasets it reads, which its reader is scoped to (`reader.datasets`), and none of
+      another's.
 
     **The flag is a floor, not a ceiling.** It is true when the reader's rights lowered an alert
     figure or a held-row figure (the cases above). It does **not yet see the KYC and POLE
@@ -452,13 +455,14 @@ async def case_report_and_withheld(
     )
     held_figures = None
     if show_held:
+        read = list(reader.datasets or [])
         for status in ("held", "released", "rejected"):
-            if await held.left_out_for(investigation_id, reader, status=status):
+            if await held.left_out_for(read, reader, status=status):
                 left_out = True
         held_figures = HeldFigures(
-            held=len(await held.list_authorized(investigation_id, reader, status="held")),
-            released=len(await held.list_authorized(investigation_id, reader, status="released")),
-            rejected=len(await held.list_authorized(investigation_id, reader, status="rejected")),
+            held=len(await held.list_authorized(read, reader, status="held")),
+            released=len(await held.list_authorized(read, reader, status="released")),
+            rejected=len(await held.list_authorized(read, reader, status="rejected")),
         )
     # ADR-126 decision 3: `kyc` when `fibo` is among the case's packs, `pole` when they are anything
     # other than exactly `[fibo]`. Each is computed only when it is to be sent, so a case without
