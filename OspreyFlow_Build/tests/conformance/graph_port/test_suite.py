@@ -1037,8 +1037,8 @@ def test_match_single_chain_pattern_compiles_to_the_same_gremlin_as_before(
     right nodes," since the latter could pass even if the compiler now takes a slower or
     differently-shaped path to the same answer. This golden string was captured directly from the
     unmodified `MatchBuilder` before Stage 4's own widening. Since then the handling scheme gained
-    `PUBLIC` (the access fragment, not the compiler) and ADR-100 Amendment 7 changed the result
-    tail; the walk is as captured."""
+    `PUBLIC` (the access fragment, not the compiler), ADR-100 Amendment 7 changed the result
+    tail, and R89's one unit helper made the unit a list (`within`, the access fragment again); the walk is as captured."""
     from adapters.graph_arcadedb.access_filter import AccessFilter
     from adapters.graph_arcadedb.builders import MatchBuilder
     from ontology.handling import load_uk_le_scheme
@@ -1056,17 +1056,17 @@ def test_match_single_chain_pattern_compiles_to_the_same_gremlin_as_before(
         "g.V().hasLabel('mx_Person').has(\"reverted\",false).hasNot(\"superseded_by\")"
         ".has(\"handling_classification\",within(['PUBLIC','OFFICIAL','OFFICIAL-SENSITIVE','SECRET']))"
         '.filter(or(has("handling_code",within([\'P\',\'C\'])),and(has("handling_code",within([])),'
-        'or(has("owning_unit",\'unit-1\'),has("originator",\'unit-1\'))))).as(\'p\')'
+        'or(has("owning_unit",within([\'unit-1\'])),has("originator",within([\'unit-1\'])))))).as(\'p\')'
         ".select('p').outE('mx_USES')"
         '.has("reverted",false).hasNot("superseded_by")'
         '.has("handling_classification",within([\'PUBLIC\',\'OFFICIAL\',\'OFFICIAL-SENSITIVE\',\'SECRET\']))'
         '.filter(or(has("handling_code",within([\'P\',\'C\'])),and(has("handling_code",within([])),'
-        "or(has(\"owning_unit\",'unit-1'),has(\"originator\",'unit-1')))))"
+        "or(has(\"owning_unit\",within(['unit-1'])),has(\"originator\",within(['unit-1']))))))"
         ".inV()"
         '.has("reverted",false).hasNot("superseded_by")'
         '.has("handling_classification",within([\'PUBLIC\',\'OFFICIAL\',\'OFFICIAL-SENSITIVE\',\'SECRET\']))'
         '.filter(or(has("handling_code",within([\'P\',\'C\'])),and(has("handling_code",within([])),'
-        "or(has(\"owning_unit\",'unit-1'),has(\"originator\",'unit-1'))))).hasLabel('mx_Endpoint')"
+        "or(has(\"owning_unit\",within(['unit-1'])),has(\"originator\",within(['unit-1'])))))).hasLabel('mx_Endpoint')"
         # The tail alone changed, on purpose: the nodes once each, so `limit` bounds nodes as
         # `match_count` counts them (ADR-100 Amendment 7,
         # `test_match_returns_every_node_it_counted_however_many_ways_they_match`).
