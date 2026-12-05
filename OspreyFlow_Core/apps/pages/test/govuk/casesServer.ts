@@ -138,7 +138,7 @@ export async function focused(page: Page): Promise<string> {
 }
 
 /** The rights each keyboard reader holds: the creator may make a case (GR1b), the sharer may change what a case reads (GR1f3). */
-const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "share_case"] } as const;
+const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "work_cases"] } as const;
 /** The stops of the settings page for the case's Author holding the right to share cases (slice GR1f3): the change's checked radio
  * (a radio group is one stop), its button, and the ways back. */
 export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", ...CASE_BAR_STOPS_BY_ID, "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];

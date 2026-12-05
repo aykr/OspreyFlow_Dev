@@ -956,11 +956,11 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       expect(await ask("/v1/investigations/c-no-such-case/brief", as)).toEqual({ status: 403, body: rightRefusal("investigate") });
       expect(await ask("/v1/investigations/c-harbour/brief", as)).toEqual({ status: 403, body: rightRefusal("investigate") });
       expect(await ask("/v1/investigations", { method: "POST", ...as })).toEqual({ status: 403, body: rightRefusal("create_case") });
-      const w2 = await world({ rights: ["investigate", "share_case"] });
+      const w2 = await world({ rights: ["investigate", "work_cases"] });
       const as2 = { headers: { Authorization: `Bearer ${w2.reader.token}` } };
       const ask2 = async (path: string, init: RequestInit = {}): Promise<number> => (await fetch(`${w2.conduit.url}${path}`, init)).status;
       expect(await ask2("/v1/investigations/c-ferry", { method: "PATCH", ...as2 })).toBe(403); // a Viewer, and a rename needs Author
-      expect(await ask2("/v1/investigations/c-harbour", { method: "PATCH", ...as2 })).toBe(500); // a write that would pass: not modelled
+      expect(await ask2("/v1/investigations/c-harbour", { method: "PATCH", ...as2 })).toBe(422); // R90: a rename is modelled now, and a body with no name is refused as the route refuses it
       const brief = (await (await fetch(`${w2.conduit.url}/v1/investigations/c-harbour/brief`, as2)).json()) as { requirements: { attachments: { id: string }[] }[] };
       expect(brief.requirements[0]?.attachments.map((a) => a.id)).toEqual(["t-berths", "v-quay"]);
       // An encoded slash is a slash to the real server's router (measured with uvicorn against the real app's route table): the brief's.

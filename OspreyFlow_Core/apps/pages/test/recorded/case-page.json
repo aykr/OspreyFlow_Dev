@@ -1,5 +1,5 @@
 {
-  "about": "One case's page for its Author, who holds create_case, extract_files, investigate, share_case and trace_ownership: a brief, no history, one saved view of their own; the unit's two datasets and the case's access, for New case and the settings page. Synthetic.",
+  "about": "One case's page for its Author, who holds create_case, extract_files, investigate, work_cases and trace_ownership: a brief, no history, one saved view of their own; the unit's two datasets and the case's access, for New case and the settings page. Synthetic.",
   "answers": [
     {
       "request": "GET /v1/investigations/c-quay",
@@ -111,7 +111,7 @@
           "create_case",
           "extract_files",
           "investigate",
-          "share_case",
+          "work_cases",
           "trace_ownership"
         ]
       }

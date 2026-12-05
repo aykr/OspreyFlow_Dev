@@ -57,7 +57,7 @@ const graphOf = (caseId: string, name = "graph"): Recording => JSON.parse(JSON.s
 const QUAY = (): Recording => joined("case-page", graphOf("c-quay"));
 
 /** The rights of an administrator who holds a level on a case but not the right to investigate (the built-in `osprey-admin`). */
-const NO_INVESTIGATE: Answer = { request: "GET /v1/me/rights", status: 200, body: { rights: ["administer_system", "remove_case", "share_case"] } };
+const NO_INVESTIGATE: Answer = { request: "GET /v1/me/rights", status: 200, body: { rights: ["administer_system", "remove_case", "work_cases"] } };
 /** Rights that cannot be read. */
 const RIGHTS_UNREAD: Answer = { request: "GET /v1/me/rights", status: 503, body: { error: "unavailable" } };
 const NEEDS_RIGHT = "About this case needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.";

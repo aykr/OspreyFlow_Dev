@@ -1,26 +1,31 @@
-{#- A case's settings and access (slice GR1f1; scenario CS's rows CS62 to CS73), drawn on the server and complete without a script; moved
-    to the pack's components in 0.7.5 batch 3 (slice C4). Three parts: the datasets the case reads, as a list in the Conduit's order; its
-    domain models and where they change; and who can open it: the reader's own level, then, only when the Conduit sent grants (to the
-    case's Author), the unit's line and a table of each grantee in the Conduit's order. Its one form (slice GR1f3), offered to the case's
-    Author holding the right to share cases, changes what the case reads: the pack's radios, the one id in a radio's value, posted to
-    `/cases` with the anti-forgery token; a refused change is said in the error summary and beside the choice. A change done is said
-    once (role status). The words are `server/views/caseSettingsWords.ts`'s. -#}
+{#- A case's settings (slice GR1f1, and the owner's ruling R90; scenario CS's rows CS62 to CS85), drawn on the server and complete without
+    a script. A summary of the case (its name, the dataset it reads, its unit and its Author), with Change and Hand over for the case's
+    Author holding `work_cases`; who can work the case, in words (R90: by unit and role, never one person at a time); the data it reads and
+    its one change form (slice GR1f3, the same Author), the pack's radios posted to `/cases` with the anti-forgery token; its domain models;
+    and its history, a table in the Conduit's order. A change done is said once (role status). The rename and the Hand over are pages of
+    their own (`case-settings-edit.njk`). The words are `server/views/caseSettingsWords.ts`'s. -#}
 {% from "ui/button.njk" import button %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/radios.njk" import radios %}
+{% from "ui/summaryList.njk" import summaryList %}
 {% from "ui/table.njk" import table %}
 <p>{{ settingsWords.caseIs(view.name) }}</p>
 <h1>{{ settingsWords.title }}</h1>
 {% if notice %}<p role="status">{{ notice }}</p>
 {% endif %}{% if problem %}{{ errorSummary({ title: settingsWords.problem, errors: [{ text: problem.text, href: "#dataset" if (problem.choice and change and change.radios.length) else none }] }) }}
-{% endif %}<h2 id="datasets">{{ settingsWords.datasetsHeading }}</h2>
-{% if view.datasets.length %}
-<ul>{% for dataset in view.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>
-{% else %}
-<p>{{ settingsWords.noDatasets }}</p>
-{% endif %}
+{% endif %}<h2 id="details">{{ settingsWords.detailsCaption }}</h2>
+{{ summaryList({ rows: [
+  { key: settingsWords.name, value: view.rawName, action: { href: renameHref, text: settingsWords.change, hidden: settingsWords.changeHidden } if mayChange else none },
+  { key: settingsWords.readsDataset, value: (view.datasets | join(", ")) if view.datasets.length else settingsWords.noDatasets },
+  { key: settingsWords.unit, value: view.unit },
+  { key: settingsWords.author, value: (view.authors | join(", ")) if view.authors.length else settingsWords.noAuthor, action: { href: handOverHref, text: settingsWords.handOver, hidden: settingsWords.handOverHidden } if mayChange else none },
+  { key: settingsWords.yourLevel, value: view.level }
+] }) }}
+<h2 id="who">{{ settingsWords.whoHeading }}</h2>
+<p>{{ view.who }}</p>
+<p>{{ settingsWords.narrower }}</p>
 {% if change and change.radios.length %}
-<h3 id="change">{{ settingsWords.changeHeading }}</h3>
+<h2 id="change">{{ settingsWords.changeHeading }}</h2>
 <form method="post" action="/cases" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="datasets">
@@ -37,19 +42,13 @@
 <h2 id="domains">{{ settingsWords.domainsHeading }}</h2>
 <p>{{ view.domains }}</p>
 <p>{{ view.domainsFrom }}</p>
-<h2 id="access">{{ settingsWords.accessHeading }}</h2>
-<dl>
-<dt>{{ settingsWords.yourLevel }}</dt><dd>{{ view.level }}</dd>
-{% if view.access %}<dt>{{ settingsWords.unit }}</dt><dd>{{ view.access.unit }}</dd>
-{% endif %}</dl>
-{% if view.access %}
-{% if view.access.grants.length %}
-{% set head = [] %}{% for column in settingsWords.grantsColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
-{% set rows = [] %}{% for grant in view.access.grants %}{% set rows = (rows.push([{ text: grant.who }, { text: grant.level }]), rows) %}{% endfor %}
-{{ table({ caption: settingsWords.grantsCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+<h2 id="history">{{ settingsWords.historyHeading }}</h2>
+{% if view.history.length %}
+{% set head = [] %}{% for column in settingsWords.historyColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in view.history %}{% set rows = (rows.push([{ text: row.when }, { text: row.who }, { text: row.what }]), rows) %}{% endfor %}
+{{ table({ caption: settingsWords.historyCaption, head: head, rows: rows }) }}
 {% else %}
-<p>{{ settingsWords.noGrants }}</p>
-{% endif %}
+<p>{{ settingsWords.noHistory }}</p>
 {% endif %}
 <p><a href="{{ view.caseHref }}">{{ settingsWords.toCase }}</a></p>
 <p><a href="/cases">{{ words.toCases }}</a></p>

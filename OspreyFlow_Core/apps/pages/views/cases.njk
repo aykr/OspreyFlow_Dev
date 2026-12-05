@@ -103,6 +103,8 @@
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "settings" %}
 {% include "case-settings.njk" %}
+{% elif view.kind == "settings-name" or view.kind == "settings-author" %}
+{% include "case-settings-edit.njk" %}
 {% elif view.kind == "change-failed" %}
 <h1>{{ title }}</h1>
 <p role="alert">{{ settingsWords.writeFailed }}</p>

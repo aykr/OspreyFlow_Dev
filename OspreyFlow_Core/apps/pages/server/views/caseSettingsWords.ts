@@ -1,58 +1,83 @@
 /**
- * A case's settings and access page's words and the view it is drawn from (slices GR1f1 and GR1f3, changing what a case reads; ADR-052 §4, §5 and §7; ADR-099 Amendments 6, 11
- * and 12; ADR-126 Amendment 2; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `cases-and-views`; scenario CS's rows CS62 to CS73). Nothing
- * here is a call or an access rule: a word, or a function from what the Conduit answered to what the template draws.
+ * A case's settings page's words and the view it is drawn from (slices GR1f1 and GR1f3, and the owner's ruling R90 of 5 December 2026:
+ * ADR-052 Amendment 13; ADR-099 Amendments 6, 11 and 12; ADR-126 Amendment 2; ADR-152 decisions 5, 6 and 12; FUNCTIONS row
+ * `cases-and-views`; scenario CS's rows CS62 to CS85). Nothing here is a call or an access rule: a word, or a function from what the
+ * Conduit answered to what the template draws.
+ *
+ * **R90.** Access is by unit and role, never one person at a time: the page says who can work the case in words (every Analyst of its
+ * unit works it, every Reports viewer there reads it), names its Author, and offers the Author (holding `work_cases`) a change of its
+ * name, a Hand over, and a change of the dataset it reads. There is no sharing to set up, so no grants table and no unit-wide level.
  *
  * What the page says of a level, a domain pack and a dataset is the shared package's (`packages/glass-shared`): the Help page's level
- * names, the Studio's pack labels, the Glass's way of naming a dataset (`datasetLabel`, ADR-099 Amendment 6) and the one sentence that
- * says where a case's domain models come from (`FROM_THE_DATASET`), imported and never written again here. The headings are the React
- * drawer's ("Data this case reads", "Domain models", "Who can open this case").
+ * names, the Studio's pack labels, the Glass's way of naming a dataset (`datasetLabel`, ADR-099 Amendment 6).
  *
- * **The strict reader.** `AccessView` (`services/api/app.py`) and `Dataset` (`services/api/datasets.py`) are read field by field: every
- * field the route sends (`ACCESS_REQUIRED`, `DATASET_REQUIRED`) must be there, of its type, a level one of `AccessLevel`'s; a body
- * missing one, or with one of another shape, is not a view (`undefined`), said as "could not be read", never as no grants or no dataset
- * (rule 2). The case's own read and the list are read as the case's page reads them (`casesWords.ts`).
+ * **The strict reader.** `AccessView`, `AccessHistoryEntry` (`services/api/app.py`, `services/api/investigations.py`) and `Dataset`
+ * (`services/api/datasets.py`) are read field by field: every field the route sends must be there, of its type, a level one of
+ * `AccessLevel`'s; a body missing one, or with one of another shape, is not a view (`undefined`), said as "could not be read" (rule 2).
  * **The settings census.** `SETTINGS_CENSUS` names, for each model, the fields the page draws and those it leaves out; Scenario CS's
  * "settings census" sentence names the same, and `tests/glass_trees/test_govuk_cases_scenario.py` holds both to the models' own fields.
  *
- * **Changing what a case reads** (slice GR1f3): offered to the case's Author holding the right to share cases (the React rule,
- * `canChangeCase`), as radios, one for each dataset `GET /v1/datasets` sends, in its order, by `datasetLabel`; what is sent
- * (`changeBody`) is `DATASETS_CHANGE_FIELDS`, one id, built here. The route's refusals are said in these words, never its own.
- *
- * The view keeps every dataset and every grant the Conduit sent, in the order it sent them: nothing here removes, cuts, sorts or counts
- * (decision 5). Who holds a level is the Conduit's to say: it sends the grants to the case's Author alone, and this page draws them
- * only when it sends them. Plain words, British English.
+ * **Names, never ids** (rule 7, ADR-106). An account is said by the name the access answer gives it; one with none is said as
+ * `NO_NAME`, never by its id. The history's entries are in the Conduit's order; nothing here removes, cuts, sorts or counts.
+ * Plain words, British English.
  */
-import { FROM_THE_DATASET, LEVEL_WORDS, caseLabel, datasetLabel, domainLabels } from "@ospreyflow/glass-shared";
+import { LEVEL_WORDS, caseLabel, datasetLabel, domainLabels } from "@ospreyflow/glass-shared";
 
 import { DATASET_KINDS, LEVELS, caseGraphHref, caseSettingsHref, investigationOf, listingsOf } from "./casesWords.js";
 /** The settings page's address, for the case's page's link and the page's own tests. */
 export const settingsHref = caseSettingsHref;
+/** The page that changes the case's name, and the one that hands it over (R90): the settings page's own, with `edit`. */
+export const renameHref = (id: string): string => `${caseSettingsHref(id)}&edit=name`;
+export const handOverHref = (id: string): string => `${caseSettingsHref(id)}&edit=author`;
 
 export const SETTINGS_WORDS = {
-  title: "Settings and access",
-  // Where a case's domain models come from, in the glossary's word for the place (REQ-050, slice C4): the shared package's sentence,
-  // `FROM_THE_DATASET`, names the Ingest Studio.
+  title: "Case settings",
   domainsFrom: "These come from the dataset's domain model, and change there, in Load data.",
   caseIs: (name: string): string => `Case: ${name}`,
   /** The case's page's link to this page. */
-  link: "Settings and access",
+  link: "Case settings",
+  detailsCaption: "This case",
+  name: "Name",
+  readsDataset: "Reads dataset",
+  unit: "Unit",
+  author: "Author",
+  noAuthor: "No Author: an administrator names one in Admin › Cases",
+  change: "Change",
+  handOver: "Hand over",
+  /** The actions' words for a screen reader alone: "Change name", "Hand over the case". */
+  changeHidden: "name",
+  handOverHidden: "the case",
+  yourLevel: "Your level",
   datasetsHeading: "Data this case reads",
   // An empty list is said as none shown, never as "none": the route sends no dataset to a reader holding no right (ADR-099
   // Amendment 11), so the page cannot tell a case that reads none from one whose datasets are withheld (GR1a's words).
   noDatasets: "None shown",
   composite: (members: number): string => `a composite of ${members} datasets`,
   domainsHeading: "Domain models",
-  accessHeading: "Who can open this case",
-  yourLevel: "Your level",
-  unit: "Everyone in your unit",
-  noUnitLevel: "No level unless named below",
-  grantsCaption: "Who holds a level on this case",
-  grantsColumns: ["Who", "Level"],
-  team: (id: string): string => `Team: ${id}`,
-  noGrants: "No one holds a level on this case by name.",
+  // R90's "Who can work this case", in the prototype's words.
+  whoHeading: "Who can work this case",
+  who: (unit: string): string =>
+    `Every Analyst in ${unit} can work it, and every Reports viewer there can read it. Inside it, each person sees only the items their clearance and handling codes allow.`,
+  narrower: "To keep a line of work narrower, mark its items with a handling code that only the right people hold, or ask for it to be worked in its own unit.",
+  historyHeading: "History",
+  historyCaption: "What has happened to this case's settings",
+  historyColumns: ["When", "Who", "What"],
+  noHistory: "Nothing has been recorded yet.",
+  noName: "An account with no name on record",
+  // What each history entry says, by its action (`investigations.py`'s `_record`).
+  did: {
+    create: (): string => "Created the case",
+    rename: (subject: string): string => `Renamed the case to ${subject}`,
+    hand_over: (who: string): string => `Handed the case to ${who}`,
+    change_author: (who: string): string => `An administrator made ${who} the Author`,
+    grant: (): string => "Let a dashboard read the case",
+    revoke: (): string => "Ended a dashboard's reading of the case",
+    remove: (): string => "Removed the case",
+    other: (): string => "Changed the case's settings",
+  },
   unreadable: "This case's settings could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
+  toSettings: "Back to Case settings",
   // Changing what a case reads (slice GR1f3). The refusals' sentences are the owner's standing (a) on GR1f3's draft.
   changeHeading: "Change what this case reads",
   chooseLegend: "Choose the dataset this case reads",
@@ -69,36 +94,41 @@ export const SETTINGS_WORDS = {
   refusedDataset: "That dataset is not one this case can read.",
   onlyAuthor: "Only the case's Author can change this.",
   nothingChanged: "Nothing was changed.",
-  writeFailed: "What this case reads could not be changed just now. Nothing has changed. Try again in a few minutes.",
+  writeFailed: "This case's settings could not be changed just now. Nothing has changed. Try again in a few minutes.",
+  // Changing the name (R90's Case settings), in the prototype's words.
+  renameTitle: "Change the case's name",
+  renameHint: "Not the same as the dataset's name.",
+  save: "Save",
+  enterName: "Enter the case's name",
+  nowCalled: (name: string): string => `The case is now called ${name}.`,
+  // Hand over (R90), in the prototype's words.
+  handTitle: "Hand the case over",
+  handSays: "The new Author names the case, hands it over and sends its additions to the dataset. You keep working it as an Analyst in the unit.",
+  newAuthor: "New Author",
+  newAuthorHint: (unit: string): string => `An Analyst in ${unit}: the name they sign in with.`,
+  enterAuthor: "Enter the new Author's sign-in name",
+  cannotBeAuthor: (unit: string): string => `That person can't be this case's Author: its Author is an Analyst in ${unit} who can sign in.`,
+  homeCaseAuthor: "This case is its dataset's home case: its Authors are the dataset's owners, who change in Admin › Datasets.",
+  nowAuthor: (who: string): string => `${who} is now the Author.`,
 } as const;
 
-/** The right that, with the Author level, offers a change of what a case reads: `Right.SHARE_CASE`, which the route asks for. */
-export const SHARE_CASE = "share_case";
+/** The right that, with the Author level, offers the Author's changes (R90): `Right.WORK_CASES`, which the routes ask for. */
+export const WORK_CASES = "work_cases";
 /** The fields of `CaseDatasetsRequest` the change sends: `changeBody` sends no other. */
 export const DATASETS_CHANGE_FIELDS = ["dataset_ids"] as const;
-/** The codes of the change's refusals the page says in its own words (`set_case_datasets_route`, `_dataset_refused_handler`). */
+/** The codes of the refusals the page says in its own words. */
 export const HOME_CASE_KEPT = "home_case_kept";
 export const DATASET_REFUSED_CODE = "dataset_refused";
-
-/** A team holds a case level as `team:<its role's id>` (ADR-112 Amendment 5 decision 3; `services/api/investigations.py`). */
-export const TEAM_GRANT_PREFIX = "team:";
+export const CANNOT_BE_THE_AUTHOR = "cannot_be_the_author";
 
 /** Each model the settings page reads: the fields it draws and the fields it leaves out (Scenario CS names the same). */
 export const SETTINGS_CENSUS = {
-  AccessView: { drawn: ["unit_level", "grants", "names"], left: ["your_level"] },
+  AccessView: { drawn: ["unit", "authors", "names"], left: ["your_level", "dashboards"] },
+  AccessHistoryEntry: { drawn: ["changed_at", "changed_by", "action", "subject"], left: ["level"] },
   Dataset: { drawn: ["id", "name", "kind", "members"], left: ["owning_unit", "created_at", "created_by", "egress", "layer_of", "highest_marking", "promotion_policy"] },
 } as const;
 
-/** Every field each model sends: the strict reader asks for each one. */
-export const ACCESS_REQUIRED: readonly string[] = [...SETTINGS_CENSUS.AccessView.drawn, ...SETTINGS_CENSUS.AccessView.left];
-export const DATASET_REQUIRED: readonly string[] = [...SETTINGS_CENSUS.Dataset.drawn, ...SETTINGS_CENSUS.Dataset.left];
-
 type Level = (typeof LEVELS)[number];
-
-export interface GrantRow {
-  who: string;
-  level: string;
-}
 
 export interface Radio {
   htmlId: string;
@@ -107,21 +137,31 @@ export interface Radio {
   checked: boolean;
 }
 
+export interface HistoryRow {
+  when: string;
+  who: string;
+  what: string;
+}
+
 export interface SettingsView {
   kind: "settings";
   name: string;
+  /** The case's own name, as stored: the rename form's value. */
+  rawName: string;
   caseHref: string;
   datasets: string[];
   /** The ids of the datasets the case reads, as sent: which radio is checked (slice GR1f3). */
   readIds: string[];
-  /** Whether the list says the reader is the case's Author (with the right to share cases, a change is offered). */
+  /** Whether the list says the reader is the case's Author (with `work_cases`, the Author's changes are offered). */
   author: boolean;
   domains: string;
-  /** Where the domain models come from: the shared sentence, never written again here. */
   domainsFrom: string;
   level: string;
-  /** Sent to the case's Author alone; `undefined` for any other reader, whose page says nothing about anyone else. */
-  access: { unit: string; grants: GrantRow[] } | undefined;
+  unit: string;
+  /** The case's Authors, each by name (never an id); empty for a case with none. */
+  authors: string[];
+  who: string;
+  history: HistoryRow[];
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -154,16 +194,15 @@ function datasetReads(body: unknown): { id: string; name: string; label: string 
   return out;
 }
 
-/** Whether `GET /v1/me/rights` holds the right to share cases; `undefined` when the body is not the route's (nothing is offered). */
-export function holdsShareCase(body: unknown): boolean | undefined {
+/** Whether `GET /v1/me/rights` holds `work_cases`; `undefined` when the body is not the route's (nothing is offered). */
+export function holdsWorkCases(body: unknown): boolean | undefined {
   if (!isObject(body)) return undefined;
   const rights = body["rights"];
-  return isTexts(rights) ? rights.includes(SHARE_CASE) : undefined;
+  return isTexts(rights) ? rights.includes(WORK_CASES) : undefined;
 }
 
 /** The radios of the change, from `GET /v1/datasets`: one for each dataset, in the order sent, the one the case reads (or the one the
- * reader chose, on a form drawn again) checked. A radio's id is its place in the list, never the dataset's id: the id is on the page in
- * a radio's value alone. `undefined` when the body is not the route's. */
+ * reader chose, on a form drawn again) checked. `undefined` when the body is not the route's. */
 export function changeRadios(body: unknown, checkedIds: readonly string[]): Radio[] | undefined {
   const reads = datasetReads(body);
   if (reads === undefined) return undefined;
@@ -187,43 +226,58 @@ export function refusalCode(body: unknown): string | undefined {
   return isObject(detail) && isText(detail["error"]) ? detail["error"] : undefined;
 }
 
-/** `AccessView`, read strictly: the grants as rows in the order sent, or `null` when the Conduit sent none; `undefined` when the body is
- * not the route's. `your_level` is read and left out: the reader's level is the list's, for every reader alike. */
-function accessOf(body: unknown): { unit: string; grants: GrantRow[] } | null | undefined {
+/** `AccessView`, read strictly: the case's unit and its Authors by name; `undefined` when the body is not the route's. */
+function accessOf(body: unknown): { unit: string; authors: string[]; names: Record<string, string> } | undefined {
   if (!isObject(body)) return undefined;
-  const { your_level, unit_level, grants, names } = body;
-  if (!(your_level === null || isLevel(your_level)) || !(unit_level === null || isLevel(unit_level))) return undefined;
-  if (!(grants === null || isObject(grants)) || !(names === null || isObject(names))) return undefined;
-  if (names !== null && !Object.values(names).every(isText)) return undefined;
-  if (grants === null) return null;
-  const rows: GrantRow[] = [];
-  for (const [id, level] of Object.entries(grants)) {
-    if (!isLevel(level)) return undefined;
-    // A name the Conduit sends is drawn alone; an id with none is drawn as its id (ADR-106: an account with no name to give is absent).
-    const named = names?.[id];
-    const who = id.startsWith(TEAM_GRANT_PREFIX) ? SETTINGS_WORDS.team(isText(named) ? named : id.slice(TEAM_GRANT_PREFIX.length)) : isText(named) ? named : id;
-    rows.push({ who, level: LEVEL_WORDS[level].name });
+  const { your_level, unit, authors, names, dashboards } = body;
+  if (!isLevel(your_level) || !isText(unit) || !isTexts(authors) || !isObject(names)) return undefined;
+  if (!Object.values(names).every(isText) || !(dashboards === null || isTexts(dashboards))) return undefined;
+  const named = names as Record<string, string>;
+  return { unit, names: named, authors: authors.map((id) => named[id] ?? SETTINGS_WORDS.noName) };
+}
+
+/** The history (`list[AccessHistoryEntry]`), read strictly, each entry said in words, in the order sent; `undefined` when it is not. */
+function historyOf(body: unknown, names: Record<string, string>): HistoryRow[] | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const rows: HistoryRow[] = [];
+  const nameOf = (id: string): string => names[id] ?? SETTINGS_WORDS.noName;
+  for (const entry of body as unknown[]) {
+    if (!isObject(entry)) return undefined;
+    const { changed_at, changed_by, action, subject, level } = entry;
+    if (!isTime(changed_at) || !isText(changed_by) || !isText(action) || !isText(subject) || !(level === null || isLevel(level))) return undefined;
+    const did = SETTINGS_WORDS.did;
+    const what =
+      action === "create" ? did.create()
+      : action === "rename" ? did.rename(subject)
+      : action === "hand_over" ? did.hand_over(nameOf(subject))
+      : action === "change_author" ? did.change_author(nameOf(subject))
+      : action === "grant" ? did.grant()
+      : action === "revoke" ? did.revoke()
+      : action === "remove" ? did.remove()
+      : did.other();
+    rows.push({ when: new Date(changed_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }), who: nameOf(changed_by), what });
   }
-  return { unit: unit_level === null ? SETTINGS_WORDS.noUnitLevel : LEVEL_WORDS[unit_level].name, grants: rows };
+  return rows;
 }
 
 /**
- * The settings page of a case (`caseId`, the address's), from its own read (`Investigation`), the list (for the reader's level),
- * its datasets (`list[Dataset]`) and its access (`AccessView`, or `"refused"` for the access read's 403, a reader without the right to
- * share cases, who is shown their own level and nothing about anyone else); `undefined` when any is not the route's, or the list does
- * not hold the case.
+ * The settings page of a case (`caseId`, the address's), from its own read (`Investigation`), the list (for the reader's level), its
+ * datasets (`list[Dataset]`), its access (`AccessView`) and its history (`list[AccessHistoryEntry]`); `undefined` when any is not the
+ * route's, or the list does not hold the case.
  */
-export function settingsView(caseId: string, investigation: unknown, list: unknown, datasets: unknown, access: unknown): SettingsView | undefined {
+export function settingsView(caseId: string, investigation: unknown, list: unknown, datasets: unknown, access: unknown, history: unknown): SettingsView | undefined {
   const read = investigationOf(investigation);
   const listings = listingsOf(list);
   const reads = datasetReads(datasets);
-  const held = access === "refused" ? null : accessOf(access);
+  const held = accessOf(access);
   if (read === undefined || listings === undefined || reads === undefined || held === undefined) return undefined;
+  const rows = historyOf(history, held.names);
   const listed = listings.find((row) => row.id === caseId);
-  if (listed === undefined) return undefined;
+  if (rows === undefined || listed === undefined) return undefined;
   return {
     kind: "settings",
     name: caseLabel({ name: read.name, created_at: read.created_at }),
+    rawName: read.name,
     // "Back to the case" opens the case's graph, which every reader of the case may open (the sweep, B8S1).
     caseHref: caseGraphHref(caseId),
     datasets: reads.map((r) => r.label),
@@ -232,6 +286,9 @@ export function settingsView(caseId: string, investigation: unknown, list: unkno
     domains: domainLabels(read.domains),
     domainsFrom: SETTINGS_WORDS.domainsFrom,
     level: LEVEL_WORDS[listed.level].name,
-    access: held ?? undefined,
+    unit: held.unit,
+    authors: held.authors,
+    who: SETTINGS_WORDS.who(held.unit),
+    history: rows,
   };
 }

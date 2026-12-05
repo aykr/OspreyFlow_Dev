@@ -334,7 +334,7 @@ describe("a case's brief written by form (scenario CS, GR1g1)", () => {
     const refused = await fetch(`${noRight.conduit.url}/v1/investigations/c-missing/brief/priority`, { method: "PUT", headers: { Authorization: `Bearer ${noRight.token}`, "Content-Type": "application/json" }, body: JSON.stringify({ text: "x" }) });
     // The right before the case's gate: a 403 naming it, even for a case that does not exist.
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toEqual({ detail: { error: "right_required", right: "share_case" } });
+    expect(await refused.json()).toEqual({ detail: { error: "right_required", right: "work_cases" } });
     // Without the anti-forgery token: refused before the page's handler, nothing asked.
     w.conduit.calls.splice(0);
     expect((await postAs(w, [["action", "brief-priority"], ["text", "x"]], null)).status).toBe(403);
