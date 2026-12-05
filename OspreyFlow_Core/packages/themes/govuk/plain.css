@@ -37,6 +37,8 @@
 .app-account__button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: inherit; text-decoration: none; cursor: pointer; }
 .app-account__button:hover { text-decoration: underline; text-decoration-thickness: 3px; }
 .app-account__button:focus { outline: 3px solid transparent; color: #0b0c0c; background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px #0b0c0c; text-decoration: none; }
+/* The marking strip above the header, black with white bold words, as every sketch draws it (`.mark`, the graph sketch v0.3). */
+.classification-strip { background: #0b0c0c; color: #ffffff; border-bottom: 0; font-weight: 700; }
 /* The working pages' frame (the design-gap table's row 4): the window's width less GOV.UK's gutters, asked for with `frameWidth`. */
 .app-width-container--full { max-width: none; margin-left: 15px; margin-right: 15px; }
 @media (min-width: 40.0625em) {
