@@ -31,7 +31,8 @@ export function requestReads(): RequestHandler {
 
 /** Notes a call's answer when it is the person's own unfiltered case list, read with GET (`conduitFor` calls this for each answer). */
 export function noteRead(method: string, url: URL, reply: Reply): void {
-  if (method !== "GET" || url.pathname !== CASE_LIST_PATH || url.search !== "") return;
+  // The bare path with or without its trailing slash (the frame review's nit): the same list.
+  if (method !== "GET" || url.pathname.replace(/\/$/, "") !== CASE_LIST_PATH || url.search !== "") return;
   const reads = store.getStore();
   if (reads !== undefined) reads.caseList = reply;
 }
