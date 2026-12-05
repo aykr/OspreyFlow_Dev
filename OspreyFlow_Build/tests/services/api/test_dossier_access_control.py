@@ -13,8 +13,18 @@ drives is exactly `accept_candidate`'s own shape, not reimplemented.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
+import httpx
 import pytest
+from services.api.app import (
+    app,
+    get_audit,
+    get_extraction_candidates,
+    get_graph,
+    get_investigations,
+    get_principal,
+)
 from services.api.config import PostgresConfig
 from services.api.dossier import get_document_view
 from services.api.review import CandidateStatus, ExtractionCandidateStore
@@ -23,6 +33,8 @@ from services.extract.candidates import ExtractionCandidate
 from conduit_common.identity import new_id, new_node_id, now_utc
 from schemas.domain import NodeWrite, Principal, Provenance, ProvenanceState, SourceRef
 from tests.conformance.registry import GRAPH_PORT_ADAPTERS, GraphAdapterFactory
+
+from .test_link_ends_route import STRANGER, Audit, Cases
 
 pytestmark = pytest.mark.parametrize("factory", GRAPH_PORT_ADAPTERS, ids=str)
 
@@ -137,3 +149,97 @@ async def test_a_pending_candidate_never_appears_as_a_span(
         view = await get_document_view(candidates, graph, document_id, OFFICIAL)
 
         assert view.spans == []
+
+
+# --- A12, the owner's ruling (a) of 5 December 2026: at the route (rules 3 and 4; R16) -------------
+#
+# `GET .../dossier/documents/{doc}` sends a document's text only where the reader can read a Document
+# node for that document in the case, decided in the graph adapter's own access step (`get_nodes` with
+# the reader's case-scoped principal), never by the unit-only text store alone. A document the reader
+# holds the unit for but cannot read, and one with no Document node in the case, are each answered
+# byte for byte as a document that does not exist.
+
+HERE, ELSEWHERE = "ds-harbour", "ds-elsewhere"
+CASE = "c-quay"
+READER = Principal(
+    id="analyst-1", clearance="OFFICIAL", org_unit=SHARED_UNIT, roles=["analyst"], datasets=[HERE]
+)
+
+
+def _document_write(document_id: str, classification: str = "OFFICIAL", *, dataset: str = HERE,
+                    type_: str = "Document") -> NodeWrite:  # fmt: skip
+    properties = {"title": "Harbour log"} if type_ == "Document" else {"family_name": "Quay"}
+    return NodeWrite(id=document_id, type=type_, properties=properties, provenance=_provenance(),
+                     handling=_handling(classification), created_by="loader-1",  # type: ignore[arg-type]
+                     created_at=now_utc(), datasets=[dataset])  # fmt: skip
+
+
+async def _ask(graph: Any, candidates: ExtractionCandidateStore, document_id: str,
+               principal: Principal = READER, *, case: str = CASE) -> tuple[httpx.Response, list[Any]]:  # fmt: skip
+    audit = Audit()
+    app.dependency_overrides.update({
+        get_principal: lambda: principal, get_investigations: lambda: Cases(CASE), get_audit: lambda: audit,
+        get_graph: lambda: graph, get_extraction_candidates: lambda: candidates,
+    })  # fmt: skip
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+            got = await client.get(f"/v1/investigations/{case}/dossier/documents/{document_id}")
+    finally:
+        app.dependency_overrides.clear()
+    return got, audit.records
+
+
+async def test_a12_a_document_the_reader_cannot_read_in_the_case_is_answered_as_none(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    """Every document here has its text stored in the reader's own unit, so the text store alone
+    would send each. Only the one with a Document node the reader can read in the case is sent."""
+    stem = new_id().lower()
+    readable, secret, elsewhere, no_node, not_a_document, never = (
+        f"doc-{stem}-{part}" for part in ("readable", "secret", "elsewhere", "nonode", "person", "never")
+    )
+    async with factory.context() as graph:
+        tx = await graph.begin_transaction()
+        await graph.upsert_nodes([
+            _document_write(readable), _document_write(secret, "SECRET"),
+            _document_write(elsewhere, dataset=ELSEWHERE), _document_write(not_a_document, type_="Person"),
+        ], tx)  # fmt: skip
+        await graph.commit_transaction(tx)
+        for document_id in (readable, secret, elsewhere, no_node, not_a_document):
+            await candidates.store_document_text(document_id, MESSAGE_TEXT, OFFICIAL)
+
+        shown, shown_audit = await _ask(graph, candidates, readable)
+        assert shown.status_code == 200, shown.text
+        assert shown.json()["text"] == MESSAGE_TEXT and len(shown_audit) == 1
+
+        missing, missing_audit = await _ask(graph, candidates, never)
+        assert missing.status_code == 404, missing.text
+        told = []  # each case answered otherwise than a document that does not exist
+        for name, document_id in (("above the reader", secret), ("in data the case does not read", elsewhere),
+                                  ("no node", no_node), ("a node that is no Document", not_a_document)):  # fmt: skip
+            got, got_audit = await _ask(graph, candidates, document_id)
+            if (got.status_code, got.content, dict(got.headers), got_audit) != (
+                missing.status_code, missing.content, dict(missing.headers), missing_audit
+            ) or MESSAGE_TEXT in got.text:
+                told.append(name)
+        assert told == []
+
+
+async def test_a12_the_case_gate_comes_before_the_document(
+    factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
+) -> None:
+    """A reader who may not open the case is answered as a case that does not exist, whatever the
+    document; `investigate` is refused before the case is looked for."""
+    document_id = f"doc-{new_id().lower()}"
+    async with factory.context() as graph:
+        tx = await graph.begin_transaction()
+        await graph.upsert_nodes([_document_write(document_id)], tx)
+        await graph.commit_transaction(tx)
+        await candidates.store_document_text(document_id, MESSAGE_TEXT, OFFICIAL)
+        stranger, _ = await _ask(graph, candidates, document_id, READER.model_copy(update={"id": STRANGER.id}))
+        nowhere, _ = await _ask(graph, candidates, document_id, case="no-such-case")
+        assert stranger.status_code == 404
+        assert (stranger.status_code, stranger.content) == (nowhere.status_code, nowhere.content)
+        no_right, _ = await _ask(graph, candidates, document_id, READER.model_copy(update={"roles": ["reports_viewer"]}))
+        assert no_right.status_code == 403
+        assert no_right.json()["detail"] == {"error": "right_required", "right": "investigate"}
