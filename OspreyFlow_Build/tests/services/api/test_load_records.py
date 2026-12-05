@@ -499,7 +499,7 @@ async def test_the_run_route_answers_a_view_with_no_id_from_the_loads_lists(
         }  # fmt: skip
         assert names  # the dependency list is what `RecipeRunDeps` declares
         result = await app_module.run_studio_recipe(
-            investigation=SimpleNamespace(id="case-1"),  # type: ignore[arg-type]
+            dataset_id="ds-1",  # the Studio's routes are the dataset's (ADR-140 Amendment 25)
             recipe=SimpleNamespace(recipe_id="r", version=2),  # type: ignore[arg-type]
             principal=LOADER,
             body=SimpleNamespace(source_location=None),  # type: ignore[arg-type]
@@ -557,7 +557,7 @@ async def _release(
     monkeypatch.setattr(app_module, "load_published_recipe", lambda *a, **k: object())
     held = _Held([_held("load-0")])
     return await app_module.release_held_rows_route(
-        investigation=SimpleNamespace(id="case-1"),  # type: ignore[arg-type]
+        dataset_id="ds-1",  # held rows are the dataset's (WP-DS item 3)
         recipe=_published_recipe().model_copy(update={"git_path": "recipes/x.yaml"}),
         principal=LOADER,
         body=SimpleNamespace(ids=["h"], reason=None),  # type: ignore[arg-type]

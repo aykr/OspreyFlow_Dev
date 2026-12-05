@@ -167,15 +167,12 @@ GATES: dict[str, frozenset[str]] = {"rules": frozenset({"triage_alerts", "author
 NEEDS: dict[str, frozenset[str]] = {"rules": frozenset({"read_alert_queue"})}
 #: R&M's routes that do not carry its gate, each with its reason: used outside the place too, on
 #: their own right (ADR-146 decision 9; the Reports Viewer's alerts on Home, ADR-145 Amendment 4
-#: decision 10; held rows in the Studio's Runs, ADR-140). Each answers whoever holds its right, R&M
-#: offered or not (ADR-146 Amendment 2 point 3).
+#: decision 10). Each answers whoever holds its right, R&M offered or not (ADR-146 Amendment 2 point
+#: 3). Held rows are no longer R&M's: they are the dataset's, in Load data (WP-DS item 3 and Q1).
 SHARED_READS = {
     # Its rows only to whom R&M is offered and to the Reports Viewer (`require_queue_rows`).
     "read_alert_queue": "Home's Needs your attention, the switcher's count, a report pack's alert items",
     "read_alert_queue_counts": "Home's counts, for a reader of the queue R&M is not offered to",
-    "list_held_rows": "Home's held rows count; the Studio's Runs",
-    "reject_held_rows": "the Studio's Runs",
-    "release_held_rows_route": "the Studio's Runs",
 }
 
 #: What each named role is offered (ADR-145 decision 7 and Amendment 4 decision 1 list the places).

@@ -295,7 +295,8 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
                     get_handling_scheme: load_uk_le_scheme, get_datasets: Datasets}  # fmt: skip
         unused = _overrides(release_route, {**provided, get_principal: None, **_QUEUE_PROVIDED()})
         app.dependency_overrides.update({**unused, **provided})
-        out.update(queue.answer([golden], monkeypatch, ROUTE_ID))
+        # The dataset store last, over the queue's own (which reads a case's datasets and asks nothing of a composite).
+        out.update(queue.answer([golden], monkeypatch, ROUTE_ID, extra={get_datasets: Datasets}))
     return out
 
 
