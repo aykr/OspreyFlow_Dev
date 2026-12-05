@@ -57,13 +57,15 @@ export const ROUTES: readonly (readonly [string, string, string, boolean, string
   ["The timeline", "/cases/timeline?case=c-quay", "timeline-days", true, AN, "Quay lights"],
   ["Alerts, every case", "/alert-queue", "b4-queue-one-alert", false, RA],
   ["Alerts, a case", "/alert-queue?case=case-b4", "b4-queue-one-alert", false, RA],
-  // This reader holds investigate and read_alert_queue alone: no Rules and alerts link (as Figures, below), so nothing can be current.
+  // This reader holds investigate and read_alert_queue alone, and the alert's routes ask the Rules and alerts gate as well: they can open
+  // no page of the section, so no link is drawn and nothing can be current (point 3). (The recording answers the alert anyway; the Conduit
+  // would refuse it: an alert's reader holds the gate, `nav-sections.test.ts` NS1.)
   ["An alert", "/alerts?alert=alert-b9-s1", "b9-alert", false, null],
   ["Alert rules", "/rules?case=case-b9", "b9-rules", false, RA],
   ["Hotlists", "/watches?case=case-b9", "b9-hotlists", false, RA],
-  // This reader holds read_alert_queue but neither author_rules nor triage_alerts, so the places table (ADR-145/146) draws them no Rules and
-  // alerts link: nothing in the navigation can be current, though "Where you are" names the place the page is in.
-  ["Figures", "/reports?case=case-wing", "reports-figures", false, null],
+  // This reader holds no gate but can read Figures (read_reports), so Rules and alerts is drawn and current (the owner's answer of 12:21,
+  // point 3: a section for whoever can open a page in it).
+  ["Figures", "/reports?case=case-wing", "reports-figures", false, RA],
   ["Admin", "/admin", "admin-index", false, "Admin"],
   ["Admin, a person", "/admin?section=people&person=p-alex", "admin-people", false, "Admin"],
   ["Your account", "/account", "account", false, null],

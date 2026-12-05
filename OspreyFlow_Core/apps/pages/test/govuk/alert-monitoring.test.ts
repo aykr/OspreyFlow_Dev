@@ -802,6 +802,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       "/ Home",
       // The frame's place link for this reader (HM2), before the sign-out.
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
+      // Rules and alerts: this reader can read Figures, a page of it (the owner's answer of 12:21, point 3), so its link leads there.
+      "/reports Rules and alerts",
       "/account Your account",
       "button Sign out",
       // The context bar's Search (FRAME_SKETCH_v3, layer 5): outside a case, Search your cases.

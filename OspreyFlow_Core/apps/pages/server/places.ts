@@ -30,10 +30,11 @@ import { join } from "node:path";
 
 import type { RequestHandler } from "express";
 
-import { PLACE_NAME, placesFor } from "@ospreyflow/glass-shared";
+import { PLACE_NAME } from "@ospreyflow/glass-shared";
 import type { PlaceId } from "@ospreyflow/glass-shared";
 
 import { conduitFor, v1 } from "./conduit.js";
+import { sectionsFor } from "./navSections.js";
 import type { ForwardSettings } from "./config.js";
 
 /** Each place's GOV.UK page, in the order a place's own page is chosen when it has more than one (Admin's `/admin` once it exists). */
@@ -84,12 +85,11 @@ export interface PlacesView {
   where: WhereView;
 }
 
-/** The links for these rights (`null`: unread), each place linked to the first of its pages the tree serves. */
+/** The links for these rights (`null`: unread): each section the person can open a page of, linked to the first such page the tree serves
+ * (the owner's answer of 5 December 2026, 12:21, point 3; `navSections.ts`). */
 export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlySet<string>, current: PlaceId | null): PlaceLink[] {
-  return placesFor(rights).flatMap((id) => {
-    const href = PLACE_PAGES[id].find((path) => served.has(path));
-    return href === undefined ? [] : [{ name: PLACE_NAME[id], href, current: id === current }];
-  });
+  if (rights === null) return [];
+  return sectionsFor(rights, served).map(({ place, href }) => ({ name: PLACE_NAME[place], href, current: place === current }));
 }
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its

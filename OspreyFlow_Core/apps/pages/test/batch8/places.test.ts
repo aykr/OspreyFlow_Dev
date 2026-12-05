@@ -12,6 +12,8 @@
  *  - a place left out of the top bar for a person who holds its rights, or the four out of order       -> B8A1
  *  - a place drawn for an analyst who does not hold its rights (Load data, Admin)                       -> B8A2
  *  - the table and the top bar disagreeing for any role in `placesByRole.json`                          -> B8A3
+ *    (since the owner's answer of 5 December 2026, 12:21, point 3: a role's places, and Rules and alerts too where its rights open one of
+ *    that section's pages, its Reports pages included, by `server/navSections.json`; the rule itself is `test/kit/nav-sections.test.ts`'s)
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,6 +32,13 @@ vi.setConfig({ testTimeout: 30_000 });
 const ROLES_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages", "glass-shared", "src", "shell", "placesByRole.json");
 const ROLES = (JSON.parse(readFileSync(ROLES_FILE, "utf8")) as { roles: Record<string, { rights: string[]; places: string[] }> }).roles;
 const NAME: Record<string, string> = { glass: "Analyse networks", ingest: "Load data", rules: "Rules and alerts", admin: "Admin" };
+const SECTIONS_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "server", "navSections.json");
+const RULES_PAGES = (JSON.parse(readFileSync(SECTIONS_FILE, "utf8")) as { sections: { place: string; pages: { checks?: string[] }[] }[] }).sections.find((s) => s.place === "rules")?.pages ?? [];
+/** The role's places, and Rules and alerts where its rights open one of that section's pages (`place:rules` being the role's own gate). */
+const shownFor = (rights: readonly string[], places: readonly string[]): string[] => {
+  const opensRules = RULES_PAGES.some((page) => (page.checks ?? []).every((check) => (check === "place:rules" ? places.includes("rules") : rights.includes(check))));
+  return ["glass", "ingest", "rules", "admin"].filter((p) => places.includes(p) || (p === "rules" && opensRules));
+};
 
 /** A case's timeline (any signed-in page draws the same top bar), its rights read answered with `rights`. */
 const withRights = (rights: readonly string[]): Recording => {
@@ -58,10 +67,10 @@ describe("the places in the top bar (R50 A)", () => {
     expect(placesIn(page.html)).toEqual(["Analyse networks", "Rules and alerts"]);
   });
 
-  it("B8A3: for every role in the table, the top bar draws the role's places and no other", async () => {
+  it("B8A3: for every role in the table, the top bar draws the role's places, and Rules and alerts where it can open a page there, and no other", async () => {
     for (const [role, { rights, places }] of Object.entries(ROLES)) {
       const page = await openPage(PAGE, { recording: withRights(rights) });
-      expect(placesIn(page.html), role).toEqual(places.map((p) => NAME[p]));
+      expect(placesIn(page.html), role).toEqual(shownFor(rights, places).map((p) => NAME[p]));
       await closeAll();
     }
   }, 120_000);
