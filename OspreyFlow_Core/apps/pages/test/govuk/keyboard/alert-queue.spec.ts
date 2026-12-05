@@ -114,17 +114,19 @@ test.describe("the alert queue page with scripts", () => {
   });
 
   test("QK2b: with no case, Enter on Closed alerts, then on a case, opens that case's closed alerts with Closed alerts current (hold review M1, rule 13)", async ({ page }) => {
+    // The goldens answer a closed queue for the filters' reader and case (`goldens/alert-queue-route/filters.filter-official.json`).
     await withService(async (s) => {
       await openQueue(page, s.base, "/alert-queue");
       await page.getByRole("link", { name: "Closed alerts", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp("/alert-queue\\?status=closed$"));
       await expect(page.locator("nav.app-side-nav [aria-current='page']")).toHaveText("Closed alerts");
-      await page.getByRole("link", { name: "Wing review" }).focus();
+      await page.getByRole("link", { name: "Filter review" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`/alert-queue\\?case=${WING}&status=closed$`));
+      await expect(page).toHaveURL(new RegExp("/alert-queue\\?case=case-filters&status=closed$"));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alerts");
       await expect(page.locator("nav.app-side-nav [aria-current='page']")).toHaveText("Closed alerts");
-    });
+    }, "filter-official");
   });
 
   test("QK3: the skip link takes focus to the main landmark, and the next Tab is the first stop inside it (batch 9: the tree's first leaf)", async ({ page }) => {

@@ -222,9 +222,10 @@ export function alertHref(id: string): string {
   return `${ALERT_PATH}?alert=${encodeURIComponent(id)}`;
 }
 
-/** A link to a case's queue: the case's id as one encoded piece. */
-export function caseLinks(cases: { id: string; name: string }[]): CaseLink[] {
-  return cases.map((item) => ({ name: item.name, href: `${QUEUE_PATH}?case=${encodeURIComponent(item.id)}` }));
+/** A link to a case's queue: the case's id as one encoded piece, keeping the closed choice made before a case was chosen (the tree's
+ * Closed alerts on the no-case page: hold review M1). */
+export function caseLinks(cases: { id: string; name: string }[], closed = false): CaseLink[] {
+  return cases.map((item) => ({ name: item.name, href: `${QUEUE_PATH}?case=${encodeURIComponent(item.id)}${closed ? "&status=closed" : ""}` }));
 }
 
 // ------------------------------------------------------------------------------------------------ the queue's filters (slice RM1f)
