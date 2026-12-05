@@ -10,7 +10,7 @@
 // `<html>`: the brand's rules (`[data-brand="govuk"]`) are kept, so every token resolves to GOV.UK's light palette and Arial
 // (group 4 FRAME, the design-gap table's row 1). Left out is the one rule that names the GOV.UK face, the brand's
 // `[data-govuk-typeface="on"]`: that face has two conditions of its own (ADR-152 Amendment 2, invariant I9), and only the
-// identity's own stylesheet (`scripts/identity.mjs`, a switch-on build) ever names it. Which face, and where its files are
+// identity's own stylesheet (`apps/pages/scripts/identity.mjs`, a switch-on build) ever names it. Which face, and where its files are
 // self-hosted, is read from `fonts.json` (the entries that carry a condition), never written here.
 //
 // A module is a `.ts` file directly in `modules/`. It is bundled to one ES module (no splitting), lowered to ES2018 (decision

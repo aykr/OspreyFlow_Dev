@@ -2,7 +2,7 @@
  * The service navigation's sections: a section is shown to a person who can open at least one page in it, and its link leads to the
  * first such page the tree serves (0.7.5 group 4; the owner's answer of 5 December 2026, 12:21, point 3).
  *
- * The table is `navSections.json`, beside this file (copied there by `scripts/build.mjs`): each section's pages, each with the checks its
+ * The table is `navSections.json`, beside this file (copied there by `apps/pages/scripts/build.mjs`): each section's pages, each with the checks its
  * first screen's Conduit read declares, held to the routes by `OspreyFlow_Build/tests/services/api/test_nav_sections_routes.py`. A
  * check is a right, or `place:rules`, the Rules and alerts gate (`places.json`'s rights and needs, as `placesFor` reads them). A `place`
  * entry is the place's own entry as `places.json` records it.
