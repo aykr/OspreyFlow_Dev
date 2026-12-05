@@ -680,17 +680,17 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<table", '<table style="color: red"'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<a ", '<a onclick="x()" '))).not.toEqual([]);
-      // The plant is on the way back as it is drawn, the case's graph (the sweep, B8S1); the page must still carry it, or the plant plants nothing.
-      expect(real).toContain('<a href="/cases/graph?case=c-harbour">');
-      expect(stopsProblems(real.replace('<a href="/cases/graph?case=c-harbour">', '<a tabindex="-1" href="/cases/graph?case=c-harbour">'), SETTINGS_STOPS("c-harbour"))).not.toEqual([]);
-      const casePage = (await getAs(w, s, pageOf("c-harbour"))).text;
-      const link = settingsOf("c-harbour").replace(/&/g, "&amp;");
-      expect(casePage).toContain(link);
-      // The page's own link, the last: the case's navigation (FE2, the frame's) draws the same address first.
+      // The page's own link, the last: the case's navigation (FE2, the frame's) draws the same address first, and the checks leave it out.
       const lastly = (html: string, from: string, to: string): string => {
         const at = html.lastIndexOf(from);
         return html.slice(0, at) + to + html.slice(at + from.length);
       };
+      // The plant is on the way back as it is drawn, the case's graph (the sweep, B8S1); the page must still carry it, or the plant plants nothing.
+      expect(real).toContain('<a href="/cases/graph?case=c-harbour">');
+      expect(stopsProblems(lastly(real, '<a href="/cases/graph?case=c-harbour">', '<a tabindex="-1" href="/cases/graph?case=c-harbour">'), SETTINGS_STOPS("c-harbour"))).not.toEqual([]);
+      const casePage = (await getAs(w, s, pageOf("c-harbour"))).text;
+      const link = settingsOf("c-harbour").replace(/&/g, "&amp;");
+      expect(casePage).toContain(link);
       expect(linkProblems(lastly(casePage, `href="${link}"`, `tabindex="-1" href="${link}"`), "c-harbour")).not.toEqual([]);
       expect(linkProblems(lastly(casePage, `href="${link}"`, 'href="/cases"'), "c-harbour")).not.toEqual([]);
       const unknown = await getAs(w, s, NOWHERE);
