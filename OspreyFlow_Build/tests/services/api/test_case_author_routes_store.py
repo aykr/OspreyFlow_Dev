@@ -254,3 +254,28 @@ async def test_a_refusal_names_only_the_account_given(world: SimpleNamespace) ->
         assert "Name fay" not in theirs.text
         said = theirs.json()["detail"]["message"].replace("fay", "<account>")
         assert said == nobody.json()["detail"]["message"].replace("nobody-known", "<account>")
+
+
+async def test_who_may_be_the_author_is_listed_to_the_author_and_the_administrator(
+    world: SimpleNamespace,
+) -> None:
+    """The access pages review M1: Hand over and Change Author choose from the people who may be
+    the case's Author, by account id, served to whoever may make the change (the Author holding
+    `work_cases`; an administrator of the case's unit). A sign-in name is never what is sent."""
+    expected = [{"id": "alex", "name": "Name alex"}, {"id": "dee", "name": "Name dee"}]
+    mine = await call(world, PRIYA, "GET", f"/v1/investigations/{world.case}/author-candidates")
+    assert (mine.status_code, mine.json()) == (200, expected), mine.text
+    admin = await call(world, ADMIN, "GET", f"/v1/admin/cases/{world.case}/author-candidates")
+    assert (admin.status_code, admin.json()) == (200, expected), admin.text
+    # An Editor and a Reports viewer are refused; another unit's people and administrator get
+    # the missing case's answer.
+    for who in (ALEX, RAE):
+        refused = await call(world, who, "GET", f"/v1/investigations/{world.case}/author-candidates")
+        assert refused.status_code == 403, who.id
+    here = await call(world, FAY, "GET", f"/v1/investigations/{world.case}/author-candidates")
+    gone = await call(world, FAY, "GET", "/v1/investigations/no-such-case/author-candidates")
+    assert (here.status_code, here.content) == (gone.status_code, gone.content)
+    far = await call(world, FAR_ADMIN, "GET", f"/v1/admin/cases/{world.case}/author-candidates")
+    nothing = await call(world, FAR_ADMIN, "GET", "/v1/admin/cases/no-such-case/author-candidates")
+    assert (far.status_code, far.content) == (nothing.status_code, nothing.content)
+    assert far.status_code == 404
