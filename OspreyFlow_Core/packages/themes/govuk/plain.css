@@ -106,7 +106,7 @@
 .app-empty { margin-top: 20px; }
 .app-problem { margin-bottom: 30px; }
 /* Tiles (0.7.5, slice H2; REQ-060): one per place on Home, side by side where there is room. */
-.app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; }
+.app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; margin-top: 30px; }
 /* Card top rules are black (FRAME_SKETCH_v3: blue is for links only). */
 .app-tile { list-style: none; border-top: 5px solid #0b0c0c; padding-top: 15px; }
 /* Home's live summary in a tile (ruling R18, 2 December 2026), in place of a picture: GOV.UK's light grey panel, one large figure, a
