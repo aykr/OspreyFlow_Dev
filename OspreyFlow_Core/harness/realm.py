@@ -136,7 +136,9 @@ _SUBJECT_ATTRIBUTES = {
     "clearance": ["OFFICIAL"],
     "org_unit": ["verify"],
     "receivable_handling_codes": ["R"],
-    "roles": ["analyst"],
+    # C2 (R101): the seed makes its case's dataset first, which is Load data's right alone, so the
+    # verify subject holds `edit_pipelines` beside the Analyst's role.
+    "roles": ["analyst", "right:edit_pipelines"],
 }
 
 #: `06_DECISIONS.md` ADR-050 objection 4's own reasoning, applied literally: the demo analyst is a

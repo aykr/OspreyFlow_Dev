@@ -4585,13 +4585,14 @@ async def list_datasets_route(principal: PrincipalDep, datasets: DatasetsDep) ->
 @app.post(
     "/v1/datasets",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.CREATE_CASE))],
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def create_dataset_route(
     body: CreateDatasetRequest, principal: PrincipalDep, datasets: DatasetsDep, audit: AuditDep
 ) -> Dataset:
-    """A new, empty dataset of the caller's unit (ADR-099); none for a unit not on the declared
-    list (`_your_unit_is_declared`, R89)."""
+    """A new, empty dataset of the caller's unit (ADR-099), made through Load data alone: the
+    Data engineer's `edit_pipelines` (C2, R101; R86). None for a unit not on the declared list
+    (`_your_unit_is_declared`, R89)."""
     _your_unit_is_declared(principal)
     dataset = await datasets.create(principal, body.name)
     await audit.record(
@@ -4606,7 +4607,7 @@ async def create_dataset_route(
 @app.post(
     "/v1/datasets/composites",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.CREATE_CASE))],
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def create_composite_route(
     body: CreateCompositeRequest, principal: PrincipalDep, datasets: DatasetsDep, audit: AuditDep

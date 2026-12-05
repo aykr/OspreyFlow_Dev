@@ -29,8 +29,8 @@ from tests.services.api.case_dataset import give_case_its_dataset
 ROUTE_RIGHTS = {
     "create_investigation": "create_case",
     "list_datasets_route": None,
-    "create_dataset_route": "create_case",
-    "create_composite_route": "create_case",
+    "create_dataset_route": "edit_pipelines",
+    "create_composite_route": "edit_pipelines",
     # ADR-143 Amendment 2 decision 5: a drawn dataset, made with its case.
     "make_drawn_dataset": "create_case",
     # A dataset's domain model (ADR-112 Amendment 6, L3.1b), behind the dataset's own gate.
