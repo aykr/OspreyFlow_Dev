@@ -21,7 +21,9 @@ describe("batch 4: Rules and alerts names a missing right (REQ-044)", () => {
     const page = await openPage("/rules?case=case-b4&new=1", { recording: "b4-new-rule-no-right" });
     expect(page.status).toBe(403);
     expect(page.text).toContain("You need the right “Author rules” to write a rule.");
-    expect(page.text).toContain("Ask an administrator to give you the right, then try again.");
+    // The final prototype's words for a missing right (Rules and alerts, step 12), and its link to what each right lets you do.
+    expect(page.text).toContain("Ask an administrator to give you this right.");
+    expect(page.html).toMatch(/<a [^>]*href="\/help#help-rights"[^>]*>What each right lets you do<\/a>/);
     expect(page.text).not.toContain("Page not found");
     expect(page.text).not.toMatch(/right_required|author_rules/);
     expect(page.html).toMatch(/<a [^>]*href="\/rules\?case=case-b4"/);
