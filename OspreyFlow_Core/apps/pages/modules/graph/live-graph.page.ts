@@ -166,6 +166,13 @@ function start(): void {
   const chosenPanel = byId("live-graph-panel");
   const inspectorParts = byId("inspector");
   if (chosenPanel && inspectorParts) inspectorParts.before(chosenPanel);
+  // The owner's answer 2: the ranking's figures in the side column's Metrics panel, in place of its empty words.
+  const rankingSection = byId("live-metrics");
+  const metricsBody = document.querySelector<HTMLElement>('[data-panel-body="metrics"]');
+  if (rankingSection && metricsBody) {
+    for (const said of Array.from(metricsBody.children)) if (said !== rankingSection) (said as HTMLElement).hidden = true;
+    metricsBody.append(rankingSection);
+  }
   // Batch 8 (R50 E): the matrix, under the graph in its own fold, is drawn from the live graph: its controls shown, its sentence hidden.
   const matrixScripted = byId("live-matrix-scripted");
   if (matrixScripted) matrixScripted.hidden = false;
@@ -936,7 +943,8 @@ function start(): void {
   });
 
   // ------------------------------------------------------------------------------------------ groups (GG2g3)
-  const groupsButton = region.querySelector<HTMLButtonElement>('button[data-action="communities"]');
+  // The owner's answer 2: Communities is a display option in the toolbar, outside the region.
+  const groupsButton = document.querySelector<HTMLButtonElement>('button[data-action="communities"]');
   const collapseAll = region.querySelector<HTMLButtonElement>('button[data-action="collapse-all"]');
   const expandAll = region.querySelector<HTMLButtonElement>('button[data-action="expand-all"]');
   const groupsList = byId("live-graph-groups");

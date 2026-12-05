@@ -46,6 +46,10 @@
 <div class="live-graph__toolbar-canvas" id="live-graph-toolbar-canvas" hidden>
 <div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
 <fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.layout }}</legend><div id="live-graph-layout"></div></fieldset>
+{#- The owner's answer 2 (5 December 2026): Communities and Ranking, display options beside Layout; the groups are listed under the canvas,
+    the ranking's figures in the side column's Metrics panel (the module moves them there). -#}
+<button type="button" class="govuk-button govuk-button--secondary" data-action="communities" aria-pressed="false">{{ words.communities }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">{{ words.ranking }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
@@ -208,7 +212,6 @@
 </div>
 <ul id="live-graph-bubbles" aria-label="{{ words.bubbles }}" hidden></ul>
 <div class="live-graph__groups" id="live-graph-communities" role="group" aria-label="{{ words.groupsTitle }}">
-<button type="button" class="govuk-button govuk-button--secondary" data-action="communities" aria-pressed="false">{{ words.communities }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="collapse-all" hidden>{{ words.collapseAll }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="expand-all" hidden>{{ words.expandAll }}</button>
 <p id="live-graph-groups-status" role="status" aria-live="polite"></p>
@@ -263,7 +266,7 @@
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="explain-close">{{ words.close }}</button></p>
 </section>
 <section class="live-metrics" id="live-metrics" aria-labelledby="live-metrics-heading">
-<h2 id="live-metrics-heading"><button type="button" class="govuk-button govuk-button--secondary" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">{{ words.ranking }}</button></h2>
+<h2 id="live-metrics-heading">{{ words.ranking }}</h2>
 <div id="live-metrics-body" hidden>
 <p id="live-metrics-right" class="govuk-hint" hidden></p>
 <fieldset class="govuk-fieldset" aria-describedby="live-metrics-says"><legend class="govuk-fieldset__legend">{{ words.rankBy }}</legend><div id="live-metrics-by"></div></fieldset>

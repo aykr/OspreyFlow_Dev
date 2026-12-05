@@ -35,9 +35,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLE
 };
 
 export function attachMetrics(deps: MetricsDeps): { changed(): void } {
-  const { region } = deps;
+  // The section itself, wherever the page put it: the side column's Metrics panel holds it (the owner's answer 2, 5 December 2026).
+  const region: ParentNode = document.getElementById("live-metrics") ?? deps.region;
   const find = <T extends HTMLElement>(id: string): T | null => region.querySelector<T>(`#${id}`);
-  const fold = region.querySelector<HTMLButtonElement>('button[data-action="ranking-fold"]');
+  // The owner's answer 2: Ranking is a display option in the toolbar, outside the region.
+  const fold = document.querySelector<HTMLButtonElement>('button[data-action="ranking-fold"]');
   const body = find("live-metrics-body");
   const rightSays = find("live-metrics-right");
   // Batch 2 (0.7.5, REQ-006 and REQ-021): each a labelled list of choices, radios when short (`choice.ts`); the page serves the boxes.
@@ -230,6 +232,14 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
     const open = body.hidden;
     body.hidden = !open;
     fold.setAttribute("aria-expanded", String(open));
+    // Its figures are in the side column's Metrics panel: opening the ranking shows the column and opens the panel, as their own
+    // buttons would.
+    if (open) {
+      const show = document.querySelector<HTMLButtonElement>('[data-panel-frame="side"] button[data-action="show-side-panel"]');
+      if (show && !show.hidden) show.click();
+      const metricsFold = document.querySelector<HTMLButtonElement>('button[data-action="toggle-fold"][data-panel="metrics"]');
+      if (metricsFold?.getAttribute("aria-expanded") === "false") metricsFold.click();
+    }
     if (open && primary === null) {
       openWanted = true;
       if (ready) void rank();
