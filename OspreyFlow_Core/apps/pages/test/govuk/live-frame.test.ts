@@ -151,7 +151,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     const w = await world();
     const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
     expect([...mainOf(html).matchAll(/class="panel-frames__body panel-frames__scroll"/g)]).toHaveLength(4);
-    expect(mainOf(html)).toMatch(/class="panel-frames__side" data-panel-frame="side" role="region" aria-label="Side panel"/);
+    expect(mainOf(html)).toMatch(/class="panel-frames__side" data-panel-frame="side" role="region" aria-label="Side column"/);
   });
 
   it("GW142: the panel frame's module is on the page, with the graph's", async () => {

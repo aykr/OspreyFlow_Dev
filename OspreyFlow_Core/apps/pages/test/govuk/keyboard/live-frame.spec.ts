@@ -44,22 +44,53 @@ const run = (body: (page: Page) => Promise<void>) => async ({ page }: { page: Pa
   await body(page);
 });
 
-test("LW1: Hide and Show the side panel by Tab and Enter; the canvas keeps its place in the work area", run(async (page) => {
+test("LW1: Hide and Show the side column by Tab and Enter, Show a visible button where the column was, and the hide remembered (the owner, 5 December 2026)", run(async (page) => {
   await expect(page.locator("[data-panel-slot]")).toHaveCount(4);
-  await tabTo(page, button(page, "Hide the side panel"));
+  await tabTo(page, button(page, "Hide the side column"));
   await page.keyboard.press("Enter");
   await expect(side(page)).toHaveAttribute("data-panel-mode", "collapsed");
-  await expect(button(page, "Show the side panel")).toBeFocused();
+  const show = button(page, "Show the side column");
+  await expect(show).toBeFocused();
+  // Visible, in the strip where the column was, its words its name.
+  await expect(show).toBeVisible();
+  await expect(show).toHaveText("Show the side column");
+  // Remembered for this person in this browser: a reload opens the column hidden, the button there.
+  await page.reload();
+  await expect(page.locator(READY)).toHaveCount(1);
+  await expect(side(page)).toHaveAttribute("data-panel-mode", "collapsed");
+  await tabTo(page, button(page, "Show the side column"));
   await page.keyboard.press("Enter");
+  await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
+  await expect(button(page, "Hide the side column")).toBeFocused();
+  await page.reload();
+  await expect(page.locator(READY)).toHaveCount(1);
   await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
   registerCovered("PANEL_FRAME_ACTIONS", "hide-and-show-the-side-panel-by-keyboard");
 }));
 
-test("LW2: the side panel to the full width and back by Enter", run(async (page) => {
-  await tabTo(page, button(page, "Open the side panel to the full width"));
+test("LW1b: Narrow the side column by Tab and Enter to its 300px floor, remembered after a reload, and Enter again back to 340px (the owner, 5 December 2026)", run(async (page) => {
+  const narrow = button(page, "Narrow the side column");
+  await tabTo(page, narrow);
+  await expect(narrow).toHaveAttribute("aria-pressed", "false");
+  await expect(narrow).toHaveText("Narrow");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => widthOf(side(page))).toBe(300);
+  await expect(narrow).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.locator(READY)).toHaveCount(1);
+  await expect.poll(() => widthOf(side(page))).toBe(300);
+  await tabTo(page, button(page, "Narrow the side column"));
+  await expect(button(page, "Narrow the side column")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => widthOf(side(page))).toBe(340);
+  registerCovered("PANEL_FRAME_ACTIONS", "resize-the-side-panel-by-keyboard");
+}));
+
+test("LW2: the side column to the full width and back by Enter", run(async (page) => {
+  await tabTo(page, button(page, "Open the side column to the full width"));
   await page.keyboard.press("Enter");
   await expect(side(page)).toHaveAttribute("data-panel-mode", "full");
-  await expect(button(page, "Return the side panel to its normal width")).toBeFocused();
+  await expect(button(page, "Return the side column to its normal width")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
   registerCovered("PANEL_FRAME_ACTIONS", "open-the-side-panel-to-the-full-width-and-return-by-keyboard");
@@ -107,7 +138,7 @@ async function opened(page: Page, title: string): Promise<void> {
 
 test("LW5: resize the side column, and a stacked panel, by their separators and the arrow keys", run(async (page) => {
   const before = await widthOf(side(page));
-  await tabTo(page, sash(page, "Resize the side panel"));
+  await tabTo(page, sash(page, "Resize the side column"));
   await page.keyboard.press("Shift+ArrowRight");
   await expect.poll(() => widthOf(side(page))).not.toBe(before);
   registerCovered("PANEL_FRAME_ACTIONS", "resize-the-side-panel-by-keyboard");
