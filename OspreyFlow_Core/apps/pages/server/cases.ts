@@ -190,14 +190,14 @@ async function conduitAs(req: Request, unreadable: (status?: number) => void): P
  * The New case form drawn with these fields, after reading the unit's datasets: blank, or again after the route refused the dataset
  * (`refused`, a 422). Datasets that cannot be read draw no form (`unreadable`): never a form that offers none.
  */
-async function drawForm(res: Response, conduit: Conduit, fields: NewCaseFields, refused: boolean, unreadable: () => void): Promise<void> {
-  const title = refused ? `${CASES_WORDS.errorPrefix} ${CASES_WORDS.newCase}` : CASES_WORDS.newCase;
+async function drawForm(res: Response, conduit: Conduit, fields: NewCaseFields, problem: "none" | "refused" | undefined, unreadable: () => void): Promise<void> {
+  const title = problem !== undefined ? `${CASES_WORDS.errorPrefix} ${CASES_WORDS.newCase}` : CASES_WORDS.newCase;
   const datasets = await ask(conduit, { path: v1("datasets") });
   if (datasets === undefined) return unreadable();
   if (datasets.status === 401) return ended(res, CASES_WORDS.newCase, datasets.json);
   const offered = datasets.status === 200 ? datasetsOf(datasets.json) : undefined;
   if (offered === undefined) return unreadable();
-  res.status(refused ? 422 : 200).render("cases", context(title, newCaseView(offered, fields, refused)));
+  res.status(problem !== undefined ? 422 : 200).render("cases", context(title, newCaseView(offered, fields, problem)));
 }
 
 async function newCaseGet(req: Request, res: Response): Promise<void> {
@@ -211,7 +211,7 @@ async function newCaseGet(req: Request, res: Response): Promise<void> {
   const may = rights.status === 200 ? mayMakeCases(rights.json) : undefined;
   if (may === undefined) return unreadable();
   if (!may) return cannot(res);
-  await drawForm(res, conduit, BLANK_FIELDS, false, () => unreadable());
+  await drawForm(res, conduit, BLANK_FIELDS, undefined, () => unreadable());
 }
 
 async function newCasePost(req: Request, res: Response): Promise<void> {
@@ -220,12 +220,14 @@ async function newCasePost(req: Request, res: Response): Promise<void> {
   const notMade = (status = 502): void => void res.status(status).render("cases", context(CASES_WORDS.notMadeTitle, { kind: "not-made" }));
   const conduit = await conduitAs(req, notMade);
   if (conduit === undefined) return;
+  // No dataset chosen (R86: the case reads one of the unit's): said, the person's words kept, and nothing sent.
+  if (fields.datasetId === "") return drawForm(res, conduit, fields, "none", () => notMade());
   // The route judges the post, the right first: of the form, only the create's own fields go on.
   const reply = await ask(conduit, { method: "POST", path: v1("investigations"), json: createCaseBody(fields) });
   if (reply === undefined) return notMade();
   if (reply.status === 401) return ended(res, CASES_WORDS.newCase, reply.json);
   if (reply.status === 403) return cannot(res);
-  if (reply.status === 422 && isDatasetRefusal(reply.json)) return drawForm(res, conduit, fields, true, () => notMade());
+  if (reply.status === 422 && isDatasetRefusal(reply.json)) return drawForm(res, conduit, fields, "refused", () => notMade());
   if (reply.status !== 201) return notMade();
   // The case is made. One whose answer the page cannot read is found in the list, which shows what there is.
   const made = madeCaseId(reply.json);
@@ -233,7 +235,7 @@ async function newCasePost(req: Request, res: Response): Promise<void> {
     res.redirect(303, "/cases");
     return;
   }
-  req.session.caseMade = { id: made, newDataset: fields.data === "new" };
+  req.session.caseMade = { id: made, newDataset: false };
   res.redirect(303, caseHref(made));
 }
 

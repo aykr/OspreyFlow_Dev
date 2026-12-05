@@ -51,14 +51,15 @@
  * otherwise (`NOT_RESTORABLE`, read from the label sent), with no size, count or body. A test can make each route fail (`list_answer`,
  * `case_answer`, `brief_answer`, `history_answer`, `*_no_answer`).
  *
- * **A new case** (slice GR1b; `create_investigation`, `POST /v1/investigations`), refused in the real route's order:
+ * **A new case** (slice GR1b, and R86's ADR-099 Amendment 17; `create_investigation`, `POST /v1/investigations`), refused in the real
+ * route's order:
  *  1. who the bearer is (401), then the right to make a case (403 `right_required`, `create_case`);
  *  2. the body against `CreateInvestigationInput`, as FastAPI refuses it (422 with a `detail` list): `name` a string or null,
  *     `dataset_ids` a list of strings or null, `new_dataset_name` a string of at most 200 characters or null, `domains` a list of the
  *     three packs or null. A field the model does not have is ignored, as pydantic ignores it;
- *  3. then the handler's three dataset rules, each the very same `422 {"error": "dataset_refused"}` with no detail: not exactly one of
- *     `dataset_ids` (one id) and `new_dataset_name` (stripped, not empty); a named dataset that is not one the creator's unit offers;
- *     a new name the unit already has (case and spacing aside). **The new dataset is made before the case**, so a refusal leaves neither.
+ *  3. then the handler's dataset rules, each the very same `422 {"error": "dataset_refused"}` with no detail: `new_dataset_name`
+ *     given at all (R86: a case never makes a dataset); not exactly one id in `dataset_ids`; a named dataset that is not one the
+ *     creator's unit offers. **Nothing is made on a refusal**, neither a case nor a dataset.
  * A case it makes is kept: `name` as sent, or `Untitled case`; the creator is its Author; it reads the one dataset; its packs are those
  * sent, unless its dataset has a live model (`live_packs`), whose packs it then shows. `201` with the `Investigation`.
  *
@@ -342,8 +343,6 @@ export const accessOf = (c: Case, level: Level): Record<string, unknown> => {
 
 export const DATASET_REFUSED = { error: "dataset_refused" };
 const KNOWN_PACKS: readonly unknown[] = ["fibo", "niem", "stix"];
-/** `name_key` (`services/api/datasets.py`): what two names must differ in, case and spacing aside. */
-const nameKey = (name: string): string => name.trim().split(/\s+/).join(" ").toLowerCase();
 
 interface NewCase {
   name: string | null;
@@ -467,22 +466,12 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       : datasets
           .filter((d) => d.owning_unit === reader.unit && d.kind !== "drawn" && d.kind !== "analyst_layer")
           .sort((a, b) => (a.name < b.name ? -1 : 1));
-  /** `create_investigation`'s own handler, after the right and the body: its dataset rules, the dataset made before the case. */
+  /** `create_investigation`'s own handler, after the right and the body: its dataset rules (R86: a dataset is never made here). */
   const create = (reader: Reader, body: NewCase, send: (status: number, answered: unknown) => void): void => {
     const named = [...new Set(body.dataset_ids ?? [])];
-    const newName = (body.new_dataset_name ?? "").trim();
-    if ((named.length > 0) === (newName !== "") || named.length > 1) return send(422, DATASET_REFUSED);
-    let read: UnitDataset;
-    if (named.length > 0) {
-      const own = offeredTo(reader).find((d) => d.id === named[0]);
-      if (!own) return send(422, DATASET_REFUSED);
-      read = own;
-    } else {
-      const taken = datasets.some((d) => d.owning_unit === reader.unit && d.kind !== "analyst_layer" && nameKey(d.name) === nameKey(newName));
-      if (taken) return send(422, DATASET_REFUSED);
-      read = { id: `ds-made-${datasets.length}`, name: newName, owning_unit: reader.unit };
-      datasets.push(read);
-    }
+    if (body.new_dataset_name !== null || named.length !== 1) return send(422, DATASET_REFUSED);
+    const read = offeredTo(reader).find((d) => d.id === named[0]);
+    if (!read) return send(422, DATASET_REFUSED);
     made += 1;
     const found: Case = {
       id: `c-made-${made}`,

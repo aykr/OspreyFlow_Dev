@@ -106,28 +106,26 @@ export const CASES_WORDS = {
   cannot: "You cannot make cases",
   caseName: "Case name",
   caseNameHint: `Left empty, the case is called ${UNTITLED_CASE}.`,
-  dataQuestion: "What data does this case read?",
-  makeNew: "Make a new dataset — empty, loaded in Load data",
-  useExisting: "Use an existing dataset…",
-  newDatasetName: "Name of the new dataset",
-  newDatasetHint: "Left empty, it takes the case's name.",
-  datasetLegend: "Existing dataset",
-  datasetHint: "The case reads this dataset only; its Author can change it later.",
+  // R86 (the owner's ruling, 5 December 2026): a new case reads one existing dataset of the person's unit, and never makes one: new
+  // datasets come only through Load data.
+  dataQuestion: "Which dataset does this case read?",
+  datasetHint: "One of your unit's datasets. The case reads this dataset only; its Author can change it later.",
+  unitOf: (unit: string): string => `Unit: ${unit}`,
+  noDatasetToRead: "Your unit has no dataset yet. A data engineer loads data in Load data; then you can start a case on it.",
   domainsLegend: "Domain models",
   // Said when the form is drawn with no box ticked, and true whatever is ticked afterwards: there is no script to take it away.
   noneTicked: `With no box ticked: ${POLE_LABEL}`,
   createButton: "Create case",
   errorTitle: "There is a problem",
   errorPrefix: "Error:",
-  nameRefused: "A dataset with that name may already exist. Choose another name",
+  chooseDataset: "Choose the dataset this case reads",
   datasetRefused: "That dataset cannot be used for a new case",
   formUnreadable: "The new case form could not be read just now. Nothing has changed. Try again in a few minutes.",
   notMadeTitle: "The case was not made",
   // The owner's ruling: a lost or failed answer says nothing was made. The list of cases is linked under it.
   notMade: "The case could not be made just now. Nothing was made. Try again in a few minutes.",
   bannerTitle: "Success",
-  caseMade: "Case made. Its data is loaded in Load data",
-  openStudio: "Open Load data for this case",
+  caseMade: "Case made.",
 } as const;
 
 /** The address of the New case form, and where it posts (one page is one row in a tree: `pages.ts`). */
@@ -137,11 +135,11 @@ export const CREATE_CASE = "create_case";
 /** The code of the create's one dataset refusal, which carries no detail (`_dataset_refused_handler`). */
 export const DATASET_REFUSED = "dataset_refused";
 /** The fields of `CreateInvestigationInput` the page sends: `createCaseBody` sends no other. */
-export const CREATE_FIELDS = ["name", "dataset_ids", "new_dataset_name", "domains"] as const;
+export const CREATE_FIELDS = ["name", "dataset_ids", "domains"] as const;
 
 /** `Dataset` as the new case form reads it: the fields it draws (the id as a radio's value only) and those it leaves out. */
 export const NEW_CASE_CENSUS = {
-  Dataset: { drawn: ["id", "name", "kind", "members"], left: ["owning_unit", "created_at", "created_by", "egress", "layer_of", "highest_marking", "promotion_policy"] },
+  Dataset: { drawn: ["id", "name", "kind", "members", "owning_unit"], left: ["created_at", "created_by", "egress", "layer_of", "highest_marking", "promotion_policy"] },
 } as const;
 
 /** Each model the page reads: the fields it draws and the fields it leaves out (Scenario CS names the same). */
@@ -436,6 +434,8 @@ export const isDatasetRefusal = (body: unknown): boolean => isObject(body) && bo
 export interface DatasetOption {
   value: string;
   label: string;
+  /** The dataset's unit, said beside it (R89: every dataset shows its unit). */
+  unit: string;
 }
 
 /** One row of `GET /v1/datasets`, read strictly, as a choice; `undefined` when it is not a `Dataset`. */
@@ -445,7 +445,7 @@ function datasetOptionOf(row: unknown): DatasetOption | undefined {
   if (!isText(id) || !isText(name) || !isText(owning_unit) || !isTime(created_at) || !isText(created_by) || !isText(egress)) return undefined;
   if (!DATASET_KINDS.some((known) => known === kind) || !isTexts(members) || !isText(promotion_policy)) return undefined;
   if (!(layer_of === null || isText(layer_of)) || !(highest_marking === null || isText(highest_marking))) return undefined;
-  return { value: id, label: datasetChoiceLabel({ id, name, owning_unit, kind: kind === "composite" ? "composite" : "source", members }) };
+  return { value: id, unit: owning_unit, label: datasetChoiceLabel({ id, name, owning_unit, kind: kind === "composite" ? "composite" : "source", members }) };
 }
 
 /** `GET /v1/datasets` as choices, every one in the order sent; `undefined` when it is not a list of datasets (never none). */
@@ -463,45 +463,34 @@ export function datasetsOf(body: unknown): DatasetOption[] | undefined {
 /** What the form holds: as typed and chosen, so that a refused form is drawn again with it. */
 export interface NewCaseFields {
   name: string;
-  data: "new" | "existing";
-  newDatasetName: string;
   datasetId: string;
   domains: string[];
 }
 
-export const BLANK_FIELDS: NewCaseFields = { name: "", data: "new", newDatasetName: "", datasetId: "", domains: [] };
+export const BLANK_FIELDS: NewCaseFields = { name: "", datasetId: "", domains: [] };
 
 const typed = (value: unknown): string => (isText(value) ? value : "");
 
-/** The posted form's fields; `undefined` when it chooses neither new nor existing data, which no post of the page's form can. */
+/** The posted form's fields; `undefined` when the dataset comes in a shape no post of the page's form sends (sent twice). */
 export function newCaseFields(posted: unknown): NewCaseFields | undefined {
   if (!isObject(posted)) return undefined;
-  const data = posted["data"];
-  if (data !== "new" && data !== "existing") return undefined;
+  const chosen = posted["dataset_id"];
+  if (chosen !== undefined && !isText(chosen)) return undefined;
   const domains = posted["domains"];
   return {
     name: typed(posted["name"]),
-    data,
-    newDatasetName: typed(posted["new_dataset_name"]),
-    datasetId: typed(posted["dataset_id"]),
+    datasetId: typed(chosen),
     // A box ticked once arrives as a text, several as a list. What was ticked is sent as it came: the route refuses what is no pack.
     domains: isText(domains) ? [domains] : isTexts(domains) ? domains : [],
   };
 }
 
 /**
- * The body of `POST /v1/investigations`, from the form's fields: the case's name (left empty, the route's own default), exactly one of
- * `dataset_ids` and `new_dataset_name` by the choice made (the other choice's field is not read), a new dataset's empty name taking the
- * case's, and the packs as ticked, an empty list included (a list, empty included, is a choice). An existing dataset asked for with none
- * chosen sends an empty list, which the route refuses after it has judged the right.
+ * The body of `POST /v1/investigations`, from the form's fields: the case's name (left empty, the route's own default), the one dataset
+ * chosen (`dataset_ids`; R86: never a new one), and the packs as ticked, an empty list included (a list, empty included, is a choice).
  */
 export function createCaseBody(fields: NewCaseFields): Record<string, unknown> {
-  const name = fields.name.trim() || UNTITLED_CASE;
-  const reads =
-    fields.data === "existing"
-      ? { dataset_ids: fields.datasetId === "" ? [] : [fields.datasetId] }
-      : { new_dataset_name: fields.newDatasetName.trim() || name };
-  return { name, ...reads, domains: fields.domains };
+  return { name: fields.name.trim() || UNTITLED_CASE, dataset_ids: [fields.datasetId], domains: fields.domains };
 }
 
 export interface Choice {
@@ -509,43 +498,41 @@ export interface Choice {
   value: string;
   label: string;
   checked: boolean;
+  /** Said beside a dataset's radio, as its hint: its unit. */
+  hint?: string;
 }
 
 export interface NewCaseView {
   kind: "new";
   action: string;
   name: string;
-  existing: boolean;
-  newDatasetName: string;
   datasets: Choice[];
   packs: Choice[];
   noneTicked: boolean;
-  /** The route's dataset refusal, said by which data choice the page sent: against the new dataset's name, or against the choice. */
-  error: { against: "name" | "choice"; says: string; href: string } | undefined;
+  /** No dataset chosen (said by the page, nothing sent) or the route's dataset refusal, said against the choice. */
+  error: { says: string; href: string } | undefined;
 }
 
-/** The New case form: blank, or drawn again with the person's words after the route refused the dataset (`refused`). */
-export function newCaseView(offered: DatasetOption[], fields: NewCaseFields, refused: boolean): NewCaseView {
+/** The New case form: blank, or drawn again with the person's words after no dataset was chosen (`problem` "none") or the route refused the
+ * one chosen ("refused"). With no dataset to offer it has no radios and no button (the template says why). */
+export function newCaseView(offered: DatasetOption[], fields: NewCaseFields, problem: "none" | "refused" | undefined): NewCaseView {
   // A radio's id is its place in the list, never the dataset's id: an id is on the page in a radio's value alone.
-  const datasets = offered.map((option, index) => ({ ...option, htmlId: `dataset-${index + 1}`, checked: option.value === fields.datasetId }));
+  const datasets = offered.map((option, index) => ({
+    htmlId: `dataset-${index + 1}`,
+    value: option.value,
+    label: option.label,
+    hint: CASES_WORDS.unitOf(option.unit),
+    checked: option.value === fields.datasetId,
+  }));
   const packs = DOMAIN_PACKS.map((pack) => ({ htmlId: `domains-${pack.name}`, value: pack.name, label: pack.label, checked: fields.domains.includes(pack.name) }));
-  const existing = fields.data === "existing";
-  const choiceHref = datasets.length > 0 ? "#dataset-1" : "#data-new";
-  const error = !refused
-    ? undefined
-    : existing
-      ? { against: "choice" as const, says: CASES_WORDS.datasetRefused, href: choiceHref }
-      : { against: "name" as const, says: CASES_WORDS.nameRefused, href: "#new-dataset-name" };
+  const says = problem === "none" ? CASES_WORDS.chooseDataset : problem === "refused" ? CASES_WORDS.datasetRefused : undefined;
   return {
     kind: "new",
     action: NEW_CASE_HREF,
     name: fields.name,
-    // With no dataset to offer, only a new one is offered, and it is the one checked.
-    existing: existing && datasets.length > 0,
-    newDatasetName: fields.newDatasetName,
     datasets,
     packs,
     noneTicked: !packs.some((pack) => pack.checked),
-    error,
+    error: says === undefined ? undefined : { says, href: "#dataset-1" },
   };
 }
