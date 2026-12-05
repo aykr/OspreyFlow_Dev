@@ -12,9 +12,8 @@
  *
  *  1. the right: `edit_pipelines` for the read and the reopening, `publish_pipelines` for the deploy, `run_pipelines` for the run: 403
  *     `{"detail": "Missing right: …"}`;
- *  2. the case's gate (`InvestigationViewerDep` for the read, `InvestigationEditorDep` for the writes): 404
- *     `{"error": "investigation_not_found"}`, or 403 with words for a viewer on a write. For the writes it runs inside
- *     `NoLoadingInACompositeCase`, which then refuses a composite's case or a drawn dataset's (409);
+ *  2. the dataset's own gate (`require_studio_dataset`; ADR-140 Amendment 25): 404 `{"detail": "not_found"}` for a dataset not the person's unit's, as for one that does not exist; it asks no case level. For the writes `NoLoadingAComposite` then refuses a composite or a drawn
+ *     dataset (409);
  *  3. the recipe's gate (`AuthorizedStudioRecipeDep`): 404 `{"error": "studio_recipe_not_found"}`, alike for none and another
  *     unit's. The Source approver and Loader roles come next; each is the route's own right (`_STUDIO_ROLE_RIGHT`), so it refuses
  *     nothing the right has not. A run then refuses a source marked above the reader's clearance (403 `source_above_clearance`);
@@ -159,11 +158,10 @@ export function answerPublish(res: ServerResponse, asked: PublishAsked): boolean
   const right = route === "read" || route === "versions" ? "edit_pipelines" : route === "publish" ? "publish_pipelines" : "run_pipelines";
   // 1. the right.
   if (!asked.has(right)) return json(res, 403, { detail: `Missing right: ${right}` });
-  // 2. the case's gate, at the viewer's level for the read and the editor's for a write; then the composite and drawn refusals.
+  // 2. the dataset's gate; then, for a write, the composite and drawn refusals.
   const opened = asked.visibleCase(asked.caseId);
-  if (opened === undefined || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { error: "investigation_not_found" });
+  if (opened === undefined || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "not_found" });
   if (route !== "read") {
-    if (opened.level === "viewer") return json(res, 403, { detail: "editor access is needed on this case; this account has viewer" });
     if (person.datasetKind === "composite") return json(res, 409, { error: "composite_read_only", detail: COMPOSITE_CASE_WORDS });
     if (person.datasetKind === "drawn") {
       return json(res, 409, { error: "drawn_not_loaded", detail: "a drawn dataset is drawn on its board, not loaded: nothing is loaded or run into it, and it reaches another dataset by being merged into it" });

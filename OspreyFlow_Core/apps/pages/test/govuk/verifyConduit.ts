@@ -3,8 +3,8 @@
  *
  *   POST /v1/datasets/{id}/ingest/recipes/{rid}/verify    `verify_studio_recipe`
  *
- * It refuses as the real route does, in its order (rule 15): the right, `verify_pipelines`; the case's gate at the editor's level
- * (`InvestigationEditorDep`: 404 for a case not theirs, 403 in words for a viewer); the recipe's gate (404, alike for none and another
+ * It refuses as the real route does, in its order (rule 15): the right, `verify_pipelines`; the dataset's own gate
+ * (`require_studio_dataset`: 404 `not_found` for a dataset not the person's unit's, as for none; no case level); the recipe's gate (404, alike for none and another
  * unit's); then the handler's refusals by their codes (409 `row_template_missing` and `recipe_not_ready_for_profile` with no detail; 422
  * `ontology_violation`, `connector_not_available`, `source_unreadable` and `source_handling_incomplete` with one). A Test that runs
  * **writes one thing**, `mark_verified`, which Deploy gates on: the fake sets the draft's `verified_at`, so a test can show that only a
@@ -61,8 +61,7 @@ export function answerVerify(res: ServerResponse, asked: VerifyAsked): boolean {
   if (asked.method !== "POST") return false;
   if (!asked.has("verify_pipelines")) return json(res, 403, { detail: "Missing right: verify_pipelines" });
   const opened = asked.visibleCase(asked.caseId);
-  if (opened === undefined || (asked.person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { error: "investigation_not_found" });
-  if (opened.level === "viewer") return json(res, 403, { detail: "editor access is needed on this case; this account has viewer" });
+  if (opened === undefined || (asked.person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "not_found" });
   const found = seedOf(asked.person).drafts.find((d) => d.recipe_id === asked.recipeId);
   if (found === undefined) return json(res, 404, { error: "studio_recipe_not_found" });
   const seed = REPORTS.get(asked.person) ?? { reports: {} };

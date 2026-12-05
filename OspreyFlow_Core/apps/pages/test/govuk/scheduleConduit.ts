@@ -11,8 +11,7 @@
  * the body, then the handler:
  *
  *  1. the right, `schedule_pipelines`: 403 `{"detail": "Missing right: schedule_pipelines"}`;
- *  2. the case's gate at the editor's level (`InvestigationEditorDep`): 404 `investigation_not_found`, or 403 in words for a
- *     viewer; then the composite and drawn refusals (409), as `publishConduit.ts` models them;
+ *  2. the dataset's own gate (`require_studio_dataset`; ADR-140 Amendment 25): 404 `{"detail": "not_found"}` for a dataset not the person's unit's, as for one that does not exist; it asks no case level; then the composite and drawn refusals (409), as `publishConduit.ts` models them;
  *  3. the recipe's gate (`AuthorizedStudioRecipeDep`): 404 `studio_recipe_not_found`, alike for none and another unit's;
  *  4. the Source approver role (`require_studio_role`), whose right is `publish_pipelines` (`_STUDIO_ROLE_RIGHT`): 403 with the
  *     role's words;
@@ -142,10 +141,9 @@ export function answerSchedule(res: ServerResponse, asked: ScheduleAsked): boole
   if (!((method === "PATCH" && action === "") || (method === "POST" && (action === "pause" || action === "resume")))) return false;
   // 1. the right.
   if (!asked.has("schedule_pipelines")) return json(res, 403, { detail: "Missing right: schedule_pipelines" });
-  // 2. the case's gate at the editor's level; the composite and drawn refusals.
+  // 2. the dataset's gate; the composite and drawn refusals.
   const opened = asked.visibleCase(asked.caseId);
-  if (opened === undefined || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { error: "investigation_not_found" });
-  if (opened.level === "viewer") return json(res, 403, { detail: "editor access is needed on this case; this account has viewer" });
+  if (opened === undefined || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "not_found" });
   if (person.datasetKind === "composite") return json(res, 409, { error: "composite_read_only", detail: COMPOSITE_CASE_WORDS });
   if (person.datasetKind === "drawn") {
     return json(res, 409, { error: "drawn_not_loaded", detail: "a drawn dataset is drawn on its board, not loaded: nothing is loaded or run into it, and it reaches another dataset by being merged into it" });

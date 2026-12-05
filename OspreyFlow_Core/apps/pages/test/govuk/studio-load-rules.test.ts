@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
-import { COMPOSITE_CASE_WORDS, RULES, VIEWER_WORDS, seedLoadRules } from "./loadRulesConduit.js";
+import { COMPOSITE_CASE_WORDS, RULES, seedLoadRules } from "./loadRulesConduit.js";
 import type { FakeRule } from "./loadRulesConduit.js";
 
 const PIPELINES = [
@@ -199,7 +199,7 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     for (const p of Object.values(pages)) {
       expect(textOf(placeOf(p.text))).toContain(REFUSED);
       expect(p.text).not.toContain("<table");
-      for (const word of ["Repeated caller", "Blocked numbers", "Missing right", "edit_pipelines", VIEWER_WORDS, "investigation_not_found", "studio_recipe_not_found"]) {
+      for (const word of ["Repeated caller", "Blocked numbers", "Missing right", "edit_pipelines", "not_found", "studio_recipe_not_found"]) {
         expect(p.text).not.toContain(word);
       }
     }
