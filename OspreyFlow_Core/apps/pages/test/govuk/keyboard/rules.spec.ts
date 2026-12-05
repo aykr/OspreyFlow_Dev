@@ -72,7 +72,7 @@ test.describe("what raises alerts with scripts", () => {
         "a: Skip to main content",
         "a: Home",
         "a: Your account",
-        "button: Sign out", "a: Search your cases",
+        "button: Sign out", "input: ", "button: Search",
         // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
         // alert rules current.
         ...treeStops("case-rules", "rules-all"),
@@ -169,7 +169,7 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Analyse networks",
           "a: Rules and alerts",
           "a: Your account",
-          "button: Sign out", "a: Search your cases",
+          "button: Sign out", "input: ", "button: Search",
           // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
           ...treeStops("case-rulebook", null),
           "a: Download as BPMN",
@@ -216,7 +216,7 @@ test.describe("held rows with scripts (RM6)", () => {
           "a: Rules and alerts",
           "a: Admin",
           "a: Your account",
-          "button: Sign out", "a: Search your cases",
+          "button: Sign out", "input: ", "button: Search",
           // Batch 9: Rules and alerts' tree, beside the held rows, no leaf current.
           ...tree,
           `textarea: Reason (required to reject): ${first}`,

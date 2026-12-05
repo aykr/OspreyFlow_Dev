@@ -23,7 +23,7 @@ export const ADDRESS = `/packs/trends?case=${CASE}&pack=${PACK}`;
 /** The stops of the page, in its own order: the skip link, the layout's sign-out and the way back. A chart and a table add none. */
 // 0.7.5 batch 4: the Reports places (Figures alone: this Conduit answers no rights read) and the way back to the pack. Batch 9: the places
 // are Rules and alerts' tree, Packs current, its Reports leaves Figures alone.
-export const TRENDS_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Search your cases", ...treeStops(CASE, "packs", ["figures"]), "a: Back to the pack", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const TRENDS_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", ...treeStops(CASE, "packs", ["figures"]), "a: Back to the pack", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withTrends(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
@@ -95,7 +95,7 @@ export const ORDER_TAB_ORDER = [
   "a: Analyse networks",
   "a: Rules and alerts",
   "a: Your account",
-  "button: Sign out", "a: Search your cases",
+  "button: Sign out", "input: ", "button: Search",
   // 0.7.5 batch 4: the Reports places this reader's rights hold (Packs, the place the page is under, said and not linked), then the moves
   // and the way back to the pack. Batch 9: the places are Rules and alerts' tree, every Reports leaf for this reader.
   ...treeStops(CASE, "packs"),

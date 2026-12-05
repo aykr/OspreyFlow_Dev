@@ -41,6 +41,10 @@ export const CASES_WORDS = {
   columns: ["Case", "Your level", "Domains", "Datasets", "Made", "Details"],
   closed: "You closed this case's tab",
   noCases: "You have no cases to show.",
+  /** The context bar's search of your cases (0.7.5 group 4, the owner's ruling (a)): what the Conduit's filter kept, and the way back. */
+  searched: (kept: number, words: string): string =>
+    kept === 0 ? `None of your cases has “${words}” in its name.` : `${kept} ${kept === 1 ? "case has" : "cases have"} “${words}” in ${kept === 1 ? "its" : "their"} name.`,
+  showAll: "Show all your cases",
   // An empty list is said as none shown, never as "none": the route sends no dataset to a reader holding no right (ADR-099
   // Amendment 11, `services/api/datasets.py`), so the page cannot tell a case that reads none from one whose datasets are withheld.
   noDatasets: "None shown",

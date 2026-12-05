@@ -64,7 +64,7 @@ test.describe("Admin › Maps with scripts switched off", () => {
       await page.goto(`${base}/admin?section=maps`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Maps");
       await expect(page.getByRole("table", { name: "Map providers", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Search your cases", "a: Maps", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Maps", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.getByRole("link", { name: "Maps", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));

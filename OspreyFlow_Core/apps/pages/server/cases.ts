@@ -543,12 +543,21 @@ async function casesPost(req: Request, res: Response): Promise<void> {
   await viewsPost(req, res);
 }
 
+/** The longest `q` the Conduit's case list takes (`services/api/app.py`, `CASE_SEARCH_MAX`). */
+const CASE_SEARCH_MAX = 200;
+
 async function casesGet(req: Request, res: Response): Promise<void> {
   const asked = req.query["new"];
   const wanted = req.query["case"];
   const deleting = req.query["delete"];
   const settings = req.query["settings"];
   const brief = req.query["brief"];
+  // The context bar's Search outside a case (0.7.5 group 4, the owner's ruling (a)): `q`, named once, on the list alone, is the Conduit's own
+  // filter of the person's list by name (`GET /v1/investigations?q=`; this page narrows nothing itself, ADR-152 decision 5). Anywhere else
+  // under /cases, given twice, or longer than the route takes, it is a page that is not there, and nothing is asked.
+  const searched = req.query["q"];
+  if (searched !== undefined && (typeof searched !== "string" || wanted !== undefined || asked !== undefined || searched.length > CASE_SEARCH_MAX)) return notFound(res);
+  const words = typeof searched === "string" ? searched.trim() : "";
   // `new=1`, named once and alone, is the New case form; any other `new` is a page that is not there, and nothing is asked.
   if (asked !== undefined) return asked === "1" && wanted === undefined && deleting === undefined && settings === undefined && brief === undefined ? newCaseGet(req, res) : notFound(res);
   const oneCase = wanted !== undefined;
@@ -572,7 +581,7 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   if (conduit === undefined) return;
 
   if (!plain(wanted)) {
-    const list = await ask(conduit, { path: v1("investigations") });
+    const list = await ask(conduit, { path: words === "" ? v1("investigations") : `${v1("investigations")}?q=${encodeURIComponent(words)}` });
     if (list === undefined) return unreadable();
     if (list.status === 401) return ended(res, title, list.json);
     const view = list.status === 200 ? listView(list.json) : undefined;
@@ -586,7 +595,7 @@ async function casesGet(req: Request, res: Response): Promise<void> {
     const about = rights?.status === 200 ? investigates(rights.json) : undefined;
     // REQ-064 (slice C3): the case this person last opened is marked in words, the list keeping the Conduit's order.
     const last = req.session.lastCaseId;
-    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, offerAbout: about === true, aboutSays: about === false ? CASES_WORDS.aboutNeedsRight : about === undefined ? CASES_WORDS.aboutUnread : undefined, lastHref: last === undefined ? undefined : caseGraphHref(last) }));
+    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, offerAbout: about === true, aboutSays: about === false ? CASES_WORDS.aboutNeedsRight : about === undefined ? CASES_WORDS.aboutUnread : undefined, lastHref: last === undefined ? undefined : caseGraphHref(last), ...(words === "" ? {} : { searchedSaid: CASES_WORDS.searched(view.kind === "table" ? view.rows.length : 0, words), contextQ: words }) }));
     return;
   }
 

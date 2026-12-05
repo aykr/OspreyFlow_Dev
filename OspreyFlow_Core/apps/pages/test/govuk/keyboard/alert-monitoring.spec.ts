@@ -38,7 +38,7 @@ const TAB_ORDER = [
   "a: Home",
   // The frame's place for this reader (HM2).
   "a: Analyse networks",
-  "a: Your account", "button: Sign out", "a: Search your cases",
+  "a: Your account", "button: Sign out", "input: ", "button: Search",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served. Batch 9: the places are Rules and alerts' tree, Figures
   // current, the Reports leaves this reader's rights hold (Dashboards merged with the dashboards builder).
   ...treeStops(CASE, "figures", ["published", "feeds", "dashboards"]),

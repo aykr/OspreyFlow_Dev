@@ -21,8 +21,9 @@ import type { Recording } from "./page.js";
 
 afterEach(closeAll);
 
-/** The case list's own recording (one case, Quay lights), its list answered whole, and for `q` as the Conduit's filter answers it. */
-function withSearch(words: string, kept: string[]): Recording {
+/** The case list's own recording (one case, Quay lights), its list answered whole, and for `q` as the Conduit's filter answers it. With
+ * `whole: false` the unfiltered list is not recorded at all, so a page that asked it, rather than the filter, finds no answer and fails. */
+function withSearch(words: string, kept: string[], whole = true): Recording {
   const rec = recording("batch8-cases-list");
   const list = rec.answers.find((a) => a.request === "GET /v1/investigations");
   const rows = (list?.body as Record<string, unknown>[]) ?? [];
@@ -30,6 +31,7 @@ function withSearch(words: string, kept: string[]): Recording {
   const all = [one, { ...one, id: "c-harbour", name: "Harbour inquiry" }, { ...one, id: "c-moor", name: "Moor inquiry" }];
   rows.splice(0, rows.length, ...all);
   rec.answers.push({ request: `GET /v1/investigations?q=${encodeURIComponent(words)}`, status: 200, body: all.filter((r) => kept.includes(r["name"] as string)) });
+  if (!whole) rec.answers.splice(rec.answers.indexOf(list as (typeof rec.answers)[number]), 1);
   return rec;
 }
 const dom = (html: string): Document => new JSDOM(html).window.document;
@@ -52,21 +54,22 @@ describe("Search outside a case: a search of your cases", () => {
   it("CQ2: the words go to the Conduit's filter, what it keeps is said with a way back to all, and nothing more is asked", async () => {
     const all = await openPage("/cases", { recording: withSearch("LIGHTS", ["Quay lights"]) });
     expect(rowsOf(dom(all.html))).toEqual(["Quay lights", "Harbour inquiry", "Moor inquiry"]);
-    const page = await openPage("/cases?q=LIGHTS", { recording: withSearch("LIGHTS", ["Quay lights"]) });
+    // The unfiltered list is not recorded: had the page asked it (and narrowed the rows itself), it would find no answer and fail.
+    const page = await openPage("/cases?q=LIGHTS", { recording: withSearch("LIGHTS", ["Quay lights"], false) });
     expect(page.status).toBe(200);
     const doc = dom(page.html);
     expect(rowsOf(doc)).toEqual(["Quay lights"]);
     expect(clean(doc.querySelector("[data-cases-searched]")?.textContent)).toBe("1 case has “LIGHTS” in its name.");
     expect(doc.querySelector("main a[href='/cases']")?.textContent).toBe("Show all your cases");
-    // The list read is the filtered one, and the only one: the page narrows nothing itself (ADR-152 decision 5).
-    expect(page.calls.filter((c) => c.startsWith("GET /v1/investigations"))).toEqual(["GET /v1/investigations?q=LIGHTS"]);
+    // One list read (the kit logs a call by its path), the filtered one: the page narrows nothing itself (ADR-152 decision 5).
+    expect(page.calls.filter((c) => c.startsWith("GET /v1/investigations"))).toEqual(["GET /v1/investigations"]);
     expect(page.calls.length).toBe(all.calls.length);
     // The bar keeps the words, so the person sees what was searched.
     expect(doc.querySelector<HTMLInputElement>(".app-context-bar input[name='q']")?.getAttribute("value")).toBe("LIGHTS");
   });
 
   it("CQ3: words no case holds are said in a sentence, with no table", async () => {
-    const doc = dom((await openPage("/cases?q=lighthouse", { recording: withSearch("lighthouse", []) })).html);
+    const doc = dom((await openPage("/cases?q=lighthouse", { recording: withSearch("lighthouse", [], false) })).html);
     expect(doc.querySelector("main table")).toBeNull();
     expect(clean(doc.querySelector("[data-cases-searched]")?.textContent)).toBe("None of your cases has “lighthouse” in its name.");
     expect(doc.querySelector("main a[href='/cases']")?.textContent).toBe("Show all your cases");

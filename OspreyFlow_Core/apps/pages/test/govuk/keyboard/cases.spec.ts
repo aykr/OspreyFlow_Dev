@@ -201,7 +201,9 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Analyse networks");
         await tabTo(page, "a: Your account");
         await tabTo(page, "button: Sign out");
-        await tabTo(page, "a: Search your cases");
+        // The context bar's search of your cases (the owner's ruling (a)): its labelled box, then Search.
+        await tabTo(page, "input: Search your cases");
+        await tabTo(page, "button: Search");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
         // The data question is one stop, its checked radio; the arrow keys choose within it, and back again.

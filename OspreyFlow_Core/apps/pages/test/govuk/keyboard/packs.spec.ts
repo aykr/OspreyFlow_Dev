@@ -25,7 +25,7 @@ const LIST_STOPS = [
   "a: Analyse networks",
   "a: Rules and alerts",
   "a: Your account",
-  "button: Sign out", "a: Search your cases",
+  "button: Sign out", "input: ", "button: Search",
   // Batch 9: Rules and alerts' tree, Packs current, every Reports leaf for this reader (Dashboards merged with the dashboards builder).
   ...treeStops("case-estuary", "packs"),
   "a: Estuary movements",

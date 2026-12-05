@@ -101,7 +101,7 @@ export async function tabOrder(page: Page): Promise<string[]> {
 export const HELP_TAB_ORDER: string[] = [
   "a: Skip to main content",
   "a: Home",
-  "a: Your account", "button: Sign out", "a: Search your cases",
+  "a: Your account", "button: Sign out", "input: ", "button: Search",
   "a: The places",
   "a: Roles",
   "a: Your level in a case",

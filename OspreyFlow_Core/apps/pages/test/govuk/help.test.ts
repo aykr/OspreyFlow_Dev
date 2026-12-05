@@ -62,6 +62,7 @@ import { testClock } from "../support/clock.js";
 import { FRAME_READS, asLines } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`); this holds
 // each declaration to the package's own type, so that a shape `roles.ts` changes and the stub still has as it was fails `npm run typecheck`.
@@ -345,7 +346,8 @@ describe("the tree's own Help page (the govuk tree)", () => {
     // The page asks nothing; the frame's own reads (the places' rights, HM2; the marking scheme, SB2) are the only calls.
     expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
     // The one form the page has is the layout's sign-out, which posts to the service's own route.
-    const forms = [...strip(page.text).matchAll(/<form\b([^>]*)>/g)].map((f) => [attr(f[1] as string, "method"), attr(f[1] as string, "action")]);
+    // The frame's context bar (its GET search) is the frame's, as the sign-out is: taken out first.
+    const forms = [...strip(withoutCaseBar(page.text)).matchAll(/<form\b([^>]*)>/g)].map((f) => [attr(f[1] as string, "method"), attr(f[1] as string, "action")]);
     expect(forms).toEqual([["post", "/session/sign-out"]]);
     expect(mainOf(page.text)).not.toMatch(/<form\b|<button\b|<input\b/);
     for (const method of ["post", "put", "patch", "delete"] as const) {
@@ -365,10 +367,10 @@ describe("the tree's own Help page (the govuk tree)", () => {
     const stops = focusable(res.text);
     const sections = headings(mainOf(res.text)).filter((h) => h.level === 2);
     // The guide's link (slice WL1) is the keys section's, after the contents and before the way back.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Your account", "Sign out", "Search your cases", ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Your account", "Sign out", "", "Search", ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
     expect(stops[0]?.href).toBe("#main");
     expect(stops.at(-1 - FOOTER_TEXTS.length)?.href).toBe("/");
-    expect(stops.slice(5, -2 - FOOTER_TEXTS.length).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
+    expect(stops.slice(6, -2 - FOOTER_TEXTS.length).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
   });
 
   it("HP6: the page's own words are British English and its own: nothing roles.ts says is written again in server/ or tree-govuk/", () => {

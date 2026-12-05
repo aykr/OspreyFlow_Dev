@@ -4,11 +4,11 @@
 
     - **Where you are**, a breadcrumb line on the left: the page's place, then the case's name on a case's page, where the place is a
       link to its first page (a parent crumb; the last crumb is where the page is, and is not a link) (`framePlaces.where`, `server/places.ts`); on a page in no place (Home, the account, a refusal), the page's own title.
-    - **Search**, a secondary button, on every page: inside a case, the case's search (`views/case-bar.njk`, from `caseBar`). Outside a
-      case there is no case to search and no route that searches across cases (the pages narrow nothing the Conduit sends: ADR-152
-      decision 5), so it is "Search your cases", a link to the case list, where a case is opened and searched: the conductor's ruling is
-      asked for (`~/v075-reports/`, the frame's step A report). On the case's search page itself the page's own form is the search, so the
-      bar draws no second box there (no two fields share a label).
+    - **Search**, a secondary button, on every page: inside a case, the case's search (`views/case-bar.njk`, from `caseBar`); outside one,
+      a search of your cases (the owner's ruling (a) of 5 December 2026): a GET to the case list with the words (`q`), which the list
+      passes to the Conduit's own filter (`GET /v1/investigations?q=`), the words kept in the box. Each box's label is shown (the frame
+      review's S1). On the case's search page itself the page's own form is the search, so the bar draws no second box there (no two
+      fields share a label).
     - **Ask AI**, only inside a case (`views/case-bar.njk`); hidden elsewhere in 0.7.5, since there is no case for it to answer about.
 
     A GET form needs no script and gives a search an address. -#}
@@ -22,6 +22,10 @@
 {%- if where.caseName %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="govuk-visually-hidden">, </span>{{ where.caseName }}{% endif -%}
 {%- else %}{{ title }}{% endif %}</p>
 {% if caseBar and caseBar.caseId %}{% include "case-bar.njk" %}
-{% else %}<a class="govuk-button govuk-button--secondary app-context-bar__search" href="/cases" data-module="govuk-button">Search your cases</a>
+{% else %}<form class="app-context-bar__search-form" method="get" action="/cases" role="search" aria-label="Your cases">
+<label class="app-context-bar__label" for="context-bar-q">Search your cases</label>
+<input class="govuk-input app-context-bar__input" id="context-bar-q" name="q" type="text"{% if contextQ %} value="{{ contextQ }}"{% endif %} autocomplete="off">
+<button type="submit" class="govuk-button govuk-button--secondary app-context-bar__search" data-module="govuk-button">Search</button>
+</form>
 {% endif %}</div>
 </div>

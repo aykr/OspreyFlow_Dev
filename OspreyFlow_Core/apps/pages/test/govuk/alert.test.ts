@@ -33,6 +33,7 @@ import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import type { Signed } from "../support/http.js";
 import { providerFor, textOf } from "../support/studioWorld.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => {
@@ -420,7 +421,7 @@ describe("an alert's own page (the govuk tree)", () => {
     const res = await p.get(pageUrl(CLAIMED));
     // Since RM1d1 and RM1d2 the page has work forms for a holder of the right (the route decides the level): each posts to the page
     // with its anti-forgery token, and there is no other.
-    const forms = [...strip(res.text).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
+    const forms = [...strip(withoutCaseBar(res.text)).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
     expect(forms.every((f) => /action="\/(alerts|session\/sign-out)"/.test(f[1] as string))).toBe(true);
     expect(forms.filter((f) => /action="\/alerts"/.test(f[1] as string)).every((f) => (f[2] as string).includes(`name="_csrf" value="${p.signed.csrf}"`))).toBe(true);
     expect(formProblems(res.text.replace("</main>", '<form method="post" action="/elsewhere"></form></main>'))).not.toEqual([]);
@@ -445,7 +446,7 @@ describe("an alert's own page (the govuk tree)", () => {
     const real = (await p.get(pageUrl(CITING))).text;
     expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
       // The frame (FRM1): this reader's two places (HM2), the account link (SI2) and the footer's links, around the page's own.
-      "a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Your account", "button: Sign out", "a: Search your cases",
+      "a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Your account", "button: Sign out", "button: Search",
       // Batch 9: Rules and alerts' tree, beside the alert, for its case; then (R52) Show on the graph, in What matched, before the
       // work forms.
       ...treeStops("case-wing", null, PAGES_REPORTS),

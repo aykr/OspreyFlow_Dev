@@ -46,6 +46,7 @@ import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { SESSION_ENDED_WORDS } from "../../server/views/studioWords.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -804,7 +805,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       "/account Your account",
       "button Sign out",
       // The context bar's Search (FRAME_SKETCH_v3, layer 5): outside a case, Search your cases.
-      "/cases Search your cases",
+      "button Search",
       // Batch 9: Rules and alerts' tree, Figures current; its Reports leaves those this reader's rights hold (GR6a1: Published, for the
       // Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in this app's page list).
       ...treeLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),
@@ -827,7 +828,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
     // The page adds no action beyond links but the rule filter (GR3d), a GET form that writes nothing: no other form, no textarea.
-    expect([...strip(res.text).matchAll(/<form\b/g)].length).toBe(2);
+    expect([...strip(withoutCaseBar(res.text)).matchAll(/<form\b/g)].length).toBe(2);
     expect([...mainOf(res.text).matchAll(/<form\b([^>]*)>/g)].map((m) => m[1])).toEqual([' method="get" action="/reports"']);
     expect(mainOf(res.text)).not.toMatch(/<textarea\b|method="post"/i);
   });
