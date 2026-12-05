@@ -1700,7 +1700,7 @@ def _reset_args(
         (seed_pid.listed_folder(root) / pid_files.REPORTS).write_text("fresh", encoding="utf-8")
 
     return {
-        "case_id": CASE, "root": root, "ledger": world, "graph": world, "worker": _persona(),
+        "root": root, "ledger": world, "graph": world, "worker": _persona(),
         "revert": world.revert, "deps": object(), "now": NOW, "restore_draft": restore_draft,
         "draft_is_starting": draft_is_starting, "rewrite_reports": rewrite_reports,
         "say": said.append,
@@ -2677,7 +2677,7 @@ async def test_the_check_reads_its_moment_from_the_datasets_loads() -> None:
     ledger = _RunLedger()
     await seed_pid.check_case(
         graph=PlanGraph(PLAN, "seed"), ledger=ledger, principal=_persona(), plan=PLAN,
-        case_id=CASE, say=lambda _: None,
+        say=lambda _: None,
     )  # fmt: skip
     assert ledger.asked == [PID.id]
 
@@ -2876,7 +2876,7 @@ async def test_the_seed_and_check_warn_while_resolution_is_on_and_say_nothing_wh
         assert ("components.post_ingest_resolution: false" in capsys.readouterr().out) is warned
     code = await seed_pid.check_case(
         graph=PlanGraph(PLAN, "seed"), ledger=_RunLedger(), principal=_persona(), plan=PLAN,
-        case_id=CASE, say=print, resolution_on=True,
+        say=print, resolution_on=True,
     )  # fmt: skip
     assert code == 0 and "components.post_ingest_resolution: false" in capsys.readouterr().out
 
@@ -3179,7 +3179,7 @@ async def test_check_runs_every_number_for_the_moment_the_stored_loads_reach(
         loads.append(_record("E", seed_pid.comms_recipe_id(), _source(root, pid_files.BATCH_2)))
     code = await seed_pid.check_case(
         graph=PlanGraph(PLAN, moment), ledger=_RunLedger(loads), principal=_persona(),
-        plan=PLAN, case_id=CASE, say=print,
+        plan=PLAN, say=print,
     )  # fmt: skip
     out = capsys.readouterr().out
     assert code == 0, out
@@ -3194,7 +3194,7 @@ async def test_check_exits_non_zero_when_a_number_fails(capsys: pytest.CaptureFi
     graph = PlanGraph(PLAN, "seed")
     graph.drop_edges("VISITED", "outside_1", "principal")
     code = await seed_pid.check_case(
-        graph=graph, ledger=_RunLedger(), principal=_persona(), plan=PLAN, case_id=CASE, say=print
+        graph=graph, ledger=_RunLedger(), principal=_persona(), plan=PLAN, say=print
     )
     assert code == 1 and "check FAILED: J1" in capsys.readouterr().out
 
@@ -3211,7 +3211,7 @@ async def test_check_over_a_case_the_reports_loaded_into_fails_when_the_reports_
     ]
     code = await seed_pid.check_case(
         graph=PlanGraph(PLAN, "seed"), ledger=_RunLedger(loads), principal=_persona(),
-        plan=PLAN, case_id=CASE, say=print,
+        plan=PLAN, say=print,
     )  # fmt: skip
     out = capsys.readouterr().out
     assert code == 1 and "check FAILED: Ch5" in out

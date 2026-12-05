@@ -163,8 +163,11 @@ class Live:
     resources: RunResources
     store: StudioRecipeStore
     case_id: str
-    #: The seed's loader, the demo data engineer, scoped to the case's datasets.
+    #: The demo data engineer, scoped to the case's datasets, as the case's reader sees the graph.
     persona: Principal
+    #: The seed's loader: the same engineer scoped to the dataset alone, as the seed loads (WP-DS: a
+    #: load carries no case, ADR-140 Amendment 25).
+    loader: Principal
 
 
 @asynccontextmanager
@@ -186,8 +189,10 @@ async def opened(*, resolution: bool = False) -> AsyncIterator[Live]:
         )
         assert case_id is not None, "the seed made no case"
         yield Live(
-            resources, store, case_id, await scope_to_case(base, case_id, resources.datasets_store)
-        )
+            resources, store, case_id,
+            await scope_to_case(base, case_id, resources.datasets_store),
+            await seed_pid.scope_to_the_dataset(base, resources.datasets_store),
+        )  # fmt: skip
     finally:
         await store.close()
         await resources.close()
@@ -220,7 +225,7 @@ async def snapshot(live: Live) -> dict[str, Any]:
         recipe: len(await live.resources.recipe_runs.for_recipe(recipe, limit=1_000))
         for recipe in _recipe_ids()
     }
-    loads = await live.resources.recipe_runs.unreverted_loads(live.case_id, _recipe_ids())
+    loads = await live.resources.recipe_runs.unreverted_loads(PID.id, _recipe_ids())
     return {
         "nodes": dict(counts.nodes),
         "links": dict(counts.edges),
@@ -346,12 +351,12 @@ async def test_the_rehearsal_reset_restores_the_starting_state(seeded: str) -> N
 
         async def run(item: seed_pid.Resolved) -> Any:
             return await run_recipe_as(
-                deps, principal=live.persona, recipe=rows[item.recipe_id],
-                investigation_id=live.case_id, source_location=item.source, trigger="manual",
+                deps, principal=live.loader, recipe=rows[item.recipe_id],
+                investigation_id=PID.id, source_location=item.source, trigger="manual",
             )  # fmt: skip
 
         stages = [seed_pid.resolve(s, INGEST) for s in pid_files.SEED_ORDER[15:]]
-        loaded = await seed_pid.loaded_so_far(live.resources.recipe_runs, live.case_id, stages)
+        loaded = await seed_pid.loaded_so_far(live.resources.recipe_runs, PID.id, stages)
         reports_report = (await seed_pid.run_stages(stages[:1], loaded, run=run))[0].report
         assert isinstance(reports_report, PipelineRunReport), (
             "the published reports recipe runs through the pipeline path"
@@ -359,11 +364,11 @@ async def test_the_rehearsal_reset_restores_the_starting_state(seeded: str) -> N
         assert reports_report.nodes_created > 0
         # A second run of the reports: a rehearsal run twice leaves another load for the reset.
         assert isinstance(await run(stages[0]), PipelineRunReport)
-        loaded = await seed_pid.loaded_so_far(live.resources.recipe_runs, live.case_id, stages)
+        loaded = await seed_pid.loaded_so_far(live.resources.recipe_runs, PID.id, stages)
         await seed_pid.run_stages(stages[1:2], loaded, run=run)
         # Chapter 9: batch 2 is listed, then loaded.
         seed_pid.release_batch_2(INGEST)
-        loaded = await seed_pid.loaded_so_far(live.resources.recipe_runs, live.case_id, stages)
+        loaded = await seed_pid.loaded_so_far(live.resources.recipe_runs, PID.id, stages)
         await seed_pid.run_stages(stages[2:], loaded, run=run)
         assert await live.resources.valkey.xlen(queue) == queued_before, (
             "with the switch off the rehearsal's loads enqueued no resolution job"
@@ -421,7 +426,7 @@ async def test_a_live_reports_run_with_resolution_on_enqueues_a_resolution_job(s
             source_location=seed_pid.source_of(INGEST, pid_files.REPORTS),
         )  # fmt: skip
         report = await run_recipe_as(
-            deps, principal=live.persona, recipe=published, investigation_id=live.case_id,
+            deps, principal=live.loader, recipe=published, investigation_id=PID.id,
             source_location=seed_pid.source_of(INGEST, pid_files.REPORTS), trigger="manual",
         )  # fmt: skip
         assert isinstance(report, PipelineRunReport) and report.nodes_created > 0

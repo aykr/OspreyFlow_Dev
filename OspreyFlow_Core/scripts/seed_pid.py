@@ -19,8 +19,10 @@ the last two write only files, or only Postgres and the recipe repository, and l
 **The seed.** The case is made as the other seeds make theirs (`scripts.case_seed`). The loads are
 made as the demo data engineer, `osprey-demo-engineer` (OFFICIAL, the demo unit, the role's rights;
 Amendment 31 withdrew the SECRET-cleared worker, the dataset being OFFICIAL throughout), **scoped to
-the case before any write**, so every node, link and picture is stamped with the dataset and a
-reference finds only that dataset's nodes. The role holds no `EDIT_GRAPH`, which the picture path
+the dataset before any write** as Load data scopes a data engineer, by the unit and never through
+the case (WP-DS, ADR-140 Amendment 25): every node, link and picture is stamped with the dataset, a
+reference finds only that dataset's nodes, and each run is the dataset's, so the reset and `--check`
+ask the run ledger for the dataset's loads. The role holds no `EDIT_GRAPH`, which the picture path
 needs, so that one right is granted to the persona within the pictures step alone and to nothing
 else. The files are written into `<ingest root>/uploaded/<dataset>/`, the one folder the Conduit's
 image may write, with chapter 9's files (batch 2 of the seized-phone file, and the visit bookings
@@ -105,7 +107,7 @@ from scripts.revert_load import build_revert_deps
 from services.api.audit import AuditWriter
 from services.api.case_brief import CaseBriefService, CaseBriefStore
 from services.api.config import ApiConfig, PostgresConfig
-from services.api.dataset_scope import scope_to_case
+from services.api.dataset_scope import scope_to_case, scope_to_dataset
 from services.api.datasets import DatasetRefusedError, PostgresDatasetStore
 from services.api.document_content import UploadRefusedError
 from services.api.entity_pictures import EntityPictureService
@@ -846,15 +848,34 @@ class _Ledger(Protocol):
     async def unreverted_loads(self, case: str, recipe_ids: Sequence[str]) -> list[LoadRecord]: ...
 
 
+class _NoCases:
+    """The seed's loader reaches the dataset by its unit, as Load data's data engineer does, and
+    through no case (WP-DS): `scope_to_dataset` is given no case to reach it by."""
+
+    async def list_for(self, principal: Principal) -> list[tuple[Any, Any]]:
+        return []
+
+
+async def scope_to_the_dataset(principal: Principal, store: Any) -> Principal:
+    """`principal`, reading and writing the seed's dataset alone; refused when the unit does not
+    hold it (another unit's dataset of that id is never borrowed)."""
+    scoped = await scope_to_dataset(principal, FOLDER, _NoCases(), store)
+    if scoped is None:
+        raise SeedRefusal(
+            f"{principal.id}'s unit does not hold the dataset {FOLDER!r}: nothing loaded"
+        )
+    return scoped
+
+
 async def loaded_so_far(
-    ledger: _Ledger, case: str, resolved: Sequence[Resolved]
+    ledger: _Ledger, scope: str, resolved: Sequence[Resolved]
 ) -> list[LoadRecord]:
-    """The case's unreverted loads of the recipes the stages name (and of the reports recipe, when
-    a stage is the incident-to-report recipe, for its guard)."""
+    """The unreverted loads in `scope` (the dataset: WP-DS) of the recipes the stages name (and of
+    the reports recipe, when a stage is the incident-to-report recipe, for its guard)."""
     ids = {r.recipe_id for r in resolved}
     if incidents_recipe_id() in ids:
         ids.add(reports_recipe_id())
-    return await ledger.unreverted_loads(case, sorted(ids))
+    return await ledger.unreverted_loads(scope, sorted(ids))
 
 
 async def run_stages(
@@ -1971,7 +1992,6 @@ async def _say_resting_links(
 
 async def reset_live(
     *,
-    case_id: str,
     root: Path,
     ledger: _LedgerWithRecords,
     graph: _Graph,
@@ -1992,7 +2012,7 @@ async def reset_live(
     revert stopped part way (run it again). Only a complete run restores R9's draft and the
     files."""
     found = await ledger.unreverted_loads(
-        case_id,
+        FOLDER,
         [
             incidents_recipe_id(),
             reports_recipe_id(),
@@ -2431,7 +2451,7 @@ async def _seed_into(
     deps = without_post_ingest_resolution(resources.run_deps())
 
     async def scope(principal: Principal) -> Principal:
-        return await scope_to_case(principal, case_id, resources.datasets_store)
+        return await scope_to_the_dataset(principal, resources.datasets_store)
 
     async def recipes(principal: Principal) -> None:
         entered.update(
@@ -2457,7 +2477,7 @@ async def _seed_into(
         return pick_standing_run(runs, record)
 
     async def run(principal: Principal) -> list[StageResult]:
-        loaded = await loaded_so_far(resources.recipe_runs, case_id, stages)
+        loaded = await loaded_so_far(resources.recipe_runs, FOLDER, stages)
 
         async def one(item: Resolved) -> LoadReport | PipelineRunReport:
             if item.stage.file == pid_files.CALLS:
@@ -2466,7 +2486,7 @@ async def _seed_into(
                 deps,
                 principal=principal,
                 recipe=entered[item.recipe_id],
-                investigation_id=case_id,
+                investigation_id=FOLDER,
                 source_location=item.source,
                 trigger="manual",
             )
@@ -2528,7 +2548,7 @@ async def _seed_into(
 
     async def checks(principal: Principal) -> tuple[pid_plan.Moment, list[CheckResult]]:
         standing = await resources.recipe_runs.unreverted_loads(
-            case_id, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
+            FOLDER, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
         )
         moment = moment_of(standing)
         return moment, await run_demo_checks(resources.graph, principal, plan, moment)
@@ -2597,14 +2617,14 @@ async def check_case(
     ledger: _Ledger,
     principal: Principal,
     plan: pid_plan.Plan,
-    case_id: str,
     say: Callable[[str], None],
     resolution_on: bool = False,
 ) -> int:
-    """Every demo number for the moment the case's stored loads reach (`moment_of`), as `principal`,
-    loading nothing. 0 when every number held (one not run is not a failure), 1 when one failed."""
+    """Every demo number for the moment the dataset's stored loads reach (`moment_of`), as
+    `principal`, loading nothing. 0 when every number held (one not run is not a failure), 1 when
+    one failed."""
     standing = await ledger.unreverted_loads(
-        case_id, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
+        FOLDER, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
     )
     moment = moment_of(standing)
     if resolution_on:
@@ -2640,7 +2660,6 @@ async def _check(args: argparse.Namespace) -> int:
             ledger=ledger,
             principal=scoped,
             plan=pid_plan.build_plan("demo"),
-            case_id=case_id,
             say=print,
             resolution_on=resolution_is_on(),
         )
@@ -2654,16 +2673,13 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
     require_resolution_off()
     config = ApiConfig.from_env()
     base = engineer(args.org_unit, args.run_as)
-    case_id = await _find_case(config.postgres.dsn, args, base)
-    if case_id is None:
-        print("There is no such case, so there is nothing to reset.")
-        return 0
+    # WP-DS: the loads are the dataset's, so the reset reverts them whatever case reads it.
     plan = pid_plan.build_plan("demo")
     resources = await build_run_resources(config)
     store = await StudioRecipeStore.connect(config.postgres.dsn)
     history = await InvestigationHistoryStore.connect(config.postgres.dsn)
     try:
-        scoped = await scope_to_case(base, case_id, resources.datasets_store)
+        scoped = await scope_to_the_dataset(base, resources.datasets_store)
         graph = GraphArcadeDBAdapter(resources.arcadedb_client, resources.handling_scheme)
         deps = build_revert_deps(
             scheme=resources.handling_scheme,
@@ -2695,7 +2711,6 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
             )
 
         return await reset_live(
-            case_id=case_id,
             root=root,
             ledger=resources.recipe_runs,
             graph=graph,
