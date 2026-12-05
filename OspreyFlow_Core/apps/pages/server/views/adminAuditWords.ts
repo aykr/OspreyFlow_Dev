@@ -20,6 +20,8 @@ export const ADMIN_AUDIT_WORDS = {
   kindHint: "The stream only.",
   fromLabel: "From",
   toLabel: "To",
+  // 0.7.5 batch 5 (slice A3): the dates are text fields, read as the date fields sent them.
+  dateHint: "A year, month and day, for example 2026-11-27.",
   show: "Show entries",
   caption: "Audit entries",
   columns: ["When", "Who", "What", "Kind", "Case", "Words"],

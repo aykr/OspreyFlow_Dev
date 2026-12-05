@@ -34,6 +34,8 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
+import { fieldOf } from "../batch5/support/read.js";
 import { KEY_BODY_REFUSED, KEY_HAS_SPACES, KEY_LOST_502, MANAGE_MODELS, keylessSet, modelsConduit, refusedBy, viewBody } from "./adminModelsConduit.js";
 import type { ModelsConduit, ModelsConduitOptions } from "./adminModelsConduit.js";
 
@@ -172,6 +174,8 @@ function keyFoundIn(w: World, key: string = KEY): string[] {
 }
 
 describe("Admin › Models, an engine's key (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MO9: the engine's page reads the view first; a person without the right, or an engine not in it, gets the 404 page", async () => {
     const w = await world();
     const res = await getAs(w, BETA);
@@ -185,11 +189,11 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
 
     const refused = await world({ rights: ["administer_system"] });
     const page = await getAs(refused, BETA);
-    expect(notFoundProblems(page, await getAs(refused, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(page, "manage_models")).toEqual([]);
     expect(calls(refused.conduit)).toEqual(["GET /v1/admin/models"]);
     // The removal's question is a read too (rule 4): refused the same way, with nothing more asked.
     refused.conduit.calls.splice(0);
-    expect(notFoundProblems(await getAs(refused, REMOVE_ALPHA), await getAs(refused, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(refused, REMOVE_ALPHA), "manage_models")).toEqual([]);
     expect(calls(refused.conduit)).toEqual(["GET /v1/admin/models"]);
     // `action=key` is only the address the form posts to: as a page it is no page.
     for (const path of [`${SECTION}&engine=pr-unknown`, `${SECTION}&engine=pr-beta&engine=pr-alpha`, `${SECTION}&engine=..%2Fpeople`, `${BETA}&action=other`, `${BETA}&extra=1`, SET_BETA, `${SECTION}&action=key`]) {
@@ -355,11 +359,14 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
       expect(input).toMatch(/\bspellcheck="false"/);
       for (const optOut of ['data-1p-ignore="true"', 'data-lpignore="true"', 'data-bwignore="true"', 'data-form-type="other"']) expect(input).toContain(optOut);
       expect(input).not.toMatch(/\bvalue=/);
-      const label = /<label for="key">([\s\S]*?)<\/label>/.exec(mainOf(res.text))?.[1] ?? "";
-      expect(textOf(label)).toBe(path === ALPHA ? "New key for Provider Alpha (not shown, never sent back)" : "Key for Provider Beta (not shown, never sent back)");
+      // 0.7.5 batch 5: the label read as GOV.UK draws it (`test/batch5/support/read.ts`).
+      const label = fieldOf(res.text, "key")?.label ?? "";
+      expect(label).toBe(path === ALPHA ? "New key for Provider Alpha (not shown, never sent back)" : "Key for Provider Beta (not shown, never sent back)");
     }
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MO17: a write by a person without the right: the 404 page, and the key sent nowhere", async () => {
     for (const [path, fields] of [
       [SET_BETA, { key: KEY }],
@@ -367,7 +374,8 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
     ] as const) {
       const w = await world({ rights: ["administer_system"] });
       const res = await post(w, path, fields);
-      expect(notFoundProblems(res, await getAs(w, NOWHERE)), path).toEqual([]);
+      // 0.7.5 batch 5 (slice A11; REQ-044): the right named, where it was the 404 page.
+      expect(rightRefusalProblems(res, "manage_models"), path).toEqual([]);
       expect(writes(w.conduit)).toEqual([]);
       expect(calls(w.conduit)).toEqual(["GET /v1/admin/models"]);
       expect(keyFoundIn(w)).toEqual([]);

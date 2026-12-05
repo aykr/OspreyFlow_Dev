@@ -1,0 +1,13 @@
+{#- Admin refused for want of a right (0.7.5 batch 5, slice A11; REQ-044, REQ-043): the page's heading, which right, what it lets a person
+    do, and how to ask for it (the deployment's own help with accounts when it names one). Drawn with no side navigation, so nothing more
+    is asked of the Conduit: the Admin page draws this only from the Conduit's own `right_required` refusal (`server/admin/page.ts`). The
+    words are `server/views/adminWords.ts`'s `REFUSED_WORDS`. -#}
+{% extends "layout.njk" %}
+{% from "ui/problem.njk" import problem %}
+{% block content %}
+<h1>{{ title }}</h1>
+{{ problem({ happened: refusal.happened, todo: refusal.todo, next: refusal.next }) }}
+{% if refusal.lets %}<p>{{ refusal.lets }}</p>
+{% endif %}<p><a href="/help#help-rights">{{ refusal.helpWords }}</a></p>
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

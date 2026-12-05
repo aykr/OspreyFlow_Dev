@@ -1,9 +1,0 @@
-{#- The account page (slice SI1; scenario SG): the person's own facts as a GOV.UK summary list, from `GET /v1/me` and the session's
-    display name. No form of its own (the sign-out is the layout's), no control and no script. -#}
-{% extends "layout.njk" %}
-{% block content %}
-<h1>{{ words.title }}</h1>
-<dl class="govuk-summary-list">
-{% for row in view.rows %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row.key }}</dt><dd class="govuk-summary-list__value">{{ row.value }}</dd></div>
-{% endfor %}</dl>
-{% endblock %}

@@ -85,7 +85,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Set the key", exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Key set.");
+      await expect(page.getByRole("alert")).toContainText("Key set.");
       await expect(page.locator("#key")).toHaveValue("");
       await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
       await page.getByRole("link", { name: "Remove the key for Provider Alpha", exact: true }).focus();
@@ -93,7 +93,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await expect(page.getByRole("heading", { level: 2, name: "Remove the key for Provider Alpha?", exact: true })).toHaveCount(1);
       await page.getByRole("button", { name: "Yes, remove the key", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Key removed.");
+      await expect(page.getByRole("alert")).toContainText("Key removed.");
       await expect(page.getByText("No key", { exact: true })).toHaveCount(1);
     });
   });
@@ -116,7 +116,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await expect(page.getByRole("heading", { level: 2, name: "The check passed", exact: true })).toHaveCount(1);
       await page.getByRole("button", { name: "Add the engine", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Provider Epsilon is added");
+      await expect(page.getByRole("alert")).toContainText("Provider Epsilon is added");
       await page.goto(`${base}/admin?section=models&engine=pr-beta`);
       await page.getByRole("link", { name: "Edit Provider Beta", exact: true }).focus();
       await page.keyboard.press("Enter");
@@ -125,7 +125,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.keyboard.type(" Two");
       await page.getByRole("button", { name: "Save the engine", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Provider Beta Two is saved.");
+      await expect(page.getByRole("alert")).toContainText("Provider Beta Two is saved.");
     });
   });
 
@@ -139,7 +139,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Save the defaults", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Each job's default engine is saved.");
+      await expect(page.getByRole("alert")).toContainText("Each job's default engine is saved.");
       await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
       await page.getByRole("link", { name: "Set limits for Provider Alpha", exact: true }).focus();
       await page.keyboard.press("Enter");
@@ -148,7 +148,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.keyboard.type("90");
       await page.getByRole("button", { name: "Save the limits", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Provider Alpha: its limits are saved");
+      await expect(page.getByRole("alert")).toContainText("Provider Alpha: its limits are saved");
       await page.getByRole("button", { name: "Test the connection to Provider Alpha", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status")).toContainText("Connected: the engine answered.");
@@ -156,7 +156,7 @@ test.describe("Admin › Models with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await page.getByRole("button", { name: "Yes, remove the engine", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("Provider Alpha is removed.");
+      await expect(page.getByRole("alert")).toContainText("Provider Alpha is removed.");
     });
   });
 });

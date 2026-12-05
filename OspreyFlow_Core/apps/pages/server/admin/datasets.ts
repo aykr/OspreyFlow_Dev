@@ -39,6 +39,7 @@ import { doneWhere, sizeWords } from "@ospreyflow/glass-shared";
 import { ADMIN_DATASETS_WORDS as W, EGRESS, POLICY, accountsOf, authorName, authorsOf, casesOf, datasetsOf, deletedOf, dryRunOf, sentence } from "../views/adminDatasetsWords.js";
 import type { AdminDataset, Authors, LinkedCase } from "../views/adminDatasetsWords.js";
 import { refusalWords } from "../views/studioWords.js";
+import { placeNamesOnThePages } from "../views/adminWords.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, SectionOutcome } from "./section.js";
 
@@ -387,7 +388,7 @@ async function dryRunPost(req: Request, conduit: Conduit, body: Record<string, u
       kind: "dry-run",
       id: dataset.id,
       case: kase.id,
-      said: `${result.would} ${doneWhere(result.action)}`,
+      said: `${result.would} ${placeNamesOnThePages(doneWhere(result.action))}`,
       deleteNow: result.action === "delete" && result.confirm !== null ? W.deleteNow(kase.name) : null,
       // AD3j: what the delete names, the dry run's own, carried on its one form.
       confirm: result.confirm,

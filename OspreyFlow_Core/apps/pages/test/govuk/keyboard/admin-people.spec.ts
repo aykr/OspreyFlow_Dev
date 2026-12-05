@@ -146,7 +146,7 @@ test.describe("the Admin People page with scripts", () => {
       await page.getByRole("button", { name: "Invite" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: A one-time code");
-      await expect(page.getByRole("status")).toContainText("Give this one-time code to Casey Test in person.");
+      await expect(page.getByRole("alert")).toContainText("Give this one-time code to Casey Test in person.");
     });
   });
 
@@ -161,7 +161,7 @@ test.describe("the Admin People page with scripts", () => {
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Save roles" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Saved." })).toHaveCount(1);
       await page.getByRole("textbox", { name: "Unit" }).focus();
       await page.keyboard.press("ControlOrMeta+a");
       await page.keyboard.type("unit-south");
@@ -169,7 +169,7 @@ test.describe("the Admin People page with scripts", () => {
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Save access" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Saved." })).toHaveCount(1);
       await expect(page.getByText("Unit: unit-south")).toHaveCount(1);
       // An enabled person who manages people, so the Conduit's lock-out rule is not what a role change meets here.
     }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
@@ -184,10 +184,10 @@ test.describe("the Admin People page with scripts", () => {
       await expect(page.getByText("Alex Example answers for nothing listed here.")).toHaveCount(1);
       await page.getByRole("button", { name: "Confirm disabling" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
       await page.getByRole("button", { name: "Enable" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Alex Example is enabled." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Alex Example is enabled." })).toHaveCount(1);
     }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
   });
 
@@ -198,14 +198,15 @@ test.describe("the Admin People page with scripts", () => {
       async (base) => {
         await page.goto(`${base}/session/sign-in`);
         await page.goto(`${base}/admin?section=people&person=k-alex&disable=plan`);
-        const select = page.getByRole("combobox", { name: /Estuary/ });
-        await select.focus();
-        await page.keyboard.press("ArrowDown");
-        await expect(select).not.toHaveValue("");
+        // 0.7.5 batch 5: a short list of recipients is radios (REQ-006): the first focused, chosen by Space.
+        const choice = page.getByRole("group", { name: /Estuary/ }).getByRole("radio").first();
+        await choice.focus();
+        await page.keyboard.press("Space");
+        await expect(choice).toBeChecked();
         await page.keyboard.press("Tab");
         await expect(page.getByRole("button", { name: "Transfer and disable" })).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("status").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
+        await expect(page.getByRole("alert").filter({ hasText: "Alex Example is disabled." })).toHaveCount(1);
       },
       [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })],
       { plans: { "k-alex": { items: [{ kind: "investigation", id: "case-estuary", label: "Estuary (case)", investigation_id: null, needs_clearance: null }] } } },
@@ -217,14 +218,14 @@ test.describe("the Admin People page with scripts", () => {
       async (base) => {
         await page.goto(`${base}/session/sign-in`);
         await page.goto(`${base}/admin?section=people`);
-        const select = page.getByRole("combobox", { name: "Author for Moorland" });
-        await select.focus();
-        await page.keyboard.press("ArrowDown");
-        await expect(select).not.toHaveValue("");
+        const choice = page.getByRole("group", { name: "Author for Moorland" }).getByRole("radio").first();
+        await choice.focus();
+        await page.keyboard.press("Space");
+        await expect(choice).toBeChecked();
         await page.keyboard.press("Tab");
         await expect(page.getByRole("button", { name: "Name an Author of Moorland" })).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("status").filter({ hasText: "is now an Author of Moorland." })).toHaveCount(1);
+        await expect(page.getByRole("alert").filter({ hasText: "is now an Author of Moorland." })).toHaveCount(1);
       },
       [],
       { without_author: [{ investigation_id: "case-moorland", name: "Moorland" }] },
@@ -239,7 +240,7 @@ test.describe("the Admin People page with scripts", () => {
       await page.keyboard.press("Enter");
       await page.getByRole("button", { name: "Remove the account" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Alex Example's account is removed." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Alex Example's account is removed." })).toHaveCount(1);
     }, [account({ id: "k-morgan", username: "morgan.manager", name: "Morgan Manager", roles: ["osprey-admin"] })]);
   });
 
@@ -261,16 +262,16 @@ test.describe("the Admin People page with scripts", () => {
       async (base) => {
         await page.goto(`${base}/session/sign-in`);
         await page.goto(`${base}/admin?section=people`);
-        const select = page.getByRole("combobox", { name: "Join to" });
-        await select.focus();
-        await page.keyboard.press("ArrowDown");
-        await expect(select).not.toHaveValue("");
+        const choice = page.getByRole("group", { name: "Join to" }).first().getByRole("radio").first();
+        await choice.focus();
+        await page.keyboard.press("Space");
+        await expect(choice).toBeChecked();
         await page.keyboard.press("Tab");
         await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
         await page.keyboard.press("Enter");
         await page.getByRole("button", { name: "Join the accounts" }).focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("status").filter({ hasText: "is joined to" })).toHaveCount(1);
+        await expect(page.getByRole("alert").filter({ hasText: "is joined to" })).toHaveCount(1);
       },
       [],
       { arrivals: [{ subject: "org-subject-0000-synthetic", provider_username: "alex.e@organisation.example", last_refused: "2026-11-28T10:15:00Z", attempts: 2 }] },
@@ -287,7 +288,7 @@ test.describe("the Admin People page with scripts", () => {
         await page.keyboard.press("Tab");
         await expect(page.getByRole("button", { name: "Save" })).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveCount(1);
+        await expect(page.getByRole("alert").filter({ hasText: "Saved." })).toHaveCount(1);
         await expect(page.getByRole("checkbox", { name: "Admit guest accounts" })).toBeChecked();
       },
       [],
@@ -305,7 +306,7 @@ test.describe("the Admin People page with scripts", () => {
         await page.keyboard.press("Tab");
         await expect(page.getByRole("button", { name: "Add", exact: true })).toBeFocused();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("status").filter({ hasText: "is added. Give them roles before they first sign in." })).toHaveCount(1);
+        await expect(page.getByRole("alert").filter({ hasText: "is added. Give them roles before they first sign in." })).toHaveCount(1);
       },
       [],
       { sign_in_kind: "entra" },

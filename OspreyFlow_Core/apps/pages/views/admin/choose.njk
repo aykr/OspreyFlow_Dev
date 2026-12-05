@@ -1,0 +1,9 @@
+{#- choose: one choice from a list the Conduit sends, of any length (0.7.5 batch 5): radios while the list is short, a select once it
+    is long (REQ-006: fewer than seven choices are radios). `p`: name, id, label (the legend or the select's label), hint, error, items
+    [{ value, text, chosen }]. -#}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% macro choose(p) -%}
+{% set items = [] %}{% for i in p.items %}{% set items = (items.push({ value: i.value, text: i.text, checked: i.chosen, selected: i.chosen }), items) %}{% endfor %}
+{% if items | length < 7 %}{{ radios({ name: p.name, id: p.id, legend: p.label, hint: p.hint, error: p.error, items: items }) }}{% else %}{{ select({ name: p.name, id: p.id, label: p.label, hint: p.hint, error: p.error, items: items }) }}{% endif %}
+{%- endmacro %}

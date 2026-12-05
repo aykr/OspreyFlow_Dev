@@ -113,7 +113,7 @@ test.describe("Admin › Connections with scripts", () => {
       await page.getByRole("button", { name: "Name the connection" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Connections");
-      await expect(page.getByRole("status").filter({ hasText: "Named Orders database." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Named Orders database." })).toHaveCount(1);
     });
   });
 });

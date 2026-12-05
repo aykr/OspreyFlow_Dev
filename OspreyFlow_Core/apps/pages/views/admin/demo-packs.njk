@@ -1,0 +1,28 @@
+{#- Admin › Demo packs, read-only (slice AD3w; scenario DP): a section a pack, in React's words, with its command as selectable text. A
+    pack flagged as real data is a warning; a loaded pack names its case and links to it; a download pack links to its file. No form, no
+    button, no script: the page runs nothing. The words are `server/views/adminDemoPacksWords.ts`'s.
+    0.7.5 batch 5 (slice A3): moved to `views/` on the design-system pack's named components; the command is a raw value shown on
+    purpose (REQ-009, `data-raw`). -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/warning.njk" import warning %}
+{% block section %}
+{% if view.kind == "packs" %}
+<p>{{ words.lede }}</p>
+{% for p in view.packs %}<section aria-label="{{ p.title }}">
+<h2>{{ p.title }}</h2>
+{% if p.realData %}{{ warning({ text: words.realData }) }}
+{% endif %}<p>{{ p.shows }}</p>
+<p>{{ p.licence }}</p>
+<p>{% if p.loaded %}<a href="{{ p.loaded.href }}">{{ p.loaded.words }}</a>{% else %}{{ words.notLoaded }}{% endif %}</p>
+{% if p.download %}<p><a href="{{ p.download.href }}" target="_blank" rel="noreferrer">{{ p.download.words }}</a></p>
+{% endif %}<p>{{ words.commandLabel }}:</p>
+<p data-raw><code>{{ p.command }}</code></p>
+<p>{{ words.selectNote }}</p>
+</section>
+{% endfor %}{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

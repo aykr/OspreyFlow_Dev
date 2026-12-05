@@ -1,0 +1,98 @@
+{#- Admin › Roles (slice AD3f1; scenario AR): the built-in roles and the preset, each with a link to copy it; the custom roles, each with
+    its version, its rights, how many hold it and links to edit it, copy it and read its versions; the form for a new role, a copy or an
+    edit, its rights as GOV.UK checkboxes in a fieldset for each place they work in, a right the giver cannot give disabled with its
+    sentence, and an error summary with the answers kept; a role the giver cannot change, said in place of its form; or a role's
+    versions, as a table. Who changed a role is not drawn (Audit says it). Links and plain forms only: no script. The words are
+    `server/views/adminRolesWords.ts`'s.
+    0.7.5 batch 5 (slice A8): moved to `views/` on the design-system pack's named components. REQ-002: each form's own action is its
+    one green button; REQ-074: GOV.UK checkboxes, each right's sentence (and why it cannot be given) its hint. The last day of cover is
+    three numeric text fields in a group, until the pack's date input (batch 3) lands. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/fieldGroup.njk" import fieldGroup %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% macro summaryOf(errors) %}{% set list = [] %}{% for e in errors %}{% set list = (list.push({ text: e.words, href: none if e.field == "form" else "#" + e.field }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}{% endmacro %}
+{% macro heads(columns) %}{% set head = [] %}{% for c in columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}{{ caller(head) }}{% endmacro %}
+{% block section %}
+{% if view.kind == "catalogue" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<p>{{ words.intro }}</p>
+{% set rows = [] %}{% for r in view.builtIn %}{% set labelCell %}{{ r.label }}{% if r.preset %}<br>{{ r.preset }}{% endif %}{% endset %}{% set copyCell %}<a href="{{ r.copy.href }}">{{ r.copy.words }}</a>{% endset %}{% set rows = (rows.push([{ html: labelCell }, { text: r.rights }, { html: copyCell }]), rows) %}{% endfor %}
+{% call(head) heads(words.builtInColumns) %}{{ table({ caption: words.builtIn, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{% if view.custom | length %}{% set rows = [] %}{% for r in view.custom %}{% set linksCell %}<ul>{% for l in r.links %}<li><a href="{{ l.href }}">{{ l.words }}</a></li>{% endfor %}</ul>{% endset %}{% set rows = (rows.push([{ text: r.name }, { text: r.version }, { text: r.rights }, { text: r.holders }, { html: linksCell }]), rows) %}{% endfor %}
+{% call(head) heads(words.customColumns) %}{{ table({ caption: words.custom, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{% else %}<h2>{{ words.custom }}</h2>
+<p>{{ words.noCustom }}</p>
+{% endif %}<p><a href="{{ view.newHref }}">{{ words.newRole }}</a></p>
+{% elif view.kind == "form" %}
+{% if view.errors | length %}{{ summaryOf(view.errors) }}
+{% endif %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="save">
+{% if view.role %}<input type="hidden" name="role" value="{{ view.role }}">
+{% endif %}{{ textField({ name: "name", label: words.roleName, value: view.name, error: view.errorOn.name, autocomplete: "off", attributes: { maxlength: "60" } }) }}
+{% for g in view.groups %}{% set items = [] %}{% for b in g.boxes %}{% set items = (items.push({ value: b.value, text: b.label, checked: b.checked, disabled: b.withheld, hint: (b.says + " " + b.withheld) if b.withheld else b.says }), items) %}{% endfor %}
+{{ checkboxes({ name: "rights", id: "rights-" + loop.index, legend: g.label, items: items }) }}
+{% endfor %}{{ button({ text: words.save }) }}
+</form>
+<p><a href="{{ rolesHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "role" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}{% if view.errors | length %}{{ summaryOf(view.errors) }}
+{% endif %}<p>{{ view.says }}</p>
+<p>{{ words.rights }}: {{ view.rights }}</p>
+<ul><li><a href="{{ view.editHref }}">{{ view.editWords }}</a></li><li><a href="{{ view.versionsHref }}">{{ view.versionsWords }}</a></li></ul>
+<h2>{{ words.team }}</h2>
+<p>{{ words.teamSays }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="team">
+<input type="hidden" name="role" value="{{ view.id }}">
+{{ textField({ name: "display_name", label: words.teamName, value: view.teamForm.displayName, error: view.errorOn.display_name, autocomplete: "off", attributes: { maxlength: "80" } }) }}
+{{ textField({ name: "mailbox", label: words.teamMailbox, value: view.teamForm.mailbox, error: view.errorOn.mailbox, autocomplete: "off" }) }}
+{{ button({ text: view.teamForm.button }) }}
+</form>
+{% if view.team %}<p>{{ view.team.now }}</p>
+{% if view.team.leads | length %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="lead">
+<input type="hidden" name="role" value="{{ view.id }}">
+{% set items = [] %}{% for m in view.team.leads %}{% set items = (items.push({ value: m.id, text: m.name, checked: m.checked }), items) %}{% endfor %}
+{{ radios({ name: "lead", legend: words.lead, items: items, error: view.errorOn.lead }) }}
+{{ button({ text: view.team.leadButton }) }}
+</form>
+{% if view.team.covers | length %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="cover">
+<input type="hidden" name="role" value="{{ view.id }}">
+{% set items = [] %}{% for m in view.team.covers %}{% set items = (items.push({ value: m.id, text: m.name, checked: m.checked }), items) %}{% endfor %}
+{{ radios({ name: "cover", legend: words.cover, items: items, error: view.errorOn.cover }) }}
+{% set dateFields %}{{ textField({ id: "until-day", name: "until-day", label: words.day, value: view.team.until.day, numeric: true, width: "short", attributes: { maxlength: "2" } }) }}{{ textField({ id: "until-month", name: "until-month", label: words.month, value: view.team.until.month, numeric: true, width: "short", attributes: { maxlength: "2" } }) }}{{ textField({ id: "until-year", name: "until-year", label: words.year, value: view.team.until.year, numeric: true, width: "short", attributes: { maxlength: "4" } }) }}{% endset %}
+{{ fieldGroup({ id: "until", legend: words.lastDay, hint: words.lastDayHint, error: view.errorOn.until, html: dateFields }) }}
+{{ button({ text: words.saveCover }) }}
+</form>
+{% endif %}{% if view.team.covering %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="end-cover">
+<input type="hidden" name="role" value="{{ view.id }}">
+{{ button({ text: words.endCover }) }}
+</form>
+{% endif %}{% else %}<p>{{ words.noMembers }}</p>
+{% endif %}{% else %}<p>{{ words.notATeam }}</p>
+{% endif %}<p><a href="{{ rolesHref }}">{{ words.backToRoles }}</a></p>
+{% elif view.kind == "cannot" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ rolesHref }}">{{ words.backToRoles }}</a></p>
+{% elif view.kind == "versions" %}
+{% set rows = [] %}{% for v in view.rows %}{% set rows = (rows.push([{ text: v.version }, { text: v.name }, { text: v.rights }, { text: v.at }]), rows) %}{% endfor %}
+{% call(head) heads(words.versionColumns) %}{{ table({ caption: words.versionsLink(view.name), head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+<p><a href="{{ rolesHref }}">{{ words.backToRoles }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+{% endblock %}

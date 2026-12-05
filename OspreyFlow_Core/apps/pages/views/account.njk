@@ -1,0 +1,16 @@
+{#- The account page (slice SI1; scenario SG): the person's own facts as a summary list, from `GET /v1/me` and the session's display name.
+    No form of its own (the sign-out is the layout's), no control and no script.
+    0.7.5 batch 5 (slices B1 and B2): moved to `views/` on the design-system pack's summary list; REQ-043: what an administrator changes
+    and how to ask for a change, by the deployment's own help with accounts (`welcome.accountHelp`, the Welcome's) when it names one.
+    The words are `server/views/accountWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% block content %}
+<h1>{{ words.title }}</h1>
+{{ summaryList({ rows: view.rows }) }}
+<h2>{{ words.changeHeading }}</h2>
+<p>{{ words.setByAdministrator }}</p>
+{% if welcome.accountHelp %}<p>{{ words.askWith }} <a href="{{ welcome.accountHelp }}" rel="noopener noreferrer">{{ words.helpLink }}</a></p>
+{% else %}<p>{{ words.askWithout }}</p>
+{% endif %}<p><a href="/help#help-roles">{{ words.whatRolesDo }}</a></p>
+{% endblock %}

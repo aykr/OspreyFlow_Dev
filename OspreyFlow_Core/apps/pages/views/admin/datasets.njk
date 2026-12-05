@@ -1,0 +1,104 @@
+{#- Admin › Datasets (slice AD3h; scenario DS): every dataset as a table with a caption, each name a link to its own page; a dataset's
+    own page with its facts, its egress as GOV.UK radios and *Save egress*, and its promotion of drawn items as radios with who can
+    approve and React's warning below two (none for a composite: React's sentence instead); or, for a dataset the Conduit refuses this
+    administrator (another unit's, SE4c), that refusal in words with no form. A save is said once in a banner; a refusal in an error
+    summary. Links and plain forms only: no script. The words are `server/views/adminDatasetsWords.ts`'s.
+    0.7.5 batch 5 (slice A5): moved to `views/` on the design-system pack's named components. REQ-002: each form's own action is its
+    green button, a case's dry runs in its row are grey (a row's own action), and deleting a layer is red. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/fieldGroup.njk" import fieldGroup %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/warning.njk" import warning %}
+{% macro summaryOf(errors) %}{% set list = [] %}{% for e in errors %}{% set list = (list.push({ text: e.words, href: none if e.field == "form" else "#" + e.field }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}{% endmacro %}
+{% macro choices(options) %}{% set items = [] %}{% for o in options %}{% set items = (items.push({ value: o.value, text: o.label, checked: o.checked }), items) %}{% endfor %}{{ caller(items) }}{% endmacro %}
+{% block section %}
+{% if view.kind == "table" %}
+<p>{{ words.intro }}</p>
+{% if view.rows | length %}{% set head = [] %}{% for c in words.columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}
+{% set rows = [] %}{% for d in view.rows %}{% set nameCell %}<a href="{{ d.href }}">{{ d.name }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: d.kind }, { text: d.unit }, { text: d.marking }, { text: d.egress }, { text: d.policy }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}<p>{{ words.noDatasets }}</p>
+{% endif %}
+{% elif view.kind == "dataset" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}{% if view.errors | length %}{{ summaryOf(view.errors) }}
+{% endif %}<p>{{ view.facts }}</p>
+<h2>{{ words.egress }}</h2>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="egress">
+<input type="hidden" name="dataset" value="{{ view.id }}">
+{% call(items) choices(view.egress.options) %}{{ radios({ name: "egress", legend: view.egress.legend, items: items, error: view.errorOn.egress }) }}{% endcall %}
+{{ button({ text: words.saveEgress }) }}
+</form>
+<h2>{{ words.policy }}</h2>
+{% if view.policy %}<p>{{ words.policySays }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="promotion-policy">
+<input type="hidden" name="dataset" value="{{ view.id }}">
+{% call(items) choices(view.policy.options) %}{{ radios({ name: "promotion_policy", legend: view.policy.legend, items: items, error: view.errorOn.promotion_policy }) }}{% endcall %}
+{{ button({ text: words.savePolicy }) }}
+</form>
+<p>{{ view.policy.approvers }}</p>
+{% if view.policy.fewer %}{{ warning({ text: view.policy.fewer }) }}
+{% endif %}{% else %}<p>{{ words.composite }}</p>
+{% endif %}<h2>{{ words.authors }}</h2>
+<p>{{ words.authorsSays }}</p>
+{% if view.authors.kind == "list" %}<ul aria-label="{{ view.authors.label }}">{% for p in view.authors.people %}<li>{{ p }}</li>{% endfor %}</ul>
+{% if view.authors.team %}<p>{{ view.authors.team }}</p>
+{% endif %}<p><a href="{{ view.authors.change.href }}">{{ view.authors.change.words }}</a></p>
+{% else %}<p>{{ view.authors.words }}</p>
+{% endif %}<h2>{{ words.cases }}</h2>
+<p>{{ words.casesSays }}</p>
+{% if view.cases.kind == "list" %}{% if view.cases.rows | length %}{% set head = [] %}{% for c in words.casesColumns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}
+{% set rows = [] %}{% for c in view.cases.rows %}{% set nameCell %}{{ c.name }}{% for n in c.notes %}<br>{{ n }}{% endfor %}{% endset %}{% set stateCell %}{{ tag({ text: c.state, kind: "neutral" }) }}{% endset %}{% set dryCell %}{% for d in c.dry %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="dry-run">
+<input type="hidden" name="dataset" value="{{ view.id }}">
+<input type="hidden" name="case" value="{{ c.id }}">
+<input type="hidden" name="which" value="{{ d.which }}">
+{{ button({ text: d.words, kind: "secondary" }) }}
+</form>{% endfor %}{% if c.says %}{{ c.says }}{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { html: stateCell }, { text: c.items }, { text: c.links }, { text: c.size }, { html: dryCell }]), rows) %}{% endfor %}
+{{ table({ caption: view.cases.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}<p>{{ words.noCases }}</p>
+{% endif %}<p>{{ words.dryNote }}</p>
+{% else %}<p>{{ view.cases.words }}</p>
+{% endif %}<p><a href="{{ datasetsHref }}">{{ words.backToDatasets }}</a></p>
+{% elif view.kind == "dry-run" %}
+<p role="status">{{ view.said }}</p>
+{% if view.deleteNow %}{{ warning({ text: words.cannotUndo }) }}
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="delete-layer">
+<input type="hidden" name="dataset" value="{{ view.id }}">
+<input type="hidden" name="case" value="{{ view.case }}">
+<input type="hidden" name="confirm" value="{{ view.confirm }}">
+{{ button({ text: view.deleteNow, kind: "warning" }) }}
+</form>
+{% endif %}<p>{{ words.dryNote }}</p>
+<p><a href="{{ view.back.href }}">{{ view.back.words }}</a></p>
+{% elif view.kind == "owners" %}
+{% if view.errors | length %}{{ summaryOf(view.errors) }}
+{% endif %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="owners">
+<input type="hidden" name="dataset" value="{{ view.id }}">
+{% set peopleField %}{{ textField({ name: "people", label: view.label, hint: words.ownersNote, value: view.typed, error: view.errorOn.people, autocomplete: "off" }) }}{% endset %}
+{{ fieldGroup({ id: "owners", legend: view.legend, html: peopleField }) }}
+{{ button({ text: words.saveOwners }) }}
+</form>
+<p><a href="{{ view.cancelHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "refused" %}
+<p role="alert">{{ view.words }}{% if view.changed %} {{ view.changed }}{% endif %}</p>
+<p><a href="{{ datasetsHref }}">{{ words.backToDatasets }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+{% endblock %}

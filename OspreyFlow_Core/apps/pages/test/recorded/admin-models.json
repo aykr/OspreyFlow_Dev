@@ -1,0 +1,279 @@
+{
+  "about": "Admin › models, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=models /admin?section=models&engine=pr-alpha /admin?section=models&engine=pr-beta /admin?section=models&engine=pr-gamma /admin?section=models&engine=pr-bedrock /admin?section=models&new=1 /admin?section=models&defaults=1 /admin?section=models&engine=pr-alpha&action=remove-key /admin?section=models&engine=pr-alpha&edit=1 /admin?section=models&engine=pr-alpha&limits=1 /admin?section=models&engine=pr-alpha&action=remove-engine /admin?section=models&engine=pr-beta&edit=1 /admin?section=models&engine=pr-beta&limits=1 /admin?section=models&engine=pr-beta&action=remove-engine /admin?section=models&engine=pr-gamma&action=remove-key /admin?section=models&engine=pr-gamma&edit=1 /admin?section=models&engine=pr-gamma&limits=1 /admin?section=models&engine=pr-gamma&action=remove-engine /admin?section=models&engine=pr-bedrock&edit=1 /admin?section=models&engine=pr-bedrock&limits=1 /admin?section=models&engine=pr-bedrock&action=remove-engine /admin?section=models&new=1&provider=pr_epsilon /admin?section=models&new=1&provider=pr_gateway /admin?section=models&new=1&provider=pr_iam",
+  "answers": [
+    {
+      "request": "GET /v1/admin/models",
+      "status": 200,
+      "body": {
+        "engines": [
+          {
+            "provider": {
+              "name": "pr-alpha",
+              "label": "Provider Alpha",
+              "roles": {
+                "extraction": "pr-alpha-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": true,
+              "contract_reference": "DPA-0000-synthetic",
+              "kind": "provider",
+              "auth": "key",
+              "region": null
+            },
+            "key_state": "set",
+            "key_set_at": "2026-11-20T09:00:00Z",
+            "key_set_by": "Keyholder Synthetic",
+            "default_for": [
+              "extraction"
+            ],
+            "limits": {
+              "requests_per_minute": 60,
+              "tokens_per_minute": null,
+              "budget_tokens": 2000000,
+              "budget_period": "month"
+            },
+            "not_made": null
+          },
+          {
+            "provider": {
+              "name": "pr-beta",
+              "label": "Provider Beta",
+              "roles": {
+                "extraction": "pr-beta-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": true,
+              "contract_reference": null,
+              "kind": "provider",
+              "auth": "key",
+              "region": null
+            },
+            "key_state": "none",
+            "key_set_at": null,
+            "key_set_by": null,
+            "default_for": [],
+            "limits": {},
+            "not_made": null
+          },
+          {
+            "provider": {
+              "name": "pr-gamma",
+              "label": "Provider Gamma",
+              "roles": {
+                "extraction": "pr-gamma-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": true,
+              "contract_reference": null,
+              "kind": "provider",
+              "auth": "key",
+              "region": null
+            },
+            "key_state": "lost",
+            "key_set_at": null,
+            "key_set_by": null,
+            "default_for": [],
+            "limits": {},
+            "not_made": null
+          },
+          {
+            "provider": {
+              "name": "pr-bedrock",
+              "label": "Bedrock London",
+              "roles": {
+                "extraction": "pr-bedrock-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": false,
+              "contract_reference": null,
+              "kind": "bedrock",
+              "auth": "iam_role",
+              "region": "eu-west-2"
+            },
+            "key_state": "iam_role",
+            "key_set_at": null,
+            "key_set_by": null,
+            "default_for": [],
+            "limits": {},
+            "not_made": null
+          }
+        ],
+        "defaults": {
+          "extraction": "pr-alpha"
+        },
+        "local_models": {
+          "extraction": "local-extractor-synthetic",
+          "vision": null,
+          "transcription": "local-transcriber-synthetic",
+          "embedding": "local-embedder-synthetic"
+        },
+        "local_only": false,
+        "sendable_handling_codes": [
+          "OPEN"
+        ],
+        "source": "models file",
+        "engine_kinds": [
+          "provider",
+          "gateway",
+          "bedrock"
+        ],
+        "extraction_engine": "deep_read",
+        "providers": [
+          {
+            "id": "pr_epsilon",
+            "label": "Provider Epsilon",
+            "kind": "provider",
+            "address": "https://epsilon.example.test/v1",
+            "address_asked": false,
+            "key": true,
+            "example": "epsilon-model-synthetic",
+            "jobs": [
+              "extraction",
+              "vision"
+            ],
+            "prefix": "epsilon",
+            "note": ""
+          },
+          {
+            "id": "pr_gateway",
+            "label": "Your organisation's AI gateway",
+            "kind": "gateway",
+            "address": null,
+            "address_asked": true,
+            "key": true,
+            "example": null,
+            "jobs": [
+              "extraction"
+            ],
+            "prefix": "openai",
+            "note": ""
+          },
+          {
+            "id": "pr_iam",
+            "label": "Bedrock in London (synthetic)",
+            "kind": "bedrock",
+            "address": null,
+            "address_asked": false,
+            "key": false,
+            "example": "vendor.iam-model-synthetic",
+            "jobs": [
+              "extraction"
+            ],
+            "prefix": "bedrock",
+            "note": "Signs in by the gateway's own IAM role: no key is asked."
+          }
+        ],
+        "checks": [
+          {
+            "id": "chk-1",
+            "engine": "pr-delta",
+            "label": "Provider Delta",
+            "by": "Checker Synthetic",
+            "at": "2026-11-28T09:00:00Z",
+            "expires_at": "2026-11-28T09:15:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/models/history",
+      "status": 200,
+      "body": {
+        "entries": [
+          {
+            "at": "2026-11-20T09:00:00Z",
+            "by": "Keyholder Synthetic",
+            "action": "key_set",
+            "engine": "pr-alpha",
+            "changes": {},
+            "outcome": "set"
+          },
+          {
+            "at": "2026-11-21T10:00:00Z",
+            "by": "Editor Synthetic",
+            "action": "default_changed",
+            "engine": null,
+            "changes": {},
+            "outcome": "saved"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/models/usage",
+      "status": 200,
+      "body": {
+        "start": "2026-10-30",
+        "end": "2026-11-28",
+        "rows": [
+          {
+            "engine": "pr-alpha",
+            "engine_label": "Provider Alpha",
+            "job": "extraction",
+            "figures": {
+              "calls": 12,
+              "succeeded": 11,
+              "failed": 1,
+              "prompt_tokens": 3400,
+              "completion_tokens": 1200,
+              "tokens": 4600
+            }
+          }
+        ],
+        "by_engine": {
+          "pr-alpha": {
+            "calls": 12,
+            "succeeded": 11,
+            "failed": 1,
+            "prompt_tokens": 3400,
+            "completion_tokens": 1200,
+            "tokens": 4600
+          }
+        },
+        "by_job": {
+          "extraction": {
+            "calls": 12,
+            "succeeded": 11,
+            "failed": 1,
+            "prompt_tokens": 3400,
+            "completion_tokens": 1200,
+            "tokens": 4600
+          }
+        },
+        "total": {
+          "calls": 12,
+          "succeeded": 11,
+          "failed": 1,
+          "prompt_tokens": 3400,
+          "completion_tokens": 1200,
+          "tokens": 4600
+        }
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

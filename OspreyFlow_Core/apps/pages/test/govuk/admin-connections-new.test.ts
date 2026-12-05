@@ -38,6 +38,8 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { bannerWords, buttonsIn, choicesOf, errorSummaryOf, fieldError, fieldLabelsIn, fieldOf, formsIn, legendOf } from "../batch5/support/read.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { ADMINISTER_SYSTEM, connectionsConduit } from "./adminConnectionsConduit.js";
 import type { ConnectionWorld, ConnectionsConduit, ConnectionsConduitOptions } from "./adminConnectionsConduit.js";
 
@@ -116,8 +118,12 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
 /** The labels of a form's fields and fieldsets, in order. */
-const labelsOf = (html: string): string[] => [...mainOf(html).matchAll(/<(?:label for="f-[A-Za-z]+"|legend)>([^<]+)<\/(?:label|legend)>/g)].map((m) => textOf(m[1] as string));
-const valueOf = (html: string, key: string): string | undefined => new RegExp(`<input type="text" id="f-${key}" name="${key}" value="([^"]*)"`).exec(mainOf(html))?.[1];
+// 0.7.5 batch 5: the fields are read as facts from the pack's markup (`test/batch5/support/read.ts`).
+const labelsOf = (html: string): string[] => fieldLabelsIn(html, /^f-[A-Za-z]+$/);
+const valueOf = (html: string, key: string): string | undefined => {
+  const field = fieldOf(html, `f-${key}`);
+  return field !== null && field.name === key && field.type === "text" ? field.value : undefined;
+};
 
 /** A SQL connection React would send, its secret only by name. */
 const SQL_FIELDS: Record<string, string | string[]> = {
@@ -126,9 +132,10 @@ const SQL_FIELDS: Record<string, string | string[]> = {
 };
 
 describe("Admin › Connections: naming a connection (the govuk tree)", () => {
-  it("CX10: access control, the form's read: a person the Conduit refuses the datasets gets the 404 page at either step, and nothing more is asked", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.
+  it("CX10: access control, the form's read: a person the Conduit refuses the datasets is told the right at either step, and nothing more is asked", async () => {
     const w = await world({ rights: ["manage_people"] });
-    for (const path of [NEW, SQL]) expect(await isNotFound(w, await getAs(w, path)), path).toBe(true);
+    for (const path of [NEW, SQL]) expect(rightRefusalProblems(await getAs(w, path), "administer_system"), path).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets"]);
     const holder = await world();
     await getAs(holder, SQL);
@@ -142,10 +149,11 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe(N.title);
     const main = mainOf(res.text);
-    expect([...main.matchAll(/<input type="radio" id="kind-\d+" name="kind" value="([a-z0-9]+)"[^>]*> <label for="kind-\d+">([^<]+)<\/label>/g)].map((m) => `${m[1] as string}: ${m[2] as string}`)).toEqual([
+    expect(choicesOf(main, "kind").map((c) => `${c.value}: ${c.label}`)).toEqual([
       "files: Files", "sql: SQL database", "api: HTTP API", "json: JSON files", "s3: Amazon S3 bucket", "athena: Amazon Athena",
     ]);
-    expect(main).toMatch(/<form method="get" action="\/admin">\n<input type="hidden" name="section" value="connections">\n<input type="hidden" name="new" value="1">/);
+    expect(formsIn(main)).toEqual([{ method: "get", action: "/admin", fields: ["section", "new", "kind", "kind", "kind", "kind", "kind", "kind"], inputs: ["kind", "kind", "kind", "kind", "kind", "kind"] }]);
+    expect(main).toContain('<input type="hidden" name="section" value="connections">\n<input type="hidden" name="new" value="1">');
   });
 
   it("CX12: each kind's form is its own fields alone, in React's words; Files and JSON files take none; the datasets are every one but a composite", async () => {
@@ -166,7 +174,7 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
       expect(labels.slice(1).filter((l) => l !== N.datasets), kind).toEqual(KIND_FIELDS[kind as keyof typeof KIND_FIELDS].map((f) => f.label));
     }
     const sql = mainOf((await getAs(w, SQL)).text);
-    expect([...sql.matchAll(/<input type="checkbox" id="dataset-\d+" name="datasets" value="([^"]+)"> <label for="dataset-\d+">([^<]+)<\/label>/g)].map((m) => m[2])).toEqual(["Suppliers", "Orders"]);
+    expect(choicesOf(sql, "datasets").map((c) => c.label)).toEqual(["Suppliers", "Orders"]);
   });
 
   it("CX13: a valid SQL connection is one POST with exactly React's body, then a 303 to the list and \"Named {name}.\" once, its row listed", async () => {
@@ -177,7 +185,7 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     const fields = { ...Real_EMPTY(), host: "db.example.org", port: "5432", database: "suppliers", user: "reader", secret: "SUPPLIERS_PASSWORD", tls: "verify-full" as const, schemas: "public, orders_view", ca: "" };
     expect(writes(w.conduit)).toEqual([`POST /v1/admin/connections ${JSON.stringify(connectionBody("sql", "Supplier database", ["ds-suppliers"], fields))}`]);
     const after = await getAs(w, LIST);
-    expect(mainOf(after.text)).toContain('<div class="notification-banner" role="status"><p>Named Supplier database.</p></div>');
+    expect(bannerWords(after.text)).toEqual(["Named Supplier database."]);
     expect(textOf(mainOf(after.text))).toContain("db.example.org:5432/suppliers");
     expect(textOf(mainOf((await getAs(w, LIST)).text))).not.toContain("Named Supplier database.");
   });
@@ -218,8 +226,8 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     const w = await world();
     const res = await post(w, { ...SQL_FIELDS, port: "70000" });
     expect(res.status).toBe(422);
-    expect(mainOf(res.text)).toMatch(/<p class="error-message" id="f-port-error">Input should be less than or equal to 65535\.<\/p>/);
-    expect(mainOf(res.text)).toContain('<a href="#f-port">Port: Input should be less than or equal to 65535.</a>');
+    expect(fieldError(res.text, "f-port")).toBe("Input should be less than or equal to 65535.");
+    expect(errorSummaryOf(res.text)?.items).toContainEqual({ words: "Port: Input should be less than or equal to 65535.", href: "#f-port" });
     expect(valueOf(res.text, "port")).toBe("");
     expect(res.text).not.toContain("connection_refused");
     // A Conduit that answered a typed value back (not the real route, which redacts): the page says its words without it.
@@ -259,9 +267,9 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     expect(writes(w.conduit)).toEqual([]);
   });
 
-  it("CX20: access control, the write: by a person without the right it is the 404 page and nothing is sent; with no anti-forgery token it is refused and nothing is sent", async () => {
+  it("CX20: access control, the write: by a person without the right the right is named and nothing is sent; with no anti-forgery token it is refused and nothing is sent", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await post(w, SQL_FIELDS))).toBe(true);
+    expect(rightRefusalProblems(await post(w, SQL_FIELDS), "administer_system")).toEqual([]);
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
     const bare = await request(holder.app).post(LIST).set("Cookie", holder.cookie).type("form").send(SQL_FIELDS);
@@ -273,10 +281,11 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     const w = await world();
     for (const path of [NEW, SQL, `${NEW}&kind=api`]) expect(mainOf((await getAs(w, path)).text), path).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
     const sql = mainOf((await getAs(w, SQL)).text);
-    expect(sql).toMatch(/<input type="text" id="f-secret" name="secret" value="" autocomplete="off" spellcheck="false" aria-describedby="f-secret-hint">/);
+    expect(fieldOf(sql, "f-secret")).toMatchObject({ name: "secret", value: "", type: "text" });
+    expect(sql).toMatch(/<input[^>]*id="f-secret"[^>]*aria-describedby="f-secret-hint"/);
     expect(textOf(sql)).toContain("Type the name only, never the password or token itself");
-    expect(sql).toMatch(/<fieldset id="f-tls">\n<legend>TLS<\/legend>/);
-    expect(sql).toMatch(/<button type="submit" class="btn">Name the connection<\/button>/);
+    expect(legendOf(sql, "tls")).toBe("TLS");
+    expect(buttonsIn(sql)).toEqual([{ words: "Name the connection", kind: "main" }]);
     expect(sql).not.toMatch(/type="password"/);
   });
 });

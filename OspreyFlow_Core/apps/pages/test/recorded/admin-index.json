@@ -1,0 +1,17 @@
+{
+  "about": "The Admin index (/admin) for an administrator holding every administration right: the rights alone, and the frame's two reads. Written by hand for batch 5 (0.7.5); the shapes are the Admin fixtures' (test/govuk/adminPeopleConduit.ts).",
+  "answers": [
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": ["administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": { "detail": "Not Found" }
+    }
+  ]
+}

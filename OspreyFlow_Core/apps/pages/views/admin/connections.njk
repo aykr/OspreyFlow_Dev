@@ -1,0 +1,66 @@
+{#- Admin › Connections (slices AD3k1 and AD3k2; scenario CX): every connection as a table with a caption: its name, its kind in words,
+    where it reads, its secret's name (a name only, never a value), its datasets by name, and for each but Files a *Test connection:
+    {name}* form, the result of a test said on its row as "Connected" or "Not connected" and the Conduit's words. Who named a connection is
+    not drawn. Naming a connection (slice AD3k2) is two plain steps: the kind as radios in a GET form, then that kind's own form, every
+    field labelled and drawn (no script shows or hides one), each choice radios in a fieldset with its legend. No field takes a secret's
+    value: a secret's field takes its name, and says so. Plain forms only: no script. The words are
+    `server/views/adminConnectionsWords.ts`'s.
+    0.7.5 batch 5 (slice A5): moved to `views/` on the design-system pack's named components. REQ-002: Continue and Name the
+    connection are their forms' green buttons; a row's Test connection is grey (a row's own action in a table is a secondary action of
+    the page); the datasets are GOV.UK checkboxes (REQ-074) and a test's result a tag. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
+{% from "ui/textarea.njk" import textarea %}
+{% from "ui/textField.njk" import textField %}
+{% block section %}
+{% if view.kind == "table" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<p>{{ words.intro }}</p>
+{% if view.rows | length %}{% set head = [] %}{% for c in words.columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}
+{% set rows = [] %}{% for c in view.rows %}{% set testCell %}{% if c.test %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="test">
+<input type="hidden" name="connection" value="{{ c.id }}">
+{{ button({ text: c.test.words, kind: "secondary" }) }}
+</form>{% if c.result %}<p role="status">{{ tag({ text: c.result.tag, kind: "good" if c.result.tag == words.connected else "bad" }) }} {{ c.result.words }}</p>{% endif %}{% endif %}{% endset %}{% set rows = (rows.push([{ text: c.name }, { text: c.kind }, { text: c.reads }, { text: c.secret }, { text: c.datasets }, { html: testCell }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}<p>{{ words.noConnections }}</p>
+{% endif %}<p><a href="{{ view.newHref }}">{{ newWords.link }}</a></p>
+{% elif view.kind == "new-kind" %}
+<form method="get" action="/admin">
+<input type="hidden" name="section" value="connections">
+<input type="hidden" name="new" value="1">
+{% set items = [] %}{% for o in view.options %}{% set items = (items.push({ value: o.value, text: o.label, checked: o.checked }), items) %}{% endfor %}
+{{ radios({ name: "kind", legend: newWords.kindLegend, hint: newWords.kindHint, items: items }) }}
+{{ button({ text: newWords.continue }) }}
+</form>
+<p><a href="{{ action }}">{{ newWords.cancel }}</a></p>
+{% elif view.kind == "new-form" %}
+{% if view.errors | length %}{% set list = [] %}{% for e in view.errors %}{% set list = (list.push({ text: e.words, href: none if e.field == "form" else "#" + e.field }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}
+{% endif %}{% if view.says %}<p>{{ view.says }}</p>
+{% endif %}<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="create">
+<input type="hidden" name="kind" value="{{ view.connectionKind }}">
+{{ textField({ id: "f-name", name: "name", label: newWords.name, value: view.name, error: view.nameError, autocomplete: "off", attributes: { maxlength: "200" } }) }}
+{% if view.binds %}{% if view.datasets | length %}{% set items = [] %}{% for d in view.datasets %}{% set items = (items.push({ value: d.id, text: d.name, checked: d.checked }), items) %}{% endfor %}
+{{ checkboxes({ name: "datasets", id: "datasets", legend: newWords.datasets, items: items, error: view.datasetsError }) }}
+{% else %}<h2>{{ newWords.datasets }}</h2>
+<p>{{ newWords.noDatasets }}</p>
+{% endif %}{% endif %}{% for f in view.fields %}{% if f.options %}{% set items = [] %}{% for o in f.options %}{% set items = (items.push({ value: o.value, text: o.label, checked: o.checked }), items) %}{% endfor %}
+{{ radios({ name: f.key, id: f.id, legend: f.label, hint: f.hint, items: items, error: f.error }) }}
+{% elif f.input == "textarea" %}{{ textarea({ id: f.id, name: f.key, label: f.label, hint: f.hint, value: f.value, error: f.error, rows: 3 }) }}
+{% else %}{{ textField({ id: f.id, name: f.key, label: f.label, hint: f.hint, value: f.value, error: f.error, numeric: f.input == "numeric", autocomplete: "off" }) }}
+{% endif %}{% endfor %}{{ button({ text: newWords.submit }) }}
+</form>
+<p><a href="{{ view.cancelHref }}">{{ newWords.cancel }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+{% endblock %}

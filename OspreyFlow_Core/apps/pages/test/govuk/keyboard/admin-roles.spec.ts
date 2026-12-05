@@ -84,7 +84,7 @@ test.describe("Admin › Roles with scripts", () => {
       await page.keyboard.type("Southern desk");
       await page.getByRole("button", { name: "Save" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Southern desk saved as v1." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Southern desk saved as v1." })).toHaveCount(1);
     });
   });
 
@@ -101,7 +101,7 @@ test.describe("Admin › Roles with scripts", () => {
       await expect(box).toBeChecked();
       await page.getByRole("button", { name: "Save" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Readers saved as v1." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Readers saved as v1." })).toHaveCount(1);
     });
   });
 
@@ -117,7 +117,7 @@ test.describe("Admin › Roles with scripts", () => {
       await expect(box).not.toBeChecked();
       await page.getByRole("button", { name: "Save" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Northern desk saved as v3." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Northern desk saved as v3." })).toHaveCount(1);
     });
   });
 
@@ -146,7 +146,7 @@ test.describe("Admin › Roles with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Make a team" })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Made a team." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Made a team." })).toHaveCount(1);
     });
   });
 
@@ -161,7 +161,7 @@ test.describe("Admin › Roles with scripts", () => {
       await expect(lead.getByRole("radio", { name: "Bo Sample" })).toBeChecked();
       await page.getByRole("button", { name: "Hand over" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Lead saved." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Lead saved." })).toHaveCount(1);
     });
   });
 
@@ -182,7 +182,7 @@ test.describe("Admin › Roles with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Save cover" })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Cover saved." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Cover saved." })).toHaveCount(1);
     });
   });
 });

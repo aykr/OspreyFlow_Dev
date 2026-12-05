@@ -42,6 +42,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { BUILT_IN, MANAGE_PEOPLE, REFUSAL, account, adminConduit } from "./adminPeopleConduit.js";
@@ -340,7 +341,7 @@ interface Source {
   text: string;
 }
 
-const SOURCES = ["server/admin/people.ts", "server/views/adminPeopleWords.ts", "tree-govuk/admin/people.njk"];
+const SOURCES = ["server/admin/people.ts", "server/views/adminPeopleWords.ts", "views/admin/people.njk"];
 const sourcesOfThePage = (): Source[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 
@@ -577,34 +578,39 @@ describe("the People list (the govuk tree)", () => {
     for (const person of PEOPLE) expect(rolesOut.text).not.toContain(person.name);
   });
 
-  it("AP5: a person without the right, and any other refusal, gets the page of a path nothing serves, with none of the Conduit's words", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044, the brief of 2 December 2026): a refusal for want of a right names the right, where the owner's
+  // ruling of 24 November made it the page of a path nothing serves. Every other refusal still is that page, with none of its words.
+  it("AP5: a person without the right is told the right, with none of the Conduit's words; any other refusal gets the page of a path nothing serves", async () => {
     for (const rights of [[], ["create_case", "edit_pipelines"], ["manage_models", "read_audit"]]) {
       const w = await world({ rights });
       const refused = await people(w);
-      const unknown = await getAs(w, NOWHERE);
-      expect(refused.status, rights.join()).toBe(404);
-      expect(refusalProblems(refused, unknown), rights.join()).toEqual([]);
-      for (const said of ["right_required", MANAGE_PEOPLE, "manage people", "Missing right", "not available to you", "People"]) {
+      expect(rightRefusalProblems(refused, MANAGE_PEOPLE), rights.join()).toEqual([]);
+      for (const said of ["right_required", MANAGE_PEOPLE, "Missing right", "not available to you"]) {
         expect(textOf(mainOf(refused.text)), said).not.toContain(said);
       }
       expect(tableOf(refused.text)).toBeUndefined();
       // The Conduit was asked once, for the people: the roles are not asked of a person refused.
       expect(calls(w.conduit), rights.join()).toEqual(["GET /v1/admin/people"]);
     }
-    // A refusal other than the right's: the same page, whatever the Conduit says in its body.
-    for (const [status, body] of [[404, { detail: "Not Found" }], [403, REFUSAL], [409, { detail: "a conflict, in words" }], [422, { detail: [{ msg: "field required" }] }]] as const) {
+    // The right's refusal sent for a holder (as the Conduit would after a change of role): named all the same.
+    const changed = await world({ people_answer: { status: 403, body: REFUSAL } });
+    expect(rightRefusalProblems(await people(changed), MANAGE_PEOPLE)).toEqual([]);
+    // A refusal other than the right's: the page of a path nothing serves, whatever the Conduit says in its body.
+    for (const [status, body] of [[404, { detail: "Not Found" }], [403, { detail: "Forbidden" }], [409, { detail: "a conflict, in words" }], [422, { detail: [{ msg: "field required" }] }]] as const) {
       const w = await world({ people_answer: { status, body } });
       const refused = await people(w);
       expect(refusalProblems(refused, await getAs(w, NOWHERE)), String(status)).toEqual([]);
       expect(refused.text, String(status)).not.toContain("a conflict, in words");
       expect(calls(w.conduit), String(status)).toEqual(["GET /v1/admin/people"]);
     }
-    // The roles route refusing a person the people route did not: the same page, with no table.
+    // The roles route refusing a person the people route did not: the right named, with no table.
     const split = await world({ roles_answer: { status: 403, body: REFUSAL } });
-    expect(refusalProblems(await people(split), await getAs(split, NOWHERE))).toEqual([]);
-    // A person without the right is refused before a failing Conduit's own fault is told: the 404, never the 502.
+    const splitPage = await people(split);
+    expect(rightRefusalProblems(splitPage, MANAGE_PEOPLE)).toEqual([]);
+    expect(tableOf(splitPage.text)).toBeUndefined();
+    // A person without the right is refused before a failing Conduit's own fault is told: the right's refusal, never the 502.
     const failing = await world({ rights: [], people_answer: { status: 503, body: {} } });
-    expect((await people(failing)).status).toBe(404);
+    expect((await people(failing)).status).toBe(403);
   });
 
   it("AP6: draws whatever the Conduit sends, whole and in its order, and says no count of people anywhere", async () => {
@@ -801,7 +807,8 @@ describe("each check above is red against the real page, file or fixture with on
     expect(countProblems(html.replace("</main>", "<p>4 people</p></main>"))[0]).toMatch(/holds a number/);
     expect(countProblems(html.replace("People and their roles", "People and their roles (4)"))[0]).toMatch(/holds a number/);
 
-    const refused = await world({ rights: [] });
+    // 0.7.5 batch 5 (slice A11): a refusal other than the right's is still the page of a path nothing serves; a right's now names it.
+    const refused = await world({ people_answer: { status: 404, body: { detail: "Not Found" } } });
     const real = await people(refused);
     const unknown = await getAs(refused, NOWHERE);
     expect(refusalProblems(real, unknown)).toEqual([]);

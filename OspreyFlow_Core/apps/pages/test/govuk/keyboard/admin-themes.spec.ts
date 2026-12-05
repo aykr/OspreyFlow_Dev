@@ -95,7 +95,7 @@ test.describe("Admin › Themes with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Save" })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "Themes saved." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "Themes saved." })).toHaveCount(1);
       await expect(page.getByRole("radio", { name: "Live" })).toBeChecked();
       expect(conduit.state.appearance.organisation).toBe("Deliveries unit");
       expect(conduit.state.appearance.header_links).toEqual([{ text: "Help", href: "/help" }]);
@@ -116,7 +116,7 @@ test.describe("Admin › Themes with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeFocused();
       await page.keyboard.press("Space");
-      await expect(page.getByRole("status").filter({ hasText: "The logo is in place." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "The logo is in place." })).toHaveCount(1);
       expect(conduit.state.logo?.type).toBe("image/png");
     });
   });
@@ -131,7 +131,7 @@ test.describe("Admin › Themes with scripts", () => {
       expect(conduit.state.logo).toBeDefined();
       await page.getByRole("button", { name: "Yes, remove it" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status").filter({ hasText: "The logo is removed." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "The logo is removed." })).toHaveCount(1);
       expect(conduit.state.logo).toBeUndefined();
     }, true);
   });

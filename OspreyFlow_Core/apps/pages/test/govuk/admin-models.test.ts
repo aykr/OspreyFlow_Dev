@@ -21,6 +21,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { MANAGE_MODELS, USAGE_FAILURE, historyBody, modelsConduit, usageBody, viewBody } from "./adminModelsConduit.js";
 import type { ModelsConduit, ModelsConduitOptions } from "./adminModelsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
@@ -96,9 +97,11 @@ describe("Admin › Models (the govuk tree)", () => {
     for (const row of engines) expect(row[3]).not.toMatch(/^(?:set|none|lost|iam_role)\b/);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MO2: a person without the right: the view refused, the 404 page, usage and history not asked", async () => {
     const w = await world({ rights: ["administer_system"] });
-    expect(notFoundProblems(await getAs(w, SECTION), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, SECTION), "manage_models")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/models"]);
   });
 

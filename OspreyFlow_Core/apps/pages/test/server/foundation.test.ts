@@ -274,7 +274,7 @@ describe("the layout", () => {
         "packages/themes/govuk/frame.njk",
         "apps/pages/views/home.njk",
         "apps/pages/tree-govuk/error.njk",
-        "apps/pages/tree-govuk/help.njk",
+        "apps/pages/views/help.njk",
       ]),
     );
     expect(readFileSync(join(PAGES, "views", "layout.njk"), "utf8")).toMatch(/\{%\s*extends\s+"frame\.njk"\s*%\}/);

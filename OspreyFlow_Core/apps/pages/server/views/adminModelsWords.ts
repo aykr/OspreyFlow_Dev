@@ -111,6 +111,9 @@ export const ADMIN_MODELS_WORDS = {
   noProviders: "There is no provider on this deployment's list to add.",
   newFormTitle: (label: string): string => `Add ${label}`,
   addressShown: (address: string): string => `Address: ${address}`,
+  // 0.7.5 batch 5 (slice A12; AD3o): an address is drawn without the parts that can hold a key, and says so.
+  addressPartHidden: "(part of this address is not shown: it can hold a key)",
+  addressFieldHidden: "Leave it as it is to keep the address as it is held (part of this address is not shown: it can hold a key); change it to set a new one.",
   addressAskedLabel: "Address (https://)",
   addressChangeLabel: "Address of the gateway in front of it (https://), only to change it",
   jobsHint: (label: string): string => `Type each model's name as ${label} gives it. A job left empty uses this deployment's own model.`,
@@ -194,7 +197,7 @@ export function catalogueView(body: unknown): CatalogueView[] | undefined {
       id: p["id"],
       label: p["label"],
       kind: p["kind"],
-      address: isString(p["address"]) ? p["address"] : null,
+      address: isString(p["address"]) ? addressSaid(p["address"]) : null,
       addressAsked: p["address_asked"],
       key: p["key"],
       example: isString(p["example"]) ? p["example"] : null,
@@ -235,6 +238,27 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isString = (v: unknown): v is string => typeof v === "string";
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const optionalString = (v: unknown): boolean => v === undefined || v === null || isString(v);
+
+/**
+ * An address without the parts that can hold a key (0.7.5 batch 5, slice A12; AD3o): its user information (`user:key@`), its query
+ * (`?api-key=…`) and its fragment are left out, and `hidden` says so. An address that is not a web address is shown as nothing.
+ */
+export function withoutSecrets(address: string): { shown: string; hidden: boolean } {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return { shown: "", hidden: address !== "" };
+  }
+  const hidden = url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "";
+  return { shown: hidden ? `${url.protocol}//${url.host}${url.pathname}` : address, hidden };
+}
+
+/** An address as a page draws it in words: without its secret parts, and saying so when any were left out. */
+export function addressSaid(address: string): string {
+  const { shown, hidden } = withoutSecrets(address);
+  return hidden ? `${shown} ${ADMIN_MODELS_WORDS.addressPartHidden}`.trim() : shown;
+}
 const KEY_STATES = new Set(Object.keys(KEY_WORDS));
 const jobName = (role: string): string => JOB_WORDS[role] ?? role;
 
@@ -298,7 +322,7 @@ export function modelsView(body: unknown): ModelsView | undefined {
         }),
       ],
       name,
-      address: isString(p["api_base"]) ? p["api_base"] : null,
+      address: isString(p["api_base"]) ? addressSaid(p["api_base"]) : null,
       // The date a key was set; who set it is left out for 0.7.0.
       keyNote: state === "set" && isString(e["key_set_at"]) ? ADMIN_MODELS_WORDS.keySetOn(utcStampOf(e["key_set_at"])) : null,
       notMade: isString(e["not_made"]) ? e["not_made"] : null,
@@ -335,7 +359,18 @@ export interface EngineView {
   /** The engine's kind (`provider`, `gateway`, `bedrock`), fixed once added (slice AD3p2). */
   kind: string;
   /** What the Conduit holds, for the edit form (slice AD3p2): its named fields alone, never anything typed. */
-  form: { label: string; roles: Record<string, string>; api_base: string; privacy_contract: boolean; contract_reference: string };
+  form: {
+    label: string;
+    roles: Record<string, string>;
+    /** The address as the edit field shows it: without the parts that can hold a key (slice A12; AD3o). */
+    api_base: string;
+    /** The address as the Conduit holds it, never drawn: what an unchanged field keeps (slice A12). */
+    apiBaseHeld: string;
+    /** The field's hint when part of the address is not shown, or `null`. */
+    addressWithheld: string | null;
+    privacy_contract: boolean;
+    contract_reference: string;
+  };
   /** The engine's limits as the Conduit holds them, for the limits form (slice AD3q): each a whole number as text, or "" for none. */
   limits: { requests_per_minute: string; tokens_per_minute: string; budget_tokens: string; budget_period: string };
 }
@@ -368,7 +403,9 @@ export function engineView(body: unknown, name: string): EngineView | null | und
     form: {
       label: isString(given) ? given : "",
       roles: Object.fromEntries(JOBS.filter((j) => isString(held[j])).map((j) => [j, held[j] as string])),
-      api_base: isString(p["api_base"]) ? p["api_base"] : "",
+      api_base: isString(p["api_base"]) ? withoutSecrets(p["api_base"]).shown : "",
+      apiBaseHeld: isString(p["api_base"]) ? p["api_base"] : "",
+      addressWithheld: isString(p["api_base"]) && withoutSecrets(p["api_base"]).hidden ? ADMIN_MODELS_WORDS.addressFieldHidden : null,
       privacy_contract: p["privacy_contract"] === true,
       contract_reference: isString(p["contract_reference"]) ? p["contract_reference"] : "",
     },

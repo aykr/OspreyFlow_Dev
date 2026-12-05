@@ -103,7 +103,8 @@ const get = (w: World, path = "/account") => request(w.app).get(path).set("Cooki
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
 const rowsOf = (html: string): [string, string][] =>
-  [...mainOf(html).matchAll(/<dt class="govuk-summary-list__key">([\s\S]*?)<\/dt><dd class="govuk-summary-list__value">([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);
+  // 0.7.5 batch 5: the pack's summary list puts white space between a row's key and its value.
+  [...mainOf(html).matchAll(/<dt class="govuk-summary-list__key">([\s\S]*?)<\/dt>\s*<dd class="govuk-summary-list__value">([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);
 function stops(html: string): string[] {
   return [...strip(html).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].filter((m) => m[1] !== "a" || /\shref=/.test(m[2] as string)).map((m) => `${m[1]}: ${textOf(m[3] ?? "")}`);
 }

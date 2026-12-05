@@ -1,0 +1,31 @@
+{#- Admin › Places and views (0.7.5 batch 5, slice A13; REQ-075, built on the batch's reading): each place and view the deployment can
+    show, as GOV.UK checkboxes ticked as the Conduit holds them, and Save as the form's one green button; Admin itself is never offered.
+    Before the Conduit's route exists, the section says the choice is not available yet, with no form. A save is said once in a banner.
+    The words are `server/views/adminPlacesWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/notification.njk" import notification %}
+{% block section %}
+{% if view.kind == "form" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<p>{{ words.lede }}</p>
+<p>{{ words.adminAlways }} {{ words.audited }}</p>
+<form method="post" action="{{ sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="save">
+{{ checkboxes({ name: "shown", legend: words.legend, hint: words.hint, items: view.items }) }}
+{% if view.unknown %}<p>{{ words.unknown(view.unknown) }}</p>
+{% endif %}{{ button({ text: words.save }) }}
+</form>
+{% elif view.kind == "not-yet" %}
+<p>{{ words.lede }}</p>
+{{ inset({ text: words.notYet }) }}
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+<p><a href="/admin">{{ words.back }}</a></p>
+{% endblock %}

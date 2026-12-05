@@ -29,6 +29,8 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
+import { bannerWords, buttonsIn, choicesOf, errorSummaryOf, headsIn, legendOf, rowsIn } from "../batch5/support/read.js";
 import { ADMINISTER_SYSTEM, COMPOSITE_WORDS, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
 
@@ -91,13 +93,10 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   const nowhere = await getAs(w, NOWHERE);
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
-const rowsOf = (html: string): string[][] =>
-  [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
-    [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)),
-  );
-const headsOf = (html: string): string[] => [...(/<thead>([\s\S]*?)<\/thead>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((c) => textOf(c[1] as string));
-const radios = (html: string, name: string): string[] =>
-  [...(/<main\b/.test(html) ? mainOf(html) : html).matchAll(new RegExp(`<input type="radio" id="${name}-\\d+" name="${name}" value="([^"]+)"( checked)?> <label for="${name}-\\d+">([^<]+)</label>`, "g"))].map((m) => `${m[1] as string}: ${m[3] as string}${m[2] ? " (chosen)" : ""}`);
+// 0.7.5 batch 5: the tables, radios, banners and buttons are read as facts from the pack's markup (`test/batch5/support/read.ts`).
+const rowsOf = (html: string): string[][] => rowsIn(html);
+const headsOf = (html: string): string[] => headsIn(html);
+const radios = (html: string, name: string): string[] => choicesOf(html, name).map((c) => `${c.value}: ${c.label}${c.checked ? " (chosen)" : ""}`);
 const navLabels = (html: string): string[] => [...(/<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "").matchAll(/<a href="[^"]*"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1] as string);
 
 describe("Admin › Datasets (the govuk tree)", () => {
@@ -120,18 +119,22 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(navLabels(res.text)).toContain("Datasets");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS2: access control, the list: a person without the right to administer the system gets the 404 page, and is never offered Datasets", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await getAs(w, DATASETS))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, DATASETS), "administer_system")).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets"]);
     const people = await getAs(w, "/admin");
     expect(navLabels(people.text)).not.toContain("Datasets");
     expect(navLabels((await getAs(await world(), "/admin")).text)).toContain("Datasets");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS3: access control, the Authors: the same person at a dataset's page gets the 404 page, and the Authors are never asked", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await getAs(w, SUPPLIERS))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, SUPPLIERS), "administer_system")).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets"]);
     // A holder: the list, then the Authors, then (since slice AD3j) the linked cases, then the rights.
     const holder = await world();
@@ -145,7 +148,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     const unread = mainOf((await getAs(failing, SUPPLIERS)).text);
     expect(textOf(unread)).toContain(ADMIN_DATASETS_WORDS.authorsUnread);
     expect(textOf(unread)).not.toContain("Can approve");
-    expect(unread).toMatch(/<button type="submit" class="btn">Save promotion policy<\/button>/);
+    expect(buttonsIn(unread)).toContainEqual({ words: "Save promotion policy", kind: "main" });
   });
 
   it("DS4: an id not in the list, or an address the section has not, is the 404 page, and nothing more is asked", async () => {
@@ -173,7 +176,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(res.headers["location"]).toBe(SUPPLIERS);
     expect(writes(w.conduit)).toEqual([`PUT /v1/admin/datasets/ds-suppliers/egress ${JSON.stringify({ egress: "contracted" })}`]);
     const after = await getAs(w, SUPPLIERS);
-    expect(mainOf(after.text)).toContain('<div class="notification-banner" role="status"><p>Suppliers: egress is now contracted.</p></div>');
+    expect(bannerWords(after.text)).toEqual(["Suppliers: egress is now contracted."]);
     expect(radios(after.text, "egress")).toContain("contracted: contracted — only to a provider under a privacy contract (chosen)");
     expect(textOf(mainOf((await getAs(w, SUPPLIERS)).text))).not.toContain("egress is now");
     // A value that is none of the three is refused on the page, and nothing is sent.
@@ -190,7 +193,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     const main = mainOf(res.text);
     expect(radios(main, "promotion_policy")).toEqual(["author_promotes: Author promotes", "second_person_reviews: Second person reviews (chosen)"]);
     expect(textOf(main)).toContain("Can approve: Ash Example.");
-    expect(main).toContain(`<div class="warning-text" role="note"><p>Fewer than two people can approve a promotion into Orders: one absence stops every promotion.</p></div>`);
+    expect(main).toMatch(/<div class="govuk-warning-text">[\s\S]*Fewer than two people can approve a promotion into Orders: one absence stops every promotion\./);
     for (const id of ["acct-ash", "acct-nameless"]) expect(textOf(main), id).not.toContain(id);
     // Two approvers, no warning.
     expect(mainOf((await getAs(w, SUPPLIERS)).text)).not.toContain("Fewer than two people");
@@ -215,7 +218,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(radios(main, "egress")).toHaveLength(3);
     const res = await post(w, { action: "promotion-policy", dataset: "ds-joined", promotion_policy: "author_promotes" });
     expect(res.status).toBe(409);
-    expect(mainOf(res.text)).toMatch(/<div class="error-summary" role="alert" tabindex="-1"><h2>There is a problem<\/h2>/);
+    expect(errorSummaryOf(res.text)?.title).toBe("There is a problem");
     expect(textOf(mainOf(res.text))).toContain(COMPOSITE_WORDS);
     expect(res.text).not.toContain("composite_read_only");
   });
@@ -244,10 +247,12 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(textOf(mainOf((await getAs(unitless, SUPPLIERS)).text))).toContain(ADMIN_DATASETS_WORDS.otherUnit("Suppliers", "North unit"));
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS9: access control, the writes: by a person without the right each is the 404 page and nothing is written; so is a write to a dataset not in the list, or an action the section has not", async () => {
     const w = await world({ rights: ["manage_people"] });
     for (const fields of SUPPLIER_WRITES) {
-      expect(await isNotFound(w, await post(w, fields)), fields["action"]).toBe(true);
+      expect(rightRefusalProblems(await post(w, fields), "administer_system"), fields["action"]).toEqual([]);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
@@ -269,8 +274,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     const w = await world();
     for (const path of [DATASETS, SUPPLIERS]) expect(mainOf((await getAs(w, path)).text), path).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
     const main = mainOf((await getAs(w, SUPPLIERS)).text);
-    expect([...main.matchAll(/<legend>([^<]+)<\/legend>/g)].map((m) => m[1])).toEqual(["Egress for Suppliers", "Promotion policy for Suppliers"]);
-    expect(main).toMatch(/<button type="submit" class="btn">Save egress<\/button>/);
-    expect(main).toMatch(/<button type="submit" class="btn">Save promotion policy<\/button>/);
+    expect([legendOf(main, "egress"), legendOf(main, "promotion_policy")]).toEqual(["Egress for Suppliers", "Promotion policy for Suppliers"]);
+    expect(buttonsIn(main).filter((b) => b.kind === "main").map((b) => b.words)).toEqual(["Save egress", "Save promotion policy"]);
   });
 });

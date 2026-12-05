@@ -96,7 +96,7 @@ test.describe("Admin › Dashboard identities with scripts off", () => {
       await page.getByRole("button", { name: "Remove osprey-dashboard-orders" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Dashboard identities");
-      await expect(page.getByRole("status").filter({ hasText: "osprey-dashboard-orders is removed." })).toHaveCount(1);
+      await expect(page.getByRole("alert").filter({ hasText: "osprey-dashboard-orders is removed." })).toHaveCount(1);
     });
   });
 });
