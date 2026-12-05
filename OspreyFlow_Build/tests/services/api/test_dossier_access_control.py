@@ -241,7 +241,8 @@ async def test_a12_the_case_gate_comes_before_the_document(
     factory: GraphAdapterFactory, candidates: ExtractionCandidateStore
 ) -> None:
     """A reader who may not open the case is answered as a case that does not exist, whatever the
-    document; `investigate` is refused before the case is looked for."""
+    document; one holding neither `investigate` nor `read_cases` is refused before the case is looked
+    for."""
     document_id = f"doc-{new_id().lower()}"
     async with factory.context() as graph:
         tx = await graph.begin_transaction()
@@ -252,7 +253,9 @@ async def test_a12_the_case_gate_comes_before_the_document(
         nowhere, _ = await _ask(graph, candidates, document_id, case="no-such-case")
         assert stranger.status_code == 404
         assert (stranger.status_code, stranger.content) == (nowhere.status_code, nowhere.content)
-        no_right, _ = await _ask(graph, candidates, document_id, READER.model_copy(update={"roles": ["reports_viewer"]}))
+        # R90: a Reports viewer opens this read (`read_cases`, `require_case_read`), so the reader holding
+        # no right is one with neither that nor `investigate`.
+        no_right, _ = await _ask(graph, candidates, document_id, READER.model_copy(update={"roles": []}))
         assert no_right.status_code == 403
         assert no_right.json()["detail"] == {"error": "right_required", "right": "investigate"}
 
