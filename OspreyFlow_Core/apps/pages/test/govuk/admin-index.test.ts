@@ -194,11 +194,9 @@ const SECTIONS_JSON = JSON.parse(read(PAGES_DIR, "test", "react-record", "admin-
 const GOVUK_ONLY: Record<string, { id: string; label: string; right: string; coming?: string }[]> = {
   // 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place, beside Roles, opened by Manage people.
   People: [{ id: "menu", label: "Menu", right: "manage_people" }],
-  // 0.7.5 batch 5 (slice A13; REQ-075): Places and views, built by batch 5; offered as a section since its Conduit route landed (the
-  // security batch's S4: `GET` and `PUT /v1/admin/places-shown`), no longer as coming.
+  // Places and views (batch 5's A13, REQ-075) followed Themes here until R101 retired it (0.7.5 lane B2, FC13).
   Running: [
     { id: "themes", label: "Themes", right: "administer_system" },
-    { id: "places", label: "Places and views", right: "administer_system" },
   ],
 };
 function expectedNav(rights: string[], built: readonly string[], current?: string): Nav["groups"] {
@@ -249,8 +247,8 @@ describe("the Admin index (the govuk tree)", () => {
       "Uploads Coming The largest picture an analyst may add, and the formats accepted.",
     ]);
     expect(focusable(res.text).some((s) => s.href === PEOPLE)).toBe(false);
-    // The security batch's S4: Places and views is a link in Running, and no longer said as coming.
-    expect(nav?.groups.find((g) => g.heading === "Running")?.items).toContainEqual({ label: "Places and views", href: "/admin?section=places", current: false });
+    // 0.7.5 lane B2 (FC13): R101 retired Places and views (R27); Menu, in People, is the one source of truth.
+    expect(nav?.groups.flatMap((g) => g.items.map((i) => i.label))).not.toContain("Places and views");
     expect(textOf(res.text)).not.toContain("It waits on a change to the service.");
     // Planted: a coming entry drawn as a link is found by the same reading.
     const planted = res.text.replace(/<li>Approval rights/, '<li><a href="/admin?section=approval-rights">Approval rights</a>');

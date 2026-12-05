@@ -307,14 +307,14 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect((main.match(/<img\b[^>]*>/g) ?? []).every((img) => img === '<img src="/v1/appearance/logo" alt="">')).toBe(true);
   });
 
-  // 0.7.5 batch 5 (slice A13): Places and views follows Themes as a coming entry (words, no link) until its Conduit route lands.
+  // 0.7.5 lane B2 (FC13; R101): Places and views is retired; Menu (the People group) replaces it.
   it("TH40: Themes in the side navigation under Running after Maps, for a holder of administer_system alone", async () => {
     const all = ["administer_system", "manage_geospatial", "manage_models", "operate_schedules"];
     const w = await world({ rights: all });
     const res = await getAs(w, "/admin");
     const nav = /<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(res.text)?.[0] ?? "";
     const running = /<h2 class="admin-nav__group">Running<\/h2>\s*<ul class="admin-nav__list">([\s\S]*?)<\/ul>/.exec(nav)?.[1] ?? "";
-    expect([...running.matchAll(/<li>(?:<a [^>]*>)?([^<]+)/g)].map((m) => m[1])).toEqual(["Operations", "System", "Models", "Maps", "Themes", "Places and views"]);
+    expect([...running.matchAll(/<li>(?:<a [^>]*>)?([^<]+)/g)].map((m) => m[1])).toEqual(["Operations", "System", "Models", "Maps", "Themes"]);
     expect(nav).toContain('href="/admin?section=themes"');
     const other = await getAs(await world({ rights: ["manage_geospatial", "manage_models"] }), "/admin");
     expect(other.text).not.toContain("section=themes");

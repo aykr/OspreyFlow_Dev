@@ -119,10 +119,10 @@ async function menuPost(req: Request, access: Access): Promise<SectionOutcome> {
   return { kind: "see-other", location: MENU_SECTION_HREF };
 }
 
+// Beside Roles: the same rights, shown by place (R101). Manage people opens it; the order below it asks Administer system.
 export const menu: AdminSection = {
   id: "menu",
   label: "Menu",
-  // Beside Roles: the same rights, shown by place (R101). Manage people opens it; the order below it asks Administer system.
   group: "People",
   order: 4,
   right: "manage_people",

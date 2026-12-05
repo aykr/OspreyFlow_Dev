@@ -11620,44 +11620,6 @@ async def list_ingest_connections(
     return shown
 
 
-@app.get("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
-async def get_places_shown_route(
-    store: PlacesShownDep,
-) -> places_shown_module.PlacesShown:
-    """REQ-075 (the security batch's S4): each place and view this deployment names, shown or
-    not, for Admin › Places and views. Admin is never among them: it cannot be hidden."""
-    return places_shown_module.answer(await store.hidden())
-
-
-@app.put("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
-async def put_places_shown_route(
-    body: places_shown_module.PlacesShownChange,
-    principal: PrincipalDep,
-    store: PlacesShownDep,
-    audit: AuditDep,
-) -> places_shown_module.PlacesShown:
-    """REQ-075: exactly `{"hidden": [ids]}`, the rest shown; answers as the `GET` does. `admin` is
-    refused (422 `admin_always_shown`), and so is an id the deployment does not name (422
-    `unknown_place`), with nothing changed. Each change is audited in its own transaction, with
-    what was hidden before."""
-    try:
-        hidden = await store.change(body.hidden, principal, audit)
-    except places_shown_module.AdminAlwaysShownError:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "error": "admin_always_shown",
-                "message": "Admin is always shown: it is where this choice is made and undone.",
-            },
-        ) from None
-    except places_shown_module.UnknownPlaceError as unknown:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error": "unknown_place", "message": f"No such place or view: {unknown}."},
-        ) from None
-    return places_shown_module.answer(hidden)
-
-
 @app.get("/v1/admin/connections", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
 async def list_admin_connections(sources: SourcesDep) -> list[Connection]:
     return await sources.connections()

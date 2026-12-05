@@ -308,8 +308,6 @@ ROUTE_RIGHTS = {
     # ADR-140 Amendment 4: connections and registered sources, on dataset routes.
     "list_ingest_connections": "add_ingest_files",
     "list_admin_connections": "administer_system",
-    "get_places_shown_route": "administer_system",
-    "put_places_shown_route": "administer_system",
     # 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place (Manage people), and its order (Administer system).
     "menu_route": "manage_people",
     "change_menu_route": "manage_people",

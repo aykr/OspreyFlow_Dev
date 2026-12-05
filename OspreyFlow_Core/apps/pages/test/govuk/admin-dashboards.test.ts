@@ -264,8 +264,8 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     const place = JSON.parse(readFileSync(join(PAGES_DIR, "test", "react-record", "admin-sections.json"), "utf8")) as { groups: { sections: { id: string; coming?: string }[] }[] };
     const built = place.groups.flatMap((g) => g.sections).filter((s) => s.coming === undefined).map((s) => s.id);
     // Themes (slice AD4b) is the GOV.UK tree's own section, with no React twin (T-5 (a)): the one section here that the place does not hold.
-    // Places and views (0.7.5 batch 5, slice A13; REQ-075) is the GOV.UK tree's own too, with no React twin, as Themes is.
-    expect([...SECTIONS.map((s) => s.id)].filter((id) => id !== "themes" && id !== "places").sort()).toEqual([...built].sort());
+    // Menu (0.7.5 lane B2, FC13; R101, which retired Places and views) is the GOV.UK tree's own too, with no React twin, as Themes is.
+    expect([...SECTIONS.map((s) => s.id)].filter((id) => id !== "themes" && id !== "menu").sort()).toEqual([...built].sort());
     expect(SECTIONS.map((s) => s.id)).toContain("themes");
   });
 

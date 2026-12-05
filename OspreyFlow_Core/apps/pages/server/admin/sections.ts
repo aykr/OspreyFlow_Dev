@@ -22,7 +22,6 @@ import { audit } from "./audit.js";
 import { demoPacks } from "./demoPacks.js";
 import { dashboards } from "./dashboards.js";
 import { themes } from "./themes.js";
-import { places } from "./places.js";
 import { menu } from "./menu.js";
 
 // One section to a line, in any order: the menu is ordered by each section's group and place (`page.ts`, `navGroups`).
@@ -41,6 +40,5 @@ export const SECTIONS: readonly AdminSection[] = [
   demoPacks,
   dashboards,
   themes,
-  places,
   menu,
 ];
