@@ -49,12 +49,35 @@ def post_new_case(
     from uuid import uuid4
 
     sent = headers or {}
-    made = client.post("/v1/datasets", headers=sent, json={"name": f"Test data {uuid4().hex[:12]}"})
+    made = _made_as_load_data_would(client, sent, f"Test data {uuid4().hex[:12]}")
     assert made.status_code == 201, made.text
     case: dict[str, object] = {"dataset_ids": [made.json()["id"]], **body}
     if name is not None:
         case["name"] = name
     return client.post("/v1/investigations", headers=sent, json=case)
+
+
+def _made_as_load_data_would(client: Any, headers: dict[str, str], name: str) -> Any:
+    """`POST /v1/datasets` for the caller's unit, its Load data right (C2, R101: `edit_pipelines`, a Data engineer's) taken
+    as held for this one request: the dataset an engineer of the unit would have made before the case. Every other check
+    the route makes (the caller, their unit) stands. If the right on the route changes, this fails, naming it."""
+    from fastapi.routing import APIRoute
+
+    from schemas.rights import Right
+
+    app = client.app
+    route = next(r for r in app.routes
+                 if isinstance(r, APIRoute) and r.path == "/v1/datasets" and "POST" in (r.methods or ()))  # fmt: skip
+    checks = [d.call for d in route.dependant.dependencies
+              if getattr(d.call, "required_right", None) == Right.EDIT_PIPELINES]  # fmt: skip
+    assert checks, "POST /v1/datasets no longer asks edit_pipelines: change post_new_case with it"
+    for check in checks:
+        app.dependency_overrides[check] = lambda: None
+    try:
+        return client.post("/v1/datasets", headers=headers, json={"name": name})
+    finally:
+        for check in checks:
+            app.dependency_overrides.pop(check, None)
 
 
 #: The layer `in_a_case_with_a_layer` holds for a test.

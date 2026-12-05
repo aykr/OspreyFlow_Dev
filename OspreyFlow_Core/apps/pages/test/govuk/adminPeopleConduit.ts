@@ -445,7 +445,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (!works || who === undefined) return send(409, { detail: { error: "cannot_be_the_author", message: `${account} can't be this case's Author: its Author is an Analyst in ${found.unit} who can sign in` } });
       found.authors = [{ id: account, name: who.name }];
       found.no_author = false;
-      return send(204);
+      return send(204, "");
     }
     // R89: a unit added (POST, 201; 409 `unit_taken` ignoring case and spacing; 422 a blank name) or removed (DELETE, 204; 409
     // `unit_not_empty` while a person belongs to it; 404 one not listed), each behind `manage_people`.
@@ -463,7 +463,7 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
         if (!options.units.includes(name)) return send(404, { detail: { error: "unit_not_found", message: `${name} is not on the list` } });
         if (options.people.some((p) => p.org_unit === name) || (options.cases ?? []).some((c) => c.unit === name)) return send(409, { detail: { error: "unit_not_empty", message: `${name} can be removed only when no person, dataset or case belongs to it` } });
         options.units = options.units.filter((u) => u !== name);
-        return send(204);
+        return send(204, "");
       }
       let given: unknown;
       try {

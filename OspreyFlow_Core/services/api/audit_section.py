@@ -334,6 +334,10 @@ READS_AND_OTHER_PREFIXES: tuple[str, ...] = ("compute_", "dry_run_layer_")
 #: Classified before their writer is on main; none since case's L3.4. The check that a kind's
 #: action is written (`test_every_kinds_action_is_one_the_conduit_records`) leaves these alone.
 AWAITED_ACTIONS: frozenset[str] = frozenset()
+#: Written no longer, but still in the stream from before, so still classified: a kind's filter finds the old rows, and
+#: their words are shown as before. A dashboard's grant by a case's Author went with C4 (ADR-052 Amendment 14:
+#: Admin › Dashboards chooses each dashboard's cases). The same check leaves these alone, and holds that nothing writes them.
+RETIRED_ACTIONS: frozenset[str] = frozenset({"grant_access", "revoke_access"})
 
 #: The kinds whose words the reader's own section shows them, and the right that section needs.
 WORDS_SHOWN_WITH: dict[str, Right] = {

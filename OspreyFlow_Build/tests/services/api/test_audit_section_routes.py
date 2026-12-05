@@ -448,7 +448,7 @@ def test_every_kinds_action_is_one_the_conduit_records() -> None:
     misspelt)."""
     import pathlib
 
-    from services.api.audit_section import AWAITED_ACTIONS, KIND_ACTIONS, READS_AND_OTHER
+    from services.api.audit_section import AWAITED_ACTIONS, KIND_ACTIONS, READS_AND_OTHER, RETIRED_ACTIONS
 
     core = pathlib.Path(__file__).resolve().parents[4] / "OspreyFlow_Core"
     source = "\n".join(
@@ -456,8 +456,12 @@ def test_every_kinds_action_is_one_the_conduit_records() -> None:
         if p.name != "audit_section.py"
     )  # fmt: skip
     named = [*(a for actions in KIND_ACTIONS.values() for a in actions), *READS_AND_OTHER]
-    missing = [a for a in named if f'"{a}"' not in source and a not in AWAITED_ACTIONS]
+    missing = [a for a in named if f'"{a}"' not in source and a not in AWAITED_ACTIONS | RETIRED_ACTIONS]
     assert missing == []
+    # A retired action is classified, so its old rows keep their kind, and written nowhere: one written again is no longer
+    # retired, and leaves the list (red if `RETIRED_ACTIONS` names one the Conduit still records, or one no kind lists).
+    assert RETIRED_ACTIONS <= set(named)
+    assert [a for a in sorted(RETIRED_ACTIONS) if f'"{a}"' in source] == []
     # Classified ahead of case's L3.4, and classified as loads and promotions.
     assert AWAITED_ACTIONS <= set(KIND_ACTIONS["loads_and_promotions"])
 
