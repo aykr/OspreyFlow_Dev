@@ -62,6 +62,7 @@
 {% endif %}<h2 id="reach">{{ words.reachHeading(view.person.name) }}</h2>
 {% if view.reach %}{{ summaryList({ rows: view.reach }) }}
 <p>{{ words.reachSays }}</p>
+{% elif view.reachNotYours %}<p>{{ words.reachNotYours(view.person.name) }}</p>
 {% else %}<p>{{ words.reachUnread }}</p>
 {% endif %}<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
 {% elif view.kind == "message" %}

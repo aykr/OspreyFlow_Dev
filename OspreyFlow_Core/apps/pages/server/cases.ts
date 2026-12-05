@@ -106,6 +106,7 @@ import {
   DATASET_REFUSED_CODE,
   HOME_CASE_KEPT,
   SETTINGS_WORDS,
+  authorCandidatesOf,
   changeBody,
   changeRadios,
   handOverHref,
@@ -418,6 +419,15 @@ async function drawSettings(req: Request, res: Response, conduit: Conduit, caseI
   const mayChange = view.author && holds === true;
   // An edit page for someone it is not offered to is a page that is not there.
   if (edit !== undefined && !mayChange) return notFound(res);
+  // The Hand over's choice (the access pages review M1): the people who may be the Author, by account id, from the route.
+  let candidates: { value: string; text: string; checked: boolean }[] | undefined;
+  if (edit === "author") {
+    const offered = await ask(conduit, { path: v1("investigations", caseId, "author-candidates") });
+    if (offered?.status === 401) return ended(res, title);
+    const people = offered?.status === 200 ? authorCandidatesOf(offered.json) : undefined;
+    if (people === undefined) return unreadable();
+    candidates = people.map((p) => ({ value: p.id, text: p.name, checked: p.id === over?.typed }));
+  }
   let change: { radios: ReturnType<typeof changeRadios> } | undefined;
   if (mayChange && edit === undefined) {
     const offered = await ask(conduit, { path: v1("datasets") });
@@ -442,6 +452,7 @@ async function drawSettings(req: Request, res: Response, conduit: Conduit, caseI
       renameHref: renameHref(caseId),
       handOverHref: handOverHref(caseId),
       settingsHref: settingsHref(caseId),
+      candidates,
       typed: over?.typed,
       // The settings need the case's level alone; About this case, in the bar, only for a holder of `investigate` (the R54 review's M1).
       caseBar: { investigates: rights?.status === 200 ? investigates(rights.json) : undefined },
@@ -534,11 +545,15 @@ async function handPost(req: Request, res: Response, body: Record<string, unknow
   const again = (status: number, text: string): Promise<void> => drawSettings(req, res, conduit, caseId, { status, problem: { text, choice: true }, typed }, "author");
   const account = typed.trim();
   if (account === "" || account.includes("/") || account === "." || account === "..") return again(422, SETTINGS_WORDS.enterAuthor);
+  // The chosen person's name, for the banner, from the same list the page offered (the access pages review M1).
+  const listed = await ask(conduit, { path: v1("investigations", caseId, "author-candidates") });
+  if (listed?.status === 401) return ended(res, SETTINGS_WORDS.handTitle);
+  const named = listed?.status === 200 ? authorCandidatesOf(listed.json)?.find((p) => p.id === account)?.name : undefined;
   const reply = await ask(conduit, { method: "PUT", path: v1("investigations", caseId, "author", account) });
   if (reply === undefined || reply.status >= 500) return writeFailed();
   if (reply.status === 401) return ended(res, SETTINGS_WORDS.handTitle);
   if (reply.status === 200) {
-    req.session.settingsDone = { caseId, said: SETTINGS_WORDS.nowAuthor(account) };
+    req.session.settingsDone = { caseId, said: SETTINGS_WORDS.nowAuthor(named ?? SETTINGS_WORDS.noName) };
     res.redirect(303, settingsHref(caseId));
     return;
   }

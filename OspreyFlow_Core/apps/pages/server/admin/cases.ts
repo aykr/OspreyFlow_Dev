@@ -3,8 +3,8 @@
  * prototype's screen, wave 2f; Change Author moved here from People's "cases with no Author" offer):
  *
  *   GET   /admin?section=cases                  GET /v1/admin/cases: every case of the unit, its dataset, unit and Author, No Author flagged
- *   GET   /admin?section=cases&case=<id>        the same read: the case's page with Change Author (the new Author's sign-in name: Admin's
- *                                               people list is `manage_people`'s, not this section's right; the access lane's report)
+ *   GET   /admin?section=cases&case=<id>        the same read, then GET /v1/admin/cases/{case}/author-candidates: the case's page with
+ *                                               Change Author, the people who may be its Author as radios, each sending the account id
  *   POST  /admin?section=cases  action=author   PUT /v1/admin/cases/{case}/authors/{account}, then a 303 and a banner said once
  *
  * The routes are behind `administer_system` (`test_admin_cases_and_reach_route_store.py`, `test_case_author_routes_store.py`); a refusal
@@ -15,6 +15,7 @@ import type { Request } from "express";
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
 import { ADMIN_CASES_WORDS as W, CASES_SECTION_HREF, adminCaseHref, adminCasesOf } from "../views/adminCasesWords.js";
+import { authorCandidatesOf } from "../views/caseSettingsWords.js";
 import { refusalWords } from "../views/studioWords.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, SectionOutcome } from "./section.js";
@@ -56,7 +57,15 @@ async function draw(req: Request, conduit: Conduit, caseId: string | undefined, 
   const row = rows.find((r) => r.id === caseId);
   if (row === undefined) return { kind: "not-found" };
   const problem = over?.problem === "cannot" ? W.cannot(row.unit) : over?.problem;
-  return page(over?.status ?? 200, { kind: "case", row, typed: over?.typed ?? "", problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
+  // Change Author's choice (the access pages review M1): the people who may be the Author, by account id, from the route.
+  const offered = await ask(conduit, v1("admin", "cases", caseId, "author-candidates"));
+  if (offered === undefined) return message(502, W.unreadable);
+  if (offered.status === 401) return ended();
+  if (offered.status === 404) return { kind: "not-found" };
+  const people = offered.status === 200 ? authorCandidatesOf(offered.json) : undefined;
+  if (people === undefined) return message(502, W.unreadable);
+  const candidates = people.map((p) => ({ value: p.id, text: p.name, checked: p.id === over?.typed }));
+  return page(over?.status ?? 200, { kind: "case", row, candidates, typed: over?.typed ?? "", problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
 }
 
 async function casesGet(req: Request, access: Access): Promise<SectionOutcome> {
@@ -84,11 +93,14 @@ async function casesPost(req: Request, access: Access): Promise<SectionOutcome> 
   if (refused(list)) return { kind: "not-found" };
   const row = list.status === 200 ? adminCasesOf(list.json)?.find((r) => r.id === caseId) : undefined;
   if (row === undefined) return { kind: "not-found" };
+  // The chosen person's name, for the banner, from the same list the page offered.
+  const listed = await ask(access.conduit, v1("admin", "cases", caseId, "author-candidates"));
+  const named = listed?.status === 200 ? authorCandidatesOf(listed.json)?.find((p) => p.id === account)?.name : undefined;
   const reply = await write(access.conduit, { method: "PUT", path: v1("admin", "cases", caseId, "authors", account) });
   if (reply === undefined || reply.status >= 500) return message(502, W.notDone);
   if (reply.status === 401) return ended();
   if (reply.status === 204) {
-    req.session.casesSaid = W.changed(account, row.name);
+    req.session.casesSaid = W.changed(named ?? account, row.name);
     return { kind: "see-other", location: CASES_SECTION_HREF };
   }
   const code = (reply.json as { detail?: { error?: unknown } } | null | undefined)?.detail?.error;

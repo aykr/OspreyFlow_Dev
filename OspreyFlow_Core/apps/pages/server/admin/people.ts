@@ -250,6 +250,8 @@ async function personPage(conduit: Conduit, person: Person, status: number, kept
   const reachReply = await ask(conduit, v1("admin", "people", person.id, "reach"));
   if (reachReply?.status === 401) return ended(reachReply.json);
   const reach = reachReply?.status === 200 ? reachRowsOf(reachReply.json) : undefined;
+  // The route's 404: a person not of this administrator's unit (the access pages review S2), said so, not as unread.
+  const reachNotYours = reachReply?.status === 404;
   // What the page offers besides the forms (slice AD3e2): *Disable…* or *Enable*, and *Remove…* on Keycloak for anyone but a service account.
   const here = `${PEOPLE_HREF}&person=${encodeURIComponent(person.id)}`;
   const lifecycle = {
@@ -266,7 +268,7 @@ async function personPage(conduit: Conduit, person: Person, status: number, kept
   return personOutcome(
     status,
     person,
-    { kind: "person", person, rolesForm, accessForm, unitChoices: unitChoices ?? [], offList, reach: reach ?? null, lifecycle, errors, errorOn, form: kept.form ?? null, said: kept.said ?? null },
+    { kind: "person", person, rolesForm, accessForm, unitChoices: unitChoices ?? [], offList, reach: reach ?? null, reachNotYours, lifecycle, errors, errorOn, form: kept.form ?? null, said: kept.said ?? null },
     true,
     offer.giver,
   );

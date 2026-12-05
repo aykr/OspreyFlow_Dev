@@ -50,6 +50,8 @@ export const ADMIN_PERSON_WORDS = {
   reachNoCodes: "None",
   reachSays: "Within these, their clearance and handling codes decide, item by item, what they see.",
   reachUnread: "What this person can reach could not be read just now.",
+  // The access pages review S2: the route's 404 is a person of another unit (or of none on the list) to this administrator.
+  reachNotYours: (name: string): string => `${name} is not of your unit, so what they can reach is not shown here.`,
   codes: "Handling codes they may receive",
   noCodes: "You hold no handling code to give.",
   saveAccess: "Save access",

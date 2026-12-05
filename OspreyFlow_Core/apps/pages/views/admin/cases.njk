@@ -9,7 +9,7 @@
 {% from "ui/notification.njk" import notification %}
 {% from "ui/summaryList.njk" import summaryList %}
 {% from "ui/table.njk" import table %}
-{% from "ui/textField.njk" import textField %}
+{% from "ui/radios.njk" import radios %}
 {% from "ui/tag.njk" import tag %}
 {% from "ui/warning.njk" import warning %}
 {% block section %}
@@ -38,8 +38,12 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="author">
 <input type="hidden" name="case" value="{{ view.row.id }}">
-{{ textField({ name: "account", id: "account", label: words.newAuthor, hint: words.changeHint(view.row.unit), value: view.typed, error: view.problem, width: "medium", autocomplete: "off" }) }}
+{% if view.candidates.length %}
+{{ radios({ name: "account", id: "account", legend: words.newAuthor, hint: words.changeHint(view.row.unit), items: view.candidates, error: view.problem }) }}
 {{ button({ text: words.change }) }}
+{% else %}
+<p>{{ words.noCandidate(view.row.unit) }}</p>
+{% endif %}
 </form>
 <p><a href="{{ sectionHref }}">{{ words.toCases }}</a></p>
 {% elif view.kind == "ended" %}

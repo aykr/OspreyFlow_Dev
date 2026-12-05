@@ -105,8 +105,9 @@ export const SETTINGS_WORDS = {
   handTitle: "Hand the case over",
   handSays: "The new Author names the case, hands it over and sends its additions to the dataset. You keep working it as an Analyst in the unit.",
   newAuthor: "New Author",
-  newAuthorHint: (unit: string): string => `An Analyst in ${unit}: the name they sign in with.`,
-  enterAuthor: "Enter the new Author's sign-in name",
+  newAuthorHint: (unit: string): string => `An Analyst in ${unit}.`,
+  enterAuthor: "Choose the new Author",
+  noCandidate: (unit: string): string => `Nobody else in ${unit} who can sign in works cases, so there is no one to hand the case to.`,
   cannotBeAuthor: (unit: string): string => `That person can't be this case's Author: its Author is an Analyst in ${unit} who can sign in.`,
   homeCaseAuthor: "This case is its dataset's home case: its Authors are the dataset's owners, who change in Admin › Datasets.",
   nowAuthor: (who: string): string => `${who} is now the Author.`,
@@ -120,6 +121,25 @@ export const DATASETS_CHANGE_FIELDS = ["dataset_ids"] as const;
 export const HOME_CASE_KEPT = "home_case_kept";
 export const DATASET_REFUSED_CODE = "dataset_refused";
 export const CANNOT_BE_THE_AUTHOR = "cannot_be_the_author";
+
+/** One person who may be the case's Author (`GET …/author-candidates`): their account id, sent, and their name, drawn. */
+export interface AuthorCandidate {
+  id: string;
+  name: string;
+}
+
+/** `GET …/author-candidates` (and Admin's), read strictly in the order sent; `undefined` when it is not the route's answer. */
+export function authorCandidatesOf(body: unknown): AuthorCandidate[] | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const out: AuthorCandidate[] = [];
+  for (const row of body as unknown[]) {
+    if (typeof row !== "object" || row === null || Array.isArray(row)) return undefined;
+    const { id, name } = row as Record<string, unknown>;
+    if (typeof id !== "string" || id === "" || typeof name !== "string") return undefined;
+    out.push({ id, name });
+  }
+  return out;
+}
 
 /** Each model the settings page reads: the fields it draws and the fields it leaves out (Scenario CS names the same). */
 export const SETTINGS_CENSUS = {
