@@ -1,19 +1,20 @@
-"""Part A2, through *Run now*: the route's own scoping (`get_principal`, `scope_to_case`) stamps a
-Studio load with its case's dataset and confines the loader to it (ADR-099 decisions 2–4,
-ADR-102 Amendment 3).
+"""Part A2, through *Run now*: the route's own scoping (`get_principal`, `scope_to_dataset`) stamps a
+Studio load with the dataset its case loads into and confines the loader to it (ADR-099 decisions
+2–4, ADR-102 Amendment 3; the route is the dataset's since ADR-140 Amendment 25).
 
 `test_studio_load_stamps_its_case_dataset_live.py` drives the scheduler's `check_case`; this file
-drives `POST /v1/investigations/{case}/ingest/recipes/{recipe}/run` through the ASGI app in process
+drives `POST /v1/datasets/{dataset}/ingest/recipes/{recipe}/run` through the ASGI app in process
 (httpx's `ASGITransport`, on the test's own event loop, which the real stores' pools belong to).
 The route runs with the real `get_principal`, the real case and dataset stores in Postgres, and the
 Conduit's stamping graph over real ArcadeDB. The loader's answer and what they read are the same
-whether or not another case, reading another dataset, loaded the same pair first. Red with
-`scope_to_case` taken out of `get_principal`, and with its stamp kept but its confinement dropped.
+whether or not another dataset's own pipeline loaded the same pair into it first. Red with
+`scope_to_dataset` taken out of `get_principal`, and with its stamp kept but its confinement dropped.
 
 Every stand-in, so the claim is no wider than the test:
 - the token resolver (`_Accounts`) maps a bearer token to its account: identity is not under test,
   what `get_principal` does with it is;
-- the recipe store (`_Recipes`) grants the one published draft to any principal;
+- the recipe store (`_Recipes`) grants each published draft to a principal reaching its dataset
+  alone, as the real one does (`reach_clause`): a pipeline is its dataset's, run only through it;
 - the app's state (`_Held`) answers every name it is not given with a store holding nothing;
 - `_execute_recipe_run` is replaced by `run_published_recipe` over `deps.graph`, as in the other two
   live files, so the rule gate, `run_published_pipeline` and the change stream are not driven;
@@ -38,6 +39,7 @@ from schemas.domain import Principal
 from services.api.app import app
 from services.api.dataset_scope import scope_to_case
 from services.api.studio_publish import run_published_recipe
+from services.api.studio_recipes import StudioRecipeNotFoundError
 from starlette.datastructures import State
 
 from tests.ingest.recipe_test_support import local_staging  # noqa: F401 (the autouse fixture)
@@ -71,13 +73,16 @@ class _Accounts:
 
 
 class _Recipes:
-    """Stands in for the recipe store: the one published draft, for any reader in its unit."""
+    """Stands in for the recipe store: each published draft, for a reader reaching its dataset."""
 
-    def __init__(self, draft: Any) -> None:
-        self.draft = draft
+    def __init__(self, *drafts: Any) -> None:
+        self.drafts = {d.recipe_id: d for d in drafts}
 
     async def get_authorized(self, recipe_id: str, principal: Principal) -> Any:
-        return self.draft
+        draft = self.drafts.get(recipe_id)
+        if draft is None or draft.dataset_id not in (principal.datasets or []):
+            raise StudioRecipeNotFoundError(recipe_id)
+        return draft
 
     async def verified_sources(self, recipe_id: str, version: int) -> None:
         return None
@@ -118,6 +123,19 @@ def routed(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     app.dependency_overrides.clear()
 
 
+def _its_own_pipeline(repo: Path, draft: Any, dataset: str) -> Any:
+    """The same published pipeline under an id of its own, of `dataset`: its row keys are its own,
+    as `fresh_published_draft` makes them."""
+    from services.api.studio_publish import serialise_recipe
+    from services.ingest.recipe_loader import load_recipe
+
+    fresh = f"private-cash-{new_id().lower()}"
+    recipe = load_recipe(repo / draft.git_path).model_copy(update={"id": fresh})
+    git_path = f"recipes/{fresh}.yaml"
+    (repo / git_path).write_text(serialise_recipe(recipe))
+    return draft.model_copy(update={"recipe_id": fresh, "git_path": git_path, "dataset_id": dataset})
+
+
 def _loader(name: str) -> Principal:
     return Principal(
         id=f"{name}-{new_id()}", clearance="SECRET", org_unit="unit-1", roles=["loader"]
@@ -129,11 +147,12 @@ async def _run_now(
     client: httpx.AsyncClient,
     accounts: _Accounts,
     who: Principal,
-    case: str,
+    dataset: str,
+    recipe_id: str,
 ) -> dict[str, Any]:
     accounts.by_token[who.id] = who
     response = await client.post(
-        f"/v1/investigations/{case}/ingest/recipes/{world.draft.recipe_id}/run",
+        f"/v1/datasets/{dataset}/ingest/recipes/{recipe_id}/run",
         headers={"Authorization": f"Bearer {who.id}"},
         json={},
     )
@@ -156,12 +175,16 @@ async def _told(
     repo, draft = fresh_published_draft(tmp_path / ("beside" if beside else "alone"))
     _write(Path(draft.source_location), [PAIR])
     loader, other = _loader("loader"), _loader("other")
-    ours = await _case(stores, loader, await _dataset(stores, loader))
-    theirs = await _case(stores, other, await _dataset(stores, other))
+    our_dataset, their_dataset = await _dataset(stores, loader), await _dataset(stores, other)
+    ours = await _case(stores, loader, our_dataset)
+    await _case(stores, other, their_dataset)
+    # Each dataset's own pipeline over the same file: a pipeline is run only through its dataset.
+    draft = draft.model_copy(update={"dataset_id": our_dataset})
+    theirs = _its_own_pipeline(repo, draft, their_dataset)
 
     async def execute(deps: Any, **kwargs: Any) -> Any:
         return await run_published_recipe(
-            draft, kwargs["principal"], graph=deps.graph, ontology=ONTOLOGY, load_id=new_id(),
+            kwargs["recipe"], kwargs["principal"], graph=deps.graph, ontology=ONTOLOGY, load_id=new_id(),
             investigation_scope=kwargs["investigation_id"], repo_root=repo, analytics=None,
             media=kwargs["media"], scheme=SCHEME, sink=kwargs["sink"],
         )  # fmt: skip
@@ -177,7 +200,7 @@ async def _told(
         state.investigations = stores.cases
         state.datasets = stores.datasets
         state.recipe_runs = stores.runs
-        state.studio_recipes = _Recipes(draft)
+        state.studio_recipes = _Recipes(draft, theirs)
         state.principal_resolver = accounts
         state.handling_scheme = SCHEME
         state.ontology = ONTOLOGY
@@ -193,8 +216,8 @@ async def _told(
         ) as client:
             world = World(stores, graph, repo, draft, monkeypatch)
             if beside:
-                await _run_now(world, client, accounts, other, theirs)
-            said = await _run_now(world, client, accounts, loader, ours)
+                await _run_now(world, client, accounts, other, their_dataset, theirs.recipe_id)
+            said = await _run_now(world, client, accounts, loader, our_dataset, draft.recipe_id)
         read = await world.reads(await scope_to_case(loader, ours, stores.datasets))
     return {"said": said, "read": read}
 

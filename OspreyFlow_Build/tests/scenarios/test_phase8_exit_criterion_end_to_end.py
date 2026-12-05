@@ -938,7 +938,8 @@ def test_phase8_exit_criterion_end_to_end(
                 )
             )
             run_b13 = client.post(
-                f"/v1/investigations/{inv_b_id}/ingest/recipes/{recipe_id_b13}/run",
+                # ADR-140 Amendment 25: the run is the dataset's, the one case B loads into.
+                f"/v1/datasets/{dataset_for(PRINCIPAL)}/ingest/recipes/{recipe_id_b13}/run",
                 headers=headers,
                 json={},
             )
@@ -1014,7 +1015,8 @@ def test_phase8_exit_criterion_end_to_end(
                 )
             )
             run_b20 = client.post(
-                f"/v1/investigations/{inv_b_id}/ingest/recipes/{recipe_id_b20}/run",
+                # ADR-140 Amendment 25: the run is the dataset's, the one case B loads into.
+                f"/v1/datasets/{dataset_for(PRINCIPAL)}/ingest/recipes/{recipe_id_b20}/run",
                 headers=headers,
                 json={},
             )
