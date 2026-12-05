@@ -22314,8 +22314,9 @@ async def my_needs_you_route(
     proposals: list[NeedsYouProposals] = []
     if Right.ACCEPT_TYPES in rights_for(principal.roles):
         reached = await needs_you_module.reached_datasets(
-            principal, investigations.list_for, datasets.ids_of_case
-        )
+            principal, investigations.list_for, datasets.ids_of_case,
+            of_unit=await unit_datasets(principal, datasets),
+        )  # fmt: skip
         held = await datasets.egress_of(reached) if reached else {}
         names = {d: held[d].name for d in reached if d in held}
 
