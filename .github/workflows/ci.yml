@@ -1070,6 +1070,9 @@ jobs:
       - run: uv sync
       - name: Start Ollama and pull the ADR-020-pinned models
         run: |
+          # A cancelled run on the owner's runners leaves these behind; start clean (owner, 5 December 2026).
+          docker rm -f ollama speaches litellm 2>/dev/null || true
+          docker network rm model-port-ci 2>/dev/null || true
           docker network create model-port-ci
           docker run -d --name ollama --network model-port-ci -p 11434:11434 \
             ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3
@@ -1156,6 +1159,9 @@ jobs:
       - run: uv sync
       - name: Start Ollama and pull the ADR-020-pinned vision model
         run: |
+          # A cancelled run on the owner's runners leaves these behind; start clean (owner, 5 December 2026).
+          docker rm -f ollama speaches litellm 2>/dev/null || true
+          docker network rm model-port-ci 2>/dev/null || true
           docker network create model-port-ci
           docker run -d --name ollama --network model-port-ci -p 11434:11434 \
             ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3
@@ -1548,7 +1554,8 @@ jobs:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Starts the real proxy in Docker: needs the ordinary (root) Docker socket (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
