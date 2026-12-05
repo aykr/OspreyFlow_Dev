@@ -88,6 +88,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/ingest/candidates/{candidate_id}/accept"): E,
     ("POST", P + "/ingest/candidates/{candidate_id}/reject"): E,
     ("GET", P + "/dossier/documents/{document_id}"): V,
+    # The security batch S6: an item's documents are a read, at Viewer (and `investigate`).
+    ("GET", P + "/nodes/{node_id}/documents"): V,
     ("GET", P + "/history"): V,
     ("GET", P + "/data-feeds"): V,  # ADR-110 decision 9
     ("GET", P + "/ingest/recipes/{recipe_id}/runs"): V,  # ADR-110 decision 7
@@ -108,6 +110,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/assumptions"): V,
     # Link notes (ADR-075): reading is Viewer; adding, changing and removing a note changes the case.
     ("GET", P + "/links/{edge_id}/notes"): V,
+    # The security batch S5: a link's end types are a read, at Viewer (and `investigate`).
+    ("GET", P + "/links/{edge_id}/ends"): V,
     ("POST", P + "/links/{edge_id}/notes"): E,
     ("PUT", P + "/links/{edge_id}/notes/{note_id}"): E,
     ("DELETE", P + "/links/{edge_id}/notes/{note_id}"): E,
@@ -304,6 +308,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/questions/candidates/{candidate_id}/accept"): E,
     ("POST", P + "/questions/candidates/{candidate_id}/reject"): E,
     ("POST", P + "/export"): E,
+    # The security batch S7: listing a case's site plans is a read, at Viewer (and `investigate`).
+    ("GET", P + "/sites"): V,
     ("POST", P + "/sites"): E,
     ("GET", P + "/sites/{site_id}"): V,
     ("GET", P + "/sites/{site_id}/image"): V,
