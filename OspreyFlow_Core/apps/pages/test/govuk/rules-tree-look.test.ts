@@ -3,7 +3,7 @@
  * step 1; wave2f's Rules and alerts; group 4's gap rows 12 and 13), and drawn for what the reader can open (the frame answers review,
  * should-fix 2: the navigation sends a Reports reader into the place, so its tree shows them only pages they can open).
  * Which test fails (rule 12):
- *  - `/alert-queue` with no case drawing no tree, or not with Open alerts current (row 12)                          -> RT1
+ *  - `/alert-queue` with no case drawing no tree, or not with Open alerts current (row 12), or leaves that need a case (S2) -> RT1
  *  - the tree with no "Rules and alerts" title, the current leaf not marked, the page with no caption, "Alert queue"  -> RT2 (row 13)
  *  - an empty queue said as a bare sentence, not the walkthrough's inset with its next step                          -> RT3 (row 13)
  *  - a leaf drawn to a page the reader cannot open, on a page that reads no rights (hold review S4)                   -> RT4, RT4b
@@ -47,7 +47,7 @@ describe("Reports out of Rules and alerts (owner, 5 December 2026, 14:55; the fi
 });
 
 describe("Rules and alerts' tree, as the walkthrough draws it", () => {
-  it("RT1: the all-cases queue, where the navigation lands, draws the tree with Open alerts current; a leaf that needs a case is words", async () => {
+  it("RT1: the all-cases queue, where the navigation lands, draws the tree with Open alerts current; a leaf that needs a case is left out until one is chosen (hold review S2)", async () => {
     const page = await openPage("/alert-queue", { recording: "b4-queue-one-alert" });
     expect(page.status).toBe(200);
     const d = doc(page.html);
@@ -56,6 +56,9 @@ describe("Rules and alerts' tree, as the walkthrough draws it", () => {
     // Closed alerts is this page's own filter, so a link; a leaf whose page needs a case is words until one is chosen.
     expect(nav(d)?.querySelector("a[href='/alert-queue?status=closed']")).not.toBeNull();
     expect(Array.from(nav(d)?.querySelectorAll("a") ?? []).every((a) => !(a.getAttribute("href") ?? "").includes("case="))).toBe(true);
+    // No leaf drawn as bare words that look like a destination and do nothing (S2): the tree is the Alerts group alone.
+    expect(groups(d)).toEqual(["Alerts"]);
+    expect(leaves(d)).toEqual(["Open alerts", "Closed alerts"]);
   });
 
   it("RT2: the tree is titled Rules and alerts and marks its current leaf; the page is captioned Rules and alerts over its heading, Alerts", async () => {
