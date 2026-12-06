@@ -322,7 +322,7 @@ READS_AND_OTHER: tuple[str, ...] = (
     "read_person_ownership",
     "read_published_pack", "read_report_feed", "read_rule_audit", "read_rule_runs",
     "read_rule_versions", "read_trend", "refresh_pack_item", "register_dashboard",
-    "read_dashboard_cases", "choose_dashboard_cases",
+    "read_dashboard", "read_dashboard_cases", "choose_dashboard_cases",
     "remove_dashboard", "remove_investigation", "remove_pack_item", "rename_investigation",
     "reorder_pack", "restore_history_step", "rule_previewed", "run_extraction", "save_case_view",
     "save_trend", "search", "seed", "set_case_domains", "set_resolution_threshold",
