@@ -1404,3 +1404,10 @@ export const SAVED_VIEWS_PANEL_ACTIONS = defineActionRegistry("SAVED_VIEWS_PANEL
   "open-a-saved-view-from-the-panel-by-keyboard",
   "open-the-whole-case-from-the-panel-by-keyboard",
 ] as const);
+
+/** FC2 (R96, R97): the Analyse panel in the live graph's side column, on the GOV.UK pages: How are these connected? from From and To,
+ * found by keyboard; the panel's tabs (How are these connected?, Query, Metrics) opened by keyboard. `keyboard/analyse.spec.ts`. */
+export const ANALYSE_ACTIONS = defineActionRegistry("ANALYSE_ACTIONS", [
+  "find-how-two-items-are-connected-by-keyboard",
+  "open-the-analyse-tabs-by-keyboard",
+] as const);

@@ -254,6 +254,12 @@ function mount(): void {
     attachPanelFrame(root as unknown as PanelFrameRoot, store);
     // After the attach's own listener, so each draw here is on the attributes and the order it has just written.
     store.subscribe((state) => draw(root, state));
+    // FC2: a panel the page's address asked for (the server marks its content `data-open-asked`: the Analyse panel on
+    // `&analyse=…`) opens unfolded, once, on load; the reader's own folds otherwise stand.
+    for (const asked of Array.from(root.querySelectorAll("[data-open-asked]"))) {
+      const id = asked.closest("[data-panel-slot]")?.getAttribute("data-panel-slot") as SidePanelId | null;
+      if (id && store.getState().folded.includes(id)) store.getState().toggleFold(id);
+    }
     draw(root, store.getState());
     openAsked(root, store);
     containInnerScroll(root);

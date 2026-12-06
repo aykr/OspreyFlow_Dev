@@ -108,7 +108,7 @@ async function world(rights: string[] = ["investigate"], level: "viewer" | "edit
 
 const open = async (w: World, path: string): Promise<{ status: number; d: Document; html: string }> => {
   const res = await request(w.app).get(path).set("Cookie", w.cookie);
-  return { status: res.status, d: new JSDOM(res.text, { url: "https://pages.test/" }).window.document, html: res.text };
+  return { status: res.status, d: new JSDOM(res.text, { url: "https://pages.test/" } as never).window.document, html: res.text };
 };
 const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const panelOf = (d: Document): Element | null => d.querySelector("[data-panel-slot='connections']");

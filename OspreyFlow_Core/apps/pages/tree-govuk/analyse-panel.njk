@@ -7,7 +7,7 @@
 {% from "ui/radios.njk" import radios %}
 {% from "ui/select.njk" import select %}
 {% macro analysePanel(a, caseId) %}
-<div id="analyse" class="analyse-panel">
+<div id="analyse" class="analyse-panel"{% if a.asked %} data-open-asked{% endif %}>
 <nav aria-label="{{ a.words.tabsLabel }}"><ul class="analyse-panel__tabs">
 {% for t in a.tabs %}<li>{% if t.current %}<strong aria-current="page">{{ t.text }}</strong>{% else %}<a href="{{ t.href }}">{{ t.text }}</a>{% endif %}</li>
 {% endfor %}</ul></nav>

@@ -1,0 +1,66 @@
+// FC2 (R96, R97; `CLAUDE.md` rule 13): the Analyse panel on the case's graph, by keyboard alone. How are these connected? from From
+// and To: each end a radio chosen by Space, Up to left at 6, Find the connection by Enter, the steps said; the panel's tabs, each a link
+// opened by Enter, Query on to the query builder. No `page.mouse`, no `.click()`. `scripts-off/analyse.spec.ts` is the same walk with
+// no script.
+import { expect, test } from "@playwright/test";
+
+import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
+import { OFFERED_ANALYSE_ACTIONS } from "../../../server/analyse.js";
+import { ANALYSE_WORLD } from "../analyseWorld.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+test.describe("the Analyse panel by keyboard", () => {
+  test("AK1: How are these connected? by keyboard: From and To by Space, Find the connection by Enter, the steps said in order", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base, `${LIVE_PATH}&analyse=connected`);
+        const panel = page.locator("#analyse");
+        await panel.getByRole("group", { name: "From" }).getByRole("radio", { name: "Vance, Ryan" }).focus();
+        await page.keyboard.press("Space");
+        await panel.getByRole("group", { name: "To" }).getByRole("radio", { name: "07700 900418" }).focus();
+        await page.keyboard.press("Space");
+        await panel.getByRole("button", { name: "Find the connection" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#analyse [data-analyse-said]")).toHaveText("2 steps, shown on the graph:");
+        await expect(page.locator("#analyse [data-analyse-steps] li")).toHaveText(["Vance, Ryan", "USES → Seized handset", "CALLED → 07700 900418"]);
+        registerCovered("ANALYSE_ACTIONS", "find-how-two-items-are-connected-by-keyboard");
+      },
+      { analyse: ANALYSE_WORLD },
+    );
+  });
+
+  test("AK2: the panel's tabs by Enter: Metrics names the most connected, Query opens the query builder", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base, `${LIVE_PATH}&analyse=connected`);
+        await page.locator("#analyse").getByRole("link", { name: "Metrics" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#analyse [data-analyse-most] li").first()).toHaveText("Seized handset (2 links)");
+        await page.locator("#analyse").getByRole("link", { name: "Query" }).focus();
+        await page.keyboard.press("Enter");
+        await page.locator("#analyse").getByRole("link", { name: "Build a query" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/\/cases\/patterns\?case=/);
+        registerCovered("ANALYSE_ACTIONS", "open-the-analyse-tabs-by-keyboard");
+      },
+      { analyse: ANALYSE_WORLD },
+    );
+  });
+});
+
+// I7: every `ANALYSE_ACTIONS` id the panel offers was proved by a case above.
+test("AK9: every Analyse action the panel offers was proved by a case above", () => {
+  assertAllCovered("ANALYSE_ACTIONS", OFFERED_ANALYSE_ACTIONS);
+});

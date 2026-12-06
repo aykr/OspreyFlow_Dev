@@ -1,0 +1,42 @@
+// FC2 (R96, R97): the Analyse panel on the case's graph with scripts switched off: the panel is drawn by the server, its tabs are
+// links and How are these connected? a GET form, so the same walk completes by keyboard with no script, and the address keeps what was
+// asked. `../keyboard/analyse.spec.ts` is the same walk with scripts on.
+import { expect, test } from "@playwright/test";
+
+import { ANALYSE_WORLD } from "../analyseWorld.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+test.use({ javaScriptEnabled: false });
+
+test.describe("the Analyse panel with scripts switched off", () => {
+  test("AO1: How are these connected? completes by its form with no script; the tabs are links", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base, `${LIVE_PATH}&analyse=connected`);
+        const panel = page.locator("#analyse");
+        await panel.getByRole("group", { name: "From" }).getByRole("radio", { name: "Vance, Ryan" }).focus();
+        await page.keyboard.press("Space");
+        await panel.getByRole("group", { name: "To" }).getByRole("radio", { name: "07700 900418" }).focus();
+        await page.keyboard.press("Space");
+        await panel.getByRole("button", { name: "Find the connection" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]analyse=connected&source=n-ryan&target=n-phone&steps=6(&|$|#)/);
+        await expect(page.locator("#analyse [data-analyse-steps] li")).toHaveText(["Vance, Ryan", "USES → Seized handset", "CALLED → 07700 900418"]);
+        await page.locator("#analyse").getByRole("link", { name: "Metrics" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("#analyse [data-analyse-most] li")).toHaveText(["Seized handset (2 links)", "Vance, Ryan (2 links)", "07700 900418 (1 link)"]);
+      },
+      { analyse: ANALYSE_WORLD },
+    );
+  });
+});

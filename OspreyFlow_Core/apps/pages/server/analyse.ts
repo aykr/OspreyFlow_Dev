@@ -20,6 +20,9 @@ import type { Call, Reply } from "./conduit.js";
 import { ANALYSE_WORDS } from "./views/analyseWords.js";
 import { CONNECT_MOST } from "./searchConnect.js";
 
+/** The `ANALYSE_ACTIONS` ids the panel offers, each proved by a case in `keyboard/analyse.spec.ts`. */
+export const OFFERED_ANALYSE_ACTIONS = ["find-how-two-items-are-connected-by-keyboard", "open-the-analyse-tabs-by-keyboard"] as const;
+
 export type AnalyseTab = "connected" | "query" | "metrics";
 const TABS: readonly AnalyseTab[] = ["connected", "query", "metrics"];
 
@@ -42,6 +45,8 @@ interface Step {
 
 export interface AnalyseView {
   tab: AnalyseTab;
+  /** The address asked for the panel (`&analyse=`): it opens unfolded (`data-open-asked`). */
+  asked: boolean;
   tabs: { text: string; href: string | null; current: boolean }[];
   needsRight?: string;
   items: Item[];
@@ -103,6 +108,7 @@ export async function analysePanel(input: {
   const labels = new Map(items.map((i) => [i.id, i.label]));
   const view: AnalyseView = {
     tab,
+    asked: input.tab !== null,
     tabs: TABS.map((t) => ({ text: words.tabs[t], href: t === tab ? null : href(caseId, t), current: t === tab })),
     items,
     form: { source: "", target: "", steps: words.stepsDefault },
