@@ -576,6 +576,7 @@
    "analyst": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -615,6 +616,7 @@
    "cleared": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -654,6 +656,7 @@
    "viewer": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -717,6 +720,7 @@
    "unshared": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -756,6 +760,7 @@
    "elsewhere": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
