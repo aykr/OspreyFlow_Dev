@@ -63,6 +63,39 @@ test("GK4: Move the legend, whole in a legend taller than the canvas, is reached
   );
 });
 
+// The owner's look of 6 December 2026, 17:08, item 4: More, on the toolbar's one row, opened by Enter; Tab reaches its tools in
+// order, Enter on one acts and closes More with the focus back on it; Escape closes it the same way.
+test("GK9: More by Enter opens the less-used tools; Enter on Grid acts and closes it; Escape closes it; the focus goes back to More", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base);
+      await expect(page.locator(READY)).toHaveCount(1);
+      const more = page.locator("details.live-graph__more");
+      const summary = more.locator("summary");
+      for (let i = 0; i < 200 && !(await summary.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+      await expect(summary).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(more).toHaveAttribute("open", "");
+      await page.keyboard.press("Tab");
+      const grid = more.locator('button[data-action="grid"]');
+      await expect(grid).toBeFocused();
+      await expect(grid).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Enter");
+      await expect(grid).toHaveAttribute("aria-pressed", "false");
+      await expect(more).not.toHaveAttribute("open", "");
+      await expect(summary).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(more).toHaveAttribute("open", "");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Escape");
+      await expect(more).not.toHaveAttribute("open", "");
+      await expect(summary).toBeFocused();
+    },
+    { snapshots: [GAPS_SNAPSHOT], level: "editor" },
+  );
+});
+
 // The owner's look of 6 December 2026, 17:08, item 1: the item chosen by the keyboard is named once, by the Inspector's heading, with
 // no "Selected item" block above it; the next item by an arrow moves the name the canvas carries and the Inspector's heading together.
 test("GK8: an item chosen by Tab and an arrow is named by the Inspector alone, and the canvas carries its name", async ({ page }) => {

@@ -13,6 +13,8 @@
 //  - a pinned row printed in place over the content; the side column printed beside the graph, not after it      -> GP7 (item 7)
 //  - the item chosen named twice in the column, by a "Selected item" block above the Inspector; Drawn or Group shown
 //    empty; the canvas not carrying the chosen item's name, or naming one before anything is chosen                  -> GP8 (17:08 item 1)
+//  - an Editor's toolbar on more than one row at 1280; Grid, Show links or Clear the graph on the row, not under More;
+//    More left open once a tool in it is chosen                                                                    -> GP9 (17:08 item 4)
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -205,6 +207,50 @@ for (const width of [1280, 1440]) {
           expect(after).toBe(true);
         },
         WORLD,
+      );
+    });
+
+    test(`GP9: an Editor's toolbar is one row, the less-used tools under More, each chosen there closing it (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const canvas = page.getByRole("application", { name: "The case's live graph" });
+          await canvas.focus();
+          await expect(canvas).toHaveAttribute("data-selected", "1");
+          const bar = page.locator(".live-graph__toolbar");
+          // The row: Draw your graph, Layout, Communities, Ranking, Labels, Icons and More, every one on one line.
+          const tops = new Set<number>();
+          const shown: string[] = [];
+          for (const control of await bar.locator(":is(button, a[role='button'], select, summary)").all()) {
+            if (!(await control.isVisible())) continue;
+            const b = await control.boundingBox();
+            if (b) tops.add(Math.round((b.y + b.height / 2) / 12));
+            shown.push(((await control.getAttribute("aria-label")) ?? (await control.textContent()) ?? "").trim());
+          }
+          expect(tops.size, shown.join(", ")).toBe(1);
+          expect(right(await box(page, ".live-graph__toolbar summary"))).toBeLessThanOrEqual((await box(page, '[data-panel-frame="side"]')).x);
+          // Under More, folded: Grid, Show links among the view and Clear the graph (an Editor's), never on the row.
+          const more = bar.locator("details.live-graph__more");
+          await expect(more.locator("summary")).toHaveText("More");
+          for (const name of ["Grid", "Show links among the view", "Clear the graph"]) {
+            await expect(more.getByRole("button", { name, exact: true }), name).toBeHidden();
+          }
+          const canvasTop = (await box(page, "#graph")).y;
+          await more.locator("summary").click();
+          for (const name of ["Grid", "Show links among the view", "Clear the graph"]) {
+            await expect(more.getByRole("button", { name, exact: true }), name).toBeVisible();
+          }
+          // Opened, More lies over the canvas and moves nothing: the canvas's top is where it was.
+          expect((await box(page, "#graph")).y).toBe(canvasTop);
+          const grid = more.locator('button[data-action="grid"]');
+          await expect(grid).toHaveAttribute("aria-pressed", "true");
+          await grid.click();
+          await expect(grid).toHaveAttribute("aria-pressed", "false");
+          await expect(more).not.toHaveAttribute("open", "");
+        },
+        { ...WORLD, level: "editor" },
       );
     });
 

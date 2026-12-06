@@ -73,6 +73,24 @@ test("GO7: printed with no script, no row is pinned and the side column comes af
   );
 });
 
+// The owner's look of 6 December 2026, 17:08, item 4: with no script the canvas's tools, More among them, are not offered (each needs
+// the canvas); Draw your graph, a link, is the toolbar's one control and is followed by Enter.
+test("GO9: with no script More is not shown and Draw your graph is the toolbar's one control", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base);
+      const bar = page.locator(".live-graph__toolbar");
+      await expect(bar.locator("details.live-graph__more")).toHaveCount(1);
+      await expect(bar.locator("details.live-graph__more")).toBeHidden();
+      const shown: string[] = [];
+      for (const control of await bar.locator(":is(button, a, select, summary)").all()) if (await control.isVisible()) shown.push(((await control.textContent()) ?? "").trim());
+      expect(shown).toEqual(["Draw your graph"]);
+    },
+    { snapshots: [GAPS_SNAPSHOT], level: "editor" },
+  );
+});
+
 // The owner's look of 6 December 2026, 17:08, item 1: with no script nothing is chosen on a canvas, and no "Selected item" block or
 // "Item" row is shown; the server's Inspector for `&node=` is the one place an item is named.
 test("GO8: with no script no Selected item block is shown, with or without an item in the address", async ({ page }) => {
