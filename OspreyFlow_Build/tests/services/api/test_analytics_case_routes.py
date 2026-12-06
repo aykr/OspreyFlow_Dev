@@ -28,6 +28,7 @@ from services.api.app import (
     app,
     get_analytics,
     get_audit,
+    get_graph,
     get_investigations,
     get_principal,
     get_working_set,
@@ -134,6 +135,8 @@ def client() -> Any:
     app.dependency_overrides[get_audit] = lambda: audit
     app.dependency_overrides[get_investigations] = lambda: cases
     app.dependency_overrides[get_working_set] = lambda: _WorkingSet()
+    # The events route names each end from the graph (FC6 part 2); this fake store answers no event.
+    app.dependency_overrides[get_graph] = lambda: None
     test_client = TestClient(app)
     test_client.analytics = analytics  # type: ignore[attr-defined]
     test_client.audit = audit  # type: ignore[attr-defined]
