@@ -5607,7 +5607,15 @@ async def verify_submission_route(
             },
         )
     try:
-        done = await submissions.verify(item_id, by=principal.id, comment=body.comment)
+        # R127 Q4's review, M1: a node's pictures are verified with it. Not by whoever added one
+        # (a); and the ones this verifier read are recorded, so only those ride into its merge (b).
+        pictures: list[str] = []
+        if item.kind == "node":
+            await boards.refuse_own_picture(investigation.id, item, principal.id, "verify")
+            pictures = await boards.pictures_read(investigation.id, item, principal)
+        done = await submissions.verify(
+            item_id, by=principal.id, comment=body.comment, pictures=pictures
+        )
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_verified", investigation.id, item_id=item_id)
