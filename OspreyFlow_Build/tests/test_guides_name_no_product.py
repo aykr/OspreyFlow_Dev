@@ -23,7 +23,8 @@ import pytest
 
 DOCS = Path(__file__).resolve().parents[2] / "OspreyFlow_Core" / "docs"
 GUIDES = ("user-guide.md", "administration-guide.md", "architecture-guide.md", "developer-guide.md")
-PRODUCT = re.compile(r"\bOspreyFlow\b(?!_)")
+#: The product's name; not a folder (`OspreyFlow_Core`) or the app role's name (`OspreyFlow.Run`), both internal.
+PRODUCT = re.compile(r"\bOspreyFlow\b(?!_|\.Run)")
 
 
 def named_lines(markdown: str) -> list[tuple[int, str]]:

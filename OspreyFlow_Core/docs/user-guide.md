@@ -1,21 +1,21 @@
 # OspreyFlow — User Guide
 
-OspreyFlow is an open-source intelligence mapping platform for crime analysis, anti-money-laundering,
+The service is an open-source intelligence mapping platform for crime analysis, anti-money-laundering,
 fraud detection, and event monitoring and alerting.
 
-For analysts: the people who investigate in OspreyFlow. It covers signing in, the four places,
+For analysts: the people who investigate in the service. It covers signing in, the four places,
 cases and their views, the graph, the map, the timeline, drawing boards and the case's figures,
-monitoring and alerts, and how OspreyFlow decides what you can see. It describes what is built, and
+monitoring and alerts, and how the service decides what you can see. It describes what is built, and
 says plainly where something is not yet ("coming").
 
 The other guides in this folder are the [administration guide](administration-guide.md), for
-whoever installs and runs OspreyFlow, the [developer guide](developer-guide.md), for data
+whoever installs and runs the service, the [developer guide](developer-guide.md), for data
 engineers, and the [architecture guide](architecture-guide.md), for how it is built. The screenshots show the synthetic demonstration cases; no real data appears in them.
 
-## Why OspreyFlow is built this way
+## Why the service is built this way
 
-Your work is only as sound as the tool that holds it, so here is what OspreyFlow is built to and what each
-part means for you. The [architecture guide](architecture-guide.md) (its section "Why OspreyFlow is built
+Your work is only as sound as the tool that holds it, so here is what the service is built to and what each
+part means for you. The [architecture guide](architecture-guide.md) (its section "Why the service is built
 this way") gives the fullest account, with what holds each constraint today and what is "coming".
 
 - **Software sovereignty.** Your organisation can inspect, modify, host and replace the software you work
@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.85** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
+**Version 1.86** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.86 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.85 | 2026-12-05 | The graph page, the map and the trail, Rules and alerts, and Load data, as 0.7.5's pages build them (`2627cd48a`): a new §6a, *Load data: sources, pipelines and held rows*; §7 is *Rules and alerts*, with *All alert rules*, *Hotlists, and rules over several items*, *Held rows* and *Alerts from the typologies*. The switch between Graph and Map and Play on the map (R62, R68; `7411e812e`) in §5.2, §5.3 and §5.6. PDF made again. |
 | 1.84 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
 | 1.83 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
@@ -133,14 +134,14 @@ this way") gives the fullest account, with what holds each constraint today and 
 
 ---
 
-## 1. What OspreyFlow is
+## 1. What the service is
 
-OspreyFlow holds a case's people, organisations, accounts, phones, places, documents and events as
+The service holds a case's people, organisations, accounts, phones, places, documents and events as
 one graph, and gives you one workspace — the **Glass** — in which the network, the map, the
 timeline, the Matrix and the case's figures are views of the same working set. Selecting something on
 the graph selects it on the map; dimming a period on the timeline dims it everywhere.
 
-OspreyFlow has **four places**, each with one job. You see only the places your roles open:
+The service has **four places**, each with one job. You see only the places your roles open:
 
 | Place | Key | What it is for |
 | --- | --- | --- |
@@ -177,9 +178,8 @@ they give you a **one-time code** in person, and you choose your password the fi
 in. If you forget it, ask your administrator to reset your sign-in. Where your organisation's own
 sign-in is set up, the welcome page offers it first, by its name — for example **Continue with
 Example Department account** — and goes straight to your organisation's sign-in page. If that page
-comes back saying "This email address already belongs to an OspreyFlow account", your administrator
-has already made you an account with that address: sign in with it (**Sign in with an OspreyFlow
-account**), or ask them to join your organisation account to it — from then on your organisation's
+comes back saying "This email address already belongs to an account", your administrator
+has already made you an account with that address: sign in with it, or ask them to join your organisation account to it — from then on your organisation's
 sign-in takes you straight into that account, with everything it holds.
 
 **Staying signed in**: while you are working in a window — typing, clicking, scrolling — it renews
@@ -233,7 +233,7 @@ waiting past the days your administrator set (for one who may review it), and pr
 decide in a dataset you work on. Choosing one opens where it is decided, when your rights reach it.
 It is hidden when nothing waits.
 
-The OspreyFlow mark at the top left always brings you back.
+The mark at the top left always brings you back.
 
 **Moving between places.** The **place switcher** in the top bar lists the same places; under the
 GOV.UK theme it sits inside the GOV.UK header. Under it, a **context banner** says where you are. In
@@ -327,7 +327,7 @@ cases**, and **Who can open this case**, which the Author manages. A link to a c
   Attaching and detaching are recorded, but do not appear in History.
 
 **The demonstration cases a deployment starts with.** Your administrator may have installed
-OspreyFlow from a **starter** (a theme and a domain; administration guide §1a). Each starter brings
+the service from a **starter** (a theme and a domain; administration guide §1a). Each starter brings
 the demonstration cases of its domain, all synthetic, each set to its domain's packs (so its reports
 and choices fit it). Every pack stays available to the cases you create.
 
@@ -460,7 +460,7 @@ Prison Intelligence Dataset demonstration case is one) carries the links a priso
 with, such as **shared a cell with**, **co-defendant of**, **in conflict with**, **visited** and a person's
 **role in** an incident, beside the phones, calls, accounts and payments any case can hold.
 
-**Records shown as one.** Records OspreyFlow thinks are one are drawn as one at the case's **match
+**Records shown as one.** Records the service thinks are one are drawn as one at the case's **match
 strictness**. Records drawn into the graph, by a search, an expansion or a list, arrive already shown as one where they
 match at the case's strictness. What is shown as one is worked out for you alone, from the records you may see: a record
 hidden from you joins nothing. When someone else on the case changes the strictness, your graph shows it in full when
@@ -874,7 +874,7 @@ membership) has a fixed weight. No other link moves it, so nothing you cannot se
 | **The change** | **Add** a boost (the usual), **multiply**, set a **floor** (at least this strong), or **exclude** (no stronger than its stored weight). |
 | **Its size, and a label** | The label is what the legend shows. |
 
-OspreyFlow ships two. **Direct link**: calls, money transfers, visits and cell shares are drawn
+The service ships two. **Direct link**: calls, money transfers, visits and cell shares are drawn
 stronger than links that are only inferred or shared. **Evidenced by an assault, disorder or find**:
 a role in such an incident, and a conflict, association or cell share between people in one, are drawn
 stronger. Their sizes are calibrated so that a boost moves an ordinary link about as far as doubling
@@ -1418,7 +1418,7 @@ until that day.
 action** or **Referred** — and fill **Why, in words: the reason for closing** (at most 2,000 characters),
 then **Close the alert**. **True match** confirms what the alert found ("Closed as True match; what it
 found is now confirmed."); every other reason leaves it a suggestion ("Closed: what it found stays a
-suggestion."). OspreyFlow accepts no reason outside this list. After a close, the page opens the next open
+suggestion."). The service accepts no reason outside this list. After a close, the page opens the next open
 alert in the queue, or the queue itself.
 
 **Closing a high-severity alert that someone else may see needs a second person** (§7.12): the button reads
@@ -1500,9 +1500,9 @@ listed as **Watched pattern**.
 Amendment 1):
 
 - its owner was disabled, or, as a guest, is no longer admitted: "Its owner can no longer sign in to
-  OspreyFlow."
+  the service."
 - on a deployment signing in with Entra ID, its owner's access is out of date: "Its owner has not
-  signed in to OspreyFlow within the last 24 hours, so their clearance and unit are out of date. It
+  signed in to the service within the last 24 hours, so their clearance and unit are out of date. It
   is active again at the first load after they sign in."
 - on Entra ID, its owner is not in *People and roles*: "Its owner is not held in
   Admin › People and roles."
@@ -1516,7 +1516,7 @@ Amendment 1):
   load."
 - a rule over several items whose saved pattern is no longer its owner's: "Its saved pattern is no longer
   its owner's."
-- a hotlist whose value is no longer one the matching takes: "Its value is no longer one OspreyFlow can
+- a hotlist whose value is no longer one the matching takes: "Its value is no longer one the service can
   match, so it finds nothing. Keep it again in a form that is taken."
 
 A hotlist or watch stopped because its owner could not be acted as is active again at the first load
@@ -1545,7 +1545,7 @@ lands in the queue for whoever drew it.
 
 **Where people sign in with Entra ID** (a deployment on a shared platform), your rules, hotlists and
 watches are judged at another person's load, and your watch's own runs happen, only while you have
-used OspreyFlow within the last 24 hours. Otherwise, at a load your hotlists and watches are marked
+used the service within the last 24 hours. Otherwise, at a load your hotlists and watches are marked
 *Stopped*, with that reason beside it, until the first load after you sign in again: the
 administration guide, §6a.7, says why.
 
@@ -1628,7 +1628,7 @@ author may see. These pages offer no template to make a new rule from.
 ("By hand only", or when it was refreshed and when it is next). "Lists are subscribed to and refreshed in
 Load data's Sources, not here." (section 6a.2). With none, it says "No screening list is subscribed yet."
 
-When a list changes, OspreyFlow re-screens every customer in every case that has a screening rule against
+When a list changes, the service re-screens every customer in every case that has a screening rule against
 **the entries that changed only**: those added and those whose names, date of birth or country changed.
 Each new match raises a screening alert in that case's queue, naming the customer and the list entry, with
 its score. Like every screening match, it is a suggestion: the link between the customer and the listed
@@ -1652,7 +1652,7 @@ it, and raises an alert for each new finding, once.
   did, or "It has not run yet."
 - **If it is refused three times in a row**, it stops, and says why.
 - **Where people sign in with Entra ID**, a rule's scheduled run acts as its author only while they have
-  used OspreyFlow within the last 24 hours. Otherwise it is recorded as not run, and runs at its next slot
+  used the service within the last 24 hours. Otherwise it is recorded as not run, and runs at its next slot
   after they sign in (the administration guide, §6a.7).
 
 A rule saved as a draft on these pages does not run, on a schedule or otherwise, until it is made live,

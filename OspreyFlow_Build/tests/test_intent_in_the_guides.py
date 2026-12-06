@@ -76,7 +76,15 @@ FILES: dict[str, Path] = {
 ARCHITECTURE = "architecture guide"
 ADMIN = ("administration guide", "administration guide (spec/10)")
 
-HEADING = "## Why OspreyFlow is built this way"
+#: The guides' heading (FC17 part 3; R102: a guide names the service, never the product), and the repository README's,
+#: which is not a guide and keeps the product's name.
+HEADING = "## Why the service is built this way"
+README_HEADING = "## Why OspreyFlow is built this way"
+
+
+def heading_in(text: str) -> str:
+    """The passage's heading in this file: the README's where it has it, else the guides'."""
+    return README_HEADING if README_HEADING + "\n" in text else HEADING
 #: The owner's names, exactly as his file gives them (`PROMPT_ORCHESTRATOR.md`, "The five constraints, named").
 CONSTRAINTS = (
     "Software sovereignty",
@@ -146,10 +154,11 @@ def without_control(text: str) -> str:
 
 def passage(text: str) -> str | None:
     """The text under the heading, up to the next heading, comment or rule; None when there is none."""
-    start = text.find(HEADING + "\n")
+    heading = heading_in(text)
+    start = text.find(heading + "\n")
     if start < 0:
         return None
-    body = text[start + len(HEADING) :]
+    body = text[start + len(heading) :]
     end = re.search(r"^(?:## |<!-- |---$)", body.lstrip("\n"), re.MULTILINE)
     body = body.lstrip("\n")
     return body[: end.start()] if end else body
@@ -349,8 +358,8 @@ def _texts() -> dict[str, str]:
 def test_every_file_carries_the_passage_naming_the_five_constraints() -> None:
     problems = []
     for name, text in _texts().items():
-        if text.count(HEADING + "\n") != 1:
-            problems.append(f"{name}: no single {HEADING!r}")
+        if text.count(heading_in(text) + "\n") != 1:
+            problems.append(f"{name}: no single {heading_in(text)!r}")
             continue
         body = passage(text) or ""
         problems += [f"{name}: does not name {c!r}" for c in CONSTRAINTS if c not in body]
@@ -362,7 +371,7 @@ def test_every_file_carries_the_passage_naming_the_five_constraints() -> None:
 def test_the_passage_sits_after_the_opening_and_before_the_document_control() -> None:
     problems = []
     for name, text in _texts().items():
-        at = text.find(HEADING + "\n")
+        at = text.find(heading_in(text) + "\n")
         if at < 0:
             problems.append(f"{name}: no passage")
             continue
