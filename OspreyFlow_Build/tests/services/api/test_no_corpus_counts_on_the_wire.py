@@ -598,13 +598,15 @@ def test_a_reproject_delta_carries_no_figure_of_the_actors_view() -> None:
 
 
 #: Routes that answer with a bare mapping, which has no model to walk. Each is read by hand: the
-#: three below return a figure of their own (`seq`, `removed`, a liveness word), none a withheld
+#: routes below return a figure of their own (`seq`, `removed`, a liveness word), none a withheld
 #: one; `test_a_raw_mapping_route_names_no_withheld_figure` is the case for each, and the list
 #: below is what lets a new one in only by being named here.
 RAW_MAPPING_ROUTES = {
     "DELETE /v1/investigations/{investigation_id}/nodes",
     "DELETE /v1/investigations/{investigation_id}/nodes/{node_id}/suppression-mark",
     "GET /healthz",
+    # WP part A, M2: a site plan removed from Admin › Maps answers the id it removed.
+    "DELETE /v1/admin/maps/site-plans/{site_id}",
 }
 
 

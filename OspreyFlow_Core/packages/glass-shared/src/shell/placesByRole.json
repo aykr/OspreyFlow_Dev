@@ -3,6 +3,7 @@
   "analyst": {
    "rights": [
     "add_ingest_files",
+    "add_site_plans",
     "ask_model",
     "confirm_inferred",
     "create_case",
@@ -57,6 +58,7 @@
    "rights": [
     "accept_types",
     "add_ingest_files",
+    "add_site_plans",
     "create_case",
     "decide_held_rows",
     "deploy_rules",
@@ -167,6 +169,15 @@
     "add_ingest_files"
    ],
    "places": [],
+   "answered_hidden": []
+  },
+  "right:add_site_plans": {
+   "rights": [
+    "add_site_plans"
+   ],
+   "places": [
+    "glass"
+   ],
    "answered_hidden": []
   },
   "right:administer_system": {
@@ -346,6 +357,9 @@
    ],
    "places": [],
    "answered_hidden": [
+    "admin_remove_site_plan_route",
+    "admin_site_plans_route",
+    "maps_admin_add_approved_route",
     "maps_admin_add_provider_route",
     "maps_admin_areas_route",
     "maps_admin_default_route",
@@ -711,6 +725,7 @@
    "rights": [
     "accept_types",
     "add_ingest_files",
+    "add_site_plans",
     "ask_model",
     "author_rules",
     "confirm_inferred",

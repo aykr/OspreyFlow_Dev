@@ -555,6 +555,8 @@ ROUTE_RIGHTS = {
     "maps_admin_areas_route": "manage_geospatial",
     "maps_admin_schedule_route": "manage_geospatial",
     "maps_admin_prefetch_route": "manage_geospatial",
+    # R105 (ADR-147 Amendment 7): a tile server added from osprey.yaml's approved list, by its id.
+    "maps_admin_add_approved_route": "manage_geospatial",
     # ADR-136 decision 2: every dataset's egress, set by an administrator alone, audited.
     "admin_datasets_route": "administer_system",
     # ADR-145 Amendment 4 decision 7: Admin › System's *Dataset owners may be*.
