@@ -8,7 +8,8 @@
         "receivable_handling_codes": [],
         "roles": [
           "osprey-admin"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",

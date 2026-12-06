@@ -2,6 +2,12 @@
   "answers": [
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "accept_types",
           "add_ingest_files",
@@ -26,8 +32,8 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
-          "share_case",
-          "verify_pipelines"
+          "verify_pipelines",
+          "work_cases"
         ]
       },
       "method": "GET",
@@ -235,6 +241,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "accept_types",
           "add_ingest_files",
@@ -259,8 +271,8 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
-          "share_case",
-          "verify_pipelines"
+          "verify_pipelines",
+          "work_cases"
         ]
       },
       "method": "GET",
@@ -414,6 +426,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "accept_types",
           "add_ingest_files",
@@ -438,8 +456,8 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
-          "share_case",
-          "verify_pipelines"
+          "verify_pipelines",
+          "work_cases"
         ]
       },
       "method": "GET",

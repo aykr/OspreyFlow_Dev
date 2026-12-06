@@ -9,7 +9,8 @@
         "roles": [
           "analyst",
           "role:team-desk"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",

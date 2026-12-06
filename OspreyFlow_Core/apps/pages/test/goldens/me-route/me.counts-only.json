@@ -8,7 +8,8 @@
         "receivable_handling_codes": [],
         "roles": [
           "data_engineer"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",

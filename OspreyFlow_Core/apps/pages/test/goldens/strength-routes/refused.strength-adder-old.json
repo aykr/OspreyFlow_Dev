@@ -145,7 +145,8 @@
         "receivable_handling_codes": [],
         "roles": [
           "analyst"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",
@@ -612,7 +613,8 @@
         "receivable_handling_codes": [],
         "roles": [
           "analyst"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",
