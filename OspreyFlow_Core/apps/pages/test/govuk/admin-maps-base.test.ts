@@ -238,9 +238,8 @@ describe("Admin › Maps' site plans (M2)", () => {
     const question = await getAs(w, ASK);
     expect(question.status).toBe(200);
     expect(frameOf(question.text)).toEqual({ back: "Maps", caption: "Maps", h1: "Remove Fenwick Moor: the site plan?" });
-    // Its file is not deleted yet (the media store has no delete), so nothing promises it is.
-    expect(textOf(mainOf(question.text))).toContain("It leaves its case at once, and no one sees it again. The audit log records who removed it.");
-    expect(textOf(mainOf(question.text))).not.toMatch(/deleted|30 days/);
+    // The 6 December prototype's promise, which the Conduit's daily purge keeps (`site_purge.py`; R107 as corrected on 6 December).
+    expect(textOf(mainOf(question.text))).toContain("It leaves its case at once. Its file is kept for 30 days, then deleted. The audit log records who removed it.");
     expect(mainOf(question.text)).toMatch(/<button\b[^>]*>\s*Remove the site plan\s*<\/button>/);
     const sent = await request(w.app).post(ASK).set("Cookie", w.cookie).type("form").send({ _csrf: csrfOf(question.text), confirm: "yes" });
     expect(sent.status).toBe(303);
