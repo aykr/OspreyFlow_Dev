@@ -175,7 +175,7 @@ export const KINDS = ["trend", "pattern", "assessment", "view"] as const;
 // The labels `GET /history` can send: `history_labels.py`'s fixed labels and `Changed`, which the route sends for any stored label that is
 // not one of them. The page draws a label as sent and never in words of its own; a label outside this list is a body it does not draw
 // from (could not be read). The scenario test holds this list to that file.
-export const HISTORY_LABELS: readonly string[] = ["Seeded", "Expanded", "Showed links among the view", "Removed", "Ran a starter question", "Showed two who share contacts", "Opened from an alert", "Showed an ownership structure", "Opened an alert", "Edited the brief", "Changed"];
+export const HISTORY_LABELS: readonly string[] = ["Seeded", "Expanded", "Showed links among the view", "Removed", "Ran a starter question", "Showed two who share contacts", "Opened from an alert", "Showed an ownership structure", "Opened an alert", "Edited the brief", "Edited the purpose or questions", "Changed"];
 export const DATASET_KINDS = ["source", "composite", "analyst_layer", "drawn"] as const;
 
 type Level = (typeof LEVELS)[number];
