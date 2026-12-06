@@ -418,3 +418,31 @@ def test_a_form_the_card_hides_stays_hidden() -> None:
     """ADR-115 E2, found live: Keycloak's sheet gives the login form `display: grid`, which beats the
     `hidden` attribute, so "Check your email" showed the form it had hidden."""
     assert re.search(r"#kc-form-login\[hidden\]\s*\{\s*display:\s*none\s*!important;", _own_rules())
+
+
+def _named(name: str | None) -> OspreyConfig:
+    text = "network:\n  public_origin: https://localhost:9999\n"
+    if name is not None:
+        text += f"appearance:\n  service_name: {name}\n"
+    return OspreyConfig.model_validate(yaml.safe_load(text))
+
+
+def test_the_realm_is_named_by_the_service_name_else_the_product() -> None:
+    """FC17 part 3 (R102: the service name is "used for every name a person sees", emails
+    included; the adviser's answer of 6 December 2026). Keycloak names the realm's display name in
+    its emails and the sign-in page's title, so the realm is named by the setting: the
+    deployment's service name, else the product's own. Red with the product's name hard-coded."""
+    assert render_realm(_named("Prison Intelligence App"))["displayName"] == "Prison Intelligence App"
+    assert render_realm(_named(None))["displayName"] == "OspreyFlow"
+
+
+def test_the_wordmark_is_the_picture_and_the_realms_name_is_what_is_read() -> None:
+    """FC17 part 3, the OspreyFlow brand: the wordmark stays as the header's picture, hidden from
+    a screen reader, and the header's accessible name is the realm's display name (Keycloak's
+    `{0}` in `loginTitleHtml`), so it follows the service name, a later change included."""
+    messages = _theme()["login/messages/messages_en.properties"]
+    match = re.search(r"^loginTitleHtml=(.*)$", messages, flags=re.MULTILINE)
+    assert match is not None
+    title = match.group(1)
+    assert '<span aria-hidden="true"><b>Osprey</b>Flow</span>' in title
+    assert '<span class="osprey-visually-hidden">{0}</span>' in title
