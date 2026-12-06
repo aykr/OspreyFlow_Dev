@@ -339,6 +339,22 @@ async def test_a_rules_frequency_count_leaves_out_a_node_its_author_may_not_see(
     assert {e.node_id for e in cleared.examples} == {"p1", "hidden", "hidden-subject"}
 
 
+async def test_a_frequency_over_more_subjects_than_one_read_counts_is_counted_in_pages_exactly(analytics: Any) -> None:
+    """The Preview's demo seed (the conductor, 19:49 on 6 December 2026): a rule's Test over a real-sized dataset handed the
+    frequency read more subjects than `FREQUENCY_NODES_MAX` and failed with a 500 (rule 2). The subjects are counted in pages under
+    the cap; each subject's count is its own events', so the pages' answers together are exact. 1,201 subjects, a pair meeting the
+    frequency in each page of ids and a pair short of it. Red: `FrequencyRequest` refused 1,201 nodes."""
+    from schemas.analytics import FREQUENCY_NODES_MAX
+
+    phones = [_node(f"e{i:04d}", "Endpoint", value_normalised=f"+4477009{i:05d}") for i in range(FREQUENCY_NODES_MAX + 201)]
+    await analytics.load_events([*_calls("e0000", "e0001", [0, 1, 2]), *_calls("e1100", "e1101", [0, 1, 2]),
+                                 *_calls("e0500", "e0501", [0, 1])])  # fmt: skip
+    sentence = RuleSentence(subject="Endpoint", frequency={"kind": "count", "link_type": "COMMUNICATED_WITH", "at_least": 3, "within_days": 7})  # type: ignore[arg-type]
+    counted = await preview_sentence(sentence, AUTHOR, _ctx(_Graph(phones), analytics), now=NOW)
+    assert counted.would_raise == 4
+    assert {e.node_id for e in counted.examples} == {"e0000", "e0001", "e1100", "e1101"}
+
+
 async def test_a_preview_returns_no_count_or_example_that_reveals_a_filtered_node(analytics: Any) -> None:
     """The same preview over a store holding a hidden match and over one without it answers alike."""
     visible = [_node("v1", "Person", family_name="Okafor", listing="pep")]
