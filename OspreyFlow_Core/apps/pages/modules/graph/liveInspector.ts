@@ -7,6 +7,7 @@
 // shares a selected item's contacts by one link type, only when that ask is pressed (question 5 (a)). **The latest selection wins**
 // (decision 3): a new selection aborts the reads of the one before, and an answer that comes back for a selection no longer shown is
 // dropped, never drawn over the new one. Nothing is kept between selections, so an answer is never served to another selection.
+import { provenanceHref } from "../../server/views/itemProvenanceWords.js";
 import { SELECTION_WORDS } from "./liveSelection.js";
 import {
   CONTACTS_FIRST,
@@ -132,10 +133,11 @@ export interface InspectorOptions {
   go?: (nodeId: string) => void;
 }
 
-/** FE4 (R97; the final prototype's graph screen): the item's Expand, green, and its Provenance, grey, beside it. */
+/** FE4 (R97; the final prototype's graph screen): the item's Expand, green, and its Provenance, grey, beside it. FC4 (C-2135):
+ * Provenance is the address of the item's Provenance page, a link styled as a secondary button. */
 export interface InspectorLead {
   expand?: () => void;
-  provenance?: () => void;
+  provenance?: string;
   /** PV-GRAPH item 5: a link's other end, named in Links in this case, selected on the graph in place of a new page. */
   go?: (nodeId: string) => void;
 }
@@ -164,7 +166,12 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
     };
     if (lead.expand) p.append(button("expand", SELECTION_WORDS.expand, "govuk-button", lead.expand));
     if (lead.expand && lead.provenance) p.append(document.createTextNode(" "));
-    if (lead.provenance) p.append(button("provenance", INSPECTOR_WORDS.provenance, "govuk-button govuk-button--secondary", lead.provenance));
+    if (lead.provenance) {
+      const a = el("a", "govuk-button govuk-button--secondary", INSPECTOR_WORDS.provenance);
+      a.href = lead.provenance;
+      a.setAttribute("data-inspector-lead", "provenance");
+      p.append(a);
+    }
     leadRow.push(p);
   }
   // PV-GRAPH item 5: the item's marking beside its heading, and the row of links after Expand and Provenance, as the template draws them.
@@ -394,27 +401,14 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
     const jumps = options.jumps?.(current.id, current.details);
     return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks, risk: writing.risk, ...(jumps ? { jumps } : {}) });
   };
-  /** FE4 (R97): the item's lead row: Expand where the page offers it, and Provenance where the item has its part. */
+  /** FE4 (R97): the item's lead row: Expand where the page offers it, and Provenance (FC4, C-2135: its page) for every item. */
   const leadOf = (next: InspectorView | null): InspectorLead => {
     if (current.kind !== "node" || next === null) return {};
     const nodeId = current.id;
-    const hasProvenance = next.parts.some((p) => p.id === "provenance");
     return {
       ...(options.go ? { go: options.go } : {}),
       ...(options.expand?.offered(nodeId) ? { expand: () => options.expand?.run(nodeId) } : {}),
-      ...(hasProvenance
-        ? {
-            provenance: () => {
-              const details = box.querySelector<HTMLDetailsElement>('[data-part="provenance"]');
-              if (!details) return;
-              details.open = true;
-              folded.delete("provenance");
-              const summary = details.querySelector<HTMLElement>("summary");
-              summary?.scrollIntoView({ block: "nearest" });
-              summary?.focus();
-            },
-          }
-        : {}),
+      provenance: provenanceHref(caseId, nodeId),
     };
   };
   let drawn = "";

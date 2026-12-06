@@ -46,6 +46,7 @@ import type { BubblesBy } from "./liveGroups.js";
 import { collapseView, groupLabel } from "@ospreyflow/glass-shared";
 import type { Community } from "@ospreyflow/glass-shared";
 import { dragTargets, nudgeFor } from "@ospreyflow/glass-shared";
+import { INSPECTOR_WORDS } from "@ospreyflow/glass-shared";
 import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
@@ -66,6 +67,7 @@ import type { Selected } from "./liveInspector.js";
 import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
 import type { LiveRoute } from "./livePaths.js";
 import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
+import { provenanceHref } from "../../server/views/itemProvenanceWords.js";
 
 interface PageData {
   page: string;
@@ -397,7 +399,7 @@ function start(): void {
     // The item's own entries: the pathfinder (GG4g2), the suppression mark (GG2g4), Set picture… (GG2h1), then why its group is shown as one (GG4i3), last.
     // Batch 7 (R32, R62): *Play on the map* on a vehicle or a person heads them, so the entries that were there keep their places from the end and
     // End still reaches the last of them (spec 02 §3.1d; `keyboard/live-graph.spec.ts` LM5, LF1; `keyboard/graph-map-switch.spec.ts` GS3).
-    nodeItems: (id) => [...playItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
+    nodeItems: (id) => [...playItems(id), ...provenanceItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -414,6 +416,10 @@ function start(): void {
     if (typeof item?.type !== "string" || !playable(item.type) || isDrawn(item as never)) return [];
     return [{ says: GRAPH_MAP_WORDS.playOnMap, act: () => window.location.assign(playOnGraphMapHref(caseOfPage, id)) }];
   };
+  /** FC4 (C-2135; rule 13, `menu-item-provenance`): the item's Provenance page, a plain address, as the Inspector's Provenance. */
+  const provenanceItems = (id: string): { says: string; act: () => void }[] => [
+    { says: INSPECTOR_WORDS.provenance, act: () => window.location.assign(provenanceHref(caseOfPage, id)) },
+  ];
   // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
   const hiddenLinks = new Set<string>();
   const showHidden = region.querySelector<HTMLButtonElement>('button[data-action="show-hidden-links"]');

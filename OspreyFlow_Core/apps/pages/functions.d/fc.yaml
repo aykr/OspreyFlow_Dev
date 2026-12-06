@@ -1,0 +1,13 @@
+# The FC lines' function ids (0.7.5, group 4's frame lane, B1). Read after ../FUNCTIONS.yaml, which no batch edits.
+#
+# FC4 (the conductor's ruling C-2135; ADR-112 Amendment 15): one item's provenance, a page of its own at
+# /cases/provenance?case=…&node=…, reached from the Inspector's Provenance and the item's menu on the case's graph. A row of its own
+# because one id is one page in a tree (the Inspector's Provenance part stays the live graph's). Its scenario is spec 08's IP.
+functions:
+  - id: item-provenance
+    name: "Graph: one item's provenance (its facts' sources, how it reached the data, its case, its reader's other cases)"
+    where: "apps/pages/server/itemProvenance.ts, apps/pages/server/views/itemProvenanceWords.ts, apps/pages/views/item-provenance.njk"
+    slice: "FC4"
+    scenario: "IP1, IP2, IP3, IP4, IP5, IP6, IP7, IP8, IP9, IP10, IP11, IP12, IP13, IP14, IP15"
+    route: ""
+    status: "planned"

@@ -46,6 +46,7 @@ import { analysePanel, analyseTabOf, membersRead } from "./analyse.js";
 import { askTries, graphNames } from "./askTry.js";
 import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
+import { provenanceHref } from "./views/itemProvenanceWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { ASK_BESIDE_WORDS, ASK_FORM_WORDS, ASK_WORDS, askView, offers } from "./views/askWords.js";
 import { MATCH_WORDS, editsIn, outcomeOf, stopAt, stopNamed, strictnessView, thresholdOf } from "./views/matchStrictnessWords.js";
@@ -331,6 +332,8 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const inspect = drawn.inspect ?? null;
   const refusedPost = drawn.refusedPost;
   let inspector: InspectorView | undefined;
+  // FC4 (C-2135): an item open in the inspector offers its Provenance page, with no script as with one.
+  let inspectorLead: { provenance: string } | undefined;
   if (inspect !== null) {
     const place = { caseId, ...(asked ? { window: { from: asked.from, to: asked.to } } : {}) };
     const paths =
@@ -380,6 +383,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
         // type or name, so neither is played or filled in).
         jumps: { map: graphMapHref(caseId), relationships: `/cases/connections?case=${encodeURIComponent(caseId)}` },
       });
+      inspectorLead = { provenance: provenanceHref(caseId, inspect.node) };
     }
   }
   const strictness = drawn.strictness ?? (await strictnessOf(conduit, caseId));
@@ -481,7 +485,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.
   if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
-  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates, moreTools: tools.map((t) => ({ text: t.text, href: t.href })) }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, analyse: analysed.view, ...panels }));
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates, moreTools: tools.map((t) => ({ text: t.text, href: t.href })) }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorLead, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, analyse: analysed.view, ...panels }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {

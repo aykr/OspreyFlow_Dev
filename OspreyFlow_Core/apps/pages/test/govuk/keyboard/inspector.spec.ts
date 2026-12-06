@@ -370,7 +370,8 @@ test("IK14 (FE4, R97): an Editor's Expand in the Inspector, first and green, by 
       await page.keyboard.press("Control+Shift+ArrowRight");
       await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
       const before = Number(await canvasOf(page).getAttribute("data-drawn-items"));
-      const buttons = page.locator("#inspector .inspector__lead button");
+      // FC4 (C-2135): Provenance is now a link styled as a button (IK13 follows it), so the row is read by its lead marks.
+      const buttons = page.locator("#inspector .inspector__lead [data-inspector-lead]");
       await expect(buttons).toHaveText(["Expand", "Provenance"]);
       await expect(lead(page, "expand")).not.toHaveClass(/govuk-button--secondary/);
       await tabTo(page, lead(page, "expand"));

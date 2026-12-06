@@ -130,8 +130,11 @@ export const NOT_OFFERED_LINK_MENU_ACTIONS: Readonly<Record<string, string>> = {
   "put-the-emails-on-the-canvas-from-the-link-menu": "unowned",
 };
 
+/** FC4's Provenance in an item's menu (C-2135), with its case in `keyboard/live-graph.spec.ts` (LF0). */
+export const PROVENANCE_LIVE_ACTIONS = ["menu-item-provenance"] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS, ...PATH_LIVE_ACTIONS, ...PICTURE_LIVE_ACTIONS, ...RESOLUTION_LIVE_ACTIONS, ...RESOLVE_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS, ...PATH_LIVE_ACTIONS, ...PICTURE_LIVE_ACTIONS, ...RESOLUTION_LIVE_ACTIONS, ...RESOLVE_LIVE_ACTIONS, ...PROVENANCE_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;

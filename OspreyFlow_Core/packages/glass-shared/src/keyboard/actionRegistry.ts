@@ -110,6 +110,8 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   // the line this follows: a further canvas radial-menu item extends this registry rather than
   // getting its own, the same shape `menu-item-manual-link`/`explain-cluster` already are.
   "menu-item-find-paths",
+  // FC4 (the conductor's ruling C-2135): Provenance in an item's menu opens the item's Provenance page (the GOV.UK live graph's LF0).
+  "menu-item-provenance",
   "path-selector-cycles-highlighted-path",
   "overlay-dismiss-pathfinder-result",
   // A failed `/v1/paths` call is a distinguishable state from a completed zero-result search

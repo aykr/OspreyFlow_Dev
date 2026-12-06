@@ -48,7 +48,8 @@ test("PO1: with no script, the server's Inspector offers Provenance; Enter opens
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/cases/provenance\\?case=${CASE}&node=g-prison$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Fenwick Moor Prison");
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Where each fact comes from", "How it reached the data", "In this case", "In dossiers", "In your other cases"]);
+      // The page's own parts, in `main` (the footer's "Support links" is every page's).
+      await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["Where each fact comes from", "How it reached the data", "In this case", "In dossiers", "In your other cases"]);
       await expect(page.locator("main")).toContainText("Establishments loader");
       await expect(page.locator("main")).toContainText("Wing F review");
       const back = page.getByRole("link", { name: "Back to the case's graph" });

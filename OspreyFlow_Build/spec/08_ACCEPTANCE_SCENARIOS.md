@@ -4564,6 +4564,31 @@ proposing the tool, is ADR-level and outside 0.7.5).
 | AT5 | By keyboard: the *Try* link reached by Tab and followed by Enter opens the panel with both ends filled, one paths call, the route lit and labelled (rule 13) | `apps/pages/test/govuk/keyboard/graph-batch8.spec.ts` B8K-TRY |
 | AT6 | With no script: the link followed by Enter is the server's panel, its steps listed and labelled | `apps/pages/test/govuk/scripts-off/graph-batch8.spec.ts` B8S-TRY |
 
+## Scenario IP — One item's provenance, a page of its own (FC4; the owner's R96; the conductor's ruling C-2135, 6 December 2026; ADR-112 Amendment 15; GOV.UK tree)
+
+**What it is.** From the Inspector's *Provenance* or the item's menu on the case's graph, `/cases/provenance?case=<id>&node=<id>`: where
+the item came from, read as the reader through `GET /v1/investigations/{id}/nodes/{node_id}/provenance`, which narrows every part to what
+they may see (rule 3; ADR-112 Amendment 15 has its two decisions and the fence on its reads that take no reader). Spec 02 §3.1 has the
+page's parts and words. The dossiers part waits for FS2's dossier store and its own rule 3 cases.
+
+| # | Scenario | Test |
+|---|---|---|
+| IP1 | The route answers as the reader: an item they may not see is the one 404 of an item not there; the gate and `investigate`; the answer's keys exactly, and no load, recipe, run, source or account id by value (rule 7); a model's item stays inferred (rule 5) | `tests/services/api/test_item_provenance_route_store.py` |
+| IP2 | The cluster's members are those the reader's canvas collapses with it: a hidden member and a same-as link above the reader join nothing | `test_item_provenance_route_store.py` |
+| IP3 | Another unit's pipeline is not said to exist: answered as no run on record | `test_item_provenance_route_store.py` |
+| IP4 | The other cases are only those the reader may open: a case they cannot open, holding the item, changes the answer by not one byte, and never takes a place under the cap or makes the cut appear | `test_item_provenance_route_store.py` |
+| IP5 | The three reads that take no reader (`canvas_stores_item`, `steps_holding`, `run_of_load`) are named by `item_provenance.py` alone (planted red: a second caller of each) | `tests/test_item_provenance_reads_confined.py` |
+| IP6 | The page: the item's heading and its five parts in the prototype's order, the run's times, the match, the steps, the other cases, the closing sentence and the way back | `apps/pages/test/govuk/item-provenance.test.ts` PV1 |
+| IP7 | Each fact with the item's own sources, and the sentence that sources are kept per item, not per fact | `item-provenance.test.ts` PV2 |
+| IP8 | A model's item says which model and how sure, and that it stays a suggestion until a person confirms it; no provenance word | `item-provenance.test.ts` PV3 |
+| IP9 | Where the route says nothing of how the item was loaded, one sentence and no Loaded-by or Run row; no id or internal word | `item-provenance.test.ts` PV4 |
+| IP10 | The other cases cut by the cap are said to be cut, never counted; none is said as none | `item-provenance.test.ts` PV5 |
+| IP11 | The route's refusals: the right (403), the item or case (404), a fault (502), each in its own words and with nothing of the item | `item-provenance.test.ts` PV6 |
+| IP12 | Any address other than one case and one item is the one 404, and nothing is asked | `item-provenance.test.ts` PV7 |
+| IP13 | By keyboard: the Inspector's *Provenance* beside *Expand*, by Tab and Enter, opens the page; its way back by Tab and Enter returns to the item (rule 13) | `apps/pages/test/govuk/keyboard/inspector.spec.ts` IK13 |
+| IP14 | By keyboard: *Provenance* in the item's menu by Enter opens the page (rule 13, `menu-item-provenance`) | `apps/pages/test/govuk/keyboard/live-graph.spec.ts` LF0 |
+| IP15 | With no script: the server's Inspector for `&node=` offers *Provenance*; Enter opens the page, whole; its way back returns to the item | `apps/pages/test/govuk/scripts-off/item-provenance.spec.ts` PO1 |
+
 ## Scenario S — The Ingest Studio's frame and Releases as server-rendered pages (slice IS5a, Default tree)
 
 **0.7.5, slice D4:** the Default tree is deleted (the owner's ruling F3 of 1 December 2026), and with it its page tests (`test/default/studio-frame.test.ts`, `test/default/studio-releases.test.ts`) and its keyboard walk (`keyboard/studio-releases.spec.ts`); every row runs on the GOV.UK tree, whose tests carry the same ids.
