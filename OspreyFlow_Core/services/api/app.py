@@ -672,6 +672,7 @@ from .case_brief import (
     CaseBriefStore,
 )
 from .case_brief_resolvers import title_resolvers
+from .case_history import CaseHistory, CaseHistoryService
 from .case_purpose import (
     CasePurpose,
     CasePurposeError,
@@ -10048,6 +10049,48 @@ async def read_published_dossier_route(
 ) -> DossierView:
     """The newest published version not withdrawn, frozen, as this reader is shown it."""
     return await dossiers.read_published(investigation.id, dossier_id, principal)
+
+
+# --- the case's History (R96; FS7) -----------------------------------------------------------
+#
+# One list of four kinds for the reader (`case_history.py`): case steps, restorable to the step
+# before (by the step route's own restore); dossier versions and publications; data events, never
+# undone; case events. Read at Viewer with `investigate`, as the step history is; audited.
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/case-history",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def get_case_history_route(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    history: HistoryDep,
+    dossiers: DossiersDep,
+    submissions: SubmissionsDep,
+    graph: GraphDep,
+    investigations: InvestigationsDep,
+    principal_names: PrincipalNamesDep,
+    audit: AuditDep,
+) -> CaseHistory:
+    """The case's History as this reader may read it, newest first, with each kind's count."""
+    service = CaseHistoryService(
+        steps=history.list_steps_by,
+        dossiers=dossiers,
+        submissions=submissions,
+        graph=graph,
+        access=investigations.access_history,
+        names=principal_names.display_names,
+    )
+    read = await service.read(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="get_case_history",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=len(read.entries),
+    )
+    return read
 
 
 # --- saved results (R96, R97; FS3) ----------------------------------------------------------
