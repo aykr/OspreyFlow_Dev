@@ -35,6 +35,8 @@ export interface FakeRule {
   can_hold: boolean;
   always_applies: boolean;
   authors_on_hit: "alert" | "hold";
+  /** What kind of rule it is (the S4 review's S1): a pattern rule's runs are said in R117's words. */
+  kind?: "sentence" | "typology" | "pattern";
 }
 
 export interface FakeCheck {

@@ -26,6 +26,7 @@
  *  - a pattern rule's page not saying it runs After each load is saved, or offering it a schedule (R117)            -> RP5
  *  - a pattern rule's severity not chosen, not sent, sent when not offered, or not said on its draft (S4)           -> RP6
  *  - a pattern rule's own page saying its cap in nodes, or that it runs anything but After each load is saved     -> RP7
+ *  - a pattern rule's own page not saying its severity (the S4 review's S2)                                       -> RP8
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -421,9 +422,18 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     expect(page.status).toBe(200);
     // The rule's own page is a plain list of terms (`tree-govuk/rule.njk`), each `dt` followed by its `dd`.
     const rows = Array.from(doc(page.html).querySelectorAll("main dt")).map((dt) => [(dt.textContent ?? "").trim(), (dt.nextElementSibling?.textContent ?? "").replace(/\s+/g, " ").trim()]);
-    expect(rows).toContainEqual(["What it looks for", "matches of the drawn pattern (a pattern saved in the Query builder), up to 200 items"]);
+    // A rule saved before severity was kept reads medium, as its alerts were raised (S2).
+    expect(rows).toContainEqual(["What it looks for", "matches of the drawn pattern (a pattern saved in the Query builder), up to 200 items: a medium-severity alert"]);
     expect(rows).toContainEqual(["When it runs", "After each load is saved"]);
     expect(page.text).not.toContain("nodes");
+  });
+
+  it("RP8 (the S4 review's S2): a deployed pattern rule's own page says its severity, as a sentence rule's does", async () => {
+    const listed = { ...(PATTERN_DRAFT[`GET ${R}`] as Record<string, unknown>[])[0], status: "active", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200, severity: "high" } };
+    const page = await openPage(`/rules?case=${CASE}&rule=rule-ed-2`, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, [`GET ${R}`]: [listed], [`GET ${R}/rule-ed-2/versions`]: [] }) });
+    expect(page.status).toBe(200);
+    const rows = Array.from(doc(page.html).querySelectorAll("main dt")).map((dt) => [(dt.textContent ?? "").trim(), (dt.nextElementSibling?.textContent ?? "").replace(/\s+/g, " ").trim()]);
+    expect(rows).toContainEqual(["What it looks for", "matches of the drawn pattern (a pattern saved in the Query builder), up to 200 items: a high-severity alert"]);
   });
 });
 

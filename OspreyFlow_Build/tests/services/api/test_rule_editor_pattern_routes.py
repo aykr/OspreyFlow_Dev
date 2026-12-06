@@ -14,7 +14,9 @@ What a mistake would do, and the case that catches it:
 - Test claiming a period, or over the cap said as a breakdown: `test_a_pattern_test_says_it_matches_now_and_records_no_period`,
   `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words`;
 - the writer deploying it, or Deploy before Test: `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`;
-- a severity not kept, or not raised on the alert: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts`.
+- a severity not kept, or not raised on the alert: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts`;
+- a pattern rule said on the load checks as a typology, or as running after each load commits:
+  `test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved`.
 """
 
 from __future__ import annotations
@@ -238,3 +240,25 @@ def test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts(
     assert unsaid.json()["params"]["severity"] == "medium"
     wrong = client.post(f"{_base(w)}/drafts/pattern", json={**body, "severity": "urgent"})
     assert wrong.status_code == 422
+
+
+def test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved(
+    world: tuple[_World, TestClient, PatternStore],
+) -> None:
+    """R117 (ADR-146 Amendment 9) on the Studio's *Checks on load* (the S4 review's S1): a pattern
+    rule's words say it runs after each load is saved, in items, and never "typology" or
+    "commits"; the view names it a pattern, so the page's "runs" column says the same."""
+    from schemas.domain import TypologyRule
+
+    from services.api.load_checks import checks_view, rule_words
+
+    w, client, patterns = world
+    pattern_id = _save(client, patterns, w.author)
+    made = client.post(f"{_base(w)}/drafts/pattern", json={"name": "Okafor seen", "dataset_id": "ds-1", "pattern_id": pattern_id})
+    rule = TypologyRule.model_validate(made.json())
+    words = rule_words(rule, None)
+    assert words == f"Matches of the drawn pattern, up to {rule.params.max_matches} items, after each load is saved."  # type: ignore[union-attr]
+    assert "typology" not in words and "commits" not in words
+    rule = rule.model_copy(update={"status": "active"})
+    (listed,) = checks_view("recipe-1", [rule], None, None).available
+    assert (listed.kind, listed.words) == ("pattern", words)
