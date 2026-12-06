@@ -86,7 +86,21 @@
 {% else %}<h2>{{ words.removePart }}</h2>
 <p>{{ words.removeSaid }}</p>
 <p><a href="{{ view.removeHref }}">{{ words.removeMap(p.label) }}</a></p>
-{% endif %}{% elif view.kind == "provider-form" %}
+{% endif %}{% elif view.kind == "add-map" %}
+{#- Add a base map (the 6 December prototype; M1b): a tile file on this server; a tile server waits on its approved list (M4). -#}
+{% if view.errors | length %}{% set errs = [] %}{% for e in view.errors %}{% set errs = (errs.push({ text: e.text, href: ("#" + e.field) if e.field else none }), errs) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: errs }) }}
+{% endif %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ textField({ name: "label", label: words.nameField, value: view.draft.label, error: view.errorOf.label }) }}
+{% if view.files | length %}{% call(items) optionsOf(view.files, view.draft.file) %}{{ choose({ name: "file", id: "file", label: words.fileField, hint: words.fileHint, error: view.errorOf.file, items: items }) }}{% endcall %}
+{% else %}<p>{{ words.noFiles }}</p>
+{% endif %}{{ textField({ name: "attribution", label: words.creditLabel, hint: words.creditHint, value: view.draft.attribution, error: view.errorOf.attribution }) }}
+{{ textField({ name: "licence_id", label: words.licenceField, hint: words.licenceHint, value: view.draft.licence_id, error: view.errorOf.licence_id, width: "medium" }) }}
+<p>{{ words.checkSaid }}</p>
+{{ button({ text: words.checkAndAdd }) }}
+</form>
+<p><a href="/admin?section=maps">{{ words.backToMaps }}</a></p>
+{% elif view.kind == "provider-form" %}
 {% set d = view.draft %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
 {% endif %}<h2>{% if view.provider %}{{ words.editTitle(view.provider.label) }}{% else %}{{ words.addTitle }}{% endif %}</h2>
 {% if view.provider and view.provider.keyState == "set" %}{{ inset({ text: words.addressRemovesKey }) }}

@@ -74,6 +74,30 @@ test.describe("Admin › Maps with scripts on", () => {
     });
   });
 
+  test("MG37: Add a base map by keyboard alone: the link by Enter, the name typed, the file by the arrow keys, the credit and licence typed, Check it and add it by Enter, the banner", async ({ page }) => {
+    await withMaps(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=maps`);
+      await page.getByRole("link", { name: "Add a base map", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps&add=1$`));
+      await page.getByLabel("Name people see").focus();
+      await page.keyboard.type("Local map, detailed");
+      // The tile file: the first radio takes the focus, the arrow keys move among them without leaving the page.
+      await page.getByRole("radio").first().focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("radio").first()).toBeChecked();
+      await page.getByLabel("Credit shown on the map").focus();
+      await page.keyboard.type("© OpenStreetMap contributors");
+      await page.getByLabel("Licence").focus();
+      await page.keyboard.type("ODbL-1.0");
+      await page.getByRole("button", { name: "Check it and add it", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
+      await expect(page.getByRole("alert")).toContainText("Local map, detailed is checked and added.");
+    });
+  });
+
   test("MG20: by keyboard alone a key is set, the provider made the default, edited, and its key removed after its question", async ({ page }) => {
     await withMaps(async (base) => {
       await page.goto(`${base}/session/sign-in`);

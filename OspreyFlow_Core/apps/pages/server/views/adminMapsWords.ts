@@ -42,6 +42,25 @@ export const ADMIN_MAPS_WORDS = {
   removeMap: (label: string): string => `Remove ${label}`,
   defaultKept: "The default map cannot be removed. Make another map the default first.",
   mapsCaption: "Maps",
+  // Add a base map (M1b): a tile file on this server, checked before it is added.
+  addMapTitle: "Add a base map",
+  nameField: "Name people see",
+  fileField: "Tile file",
+  fileHint: "Files in the service's map folder. A server administrator puts a file there.",
+  fileUsed: (name: string, label: string): string => `${name} (used by ${label})`,
+  noFiles: "There is no tile file in the service's map folder yet. A server administrator puts one there.",
+  creditHint: "As the licence requires. For example “© OpenStreetMap contributors”.",
+  licenceField: "Licence",
+  licenceHint: "The licence's identifier, for example ODbL-1.0.",
+  checkAndAdd: "Check it and add it",
+  checkSaid: "Check it and add it reads the file first, and adds the map only if it holds tiles.",
+  addNeeds: {
+    label: "Enter the name people see",
+    file: "Choose a tile file",
+    attribution: "Enter the credit shown on the map",
+    licence_id: "Enter the licence",
+  } as Record<string, string>,
+  checkedAndAdded: (label: string): string => `${label} is checked and added.`,
   providers: "Providers",
   providersCaption: "Map providers",
   providerColumns: ["Provider", "Tier", "Attribution and licence", "Key", "State"],
@@ -296,7 +315,10 @@ export function providerView(body: unknown, id: string): ProviderView | null | u
   const raw = ((body as Record<string, unknown>)["providers"] as Record<string, unknown>[]).find((r) => (r["provider"] as Record<string, unknown>)["id"] === id);
   if (row === undefined || raw === undefined) return null;
   const held = raw["provider"] as Record<string, unknown>;
-  return { ...row, offersKey: row.needsKey && (held["proxy"] ?? "none") !== "none" && (held["profile"] ?? null) === null, held, draft: draftOf(held) };
+  // A map's own page names its file, for a tile file on this server (M1a); the section's view does not read the address.
+  const local = isString(held["source"]) && held["source"].startsWith("file://") ? held["source"].split("/").pop() : undefined;
+  const sourceSaid = local ? `${ADMIN_MAPS_WORDS.sources.file}: ${local}` : row.sourceSaid;
+  return { ...row, sourceSaid, offersKey: row.needsKey && (held["proxy"] ?? "none") !== "none" && (held["profile"] ?? null) === null, held, draft: draftOf(held) };
 }
 
 const text = (v: unknown): string => (isString(v) ? v : isNumber(v) ? String(v) : "");
@@ -375,19 +397,28 @@ export interface MapsView {
   nextRun: string | null;
   /** For the write parts (AD3t): each area's name, the regions the map can be built for, and whether any provider can have an area. */
   areaNames: string[];
+  /** The map folder's tile files (M1b), each with the base map using it, by its label. */
+  files: { name: string; source: string; usedBy: string | null }[];
   regions: string[];
   fetchable: boolean;
 }
 
-/** Where a base map's tiles come from, in words: a tile file on this server (and which), an OGC service, or a tile server. */
-function sourceOf(p: Record<string, unknown>): { source: string; sourceSaid: string } {
-  const source = isString(p["source"]) ? p["source"] : "";
-  if (source.startsWith("file://")) {
-    const file = source.slice("file://".length).split("/").pop() ?? "";
-    return { source: ADMIN_MAPS_WORDS.sources.file, sourceSaid: `${ADMIN_MAPS_WORDS.sources.file}: ${file}` };
-  }
-  const words = isString(p["service"]) ? ADMIN_MAPS_WORDS.sources.ogc : ADMIN_MAPS_WORDS.sources.server;
+/** Where a base map's tiles come from, in words, by the tier the Conduit sends (ADR-147): 1 and 2 a tile file on this server, 3 a tile
+ * server, 4 an OGC map service. The section's view reads no address (the key rules); a map's own page names its file. */
+function sourceOf(tier: number): { source: string; sourceSaid: string } {
+  const words = tier <= 2 ? ADMIN_MAPS_WORDS.sources.file : tier === 4 ? ADMIN_MAPS_WORDS.sources.ogc : ADMIN_MAPS_WORDS.sources.server;
   return { source: words, sourceSaid: words };
+}
+
+/** The map folder's tile files (M1b; an older Conduit sends none), each with the base map using it, by its label. */
+function folderFiles(listed: unknown, providers: ProviderRow[]): MapsView["files"] | undefined {
+  const files: MapsView["files"] = [];
+  for (const f of (listed ?? []) as unknown[]) {
+    if (!isObject(f) || !isString(f["name"]) || !isString(f["source"]) || !optionalString(f["used_by"])) return undefined;
+    const used = isString(f["used_by"]) ? f["used_by"] : null;
+    files.push({ name: f["name"], source: f["source"], usedBy: used === null ? null : (providers.find((p) => p.id === used)?.label ?? used) });
+  }
+  return files;
 }
 
 export function mapsView(body: unknown): MapsView | undefined {
@@ -415,7 +446,7 @@ export function mapsView(body: unknown): MapsView | undefined {
       state: row["state"],
       needsKey: row["needs_key"],
       keyState,
-      ...sourceOf(p),
+      ...sourceOf(row["tier"]),
       detail: isNumber(p["zoom_min"]) && isNumber(p["zoom_max"]) ? ADMIN_MAPS_WORDS.levels(p["zoom_min"], p["zoom_max"]) : ADMIN_MAPS_WORDS.everyLevel,
       live: row["ready"] === true ? ADMIN_MAPS_WORDS.live : ADMIN_MAPS_WORDS.notLive,
       ready: row["ready"] === true,
@@ -452,7 +483,10 @@ export function mapsView(body: unknown): MapsView | undefined {
   const every = body["schedule"]["every_hours"] ?? 0;
   const schedule = MAP_SCHEDULES.find((s) => s.hours === every);
   if (schedule === undefined) return undefined;
+  const files = folderFiles(basemap["files"], providers);
+  if (files === undefined) return undefined;
   return {
+    files,
     changedHere: body["changed_in_admin"],
     providers,
     basemaps,

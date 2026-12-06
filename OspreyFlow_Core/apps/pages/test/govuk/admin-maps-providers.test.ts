@@ -71,9 +71,12 @@ const hostedForm = (over: Record<string, string> = {}): Record<string, string> =
   licence_note: "",
   ...over,
 });
+// Add a base map (the 6 December prototype; M1b): a tile file from the map folder, its name, credit and licence.
 const newForm = (over: Record<string, string> = {}): Record<string, string> => ({
-  id: "supplier-tiles",
-  ...hostedForm({ label: "Supplier tiles (synthetic)", address: "https://supplier.example.test/{z}/{x}/{y}.png", attribution: "Supplier Maps Synthetic", licence_id: "Synthetic-Terms-2", style: "", redistributable: "" }),
+  label: "Supplier tiles (synthetic)",
+  file: "file:///tiles/built/basemap-demo-region.pmtiles",
+  attribution: "Supplier Maps Synthetic",
+  licence_id: "Synthetic-Terms-2",
   ...over,
 });
 
@@ -93,7 +96,8 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     const edit = await getAs(w, EDIT_HOSTED);
     expect(inputNamed(edit.text, "label")).toContain('value="Hosted tiles (synthetic)"');
     expect(formsOf(edit.text).find((f) => f.action === EDIT_HOSTED)?.fields).not.toContain("id");
-    expect(formsOf((await getAs(w, ADD)).text).find((f) => f.action === ADD)?.fields[1]).toBe("id");
+    // Add a base map asks the name first; its id comes from the name (M1b).
+    expect(formsOf((await getAs(w, ADD)).text).find((f) => f.action === ADD)?.fields[1]).toBe("label");
     const refused = await world({ rights: ["administer_system"] });
     for (const path of [HOSTED, EDIT_HOSTED, ADD, REMOVE_KEY_HOSTED, REMOVE_OGC]) {
       refused.conduit.calls.splice(0);
@@ -105,7 +109,7 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     }
   });
 
-  it("MG10: adding a provider is one POST of exactly {\"provider\": …}, then a 303 to the section and its banner", async () => {
+  it("MG10: adding a base map is one POST of exactly {\"provider\": …} from its file, then a 303 to the section and its banner", async () => {
     const w = await world();
     const sent = await postAs(w, ADD, newForm());
     expect(sent.status).toBe(303);
@@ -113,26 +117,17 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     expect(writes(w.conduit).length).toBe(1);
     expect(bodyOf(w, "POST", "/v1/admin/maps/providers")).toEqual({
       provider: {
-        id: "supplier-tiles",
+        id: "supplier-tiles-synthetic",
         label: "Supplier tiles (synthetic)",
-        kind: "raster",
-        source: "https://supplier.example.test/{z}/{x}/{y}.png",
-        service: null,
-        endpoint: null,
-        layer: null,
-        tile_matrix_set: null,
-        format: null,
-        wmts_style: null,
-        credential_param: null,
-        profile: null,
-        proxy: "required",
-        cache: null,
-        style: null,
+        kind: "vector",
+        source: "file:///tiles/built/basemap-demo-region.pmtiles",
+        style: "bundled:osprey-dark",
         attribution: "Supplier Maps Synthetic",
-        licence: { id: "Synthetic-Terms-2", redistributable: false, client_scope: "per-deployment", note: null },
+        proxy: "none",
+        licence: { id: "Synthetic-Terms-2", redistributable: false, client_scope: "per-deployment" },
       },
     });
-    expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain(ADMIN_MAPS_WORDS.providerAdded("Supplier tiles (synthetic)"));
+    expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain(ADMIN_MAPS_WORDS.checkedAndAdded("Supplier tiles (synthetic)"));
   });
 
   it("MG11: an edit says first that a new address removes the key, and sends no key; the banner says the key went", async () => {
@@ -263,13 +258,14 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     }
   });
 
-  it("MG17: a field the Conduit refuses is said in its fixed words, never as a failure; the form drawn again empty", async () => {
+  // M1b: a refused add keeps what was typed (MG38), where the old form came back empty.
+  it("MG17: a field the Conduit refuses is said in its fixed words, never as a failure; the form drawn again with what was typed", async () => {
     const w = await world();
-    const res = await postAs(w, ADD, newForm({ licence_id: "", attribution: "Typed attribution synthetic" }));
+    const res = await postAs(w, ADD, newForm({ file: "ftp://elsewhere.example.test/map.pmtiles", attribution: "Typed attribution synthetic" }));
     expect(res.status).toBe(422);
-    expect(textOf(mainOf(res.text))).toContain("provider.licence: Field required");
+    expect(textOf(mainOf(res.text))).toContain("provider.source: the address must be https:// or file://");
     expect(textOf(mainOf(res.text))).not.toContain(ADMIN_MAPS_WORDS.unreadable);
-    expect(res.text).not.toContain("Typed attribution synthetic");
+    expect(res.text).toContain('value="Typed attribution synthetic"');
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this

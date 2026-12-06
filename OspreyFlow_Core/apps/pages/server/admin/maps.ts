@@ -37,7 +37,7 @@ import { MAP_SCHEDULES } from "@ospreyflow/glass-shared";
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
 import { ADMIN_MAPS_WORDS, areasOf, draftOf, fetchableOf, mapsHistoryView, mapsView, prefetchRunsView, providerView, verifyView } from "../views/adminMapsWords.js";
-import type { AreaInput, ProviderView } from "../views/adminMapsWords.js";
+import type { AreaInput, MapsView, ProviderView } from "../views/adminMapsWords.js";
 import { refusalWords as sessionWords } from "../views/studioWords.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, SectionOutcome } from "./section.js";
@@ -53,7 +53,7 @@ const SECTION_HREF = "/admin?section=maps";
 const ADD_HREF = SECTION_HREF + "&add=1";
 
 /** The pages one level down (a map, its forms and questions, the areas, the schedule, the checks): back to Maps, "Maps" their caption. */
-const ONE_DOWN = new Set(["provider", "provider-form", "remove", "remove-key", "area-form", "remove-area", "schedule", "operation", "add"]);
+const ONE_DOWN = new Set(["add-map", "provider", "provider-form", "remove", "remove-key", "area-form", "remove-area", "schedule", "operation", "add"]);
 
 function page(status: number, view: Record<string, unknown>, frame: boolean, extra: Record<string, unknown> = {}): SectionOutcome {
   if (ONE_DOWN.has(view["kind"] as string) && extra["parent"] === undefined) {
@@ -177,8 +177,9 @@ async function mapsGet(req: Request, access: Access): Promise<SectionOutcome> {
   if (query.kind === "add") {
     const view = await readView(conduit);
     if (viewStops(view)) return view;
-    if (mapsView(view.body) === undefined) return unreadable();
-    return providerForm(200, null);
+    const drawn = mapsView(view.body);
+    if (drawn === undefined) return unreadable();
+    return addMapPage(200, drawn, {});
   }
   if (query.kind === "area" || query.kind === "schedule" || query.kind === "prefetch" || query.kind === "verify") {
     const view = await readView(conduit);
@@ -298,6 +299,39 @@ function judgedWrite(reply: Reply | undefined, redraw: (status: number, error: s
   if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
   if (reply.status === 200) return "done";
   return redraw(statusOf(reply.status), refusalWords(reply));
+}
+
+type AddDraft = Partial<Record<"label" | "file" | "attribution" | "licence_id", string>>;
+
+/** Add a base map (the 6 December prototype; M1b): a tile file on this server, chosen from the map folder, its name, credit and
+ * licence. A tile server comes from an approved list (M4), never a free address, so this page offers none until that list is set. */
+function addMapPage(status: number, drawn: MapsView, draft: AddDraft, errors: { field?: string; text: string }[] = []): SectionOutcome {
+  const files = drawn.files.map((f) => ({ value: f.source, label: f.usedBy === null ? f.name : ADMIN_MAPS_WORDS.fileUsed(f.name, f.usedBy) }));
+  const view = { kind: "add-map", files, draft, errors, errorOf: Object.fromEntries(errors.filter((e) => e.field).map((e) => [e.field, e.text])), action: ADD_HREF };
+  return page(status, view, true, { title: ADMIN_MAPS_WORDS.addMapTitle, ...(errors.length > 0 ? { errorTitle: true } : {}) });
+}
+
+/** A base map's id from its name: its letters and digits, joined by a dash. */
+const idOf = (label: string): string => label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100) || "map";
+
+async function addBaseMap(req: Request, conduit: Conduit): Promise<SectionOutcome> {
+  const view = await readView(conduit);
+  if (viewStops(view)) return view;
+  const drawn = mapsView(view.body);
+  if (drawn === undefined) return unreadable();
+  const draft: AddDraft = { label: text(req, "label"), file: text(req, "file"), attribution: text(req, "attribution"), licence_id: text(req, "licence_id") };
+  const missing = (Object.keys(ADMIN_MAPS_WORDS.addNeeds) as (keyof AddDraft)[]).filter((k) => !draft[k]);
+  if (missing.length > 0) return addMapPage(400, drawn, draft, missing.map((k) => ({ field: k, text: ADMIN_MAPS_WORDS.addNeeds[k] as string })));
+  const label = draft.label as string;
+  const provider = {
+    id: idOf(label), label, kind: "vector", source: draft.file, style: "bundled:osprey-dark", attribution: draft.attribution, proxy: "none",
+    licence: { id: draft.licence_id, redistributable: false, client_scope: "per-deployment" },
+  };
+  const reply = await write(conduit, { method: "POST", path: v1("admin", "maps", "providers"), json: { provider } });
+  const outcome = judgedWrite(reply, (status, error) => addMapPage(status, drawn, draft, [{ text: error }]));
+  if (outcome !== "done") return outcome;
+  req.session.mapsSaid = ADMIN_MAPS_WORDS.checkedAndAdded(label);
+  return { kind: "see-other", location: SECTION_HREF };
 }
 
 async function addProvider(req: Request, conduit: Conduit): Promise<SectionOutcome> {
@@ -469,7 +503,7 @@ async function mapsPost(req: Request, access: Access): Promise<SectionOutcome> {
   const query = queryOf(req);
   if (query === undefined || query.kind === "section" || (query.kind === "provider" && query.action === "page")) return { kind: "not-found" };
   if ("failed" in access) return unreadable(access.failed);
-  if (query.kind === "add") return addProvider(req, access.conduit);
+  if (query.kind === "add") return addBaseMap(req, access.conduit);
   if (query.kind === "area" || query.kind === "schedule" || query.kind === "prefetch" || query.kind === "verify") {
     // The view first, as the person: a refusal is the unknown path's page, and nothing is sent. It is also the fresh read the whole
     // list of areas is made from.
