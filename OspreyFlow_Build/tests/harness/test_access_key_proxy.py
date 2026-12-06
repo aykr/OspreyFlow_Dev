@@ -14,6 +14,7 @@ without one. `gate/B-proxy-*.raw.txt` has the runs, red and green. The proxy its
 # ruff: noqa: F811  (each test takes the shared `proxy` fixture, imported by name, as its argument)
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -358,3 +359,26 @@ def test_the_pass_goes_to_the_deployments_names_and_nowhere_else(proxy: Proxy) -
         parent: False, f"other.{parent}": False, f"x{HOST}": False, f"{HOST}.example.org": False,
     }
     assert {name: _sent_to(given, HOST, name) for name in expected} == expected
+
+
+def test_a_file_left_at_a_shared_path_never_stops_a_request(tmp_path: Path) -> None:
+    """G4's run 47616403060 (the access-key fixture): the body of each request was written to a fixed name under the
+    shared temporary folder, by port, so a file another account left there for that port, which this one may not write,
+    failed the request with curl's exit 23. The body is the test's own, in its own folder (`tmp_path`)."""
+    stand_in = stand_in_server()
+    port, plain = free_port(), free_port()
+    left = Path(os.environ.get("TMPDIR", "/tmp")) / f"osprey-proxy-body-{port}"
+    left.write_bytes(b"another run's")
+    left.chmod(0o444)
+    process = run_caddy(write_caddyfile(tmp_path, port, plain, stand_in.server_address[1], ask=False), port)
+    try:
+        proxy = Proxy(port, stand_in, "", tmp_path)
+        status, _fields = proxy.ask(HOST, "/")
+        assert status == 200
+        assert proxy.body_file().parent == tmp_path
+    finally:
+        process.kill()
+        process.wait(timeout=10)
+        stand_in.shutdown()
+        left.chmod(0o644)
+        left.unlink()
