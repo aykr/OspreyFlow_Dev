@@ -43401,3 +43401,26 @@ routes that group 3 (`b8078b2ac`) refused them, because Amendment 9's case-read 
    - the pages' R54 sweep (`apps/pages/test/batch8/sweep.test.ts`) reads the Conduit's gates from
      its source, `CASE_GRAPH_READS` among them (B8S7), and holds the graph, the saved views list
      and the map to saying the right (B8S6).
+
+### ADR-112, Amendment 13 (6 December 2026) — held rows are data engineers' work: the Analyst no longer holds `read_held_rows` or `decide_held_rows` — ACCEPTED (the owner's ruling R128 of 6 December 2026)
+
+*Reserved by the conductor, 6 December 2026, 16:13 (Amendment 12 is FS1's draft). The owner's
+ruling R128: "`read_held_rows` and `decide_held_rows` belong to data engineers only (dataset work,
+as R109); Analysts lose both".*
+
+1. **The role defaults.** The Analyst's bundle (`schemas/rights.py`'s `ANALYST`) no longer holds
+   `read_held_rows` or `decide_held_rows`; the Data engineer's keeps both; no other built-in role
+   holds either. A custom role may still hold them, as any right. The Super user preset holds them
+   through its Data engineer role. Test: `test_rights.py`
+   (`test_held_rows_are_the_data_engineers_alone`).
+2. **Where they sit.** Held rows are a dataset's (WP-DS item 3: Load data › the dataset › Runs ›
+   the run), so Admin › Menu's grid has both in its **Load data** row, no longer in Rules and
+   alerts (`admin_menu.py`'s `MENU_ROWS`), and the roles form groups them under the Ingest Studio
+   (`roleGroups.ts`). Test: `test_admin_menu.py`.
+3. **Their levels.** The held-rows routes ask the dataset's own gate and no case level, as spec 03
+   has had them since WP-DS: `GET /v1/datasets/{dataset_id}/held-rows` `read_held_rows`; the reject
+   and the release `decide_held_rows`, the release with the loader's role too. The developer guide's
+   route table and `rights.py`'s comments, which still said Editor and Author, now say so.
+4. **What follows.** An Analyst's home no longer counts held rows, their Menu and roles help no
+   longer list them, and `placesByRole.json` is written again from the routes. The guides' role
+   sentences already give held rows to the Data Engineer alone.
