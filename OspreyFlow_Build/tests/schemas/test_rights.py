@@ -55,16 +55,19 @@ TABLE: dict[str, set[str]] = {
     "read_audit": {M}, "read_export_ledger": {M},
     # ADR-112 Amendment 7 (A9): model engines, each job's model and their keys.
     "manage_models": {M},
+    # ADR-112 Amendment 11 (WP part A, M3): add a site plan to a case and pin it; the Maps group.
+    "add_site_plans": {A, D},
 }  # fmt: skip
 
 
-def test_there_are_fifty_five_rights_and_the_table_names_each_once() -> None:
+def test_there_are_fifty_six_rights_and_the_table_names_each_once() -> None:
     """Fifty-two until L3.2 removed `branch_case` with its routes (ADR-144 Amendment 1); fifty-two
     again with `write_sql_transforms` (ADR-112 Amendment 8, phase 8); fifty-three with
     `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5); fifty-four with R90's
     `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9); fifty-five with
-    C3's `manage_organisation` (the owner's ruling R101)."""
-    assert len(Right) == 55
+    C3's `manage_organisation` (the owner's ruling R101); fifty-six with `add_site_plans` (ADR-112
+    Amendment 11, WP part A)."""
+    assert len(Right) == 56
     assert set(TABLE) == {r.value for r in Right}
 
 

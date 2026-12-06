@@ -98,7 +98,7 @@ async function world(options: Omit<Partial<SitesConduitOptions>, "readers"> & { 
     token: bearer(),
     id: `acct-${i}`,
     unit: UNIT,
-    rights: ["investigate", "edit_graph"],
+    rights: ["investigate", "add_site_plans", "edit_graph"],
     levels: { [CASE]: "editor" },
     ...over,
   }));
@@ -231,11 +231,12 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(list.text).not.toContain('data-site="upload"');
   });
 
-  it("MP50: a reader without edit_graph who posts a file is refused before any byte of it is read; nothing is sent", async () => {
-    const w = await world({ readers: [{ rights: ["investigate"] }] });
+  it("MP50: a reader without Add site plans who posts a file is refused before any byte of it is read; nothing is sent", async () => {
+    // ADR-112 Amendment 11: Edit graph alone no longer adds a site plan.
+    const w = await world({ readers: [{ rights: ["investigate", "edit_graph"] }] });
     const res = await upload(w, pngOf(800, 600));
     expect(res.status).toBe(403);
-    expect(mainText(res.text)).toContain(SITE_WORDS.noRight);
+    expect(mainText(res.text)).toContain("You need the right “Add site plans” to add a site plan.");
     expect(calls(w.conduit)).toEqual([]);
     // The right was asked before the file: the one call is the rights read.
     expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/me/rights"]);
@@ -394,7 +395,7 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect((await getAs(w, "/v1/investigations/c-yard/sites/site-yard/image", 1)).status).toBe(200);
   });
 
-  it("MP62: a Viewer sees the plan and no form; a reader holding edit_graph gets the forms", async () => {
+  it("MP62: a Viewer sees the plan and no form; Add site plans pins it, Edit graph places its grid", async () => {
     const w = await world({ readers: [{ rights: ["investigate"], levels: { [CASE]: "viewer" } }, {}] });
     const PIN = `${SITE_PATH}&pin=1`;
     const viewer = await getAs(w, SITE_PATH, 0);
@@ -406,10 +407,14 @@ describe("site plans (scenario MP, GG5e1)", () => {
     const editor = await getAs(w, SITE_PATH, 1);
     expect(editor.text).toContain(`href="${PIN.replace(/&/g, "&amp;")}"`);
     expect((await getAs(w, PIN, 1)).text).toContain('method="post" action="/cases/sites"');
-    // A reader whose case level is Editor but who lacks edit_graph: no form (the right, not the level, decides what is offered).
-    const levelOnly = await world({ readers: [{ rights: ["investigate"] }] });
+    // A reader whose case level is Editor but who lacks Add site plans (Edit graph alone): no Pin it (the right, not the level, decides).
+    const levelOnly = await world({ readers: [{ rights: ["investigate", "edit_graph"] }] });
     expect((await getAs(levelOnly, SITE_PATH)).text).not.toContain(`href="${PIN.replace(/&/g, "&amp;")}"`);
     expect((await getAs(levelOnly, PIN)).text).not.toContain('method="post" action="/cases/sites"');
+    // ADR-112 Amendment 11: Add site plans without Edit graph pins the plan, and is offered no grid, which writes the graph.
+    const pinner = await world({ readers: [{ rights: ["investigate", "add_site_plans"] }], sites: [site({ control_points: POINTS })] });
+    expect((await getAs(pinner, SITE_PATH)).text).toContain(`href="${PIN.replace(/&/g, "&amp;")}"`);
+    expect((await getAs(pinner, SITE_PATH)).text).not.toContain('name="rows"');
   });
 
   it("MP63: no site id in the page's text", async () => {

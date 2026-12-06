@@ -211,7 +211,8 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
             );
           }
           if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
-          if (!reader.rights.includes("edit_graph")) return send(res, 403, { detail: { error: "right_required", right: "edit_graph" } });
+          // ADR-112 Amendment 11: a site plan is added with Add site plans.
+          if (!reader.rights.includes("add_site_plans")) return send(res, 403, { detail: { error: "right_required", right: "add_site_plans" } });
           const level = caseGate(caseId);
           if (level === "none") return send(res, 404, { error: "investigation_not_found" });
           if (level !== "editor") return send(res, 403, { detail: "editor_required" });
@@ -261,7 +262,8 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           const reading = method === "GET" && (part === undefined || part === "/image");
           const writing = (method === "PATCH" && part === "/control-points") || (method === "POST" && part === "/grid");
           if (!reading && !writing) return send(res, 405, { detail: "Method Not Allowed" });
-          const right = reading ? "investigate" : "edit_graph";
+          // ADR-112 Amendment 11: pinned with Add site plans; the grid writes the graph, so it keeps edit_graph.
+          const right = reading ? "investigate" : part === "/grid" ? "edit_graph" : "add_site_plans";
           if (!reader.rights.includes(right)) return send(res, 403, { detail: { error: "right_required", right } });
           // A site marked above the reader's clearance is not found, as one of another unit's is (`SiteNotFoundError`, ADR-010 Amendment 2).
           const cleared = (s: SiteRecord): boolean => s.marking === undefined || CLASSIFICATIONS.indexOf(s.marking) <= CLASSIFICATIONS.indexOf(reader.clearance ?? "SECRET");
