@@ -1,4 +1,4 @@
-"""Submitted data at the route (FS1; the owner's ruling R94; B3's draft ADR-143 Amendment 10 and ADR-145 Amendment 22; rules 3 and 4).
+"""Submitted data at the route (FS1; the owner's ruling R94; B3's draft ADR-143 Amendment 10 and ADR-145 Amendment 23; rules 3 and 4).
 
 On the boards' own test world (`test_boards.py`: its graph stand-in withholds an element from a reader whose clearance is below
 its marking, as the adapter does), with the in-memory submission store:

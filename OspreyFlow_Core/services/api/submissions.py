@@ -1,5 +1,5 @@
 """Submitted data's states (FS1; the owner's ruling R94 of 5 December 2026; the draft ADR-143 Amendment 10 and ADR-145
-Amendment 22 in B3's `2026-12-05_b3-fs1-adr-draft-R94.md`, built to and not landed until the owner says).
+Amendment 23 in B3's `2026-12-05_b3-fs1-adr-draft-R94.md`, built to and not landed until the owner says).
 
 Each item an analyst submits (a board's item, relationship, new type or "same as") has one state: *Added*, by its adder;
 *Verified*, by another person, with a comment; *Merged*, by a holder of *Merge submitted data*, never the adder or the verifier. A
