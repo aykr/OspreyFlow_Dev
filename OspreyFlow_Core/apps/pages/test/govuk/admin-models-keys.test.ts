@@ -176,13 +176,26 @@ function keyFoundIn(w: World, key: string = KEY): string[] {
 describe("Admin › Models, an engine's key (the govuk tree)", () => {
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
   // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
-  it("MO9: the engine's page reads the view first; a person without the right, or an engine not in it, gets the 404 page", async () => {
+  it("MO9: the engine's page reads the view first, in the frame one level down with its own heading, as each sub-view; a person without the right, or an engine not in it, gets the 404 page", async () => {
     const w = await world();
     const res = await getAs(w, BETA);
     expect(res.status).toBe(200);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/models", "GET /v1/me/rights", ...FRAME_READS]);
-    expect(textOf(mainOf(res.text))).toContain("Provider Beta (pr-beta)");
+    expect(textOf(mainOf(res.text))).toContain("Provider Beta");
     expect(keyInput(res.text)).toBeDefined();
+    // The Admin frame one level down (the 6 December prototype; the conductor's 08:56 list): each sub-view its own heading, back to
+    // Models, "Models" its caption; never "Models" again as its heading.
+    const frameOf = (html: string): [string, string, string] => [
+      textOf(/<a\b(?=[^>]*class="govuk-back-link")[^>]*>([\s\S]*?)<\/a>/.exec(mainOf(html))?.[1] ?? "").trim(),
+      textOf(/<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(mainOf(html))?.[1] ?? "").trim(),
+      textOf(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(mainOf(html))?.[1] ?? "").trim(),
+    ];
+    expect(frameOf(res.text)).toEqual(["Models", "Models", "Provider Beta"]);
+    expect(frameOf((await getAs(w, REMOVE_ALPHA)).text)).toEqual(["Models", "Models", "Remove the key for Provider Alpha?"]);
+    expect(frameOf((await getAs(w, `${BETA}&edit=1`)).text)).toEqual(["Models", "Models", "Edit Provider Beta"]);
+    expect(frameOf((await getAs(w, `${ALPHA}&limits=1`)).text)).toEqual(["Models", "Models", "Limits for Provider Alpha"]);
+    expect(frameOf((await getAs(w, `${SECTION}&defaults=1`)).text)).toEqual(["Models", "Models", "Each job's default engine"]);
+    w.conduit.calls.splice(0);
     // The section's table links each engine to its page.
     const section = await getAs(w, SECTION);
     expect(mainOf(section.text)).toContain('href="/admin?section=models&amp;engine=pr-beta"');
