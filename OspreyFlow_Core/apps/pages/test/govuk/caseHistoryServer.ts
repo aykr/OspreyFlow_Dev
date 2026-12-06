@@ -34,11 +34,13 @@ const focusedStop = (page: Page): Promise<string> =>
     return `${active.tagName.toLowerCase()}: ${(active.getAttribute("aria-label") ?? active.textContent ?? "").replace(/\s+/g, " ").trim()}`;
   });
 
-/** Tab from where focus is until the stop named is reached; a page whose tab order never reaches it fails. */
-async function tabTo(page: Page, name: string): Promise<void> {
-  for (let i = 0; i < 60; i += 1) {
+/** Tab from where focus is until the stop named is reached (its `times`th time, where two stops share a name); a page whose tab order
+ * never reaches it fails. */
+async function tabTo(page: Page, name: string, times = 1): Promise<void> {
+  let seen = 0;
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
-    if ((await focusedStop(page)) === name) return;
+    if ((await focusedStop(page)) === name && (seen += 1) === times) return;
   }
   throw new Error(`Tab never reached ${name}`);
 }
@@ -46,6 +48,10 @@ async function tabTo(page: Page, name: string): Promise<void> {
 export async function walkHistory(page: Page, assets: Assets): Promise<void> {
   await withCases(assets, async (base) => {
     await openCases(page, base, `/cases/graph?case=${CASE}`);
+    // The graph's tools since the G4 graph layout (G4 GRAPH d): History and restore is under the title row's More tools, a native
+    // disclosure, the second of that name after the case bar's own (FE2). Enter opens it, with or without a script.
+    await tabTo(page, "summary: More tools", 2);
+    await page.keyboard.press("Enter");
     await tabTo(page, "a: History and restore");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}`);

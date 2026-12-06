@@ -1,6 +1,6 @@
 // 0.7.5 group 4, GRAPH (d): the live graph page as the browser lays it out, at 1280 and 1440 wide, against the owner's ruling R79 and
 // the agreed design (wave2f screen 2; the design-gap table's rows 6 to 10). What the server draws is `test/batch8/graph-layout.test.ts`'s.
-// The stylesheet is built as the real build builds it (`scripts/build.mjs`): GOV.UK Frontend's own sheet joins the one stylesheet, so
+// The stylesheet is built as the real build builds it (`apps/pages/scripts/build.mjs`): GOV.UK Frontend's own sheet joins the one stylesheet, so
 // every size measured here is the deployed page's. The world is `liveGraphServer.ts`'s, its items synthetic.
 //
 // Which test fails if it is broken (rule 12):

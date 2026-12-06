@@ -95,7 +95,7 @@ describe("the live graph's read-only actions and live Matrix (scenario GW, GG2e2
     for (const id of OFFERED_LIVE_ACTIONS) expect(CANVAS_ACTIONS as readonly string[], id).toContain(id);
     for (const write of ["enter-expand", "menu-item-manual-link", "delete-hides-selected-link", "space-toggle-ring-membership"]) expect(READ_ONLY_LIVE_ACTIONS as readonly string[]).not.toContain(write);
     let legend = legendOf(["OWNS", "KNOWS", "KNOWS"]);
-    expect(legend.types).toEqual([{ type: "KNOWS", label: "Knows", shown: true }, { type: "OWNS", label: "Owns", shown: true }]);
+    expect(legend.types).toEqual([{ type: "KNOWS", label: "Knows", shown: true, count: 2 }, { type: "OWNS", label: "Owns", shown: true, count: 1 }]);
     legend = legend.fold();
     expect(legend.folded).toBe(true);
     legend = legend.toggle("KNOWS");
