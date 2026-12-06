@@ -17,11 +17,14 @@ fetches may take no key at all, refused as `osprey.yaml` is read (`tests/schemas
 
 from __future__ import annotations
 
+import asyncio
+
 import json
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from services.api import app as app_module
@@ -67,6 +70,15 @@ NEVER = (
     "{credential}",
     ENV_VAR,
 )
+
+
+@pytest.fixture(autouse=True)
+def _every_address_approved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These cases add hosted providers to test something else; R105's approved list (ADR-147
+    Amendment 7) is `test_map_approved_servers.py`'s, so here every address is on it."""
+    from services.api.map_admin import MapAdmin
+
+    monkeypatch.setattr(MapAdmin, "listed", lambda self, provider: True)
 
 
 @pytest.fixture(autouse=True)
@@ -139,12 +151,8 @@ def test_no_key_or_key_bearing_address_in_any_map_answer_the_glass_reads(
         ).status_code
         == 200
     )
-    assert (
-        as_admin.put(
-            "/v1/admin/maps/providers/hosted-tiles/key", content=json.dumps({"key": ADMIN_KEY})
-        ).status_code
-        == 200
-    )
+    # R105 (ADR-147 Amendment 7): the key as the owner's command on the server sets it.
+    asyncio.run(app.state.map_admin.set_key("cli:owner", "hosted-tiles", SecretStr(ADMIN_KEY)))
 
     client = _as(ANALYST)
     providers = client.get("/v1/map/providers")

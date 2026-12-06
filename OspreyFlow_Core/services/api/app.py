@@ -415,7 +415,6 @@ from schemas.map_admin import (
     BuildBasemapInput,
     MapAdminHistory,
     MapDefaultInput,
-    MapKeyInput,
     MapProviderInput,
     MapsAdminView,
     PrefetchAreasInput,
@@ -963,7 +962,7 @@ from .list_schedule import ListRefreshExecutor, ListScheduleRefused, check_list_
 from .list_schedule import owner_refusal_words as list_owner_refusal_words
 from .load_checks import READ_ONLY, ChecksRefused, check_choice, checks_view, would_raise
 from .load_records import LedgerSink, may_see_counts, released_from_of, report_view
-from .mapconfig_loader import load_map_config, public_view
+from .mapconfig_loader import load_approved_servers, load_map_config, public_view
 from .model_impact import flag_reason, impact_of, pack_types_of
 from .model_routing import (
     EngineRefused,
@@ -1752,6 +1751,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.map_admin = map_admin_module.MapAdmin(
         installed=app.state.map_config,
+        # R105 (ADR-147 Amendment 7): the approved tile servers, the installer's own list.
+        approved=load_approved_servers(config.osprey_config_path),
         settings_file=map_admin_module.MapSettingsFile.from_env(),
         key_file=map_admin_module.MapKeyFile.from_env(),
         audit=map_admin_audit,
@@ -10674,10 +10675,27 @@ async def maps_admin_remove_provider_route(
 async def maps_admin_set_key_route(
     provider_id: str, request: Request, principal: PrincipalDep, admin: MapAdminDep
 ) -> MapsAdminView:
-    """Write-only: the key is in this request's body and goes to the map key file alone."""
-    body = await _map_admin_body(request, MapKeyInput)
+    """Refused, for every caller (the owner's R105; ADR-147 Amendment 7): a map key is entered by
+    the owner on the server, `ospreyflow map key <id>` (`map_admin`'s `key`, the key handed over in
+    the environment), never through a route. The body is not read, so a key sent here goes nowhere.
+    Remove key (below) stays: taking a key away gives nothing to anyone."""
+    del request, principal, admin
+    raise _map_admin_refused(
+        map_admin_module.MapAdminRefused(
+            f"A map key is entered by the owner on the server: `ospreyflow map key {provider_id}`.",
+            status=403,
+        )
+    )
+
+
+@app.post("/v1/admin/maps/approved/{server_id}", dependencies=_MANAGE_GEOSPATIAL)
+async def maps_admin_add_approved_route(
+    server_id: str, principal: PrincipalDep, admin: MapAdminDep
+) -> MapsAdminView:
+    """A tile server added from the deployment's approved list by its entry's id (R105): no address
+    is sent, so none can be typed in."""
     try:
-        return await admin.set_key(principal.id, provider_id, body.key)
+        return await admin.add_approved(principal.id, server_id)
     except map_admin_module.MapAdminRefused as refused:
         raise _map_admin_refused(refused) from None
 

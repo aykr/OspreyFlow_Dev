@@ -44,7 +44,7 @@ OSM = {
 }  # fmt: skip
 LISTED = {
     "id": "listed-tiles", "label": "Listed tiles", "kind": "raster",
-    "source": "https://tiles.listed.test/{z}/{x}/{y}.png",
+    "source": "https://tiles.listed.test/{z}/{x}/{y}.png?key={credential}",
     "proxy": "required", "attribution": "Listed Ltd",
     "licence": {"id": "listed-terms", "redistributable": False, "client_scope": "per-deployment"},
 }  # fmt: skip

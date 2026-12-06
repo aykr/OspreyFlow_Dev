@@ -49,6 +49,7 @@ from schemas.deployment import TILES_CONTAINER_PATH
 from schemas.map_admin import (
     MAX_AREA_TILES,
     AdminMapProvider,
+    ApprovedServer,
     BasemapState,
     LocalBasemap,
     MapAdminAction,
@@ -564,6 +565,7 @@ class MapAdmin:
         self,
         *,
         installed: MapConfig,
+        approved: Sequence[MapProvider] = (),
         settings_file: MapSettingsFile,
         key_file: MapKeyFile,
         audit: MapAdminAudit,
@@ -575,6 +577,8 @@ class MapAdmin:
         tiles_per_second: float = 10.0,
     ) -> None:
         self._installed = installed
+        #: R105 (ADR-147 Amendment 7): the only hosted addresses *Admin › Maps* may add.
+        self._approved = list(approved)
         self._file = settings_file
         self._keys = key_file
         self._audit = audit
@@ -639,6 +643,11 @@ class MapAdmin:
             if theirs is not None and theirs == provider:
                 kept.append(provider)
                 continue
+            if not self.listed(provider):
+                log.warning(
+                    "maps file: provider %s left out, its address not approved", provider.id
+                )
+                continue
             if provider.credential is not None and not (
                 theirs is not None
                 and theirs.credential == provider.credential
@@ -660,6 +669,24 @@ class MapAdmin:
         ids = {p.id for p in kept}
         default = held.default if held.default in ids else kept[0].id
         return MapConfig(default=default, providers=kept)
+
+    def listed(self, provider: MapProvider) -> bool:
+        """R105 (ADR-147 Amendment 7): whether a provider's address may be served from what *Admin
+        › Maps* holds: a tile file on this server, or exactly an approved entry's address. Never an
+        address typed in."""
+        hosted = [
+            a
+            for a in (provider.source, provider.endpoint)
+            if a is not None and not a.startswith("file://")
+        ]
+        return not hosted or any(address_of(p) == address_of(provider) for p in self._approved)
+
+    def _refuse_unlisted(self, provider: MapProvider) -> None:
+        if not self.listed(provider) and not self.installers(provider):
+            raise _refused(
+                "A tile server is added only from this deployment's approved list, never by its "
+                "address; the list is kept in osprey.yaml by the deployment's owner."
+            )
 
     def installers(self, provider: MapProvider) -> bool:
         """Whether a provider is exactly as `osprey.yaml` gives it: the installer's choice, which
@@ -823,6 +850,12 @@ class MapAdmin:
             default=config.default,
             providers=providers,
             changed_in_admin=settings.map is not None,
+            approved=[
+                ApprovedServer(
+                    id=p.id, label=p.label, attribution=p.attribution, licence_id=p.licence.id
+                )
+                for p in self._approved
+            ],
             basemap=self.basemap(),
             areas=[
                 PrefetchAreaView(area=a, tiles=area_tiles(a), last_run=runs.get(a.name))
@@ -869,6 +902,7 @@ class MapAdmin:
             if any(p.id == provider.id for p in config.providers):
                 raise MapAdminRefused(f"There is already a map provider {_shown(provider.id)}.")
             await asyncio.to_thread(admissible, provider, None)  # looks hosts up: off the loop
+            self._refuse_unlisted(provider)
             provider = await asyncio.to_thread(self._checked_file, provider)
             self._save_map(self._validated(config.default, [*config.providers, provider]))
             fields = provider.model_dump(mode="json", exclude_none=True)
@@ -877,6 +911,16 @@ class MapAdmin:
                 **{k: {"old": None, "new": v} for k, v in sorted(fields.items())},
             })  # fmt: skip
         return self.view()
+
+    async def add_approved(self, by: str, server_id: str) -> MapsAdminView:
+        """R105: a tile server added from the approved list by its entry's id, exactly as the list
+        gives it; an id the list does not hold is a 404."""
+        entry = next((p for p in self._approved if p.id == server_id), None)
+        if entry is None:
+            raise MapAdminRefused(
+                f"There is no approved tile server {_shown(server_id)}.", status=404
+            )
+        return await self.add_provider(by, entry)
 
     async def edit_provider(
         self, by: str, provider_id: str, provider: MapProvider
@@ -888,6 +932,7 @@ class MapAdmin:
             if provider.id != provider_id:
                 raise MapAdminRefused("A provider's id cannot be changed; add a new provider.")
             await asyncio.to_thread(admissible, provider, old)  # looks hosts up: off the loop
+            self._refuse_unlisted(provider)
             providers = [provider if p.id == provider_id else p for p in config.providers]
             self._save_map(self._validated(config.default, providers))
             before, after = old.model_dump(mode="json"), provider.model_dump(mode="json")
@@ -1325,12 +1370,14 @@ async def open_admin(
     """The admin as the Conduit makes it, for the command line: `osprey.yaml`'s map, the maps and
     key files, the Postgres audit."""
     from .config import PostgresConfig
-    from .mapconfig_loader import load_map_config
+    from .mapconfig_loader import load_approved_servers, load_map_config
 
-    installed = load_map_config(environ.get("OSPREY_CONFIG_PATH", "/app/osprey.yaml"))
+    path = environ.get("OSPREY_CONFIG_PATH", "/app/osprey.yaml")
+    installed = load_map_config(path)
     audit = await PostgresMapAdminAudit.connect(PostgresConfig.from_env().dsn)
     admin = MapAdmin(
-        installed=installed, settings_file=MapSettingsFile.from_env(environ),
+        installed=installed, approved=load_approved_servers(path),
+        settings_file=MapSettingsFile.from_env(environ),
         key_file=MapKeyFile.from_env(environ), audit=audit,
     )  # fmt: skip
     return admin, audit.close

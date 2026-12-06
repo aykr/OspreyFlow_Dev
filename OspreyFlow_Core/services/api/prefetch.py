@@ -162,9 +162,11 @@ def effective_map(
     providers once *Admin › Maps* has changed them, else `osprey.yaml`'s, and each key set there,
     for its own address only (`MapAdmin.key_for`)."""
     from .map_admin import InMemoryMapAdminAudit, MapAdmin, MapKeyFile, MapSettingsFile
+    from .mapconfig_loader import load_approved_servers
 
     admin = MapAdmin(
         installed=load_map_config(config_path),
+        approved=load_approved_servers(config_path),
         settings_file=MapSettingsFile.from_env(environ),
         key_file=MapKeyFile.from_env(environ),
         audit=InMemoryMapAdminAudit(),

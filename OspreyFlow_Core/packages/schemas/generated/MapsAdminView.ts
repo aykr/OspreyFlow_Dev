@@ -140,6 +140,11 @@ export type Failed = string | null;
 export type Areas = PrefetchAreaView[];
 export type EveryHours = (6 | 24 | 168) | null;
 export type NextRunAt = string | null;
+export type Id2 = string;
+export type Label1 = string;
+export type Attribution1 = string;
+export type LicenceId = string;
+export type Approved = ApprovedServer[];
 
 /**
  * `GET /v1/admin/maps`.
@@ -152,6 +157,7 @@ export interface MapsAdminView {
   areas: Areas;
   schedule: PrefetchSchedule;
   next_run_at?: NextRunAt;
+  approved?: Approved;
   [k: string]: unknown;
 }
 /**
@@ -290,4 +296,15 @@ export interface PrefetchRun {
  */
 export interface PrefetchSchedule {
   every_hours?: EveryHours;
+}
+/**
+ * A tile server on the deployment's approved list (R105; ADR-147 Amendment 7), as *Admin ›
+ * Maps* offers it: its name, credit and licence; never its address or a key.
+ */
+export interface ApprovedServer {
+  id: Id2;
+  label: Label1;
+  attribution: Attribution1;
+  licence_id: LicenceId;
+  [k: string]: unknown;
 }

@@ -163,6 +163,16 @@ class AdminSitePlans(BaseModel):
     plans: list[AdminSitePlan]
 
 
+class ApprovedServer(BaseModel):
+    """A tile server on the deployment's approved list (R105; ADR-147 Amendment 7), as *Admin ›
+    Maps* offers it: its name, credit and licence; never its address or a key."""
+
+    id: str
+    label: str
+    attribution: str
+    licence_id: str
+
+
 class MapsAdminView(BaseModel):
     """`GET /v1/admin/maps`."""
 
@@ -175,6 +185,8 @@ class MapsAdminView(BaseModel):
     areas: list[PrefetchAreaView]
     schedule: PrefetchSchedule
     next_run_at: datetime | None = None
+    #: The approved tile servers *Admin › Maps* may add (R105): empty in 0.7.5.
+    approved: list[ApprovedServer] = Field(default_factory=list)
 
 
 class MapProviderInput(BaseModel):
