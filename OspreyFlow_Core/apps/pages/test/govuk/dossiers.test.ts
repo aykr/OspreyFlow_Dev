@@ -144,6 +144,18 @@ describe("the case's Dossiers (FS2)", () => {
     expect(page.text).toContain("Addresses: Who orchestrates the throw-overs?");
     expect(page.text).toContain("Marking OFFICIAL (the highest of what it cites)");
     expect(page.text).toContain("Started by Priya Shah");
+    // The FS2 review, S5: the trail ends at the page, the tabs are the theme's one tab row, the actions are spaced as the theme's
+    // buttons are (a link drawn as a button).
+    const doc = new JSDOM(page.html).window.document;
+    const trail = textIn(doc.querySelector(".app-context-bar__where")).replace(/\s*,\s*/g, " ");
+    expect(trail).toBe("Where you are: Analyse networks › Fenwick Moor throw-overs › Dossiers");
+    const tabs = main.querySelector('nav[aria-label="Dossier"]');
+    expect(tabs?.querySelector("ul")?.className).toContain("app-sub-tabs__list");
+    expect(textIn(tabs?.querySelector('[aria-current="page"]'))).toBe("Dossier");
+    for (const words of ["Add an item", "Cite another dossier", "Cite a saved result"]) {
+      const link = Array.from(main.querySelectorAll("a")).find((a) => textIn(a) === words);
+      expect(link?.getAttribute("role"), words).toBe("button");
+    }
     expect(rowsOf(main, "Evidence for (3)").map((r) => r.slice(0, 2))).toEqual([
       ["Vance, Ryan Person · OFFICIAL", "The handset was found in his cell, two days after the Yard 04 throw-over."],
       ["Seized handset Device · OFFICIAL", "Called 07700 900418 eleven times in March."],
