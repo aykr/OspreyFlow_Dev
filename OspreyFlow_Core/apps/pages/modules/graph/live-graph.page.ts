@@ -176,11 +176,12 @@ function start(): void {
     const part = byId(id);
     if (part) part.hidden = false;
   }
-  // G4 GRAPH (d, row 8): the item chosen on the graph, moved to the top of the side column's Inspector, above the inspector's parts.
-  // The server draws it in the region hidden with scripts off, so the side column's markup holds no control then (GW138).
+  // G4 GRAPH (d, row 8): Drawn, Group and the picture of the item chosen, moved under the side column's Inspector, which alone names
+  // the item (the owner's look at 17:08, item 1). The server draws it in the region hidden with scripts off, so the side column's
+  // markup holds no control then (GW138).
   const chosenPanel = byId("live-graph-panel");
   const inspectorParts = byId("inspector");
-  if (chosenPanel && inspectorParts) inspectorParts.before(chosenPanel);
+  if (chosenPanel && inspectorParts) inspectorParts.after(chosenPanel);
   // The owner's answer 2: the ranking's figures in the side column's Metrics panel, in place of its empty words.
   const rankingSection = byId("live-metrics");
   const metricsBody = document.querySelector<HTMLElement>('[data-panel-body="metrics"]');
@@ -199,10 +200,6 @@ function start(): void {
   setCanvasHeight(canvas, canvasHeightNow());
   window.addEventListener("resize", () => setCanvasHeight(canvas, canvasHeightNow()));
   const announce = byId("live-graph-announce");
-  const panelLabel = byId("live-graph-panel-label");
-  const panelType = byId("live-graph-panel-type");
-  // The panel's own words for no selection, as the server drew them.
-  const noneSelected = panelLabel?.textContent ?? "";
   const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
   // GG2h2: the reader's label choice, kept in this browser only (or for this page, where its storage is refused), and their own icons.
   const storage = (): StorageLike | undefined => {
@@ -500,8 +497,9 @@ function start(): void {
       handle.renderer.refresh();
     }
     const node = focused !== null && g?.hasNode(focused) ? g.getNodeAttribute(focused, "data") : undefined;
-    if (panelLabel) panelLabel.textContent = node ? (labelOfId(focused as string) ?? "") : noneSelected;
-    if (panelType) panelType.textContent = node ? node.type : "";
+    // The owner's look at 17:08, item 1: the item chosen is named in the column by the Inspector alone; the canvas carries its name, as
+    // it carries how many are chosen, so a reader of the page (and its walks) knows which it is before the Inspector's read returns.
+    canvas.setAttribute("data-selected-name", node ? (labelOfId(focused as string) ?? "") : "");
     const panelDrawn = byId("live-graph-panel-drawn");
     if (panelDrawn) {
       const board = node ? boardOf(node as never) : null;

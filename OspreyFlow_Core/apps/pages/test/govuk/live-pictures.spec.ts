@@ -78,7 +78,6 @@ const SNAPSHOT = {
 const NODES = SNAPSHOT.nodes.map((n) => n.id);
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const part = (page: Page): Locator => page.locator("#live-graph-picture");
 const partStatus = (page: Page): Locator => page.locator("#live-graph-picture-status");
 const iconsStatus = (page: Page): Locator => page.locator("#live-graph-icons-status");
@@ -106,7 +105,7 @@ async function pixelsNear(page: Page, rgb: [number, number, number]): Promise<nu
 async function walkTo(page: Page, name: string): Promise<void> {
   await canvasOf(page).focus();
   for (let i = 0; i < 20; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);

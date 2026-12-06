@@ -77,7 +77,7 @@ function run(world: ExpandWorld, body: (page: Page, server: LiveServer) => Promi
 /** The focus on the canvas, on its first item (Hale, Rowan). */
 async function onFirst(page: Page): Promise<void> {
   await canvasOf(page).focus();
-  await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
 }
 
 test.describe("expanding the live graph", () => {
@@ -365,7 +365,7 @@ test.describe("expanding the live graph", () => {
 
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
-    if ((await page.locator("#live-graph-panel-label").textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);

@@ -44,7 +44,7 @@ async function opened(page: Page, server: LiveServer): Promise<void> {
 /** Selects an item on the canvas by its row's *Show* in the live Matrix (GG2e2), as the panel then names it. */
 async function select(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: `Show ${name} on the graph`, exact: true }).click();
-  await expect(page.locator("#live-graph-panel-label")).toHaveText(name);
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", name);
 }
 
 const one = (reader: string, level: "editor" | "viewer", resolution: Partial<ResolutionOptions> = {}) => ({
@@ -142,8 +142,16 @@ test("RS8: an item in no group is offered no explanation; the group's id comes f
   await select(page, "Northgate Supplies");
   await expect(group(page)).toHaveText("");
   await expect(why(page)).toHaveCount(0);
-  const html = await page.content();
-  expect(html.replace(/<script type="application\/json" id="page-data"[\s\S]*?<\/script>/, "")).not.toContain("p-dana-1");
+  // The Inspector's Links in this case name Dana Whitlock as a way to that item, whose address with no script is the live page's
+  // `&node=` (PV-GRAPH item 5): that item's own address, not the group's, so it is left out of what is searched.
+  const html = await page.evaluate(() => {
+    const copy = document.documentElement.cloneNode(true) as HTMLElement;
+    for (const a of Array.from(copy.querySelectorAll("#inspector a[data-inspector-go]"))) a.removeAttribute("href");
+    copy.querySelector('script[type="application/json"]#page-data')?.remove();
+    return copy.outerHTML;
+  });
+  expect(html).toContain("Dana Whitlock");
+  expect(html).not.toContain("p-dana-1");
   expect(new URL(page.url()).searchParams.toString()).toBe("case=k-harbour");
   // A Viewer may ask why: the explanation stands behind the Viewer level.
   await select(page, "Dana Whitlock");

@@ -56,7 +56,6 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 }
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const said = (page: Page): Locator => page.locator("#live-graph-announce");
 const ratio = async (page: Page): Promise<number> => Number(await canvasOf(page).getAttribute("data-camera-ratio"));
 
@@ -85,7 +84,7 @@ const run = (body: (page: Page, base: string) => Promise<void>) => async ({ page
 test.describe("the live graph's canvas by keyboard", () => {
   test("LK1: focusing the canvas starts at the first item and selects it", run(async (page, base) => {
     await onCanvas(page, base);
-    await expect(label(page)).toHaveText("Hale, Rowan");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
     await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
     registerCovered("CANVAS_ACTIONS", "focus-establishes-ring");
   }));
@@ -111,9 +110,9 @@ test.describe("the live graph's canvas by keyboard", () => {
   test("LK4: an arrow key walks forward to the first neighbour", run(async (page, base) => {
     await onCanvas(page, base);
     await page.keyboard.press("ArrowRight");
-    await expect(label(page)).toHaveText("Morning Star");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Morning Star");
     await page.keyboard.press("ArrowDown");
-    await expect(label(page)).toHaveText("Hale, Rowan");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
     registerCovered("CANVAS_ACTIONS", "arrow-walk-forward");
   }));
 
@@ -121,7 +120,7 @@ test.describe("the live graph's canvas by keyboard", () => {
     await onCanvas(page, base);
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
-    await expect(label(page)).toHaveText("North quay");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "North quay");
     registerCovered("CANVAS_ACTIONS", "arrow-walk-backward");
   }));
 
@@ -130,7 +129,7 @@ test.describe("the live graph's canvas by keyboard", () => {
     const seen: string[] = [];
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.press("Control+Shift+ArrowRight");
-      seen.push((await label(page).textContent()) ?? "");
+      seen.push((await page.locator("#graph").getAttribute("data-selected-name")) ?? "");
     }
     expect(seen).toEqual(["Morning Star", "North quay", "White van", "Night crew", "Lone caller", "Hale, Rowan"]);
     registerCovered("CANVAS_ACTIONS", "ctrl-shift-arrow-walks-every-node");
@@ -139,9 +138,9 @@ test.describe("the live graph's canvas by keyboard", () => {
   test("LK7: Ctrl and an arrow key move within the selection", run(async (page, base) => {
     await onCanvas(page, base);
     await page.keyboard.press("Control+Shift+ArrowRight");
-    await expect(label(page)).toHaveText("Morning Star");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Morning Star");
     await page.keyboard.press("Control+ArrowRight");
-    await expect(label(page)).toHaveText("Hale, Rowan");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
     registerCovered("CANVAS_ACTIONS", "ctrl-arrow-cycles-ring");
   }));
 
@@ -233,7 +232,7 @@ test.describe("the live Matrix by keyboard", () => {
     await tabTo(page, page.locator("#live-matrix-entities-grid tbody th").first());
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    await expect(label(page)).toHaveText("Lone caller");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Lone caller");
     await expect(canvasOf(page)).toHaveAttribute("data-selected", "1");
     registerCovered("MATRIX_ACTIONS", "selection-carried-to-the-canvas");
   }));
@@ -254,7 +253,7 @@ test.describe("the live Matrix by keyboard", () => {
     await page.keyboard.press("End");
     await expect(page.getByRole("button", { name: "Show Morning Star on the graph" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(label(page)).toHaveText("Morning Star");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Morning Star");
     registerCovered("MATRIX_ACTIONS", "show-a-row-on-the-graph-by-keyboard");
   }));
 
@@ -704,7 +703,7 @@ test("LL1: Labels by Tab and Enter, a type's picker by Tab, an arrow key chooses
       await expect(page.locator("#live-graph-labels")).toBeHidden();
       await expect(button).toBeFocused();
       await tabTo(page, canvasOf(page));
-      await expect(label(page)).toHaveText("Hale");
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale");
       registerCovered("CANVAS_ACTIONS", "labels-menu-by-keyboard");
     },
     { snapshots: [LINE], world: { around: {}, entityTypes: LABEL_TYPES } },
@@ -835,7 +834,7 @@ const pictureRun = (body: (page: Page, server: import("../liveGraphServer.js").L
 
 test("LI1: Set picture… from the item's menu by the backslash, End and Enter; the file, marking and legal basis by Tab; Set picture by Enter", pictureRun(async (page, server) => {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Pier office");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Pier office");
   await page.keyboard.press("\\");
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("End");
@@ -1031,7 +1030,7 @@ test("LF1: Find paths… from the item's menu, To by the arrow keys, Enter: one 
     assets,
     async ({ base, paths }) => {
       await onCanvas(page, base);
-      await expect(label(page)).toHaveText("Hale, Rowan");
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
       await findPathsTo(page, 3);
       await expect(routesSaid(page)).toHaveText("Route 1 of 2: 2 links. Hale, Rowan → Owns → Morning Star → Moored at → North quay");
       await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
@@ -1134,7 +1133,7 @@ test("RS16a: the strictness form by keys alone: Tab to the setting, an arrow to 
 /** On the canvas, its first item (Dana Whitlock, in a group shown as one) focused, then the item's menu by `\` and its last entry by End. */
 async function explainByMenu(page: Page): Promise<void> {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Dana Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Dana Whitlock");
   await page.keyboard.press("\\");
   await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.press("End");
@@ -1205,16 +1204,16 @@ const reasonBox = (page: Page): Locator => page.getByLabel("Why? (required, kept
 /** On the canvas at Dana Whitlock, then D. Whitlock added by Space: the two selected. */
 async function thePair(page: Page): Promise<void> {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Dana Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Dana Whitlock");
   await page.keyboard.press("Control+Shift+ArrowRight");
-  await expect(label(page)).toHaveText("D. Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "D. Whitlock");
   await page.keyboard.press(" ");
   await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
 }
 /** On the canvas at Dana Whitlock, the same-as link reached by L. */
 async function theLink(page: Page): Promise<void> {
   await tabTo(page, canvasOf(page));
-  await expect(label(page)).toHaveText("Dana Whitlock");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Dana Whitlock");
   await page.keyboard.press("l");
   await expect(said(page)).toHaveText(/^Same as, from Dana Whitlock to D\. Whitlock/);
 }

@@ -48,7 +48,6 @@ const AFTER = { ...SNAPSHOT, nodes: [SNAPSHOT.nodes[0], SNAPSHOT.nodes[2]], edge
 const REASON = "Same passport number (synthetic)";
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const notice = (page: Page): Locator => page.locator("#live-graph-notice");
 const box = (page: Page): Locator => page.locator("#live-graph-resolve");
 const reason = (page: Page): Locator => page.getByLabel("Why? (required, kept with the change, up to 1,000 characters)");
@@ -57,7 +56,7 @@ const problem = (page: Page): Locator => page.locator("#live-graph-resolve-probl
 /** Walks every item with Ctrl+Shift+arrow until the named one has the focus. */
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);

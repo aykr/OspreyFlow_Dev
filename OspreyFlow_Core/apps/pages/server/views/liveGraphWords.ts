@@ -123,10 +123,6 @@ export const LIVE_WORDS = {
   play: "Play",
   speed: "Speed",
   playStart: "Back to the start",
-  panelTitle: "Selected item",
-  panelItem: "Item",
-  panelType: "Type",
-  nothingSelected: "None selected",
   matrix: "Matrix view",
   matrixKeys:
     "Each table is a grid: Tab reaches it once. The arrow keys move between cells; Home and End go to the ends of a row, and with Ctrl to the first and last cell; Page Down and Page Up turn the page; Enter selects a row on the graph too, and Space adds it to the selection or takes it out; Show puts the graph's focus on that item.",

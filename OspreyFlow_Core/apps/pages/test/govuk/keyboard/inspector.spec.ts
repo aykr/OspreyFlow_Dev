@@ -393,7 +393,7 @@ test("IK15 (PV-GRAPH 5): an item named in Links in this case, by Tab and Enter, 
       await tabTo(page, part(page, "links").getByRole("link", { name: "Show White van in the Inspector" }));
       await page.keyboard.press("Enter");
       await expect(page.locator("#inspector-heading")).toHaveText("Vehicle: White van");
-      await expect(page.locator("#live-graph-panel-label")).toHaveText("White van");
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "White van");
       // Chosen in place: no new page was opened.
       await expect(page).toHaveURL(new RegExp(`${LIVE_PATH.replace("?", "\\?")}$`));
       registerCovered("INSPECTOR_ACTIONS", "choose-a-linked-item-from-the-inspector-by-keyboard");

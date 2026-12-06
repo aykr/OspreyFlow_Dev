@@ -84,7 +84,7 @@ test.describe("groups on the live graph", () => {
   test("GW83: g on a focused item folds its group into one item and opens it again; the other group is untouched", run(async (page) => {
     await findGroups(page);
     await canvasOf(page).focus();
-    await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
+    await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
     await page.keyboard.press("g");
     await expect(canvasOf(page)).toHaveAttribute("data-folded", "1");
     await expect(canvasOf(page)).toHaveAttribute("data-hidden-items", "2");

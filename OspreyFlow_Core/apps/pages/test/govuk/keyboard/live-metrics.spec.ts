@@ -79,7 +79,7 @@ test("MT15b: Tab to an item's button and Enter focuses and centres it on the can
   const ash = items(page).filter({ hasText: "Ash Cole" });
   await tabTo(page, ash);
   await page.keyboard.press("Enter");
-  await expect(page.locator("#live-graph-panel-label")).toHaveText("Ash Cole");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Ash Cole");
   await expect(page.locator("#live-graph-announce")).toHaveText("Ash Cole, Person, 8 links");
   const canvas = page.getByRole("application", { name: "The case's live graph" });
   const box = await canvas.boundingBox();

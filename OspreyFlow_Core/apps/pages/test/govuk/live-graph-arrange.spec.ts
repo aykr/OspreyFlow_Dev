@@ -44,7 +44,6 @@ const SIX = {
 };
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const bar = (page: Page): Locator => page.locator("#live-graph-selection");
 const layoutOf = async (page: Page): Promise<string[]> => ((await canvasOf(page).getAttribute("data-layout")) ?? "").split(";");
 // The first-seen read (GG3h, GG3i) is a read the page makes on its first draw, not a write: it is left out here (GRAPH2 review).
@@ -59,7 +58,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", level);
         await canvasOf(page).focus();
-        await expect(label(page)).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         await body(page, server);
       },
       { snapshots: [SIX], level, world },
@@ -69,7 +68,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
 
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);

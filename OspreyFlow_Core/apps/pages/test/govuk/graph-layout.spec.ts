@@ -291,13 +291,17 @@ for (const width of [1280, 1440]) {
     );
   });
 
-  test(`GLB4 at ${width}: the chosen item is at the top of the side column's Inspector, with its Provenance`, async ({ page }) => {
+  // The owner's look at 17:08, item 1: the chosen item is named by the Inspector's heading alone, at the top of the side column's
+  // Inspector; what the page says beyond the Inspector's view (Drawn, Group, the picture) follows it.
+  test(`GLB4 at ${width}: the chosen item heads the side column's Inspector, with its Provenance`, async ({ page }) => {
     await open(page, width, 900, async () => {
       await canvasOf(page).focus();
+      await expect(canvasOf(page)).not.toHaveAttribute("data-selected-name", "");
+      const heading = page.locator('[data-panel-body="inspector"] #inspector-heading');
+      await expect(heading).toBeVisible();
+      await expect(heading).toContainText((await canvasOf(page).getAttribute("data-selected-name")) ?? "");
       const chosen = page.locator('[data-panel-body="inspector"] #live-graph-panel');
-      await expect(chosen).toBeVisible();
-      await expect(page.locator("#live-graph-panel-label")).not.toHaveText("Nothing selected");
-      expect(await chosen.evaluate((el) => (el.compareDocumentPosition(document.getElementById("inspector") as Node) & 4) === 4)).toBe(true);
+      expect(await chosen.evaluate((el) => (el.compareDocumentPosition(document.getElementById("inspector") as Node) & 2) === 2)).toBe(true);
       const provenance = page.locator('#inspector [data-part="provenance"]');
       await expect(provenance).toContainText("Provenance");
       await expect(provenance).toContainText("Recorded");

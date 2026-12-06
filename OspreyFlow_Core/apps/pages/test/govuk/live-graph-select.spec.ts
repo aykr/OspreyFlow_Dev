@@ -36,7 +36,6 @@ const TWELVE = {
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
 const bar = (page: Page): Locator => page.locator("#live-graph-selection");
-const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 
 function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "viewer" | "editor" = "editor") {
   return async ({ page }: { page: Page }) => {
@@ -47,7 +46,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", level);
         await canvasOf(page).focus();
-        await expect(label(page)).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         await body(page, server);
       },
       { snapshots: [TWELVE], level, world: { around: {} } },
@@ -58,7 +57,7 @@ function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "vi
 /** Walks every item with Ctrl+Shift+arrow until the named one has the focus. */
 async function walkTo(page: Page, name: string): Promise<void> {
   for (let i = 0; i < 30; i += 1) {
-    if ((await label(page).textContent()) === name) return;
+    if ((await page.locator("#graph").getAttribute("data-selected-name")) === name) return;
     await page.keyboard.press("Control+Shift+ArrowRight");
   }
   throw new Error(`never reached ${name}`);
@@ -87,7 +86,7 @@ test.describe("the live graph's selection", () => {
     const seen: string[] = [];
     for (let i = 0; i < 4; i += 1) {
       await page.keyboard.press("Control+ArrowRight");
-      seen.push((await label(page).textContent()) ?? "");
+      seen.push((await page.locator("#graph").getAttribute("data-selected-name")) ?? "");
     }
     expect(new Set(seen)).toEqual(new Set(["Hale, Rowan", "North quay", "Crate two"]));
   }));
@@ -240,11 +239,11 @@ test.describe("the live graph's selection", () => {
         await expect(page.locator("#live-graph-announce")).toHaveText("2 chosen from your search. 1 of them is not on the graph.");
         await canvasOf(page).focus();
         await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
-        await expect(label(page)).toHaveText("North quay");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "North quay");
         await page.keyboard.press("Control+ArrowRight");
-        await expect(label(page)).toHaveText("Crate two");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Crate two");
         await page.keyboard.press("Control+ArrowRight");
-        await expect(label(page)).toHaveText("North quay");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "North quay");
       },
       { snapshots: [TWELVE], level: "editor", world: { around: {} } },
     );

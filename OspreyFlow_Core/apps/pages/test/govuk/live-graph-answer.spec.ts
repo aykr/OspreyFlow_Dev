@@ -51,7 +51,7 @@ test("AC71: Show all on graph under an answer, by Enter, lands on the live graph
       const canvas = canvasOf(page);
       // The answer's two nodes, selected together; the first named as the canvas names it, and brought to the canvas's middle.
       await expect(canvas).toHaveAttribute("data-selected", "2");
-      await expect(page.locator("#live-graph-panel-label")).toHaveText("VANCE, Callum");
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "VANCE, Callum");
       const box = await canvas.boundingBox();
       await expect
         .poll(async () => {

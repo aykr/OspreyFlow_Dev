@@ -239,15 +239,14 @@
 <h2 id="live-graph-prompt-heading"></h2>
 <div id="live-graph-prompt-body"></div>
 </div>
-{#- G4 GRAPH (d, row 8): the item chosen on the graph. The module moves it to the top of the side column's Inspector; it stays here, in
-    the region hidden with scripts off, so the side column's markup holds no control with scripts off (GW138). -#}
+{#- G4 GRAPH (d, row 8): what the module says of the item chosen on the graph beyond the Inspector's own view: Drawn and Group, each
+    row shown only when it holds something, and the item's picture. The item is named by the Inspector alone (the owner's look at
+    17:08, item 1: no "Selected item" block). The module moves this under the side column's Inspector; it stays here, in the region
+    hidden with scripts off, so the side column's markup holds no control with scripts off (GW138). -#}
 <div class="live-graph__panel" id="live-graph-panel">
-<h3>{{ words.panelTitle }}</h3>
-<dl>
-<dt>{{ words.panelItem }}</dt><dd id="live-graph-panel-label">{{ words.nothingSelected }}</dd>
-<dt>{{ words.panelType }}</dt><dd id="live-graph-panel-type"></dd>
-<dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
-<dt>{{ words.panelGroup }}</dt><dd id="live-graph-panel-group"></dd>
+<dl class="govuk-summary-list inspector__facts live-graph__panel-facts">
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.panelDrawn }}</dt><dd class="govuk-summary-list__value" id="live-graph-panel-drawn"></dd></div>
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.panelGroup }}</dt><dd class="govuk-summary-list__value" id="live-graph-panel-group"></dd></div>
 </dl>
 {#- GG2h1: the item's own picture, for an Editor holding edit_graph on an item a picture may depict; shown by the module. The form is
     sent by the module as one form upload through the /v1 forwarder, its anti-forgery token first. -#}

@@ -52,7 +52,7 @@ test.describe("the graph for a reader without the right to investigate (R54 fixe
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
         await canvasOf(page).focus();
-        await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         // Enter on an item: the right named, no count asked, nothing expanded.
         await page.keyboard.press("Enter");
         await expect(prompt(page)).toContainText(EXPAND_RIGHT);
@@ -96,7 +96,7 @@ test.describe("the graph for a reader without the right to investigate (R54 fixe
         await expect(page.locator(READY)).toHaveCount(1);
         await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
         await canvasOf(page).focus();
-        await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
+        await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
         // The page read the right as held, so the preview is asked; the route refuses it for want of the right: said so, nothing expanded.
         await page.keyboard.press("Enter");
         await expect(prompt(page)).toContainText(EXPAND_RIGHT);

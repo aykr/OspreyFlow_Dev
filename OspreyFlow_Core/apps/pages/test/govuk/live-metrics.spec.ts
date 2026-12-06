@@ -220,7 +220,7 @@ test("MT9: two readers of different clearance on one browser: each ranking is th
 test("MT10: an item's button focuses and centres it on the canvas, and the live region names it", run({}, async (page) => {
   await rankBy(page, "degree");
   await items(page).filter({ hasText: "Bea Lund" }).click();
-  await expect(page.locator("#live-graph-panel-label")).toHaveText("Bea Lund");
+  await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Bea Lund");
   await expect(page.locator("#live-graph-announce")).toHaveText("Bea Lund, Person, 7 links");
   const canvas = page.getByRole("application", { name: "The case's live graph" });
   const box = await canvas.boundingBox();
