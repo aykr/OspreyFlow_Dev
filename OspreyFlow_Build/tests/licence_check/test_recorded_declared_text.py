@@ -60,7 +60,9 @@ def test_another_package_declaring_the_same_text_fails() -> None:
         "",
     ],
 )
-def test_the_package_declaring_anything_but_the_recorded_text_fails(declared: str) -> None:
+def test_the_package_declaring_anything_but_the_recorded_text_fails(
+    declared: str,
+) -> None:
     """The entry stands for the text it was read for; a release declaring something else is judged
     afresh, and a GPL or LGPL term is never admitted by it."""
     planted = _row("pypdfium2", "5.15.2", declared)

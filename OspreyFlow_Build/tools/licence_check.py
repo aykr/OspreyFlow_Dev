@@ -39,10 +39,10 @@ from tools.layout import REPO as REPO_ROOT
 
 sys.path.insert(0, str(CORE))
 
-from internal_demos.registry import ALL as REGISTRY  # noqa: E402
-from scripts.demo_registry import DemoManifest  # noqa: E402
+from scripts.demo_registry import DemoManifest
 
-from tools.packaging_gate import check_license_and_notice  # noqa: E402
+from internal_demos.registry import ALL as REGISTRY
+from tools.packaging_gate import check_license_and_notice
 
 ALLOWED_MARKERS = (
     "mit",
@@ -91,11 +91,20 @@ RECORDED_LGPL_EXCEPTIONS: dict[str, str] = {
 #: (`services/laurium/licence_gate.py` carries a copy, held to this one by
 #: `tests/services/laurium/test_licence_gate.py`).
 RECORDED_LICENCE_EVIDENCE: dict[tuple[str, str], str] = {
-    ("laurium", "0.6.0"): "MIT, 'Copyright (c) 2025 Ministry of Justice', in its LICENSE file and "
+    (
+        "laurium",
+        "0.6.0",
+    ): "MIT, 'Copyright (c) 2025 Ministry of Justice', in its LICENSE file and "
     "the wheel's License-File; no licence in its metadata (P12's licence check, 11 November 2026)",
-    ("arrow-pd-parser", "2.2.0"): "MIT, Ministry of Justice, in LICENCE.md inside the wheel; no "
+    (
+        "arrow-pd-parser",
+        "2.2.0",
+    ): "MIT, Ministry of Justice, in LICENCE.md inside the wheel; no "
     "licence in its metadata (P12's licence check, 11 November 2026)",
-    ("tiktoken", "0.14.0"): "MIT, its full text in the License field, which this gate's expression "
+    (
+        "tiktoken",
+        "0.14.0",
+    ): "MIT, its full text in the License field, which this gate's expression "
     "parser refuses (P12's licence check, 11 November 2026)",
 }
 
@@ -115,6 +124,37 @@ def recorded(package: dict[str, str]) -> bool:
         and (declared in ("", "unknown") or bool(_word("mit").search(declared)))
         and not _GPL.search(declared)
         and not _LGPL.search(declared)
+    )
+
+
+#: Recorded declared texts (R106 and R119, the owner, 6 December 2026): a package whose metadata
+#: declares its licences in a text this gate's parser does not read, read by hand at its pin and
+#: ruled on. (normalised name, version) -> (the declared text exactly, the ruling and the register
+#: row). An entry admits that package, at that version, declaring exactly that text, and nothing
+#: else; a GPL or LGPL term is never admitted by it (`tests/licence_check/test_recorded_declared_text.py`).
+RECORDED_DECLARED_TEXTS: dict[tuple[str, str], tuple[str, str]] = {
+    ("pypdfium2", "5.15.2"): (
+        "BSD-3-Clause, Apache-2.0, dependency licenses",
+        (
+            "R106 and R119: its own code BSD-3-Clause or Apache-2.0; the libraries libpdfium.so "
+            "carries listed in the licence register's row P3, FreeType's FTL and libjpeg-turbo's IJG "
+            "among them"
+        ),
+    ),
+}
+
+
+def declared_as_recorded(package: dict[str, str]) -> bool:
+    """A package admitted by its recorded declared text: its name and version an entry's, and what
+    it declares exactly the text the entry was read for, with no GPL or LGPL term in it."""
+    key = (_normalised(package.get("Name", "")), package.get("Version", ""))
+    entry = RECORDED_DECLARED_TEXTS.get(key)
+    declared = package.get("License", "").strip()
+    return (
+        entry is not None
+        and declared == entry[0]
+        and not _GPL.search(declared.lower())
+        and not _LGPL.search(declared.lower())
     )
 
 
@@ -229,7 +269,7 @@ _JAVA_IN_IMAGE = re.compile(
     r"^FROM\s+\S*(temurin|openjdk|jdk|jre|corretto|zulu)\S*"
     r"|\bjlink\b|/opt/java"
     r"|\b(openjdk-?\d+(-jre|-jdk)?(-headless)?|default-(jre|jdk)(-headless)?)\b",
-    re.M | re.I,
+    re.MULTILINE | re.IGNORECASE,
 )
 #: `git` in an image: a distribution's package (`git`, `git-core`, `git-lfs`, which brings `git`), or
 #: its binary copied in from another stage. GPL-2.0, so it is declared like a runtime. A base image
@@ -238,7 +278,7 @@ _GIT_IN_IMAGE = re.compile(
     r"\b(apt-get|apt|dnf|yum|microdnf)\b[^\n]*\binstall\b[^\n]*\bgit(-lfs|-core)?(?![\w-])"
     r"|\bapk\s+add\b[^\n]*\bgit(-lfs|-core)?(?![\w-])"
     r"|^COPY\b[^\n]*\s/usr/(local/)?bin/git(\s|$)",
-    re.I | re.M,
+    re.IGNORECASE | re.MULTILINE,
 )
 #: Runtimes an image carries under a licence the register does not pass, put to the owner, and
 #: either awaiting a ruling or, once ruled, awaiting the carry that removes them: named on every run
@@ -299,9 +339,12 @@ def find_runtimes_awaiting_owner(
     is put to the owner (`AWAITING_OWNER`): said on every run, so never passed silently."""
     return [
         (name, runtime, licence)
-        for name, text in (_dockerfiles() if dockerfiles is None else dockerfiles).items()
+        for name, text in (
+            _dockerfiles() if dockerfiles is None else dockerfiles
+        ).items()
         for runtime, licence in declared_runtimes(text).items()
-        if (name, runtime, licence) in AWAITING_OWNER and not runtime_allowed(licence, runtime)
+        if (name, runtime, licence) in AWAITING_OWNER
+        and not runtime_allowed(licence, runtime)
     ]
 
 
@@ -362,7 +405,9 @@ def find_offenders(packages: list[dict[str, str]]) -> list[dict[str, str]]:
     return [
         p
         for p in packages
-        if not is_allowed(p["License"], package=p.get("Name")) and not recorded(p)
+        if not is_allowed(p["License"], package=p.get("Name"))
+        and not recorded(p)
+        and not declared_as_recorded(p)
     ]
 
 
@@ -498,9 +543,18 @@ def main() -> int:
         )
     unsettled = register_not_yet_settled()
     for line in unsettled:
-        print(f"licence-check: NOT YET SETTLED (a release refuses it): {line.strip()}", file=sys.stderr)
+        print(
+            f"licence-check: NOT YET SETTLED (a release refuses it): {line.strip()}",
+            file=sys.stderr,
+        )
 
-    if offenders or data_offenders or own_violations or runtime_offenders or register_offenders:
+    if (
+        offenders
+        or data_offenders
+        or own_violations
+        or runtime_offenders
+        or register_offenders
+    ):
         return 1
     print(
         f"licence-check: {len(packages)} packages, all allowed "
