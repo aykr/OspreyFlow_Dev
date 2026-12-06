@@ -314,4 +314,5 @@ Amendment headings in another form at the baseline: 15
 | ADR-115 Amendment 8 | Inside a case, a strip whose items could not be read is never the floor (reserved by the conductor, 6 Dec 11:48) | v075 b1 (group 4 graph) | 2026-12-05 | written |
 | ADR-115 Amendment 9 | A deployment that sets no marking shows OFFICIAL outside a case (the owner's R104; reserved by the conductor, 6 Dec 11:48) | v075 b1 | 2026-12-06 | written |
 | ADR-146 Amendment 8 | The chosen case flows through; a rule started from a case watches the case's dataset without asking; dataset work is the data engineers' (the owner's R109; reserved by the conductor, 6 Dec 12:04) | v075 b6 | 2026-12-06 | written |
+| ADR-146 Amendment 9 | The rule editor's pages: conditions, a count, Preview within the rule's dataset, Test, and Deploy by a holder never the writer (the owner's R113; reserved by the conductor, 6 Dec 12:55) | v075 b6 | 2026-12-06 | written |
 | ADR-052 Amendment 14 | Admin › Dashboards chooses each dashboard's cases; an undeclared unit opens nothing (the owner's answers to Q2 and Q5) | v075 g4 access (number written by the lane; the conductor to confirm) | 2026-12-05 | written |

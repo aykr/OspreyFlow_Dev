@@ -34587,6 +34587,46 @@ except where this says so.
    the case, CF4 search), and `test/govuk/case-flow.test.ts` (CFU1 to CFU9). The route's "only the case's own" is held by the
    Conduit's `test_a_rule_is_declared_only_on_the_cases_own_source_or_composite` (`tests/services/api/test_rule_editor.py`).
 
+### ADR-146, Amendment 9 (6 December 2026) — the rule editor's pages: conditions, a count, Preview within the rule's dataset, Test, and Deploy by a holder never the writer
+
+Status: accepted 6 December 2026, the owner's ruling R113 (~13:10, relayed by the adviser; it reverses R80's deferral of
+"the rule editor's conditions, preview, test and deploy" to 0.7.6), with the conductor's rulings of 12:57 on Deploy and the
+preview; reserved by the conductor at 12:55. Built by B6 in `away/v075-b6-rule-ed` (landing RE, stacked on C2). Decision 3 and
+Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started from a case asks no dataset) stands.
+
+1. **Deploy by a holder of Deploy alert rules, never the writer** (R113's words; the conductor's reading (a), 12:57). *Make
+   live* (`POST …/rules/{id}/make-live`) is refused to the draft's writer (the version's `proposed_by`) with 409
+   `rule_writer_cannot_deploy`, in words, whatever rights they hold, checked under the draft's own lock so a save racing a
+   Deploy cannot make the deployer its writer. Another holder of `deploy_rules` at the case's Author level deploys, and the
+   rule goes live **at once**: that deployer is the second person, so a dataset's second-person policy (Amendment 6 decision
+   4, ADR-145 A3) is met by them, with no third. The audit row is `rule_made_live` by the deployer. *Test* before Deploy (409
+   `rule_untested`) is unchanged. A make-live waiting for a second person is therefore no longer reached from the editor;
+   approve and reject keep their own-change checks for a whole-deployment change (ADR-133 decision 7).
+2. **Preview within the rule's one dataset** (the conductor, 12:57). `POST …/rules/preview` takes `dataset_id`, one of the
+   case's own sources or composites (any other is refused exactly as one that does not exist, 404, rule 3), and then runs as
+   *Test* does: the reader narrowed to the dataset's reach (`rule_reach`) and the sentence checked against the dataset's live
+   model. A match in another dataset of the same case is not counted. Left out, the preview runs over the reader's reach in the
+   case, as before (the React builder's call).
+3. **The pages (GOV.UK).** On a draft (`/rules?case=…&draft=…`): its conditions and its count said in words, each changed on
+   a page of its own (`&condition=new`, `&count=1`; closed choices as radios, REQ-006) and removed by its own button; every
+   save is the draft's own route with the frame and everything else as saved. The page's own checks say a test that does not
+   fit its property, a missing or malformed value, or a count out of range at its field before anything is sent; the route's
+   refusal of a blank (`sentence_refused`) is said at its field. Then *Preview on the last 90 days* (the saved draft, with its
+   dataset), *Test over the last 30 days*, and *Deploy the rule*, drawn only for a holder of `deploy_rules` who did not write
+   the draft, once it is tested; the writer reads who deploys it. A rule's page links to a waiting draft; a draft is said to
+   never run, on its page and on All alert rules ("Draft: never runs"). Drawing is never the gate: the routes refuse.
+4. **Still to build in RULE-ED** (in this order, each landing alone if time runs short): part 2, the one link (the five
+   relationship kinds); parts 4 and 5, a drawn area and a rule over several items as a drawn pattern. Part 5 needs the
+   editor's draft routes to take a saved pattern as well as a sentence (check 2 of B1's sizing: today a case's pattern rule is
+   refused, 409 `use_the_rule_editor`): conformance and route tests first, recorded here when built.
+5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):
+   `test_the_writer_never_deploys_their_own_rule` (both policies; red with the store's writer check removed,
+   `~/v075-reports/proofs/b6-rule-ed/plant-writer.txt`), `test_another_holders_deploy_goes_live_at_once_under_either_policy`,
+   `test_a_preview_counts_only_the_rules_one_dataset` (a case reading two datasets; the graph read through the adapters'
+   dataset predicate). Pages: `test/govuk/rule-editor.test.ts` (RE1 to RE9) and the walks `keyboard/rule-editor.spec.ts`,
+   `scripts-off/rule-editor.spec.ts` (RW1 to RW4), red at `ebf3678d8` before the pages were built. That a saved draft never
+   runs is `test_a_saved_draft_keeps_its_rule_files_and_never_runs`.
+
 ### ADR-142, Amendment 7 (10 November 2026) — a second merge session prepares merges; the orchestrator alone lands them
 
 *The owner's word, 10 November: "set up a second merge session", with some of today's merges handed over too.*

@@ -7729,6 +7729,15 @@ this close step.
 
 ---
 
+### 0.7.5: the rule editor brought back (R80 reversed by R113, 6 December 2026)
+
+R80 (the owner, 5 December 2026) sent "the rule editor's conditions, preview, test and deploy" to 0.7.6. R113 (the owner,
+6 December 2026, ~13:10) brought them back into 0.7.5, as the final prototype draws them: up to five conditions on any declared
+type, one link, a count in a time window, a drawn area, a rule over several items as a drawn pattern, Preview on the last 90
+days, Deploy by a holder of Deploy alert rules never the writer, and a draft that never runs. Sized by B1 at 28 h
+(`~/v075-reports/2026-12-06_1253_b1-RULE-ED-size.md`), built by B6 as its own landing (RE, stacked on C2) in three steps
+(parts 1, 3, 6, 7, 8; then 2; then 4 and 5), recorded in ADR-146 Amendment 9.
+
 ## Phase 8a — The cluster profile
 
 **Outcome.** The platform runs on more than a laptop, and both acceptance scenarios pass there
