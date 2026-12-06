@@ -49,16 +49,17 @@ HANDLING = {
     "owning_unit": "unit-1",
 }
 PEOPLE = {
-    # Each may receive the handling code C, which the cases below set as an "other declaration"
-    # (ADR-140 Amendment 28 judges a code the edit changes); neither may receive R.
+    # Each may receive P, which every source here is registered with (Amendment 28 judges a
+    # registration's code too), and C, which the cases below set as an "other declaration"; neither
+    # may receive R.
     "engineer": Principal(
         id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"],
-        receivable_handling_codes=["C"],
+        receivable_handling_codes=["P", "C"],
     ),
     # Below the SECRET a source may be marked: they may not mark one above their own clearance.
     "junior": Principal(
         id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"],
-        receivable_handling_codes=["C"],
+        receivable_handling_codes=["P", "C"],
     ),
     # ADR-140 Amendment 28: an engineer who may receive the handling code R, and no other.
     "coded": Principal(
@@ -587,8 +588,52 @@ def test_a_handling_code_the_editor_may_receive_is_accepted(world: SimpleNamespa
 
 
 def test_an_edit_that_keeps_the_handling_code_is_not_newly_refused(world: SimpleNamespace) -> None:
-    """The source keeps P, which the engineer may not receive: the edit changes its legal basis
-    alone, so the code is not judged again (as a marking left as it is is not)."""
+    """The source keeps P, which the coded engineer may not receive (they hold R alone): the edit
+    changes its legal basis alone, so the code is not judged again (as a marking left as it is is
+    not)."""
     made = _register(world)
-    response = _edit(world, made["id"], dict(HANDLING))
+    response = _edit(world, made["id"], dict(HANDLING), who="coded")
     assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("without", [None, "", "absent"], ids=["null", "empty", "left-out"])
+def test_an_edit_that_removes_the_handling_code_is_refused_as_a_loosening(
+    world: SimpleNamespace, without: str | None
+) -> None:
+    """The conductor's ruling S-R1 (ADR-140 Amendment 28 decision 2): a source's handling code is
+    never removed by an edit, as its marking is never lowered: refused in words, nothing written,
+    whoever asks."""
+    made = _register(world)
+    before = world.sources._sources[made["id"]]
+    handling = {k: v for k, v in HANDLING.items() if k != "handling_code"}
+    if without != "absent":
+        handling["handling_code"] = without  # type: ignore[assignment]
+    response = _edit(world, made["id"], handling)
+    assert response.status_code == 422, response.text
+    assert response.json()["problems"] == [
+        "the handling code is left out, which would remove the source's code P: an edit never "
+        "removes a handling code"
+    ]
+    assert world.sources._sources[made["id"]] == before
+    _nothing_else_happened(world)
+
+
+def test_a_registration_with_a_code_the_registrant_may_not_receive_is_refused(
+    world: SimpleNamespace,
+) -> None:
+    """The conductor's ruling Q2 (ADR-140 Amendment 28 decision 4): registering a source judges
+    its handling code as an edit does, before anything is read or kept."""
+    (world.root / "uploaded" / "ds-a" / "other.csv").write_text("a\n1\n")
+    response = world.client.post(
+        "/v1/datasets/ds-a/sources",
+        json={
+            "connection_id": "files",
+            "name": "Coded stays",
+            "location": str(world.root / "uploaded" / "ds-a" / "other.csv"),
+            "handling": HANDLING | {"handling_code": "R"},
+            "legal_basis": "Synthetic demonstration",
+        },
+        headers=_as("engineer"),
+    )
+    assert response.status_code == 422, response.text
+    assert response.json() == {"error": "source_marking_refused", "problems": [CODE_WORDS]}
