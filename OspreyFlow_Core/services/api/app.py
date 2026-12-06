@@ -808,9 +808,12 @@ from .dossier_service import (
     DossierView,
     GapBody,
     PinBody,
+    PublishedDossier,
+    PublishedDossierList,
     QuestionBody,
     RestoreBody,
     StartDossierBody,
+    WithdrawBody,
 )
 from .dossiers import DossierError, DossierStore
 from .email_extraction import (
@@ -9966,6 +9969,85 @@ async def restore_dossier_route(
         version=body.version,
     )  # fmt: skip
     return held
+
+
+@app.post(_DOSSIER + "/publish", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def publish_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> PublishedDossier:
+    """R98: the dossier's current version, which must be closed, published and frozen for Reports >
+    Published; 409 `dossier_not_closed` or `already_published` otherwise."""
+    made = await dossiers.publish(investigation.id, dossier_id, principal)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_publish", dossier_id=dossier_id,
+        version=made.version,
+    )  # fmt: skip
+    return made
+
+
+@app.post(_DOSSIER + "/publications/{version}/withdraw", dependencies=_CHANGE_DOSSIERS)
+async def withdraw_dossier_version_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    version: int,
+    body: WithdrawBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> PublishedDossier:
+    """Gone from Reports > Published; the version and its publication stay in the case record. The
+    reason is audited by the publication, never its words."""
+    gone = await dossiers.withdraw(investigation.id, dossier_id, version, principal, body.reason)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_withdraw", dossier_id=dossier_id,
+        version=version,
+    )  # fmt: skip
+    return gone
+
+
+@app.post(_DOSSIER + "/reopen", dependencies=_CHANGE_DOSSIERS)
+async def reopen_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The prototype's "Reopen": working again as a new version; what was published stays."""
+    held = await dossiers.reopen(investigation.id, dossier_id, principal)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_reopen", dossier_id=dossier_id
+    )
+    return held
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/dossiers",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def list_published_dossiers_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, dossiers: DossiersDep
+) -> PublishedDossierList:
+    """Reports > Published's dossiers: each live publication of one this reader may read."""
+    return PublishedDossierList(published=await dossiers.published(investigation.id, principal))
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/dossiers/{dossier_id}",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def read_published_dossier_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+) -> DossierView:
+    """The newest published version not withdrawn, frozen, as this reader is shown it."""
+    return await dossiers.read_published(investigation.id, dossier_id, principal)
 
 
 # --- saved results (R96, R97; FS3) ----------------------------------------------------------
