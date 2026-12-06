@@ -43280,6 +43280,31 @@ December 2026 (M1, M2(a)).*
    whose directory unit is not on the list are named to any administrator of people (the review's
    S4 asks whether that should be holders only: open).
 
+### ADR-145, Amendment 25 (6 December 2026) — only Manage the organisation adds a unit; Lite's demo administrator holds it — ACCEPTED (the owner's ruling R126 of 6 December 2026, answering S1 and M2(b))
+
+*Reserved by the conductor, 6 December 2026, 16:13. **This amends Amendment 24 decisions 2 and 3**,
+which stay as accepted where this does not differ.*
+
+1. **Only a holder of Manage the organisation adds a unit** (S1, as R89 and the prototype have it).
+   `POST /v1/admin/units` needs `manage_organisation` beside `manage_people`, as
+   `DELETE /v1/admin/units/{name}` already does: a non-holder is refused `right_required` naming
+   it, before the body is read, and nothing is added or audited. Admin › Organisation and units
+   shows a non-holder the list alone, with no Add a unit, and says who can add one; an add sent all
+   the same is said in the same words. Tests: `test_org_units_route_store.py`
+   (`test_only_manage_the_organisation_adds_a_unit`), `test_admin_sections.py`'s `NARROWER`, and
+   the page's OU6 (`admin-access.test.ts`).
+2. **Lite's demo administrator holds it** (M2(b)): the realm gives `osprey-demo-admin` the single
+   grant `right:manage_organisation` beside its four roles (`harness/realm.py`), as the installer's
+   first administrator holds it (`harness/first_admin.py`). **Demo visitors never hold Admin:** the
+   demo analyst, engineer and reports viewer hold neither `osprey-admin` nor this right. Test:
+   `test_realm.py` (`test_the_demo_admin_holds_manage_the_organisation_and_no_demo_visitor_holds_admin`).
+3. **Entra ID (E1): open.** R126 says the right is given on Entra "through a mapped group like any
+   right", but on Entra no right is given through a group: roles are held by the deployment and given
+   in Admin › People, never by an Entra administrator (ADR-148 Amendment 8 decision 9). The lane's
+   question of 6 December 2026, 16:14, asks whether Entra's first administrators are given it with
+   Admin, as Keycloak's first administrator is; until it is answered, Amendment 24 decision 3 holds
+   for Entra.
+
 ### ADR-052, Amendment 14 (5 December 2026) — Admin › Dashboards chooses the cases each dashboard pulls; a person whose unit is not declared opens nothing — ACCEPTED (the owner's answers to the access lane's Q2 and Q5, 5 December 2026)
 
 1. **A dashboard's cases are an administrator's choice** (Q2 (c), in 0.7.5; it replaces Amendment
