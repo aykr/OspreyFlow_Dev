@@ -43042,9 +43042,12 @@ December 2026 (M1, M2(a)).*
    behind `manage_organisation` too and a non-holder's page shows the list alone.
 3. **Who holds it.** No built-in role holds it. As an administration right it is given only by its
    holder (`giver_may_give`), so the installer's first administrator holds it from the install as a
-   single grant (`harness/first_admin.py`, `right:manage_organisation`), and a deployment starts
-   with one holder. Demo accounts do not hold it; whether Lite's demo administrator should is the
-   owner's question M2(b), open. Admin › Menu's grid never gives it (`ON_THE_ROLES_PAGE`): its Work
+   single grant (`harness/first_admin.py`, `right:manage_organisation`), so a Keycloak install
+   starts with one holder. An Entra ID deployment starts with none: its first administrators are
+   given the Admin role alone (`entra_people.py`), so there nobody can remove a unit, see every unit
+   counted or be given the right (the C3 recheck's E1). Demo accounts do not hold it either. Whether
+   Lite's demo administrator and Entra's first administrators should hold it is the owner's question
+   M2(b), with E1, open. Admin › Menu's grid never gives it (`ON_THE_ROLES_PAGE`): its Work
    on Admin would otherwise hand it to any role.
 4. **No change leaves nobody holding it, where somebody held it before** (the review's M2(a)): a
    person's roles, a custom role's version, Admin › Menu's grid, guest sign-in turned off, Transfer
@@ -43054,10 +43057,13 @@ December 2026 (M1, M2(a)).*
    nothing. Tests: `test_admin_roles_routes.py`, the M2(a) block.
 5. **The counts are asked in the store's own query** (rule 3; the review's M1):
    `InvestigationStore.live_cases_by_unit` and `DatasetStore.datasets_by_unit` take the reader and
-   an every-unit flag, `WHERE ($every OR owning_unit = ANY($units))`. Cases and datasets carry a unit
-   and no classification or handling codes (those are the graph elements'), so the unit is the
-   whole of the store-side filter. People come from the identity provider's directory, which has no
-   query by unit, and are counted in the Conduit, as Admin › People's own list is. Removing a unit
+   an every-unit flag, `WHERE ($every OR owning_unit = ANY($units))`. A case carries a unit and no
+   classification or handling codes (those are the graph elements'). A dataset carries a unit and
+   its highest marking, and a dataset's highest marking is a ceiling, not a gate on listing or
+   counting it (it is used for recipient checks: proposals, watches, a case's highest). So the unit
+   is the whole of the store-side filter. People come from the identity provider's directory, and
+   the `identity_admin` port has no query by unit; one is 0.7.6. Until then they are counted in the
+   Conduit, as Admin › People's own list is: a gap against rule 3, on record here. Removing a unit
    asks emptiness of every unit: the count there is the guard, not the reader's view. Test:
    `test_unit_counts_in_the_query_store.py`.
 6. **Still as Amendment 21 has it:** moving people and datasets between units is 0.7.6; the people
