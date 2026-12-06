@@ -1601,11 +1601,11 @@ assigned in *Admin › People and roles*, which keeps them in the deployment's o
   every figure every dashboard identity's report sync pulled, whatever its clearance or case. The rule
   keeping a board's rows to its own dashboard identity holds only for a board shown in the Glass.
   **Give `manage_dashboards` only to people cleared for every dashboard identity's cases.**
-- **A dashboard identity** (ADR-148 Amendment 10), registered in *Admin › Dashboard identities* by its app
+- **A dashboard identity** (ADR-148 Amendment 10), registered in *Admin › Dashboards* by its app
   registration's application id and a name (the dashboard's), signs the report sync in with an
   app-only token carrying the app role `Dashboard.Read`; it reads the case list and the report feed
   alone, within its registration's clearance, unit and codes, and the cases whose Author gives it
-  Viewer (never Owner or Editor, refused). Removing it in *Admin › Dashboard identities* takes away every case
+  Viewer (never Owner or Editor, refused). Removing it in *Admin › Dashboards* takes away every case
   grant it held; registering the same application id again starts with none.
 
 **Where Entra cannot send a clearance, a unit or handling codes: the administrator sets them (the poc
@@ -2165,7 +2165,7 @@ Entra ID holds people's accounts…": inviting ("People are not invited here."),
 reset in Entra ID."), removing ("A person is not removed here: they would return, with no roles, at
 their next sign-in. Disable them instead, or remove them in Entra ID.") and joining ("There is no
 organisation account to join."). **A dashboard identity** is its own Entra app registration, which
-holds its secret: *Dashboard identities* registers it by its application id, and shows no secret.
+holds its secret: *Admin › Dashboards* registers it by its application id, and shows no secret.
 Without an application id it is refused ("on Entra ID a dashboard identity is its own app
 registration: give its application id (the registration holds its secret)"), and so is the
 deployment's own application, the Glass's or the API's. Unless the mapping names `{administrator: true}` for a value (the poc shape's fallback, section 6a.7),
@@ -2238,7 +2238,7 @@ says anything different.
 | **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. | Analyse networks, Rules and alerts |
 | **Super user** (a preset) | Analyst, Data Engineer and Rule author together, given as three roles. Still never the second person on their own work. | All four |
 
-**Custom roles.** Admin → Roles lists the built-in roles with their rights (**Copy ‹role› into a new
+**Custom roles.** Admin → Roles and rights lists the built-in roles with their rights (**Copy ‹role› into a new
 role**) and the deployment's own under **Custom roles**, each with **Edit**, **Copy**, its versions and
 who holds it. **New role** asks for a **Role name** and its rights, grouped as Cases, Investigation (the
 Glass), Alerts and rules, Ingest Studio, Reporting, Administration and Other. **Nobody can give more
@@ -2526,7 +2526,7 @@ itself uses, is not offered. Every removal and every join is in the audit log.
 
 ### 9.8 Teams and leads
 
-A **team** is a set of people with a lead. Admin → Roles makes one from a role (**Team for**): a
+A **team** is a set of people with a lead. Admin → Roles and rights makes one from a role (**Team for**): a
 **Team name** and an optional **Team mailbox**, then **Make a team**. Its status line says who leads
 it, who covers and until when, and who is acting today. **Name** sets the lead and **Hand over** passes
 it on; under **Cover for** and **Cover's last day**, **Save cover** names someone to stand in while the
@@ -2908,7 +2908,7 @@ minutes (`reporting.sync_interval_seconds`), and **Superset** shows them at `bi.
 through the deployment's identity provider (below). A business intelligence tool (Power BI, Tableau, Qlik)
 reads the same figures:
 
-1. register the dashboard in Admin → Dashboard identities and copy its secret (shown once);
+1. register the dashboard in Admin → Dashboards and copy its secret (shown once);
 2. add it to `REPORT_SYNC_DASHBOARDS` in `deployment.env` (a JSON list of `{"client_id", "secret"}`)
    and restart: `ospreyflow stop`, `ospreyflow start`;
 3. a case's Author gives the dashboard's account Viewer on the case.
@@ -3290,6 +3290,34 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `map.providers.cache.prefetch_areas` | list of str | — | Areas whose tiles are fetched ahead of use |
 | `map.providers.style` | str or none | none | The map style: bundled:osprey-dark, bundled:osprey-light, or the profile's own |
 | `map.providers.attribution` | str | required | The credit shown on the map, as the licence asks |
+| `map_approved_servers` | list of section | — | The tile servers Admin › Maps may add a base map from, chosen by name: the owner's list, kept here and never by the page. Empty in this release, whose map is its tile pack. |
+| `map_approved_servers.id` | str | required | The provider's own name, as map.default names it |
+| `map_approved_servers.label` | str | required | What the Glass's map menu calls it |
+| `map_approved_servers.kind` | `vector` \| `raster` \| `image` \| `dem` | required |  |
+| `map_approved_servers.licence` | section | required | The tile server's licence. |
+| `map_approved_servers.licence.id` | str | required | The licence's identifier, e.g. ODbL-1.0 or OGL-UK-3.0 |
+| `map_approved_servers.licence.redistributable` | bool | required | Whether the tiles may be passed on to others |
+| `map_approved_servers.licence.client_scope` | `open` \| `per-deployment` \| `per-seat` | required | Who the licence covers: anyone, this deployment, or each seat |
+| `map_approved_servers.licence.note` | str or none | none | Anything the licence asks to be said |
+| `map_approved_servers.source` | str or none | none | Where the tiles are: a file (file://…pmtiles) or a provider's address; one of source, service and endpoint, or profile |
+| `map_approved_servers.service` | `wmts` \| `wms` \| `wfs` \| `ogc-features` or none | none |  |
+| `map_approved_servers.endpoint` | str or none | none | An OGC service's base address (with service), never a tile URL |
+| `map_approved_servers.layer` | str or none | none | The service's layer to show |
+| `map_approved_servers.tile_matrix_set` | str or none | none | WMTS: the tile matrix set |
+| `map_approved_servers.format` | str or none | none | WMTS: the tile image format |
+| `map_approved_servers.wmts_style` | str or none | none | WMTS: the service's STYLE |
+| `map_approved_servers.zoom_min` | int or none | none | The lowest zoom the provider serves |
+| `map_approved_servers.zoom_max` | int or none | none | The highest zoom the provider serves |
+| `map_approved_servers.profile` | str or none | none | A ready-made provider (providers/<profile>.yaml) to use |
+| `map_approved_servers.variables` | mapping | — | Values the profile's addresses are filled with |
+| `map_approved_servers.credential` | str or none | none | The provider's key, as env:VARIABLE — a name, never the key itself |
+| `map_approved_servers.credential_param` | str or none | none | WMTS: the query parameter the provider's key goes in |
+| `map_approved_servers.proxy` | `required` \| `recommended` \| `none` | `none` | Whether tiles are fetched through the Conduit (which caches them and keeps the key on the server) rather than by the browser |
+| `map_approved_servers.cache` | section or none | none | Keeping fetched tiles a while. |
+| `map_approved_servers.cache.ttl_days` | int | required | How long a fetched tile is kept, in days |
+| `map_approved_servers.cache.prefetch_areas` | list of str | — | Areas whose tiles are fetched ahead of use |
+| `map_approved_servers.style` | str or none | none | The map style: bundled:osprey-dark, bundled:osprey-light, or the profile's own |
+| `map_approved_servers.attribution` | str | required | The credit shown on the map, as the licence asks |
 | `reporting` | section | — | Dashboards for the business: report sync and Superset. |
 | `reporting.sync` | bool | false | Run report-sync |
 | `reporting.sync_interval_seconds` | int | `900` | How often each case is pulled into the mart, in seconds. |

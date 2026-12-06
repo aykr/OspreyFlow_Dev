@@ -66,7 +66,7 @@ def test_section_9_gives_the_dashboard_identity_s_registration_as_the_code_does(
     assert ("and so is the deployment's own application, the Glass's or the API's" in nine) is own
     no_secret = "secret=None" in ast.unparse(fn)
     assert ("registers it by its application id, and shows no secret" in nine) is no_secret
-    row = next(line for line in ADMIN.splitlines() if line.startswith("| People | **Dashboard identities** |"))
+    row = next(line for line in ADMIN.splitlines() if line.startswith("| What people see | **Dashboards** |"))
     assert ("on Entra ID, by its app registration's application id, with no secret shown" in row) is no_secret
 
 
