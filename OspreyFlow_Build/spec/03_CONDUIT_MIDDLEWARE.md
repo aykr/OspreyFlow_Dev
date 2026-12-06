@@ -753,6 +753,7 @@ PUT    /v1/investigations/{id}/canvas-reports/{report}/title   its title; record
 POST   /v1/investigations/{id}/canvas-reports/{report}/blocks   a block: a kind of item or event, or a dossier, and its view and dates; record_assessment, Editor; audited by id
 PUT    /v1/investigations/{id}/canvas-reports/{report}/blocks/{block}   a block's kind, view, property or dates changed; record_assessment, Editor; audited by id
 PUT    /v1/investigations/{id}/canvas-reports/{report}/blocks/{block}/place   a block's place on the grid (the button for every drag, R99); record_assessment, Editor; audited by id
+POST   /v1/investigations/{id}/canvas-reports/{report}/blocks/{block}/order   Move up or Move down (`direction`, R99): the block changes places with the one before or after it in reading order (top to bottom, then left to right, then as listed), both in one version, each taking the other's place and size; 409 `block_at_end` at an end; record_assessment, Editor; audited as report_block_move, by id
 DELETE /v1/investigations/{id}/canvas-reports/{report}/blocks/{block}   a block taken off; record_assessment, Editor; audited by id
 POST   /v1/investigations/{id}/canvas-reports/{report}/tidy   the blocks laid out again; record_assessment, Editor; audited by id
 POST   /v1/investigations/{id}/canvas-reports/{report}/publish   the newest version published and frozen for Reports > Published (R99); record_assessment, Editor; audited by id

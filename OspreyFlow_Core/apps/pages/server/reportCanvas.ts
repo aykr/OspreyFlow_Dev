@@ -27,7 +27,7 @@ import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { CANVAS_PATH, CANVAS_WORDS, VIEW_CHOICES, canvasHref, reportHref, reportOf, reportsOf } from "./views/reportCanvasWords.js";
-import type { BlockView, Said } from "./views/reportCanvasWords.js";
+import type { Said } from "./views/reportCanvasWords.js";
 import { RIGHT_HELP } from "./views/reportsNav.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 
@@ -108,18 +108,6 @@ function whereOf(req: Request): Where | undefined {
   return { caseId, reportId: reportId as string | undefined, edit: req.query["edit"] === "1", start: req.query["start"] === "1" };
 }
 
-/** Each block's Move up and Move down: the place it takes, just above or below its neighbour; none at an end. */
-function moves(blocks: BlockView[]): { up?: BlockView["place"]; down?: BlockView["place"] }[] {
-  return blocks.map((b, i) => {
-    const above = blocks[i - 1];
-    const below = blocks[i + 1];
-    return {
-      ...(above === undefined ? {} : { up: { ...b.place, x: above.place.x, y: Math.max(0, above.place.y - 1) } }),
-      ...(below === undefined ? {} : { down: { ...b.place, x: below.place.x, y: below.place.y + 1 } }),
-    };
-  });
-}
-
 async function canvasGet(
   req: Request, res: Response, problem?: { status: number; field: string; text: string; typed: Record<string, string> },
   force: { start?: boolean; edit?: boolean } = {},
@@ -155,7 +143,7 @@ async function canvasGet(
   delete req.session.canvasSaid;
   const said = done !== undefined && done.reportId === report.id && problem === undefined ? W.said[done.said] : undefined;
   draw(res, problem?.status ?? 200, {
-    kind: "report", report, mayChange, moves: moves(report.blocks), action: reportHref(where.caseId, report.id),
+    kind: "report", report, mayChange, action: reportHref(where.caseId, report.id),
     editHref: reportHref(where.caseId, report.id, "&edit=1"), doneHref: reportHref(where.caseId, report.id), toList: canvasHref(where.caseId),
     problem, typed: problem?.typed ?? {},
   }, report.title, { said });
@@ -170,7 +158,6 @@ interface Call {
 }
 
 const field = (body: Record<string, unknown>, name: string): string => (typeof body[name] === "string" ? (body[name] as string) : "");
-const whole = (value: string): number | undefined => (/^[0-9]{1,4}$/.test(value) ? Number(value) : undefined);
 
 /** The form's one call, or a problem said at its field (nothing sent), or `undefined` for a form that is not the page's. */
 function callOf(where: Where, body: Record<string, unknown>): Call | { field: string; text: string } | undefined {
@@ -199,10 +186,10 @@ function callOf(where: Where, body: Record<string, unknown>): Call | { field: st
       json: { source, kind, view, property: optional("property"), date_from: optional("date_from"), date_to: optional("date_to") } };
   }
   if (action === "move" && plain(block)) {
-    const place = ["x", "y", "w", "h"].map((k) => whole(field(body, k)));
-    if (place.some((v) => v === undefined)) return undefined;
-    const [x, y, w, h] = place as number[];
-    return { method: "PUT", path: `${one}/blocks/${encodeURIComponent(block)}/place`, json: { x, y, w, h }, said: "moved", field: "main-content" };
+    // Move up and Move down (R99): the route changes the block's place with the one before or after it in reading order, in one version.
+    const direction = field(body, "direction");
+    if (direction !== "up" && direction !== "down") return undefined;
+    return { method: "POST", path: `${one}/blocks/${encodeURIComponent(block)}/order`, json: { direction }, said: "moved", field: "main-content" };
   }
   if (action === "remove" && plain(block)) return { method: "DELETE", path: `${one}/blocks/${encodeURIComponent(block)}`, said: "removed", field: "main-content" };
   if (action === "tidy") return { method: "POST", path: `${one}/tidy`, said: "tidied", field: "main-content" };

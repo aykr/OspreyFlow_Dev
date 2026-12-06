@@ -125,6 +125,14 @@ class NotPublishedError(ReportRefusal, LookupError):
         super().__init__("That version is not published, or was withdrawn already.")
 
 
+class BlockAtEndError(ReportRefusal):
+    status_code = 409
+    error = "block_at_end"
+
+    def __init__(self) -> None:
+        super().__init__("That block is already at that end of the report.")
+
+
 class Block(BaseModel):
     id: str
     source: Source
@@ -244,6 +252,29 @@ def with_block_moved(
     return _replaced(
         content, n, content.blocks[n].model_copy(update={"x": x, "y": y, "w": w, "h": h})
     )
+
+
+def with_block_reordered(
+    content: ReportContent, block_id: str, direction: Literal["up", "down"]
+) -> ReportContent:
+    """*Move up* and *Move down* (R99: every drag of the prototype is a button): the block changes
+    places with the one before or after it in reading order (top to bottom, then left to right,
+    then as listed, as a page draws them). The two exchange their places on the grid, each taking
+    the other's size with the place, and their positions in the list, so the order changes even
+    where the two sat at the same place, and every other block keeps its own place and order. At
+    an end it is refused (409 `block_at_end`)."""
+    n = _index(content, block_id)
+    blocks = list(content.blocks)
+    order = sorted(range(len(blocks)), key=lambda i: (blocks[i].y, blocks[i].x, i))
+    at = order.index(n) + (-1 if direction == "up" else 1)
+    if not 0 <= at < len(order):
+        raise BlockAtEndError
+    m = order[at]
+    mine, theirs = blocks[n], blocks[m]
+    place = ("x", "y", "w", "h")
+    blocks[m] = mine.model_copy(update={k: getattr(theirs, k) for k in place})
+    blocks[n] = theirs.model_copy(update={k: getattr(mine, k) for k in place})
+    return content.model_copy(update={"blocks": blocks})
 
 
 def tidied(content: ReportContent) -> ReportContent:
@@ -591,6 +622,7 @@ __all__ = [
     "MAX_BLOCKS",
     "AlreadyPublishedError",
     "Block",
+    "BlockAtEndError",
     "BlockNotFoundError",
     "InMemoryReports",
     "NotPublishedError",
@@ -607,6 +639,7 @@ __all__ = [
     "with_block",
     "with_block_changed",
     "with_block_moved",
+    "with_block_reordered",
     "with_title",
     "without_block",
 ]

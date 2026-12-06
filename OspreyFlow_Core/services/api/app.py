@@ -10107,6 +10107,10 @@ class ReportPlaceBody(BaseModel):
     h: int = Field(ge=1, le=24)
 
 
+class ReportOrderBody(BaseModel):
+    direction: Literal["up", "down"]
+
+
 class ReportWithdrawBody(BaseModel):
     reason: str
 
@@ -10218,6 +10222,29 @@ async def move_report_block_route(
 ) -> ReportView:
     held = await reports.move_block(
         investigation.id, report_id, principal, block_id, body.x, body.y, body.w, body.h
+    )
+    await _report_changed(
+        audit, principal, investigation.id, "report_block_move",
+        report_id=report_id, block_id=block_id,
+    )
+    return held
+
+
+@app.post(_REPORT + "/blocks/{block_id}/order", dependencies=_CHANGE_DOSSIERS)
+async def order_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    body: ReportOrderBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    """*Move up* and *Move down* (R99): the block changes places with the one before or after it in
+    reading order, in one version (`report_canvas.with_block_reordered`); 409 `block_at_end` at an
+    end. Audited as a move, by id."""
+    held = await reports.reorder_block(
+        investigation.id, report_id, principal, block_id, body.direction
     )
     await _report_changed(
         audit, principal, investigation.id, "report_block_move",

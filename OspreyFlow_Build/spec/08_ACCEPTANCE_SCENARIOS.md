@@ -1561,7 +1561,7 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 
 **Withheld, never zero (R99).** An event block whose events include some above the reader's access says so in words, from the port's `any_withheld`; its count is of what the reader may see.
 
-**Works with scripts off.** Every action is a form with this session's anti-forgery token, answered by a `303` and said once. `apps/pages/test/govuk/report-canvas.test.ts` holds these rows.
+**Works with scripts off.** Every action is a form with this session's anti-forgery token, answered by a `303` and said once. `apps/pages/test/govuk/report-canvas.test.ts` holds these rows. The keyboard case (rule 13) is `apps/pages/test/govuk/keyboard/report-canvas.spec.ts`, walking every action with scripts on and off, and with scripts off `apps/pages/test/govuk/scripts-off/report-canvas.spec.ts`.
 
 | # | Behaviour | Read from (path and words) | Page test | Tree |
 | --- | --- | --- | --- | --- |
@@ -1569,7 +1569,7 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 | RC2 | **Access control:** a Viewer of the case is offered View alone; a reader without the right to investigate is told the right by name. | `services/api/app.py` "def list_reports_route(" | `report-canvas.test.ts` | GOV.UK |
 | RC3 | **Access control (rule 3, R99):** each block's figures are the reader's own; withheld is said in words, never as zero. | `services/api/report_canvas_service.py` "Withheld, never zero" | `report-canvas.test.ts` | GOV.UK |
 | RC4 | **Access control:** a Viewer's read has no form; a change posted by hand is the route's refusal, said. | `services/api/app.py` "def tidy_report_route(" | `report-canvas.test.ts` | GOV.UK |
-| RC5 | A report started, a block added, moved, removed, the report tidied and published, each by its form with no script. | `services/api/app.py` "def publish_report_route(" | `report-canvas.test.ts` | GOV.UK |
+| RC5 | A report started, a block added, moved up and down (changing places with its neighbour in reading order, even at the top of the grid), removed, the report tidied and published, each by its form with no script. | `services/api/app.py` "def order_report_block_route(" | `report-canvas.test.ts` | GOV.UK |
 | RC6 | An empty title is refused at its field, and nothing is sent. | `services/api/app.py` "class ReportTitleBody(BaseModel):" | `report-canvas.test.ts` | GOV.UK |
 | RC7 | **Access control (rule 3):** a report not in the case is the one not-found page. | `services/api/report_canvas.py` "That report is not in this case." | `report-canvas.test.ts` | GOV.UK |
 

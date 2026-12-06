@@ -80,15 +80,13 @@
 {{ table({ caption: b.title, rows: b.rows, firstCellIsHeader: true }) }}
 {% endif %}
 {% endif %}
-{% if view.mayChange %}{% set m = view.moves[loop.index0] %}
-{% if m.up %}<form method="post" action="{{ view.action }}" novalidate>
-{{ token("move") }}<input type="hidden" name="block" value="{{ b.id }}">
-<input type="hidden" name="x" value="{{ m.up.x }}"><input type="hidden" name="y" value="{{ m.up.y }}"><input type="hidden" name="w" value="{{ m.up.w }}"><input type="hidden" name="h" value="{{ m.up.h }}">
+{% if view.mayChange %}
+{% if not loop.first %}<form method="post" action="{{ view.action }}" novalidate>
+{{ token("move") }}<input type="hidden" name="block" value="{{ b.id }}"><input type="hidden" name="direction" value="up">
 {{ button({ text: words.moveUp(b.title), kind: "secondary" }) }}
 </form>
-{% endif %}{% if m.down %}<form method="post" action="{{ view.action }}" novalidate>
-{{ token("move") }}<input type="hidden" name="block" value="{{ b.id }}">
-<input type="hidden" name="x" value="{{ m.down.x }}"><input type="hidden" name="y" value="{{ m.down.y }}"><input type="hidden" name="w" value="{{ m.down.w }}"><input type="hidden" name="h" value="{{ m.down.h }}">
+{% endif %}{% if not loop.last %}<form method="post" action="{{ view.action }}" novalidate>
+{{ token("move") }}<input type="hidden" name="block" value="{{ b.id }}"><input type="hidden" name="direction" value="down">
 {{ button({ text: words.moveDown(b.title), kind: "secondary" }) }}
 </form>
 {% endif %}<form method="post" action="{{ view.action }}" novalidate>

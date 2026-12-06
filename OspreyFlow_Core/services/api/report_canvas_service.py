@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime, time, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -66,6 +66,7 @@ from .report_canvas import (
     with_block,
     with_block_changed,
     with_block_moved,
+    with_block_reordered,
     with_title,
     without_block,
 )
@@ -455,6 +456,14 @@ class ReportCanvasService:
     ) -> ReportView:  # fmt: skip
         return await self._change(
             case_id, report_id, principal, lambda c: with_block_moved(c, block_id, x, y, w, h)
+        )
+
+    async def reorder_block(
+        self, case_id: str, report_id: str, principal: Principal, block_id: str,
+        direction: Literal["up", "down"],
+    ) -> ReportView:  # fmt: skip
+        return await self._change(
+            case_id, report_id, principal, lambda c: with_block_reordered(c, block_id, direction)
         )
 
     async def tidy(self, case_id: str, report_id: str, principal: Principal) -> ReportView:
