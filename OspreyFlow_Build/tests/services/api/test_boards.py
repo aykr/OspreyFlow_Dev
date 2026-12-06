@@ -638,6 +638,47 @@ def _drawn_mercer(world: SimpleNamespace) -> tuple[str, str]:
     return board, made["element_id"]
 
 
+def test_same_as_links_any_two_items_on_the_board_submitted_and_merging_nothing(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FC8 part 2 (R94; the conductor's answers, 15:27 and 22:21): *Same as…* moved to the board from the graph. Any two items on
+    the board, drawn or placed there, are linked as the same by one `SAME_AS` in the layer, submitted data *Added* by its drawer
+    (rule 6: neither item changes). Red: the board had no such route."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    monkeypatch.setattr(app.state, "submissions", InMemorySubmissionStore(), raising=False)
+    board, drawn = _drawn_mercer(world)
+    other = _item(board, label="Tall again", properties={"family_name": "Tall"})["element_id"]
+    before = world.graph.node("p-loaded")
+    for a, b in ((drawn, "p-loaded"), (drawn, other)):
+        made = _as("alice").post(f"/v1/investigations/{K}/boards/{board}/same-as", json={"a": a, "b": b})
+        assert made.status_code == 201, made.text
+    same = sorted((e.source, e.target) for e in world.graph.edges() if e.type == SAME_AS)
+    assert same == sorted([(drawn, "p-loaded"), (drawn, other)])
+    assert all(e.properties["score"] == 1.0 for e in world.graph.edges() if e.type == SAME_AS)
+    assert world.graph.node("p-loaded") == before
+    held = [s for s in app.state.submissions.items.values() if s.case_id == K and s.added_by == "alice"]
+    assert len(held) == 4 and all(s.state == "added" for s in held)  # the two drawn items and the two links
+
+
+def test_same_as_refuses_what_is_not_on_the_board_one_item_twice_and_whom_drawing_refuses(world: SimpleNamespace) -> None:
+    """*Same as…* refuses as drawing does: an item not on this board (as a missing one, rule 3), the same item twice, another
+    member on a shared board (the board's creator alone), and a reader without the right to submit data."""
+    board, drawn = _drawn_mercer(world)
+    url = f"/v1/investigations/{K}/boards/{board}/same-as"
+    off_board = _as("alice").post(url, json={"a": drawn, "b": "p-secret"})
+    assert off_board.status_code == 404, off_board.text
+    twice = _as("alice").post(url, json={"a": drawn, "b": drawn})
+    assert twice.status_code == 422, twice.text
+    _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share")
+    other = _as("bob").post(url, json={"a": drawn, "b": "p-loaded"})
+    assert other.status_code == 403 and other.json()["error"] == "not_the_boards_creator", other.text
+    viewer = _as("rita").post(url, json={"a": drawn, "b": "p-loaded"})
+    assert (viewer.status_code, viewer.json()["detail"]) == (403, {"error": "right_required", "right": "submit_data"})
+    assert not [e for e in world.graph.edges() if e.type == SAME_AS]
+
+
 def test_same_writes_one_link_and_merges_nothing(world: SimpleNamespace) -> None:
     board, drawn = _drawn_mercer(world)
     before = world.graph.node("p-loaded")

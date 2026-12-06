@@ -261,40 +261,7 @@ def test_put_threshold_denies_a_principal_in_a_different_org_unit(client: TestCl
     assert client.working_set.calls == []  # type: ignore[attr-defined]
 
 
-def test_post_link_answers_a_resolution_outcome_with_the_actors_own_figures(
-    client: TestClient,
-) -> None:
-    response = client.post(
-        "/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"}
-    )
 
-    assert response.status_code == 200
-    body = response.json()
-    assert set(body) == {"delta", "merged", "split", "affected"}
-    assert body["delta"]["op"] == "reproject"
-    assert body["merged"] == 1
-    assert _ACTORS_FIGURES & set(body["delta"]) == set()
-    published = _published_delta(client)
-    assert published["op"] == "reproject" and _ACTORS_FIGURES & set(published) == set()
-    assert client.working_set.link_calls == [("inv-1", "n1", "n2", PRINCIPAL)]  # type: ignore[attr-defined]
-
-
-def test_post_link_publishes_the_delta_and_audits(client: TestClient) -> None:
-    client.post("/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"})
-
-    assert len(client.valkey.published) == 1  # type: ignore[attr-defined]
-    record = client.audit.records[-1]  # type: ignore[attr-defined]
-    assert record["action"] == "manual_link"
-    assert record["resolved_query"] == {"node_a": "n1", "node_b": "n2"}
-
-
-def test_post_link_audits_the_reason_when_one_is_given(client: TestClient) -> None:
-    client.post(
-        "/v1/investigations/inv-1/resolution/link",
-        json={"node_a": "n1", "node_b": "n2", "reason": "Same phone, same name"},
-    )
-    record = client.audit.records[-1]  # type: ignore[attr-defined]
-    assert record["justification"] == "Same phone, same name"
 
 
 def test_post_split_audits_the_reason_when_one_is_given(client: TestClient) -> None:
@@ -308,43 +275,45 @@ def test_post_split_audits_the_reason_when_one_is_given(client: TestClient) -> N
 
 
 def test_a_reason_is_optional_so_the_older_caller_still_works(client: TestClient) -> None:
-    client.post("/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"})
+    client.post("/v1/investigations/inv-1/resolution/split", json={"node_a": "n1", "node_b": "n2"})
     assert client.audit.records[-1]["justification"] is None  # type: ignore[attr-defined]
 
 
 def test_a_reason_over_the_limit_is_refused_and_nothing_is_written(client: TestClient) -> None:
     response = client.post(
-        "/v1/investigations/inv-1/resolution/link",
+        "/v1/investigations/inv-1/resolution/split",
         json={"node_a": "n1", "node_b": "n2", "reason": "x" * 1001},
     )
     assert response.status_code == 422
-    assert client.working_set.link_calls == []  # type: ignore[attr-defined]
+    assert client.working_set.split_calls == []  # type: ignore[attr-defined]
 
 
-def test_post_link_returns_404_when_a_node_is_not_in_the_working_set(
-    client: TestClient,
-) -> None:
-    client.working_set.link_error = NodeNotInWorkingSetError("n1, n2")  # type: ignore[attr-defined]
 
+
+
+def test_the_graphs_same_as_route_is_gone_and_writes_nothing(client: TestClient) -> None:
+    """FC8 part 2 (R94; the conductor's answers, 15:27 and 22:21): *Same as…* moved to the board, where it is submitted data, so
+    the graph's own `POST …/resolution/link` is a path nothing serves. Red: it linked the pair."""
     response = client.post(
         "/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"}
     )
-
-    assert response.status_code == 404
-    assert response.json()["error"] == "node_not_in_working_set"
-
-
-def test_post_link_denies_a_principal_in_a_different_org_unit(client: TestClient) -> None:
-    other_unit_principal = Principal(id="analyst-2", clearance="OFFICIAL", org_unit="unit-2", roles=["analyst"])
-    app.dependency_overrides[get_principal] = lambda: other_unit_principal
-
-    response = client.post(
-        "/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"}
-    )
-
-    assert response.status_code == 404
+    assert response.status_code in (404, 405), response.text
     assert client.working_set.link_calls == []  # type: ignore[attr-defined]
+    assert client.valkey.published == []  # type: ignore[attr-defined]
 
+
+def test_split_still_refuses_a_reader_without_resolve_entities(client: TestClient) -> None:
+    """*Not the same* stays, deciding existing data (the conductor, 22:40), and `resolve_entities` with it: a reader without the
+    right gets the review's refusal, and nothing is written."""
+    viewer = Principal(id="viewer-1", clearance="OFFICIAL", org_unit="unit-1", roles=["reports_viewer"])
+    app.dependency_overrides[get_principal] = lambda: viewer
+    response = client.post(
+        "/v1/investigations/inv-1/resolution/split", json={"node_a": "n1", "node_b": "n2"}
+    )
+    assert (response.status_code, response.json()["detail"]) == (
+        403, {"error": "right_required", "right": "resolve_entities"}
+    )  # fmt: skip
+    assert client.working_set.split_calls == []  # type: ignore[attr-defined]
 
 def test_post_split_answers_a_resolution_outcome_with_the_actors_own_figures(
     client: TestClient,
