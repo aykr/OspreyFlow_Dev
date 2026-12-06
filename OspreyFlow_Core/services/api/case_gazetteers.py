@@ -356,13 +356,16 @@ async def copy_places(
             and (joined := merge_handling(held_handling[w.id], w.handling, scheme))
             != held_handling[w.id]
         ]
-        if raised and on_raised is not None:
-            # Review3's re-check (B3's submissions): the submission rows resting on a raised
-            # copy are read again at once (`submission_handlings.refresh_resting_on`). First,
-            # since it only ever hides more, and the events' request below can fail in words.
-            await on_raised([node_id for node_id, _ in raised])
-        if raised and analytics is not None:
-            await request_after_write(analytics, raised)  # type: ignore[arg-type]
+        # Review3's re-checks (B3's submissions): the submission rows resting on a raised copy are
+        # read again at once (`submission_handlings.refresh_resting_on`), and its events are
+        # requested to follow. Neither depends on the other: a failure of either still has the
+        # other run, and the first failure is raised once both have.
+        try:
+            if raised and on_raised is not None:
+                await on_raised([node_id for node_id, _ in raised])
+        finally:
+            if raised and analytics is not None:
+                await request_after_write(analytics, raised)  # type: ignore[arg-type]
     return count
 
 
