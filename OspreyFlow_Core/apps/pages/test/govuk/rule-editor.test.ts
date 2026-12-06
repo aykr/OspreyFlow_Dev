@@ -25,6 +25,7 @@
  *    writer or offered a sentence's Preview                                                                         -> RP1 to RP3
  *  - a pattern rule's page not saying it runs After each load is saved, or offering it a schedule (R117)            -> RP5
  *  - a pattern rule's severity not chosen, not sent, sent when not offered, or not said on its draft (S4)           -> RP6
+ *  - a pattern rule's own page saying its cap in nodes, or that it runs anything but After each load is saved     -> RP7
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -413,6 +414,16 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
       expect(rows, url).toContainEqual(["It runs", "After each load is saved"]);
       for (const field of ["runs", "every", "hour", "weekday"]) expect(doc(page.html).querySelector(`[name=${field}]`), `${url} ${field}`).toBeNull();
     }
+  });
+
+  it("RP7 (S-R1, R117): a pattern rule's own page says its cap in items, never nodes, and that it runs After each load is saved", async () => {
+    const page = await openPage(`/rules?case=${CASE}&rule=rule-ed-2`, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, [`GET ${R}`]: [{ ...(PATTERN_DRAFT[`GET ${R}`] as Record<string, unknown>[])[0], params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } }], [`GET ${R}/rule-ed-2/versions`]: [] }) });
+    expect(page.status).toBe(200);
+    // The rule's own page is a plain list of terms (`tree-govuk/rule.njk`), each `dt` followed by its `dd`.
+    const rows = Array.from(doc(page.html).querySelectorAll("main dt")).map((dt) => [(dt.textContent ?? "").trim(), (dt.nextElementSibling?.textContent ?? "").replace(/\s+/g, " ").trim()]);
+    expect(rows).toContainEqual(["What it looks for", "matches of the drawn pattern (a pattern saved in the Query builder), up to 200 items"]);
+    expect(rows).toContainEqual(["When it runs", "After each load is saved"]);
+    expect(page.text).not.toContain("nodes");
   });
 });
 
