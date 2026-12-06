@@ -11,6 +11,7 @@
 //  - an item drawn by a person said to have a loading not shown (it was never loaded)                         -> PV8
 //  - the route's refusals said as anything but what they are: the right (403), the item or case (404), a fault  -> PV6
 //  - the address taking any other shape than one case and one item                                             -> PV7
+//  - the page not gathered by name: not in the page table, the tree's routes, the function ids or the case's places   -> PV9
 import { afterEach, describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
 
@@ -18,6 +19,11 @@ import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { withoutCaseBar } from "../support/caseBar.js";
+import { fileURLToPath } from "node:url";
+import { ALL_PAGES } from "../../server/allPages.js";
+import { functionIdsFromFile } from "../../server/pages.js";
+import { servedRoutes } from "../../server/places.js";
+import { classify } from "../../server/views/casePartsWords.js";
 
 afterEach(closeAll);
 
@@ -154,6 +160,15 @@ describe("one item's provenance (FC4; C-2135)", () => {
     expect(fault.status).toBe(502);
     expect(fault.text).toContain("could not be read just now");
     for (const page of [right, gone, fault]) expect(page.text).not.toContain("Where each fact comes from");
+  });
+
+  it("PV9: the gathered census names the page: the page table, the GOV.UK tree's routes, the function ids, and a page of one thing in a case (the review of the page, S3)", () => {
+    const page = ALL_PAGES.find((p) => p.path === "/cases/provenance");
+    expect(page?.id).toBe("item-provenance");
+    expect(page?.trees).toEqual(["govuk"]);
+    expect(servedRoutes(fileURLToPath(new URL("../../tree-govuk/", import.meta.url))).has("/cases/provenance")).toBe(true);
+    expect(functionIdsFromFile().has("item-provenance")).toBe(true);
+    expect(classify("/cases/provenance")).toBe("one-thing");
   });
 
   it("PV7: any other address is the one 404, and nothing is asked", async () => {
