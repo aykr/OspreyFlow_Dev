@@ -733,12 +733,16 @@ for (const tree of TREES) {
       expect((await state(body(page, "inspector"))).atEnd, "the panel scrolled to its end").toBe(true);
       expect(await scrolled(), "the page did not move").toBe(0);
 
-      // So does the timeline's.
+      // So does the timeline's. It is brought into the window first: under the frame's bars (G4's frame) it begins below an
+      // 800px window's fold, where a wheel reaches nothing of the frame and scrolls the page. Where the page then stands, the
+      // wheel leaves it.
       await press(page, button(page, "Show the timeline"));
       await top();
+      await timelineBody(page).scrollIntoViewIfNeeded();
+      const standing = await scrolled();
       await wheelOver(timelineBody(page), 40);
       expect((await state(timelineBody(page))).atEnd, "the timeline scrolled to its end").toBe(true);
-      expect(await scrolled(), "the page did not move").toBe(0);
+      expect(await scrolled(), "the page did not move").toBe(standing);
 
       // A part that does not scroll still scrolls the page: a panel with little in it, and the canvas.
       await press(page, button(page, "Metrics"));
