@@ -37,8 +37,10 @@ import {
   datedLinksOf,
   linkKindsFor,
   linkOf,
+  cornersText,
   linkTypesOf,
   linkWords,
+  placeLinksOf,
   propertiesOf,
   refusedAt,
 } from "./views/ruleEditorWords.js";
@@ -205,7 +207,7 @@ export async function linkPage(req: Request, res: Response, caseId: string): Pro
   const asked = req.query["link"];
   const o = await opened(req, res, caseId);
   if (o === undefined) return;
-  const kinds = linkKindsFor(o.subject);
+  const kinds = linkKindsFor(o.subject, o.offer.model);
   const back = draftHref(caseId, o.ruleId);
   if (asked === "1") {
     const chosen = field(req, "kind");
@@ -217,20 +219,29 @@ export async function linkPage(req: Request, res: Response, caseId: string): Pro
   }
   const kind = kinds.find((k) => k.value === asked)?.value;
   if (kind === undefined) return notFound(res);
-  const typed: Record<string, string> = { link_type: field(req, "link_type"), other_type: field(req, "other_type"), steps: field(req, "steps"), list_id: field(req, "list_id") };
+  // A page opened again shows the link as saved, where it is of this kind (an area's corners above all: they are typed).
+  const saved = o.draft.version.sentence["relationship"] as Fields | null | undefined;
+  const mine = req.method !== "POST" && saved?.["kind"] === kind ? saved : undefined;
+  const area = (mine?.["area"] ?? {}) as Fields;
+  const typed: Record<string, string> =
+    mine !== undefined
+      ? { link_type: String(mine["link_type"] ?? ""), other_type: String(mine["other_type"] ?? ""), steps: String(mine["steps"] ?? ""), list_id: String(mine["list_id"] ?? ""), area_name: String(area["name"] ?? ""), corners: cornersText(area["points"]) }
+      : { link_type: field(req, "link_type"), other_type: field(req, "other_type"), steps: field(req, "steps"), list_id: field(req, "list_id"), area_name: field(req, "area_name"), corners: field(req, "corners") };
   const radios = (list: { value: string; label: string }[], name: string) => list.map((x) => ({ ...x, checked: x.value === typed[name] }));
-  const links = linkTypesOf(o.offer.model, o.subject);
+  const links = kind === "at_location" ? placeLinksOf(o.offer.model, o.subject) : linkTypesOf(o.offer.model, o.subject);
   const screening = o.offer.lists.filter((l) => l.kind === "screening");
-  const first: Record<string, string> = { linked: "link_type", within_steps: "other_type", on_hotlist: "", on_screening_list: "list_id" };
+  const first: Record<string, string> = { linked: "link_type", at_location: "corners", within_steps: "other_type", on_hotlist: "", on_screening_list: "list_id" };
   const page = (status: number, errors?: Record<string, string>): void =>
     draw(res, status, {
       kind: "link-detail",
       linkKind: kind,
-      title: { linked: W.linkTypeTitle, within_steps: W.stepsTitle, on_hotlist: W.hotlistTitle, on_screening_list: W.screeningTitle }[kind],
+      title: { linked: W.linkTypeTitle, at_location: W.areaTitle, within_steps: W.stepsTitle, on_hotlist: W.hotlistTitle, on_screening_list: W.screeningTitle }[kind],
       lede: kind === "on_hotlist" ? W.hotlistLede(o.subject) : W.linkLede(o.subject),
       action: `${back}&link=${kind}`,
       back,
-      nothing: kind === "linked" && links.length === 0 ? W.noLinkTypes(o.subject) : kind === "on_screening_list" && screening.length === 0 ? W.noScreeningLists : undefined,
+      areaName: typed["area_name"],
+      corners: typed["corners"],
+      nothing: (kind === "linked" || kind === "at_location") && links.length === 0 ? W.noLinkTypes(o.subject) : kind === "on_screening_list" && screening.length === 0 ? W.noScreeningLists : undefined,
       linkTypes: radios(links.map((l) => ({ value: l.name, label: l.label })), "link_type"),
       otherTypes: radios(o.offer.model.types.map((t) => ({ value: t.name, label: t.name })), "other_type"),
       steps: radios(["1", "2", "3", "4"].map((n) => ({ value: n, label: n })), "steps"),

@@ -13,6 +13,7 @@
 {% from "ui/summaryList.njk" import summaryList %}
 {% from "ui/select.njk" import select %}
 {% from "ui/textField.njk" import textField %}
+{% from "ui/textarea.njk" import textarea %}
 {% macro group(name, legend, items, hint) -%}
 {% set choices = [] %}{% for i in items %}{% set choices = (choices.push({ value: i.value, text: i.label, hint: i.hint, checked: i.checked }), choices) %}{% endfor %}
 {{ radios({ name: name, legend: legend, items: choices, hint: hint, error: view.errors[name] if view.errors else none }) }}
@@ -120,6 +121,9 @@
 {% if view.kind == "link" %}{{ group("kind", EW.kind, view.kinds) }}
 {{ button({ text: EW.continue }) }}
 {% else %}{% if view.linkKind == "linked" %}{{ group("link_type", EW.linkType, view.linkTypes) }}
+{% elif view.linkKind == "at_location" %}{{ group("link_type", EW.placeLink, view.linkTypes) }}
+{{ textField({ name: "area_name", label: EW.areaName, hint: EW.areaNameHint, value: view.areaName, error: view.errors.area_name if view.errors else none, attributes: { maxlength: "80" } }) }}
+{{ textarea({ name: "corners", label: EW.corners, hint: EW.cornersHint, value: view.corners, rows: 6, error: view.errors.corners if view.errors else none }) }}
 {% elif view.linkKind == "within_steps" %}{{ group("other_type", EW.otherType, view.otherTypes) }}
 {{ group("steps", EW.steps, view.steps) }}
 {% elif view.linkKind == "on_screening_list" %}{{ group("list_id", EW.list, view.lists) }}

@@ -9,6 +9,7 @@
  *  - RW3, preview and test by the writer: Preview on the last 90 days, then Test; the writer is offered no Deploy.
  *  - RW4, deploy by another holder: a tested draft deployed by someone who did not write it.
  *  - RW5, a link (part 2): Add a link; its kind, then its link type; the draft saved with it.
+ *  - RW6, an area (part 4): present at a place inside an area whose corners are typed; the draft saved with it.
  */
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
@@ -92,6 +93,25 @@ export async function addLink(page: Page, reach: Reach, base: string, conduit: R
   expect(saved(conduit)[0]?.["relationship"]).toEqual({ kind: "linked", link_type: "owns" });
 }
 
+export async function addArea(page: Page, reach: Reach, base: string, conduit: RecordedConduit): Promise<void> {
+  await page.goto(`${base}${DRAFT}&link=1`);
+  await choose(page, reach, "kind", "at_location");
+  await press(page, reach, page.getByRole("button", { name: "Continue" }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&link=at_location`);
+  await choose(page, reach, "link_type", "present_at");
+  await reach(page, page.getByRole("textbox", { name: /The area's name/ }));
+  await page.keyboard.type("the perimeter road");
+  await reach(page, page.getByRole("textbox", { name: /The area's corners/ }));
+  for (const corner of ["54.9701, -1.6102", "54.9712, -1.6050", "54.9688, -1.6031"]) {
+    await page.keyboard.type(corner);
+    await page.keyboard.press("Enter");
+  }
+  await press(page, reach, page.getByRole("button", { name: "Set the link" }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&done=saved`);
+  const relationship = saved(conduit)[0]?.["relationship"] as { area: { points: unknown[] } } | undefined;
+  expect(relationship?.area.points).toHaveLength(3);
+}
+
 export async function previewAndTest(page: Page, reach: Reach, base: string): Promise<void> {
   await page.goto(`${base}${DRAFT}`);
   await expect(page.getByRole("button", { name: "Deploy the rule" })).toHaveCount(0);
@@ -115,5 +135,6 @@ export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reac
   ["RW2: the count changed by its own page, the draft saved with it", WRITER, setCount],
   ["RW3: the writer previews and tests the draft, and is offered no Deploy", WRITER, (p, r, b) => previewAndTest(p, r, b)],
   ["RW5: the rule's one link, its kind chosen, then its link type, the draft saved with it (part 2)", WRITER, addLink],
+  ["RW6: present at a place inside an area, its corners typed, the draft saved with it (part 4)", WRITER, addArea],
   ["RW4: another holder of Deploy alert rules deploys the tested draft", DEPLOYER, (p, r, b) => deployByAnother(p, r, b)],
 ];

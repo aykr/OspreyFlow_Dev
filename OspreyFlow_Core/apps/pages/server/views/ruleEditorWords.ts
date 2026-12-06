@@ -78,6 +78,8 @@ export const EDITOR_WORDS = {
     otherType: "Choose the kind of item",
     steps: "Choose how many steps",
     list: "Choose the screening list",
+    areaName: "Name the area, in up to 80 characters",
+    corners: "Enter from 3 to 64 corners, one to a line, each a latitude and a longitude with a comma between, for example 54.9701, -1.6102",
     atLeast: "Enter a whole number from 2 to 1,000",
     days: "Enter a whole number from 1 to 366",
   },
@@ -105,6 +107,12 @@ export const EDITOR_WORDS = {
   noScreeningLists: "This dataset reads no screening list.",
   noLinkTypes: (subject: string): string => `The dataset's model has no link type a ${subject} has.`,
   setLink: "Set the link",
+  areaTitle: "Present at a place inside a drawn area",
+  placeLink: "Which link puts it at a place",
+  areaName: "The area's name",
+  areaNameHint: "As the rule will say it, for example the perimeter road.",
+  corners: "The area's corners",
+  cornersHint: "One corner to a line, in order round the edge: a latitude and a longitude with a comma between, for example 54.9701, -1.6102. From 3 to 64 corners.",
   // Preview, Test and Deploy.
   actionsHeading: "Preview, test and deploy",
   previewButton: "Preview on the last 90 days",
@@ -220,6 +228,7 @@ export function countWords(f: Fields, model: ModelOffer, subject: string): strin
 /** The kinds of link a rule may have, each with the words its choice is offered in. `at_location` needs a drawn area (part 4). */
 export const LINK_KINDS = [
   { value: "linked", label: "Linked to another item by a link type" },
+  { value: "at_location", label: "Present at a place inside a drawn area" },
   { value: "within_steps", label: "Within a number of steps of a kind of item" },
   { value: "on_hotlist", label: "On one of your hotlists" },
   { value: "on_screening_list", label: "On a screening list" },
@@ -234,8 +243,36 @@ export interface ListOffer {
   kind: string;
 }
 
-/** The kinds offered for `subject`. */
-export const linkKindsFor = (subject: string): (typeof LINK_KINDS)[number][] => LINK_KINDS.filter((k) => k.value !== "on_screening_list" || SCREENED.has(subject));
+/** The link types that put a subject at a Location (`rule_sentences.py`: `at_location` needs both ends). */
+export const placeLinksOf = (model: ModelOffer, subject: string): LinkOffer[] => model.links.filter((l) => touches(l, subject) && touches(l, "Location"));
+
+/** The kinds offered for `subject` in `model`: a screening list for a person or an organisation only; a drawn area only where the
+ * subject has a link to a Location. */
+export const linkKindsFor = (subject: string, model?: ModelOffer): (typeof LINK_KINDS)[number][] =>
+  LINK_KINDS.filter((k) => (k.value !== "on_screening_list" || SCREENED.has(subject)) && (k.value !== "at_location" || (model !== undefined && placeLinksOf(model, subject).length > 0)));
+
+/** The most corners an area takes (`AREA_POINTS_MAX`). */
+const AREA_POINTS_MAX = 64;
+
+/** An area's corners as the page's box holds them: one "latitude, longitude" to a line. */
+export const cornersText = (points: unknown): string =>
+  (isList(points) ? points : []).filter(isObject).map((p) => `${String(p["lat"])}, ${String(p["lon"])}`).join("\n");
+
+/** The corners typed, or `undefined` when any line is not a latitude and a longitude on the globe, or there are too few or many. */
+function cornersOf(text: string): { lat: number; lon: number }[] | undefined {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== "");
+  if (lines.length < 3 || lines.length > AREA_POINTS_MAX) return undefined;
+  const points: { lat: number; lon: number }[] = [];
+  for (const line of lines) {
+    const m = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(line);
+    if (m === null) return undefined;
+    const lat = Number(m[1]);
+    const lon = Number(m[2]);
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return undefined;
+    points.push({ lat, lon });
+  }
+  return points;
+}
 
 /** The link types a subject has, dated or not. */
 export const linkTypesOf = (model: ModelOffer, subject: string): LinkOffer[] => model.links.filter((l) => touches(l, subject));
@@ -263,8 +300,10 @@ export function linkWords(r: Fields, model: ModelOffer, subject: string, lists: 
       const list = lists.find((l) => l.id === r["list_id"]);
       return list === undefined ? "On a screening list" : `On the screening list ${list.name}`;
     }
-    case "at_location":
-      return `${spoken(String(r["link_type"]))} a place inside ${isObject(r["area"]) && isText(r["area"]["name"]) ? r["area"]["name"] : "the drawn area"}`;
+    case "at_location": {
+      const link = model.links.find((l) => l.name === r["link_type"]);
+      return `${link?.label ?? spoken(String(r["link_type"]))} a Location inside ${isObject(r["area"]) && isText(r["area"]["name"]) ? r["area"]["name"] : "the drawn area"}`;
+    }
     default:
       return "A link";
   }
@@ -283,6 +322,16 @@ export function linkOf(kind: string, form: Record<string, string>, model: ModelO
     return Object.keys(errors).length > 0 ? { errors } : { relationship: { kind: "within_steps", steps: Number(form["steps"]), other_type: form["other_type"] } };
   }
   if (kind === "on_hotlist") return { relationship: { kind: "on_hotlist" } };
+  if (kind === "at_location") {
+    const errors: Record<string, string> = {};
+    if (!placeLinksOf(model, subject).some((l) => l.name === form["link_type"])) errors["link_type"] = W.linkType;
+    const name = (form["area_name"] ?? "").trim();
+    if (name === "" || name.length > 80) errors["area_name"] = W.areaName;
+    const points = cornersOf(form["corners"] ?? "");
+    if (points === undefined) errors["corners"] = W.corners;
+    if (Object.keys(errors).length > 0 || points === undefined) return { errors };
+    return { relationship: { kind: "at_location", link_type: form["link_type"], area: { name, points } } };
+  }
   return lists.some((l) => l.kind === "screening" && l.id === form["list_id"]) ? { relationship: { kind: "on_screening_list", list_id: form["list_id"] } } : { errors: { list_id: W.list } };
 }
 
