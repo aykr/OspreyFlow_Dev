@@ -74,6 +74,9 @@ export const ADD_WORDS = {
   tooLarge: "The plan is larger than 50 MB. Send a smaller file: a PDF of the one page, say.",
   placedFromFile: "Placed from the file's own map coordinates. Check the fit, then save the site.",
   notPlaced: "The plan holds no map coordinates this service could read, so pin it to the map by three points.",
+  /** Step 3 after the Conduit's own reason (SITE-STEP2 review S4): what to do, said after why. */
+  pinByThree: "Pin it to the map by three points.",
+  notPlacedBecause: (why: string): string => `${why.trim().replace(/\.?$/, ".")} Pin it to the map by three points.`,
   noPlan: "Choose the plan to upload",
   pinLede: "Choose the same three points on the plan and on the map, in the same order: corners work best.",
   pointLegend: (n: number): string => `Point ${n}`,

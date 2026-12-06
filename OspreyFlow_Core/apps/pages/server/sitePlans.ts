@@ -3,22 +3,23 @@
  * the owner's answers of 27 November to Q1 to Q3, each (a)):
  *
  *   GET  /cases/sites?case=<id>              the case's site plans (the amendment's `GET .../sites`, not yet applied: until it is, the
- *                                            page says the list is not available) and, for a reader holding `edit_graph`, the upload
+ *                                            page says the list is not available) and, for a reader holding `add_site_plans`, the upload
  *   GET  /cases/sites?case=<id>&site=<id>    one plan: its picture with its grid drawn over it as lines and the table of its four points;
  *                                            with scripts on, the map module (`modules/map/site-plan.page.ts`) draws the picture at its
- *                                            points over the basemap; for a reader holding `edit_graph`, the points' steps and the grid
+ *                                            points over the basemap; for a reader holding `add_site_plans`, the points' steps, and with
+ *                                            `edit_graph`, the grid (it writes the graph; ADR-112 Amendment 11)
  *   POST /cases/sites                        the upload (multipart), a point's step, or the grid (url-encoded)
  *
  * **The upload is the page's own route** (Q1 (a); the forwarder still refuses a multipart post to `.../sites`). `readUploadForm` checks the
  * anti-forgery token as the form's first part; then, before any byte of the file is read, the person's rights are read
- * (`GET /v1/me/rights`) and a reader without `edit_graph` is refused; the file is held under the page's own 50 MB cap for a plan (ADR-010
+ * (`GET /v1/me/rights`) and a reader without `add_site_plans` is refused; the file is held under the page's own 50 MB cap for a plan (ADR-010
  * Amendment 3); then the server half sends one multipart post to `POST /v1/investigations/{case}/sites`, with `label`, `marking`, `page`
  * and `image`, and answers a `303` to step 4 for a plan placed from its own coordinates, else step 3. The marking (ADR-010 Amendment 2, slice SE9j) is one of the deployment's classifications, read from
  * `GET /v1/handling-scheme` and chosen by the person; the Conduit judges it against their clearance and the case's ceiling.
  *
  * Every call goes as the person (`conduit.ts`), and the Conduit authorises each (rules 3 and 4): a site behind the case's level and
- * `investigate`; a change behind `edit_graph` and the Editor level. The forms are offered only when the rights hold `edit_graph`; the
- * Conduit refuses anyone else all the same. A site of another unit, of another case, or none, is the page of a path nothing serves, with
+ * `investigate`; a change behind `add_site_plans` (the grid, `edit_graph`) and the Editor level. The forms are offered only when the
+ * rights hold those rights; the Conduit refuses anyone else all the same. A site of another unit, of another case, or none, is the page of a path nothing serves, with
  * none of the Conduit's words. The page keeps nothing between renders, and shows a site by its label, never its id.
  *
  * It is the GOV.UK tree's alone.
@@ -69,9 +70,25 @@ const listHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(
 const PLAN_MAX_BYTES = 50 * 1024 * 1024;
 
 /** The Conduit's refusals of a plan (`geo.site_plan_file.PlanRefused`), each said at step 2's field in its own words. */
-const PLAN_REFUSALS = new Set(["plan_too_large", "not_a_plan", "no_such_page", "unreadable_pdf", "tiff_too_large", "tiff_not_drawable"]);
+const PLAN_REFUSALS = new Set(["plan_too_large", "not_a_plan", "no_such_page", "unreadable_pdf", "tiff_too_large", "image_too_large", "tiff_not_drawable"]);
 
-const imageHref =(caseId: string, siteId: string): string => v1("investigations", caseId, "sites", siteId, "image");
+/** Why the Conduit could not place a plan (`not_placed_why`), kept for the step 3 it opens and said there once (SITE-STEP2 review S4): in
+ * the session, never the address, so no link can make the page say words the Conduit did not. */
+declare module "express-session" {
+  interface SessionData {
+    siteNotPlaced?: { site: string; why: string };
+  }
+}
+
+/** The Conduit's reason for `siteId`, taken from the session as step 3 is drawn: said once, and only on that site's step 3. */
+function notPlacedWhy(req: Request, siteId: string): string {
+  const kept = req.session.siteNotPlaced;
+  if (kept === undefined || kept.site !== siteId) return ADD_WORDS.notPlaced;
+  delete req.session.siteNotPlaced;
+  return ADD_WORDS.notPlacedBecause(kept.why);
+}
+
+const imageHref = (caseId: string, siteId: string): string => v1("investigations", caseId, "sites", siteId, "image");
 
 class Ended extends Error {}
 class Unreadable extends Error {}
@@ -318,7 +335,7 @@ async function sitesGet(req: Request, res: Response): Promise<void> {
     const site = await readOne(conduit, caseId, siteId);
     if (site === "refused") return notFound(res);
     if ("right" in site) return failedPage(res, caseId, 403, SITE_WORDS.siteNeedsRight(rightName(site.right)));
-    if (pin === "1") return await drawPinFor(res, conduit, caseId, site, unplaced === "1" ? ADD_WORDS.notPlaced : undefined);
+    if (pin === "1") return await drawPinFor(res, conduit, caseId, site, unplaced === "1" ? notPlacedWhy(req, site.id) : undefined);
     if (check === "1") return await drawCheckFor(res, conduit, caseId, site);
     return await drawSite(req, res, conduit, caseId, site);
   } catch (error) {
@@ -391,7 +408,12 @@ async function uploadPost(req: Request, res: Response): Promise<void> {
       // ADR-010 Amendment 3 decision 4: a plan placed from its own coordinates opens at step 4 (Check); any other at step 3 (B2 FE8),
       // which says why when the Conduit said the file's coordinates could not be read.
       if (answer?.["placed_from_file"] === true) return res.redirect(303, checkHref(at, made));
-      res.redirect(303, typeof answer?.["not_placed_why"] === "string" ? `${pinHref(at, made)}&unplaced=1` : pinHref(at, made));
+      const why = answer?.["not_placed_why"];
+      if (typeof why === "string" && why.trim() !== "") {
+        req.session.siteNotPlaced = { site: made, why: why.trim() };
+        return res.redirect(303, `${pinHref(at, made)}&unplaced=1`);
+      }
+      res.redirect(303, pinHref(at, made));
       return;
     }
     const refused = answer?.["error"];
