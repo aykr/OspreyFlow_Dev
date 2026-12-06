@@ -78,6 +78,14 @@ export async function frameLaidOut(page: Page, base: string, width: number): Pro
         nav: box("main nav.app-side-nav"),
         h1: box("main h1"),
         place: box(".studio-place"),
+        // The leaf's record (the C-2314 review's S1): its first form, table, description list or sub-heading, or, on a page that has
+        // none (a sentence alone), its first element.
+        record: (() => {
+          const place = document.querySelector(".studio-place");
+          const found = place?.querySelector("form, table, dl, h2") ?? place?.firstElementChild ?? null;
+          const r = found?.getBoundingClientRect();
+          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height } : null;
+        })(),
         after: box(".studio-after"),
         window: window.innerWidth,
       };
@@ -85,11 +93,15 @@ export async function frameLaidOut(page: Page, base: string, width: number): Pro
     const at = `${name} at ${width}`;
     expect(m.bar, `${at}: a Dataset bar`).not.toBeNull();
     expect(m.nav, `${at}: the side navigation`).not.toBeNull();
-    expect(m.h1 && m.place, `${at}: the heading and the record`).toBeTruthy();
+    expect(m.h1 && m.place && m.record, `${at}: the heading and the record`).toBeTruthy();
+    // The frame's own parts are drawn, every time, after the content (the C-2314 review's S2).
+    expect(m.after, `${at}: the state line, help and notes in their own block`).not.toBeNull();
     const bar = m.bar as Box;
     const nav = m.nav as Box;
     const h1 = m.h1 as Box;
     const place = m.place as Box;
+    const record = m.record as Box;
+    const after = m.after as Box;
     // The bar: one compact band above the navigation and the content, the window's width less GOV.UK's gutters.
     expect(bar.bottom, `${at}: the bar above the navigation`).toBeLessThanOrEqual(nav.top + 1);
     expect(bar.bottom, `${at}: the bar above the heading`).toBeLessThanOrEqual(h1.top + 1);
@@ -98,8 +110,8 @@ export async function frameLaidOut(page: Page, base: string, width: number): Pro
     expect(bar.right, `${at}: the bar to the right gutter`).toBeGreaterThanOrEqual(m.window - 31);
     // The heading directly over its record, and the record's start above the fold, with room to be read.
     expect(place.top - h1.bottom, `${at}: nothing between the heading and the record`).toBeLessThanOrEqual(60);
-    expect(place.top, `${at}: the record starts above the fold`).toBeLessThanOrEqual(900 - 150);
+    expect(record.top, `${at}: the record starts above the fold`).toBeLessThanOrEqual(900 - 150);
     // The frame's own parts after the record.
-    if (m.after !== null) expect(m.after.top, `${at}: the state line, help and notes after the record`).toBeGreaterThanOrEqual(place.bottom);
+    expect(after.top, `${at}: the state line, help and notes after the record`).toBeGreaterThanOrEqual(place.bottom);
   }
 }
