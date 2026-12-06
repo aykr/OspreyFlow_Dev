@@ -17,6 +17,9 @@ What a mistake would do, and the case that catches it:
 - a live rule's drawn pattern changed by a new version saved in the builder, with no draft, Test or second person (the S4
   re-check's M-R1): `test_a_live_pattern_rule_runs_the_version_its_draft_pinned`,
   `test_a_live_sentence_rule_runs_the_version_its_draft_pinned`;
+- a rule, or a draft, saved before pinning left unpinned at start, pinned again later, or its pin not recorded:
+  `test_a_rule_deployed_before_pinning_takes_its_patterns_current_version_once_at_start_recorded`,
+  `test_a_draft_saved_before_pinning_takes_its_patterns_current_version_once_at_start_recorded`;
 - a severity not kept, or not raised on the alert: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts`;
 - a pattern rule said on the load checks as a typology, or as running after each load commits:
   `test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved`.
@@ -370,6 +373,55 @@ async def test_a_rule_deployed_before_pinning_takes_its_patterns_current_version
         assert again.params.pattern_version == 2  # type: ignore[union-attr]
         raw = await asyncpg.connect(dsn=dsn)
         recorded = await raw.fetch("SELECT rule_id, pattern_id, version FROM rule_pattern_pins")
+        await raw.close()
+        assert [tuple(r) for r in recorded] == [(made.id, first.pattern_id, 2)]
+    finally:
+        await rules.close()
+        await patterns.close()
+        conn = await asyncpg.connect(dsn=base)
+        await conn.execute(f'DROP SCHEMA "{name}" CASCADE')
+        await conn.close()
+
+
+async def test_a_draft_saved_before_pinning_takes_its_patterns_current_version_once_at_start_recorded() -> None:
+    """M-R1's existing drafts (decision (a); the M-R1 review's M2): a draft saved before versions were pinned is tested and
+    deployed at its pattern's version as of the next start, pinned once there and recorded as a draft's pin
+    (`rule_pattern_pins.of_draft`); a later start, or a later version saved, moves nothing. Red: with the start's drafts
+    half gone, the draft stayed unpinned and its Test and Deploy read whatever version was latest then."""
+    import uuid
+
+    import asyncpg
+    from schemas.domain import PatternRuleParams, TypologyRuleInput
+    from services.api.typology_rules import TypologyRuleStore
+
+    name = "mr1d_" + uuid.uuid4().hex[:10]
+    base = PostgresConfig.from_env().dsn
+    conn = await asyncpg.connect(dsn=base)
+    await conn.execute(f'CREATE SCHEMA "{name}"')
+    await conn.close()
+    dsn = f"{base}?search_path={name}"
+    writer = Principal(id="writer", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+    patterns = await PatternStore.connect(dsn)
+    rules = await TypologyRuleStore.connect(dsn)
+    try:
+        first = await patterns.save(writer, pattern_id=None, name="Okafor", definition=OKAFOR)
+        await patterns.save(writer, pattern_id=first.pattern_id, name="Okafor", definition=OKAFOR)
+        made = await rules.save_draft(writer, "case-1", TypologyRuleInput(
+            name="Seen", params=PatternRuleParams(pattern_id=first.pattern_id), trigger="post_commit"),
+            dataset_id="ds-1", files=None)  # fmt: skip
+        before = await rules.draft(made.id, "case-1", writer)
+        assert before is not None and getattr(before.params, "pattern_version", None) is None  # as a draft saved before pinning
+        await rules.close()
+        rules = await TypologyRuleStore.connect(dsn)  # the next start
+        pinned = await rules.draft(made.id, "case-1", writer)
+        assert pinned is not None and pinned.params.pattern_version == 2  # type: ignore[union-attr]
+        await patterns.save(writer, pattern_id=first.pattern_id, name="Okafor", definition=VANCE)
+        await rules.close()
+        rules = await TypologyRuleStore.connect(dsn)  # a later start moves nothing
+        again = await rules.draft(made.id, "case-1", writer)
+        assert again is not None and again.params.pattern_version == 2  # type: ignore[union-attr]
+        raw = await asyncpg.connect(dsn=dsn)
+        recorded = await raw.fetch("SELECT rule_id, pattern_id, version FROM rule_pattern_pins WHERE of_draft")
         await raw.close()
         assert [tuple(r) for r in recorded] == [(made.id, first.pattern_id, 2)]
     finally:
