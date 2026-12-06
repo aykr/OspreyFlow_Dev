@@ -22,6 +22,8 @@ export interface CaseLink {
   href: string;
   /** A right the page's own read asks: a reader without it is not offered the link (R54: nothing offered leads to Page not found). */
   needs?: string;
+  /** Where the reader is, within the page (FC2's Analyse on `&analyse=…`; the review of FC2, S6): still a link, said `aria-current`. */
+  current?: boolean;
 }
 
 export interface CaseTabs {
@@ -70,7 +72,7 @@ export function datesOf(query: Record<string, unknown> | undefined): { from: str
 
 /** The case's navigation for a page at `path` in case `caseId`, with the paths the tree serves, and the dates chosen, if any, which the
  * Graph and Map tabs carry (the switch they replaced did: G4 GRAPH e, D). */
-export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<string>, dates?: { from: string; to: string } | null): CaseTabs {
+export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<string>, dates?: { from: string; to: string } | null, analysing = false): CaseTabs {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const kept = dates && DAY.test(dates.from) && DAY.test(dates.to) ? `&from=${dates.from}&to=${dates.to}` : "";
   const views = VIEWS.filter((v) => served.has(v.path)).map((v) => {
@@ -80,7 +82,8 @@ export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<st
   const links = [
     ...(served.has("/cases/explore") ? [{ text: "Where to start", href: `/cases/explore${q}#starters`, needs: "investigate" }] : []),
     // FC2 (R96, R97; the final prototype's row): the graph's Analyse panel, How are these connected? first.
-    ...(served.has("/cases/graph") ? [{ text: "Analyse", href: `/cases/graph${q}&analyse=connected#analyse`, needs: "investigate" }] : []),
+    // S6: marked where the reader is when the graph's address asks for the panel (`&analyse=…`).
+    ...(served.has("/cases/graph") ? [{ text: "Analyse", href: `/cases/graph${q}&analyse=connected#analyse`, needs: "investigate", ...(analysing && path === "/cases/graph" ? { current: true } : {}) }] : []),
     // R100: Reports before Dossiers. The case's Dossiers (FS2) join here once their page is served.
     ...(served.has("/reports") ? [{ text: "Reports", href: `/reports${q}`, needs: "read_reports" }] : []),
     ...(served.has("/cases/dossiers") ? [{ text: "Dossiers", href: `/cases/dossiers${q}` }] : []),

@@ -147,6 +147,8 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .app-case-links { flex-basis: 100%; }
 .app-case-links__list { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 1rem; }
 .app-case-links__more summary { color: #1d70b8; text-decoration: underline; cursor: pointer; }
+/* FC2 (the review's S6): the row's link where the reader is (Analyse on its panel's address), bold and black as the prototype marks it. */
+.app-case-links__current { font-weight: 700; color: #0b0c0c; text-decoration: none; }
 .app-case-links__tools { list-style: none; margin: 10px 0 0; padding: 0; }
 .app-case-links__tools li { margin-bottom: 5px; }
 .app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; margin-top: 30px; }

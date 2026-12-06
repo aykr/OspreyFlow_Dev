@@ -12,9 +12,10 @@
 {% for t in a.tabs %}<li>{% if t.current %}<strong aria-current="page">{{ t.text }}</strong>{% else %}<a href="{{ t.href }}">{{ t.text }}</a>{% endif %}</li>
 {% endfor %}</ul></nav>
 {% if a.needsRight %}<p>{{ a.needsRight }}</p>
+{% elif a.blocked %}<p data-analyse-blocked>{{ a.blocked }}</p>
 {% elif a.tab == "metrics" %}
 <h3>{{ a.words.mostTitle }}</h3>
-{% if a.most.length %}<ol data-analyse-most>{% for m in a.most %}<li>{{ m }}</li>{% endfor %}</ol>{% else %}<p>{{ a.words.noItems }}</p>{% endif %}
+{% if a.most.length %}<ol data-analyse-most>{% for m in a.most %}<li>{{ m }}</li>{% endfor %}</ol>{% elif a.noLinks %}<p>{{ a.words.noLinks }}</p>{% else %}<p>{{ a.words.noItems }}</p>{% endif %}
 <p>{{ a.words.mostNote }}</p>
 {% elif a.tab == "query" %}
 <p>{{ a.words.queryLede }}</p>

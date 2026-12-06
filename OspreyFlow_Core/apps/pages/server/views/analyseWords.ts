@@ -21,16 +21,28 @@ export const ANALYSE_WORDS = {
   sameItem: "Choose two different items.",
   chooseSome: "Choose 2 to 25 items on the case's graph.",
   chosen: (count: number, links: number, joined: number): string =>
-    `${count} items chosen. ${links} link${links === 1 ? "" : "s"} ${links === 1 ? "joins" : "join"} ${joined} of them, shown on the graph.`,
+    // The review of FC2, S3: the prototype's words.
+    `${count} items selected (Shift-click on the graph, up to 25). ${links} link${links === 1 ? "" : "s"} ${links === 1 ? "joins" : "join"} ${joined} of them, shown on the graph.`,
   unjoined: (steps: number, names: string[]): string => `Not connected within ${steps} steps: ${names.join(", ")}.`,
   notOnGraph: "Choose items on the case's graph.",
   stepsNotOffered: "Choose up to 3, 4, 5, 6 or 8 steps.",
   unreadable: "The connection could not be found just now. Try again in a moment.",
+  // The review of FC2, S2: the paths route's other refusals, each for what it is.
+  caseGone: "This case could not be found, or you cannot open it, so nothing was found.",
+  notAsked: "The connection could not be asked as chosen. Choose the items and steps again.",
+  // S1: the rights unread, as the page's tools say it (`LIVE_WORDS.toolsUnread`), apart from a right not held.
+  rightsUnread: "Whether you may analyse this graph could not be read just now. Try again in a moment.",
+  // M3: the graph's items unread, or past the cap (after the cap's own sentence): never said as an empty graph.
+  itemsUnread: "The items on this case's graph could not be read just now, so there is nothing to analyse. Try again in a moment.",
+  overCap: "The case's graph holds more than you can open at once, so it cannot be analysed here. Take some items off the graph first.",
+  // S4: Metrics with items on the graph but no link between them.
+  noLinks: "No item on this case's graph is linked to another yet.",
   noItems: "Nothing is on this case's graph yet, so there is nothing to analyse.",
   needsRight: "You need the right to investigate cases to analyse this graph.",
   queryLede: "Find a pattern of items and links in this case, such as a person held at a place who used a device.",
   queryLink: "Build a query",
   mostTitle: "Most connected",
   links: (n: number): string => `${n} link${n === 1 ? "" : "s"}`,
-  mostNote: "Counts only what is on this case's graph. A missing record changes the answer.",
+  // S3: the prototype's note.
+  mostNote: "Counts only what is in this case. A missing record changes the answer.",
 } as const;

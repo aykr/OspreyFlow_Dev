@@ -42,7 +42,7 @@ import type { PageModule } from "./pages.js";
 import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { graphChoice } from "./searchConnect.js";
-import { analysePanel, analyseTabOf } from "./analyse.js";
+import { analysePanel, analyseTabOf, membersRead } from "./analyse.js";
 import { GRAPH_MAP_WORDS, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
@@ -425,7 +425,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
     query: req.method === "GET" ? (req.query as Record<string, unknown>) : {},
     tab: analyseTab,
     held,
-    members: members?.status === 200 ? members.json : undefined,
+    members: membersRead(members),
     ask: (call) => ask(conduit, call),
   });
   if (analysed === "ended") return ended(res);

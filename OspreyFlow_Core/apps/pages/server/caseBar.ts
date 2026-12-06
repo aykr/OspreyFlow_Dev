@@ -128,7 +128,7 @@ export function caseBarInFrame(): RequestHandler {
       const askPanelOpen = shown?.kind === "live" && shown.ask !== undefined && shown.ask !== null;
       // FE2: the case's own navigation (views as tabs, This case's links), on the same pages as the bar, drawn by the frame.
       const served = (req.app?.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
-      const caseTabs = caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined));
+      const caseTabs = caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined), typeof (req.query as Record<string, unknown> | undefined)?.["analyse"] === "string");
       // FC2: a page's own tools (the graph's) join the row's More tools; the page has offered only what its reader may open.
       const tabs = Array.isArray(own.moreTools) ? withMoreTools(caseTabs, own.moreTools as { text: string; href: string }[]) : caseTabs;
       // FE1 (the owner's ruling (b) of 6 December 2026): on a view's own page (its render says `caseHeading`) whose tab is current, the

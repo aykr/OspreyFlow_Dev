@@ -13,12 +13,17 @@
  * form does not offer is said in words, and nothing is asked. Metrics counts each item's links on the case's graph from what the page
  * already read: no route, and nothing the reader is not sent. Query opens the query builder (`/cases/patterns`).
  *
- * Offered to a holder of `investigate` or `read_cases` (the paths route's `require_case_read()`): anyone else is told which right.
+ * Offered to a holder of `investigate`, the one right the paths route and the members route take (`app.py`: `require_right(Right.
+ * INVESTIGATE)`, and `CASE_GRAPH_READS`, R103; the review of FC2, M2): anyone else is told which right, and a reader whose rights could
+ * not be read is told so (S1). The graph's items past the working-set cap (the members route's typed 409) are said in the cap's own
+ * words, and items that could not be read are said so: neither is an empty graph (M3; rules 2 and 3). A refusal of the paths route is
+ * said for what it is (S2).
  */
 import { v1 } from "./conduit.js";
 import type { Call, Reply } from "./conduit.js";
 import { ANALYSE_WORDS } from "./views/analyseWords.js";
 import { CONNECT_MOST } from "./searchConnect.js";
+import { capOf } from "./views/batchWords.js";
 
 /** The `ANALYSE_ACTIONS` ids the panel offers, each proved by a case in `keyboard/analyse.spec.ts`. */
 export const OFFERED_ANALYSE_ACTIONS = [
@@ -56,6 +61,8 @@ export interface AnalyseView {
   asked: boolean;
   tabs: { text: string; href: string | null; current: boolean }[];
   needsRight?: string;
+  /** The panel cannot analyse: the rights or the graph's items unread, or the items past the cap; said in place of the tab. */
+  blocked?: string;
   items: Item[];
   form: { source: string; target: string; steps: number };
   stepChoices: readonly number[];
@@ -66,6 +73,8 @@ export interface AnalyseView {
   offGraph?: string;
   problem?: string;
   most?: string[];
+  /** Metrics: items on the graph, but no link between any two of them (S4). */
+  noLinks?: boolean;
   queryHref: string;
   words: typeof ANALYSE_WORDS;
 }
@@ -98,19 +107,39 @@ const listOf = (body: unknown, key: string): Record<string, unknown>[] => {
 
 const href = (caseId: string, tab: AnalyseTab): string => `/cases/graph?case=${encodeURIComponent(caseId)}&analyse=${tab}#analyse`;
 
+/** The graph's items as the members route answered this reader: read, past the cap (its typed 409), or unread. */
+export type MembersRead = { kind: "read"; json: unknown } | { kind: "over"; body: unknown } | { kind: "unread" };
+
+/** What the members route's reply is to the panel: a 200 read, a 409 the cap's own refusal, anything else unread. */
+export function membersRead(reply: Reply | undefined): MembersRead {
+  if (reply?.status === 200) return { kind: "read", json: reply.json };
+  if (reply?.status === 409 && capOf(reply.json) !== undefined) return { kind: "over", body: reply.json };
+  return { kind: "unread" };
+}
+
+/** A refusal of the paths route in words (S2), as `paths.ts` tells them apart: the right, the case, a request it could not take. */
+function pathsRefused(status: number | undefined): string {
+  const words = ANALYSE_WORDS;
+  if (status === 403) return words.needsRight;
+  if (status === 404) return words.caseGone;
+  if (status === 422) return words.notAsked;
+  return words.unreadable;
+}
+
 /** The panel for this request, or `ended` when the paths route said the session has ended. `lit` is what the module lights. */
 export async function analysePanel(input: {
   caseId: string;
   query: Record<string, unknown>;
   tab: AnalyseTab | null;
   held: unknown;
-  members: unknown;
+  members: MembersRead;
   ask: (call: Call) => Promise<Reply | undefined>;
 }): Promise<{ view: AnalyseView; lit?: Lit } | "ended"> {
   const { caseId, query } = input;
   const tab = input.tab ?? "connected";
   const words = ANALYSE_WORDS;
-  const nodes = listOf(input.members, "nodes").filter((n) => typeof n["id"] === "string");
+  const graph = input.members.kind === "read" ? input.members.json : undefined;
+  const nodes = listOf(graph, "nodes").filter((n) => typeof n["id"] === "string");
   const items: Item[] = nodes.map((n) => ({ id: n["id"] as string, label: labelOf(n) })).sort((a, b) => a.label.localeCompare(b.label, "en-GB"));
   const labels = new Map(items.map((i) => [i.id, i.label]));
   const view: AnalyseView = {
@@ -123,18 +152,20 @@ export async function analysePanel(input: {
     queryHref: `/cases/patterns?case=${encodeURIComponent(caseId)}`,
     words,
   };
-  const rights = Array.isArray(input.held) ? (input.held as unknown[]) : [];
-  if (!rights.includes("investigate") && !rights.includes("read_cases")) return { view: { ...view, needsRight: words.needsRight } };
+  if (!Array.isArray(input.held)) return { view: { ...view, blocked: words.rightsUnread } };
+  if (!(input.held as unknown[]).includes("investigate")) return { view: { ...view, needsRight: words.needsRight } };
+  if (input.members.kind === "over") return { view: { ...view, blocked: `${capOf(input.members.body) ?? ""} ${words.overCap}` } };
+  if (input.members.kind === "unread") return { view: { ...view, blocked: words.itemsUnread } };
   if (tab === "metrics") {
     const counts = new Map<string, number>();
-    for (const e of listOf(input.members, "edges")) {
+    for (const e of listOf(graph, "edges")) {
       for (const end of [e["source"], e["target"]]) if (typeof end === "string" && labels.has(end)) counts.set(end, (counts.get(end) ?? 0) + 1);
     }
     const most = [...counts.entries()]
       .sort((a, b) => b[1] - a[1] || (labels.get(a[0]) ?? "").localeCompare(labels.get(b[0]) ?? "", "en-GB"))
       .slice(0, 3)
       .map(([id, n]) => `${labels.get(id) ?? ""} (${words.links(n)})`);
-    return { view: { ...view, most } };
+    return { view: { ...view, most, ...(most.length === 0 && items.length > 0 ? { noLinks: true } : {}) } };
   }
   if (tab !== "connected") return { view };
   // R97: 2 to 25 items chosen (Shift-click on the graph, or the case's search), as `choose=`.
@@ -151,7 +182,7 @@ export async function analysePanel(input: {
   if (!(words.stepChoices as readonly number[]).includes(steps)) return { view: { ...asked, problem: words.stepsNotOffered } };
   const reply = await input.ask({ method: "POST", path: v1("investigations", caseId, "paths"), json: { source, target, max_hops: steps, k: 1 } });
   if (reply?.status === 401) return "ended";
-  if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...asked, problem: words.unreadable } };
+  if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...asked, problem: pathsRefused(reply?.status) } };
   const route = reply.json[0] as Record<string, unknown> | undefined;
   if (route === undefined) return { view: { ...asked, said: words.none(steps, labels.get(source) ?? "", labels.get(target) ?? "") } };
   const routeNodes = listOf(route, "nodes");
@@ -190,7 +221,7 @@ async function chosenPanel(
   for (const other of others) {
     const reply = await input.ask({ method: "POST", path: v1("investigations", input.caseId, "paths"), json: { source: first, target: other, max_hops: steps, k: 1 } });
     if (reply?.status === 401) return "ended";
-    if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...view, problem: words.unreadable } };
+    if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...view, problem: pathsRefused(reply?.status) } };
     const route = reply.json[0] as Record<string, unknown> | undefined;
     if (route === undefined) {
       unjoined.push(labels.get(other) ?? "");
