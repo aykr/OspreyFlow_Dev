@@ -1,0 +1,413 @@
+"""The case's purpose and its questions (FS5; the owner's ruling R97 of 5 December 2026; the draft
+ADR-128 Amendment 7, Decision 1 and the migration), replacing the case brief (`case_brief.py`).
+
+A case has an optional **purpose** (a text) and up to twenty **questions this case should answer**,
+each open or answered. They are the brief's priority information requirement and its information
+requirements under plainer names. Anyone who may read the case reads them; only its Author changes
+them, and each change is a History step and an audit entry (the routes', in `app.py`). Small,
+relational and Postgres, like the brief: one row per case, stored with the case, never in the graph.
+
+**Rule 5: only a person marks a question answered, and the answer names its dossiers.** An answer
+names one dossier or more (`DossierRequiredError` otherwise). `CasePurposeService.answer` is reached
+from one route only, the person's own, and from nothing that talks to a model
+(`tests/services/api/test_case_purpose_status.py` walks the source).
+
+**Rule 3: a dossier the reader may not read is not there.** A named dossier is a stored id; the
+reader is shown it only with the title its own store gives *this reader* (`DossierTitle`), and
+otherwise it is not drawn at all: no title, no placeholder, no count. Naming one the person may not
+read is refused in the same words as naming one that does not exist. An answer given again keeps the
+dossiers the person may not read, as they were, and does not count them against the ten.
+
+**Rule 2: nothing is cut.** A twenty-first question, a text over 2,000 characters, an empty
+question, an answer naming no dossier and one naming more than ten are each refused by name.
+
+**One transition, two stores.** Each change is a pure function from the stored purpose to the next
+(`with_*`), applied under a row lock in Postgres (`CasePurposeStore`) and under a lock in memory
+(`InMemoryCasePurposes`), so a limit cannot differ between them (rule 15).
+
+**The migration.** At its first start the Postgres store makes each case brief already held into the
+case's purpose (`purpose_from_brief`): the priority the purpose, each requirement a question with its
+status, an assessment attached a dossier the answer names (R97 Decision 3: an assessment becomes a
+dossier, and FS2 keeps its id), and a trend, pattern or view attached carried aside for FS2, never
+dropped. A case that already has a purpose is left alone, so a second start migrates nothing twice.
+Until FS2's dossier store lands, a dossier is resolved through the assessments (`app.py`).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from typing import Literal, Protocol
+
+import asyncpg
+from pydantic import BaseModel, ConfigDict, Field
+
+from .case_brief import AttachmentKind, StoredBrief
+
+#: R97: "at most 20" questions, each "at most 2,000 characters"; the purpose the same.
+MAX_QUESTIONS = 20
+MAX_TEXT_CHARS = 2000
+#: Not in R97: a question is answered by a handful of dossiers. Ten, as the brief's attachments,
+#: refused by name and never cut; said in the ready report.
+MAX_DOSSIERS = 10
+
+QuestionStatus = Literal["open", "answered"]
+
+_BOOTSTRAP_SQL = """
+CREATE TABLE IF NOT EXISTS case_purposes (
+    investigation_id TEXT PRIMARY KEY,
+    purpose JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL
+);
+"""
+
+
+# --- refusals -------------------------------------------------------------------------------
+
+
+class CasePurposeError(Exception):
+    """A refusal `app.py` answers with `status_code` and `{"error": error, "detail": <sentence>}`."""
+
+    status_code = 422
+    error = "case_purpose_refused"
+
+
+class InvalidPurposeTextError(CasePurposeError):
+    status_code = 422
+    error = "invalid_purpose_text"
+
+
+class QuestionNotFoundError(CasePurposeError):
+    """This case holds no question with that id (another case's included)."""
+
+    status_code = 404
+    error = "question_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("That question is not in this case.")
+
+
+class TooManyQuestionsError(CasePurposeError):
+    status_code = 409
+    error = "too_many_questions"
+
+    def __init__(self) -> None:
+        super().__init__(f"A case can hold at most {MAX_QUESTIONS} questions.")
+
+
+class DossierRequiredError(CasePurposeError):
+    status_code = 422
+    error = "dossier_required"
+
+    def __init__(self) -> None:
+        super().__init__("Name the dossier that answers this question.")
+
+
+class TooManyDossiersError(CasePurposeError):
+    status_code = 409
+    error = "too_many_dossiers"
+
+    def __init__(self) -> None:
+        super().__init__(f"An answer can name at most {MAX_DOSSIERS} dossiers.")
+
+
+class DossierNotFoundError(CasePurposeError):
+    """The dossier does not exist, or this person may not read it: one answer for both (rule 3)."""
+
+    status_code = 404
+    error = "dossier_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("That dossier cannot be named here.")
+
+
+# --- the stored form ------------------------------------------------------------------------
+
+
+class StoredQuestion(BaseModel):
+    id: str
+    text: str
+    status: QuestionStatus = "open"
+    #: Who marked it answered and when: kept, not sent (the wire form carries the time only).
+    answered_by: str | None = None
+    answered_at: datetime | None = None
+    #: The dossiers the answer names, by id, in the order named.
+    dossiers: list[str] = Field(default_factory=list)
+
+
+class CarriedAttachment(BaseModel):
+    """A brief's trend, pattern or view attachment, carried by the migration for FS2 to cite in a
+    dossier (R97 Decision 3). Never on the wire."""
+
+    model_config = ConfigDict(frozen=True)
+
+    question_id: str
+    kind: AttachmentKind
+    id: str
+
+
+class StoredPurpose(BaseModel):
+    investigation_id: str
+    purpose: str = ""
+    questions: list[StoredQuestion] = Field(default_factory=list)
+    carried: list[CarriedAttachment] = Field(default_factory=list)
+    updated_by: str | None = None
+    updated_at: datetime | None = None
+
+
+# --- the transitions ------------------------------------------------------------------------
+
+
+def _clean(text: str, what: str, *, allow_empty: bool = False) -> str:
+    cleaned = text.strip()
+    if not cleaned and not allow_empty:
+        raise InvalidPurposeTextError(f"A {what} cannot be empty.")
+    if len(cleaned) > MAX_TEXT_CHARS:
+        raise InvalidPurposeTextError(f"A {what} can be at most {MAX_TEXT_CHARS} characters.")
+    return cleaned
+
+
+def _touched(held: StoredPurpose, by: str, now: datetime, **changes: object) -> StoredPurpose:
+    return held.model_copy(update={"updated_by": by, "updated_at": now, **changes})
+
+
+def _one(held: StoredPurpose, question_id: str) -> StoredQuestion:
+    for question in held.questions:
+        if question.id == question_id:
+            return question
+    raise QuestionNotFoundError
+
+
+def _replaced(held: StoredPurpose, changed: StoredQuestion) -> list[StoredQuestion]:
+    return [changed if q.id == changed.id else q for q in held.questions]
+
+
+def with_purpose(held: StoredPurpose, text: str, by: str, now: datetime) -> StoredPurpose:
+    """The purpose is optional: an empty text clears it."""
+    return _touched(held, by, now, purpose=_clean(text, "purpose", allow_empty=True))
+
+
+def with_question_added(
+    held: StoredPurpose, question_id: str, text: str, by: str, now: datetime
+) -> StoredPurpose:
+    cleaned = _clean(text, "question")
+    if len(held.questions) >= MAX_QUESTIONS:
+        raise TooManyQuestionsError
+    added = StoredQuestion(id=question_id, text=cleaned)
+    return _touched(held, by, now, questions=[*held.questions, added])
+
+
+def with_question_edited(
+    held: StoredPurpose, question_id: str, text: str, by: str, now: datetime
+) -> StoredPurpose:
+    """New words for a question; its answer, if it has one, stays."""
+    changed = _one(held, question_id).model_copy(update={"text": _clean(text, "question")})
+    return _touched(held, by, now, questions=_replaced(held, changed))
+
+
+def without_question(
+    held: StoredPurpose, question_id: str, by: str, now: datetime
+) -> StoredPurpose:
+    """The question goes, with its answer and anything the migration carried for it."""
+    _one(held, question_id)
+    kept = [q for q in held.questions if q.id != question_id]
+    carried = [c for c in held.carried if c.question_id != question_id]
+    return _touched(held, by, now, questions=kept, carried=carried)
+
+
+def with_answer(
+    held: StoredPurpose,
+    question_id: str,
+    dossiers: list[str],
+    by: str,
+    now: datetime,
+    hidden: frozenset[str] = frozenset(),
+) -> StoredPurpose:
+    """Rule 5: a person marks the question answered, naming its dossiers. `hidden` is what that
+    person may not read among the dossiers the question already names: those stay, first and as
+    they were, and are not counted against the ten (rule 3); what the person names replaces the
+    rest."""
+    current = _one(held, question_id)
+    named: list[str] = []
+    for dossier in (d.strip() for d in dossiers):
+        if dossier and dossier not in named:
+            named.append(dossier)
+    if not named:
+        raise DossierRequiredError
+    if len(named) > MAX_DOSSIERS:
+        raise TooManyDossiersError
+    kept = [d for d in current.dossiers if d in hidden]
+    changed = current.model_copy(
+        update={
+            "status": "answered",
+            "answered_by": by,
+            "answered_at": now,
+            "dossiers": kept + [d for d in named if d not in kept],
+        }
+    )
+    return _touched(held, by, now, questions=_replaced(held, changed))
+
+
+def with_reopened(held: StoredPurpose, question_id: str, by: str, now: datetime) -> StoredPurpose:
+    """Open again: the answer, its person and its dossiers go."""
+    changed = _one(held, question_id).model_copy(
+        update={"status": "open", "answered_by": None, "answered_at": None, "dossiers": []}
+    )
+    return _touched(held, by, now, questions=_replaced(held, changed))
+
+
+def purpose_from_brief(brief: StoredBrief) -> StoredPurpose:
+    """The migration's one step (R97): the brief's priority the purpose, each requirement a question
+    with its id, text and status, an assessment attached a dossier the answer names, and every
+    other attachment carried for FS2."""
+    questions: list[StoredQuestion] = []
+    carried: list[CarriedAttachment] = []
+    for requirement in brief.requirements:
+        dossiers = [a.id for a in requirement.attachments if a.kind == "assessment"]
+        carried += [
+            CarriedAttachment(question_id=requirement.id, kind=a.kind, id=a.id)
+            for a in requirement.attachments
+            if a.kind != "assessment"
+        ]
+        questions.append(
+            StoredQuestion(
+                id=requirement.id,
+                text=requirement.text,
+                status=requirement.status,
+                answered_by=requirement.answered_by,
+                answered_at=requirement.answered_at,
+                dossiers=dossiers,
+            )
+        )
+    return StoredPurpose(
+        investigation_id=brief.investigation_id,
+        purpose=brief.priority,
+        questions=questions,
+        carried=carried,
+        updated_by=brief.updated_by,
+        updated_at=brief.updated_at,
+    )
+
+
+# --- storage --------------------------------------------------------------------------------
+
+Change = Callable[[StoredPurpose], StoredPurpose]
+AsyncChange = Callable[[StoredPurpose], Awaitable[StoredPurpose]]
+
+
+class CasePurposeStorage(Protocol):
+    async def get(self, investigation_id: str) -> StoredPurpose:
+        """The case's purpose, an empty one for a case that has none. Writes nothing."""
+        ...
+
+    async def update(self, investigation_id: str, change: Change) -> StoredPurpose:
+        """Applies `change` as one step nothing else interleaves with, stores what it returns and
+        returns it. A refusal raised by `change` stores nothing."""
+        ...
+
+    async def update_async(self, investigation_id: str, change: AsyncChange) -> StoredPurpose:
+        """`update` for a change that looks something up against the very purpose it changes."""
+        ...
+
+
+class InMemoryCasePurposes:
+    """What `CasePurposeStore` does, minus the database: the same transitions, and one lock per
+    case held across the change, as the row lock is, so twenty holds here too (rule 15)."""
+
+    def __init__(self) -> None:
+        self.rows: dict[str, StoredPurpose] = {}
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    async def get(self, investigation_id: str) -> StoredPurpose:
+        return self.rows.get(investigation_id) or StoredPurpose(investigation_id=investigation_id)
+
+    async def update(self, investigation_id: str, change: Change) -> StoredPurpose:
+        async def apply(held: StoredPurpose) -> StoredPurpose:
+            return change(held)
+
+        return await self.update_async(investigation_id, apply)
+
+    async def update_async(self, investigation_id: str, change: AsyncChange) -> StoredPurpose:
+        async with self._locks.setdefault(investigation_id, asyncio.Lock()):
+            changed = await change(await self.get(investigation_id))
+            self.rows[investigation_id] = changed
+            return changed
+
+
+class CasePurposeStore:
+    """Postgres. One row per case; a change locks that row for its length."""
+
+    def __init__(self, pool: asyncpg.Pool) -> None:
+        self._pool = pool
+
+    @classmethod
+    async def connect(cls, dsn: str, *, migrate: bool = True) -> CasePurposeStore:
+        """`migrate=False` is for a test that writes a purpose before the migration first runs."""
+        pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5)
+        async with pool.acquire() as conn, conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(97097)")
+            await conn.execute(_BOOTSTRAP_SQL)
+            if migrate and await conn.fetchval("SELECT to_regclass('case_briefs')") is not None:
+                await _migrate_briefs(conn)
+        return cls(pool)
+
+    async def close(self) -> None:
+        await self._pool.close()
+
+    async def get(self, investigation_id: str) -> StoredPurpose:
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT purpose FROM case_purposes WHERE investigation_id = $1", investigation_id
+            )
+        if row is None:
+            return StoredPurpose(investigation_id=investigation_id)
+        return StoredPurpose.model_validate_json(row["purpose"])
+
+    async def update(self, investigation_id: str, change: Change) -> StoredPurpose:
+        async def apply(held: StoredPurpose) -> StoredPurpose:
+            return change(held)
+
+        return await self.update_async(investigation_id, apply)
+
+    async def update_async(self, investigation_id: str, change: AsyncChange) -> StoredPurpose:
+        empty = StoredPurpose(investigation_id=investigation_id)
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                "INSERT INTO case_purposes (investigation_id, purpose, updated_at) "
+                "VALUES ($1, $2, $3) ON CONFLICT (investigation_id) DO NOTHING",
+                investigation_id,
+                empty.model_dump_json(),
+                datetime.now(UTC),
+            )
+            row = await conn.fetchrow(
+                "SELECT purpose FROM case_purposes WHERE investigation_id = $1 FOR UPDATE",
+                investigation_id,
+            )
+            assert row is not None
+            changed = await change(StoredPurpose.model_validate_json(row["purpose"]))
+            await conn.execute(
+                "UPDATE case_purposes SET purpose = $2, updated_at = $3 WHERE investigation_id = $1",
+                investigation_id,
+                changed.model_dump_json(),
+                datetime.now(UTC),
+            )
+        return changed
+
+
+async def _migrate_briefs(conn: asyncpg.Connection) -> None:
+    """Each brief of a case with no purpose yet becomes its purpose; a case with one is left alone.
+    Run under the store's advisory lock, inside its transaction."""
+    rows = await conn.fetch(
+        "SELECT b.brief FROM case_briefs b "
+        "WHERE NOT EXISTS (SELECT 1 FROM case_purposes p WHERE p.investigation_id = b.investigation_id)"
+    )
+    for row in rows:
+        made = purpose_from_brief(StoredBrief.model_validate_json(row["brief"]))
+        await conn.execute(
+            "INSERT INTO case_purposes (investigation_id, purpose, updated_at) "
+            "VALUES ($1, $2, $3) ON CONFLICT (investigation_id) DO NOTHING",
+            made.investigation_id,
+            made.model_dump_json(),
+            datetime.now(UTC),
+        )
