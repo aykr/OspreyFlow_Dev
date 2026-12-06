@@ -13,6 +13,10 @@ Each invariant and the case that fails without it (rule 12):
   line is one record), beneath the listed folder where the Studio's listing does not look, written
   by the seed's one writer of files and counted for the check that a file was read whole:
   `test_the_refreshed_file_waits_under_incoming_less_its_last_record`;
+- its run reads it from where a run may read a file, directly in the dataset's folder (the real
+  `studio_profile._confined`; the Preview's install of 6 December failed here, reading it from
+  `incoming/`), released there from `incoming/` only as it runs:
+  `test_the_refresh_is_read_from_the_datasets_folder_released_as_it_runs`;
 - its run is a source refresh read as a full snapshot that withdraws dropped rows, every other
   stage's a manual run with no refresh: `test_only_the_refresh_runs_as_a_snapshot_that_withdraws`;
 - a reseed where its load stands does not refresh again, and one where only the seed's own loads
@@ -33,7 +37,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import pytest
 from scripts import seed_pid
+from services.api import studio_profile
 from services.ingest.watermark import RefreshRead
 
 from demo_fixtures import pid_files, pid_plan
@@ -102,8 +108,36 @@ def test_the_refreshed_file_waits_under_incoming_less_its_last_record(tmp_path: 
     seed_pid.write_listed_files(plan, root, write=_writer)
     assert refreshed.read_bytes() == first, "a second write is byte for byte the first"
     resolved = seed_pid.resolve(_refresh(), root)
-    assert resolved.source == str(refreshed)
+    assert resolved.source == str(seed_pid.listed_folder(root) / pid_files.OWNERS_REFRESH)
     assert resolved.recipe_id == seed_pid.recipe_id_of(_refresh().recipe)
+
+
+def test_the_refresh_is_read_from_the_datasets_folder_released_as_it_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _root(tmp_path)
+    monkeypatch.setenv("OSPREY_INGEST_ROOT", str(root))
+    seed_pid.write_listed_files(pid_plan.build_plan("demo"), root, write=_writer)
+    resolved = seed_pid.resolve(_refresh(), root)
+    # The real rule a run reads by, for the dataset every seed recipe is entered in.
+    assert studio_profile.offered_to(resolved.source, seed_pid.FOLDER)
+    assert not Path(resolved.source).exists(), "not listed before its run"
+    seed_pid.ready_to_run(resolved, root)
+    waiting = seed_pid.incoming_folder(root) / pid_files.OWNERS_REFRESH
+    assert Path(resolved.source).read_bytes() == waiting.read_bytes()
+    seed_pid.ready_to_run(resolved, root)  # a second release changes nothing
+    assert Path(resolved.source).read_bytes() == waiting.read_bytes()
+    # Every other stage is read where it was written: nothing is moved for it.
+    for stage in pid_files.seed_stages("seed"):
+        item = seed_pid.resolve(stage, root)
+        assert studio_profile.offered_to(item.source, seed_pid.FOLDER)
+        seed_pid.ready_to_run(item, root)
+
+
+def test_the_refresh_is_refused_by_name_when_its_file_is_not_waiting(tmp_path: Path) -> None:
+    root = _root(tmp_path)
+    with pytest.raises(seed_pid.SeedRefusal, match=pid_files.OWNERS_REFRESH):
+        seed_pid.ready_to_run(seed_pid.resolve(_refresh(), root), root)
 
 
 def test_only_the_refresh_runs_as_a_snapshot_that_withdraws(tmp_path: Path) -> None:
