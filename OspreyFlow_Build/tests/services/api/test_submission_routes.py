@@ -151,6 +151,29 @@ def test_an_item_a_verified_link_or_same_as_rests_on_is_not_changed(
     _sent_back_first(_edit(drawn["item_id"], "Mercer, J."))
 
 
+def test_a_verification_landing_during_an_edit_sends_the_item_back(
+    subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The FS1 recheck, S-B: Bob verifies between the edit's check and its write. What he verified
+    # is not what the item now says, so the edit sends it back to Added, said in its history.
+    from services.api.boards import Boards
+
+    item = _drawn()
+    real = Boards._write
+
+    async def verified_meanwhile(self: Boards, *args: Any, **kwargs: Any) -> Any:
+        if subs.items[item].state == "added":
+            await subs.verify(item, by="bob", comment="Matches the custody record")
+        return await real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Boards, "_write", verified_meanwhile)
+    assert _edit(item, "Tall man").status_code == 200
+    assert subs.items[item].state == "added"
+    last = subs.events[-1]
+    assert (last.item_id, last.action, last.by) == (item, "rejected", "alice")
+    assert "while it was being verified" in (last.words or "")
+
+
 def _picture(board: str, node: str, data: bytes = b"first") -> Any:
     return _as("alice").put(
         f"/v1/investigations/{K}/boards/{board}/nodes/{node}/picture",

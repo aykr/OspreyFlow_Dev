@@ -154,6 +154,25 @@ async def test_a_promotion_moves_its_items_to_merged(store: SubmissionStore) -> 
     assert await store.promoted(["i-1"], by=MERGER, promotion_id="pr-2") == 0
 
 
+async def test_an_item_changed_while_being_verified_is_sent_back(store: SubmissionStore) -> None:
+    """The FS1 recheck, S-B: a verification that landed between an edit's check and its write is
+    of content its verifier never saw, so the edit sends the item back to *Added*, said in its
+    history. An item not *Verified* is left as it is."""
+    await _added(store)
+    assert not await store.sent_back("i-1", by=ADDER, words="Changed while it was being verified")
+    await store.verify("i-1", by=VERIFIER, comment="Checked")
+    assert await store.sent_back("i-1", by=ADDER, words="Changed while it was being verified")
+    held = await store.get("i-1")
+    assert held is not None
+    assert (held.state, held.verified_by, held.verified_comment) == ("added", None, None)
+    last = (await store.history("i-1"))[-1]
+    assert (last.action, last.by, last.words) == (
+        "rejected",
+        ADDER,
+        "Changed while it was being verified",
+    )
+
+
 async def test_merge_is_a_third_persons_on_a_verified_item(store: SubmissionStore) -> None:
     await _added(store)
     await _refused("wrong_state", store.merge("i-1", by=MERGER))
