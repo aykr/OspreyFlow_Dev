@@ -51,6 +51,14 @@ export function shiftChoice(ring: readonly string[], node: string): { ring: stri
   return { ring: [...ring, node] };
 }
 
+export const CHOOSE_WORDS = {
+  chosen: (n: number): string => `${n} chosen from your search.`,
+} as const;
+
+export function chosenFromSearch(_chosen: readonly string[], _holds: (id: string) => boolean): { ring: string[]; says: string } {
+  return { ring: [], says: "" };
+}
+
 /** `CaseViewInput.node_ids`' own limit. */
 export const MAX_VIEW_NODES = 10_000;
 

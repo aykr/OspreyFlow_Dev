@@ -114,3 +114,39 @@ test("GS1: an Editor's Add to the case's graph is reached by Tab after its row; 
     added,
   );
 });
+
+// FE5 (R97; the final prototype's search screen): How are these connected? Each result's Choose box is a stop before its row's own, ticked
+// by Space; the button is a stop after Search, pressed by Enter. One chosen is refused in words, linked to the first box, the choice kept;
+// two land on the case's graph with both in the address, and no search is asked on the way.
+test("CK1: results chosen by Space and How are these connected? by Enter: one is refused, linked and kept; two open the case's graph with both", async ({ page }) => {
+  await withSearch(assets, async (base, conduit) => {
+    await openSearch(page, base, "/cases/search?case=k-harbour&q=berth");
+    const first = page.getByRole("checkbox", { name: "Choose Berth operator 1" });
+    const connect = page.getByRole("button", { name: "How are these connected?" });
+    await expect(page.getByText("Choose 2 to 25 results.")).toBeVisible();
+    await page.getByRole("button", { name: "Search", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(connect).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(first).toBeChecked();
+    await page.keyboard.press("Shift+Tab");
+    await expect(connect).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Choose between 2 and 25 results");
+    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 1" })).toBeChecked();
+    expect(searches(conduit)).toHaveLength(2);
+    await page.getByRole("link", { name: "Choose between 2 and 25 results" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 1" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 2" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await page.getByRole("button", { name: "How are these connected?" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${base}/cases/graph?case=k-harbour&choose=nd-k-1&choose=nd-k-2`);
+    expect(searches(conduit)).toHaveLength(2);
+  });
+});

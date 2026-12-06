@@ -81,8 +81,10 @@ export const RESULTS_TAB_ORDER = [
   "input: Gate camera log (11)",
   ...DATE_STOPS,
   "button: Search",
+  // FE5 (R97): How are these connected?, then each result's Choose box before its row's own stops.
+  "button: How are these connected?",
   // Slice DS: each result of the first page links to its item's documents.
-  ...Array.from({ length: 20 }, (_, i) => `a: Documents that mention Berth operator ${i + 1}`),
+  ...Array.from({ length: 20 }, (_, i) => [`input: Choose Berth operator ${i + 1}`, `a: Documents that mention Berth operator ${i + 1}`]).flat(),
   "a: Next page",
   "a: Back to this case",
   "a: Back to Home",
@@ -138,9 +140,10 @@ export const searches = (conduit: SearchConduit): string[] => conduit.calls.map(
 /** Tab through the whole page once, naming each stop by its label (a field) or its text, until focus leaves the last stop. */
 export async function fieldTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  // Room for the results page's every stop, the case bar's Ask among them (0.7.5 batch 8): forty was its count before.
+  // Room for the results page's every stop, the case bar's Ask among them (0.7.5 batch 8): forty was its count before; FE5's Choose
+  // boxes and its button add twenty-one.
   const walkToken = `walk-${Date.now()}-${Math.random()}`;
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 100; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;

@@ -35,3 +35,25 @@ test.describe("the case search page with scripts switched off", () => {
     });
   });
 });
+
+// FE5 (R97): How are these connected? with no script: the boxes join the GET form by their `form` attribute, so Space and Enter alone
+// choose and send; one chosen comes back refused in words with the box still ticked, two open the case's graph with both.
+test.describe("How are these connected? with scripts switched off", () => {
+  test("CO1: one chosen is refused and kept; two chosen open the case's graph with both, by Space and Enter alone", async ({ page }) => {
+    await withSearch(assets, async (base) => {
+      await openSearch(page, base, "/cases/search?case=k-harbour&q=berth");
+      await page.getByRole("checkbox", { name: "Choose Berth operator 3" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "How are these connected?" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("link", { name: "Choose between 2 and 25 results" })).toBeVisible();
+      await expect(page.getByRole("checkbox", { name: "Choose Berth operator 3" })).toBeChecked();
+      await expect(page.getByRole("textbox", { name: "Words to search for" })).toHaveValue("berth");
+      await page.getByRole("checkbox", { name: "Choose Berth operator 5" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "How are these connected?" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}/cases/graph?case=k-harbour&choose=nd-k-3&choose=nd-k-5`);
+    });
+  });
+});
