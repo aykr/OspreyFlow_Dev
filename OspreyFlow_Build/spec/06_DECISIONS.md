@@ -40430,6 +40430,21 @@ builder. Decision 2 is unchanged for a page with no case data, and for a page th
 5. **Still to build (the owner's answer 2):** the strip is set when the page is drawn. An item that arrives later through the
    stream raises it in the graph module, with group 4's part 2.
 
+### ADR-115, Amendment 9 (6 December 2026) — a deployment that sets no marking shows OFFICIAL outside a case
+
+Status: accepted 6 December 2026, the owner's ruling R104 through the conductor (11:48), reserved by the conductor at 11:48.
+Built by B1 in landing C1.
+
+1. **Found first.** The Preview set no `governance.marking`, so `harness/site.py`'s `marking_floor` gave the handling scheme's
+   lowest, PUBLIC, and every page outside a case said PUBLIC where the prototype says OFFICIAL (the adviser's note of 6
+   December, point 3; B1's `2026-12-06_1007_b1-FE1-frame-gaps.md`).
+2. **The rule.** A deployment that sets no marking shows **OFFICIAL** on pages with no case data, in the Glass and in the
+   pages (`OSPREY_PAGES_MARKING`), in place of its scheme's lowest. A deployment that sets one shows its own, as decision 2
+   says, PUBLIC included. A scheme that holds no OFFICIAL keeps its lowest. Inside a case, decision 2 and Amendment 8 are
+   unchanged: the higher of this and what the page draws.
+3. **Tests** (red first): `tests/glass_trees/test_govuk_status_bar_scenario.py`
+   `test_sb7_the_harness_passes_the_deployments_marking_or_official` (it was PUBLIC before the change).
+
 ### ADR-135, Amendment 13 (14 November 2026) — a hosted engine's refusals and its slowness said in words, a hosted engine's own time bound, and the Glass's backstop
 
 Status: written 14 November 2026 by the studio lane under the orchestrator's reservation (route D2, v0.5.2). It
