@@ -38,7 +38,13 @@ from typing import Any, Literal
 from ontology.handling import HandlingScheme
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
-from schemas.analytics import EventFilter, EventRecord, FrequencyRequest, NodeFrequency
+from schemas.analytics import (
+    FREQUENCY_NODES_MAX,
+    EventFilter,
+    EventRecord,
+    FrequencyRequest,
+    NodeFrequency,
+)
 from schemas.domain import (
     CompiledSentence,
     EdgeTypeDef,
@@ -793,20 +799,27 @@ async def _frequencies(
         raise RuntimeError("this run has no analytics store to count the subjects' events in")
     span = getattr(frequency, "within_days", 1)
     amount = frequency.amount_property if frequency.kind == "amount" else None
-    result = await ctx.analytics.event_frequency(
-        FrequencyRequest(
-            filter=EventFilter(
-                investigation_scope=ctx.investigation_scope,
-                window=window,
-                node_ids=sorted({n.id for n in subjects}),
-                edge_types=[frequency.link_type],
+    # One read counts at most FREQUENCY_NODES_MAX subjects (rule 2: a dataset's worth was a 500 on
+    # Test, the Preview's demo seed, 6 December 2026). Each subject's answer is its own events'
+    # alone, so the pages' answers together are exact.
+    ids = sorted({n.id for n in subjects})
+    counted: dict[str, NodeFrequency] = {}
+    for start in range(0, len(ids), FREQUENCY_NODES_MAX):
+        result = await ctx.analytics.event_frequency(
+            FrequencyRequest(
+                filter=EventFilter(
+                    investigation_scope=ctx.investigation_scope,
+                    window=window,
+                    node_ids=ids[start : start + FREQUENCY_NODES_MAX],
+                    edge_types=[frequency.link_type],
+                ),
+                span_days=span,
+                amount_property=amount,
             ),
-            span_days=span,
-            amount_property=amount,
-        ),
-        author,
-    )
-    return result.nodes
+            author,
+        )
+        counted.update(result.nodes)
+    return counted
 
 
 def _meets_frequency(
