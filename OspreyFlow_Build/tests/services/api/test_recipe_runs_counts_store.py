@@ -7,7 +7,10 @@ Each invariant and the case that fails without it (rule 12):
 - a pipeline's run keeps its branches' together: `test_a_pipeline_run_sums_its_branches`;
 - a run that merged and withdrew nothing reads 0, a recorded nothing: `test_nothing_merged_or_withdrawn_is_0`;
 - a run recorded before the columns reads `None`, never 0 (a column defaulting to 0 fails it): `test_a_run_from_before_reads_not_recorded`;
-- a run still running, or failed, has recorded neither: `test_a_run_not_finished_has_recorded_neither`.
+- a run still running, or failed, has recorded neither: `test_a_run_not_finished_has_recorded_neither`;
+- rule 12, the definition (spec 09, ADR-110 Amendment of 6 December 2026): a run's counts are what its own load records hold, the links
+  merged into and the rows withdrawn, written through the real sink a run writes by; a count taken any other way (a record that leaves
+  one out, a sum that misses a branch) disagrees with them: `test_the_counts_are_what_the_runs_records_hold`.
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -20,6 +23,7 @@ from datetime import UTC, datetime
 import asyncpg
 import pytest
 from services.api.config import PostgresConfig
+from services.api.load_records import LedgerSink
 from services.api.recipe_runs import Counted, RecipeRunStore
 
 from conduit_common.identity import new_id
@@ -125,3 +129,21 @@ async def test_a_run_not_finished_has_recorded_neither(store: RecipeRunStore) ->
     await _run(store)
     run = await _only(store)
     assert (run.links_merged, run.rows_withdrawn) == (None, None)  # type: ignore[attr-defined]
+
+
+async def test_the_counts_are_what_the_runs_records_hold(store: RecipeRunStore) -> None:
+    run_id = await _run(store)
+    sink = LedgerSink(store, run_id, created_by="eng-1", investigation_id="ds-a", started_at=NOW)
+    branches = [_load(merged=3, withdrawn=2, load_id="load-q:s-1"), _load(merged=1, withdrawn=5, load_id="load-q:s-2")]
+    for branch in branches:
+        await sink.committed(branch, source="synthetic.csv")
+    report = PipelineRunReport(
+        load_id="load-q", recipe_id="r-1", recipe_version=1,
+        branches=[BranchRunReport(source_id=f"s-{i}", source_label=f"S{i}", report=b) for i, b in enumerate(branches, 1)],
+    )  # fmt: skip
+    await store.finish(run_id, report=report, now=NOW)
+    records = await store.records_of_run(run_id)
+    assert len(records) == 2
+    run = await _only(store)
+    assert run.links_merged == sum(len(r.merged_edge_ids) for r in records) == 4  # type: ignore[attr-defined]
+    assert run.rows_withdrawn == sum(r.rows_withdrawn for r in records) == 7  # type: ignore[attr-defined]
