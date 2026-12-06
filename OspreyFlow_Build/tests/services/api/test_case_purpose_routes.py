@@ -211,6 +211,9 @@ def test_each_change_is_audited_by_id_and_is_one_history_step(rig: _Rig) -> None
         ("DELETE", f"/purpose/questions/{question}", None, "case_question_remove"),
         ("POST", "/purpose/questions", {"text": "Another"}, "case_question_add"),
     ]  # fmt: skip
+    #: The FS5 review, M1: answering and opening again name dossiers a reader may not read, so,
+    #: as the brief's attach and detach, they are audited and are no History step every reader sees.
+    no_step = {"case_question_answered", "case_question_reopened"}
     for method, path, body, action in steps:
         rig.audit.records.clear()
         rig.history.steps.clear()
@@ -218,6 +221,9 @@ def test_each_change_is_audited_by_id_and_is_one_history_step(rig: _Rig) -> None
         assert answer.status_code in (200, 201), (path, answer.text)
         assert rig.audit.actions == [action], path
         assert "no audit may hold" not in repr(rig.audit.records)
+        if action in no_step:
+            assert rig.history.steps == [], path
+            continue
         (step,) = rig.history.steps
         assert step["label"] == PURPOSE_EDITED and step["nodes"] == [] and step["edges"] == []
 
@@ -231,14 +237,25 @@ def test_the_limits_and_rule_5_are_refused_in_words(rig: _Rig) -> None:
     assert f"at most {MAX_QUESTIONS} questions" in over.json()["detail"]
     named_none = client.put(f"{C}/purpose/questions/q-1/status", json={"status": "answered"})
     assert (named_none.status_code, named_none.json()["error"]) == (422, "dossier_required")
+    # S1: an eleventh dossier is refused by name, as the service says it; one named eleven times is
+    # one dossier.
+    eleven = client.put(f"{C}/purpose/questions/q-1/status",
+                        json={"status": "answered", "dossiers": [f"d-{n}" for n in range(11)]})  # fmt: skip
+    assert (eleven.status_code, eleven.json()["error"]) == (409, "too_many_dossiers")
+    rig.dossiers.allow("d-1", "One", AUTHOR)
+    once = client.put(f"{C}/purpose/questions/q-1/status",
+                      json={"status": "answered", "dossiers": ["d-1"] * 11})  # fmt: skip
+    assert once.status_code == 200, once.text
+    # S3: a reopening that names dossiers is refused in the purpose's one shape.
+    named = client.put(f"{C}/purpose/questions/q-1/status", json={"status": "open", "dossiers": ["d"]})
+    assert (named.status_code, named.json()["error"]) == (422, "dossiers_with_open")
+    assert "names no dossier" in named.json()["detail"]
     # Rule 5: words never carry a status, and a reopening names no dossier.
     smuggled = client.put(f"{C}/purpose/questions/q-1", json={"text": "x", "status": "answered"})
     assert smuggled.status_code == 422
-    reopened = client.put(f"{C}/purpose/questions/q-1/status", json={"status": "open", "dossiers": ["d"]})
-    assert reopened.status_code == 422
     long = client.put(f"{C}/purpose", json={"text": "x" * 2001})
     assert (long.status_code, long.json()["error"]) == (422, "invalid_purpose_text")
-    assert all(q.status == "open" for q in rig.store.rows["inv-1"].questions)
+    assert all(q.status == "open" for q in rig.store.rows["inv-1"].questions[1:])
 
 
 def test_an_answer_names_only_what_its_person_may_read(rig: _Rig) -> None:

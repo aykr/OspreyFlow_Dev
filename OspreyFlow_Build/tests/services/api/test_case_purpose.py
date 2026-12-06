@@ -110,6 +110,46 @@ async def test_a_dossier_the_reader_may_not_read_is_not_there(
     ].model_dump(exclude={"id", "text"})
 
 
+async def test_a_question_answered_only_by_hidden_dossiers_reads_as_open(
+    service: CasePurposeService, dossiers: Dossiers
+) -> None:
+    """The FS5 review, M1 (the conductor's option (a), "the status is per reader"): an answer names
+    at least one dossier, so `answered` with no dossier would tell a reader a hidden one exists. To
+    a reader who may read none of a question's dossiers it is open, with no time, exactly as a
+    question never answered."""
+    dossiers.allow("d-secret", "The source's account", ANNA)
+    await service.add_question(CASE, ANNA, "Who orchestrates?")
+    await service.add_question(CASE, ANNA, "Never answered")
+    await service.answer(CASE, "q-1", ANNA, ["d-secret"])
+    for_ben = await service.read(CASE, BEN)
+    assert for_ben.questions[0].model_dump(exclude={"id", "text"}) == for_ben.questions[
+        1
+    ].model_dump(exclude={"id", "text"})
+    assert (for_ben.questions[0].status, for_ben.questions[0].answered_at) == ("open", None)
+    # Anna, who may read it, reads it answered, with its time.
+    for_anna = (await service.read(CASE, ANNA)).questions[0]
+    assert for_anna.status == "answered" and for_anna.answered_at is not None
+
+
+async def test_a_reopening_keeps_what_its_person_cannot_read(
+    service: CasePurposeService, dossiers: Dossiers, store: InMemoryCasePurposes
+) -> None:
+    """The FS5 review, S2: opening a question again drops only the dossiers its person may read;
+    one they may not stays, and the question stays answered for whoever may read it."""
+    dossiers.allow("d-secret", "The source's account", ANNA)
+    dossiers.allow("d-open", "The courier's route", ANNA, BEN)
+    await service.add_question(CASE, ANNA, "Who orchestrates?")
+    await service.answer(CASE, "q-1", ANNA, ["d-secret", "d-open"])
+    shown = await service.reopen(CASE, "q-1", BEN)
+    assert (shown.questions[0].status, shown.questions[0].dossiers) == ("open", [])
+    held = (await store.get(CASE)).questions[0]
+    assert (held.status, held.dossiers) == ("answered", ["d-secret"])
+    assert (await service.read(CASE, ANNA)).questions[0].status == "answered"
+    # Opened by one who may read every dossier: open for all.
+    await service.reopen(CASE, "q-1", ANNA)
+    assert (await store.get(CASE)).questions[0].status == "open"
+
+
 async def test_naming_a_hidden_dossier_is_refused_as_a_missing_one(
     service: CasePurposeService, dossiers: Dossiers, store: InMemoryCasePurposes
 ) -> None:
