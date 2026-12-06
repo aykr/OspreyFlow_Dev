@@ -1,7 +1,7 @@
-"""The seed's withdrawal stage (WP-DEMO for FC15 part 2, ADR-110 Amendment 21; the conductor's 09:40
-ruling (b)): Number owners refreshed once as a full snapshot with its last row dropped, so Load data's
-provenance report shows a real Rows withdrawn on the Preview. A seed stage of its own, named in
-`pid_files`, run by `run_stages` like any other, and never a second load path.
+"""The seed's withdrawal stage (WP-DEMO for FC15 part 2, ADR-110 Amendment 21; the conductor's
+09:40 ruling (b)): Number owners refreshed once as a full snapshot with its last row dropped, so
+Load data's provenance report shows a real Rows withdrawn on the Preview. A seed stage of its own,
+named in `pid_files`, run by `run_stages` like any other, and never a second load path.
 
 Each invariant and the case that fails without it (rule 12):
 - the stage is Number owners' own recipe, named in `pid_files` beside the order and not in it (the
@@ -111,7 +111,9 @@ def test_only_the_refresh_runs_as_a_snapshot_that_withdraws(tmp_path: Path) -> N
     refresh = seed_pid.resolve(_refresh(), root)
     assert seed_pid.run_arguments(refresh) == {
         "trigger": "source_refresh",
-        "refresh": RefreshRead(source_id=refresh.recipe_id, mode="snapshot", dropped_rows="withdraw"),
+        "refresh": RefreshRead(
+            source_id=refresh.recipe_id, mode="snapshot", dropped_rows="withdraw"
+        ),
     }
     assert seed_pid.run_arguments(refresh)["refresh"].withdraws
     for stage in pid_files.seed_stages("seed"):
@@ -141,7 +143,9 @@ async def test_a_reseed_does_not_refresh_again(tmp_path: Path) -> None:
     every = [_record(n, r) for n, r in enumerate(resolved)]
     results = await seed_pid.run_stages(resolved, every, run=run)
     assert ran == [] and all(r.skipped for r in results)
-    own = [_record(n, r) for n, r in enumerate(resolved) if r.stage.file != pid_files.OWNERS_REFRESH]
+    own = [
+        _record(n, r) for n, r in enumerate(resolved) if r.stage.file != pid_files.OWNERS_REFRESH
+    ]
     await seed_pid.run_stages(resolved, own, run=run)
     assert ran == [pid_files.OWNERS_REFRESH]
 

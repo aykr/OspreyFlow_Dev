@@ -215,10 +215,12 @@ def test_the_seed_loads_in_the_one_constant_the_replay_uses() -> None:
 
     assert seed_pid.SEED_ORDER is pid_files.SEED_ORDER
     assert pid_golden_support.pid_files.SEED_ORDER is seed_pid.SEED_ORDER
+    # The seed's own part of the order, then its withdrawal stage (`test_seed_pid_withdrawal.py`).
     assert [s.file for s in seed_pid.stages_to_run()] == [
-        s.file for s in pid_files.seed_stages("seed")
+        *(s.file for s in pid_files.seed_stages("seed")),
+        *(s.file for s in pid_files.SEED_REFRESHES),
     ]
-    assert [s.moment for s in seed_pid.stages_to_run()] == ["seed"] * 15
+    assert [s.moment for s in seed_pid.stages_to_run()] == ["seed"] * 16
     assert [s.recipe for s in seed_pid.stages_to_run()][:2] == [
         "pid_establishment_plan_recipe.yaml",
         "pid_nomis_prisoners_recipe.yaml",
@@ -282,7 +284,9 @@ def test_the_listed_folder_holds_the_seeds_files_and_nothing_else(tmp_path: Path
     assert not (listed / pid_files.MANIFEST).exists()
     assert not (listed / "pictures").exists()
     assert (listed / "incoming" / pid_files.BATCH_2).is_file(), "batch 2 waits under incoming/"
-    assert sorted(written) == sorted([*expected, f"incoming/{pid_files.BATCH_2}"])
+    assert sorted(written) == sorted(
+        [*expected, f"incoming/{pid_files.BATCH_2}", pid_files.OWNERS_REFRESH]
+    ), "and the withdrawal stage's file, under incoming/ (test_seed_pid_withdrawal.py)"
     assert not list(root.rglob("*.part")) and not list(root.rglob(".*"))
 
 
@@ -661,19 +665,19 @@ async def test_every_file_of_the_seed_is_run_in_order_when_nothing_is_loaded(
 ) -> None:
     runner = _Runner()
     results = await seed_pid.run_stages(_resolved(_root(tmp_path)), [], run=runner)
-    assert runner.ran == [s.file for s in pid_files.seed_stages("seed")]
-    assert [r.skipped for r in results] == [False] * 15
+    assert runner.ran == [s.file for s in seed_pid.stages_to_run()]
+    assert [r.skipped for r in results] == [False] * 16
     assert all(r.report is not None and r.seconds >= 0 for r in results)
 
 
 async def test_a_file_with_an_unreverted_load_is_not_run_again(tmp_path: Path) -> None:
     root = _root(tmp_path)
     resolved = _resolved(root)
-    loaded = [_record("L1", r.recipe_id, r.source, r.version) for r in resolved[:15]]
+    loaded = [_record("L1", r.recipe_id, r.source, r.version) for r in resolved]
     runner = _Runner()
     results = await seed_pid.run_stages(resolved, loaded, run=runner)
     assert runner.ran == [], "a second seed re-reads nothing"
-    assert [r.skipped for r in results] == [True] * 15 and all(r.report is None for r in results)
+    assert [r.skipped for r in results] == [True] * 16 and all(r.report is None for r in results)
 
 
 async def test_a_reverted_load_is_run_again(tmp_path: Path) -> None:
@@ -2454,7 +2458,7 @@ def _wire_the_seed(
     every run reads ten; the graph is the plan as stored. Returns the arguments `_seed_into` takes
     and the log of what was written."""
     log: list[tuple[str, Any]] = []
-    files = {stage.file: 10 for stage in pid_files.SEED_ORDER}
+    files = {stage.file: 10 for stage in (*pid_files.SEED_ORDER, *pid_files.SEED_REFRESHES)}
 
     async def scope_for(args: Any, **kw: Any) -> str:
         return CASE
@@ -2475,7 +2479,9 @@ def _wire_the_seed(
         log.append(("run", Path(source_location).name))
         log.append(("run-scope", (kw["investigation_id"], tuple(kw["principal"].datasets or ()))))
         if kw.get("refresh") is not None:
-            log.append(("refresh", (Path(source_location).name, kw["trigger"], kw["refresh"].withdraws)))
+            log.append(
+                ("refresh", (Path(source_location).name, kw["trigger"], kw["refresh"].withdraws))
+            )
         return LoadReport(
             load_id=f"load-{len(log)}", recipe_id=recipe.recipe_id, recipe_version=recipe.version,
             rows_read=10, nodes_created=1,
@@ -2651,8 +2657,8 @@ async def test_a_reseed_reports_each_standing_load_and_runs_nothing_again(
     assert code == 0, out
     assert not [n for n, _ in log if n == "run"], "a second seed reads nothing"
     assert (
-        out.count("already loaded, not read again; its run: 10 rows read, 0 rejected, 0 held") == 15
-    )
+        out.count("already loaded, not read again; its run: 10 rows read, 0 rejected, 0 held") == 16
+    ), "each of the seed's own stages, and its withdrawal stage"
     assert "check ok: " in out and "check FAILED" not in out
 
 
@@ -3279,7 +3285,7 @@ def test_the_summary_lines_hold_a_count_for_every_recipe_and_the_checks() -> Non
     for r in resolved:
         assert r.recipe_id in text
     assert "already loaded" in text and "7 rows read" in text
-    assert len(lines) == 15, "a line for each stage of the seed"
+    assert len(lines) == 16, "a line for each stage of the seed, its withdrawal stage too"
 
 
 # --- the counts the checks wait for ---------------------------------------------------------------

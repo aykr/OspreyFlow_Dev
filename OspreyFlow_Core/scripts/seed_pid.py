@@ -85,7 +85,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import copy
+import csv
 import dataclasses
+import io
 import os
 import re
 import resource
@@ -159,12 +161,13 @@ from services.ingest.load_revert import (
 from services.ingest.pipeline import pipeline_run_violations
 from services.ingest.recipe_loader import load_recipe
 from services.ingest.recipe_rules import RecipeRuleError
+from services.ingest.watermark import RefreshRead
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
 from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan, pid_writes
 from demo_fixtures.datasets import PID
-from demo_fixtures.pid_files import SEED_ORDER, SeedStage, seed_stages
+from demo_fixtures.pid_files import SEED_ORDER, SEED_REFRESHES, SeedRefresh, SeedStage, seed_stages
 from ontology.handling import HandlingScheme, load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
 from schemas.domain import ExpandRequest, Node, PatternQuery, Principal, Subgraph
@@ -367,9 +370,10 @@ def agree_on_repository(committed_to: Path, read_by_runs: Path) -> None:
         )
 
 
-def stages_to_run() -> tuple[SeedStage, ...]:
-    """The seed's own part of the one load order: before the analyst begins."""
-    return seed_stages("seed")
+def stages_to_run() -> tuple[SeedStage | SeedRefresh, ...]:
+    """The seed's own part of the one load order, before the analyst begins, then its withdrawal
+    stage (`pid_files.SEED_REFRESHES`), each run by `run_stages`."""
+    return (*seed_stages("seed"), *SEED_REFRESHES)
 
 
 def engineer(unit: str = WORKER_UNIT, run_as: str | None = None) -> Principal:
@@ -495,7 +499,24 @@ def write_listed_files(
         for record in report.files:
             _place(Path(scratch) / record.name, listed / record.name)
             written[record.name] = record.rows
+        for refresh in SEED_REFRESHES:
+            part = Path(scratch) / refresh.file
+            written[refresh.file] = without_last_record(Path(scratch) / refresh.of, part)
+            _place(part, incoming_folder(root) / refresh.file)
     return written
+
+
+def without_last_record(source: Path, into: Path) -> int:
+    """`source` less its last record, written to `into`: the header and every other record as
+    they were, a quoted field holding a new line kept whole. Answers the records written beneath
+    the header."""
+    with source.open(encoding="utf-8", newline="") as f:
+        records = list(csv.reader(f))
+    kept = records[:-1] if len(records) > 1 else records
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(kept)
+    into.write_text(out.getvalue(), encoding="utf-8", newline="")
+    return max(len(kept) - 1, 0)
 
 
 def rewrite_reports_file(
@@ -761,15 +782,32 @@ def without_post_ingest_resolution(deps: RecipeRunDeps) -> RecipeRunDeps:
 class Resolved:
     """A stage with what a run needs of it: its recipe's id and version, and its source."""
 
-    stage: SeedStage
+    stage: SeedStage | SeedRefresh
     recipe_id: str
     version: int
     source: str
 
 
-def resolve(stage: SeedStage, root: Path) -> Resolved:
+def resolve(stage: SeedStage | SeedRefresh, root: Path) -> Resolved:
+    """A refresh's file waits beneath the listed folder, where the Studio's listing does not
+    look."""
     recipe = _recipe(stage.recipe)
+    if isinstance(stage, SeedRefresh):
+        return Resolved(stage, recipe.id, recipe.version, str(incoming_folder(root) / stage.file))
     return Resolved(stage, recipe.id, recipe.version, source_of(root, stage.file))
+
+
+def run_arguments(item: Resolved) -> dict[str, Any]:
+    """How a stage is run: the withdrawal stage as a source refresh read as a full snapshot that
+    withdraws dropped rows (ADR-110 Amendment 15, keyed by its recipe), every other a manual run."""
+    if isinstance(item.stage, SeedRefresh):
+        return {
+            "trigger": "source_refresh",
+            "refresh": RefreshRead(
+                source_id=item.recipe_id, mode="snapshot", dropped_rows="withdraw"
+            ),
+        }
+    return {"trigger": "manual", "refresh": None}
 
 
 @dataclass(frozen=True)
@@ -2488,7 +2526,7 @@ async def _seed_into(
                 recipe=entered[item.recipe_id],
                 investigation_id=FOLDER,
                 source_location=item.source,
-                trigger="manual",
+                **run_arguments(item),
             )
             if item.stage.file == pid_files.CALLS:
                 peaks["after"] = peak_now()
