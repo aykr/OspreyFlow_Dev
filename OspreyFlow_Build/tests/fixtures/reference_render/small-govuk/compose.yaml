@@ -104,7 +104,7 @@ services:
       OSPREY_PAGES_SERVICE_NAME: Example Service
       OSPREY_PAGES_ORGANISATION: Example Organisation
       OSPREY_PAGES_PHASE: beta
-      OSPREY_PAGES_MARKING: PUBLIC
+      OSPREY_PAGES_MARKING: OFFICIAL
       OSPREY_PAGES_OIDC_ISSUER: https://id.osprey.example.org/realms/osprey
       OSPREY_PAGES_CLIENT_ID: osprey-pages
       OSPREY_PAGES_CLIENT_SECRET: ${OSPREY_PAGES_CLIENT_SECRET:?set in the deployment

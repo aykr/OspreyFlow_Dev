@@ -14,9 +14,8 @@ window.OSPREY_RESET_BY_EMAIL = false;
 (function () {
   "use strict";
 
-  /* Under the GOV.UK brand the page is the service's, not OspreyFlow's (ADR-132 Amendment 2): the
-     theme marks it before this runs, and the words name no product. */
-  var PRODUCT = document.documentElement.getAttribute("data-brand") === "govuk" ? "" : "OspreyFlow ";
+  /* The page is the service's (ADR-132 Amendment 2; FC17 part 3, R102: under either brand): the words
+     name no product, as the theme's messages do. */
 
   var SAY = {
     emptyIdentifier: "Enter your email address or username.",
@@ -24,13 +23,13 @@ window.OSPREY_RESET_BY_EMAIL = false;
     badUsername: "Usernames use letters, numbers, dots, hyphens and underscores, with no spaces.",
     emptyPassword: "Enter your password.",
     noReset:
-      "Forgot your password? Ask your " + PRODUCT + "administrator to reset your sign-in. They'll give you a one-time code.",
-    foot: "No account yet? Your " + PRODUCT + "administrator invites people and assigns roles.",
+      "Forgot your password? Ask your administrator to reset your sign-in. They'll give you a one-time code.",
+    foot: "No account yet? Your administrator invites people and assigns roles.",
     sendReset: "Send reset link",
     checkEmail: "Check your email",
     signIn: "Sign in",
     back: "Back to sign in",
-    sentStarts: "If an " + PRODUCT + "account matches",
+    sentStarts: "If an account matches",
   };
 
   function identifierProblem(value) {

@@ -101,7 +101,7 @@ services:
       VALKEY_TLS: ${VALKEY_TLS:-false}
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:-}
       OSPREY_PAGES_GLYPHS_DIR: /srv/glyphs
-      OSPREY_PAGES_MARKING: PUBLIC
+      OSPREY_PAGES_MARKING: OFFICIAL
       OSPREY_PAGES_OIDC_ISSUER: https://id.reference.ospreyflow.localhost:8443/realms/osprey
       OSPREY_PAGES_CLIENT_ID: osprey-pages
       OSPREY_PAGES_CLIENT_SECRET: ${OSPREY_PAGES_CLIENT_SECRET:?set in the deployment

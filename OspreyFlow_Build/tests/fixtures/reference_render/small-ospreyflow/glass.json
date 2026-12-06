@@ -1,7 +1,7 @@
 {
   "identity_provider": "https://id.osprey.example.org",
   "realm": "osprey",
-  "marking": "PUBLIC",
+  "marking": "OFFICIAL",
   "organisation_sign_in": null,
   "organisation_label": null,
   "welcome": {
