@@ -132,6 +132,24 @@ class GapNotFoundError(DossierError, LookupError):
         super().__init__("That gap is not in this dossier.")
 
 
+class ItemNotFoundError(DossierError, LookupError):
+    """The item is not there for the person adding it: absent, or one they may not see, alike."""
+
+    status_code = 404
+    error = "item_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("That item cannot be found.")
+
+
+class QuestionNotInCaseError(DossierError, LookupError):
+    status_code = 404
+    error = "question_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("That question is not in this case.")
+
+
 class AlreadyCitedError(DossierError):
     status_code = 409
     error = "already_cited"
@@ -814,6 +832,8 @@ __all__ = [
     "Gap",
     "GapNotFoundError",
     "InMemoryDossiers",
+    "ItemNotFoundError",
+    "QuestionNotInCaseError",
     "StoredEntry",
     "StoredVersion",
     "UnknownConfidenceError",

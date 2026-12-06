@@ -58,6 +58,7 @@ from schemas.domain import (
     Principal,
     Provenance,
     ProvenanceState,
+    SourceRef,
 )
 
 SCHEME = load_uk_le_scheme()
@@ -72,7 +73,8 @@ def _node(node_id: str, name: str, classification: str = "OFFICIAL", type_: str 
         id=node_id,
         type=type_,
         properties={"name": name},
-        provenance=Provenance(state=ProvenanceState.ASSERTED, sources=[], first_seen=NOW),
+        provenance=Provenance(state=ProvenanceState.ASSERTED, first_seen=NOW,
+                              sources=[SourceRef(document_id="doc-1", locator="row 1", excerpt_hash="h")]),
         handling=Handling(classification=classification, handling_code="P", originator="unit-1",
                           owning_unit="unit-1"),  # fmt: skip
         audit=AuditStub(created_at=NOW, created_by="seed"),
@@ -128,8 +130,8 @@ async def test_a_reader_not_shown_every_item_is_not_shown_the_dossier() -> None:
     read = await service.read(CASE, hidden.id, PRIYA)
     await service.take_out(CASE, hidden.id, PRIYA, read.entries[0].id)
 
-    assert [d.id for d in await service.list(CASE, OFFICIAL_READER)] == [open_one.id]
-    assert {d.id for d in await service.list(CASE, PRIYA)} == {open_one.id, hidden.id}
+    assert [d.id for d in await service.list_dossiers(CASE, OFFICIAL_READER)] == [open_one.id]
+    assert {d.id for d in await service.list_dossiers(CASE, PRIYA)} == {open_one.id, hidden.id}
     with pytest.raises(DossierNotFoundError):
         await service.read(CASE, hidden.id, OFFICIAL_READER)
     with pytest.raises(DossierNotFoundError):
@@ -145,7 +147,7 @@ async def test_an_item_reclassified_since_hides_the_dossier() -> None:
     dossier = await service.start(CASE, PRIYA, "Vance runs the supply")
     await service.add_item(CASE, dossier.id, PRIYA, "node-vance", "for", "")
     graph.nodes["node-vance"] = _node("node-vance", "Vance, Ryan", classification="SECRET")
-    assert await service.list(CASE, OFFICIAL_READER) == []
+    assert await service.list_dossiers(CASE, OFFICIAL_READER) == []
     with pytest.raises(DossierNotFoundError):
         await service.read(CASE, dossier.id, OFFICIAL_READER)
 
@@ -162,13 +164,13 @@ async def test_a_cited_dossier_the_reader_cannot_read_is_left_out() -> None:
     seen = await service.read(CASE, outer.id, OFFICIAL_READER)
     assert [(e.kind, e.title) for e in seen.entries] == [("item", "Vance, Ryan"), ("item", "Seized handset")]
     assert inner.id not in seen.model_dump_json()
-    (row,) = await service.list(CASE, OFFICIAL_READER)
+    (row,) = await service.list_dossiers(CASE, OFFICIAL_READER)
     assert (row.for_count, row.against_count) == (1, 1)
     assert seen.marking == "OFFICIAL"
 
     full = await service.read(CASE, outer.id, PRIYA)
     assert [(e.kind, e.title) for e in full.entries][-1] == ("dossier", "A source names the supplier")
-    (row,) = [r for r in await service.list(CASE, PRIYA) if r.id == outer.id]
+    (row,) = [r for r in await service.list_dossiers(CASE, PRIYA) if r.id == outer.id]
     assert (row.for_count, row.against_count) == (2, 1)
 
 
