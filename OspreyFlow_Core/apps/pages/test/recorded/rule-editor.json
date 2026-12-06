@@ -430,14 +430,16 @@
             {
               "var": "subject",
               "entity_type": "Person",
+              "node_id": null,
               "where": {
                 "family_name": "Okafor"
               }
             }
           ],
-          "edges": []
+          "edges": [],
+          "limit": 50000
         },
-        "words": "When a Person whose family name is Okafor, born between 1 January 1980 and 31 December 1990, called a Phone 3 or more times in 14 days, raise a high-severity alert for the case team, after each load commits."
+        "words": "When a Person whose date of birth is between 1980-01-01 and 1990-12-31 and family name is Okafor, 3 or more times by “Called” within 14 day(s), raise a high-severity alert for the case team, after each load commits."
       }
     }
   ]

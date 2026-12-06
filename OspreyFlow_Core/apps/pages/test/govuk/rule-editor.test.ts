@@ -528,7 +528,7 @@ describe("the rule, as a sentence (the pages review's S4; the prototype's steps 
     expect(page.status).toBe(200);
     const d = doc(page.html);
     expect(Array.from(d.querySelectorAll("main h2")).map((h) => (h.textContent ?? "").trim())).toContain("The rule, as a sentence");
-    expect(page.text).toContain("When a Person whose family name is Okafor, born between 1 January 1980 and 31 December 1990, called a Phone 3 or more times in 14 days, raise a high-severity alert for the case team, after each load commits.");
+    expect(page.text).toContain("When a Person whose date of birth is between 1980-01-01 and 1990-12-31 and family name is Okafor, 3 or more times by “Called” within 14 day(s), raise a high-severity alert for the case team, after each load commits.");
     const [body] = sent(page, `POST ${R}/sentence/compile`) as { subject: string }[];
     expect(body?.subject).toBe("Person");
     const show = Array.from(d.querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Show the drawn pattern");
