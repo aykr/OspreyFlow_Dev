@@ -77,8 +77,19 @@ async function open(w: Signed, path: string): Promise<OpenedPage> {
 
 const mainOf = (html: string): Element => new JSDOM(withoutCaseBar(html)).window.document.querySelector("main") as Element;
 const textIn = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-const rowsOf = (main: Element, caption: string): string[][] => {
-  const table = Array.from(main.querySelectorAll("table")).find((t) => textIn(t.querySelector("caption")).startsWith(caption));
+/** The rows of the table under the heading whose words begin `heading`, found by the table's wrapper (the heading's id + "-table"). */
+const TABLES: Record<string, string> = {
+  "Questions this case should answer": "questions-table",
+  "Dossiers in this case": "dossiers-table",
+  Versions: "versions-table",
+};
+const rowsOf = (main: Element, heading: string): string[][] => {
+  let id = TABLES[heading];
+  if (id === undefined) {
+    const h = Array.from(main.querySelectorAll("h2")).find((x) => textIn(x).startsWith(heading));
+    id = h ? `${h.id}-table` : "no-such-table";
+  }
+  const table = main.querySelector(`#${id} table`);
   return Array.from(table?.querySelectorAll("tbody tr") ?? []).map((tr) => Array.from(tr.querySelectorAll("th, td")).map((c) => textIn(c)));
 };
 /** The case's calls only: the app's own session events are not the page's. */

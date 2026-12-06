@@ -13,6 +13,7 @@
 {% from "ui/inset.njk" import inset %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/select.njk" import select %}
+{% from "ui/table.njk" import table %}
 {% from "ui/tag.njk" import tag %}
 {% from "ui/textarea.njk" import textarea %}
 {% from "ui/textField.njk" import textField %}
@@ -55,24 +56,25 @@
 <p>{{ words.lede }} <a href="/help">{{ words.howItWorks }}</a></p>
 <section aria-labelledby="purpose-heading">
 <h2 id="purpose-heading">{{ words.purposeHeading }}</h2>
-<p>{% if view.purpose %}{{ view.purpose }}{% else %}{{ words.noPurpose }}{% endif %}{% if view.mayAnswer %} <a href="{{ view.settingsHref }}">{{ words.changePurpose }}<span class="visually-hidden"> what this case is for</span></a>{% endif %}</p>
+{% set purposeHtml %}<p>{% if view.purpose %}{{ view.purpose }}{% else %}{{ words.noPurpose }}{% endif %}{% if view.mayAnswer %} <a href="{{ view.settingsHref }}">{{ words.changePurpose }}<span class="visually-hidden"> what this case is for</span></a>{% endif %}</p>{% endset %}
+{{ inset({ html: purposeHtml }) }}
 {% if view.questions.length %}
-<table>
-<caption>{{ words.questionsCaption }}</caption>
-<thead><tr><th scope="col">{{ words.questionHead }}</th><th scope="col">{{ words.statusHead }}</th><th scope="col">{{ words.addressHead }}</th>{% if view.mayAnswer %}<th scope="col">{{ words.actionHead }}</th>{% endif %}</tr></thead>
-<tbody>
-{% for q in view.questions %}<tr>
-<th scope="row">{{ q.number }}. {{ q.text }}</th>
-<td>{% if q.answered %}{{ tag({ text: words.answered, kind: "good" }) }}{% else %}{{ tag({ text: words.open, kind: "info" }) }}{% endif %}</td>
-<td>{% if q.dossiers.length %}{% for d in q.dossiers %}<a href="{{ d.href }}">{{ d.title }}</a> {{ tag({ text: d.statusWords, kind: d.tag }) }}{% if not loop.last %}<br>
-{% endif %}{% endfor %}{% else %}{{ words.noneYet }}{% endif %}</td>
-{% if view.mayAnswer %}<td>{% if q.answered %}<form method="post" action="/cases/dossiers" novalidate>
+{% set head = [{ text: words.questionHead }, { text: words.statusHead }, { text: words.addressHead }] %}
+{% if view.mayAnswer %}{% set head = (head.push({ text: words.actionHead }), head) %}{% endif %}
+{% set rows = [] %}
+{% for q in view.questions %}
+{% set statusHtml %}{% if q.answered %}{{ tag({ text: words.answered, kind: "good" }) }}{% else %}{{ tag({ text: words.open, kind: "info" }) }}{% endif %}{% endset %}
+{% set addressHtml %}{% if q.dossiers.length %}{% for d in q.dossiers %}<a href="{{ d.href }}">{{ d.title }}</a> {{ tag({ text: d.statusWords, kind: d.tag }) }}{% if not loop.last %}<br>
+{% endif %}{% endfor %}{% else %}{{ words.noneYet }}{% endif %}{% endset %}
+{% set actionHtml %}{% if q.answered %}<form method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "question-open", caseId) }}<input type="hidden" name="question" value="{{ q.id }}">
 {{ button({ text: words.markOpen, kind: "secondary", attributes: { "aria-label": words.markOpen + ": " + q.text } }) }}
-</form>{% else %}<a href="{{ q.answerHref }}" aria-label="{{ words.markAnswered }}: {{ q.text }}">{{ words.markAnswered }}</a>{% endif %}</td>{% endif %}
-</tr>
-{% endfor %}</tbody>
-</table>
+</form>{% else %}<a href="{{ q.answerHref }}" aria-label="{{ words.markAnswered }}: {{ q.text }}">{{ words.markAnswered }}</a>{% endif %}{% endset %}
+{% set row = [{ text: q.number + ". " + q.text }, { html: statusHtml }, { html: addressHtml }] %}
+{% if view.mayAnswer %}{% set row = (row.push({ html: actionHtml }), row) %}{% endif %}
+{% set rows = (rows.push(row), rows) %}
+{% endfor %}
+<div id="questions-table">{{ table({ head: head, rows: rows, firstCellIsHeader: true }) }}</div>
 {% else %}
 <p>{{ words.noQuestions }}</p>
 {% endif %}
@@ -82,22 +84,15 @@
 {% if view.mayChange %}<p>{{ button({ text: words.start, href: view.startHref }) }} {{ words.startHint }}</p>
 {% endif %}
 {% if view.dossiers.length %}
-<table>
-<caption class="visually-hidden">{{ words.listCaption }}</caption>
-<thead><tr><th scope="col">{{ words.hypothesisHead }}</th><th scope="col">{{ words.statusHead }}</th><th scope="col">{{ words.forHead }}</th><th scope="col">{{ words.againstHead }}</th><th scope="col">{{ words.versionsHead }}</th><th scope="col">{{ words.lastHead }}</th></tr></thead>
-<tbody>
-{% for d in view.dossiers %}<tr>
-<th scope="row"><a href="{{ d.href }}">{{ d.hypothesis }}</a><br>
-<span>{{ words.startedBy(d.started_by_name) }}</span></th>
-<td>{{ tag({ text: d.statusWords, kind: d.tag }) }}</td>
-<td>{{ d.for_count }}</td>
-<td>{{ d.against_count }}</td>
-<td>{{ d.versions }}</td>
-<td>{{ d.last_by_name }}<br>
-{{ d.lastDay }}</td>
-</tr>
-{% endfor %}</tbody>
-</table>
+{% set rows = [] %}
+{% for d in view.dossiers %}
+{% set hypHtml %}<a href="{{ d.href }}">{{ d.hypothesis }}</a><br>
+<span>{{ words.startedBy(d.started_by_name) }}</span>{% endset %}
+{% set lastHtml %}{{ d.last_by_name }}<br>
+{{ d.lastDay }}{% endset %}
+{% set rows = (rows.push([{ html: hypHtml }, { html: tag({ text: d.statusWords, kind: d.tag }) }, { text: d.for_count, numeric: true }, { text: d.against_count, numeric: true }, { text: d.versions, numeric: true }, { html: lastHtml }]), rows) %}
+{% endfor %}
+<div id="dossiers-table">{{ table({ head: [{ text: words.hypothesisHead }, { text: words.statusHead }, { text: words.forHead, numeric: true }, { text: words.againstHead, numeric: true }, { text: words.versionsHead, numeric: true }, { text: words.lastHead }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% else %}
 <p>{{ words.noDossiers }}</p>
 {% endif %}
@@ -139,26 +134,31 @@
 {{ dossierTabs(words, view, "dossier") }}
 {% if view.closed %}{{ inset({ text: words.closed }) }}{% endif %}
 {% for s in view.sides %}
-<table>
-<caption>{{ s.caption }}</caption>
-<thead><tr><th scope="col">{{ words.itemHead }}</th><th scope="col">{{ words.commentHead }}</th>{% if view.mayChange %}<th scope="col"><span class="visually-hidden">{{ words.actionHead }}</span></th>{% endif %}</tr></thead>
-<tbody>
-{% for e in s.entries %}<tr>
-<th scope="row"><a href="{{ e.href }}">{{ e.title }}</a><br>
-<span>{{ e.detailLine }}</span></th>
-<td>{{ e.comment }}{% if e.newer %}<br>
-{{ words.newer(e.newer) }}{% endif %}</td>
-{% if view.mayChange %}<td><form method="post" action="/cases/dossiers" novalidate>
+<h2 id="evidence-{{ s.side }}">{{ s.caption }}</h2>
+{% if s.entries.length %}
+{% set rows = [] %}
+{% for e in s.entries %}
+{% set itemHtml %}<a href="{{ e.href }}">{{ e.title }}</a><br>
+<span>{{ e.detailLine }}</span>{% endset %}
+{% set commentHtml %}{{ e.comment }}{% if e.newer %}<br>
+{{ words.newer(e.newer) }}{% endif %}{% endset %}
+{% set actionHtml %}<form method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-take-out", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}">
 {{ button({ text: words.takeOut, kind: "secondary", attributes: { "aria-label": words.takeOut + ": " + e.title } }) }}
 </form>{% if e.newer %}<form method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-pin", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}"><input type="hidden" name="version" value="{{ e.newer }}">
 {{ button({ text: words.useVersion(e.newer), kind: "secondary" }) }}
-</form>{% endif %}</td>{% endif %}
-</tr>
-{% else %}<tr><td colspan="{{ 3 if view.mayChange else 2 }}">{{ words.noEvidence }}</td></tr>
-{% endfor %}</tbody>
-</table>
+</form>{% endif %}{% endset %}
+{% set row = [{ html: itemHtml }, { html: commentHtml }] %}
+{% if view.mayChange %}{% set row = (row.push({ html: actionHtml }), row) %}{% endif %}
+{% set rows = (rows.push(row), rows) %}
+{% endfor %}
+{% set head = [{ text: words.itemHead }, { text: words.commentHead }] %}
+{% if view.mayChange %}{% set head = (head.push({ text: words.actionHead }), head) %}{% endif %}
+<div id="evidence-{{ s.side }}-table">{{ table({ head: head, rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}
+<p>{{ words.noEvidence }}</p>
+{% endif %}
 {% endfor %}
 {% if view.mayChange %}<p><a href="{{ view.addItemHref }}">{{ words.addItem }}</a> · <a href="{{ view.citeHref }}">{{ words.citeDossier }}</a></p>
 {% endif %}
@@ -204,37 +204,29 @@
 {{ dossierLine(words, view) }}
 {{ dossierTabs(words, view, "versions") }}
 <p>{{ words.versionsLede }}</p>
-<table>
-<caption class="visually-hidden">{{ words.versionsCaption }}</caption>
-<thead><tr><th scope="col">{{ words.versionsHead }}</th><th scope="col">{{ words.whoHead }}</th><th scope="col">{{ words.whenHead }}</th><th scope="col">{{ words.whatHead }}</th><th scope="col"><span class="visually-hidden">{{ words.actionHead }}</span></th></tr></thead>
-<tbody>
-{% for v in view.versions %}<tr>
-<th scope="row">{{ v.version }}{% if v.current %} {{ tag({ text: words.current, kind: "neutral" }) }}{% endif %}</th>
-<td>{{ v.who }}</td>
-<td>{{ v.when }}</td>
-<td>{{ v.changes }}</td>
-<td>{% if not v.current %}<a href="{{ v.compareHref }}">{{ words.compare(v.version) }}</a>{% if view.mayRestore %}<form method="post" action="/cases/dossiers" novalidate>
+{% set rows = [] %}
+{% for v in view.versions %}
+{% set versionHtml %}{{ v.version }}{% if v.current %} {{ tag({ text: words.current, kind: "neutral" }) }}{% endif %}{% endset %}
+{% set actionHtml %}{% if not v.current %}<a href="{{ v.compareHref }}">{{ words.compare(v.version) }}</a>{% if view.mayRestore %}<form method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "dossier-restore", caseId, view.dossier.id) }}<input type="hidden" name="version" value="{{ v.version }}">
 {{ button({ text: words.restore(v.version), kind: "secondary" }) }}
-</form>{% endif %}{% endif %}</td>
-</tr>
-{% endfor %}</tbody>
-</table>
+</form>{% endif %}{% endif %}{% endset %}
+{% set rows = (rows.push([{ html: versionHtml }, { text: v.who }, { text: v.when }, { text: v.changes }, { html: actionHtml }]), rows) %}
+{% endfor %}
+<div id="versions-table">{{ table({ head: [{ text: words.versionsHead }, { text: words.whoHead }, { text: words.whenHead }, { text: words.whatHead }, { text: words.actionHead }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% if view.compared %}
-<table>
-<caption>{{ words.compareCaption(view.compareVersion) }}</caption>
-<thead><tr><th scope="col"><span class="visually-hidden">{{ words.whatHead }}</span></th><th scope="col">{{ words.versionHead(view.compareVersion) }}</th><th scope="col">{{ words.nowHead }}</th></tr></thead>
-<tbody>
-{% for r in view.compared %}<tr>
-<th scope="row">{{ r.label }}{% if r.changed %}<br>
-{{ tag({ text: words.changed, kind: "warning" }) }}{% endif %}</th>
-<td>{% for line in r.then %}{{ line }}{% if not loop.last %}<br>
-{% endif %}{% endfor %}</td>
-<td>{% for line in r.now %}{{ line }}{% if not loop.last %}<br>
-{% endif %}{% endfor %}</td>
-</tr>
-{% endfor %}</tbody>
-</table>
+<h2 id="compare">{{ words.compareCaption(view.compareVersion) }}</h2>
+{% set rows = [] %}
+{% for r in view.compared %}
+{% set labelHtml %}{{ r.label }}{% if r.changed %}<br>
+{{ tag({ text: words.changed, kind: "warning" }) }}{% endif %}{% endset %}
+{% set thenHtml %}{% for line in r.then %}{{ line }}{% if not loop.last %}<br>
+{% endif %}{% endfor %}{% endset %}
+{% set nowHtml %}{% for line in r.now %}{{ line }}{% if not loop.last %}<br>
+{% endif %}{% endfor %}{% endset %}
+{% set rows = (rows.push([{ html: labelHtml }, { html: thenHtml }, { html: nowHtml }]), rows) %}
+{% endfor %}
+<div id="compare-table">{{ table({ head: [{ text: words.whatHead }, { text: words.versionHead(view.compareVersion) }, { text: words.nowHead }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% endif %}
 {% elif view.kind == "add-item" or view.kind == "add-dossier" %}
 {{ backLink({ href: view.dossierHref, text: view.dossier.hypothesis }) }}

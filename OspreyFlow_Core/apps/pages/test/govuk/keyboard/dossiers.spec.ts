@@ -88,7 +88,7 @@ async function versionsAndQuestions(page: Page, base: string): Promise<void> {
   await page.goto(`${base}${DOSSIERS_PAGE}&dossier=d-handset`);
   await press(page, page.getByRole("link", { name: "Versions (3)" }));
   await press(page, page.getByRole("link", { name: "Compare version 2 with now" }));
-  await expect(page.getByRole("table", { name: "Version 2 compared with now" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Version 2 compared with now" })).toBeVisible();
   await press(page, page.getByRole("button", { name: "Restore version 2 as a new version" }));
   await expect(page.getByText("The earlier version is restored as a new version.")).toBeVisible();
 
