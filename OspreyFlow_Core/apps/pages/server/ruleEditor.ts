@@ -24,7 +24,7 @@ import type { Conduit } from "./conduit.js";
 import { identifier } from "./plainName.js";
 import { ask, draftHref, draw, drawDraft, notFound, open, readDraft, readForm, unreadable } from "./ruleDraft.js";
 import type { Settings } from "./ruleDraft.js";
-import { DRAFT_WORDS, bodyOf, keptOf } from "./views/ruleDraftWords.js";
+import { DRAFT_WORDS, SEVERITIES, bodyOf, keptOf } from "./views/ruleDraftWords.js";
 import type { Offer } from "./views/ruleDraftWords.js";
 import {
   CONDITIONS_MAX,
@@ -244,7 +244,13 @@ export async function patternNewPage(req: Request, res: Response, caseId: string
   const patterns = listed?.status === 200 ? readPatterns(listed.json) : undefined;
   if (patterns === undefined) return unreadable(res, settings);
   const posted = req.method === "POST";
-  const typed = { name: posted ? field(req, "name").trim() : "", patternId: posted ? field(req, "pattern_id") : "", dataset: posted ? field(req, "dataset") : "" };
+  const typed = {
+    name: posted ? field(req, "name").trim() : "",
+    patternId: posted ? field(req, "pattern_id") : "",
+    dataset: posted ? field(req, "dataset") : "",
+    // The pages review's S4: Medium chosen already, as the rule frame's severity is.
+    severity: posted ? field(req, "severity") : "medium",
+  };
   // R109 (Amendment 8): the case's one dataset without asking; with several, only the case's own, as the route offers them.
   const only = form.offers.length === 1 ? form.offers[0] : undefined;
   const page = (status: number, errors?: Record<string, string>): void =>
@@ -256,6 +262,7 @@ export async function patternNewPage(req: Request, res: Response, caseId: string
       drawHref: `/cases/patterns?case=${encodeURIComponent(caseId)}`,
       name: typed.name,
       patterns: patterns.map((p) => ({ value: p.id, label: p.name, checked: p.id === typed.patternId })),
+      severities: SEVERITIES.map((s) => ({ value: s.value, label: s.label, checked: s.value === typed.severity })),
       datasets: only === undefined ? form.offers.map((o) => ({ value: o.id, label: o.name, checked: o.id === typed.dataset })) : undefined,
       watches: only === undefined ? undefined : only.name,
       errors,
@@ -264,10 +271,11 @@ export async function patternNewPage(req: Request, res: Response, caseId: string
   const errors: Record<string, string> = {};
   if (typed.name === "" || typed.name.length > 120) errors["name"] = W.errors.patternName;
   if (!patterns.some((p) => p.id === typed.patternId)) errors["pattern_id"] = W.errors.pattern;
+  if (!SEVERITIES.some((s) => s.value === typed.severity)) errors["severity"] = W.errors.severity;
   const dataset = only ?? form.offers.find((o) => o.id === typed.dataset);
   if (dataset === undefined) errors["dataset"] = W.errors.dataset;
   if (Object.keys(errors).length > 0 || dataset === undefined) return page(400, errors);
-  const sent = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "rules", "drafts", "pattern"), json: { name: typed.name, dataset_id: dataset.id, pattern_id: typed.patternId } });
+  const sent = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "rules", "drafts", "pattern"), json: { name: typed.name, dataset_id: dataset.id, pattern_id: typed.patternId, severity: typed.severity } });
   if (sent === undefined || sent.status >= 500) return unreadable(res, settings, DRAFT_WORDS.notSaved);
   if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
   if (sent.status === 200 || sent.status === 201) {

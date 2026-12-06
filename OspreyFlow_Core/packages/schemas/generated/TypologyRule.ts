@@ -38,6 +38,7 @@ export type Typology5 = "document_verification";
 export type Typology6 = "pattern";
 export type PatternId = string;
 export type MaxMatches = number;
+export type Severity = "low" | "medium" | "high";
 export type Typology7 = "sentence";
 export type PatternId1 = string;
 export type Subject = string;
@@ -271,7 +272,7 @@ export type Scale = "drawn" | "client";
 export type Kind9 = "shared_attribute_rarity";
 export type Reaches1 = number;
 export type Scope = "dataset" | "case";
-export type Severity = "low" | "medium" | "high";
+export type Severity1 = "low" | "medium" | "high";
 export type Team = "case" | "my_team" | "team";
 export type TeamId = string | null;
 export type Runs = "pre_commit" | "post_commit" | "schedule" | "list_refresh";
@@ -410,6 +411,7 @@ export interface PatternRuleParams {
   typology?: Typology6;
   pattern_id: PatternId;
   max_matches?: MaxMatches;
+  severity?: Severity;
   [k: string]: unknown;
 }
 /**
@@ -438,7 +440,7 @@ export interface RuleSentence {
   relationship?: Relationship;
   frequency?: Frequency;
   strength?: Strength;
-  severity?: Severity;
+  severity?: Severity1;
   team?: Team;
   team_id?: TeamId;
   runs?: Runs;

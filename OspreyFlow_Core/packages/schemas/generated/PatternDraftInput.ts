@@ -4,6 +4,7 @@ export type Name = string;
 export type DatasetId = string;
 export type PatternId = string;
 export type MaxMatches = number;
+export type Severity = "low" | "medium" | "high";
 
 /**
  * ADR-146 Amendment 9 decision 4 (R113, part 5): a rule over several items, drafted in the rule
@@ -15,5 +16,6 @@ export interface PatternDraftInput {
   dataset_id: DatasetId;
   pattern_id: PatternId;
   max_matches?: MaxMatches;
+  severity?: Severity;
   [k: string]: unknown;
 }

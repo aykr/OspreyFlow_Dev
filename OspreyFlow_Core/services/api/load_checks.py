@@ -30,6 +30,7 @@ from schemas.domain import (
     Node,
     NodeWrite,
     OntologySchema,
+    PatternRuleParams,
     TypologyRule,
 )
 from schemas.monitoring import (
@@ -91,6 +92,8 @@ def severity_of(rule: TypologyRule) -> AlertSeverity:
     params = _sentence(rule)
     if params is not None:
         return params.sentence.severity
+    if isinstance(rule.params, PatternRuleParams):
+        return rule.params.severity  # the pages review's S4
     return default_severity("typology", rule.params.typology)
 
 

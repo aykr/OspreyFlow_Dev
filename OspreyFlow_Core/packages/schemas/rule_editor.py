@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from schemas.domain import OntologySchema
+from schemas.domain import AlertSeverity, OntologySchema
 from schemas.list_connector import OfferedList
 
 
@@ -40,6 +40,8 @@ class PatternDraftInput(BaseModel):
     dataset_id: str = Field(min_length=1, max_length=120)
     pattern_id: str = Field(min_length=1, max_length=120)
     max_matches: int = Field(default=200, ge=1, le=1000)
+    #: The pages review's S4: the severity its alerts are raised at, medium when unsaid.
+    severity: AlertSeverity = "medium"
 
 
 class RuleTestResult(BaseModel):

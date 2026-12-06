@@ -1327,6 +1327,9 @@ class PatternRuleParams(BaseModel):
     typology: Literal["pattern"] = "pattern"
     pattern_id: str = Field(min_length=1)
     max_matches: int = Field(default=200, ge=1, le=1000)
+    #: ADR-146 Amendment 9 (the pages review's S4): the severity its alerts are raised at. Medium
+    #: when unsaid, as a pattern rule's alerts were raised before it was kept (the kind's default).
+    severity: AlertSeverity = "medium"
 
 
 TypologyParams = Annotated[

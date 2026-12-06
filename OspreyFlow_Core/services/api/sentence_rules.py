@@ -29,7 +29,15 @@ from ontology.influencers import (
     resolve_settings,
 )
 from schemas.analytics import EventRecord
-from schemas.domain import EdgeWrite, Interval, NodeWrite, PatternQuery, Principal, TypologyRule
+from schemas.domain import (
+    EdgeWrite,
+    Interval,
+    NodeWrite,
+    PatternQuery,
+    PatternRuleParams,
+    Principal,
+    TypologyRule,
+)
 from schemas.sentences import SentenceRuleParams
 from schemas.strength import ActiveInfluencer
 
@@ -101,6 +109,10 @@ def sentence_alert_fields(finding: Finding) -> dict[str, Any]:
         # ADR-146 Amendment 6 decision 12: a template rule just for its author, as a sentence's.
         return {"rule_id": f"monitor:sentence:{rule.id}", "typology": None, "team": None,
                 "dataset_id": rule.dataset_id}  # fmt: skip
+    if params is None and isinstance(rule.params, PatternRuleParams):
+        # The pages review's S4: a pattern rule's alert is raised at the rule's own severity.
+        return {"rule_id": f"typology:{rule.id}", "typology": finding.typology,
+                "severity": rule.params.severity, "dataset_id": rule.dataset_id}  # fmt: skip
     if params is None:
         return {"rule_id": f"typology:{rule.id}", "typology": finding.typology,
                 "dataset_id": rule.dataset_id}  # fmt: skip

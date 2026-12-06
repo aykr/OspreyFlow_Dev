@@ -18694,7 +18694,9 @@ async def _save_pattern_draft(
             raise RuleChangeRefused("a retired rule cannot be changed")
     spec = TypologyRuleInput(
         name=body.name,
-        params=PatternRuleParams(pattern_id=body.pattern_id, max_matches=body.max_matches),
+        params=PatternRuleParams(
+            pattern_id=body.pattern_id, max_matches=body.max_matches, severity=body.severity
+        ),
         trigger="post_commit",
     )
     rule = await typology_rules.save_draft(

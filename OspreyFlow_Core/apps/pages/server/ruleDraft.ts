@@ -215,6 +215,7 @@ export async function drawDraft(req: Request, res: Response, caseId: string, rul
       title: DRAFT_WORDS.draftTitle(draft.frame.name),
       name: draft.frame.name,
       matches: named === undefined ? EDITOR_WORDS.matchesUnnamed : EDITOR_WORDS.matches(named),
+      severity: SEVERITIES.find((s) => s.value === draft.version.severity)?.label ?? "Medium",
       said: req.query["done"] === "saved" ? { text: DRAFT_WORDS.savedAs(draft.frame.name), href: rulesHref(caseId) } : undefined,
       back: rulesHref(caseId),
       editor: { ...editor, ...more },

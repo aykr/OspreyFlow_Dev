@@ -382,7 +382,9 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     await checkPage(page);
     const high = await submit(page, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring", severity: "high" });
     expect(sent(high, `POST ${R}/drafts/pattern`)).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring", severity: "high" }]);
-    const wrong = await submit(page, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring", severity: "urgent" });
+    // A fresh page: the recorded Conduit's sends are the session's, the High save's among them.
+    const fresh = await openPage(NEW_PATTERN, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT }) });
+    const wrong = await submit(fresh, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring", severity: "urgent" });
     expect(wrong.status).toBe(400);
     expect(doc(wrong.html).getElementById("severity-error")?.textContent).toContain("Choose a severity");
     expect(sent(wrong, `POST ${R}/drafts/pattern`)).toEqual([]);

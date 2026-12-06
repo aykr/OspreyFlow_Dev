@@ -80,6 +80,7 @@ export const EDITOR_WORDS = {
     list: "Choose the screening list",
     pattern: "Choose one of your saved patterns",
     patternName: "Enter the rule's name, in up to 120 characters",
+    severity: "Choose a severity",
     dataset: "Choose the dataset this rule watches",
     areaName: "Name the area, in up to 80 characters",
     corners: "Enter from 3 to 64 corners, one to a line, each a latitude and a longitude with a comma between, for example 54.9701, -1.6102",
@@ -151,6 +152,8 @@ export const EDITOR_WORDS = {
   /** The owner's R117: a pattern rule runs after each load is saved, said in words; it has no schedule (ADR-146 Amendment 9). */
   patternRunsKey: "It runs",
   patternRuns: "After each load is saved",
+  /** The pages review's S4: the prototype's Severity for a rule over several items, the rule frame's three. */
+  severity: "Severity",
   patternTestNote: "Test shows what the pattern matches in this dataset now. A pattern has no preview over a period.",
   /** The pages review's M3: a pattern is matched against what is stored now. */
   patternTestButton: "Test the pattern now",
@@ -468,13 +471,15 @@ export interface DraftVersion {
   sentence: Fields;
   /** Part 5: a rule over several items names its saved pattern, and holds no sentence. */
   patternId?: string;
+  /** Its severity (S4): medium when the draft was saved before one was kept. */
+  severity?: string;
   /** A sentence rule's drawn pattern, saved as its writer's at every save (its "advanced" view in the query builder). */
   drawnPatternId?: string;
 }
 
 export function readDraftVersion(body: unknown): DraftVersion | undefined {
   if (isObject(body) && isText(body["name"]) && isObject(body["params"]) && body["params"]["typology"] === "pattern" && isText(body["params"]["pattern_id"])) {
-    return { name: body["name"], proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "", tested: isText(body["tested_at"]), sentence: {}, patternId: body["params"]["pattern_id"] };
+    return { name: body["name"], proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "", tested: isText(body["tested_at"]), sentence: {}, patternId: body["params"]["pattern_id"], severity: isText(body["params"]["severity"]) ? body["params"]["severity"] : "medium" };
   }
   if (!isObject(body) || !isText(body["name"]) || !isObject(body["params"]) || !isObject(body["params"]["sentence"])) return undefined;
   return {

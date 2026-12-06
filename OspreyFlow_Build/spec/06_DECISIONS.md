@@ -34655,6 +34655,11 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    **no schedule**: no schedule field is offered and none is built. This is what the evaluator already does (a drawn pattern
    is judged after a load commits and never holds a row, `rule_evaluation.py`); the prototype is not redrawn for it. A
    pattern's match and its cap are said in items, never nodes (the re-check's S-a and the conductor's S-R1).
+   **A pattern rule's severity** (the pages review's S4, the prototype's "Name, Severity"): `PatternRuleParams.severity` and
+   `PatternDraftInput.severity` (low, medium or high; medium when unsaid, so a rule saved before keeps the medium its alerts
+   were raised at), chosen on the new page (Medium already, the rule frame's three) and said on the draft's page; its alerts
+   are raised at it (`sentence_alert_fields`) and All alert rules says it (`severity_of`). Changing it after the first save
+   is the draft route's (`PUT …/draft/pattern`); no page of its own is built for that in this landing.
 5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):
    `test_the_writer_never_deploys_their_own_rule` (both policies; red with the store's writer check removed,
    `~/v075-reports/proofs/b6-rule-ed/plant-writer.txt`), `test_another_holders_deploy_goes_live_at_once_under_either_policy`,
@@ -34683,6 +34688,8 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
      `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`; pages RP1 to RP4, RV1, RV2; walks RW7, RW14, RW15.
      R117: RP5 (both pattern pages say "It runs: After each load is saved" and carry no schedule field; red before the words).
      S-R1: `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words` asserts items, never nodes (red with "nodes").
+     Severity: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts` (red before; each of the route, the alert's
+     fields and `severity_of` planted out alone, red, `s4-severity-plants.txt`); pages RP6; walk RW7's saved body.
    - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
    - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
      refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.

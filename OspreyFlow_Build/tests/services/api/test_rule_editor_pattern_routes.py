@@ -73,7 +73,8 @@ def test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dat
     theirs = _save(client, patterns, w.checker, "Theirs")
     made = _draft(w, client, mine)
     assert made.status_code == 201, made.text
-    assert made.json()["params"] == {"typology": "pattern", "pattern_id": mine, "max_matches": 200}
+    assert made.json()["params"] == {"typology": "pattern", "pattern_id": mine, "max_matches": 200,
+                                      "severity": "medium"}  # fmt: skip
     assert made.json()["dataset_id"] == "ds-1"
     refused = _draft(w, client, theirs)
     assert (refused.status_code, refused.json()["error"]) == (404, "pattern_not_found")
