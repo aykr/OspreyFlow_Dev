@@ -271,7 +271,7 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     await walk(w);
   });
 
-  it("B8S6: the graph, the saved views list and the map tell a reader without the right to investigate the right (R103), with the way Home; a failed rights read offers no way to save a view", async () => {
+  it("B8S6: the graph, the saved views list, a saved view and the map (of a view, or of the graph) tell a reader without the right to investigate the right (R103), with the way Home; a failed rights read offers no way to save a view", async () => {
     w = await world(true);
     const text = (html: string): string => (new JSDOM(html).window.document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();
     const hrefs = (html: string): string[] => Array.from(new JSDOM(html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
@@ -281,6 +281,11 @@ describe("the sweep: nothing a reader without the right to investigate is offere
       [`/cases/graph?case=${CASE}`, "open the case's graph"],
       [`/cases/views?case=${CASE}`, "open the case's saved views"],
       [`/cases/map?case=${CASE}`, "open the case's map"],
+      // The map of one saved view, the graph's map (its working-set members read) and the saved view itself read the same closed
+      // routes (R103): each says the right, never Page not found (the G4 map fix).
+      [`/cases/map?case=${CASE}&view=v-quay`, "open the case's map"],
+      [`/cases/map?case=${CASE}&graph=now`, "open the case's map"],
+      [`/cases/views?case=${CASE}&view=v-quay`, "open the case's saved view"],
     ] as const) {
       const page = await w.get(path);
       expect(page.status, path).toBe(403);

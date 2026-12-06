@@ -272,6 +272,10 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const toCase = caseGraphHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
+  // R103 (REQ-044): the view and the working set's members ask the right to investigate; a reader without it is told the right, with
+  // the way Home, as the choice of a view tells them (`chooseView`), never Page not found.
+  const rightPage = (right: string): void =>
+    void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(503);
@@ -313,6 +317,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase }));
         return;
       }
+      const membersRight = rightRequired(members.status, members.json);
+      if (membersRight !== undefined) return rightPage(membersRight);
       if (refused(members)) return notFound(res);
       const read = members.status === 200 ? readMembers(members.json) : undefined;
       if (read === undefined) throw new Unreadable();
@@ -326,6 +332,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         res.status(409).render("case-map", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase }));
         return;
       }
+      const viewRight = rightRequired(reply.status, reply.json);
+      if (viewRight !== undefined) return rightPage(viewRight);
       if (refused(reply)) return notFound(res);
       const read = reply.status === 200 ? readOpened(caseId, viewId as string, reply.json) : undefined;
       if (read === undefined) throw new Unreadable();
