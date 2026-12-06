@@ -16,6 +16,8 @@
  *  - the graph page's header without the service's name                                       -> FL5
  *  - the Matrix view's rows unreadable (contrast under WCAG 2.2 AA)                            -> FL6
  *  - the full-width variant for the working pages not the window's width less 30px gutters   -> FL7
+ *  - the side column's text not the smaller size (R132: about 16px, headings 16 to 19px), or the page's body text not 19px
+ *    beside it (R132 narrows R80's one text size to this one exception)                       -> FL3
  *  - the face and brand measures shown red on a planted page of the defect's own shape         -> FL0
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -58,6 +60,9 @@ interface Look {
   /** The computed size of each run of body text in `main`, by where it is: in the panel frame, or in the page. */
   panelSizes: number[];
   pageSizes: number[];
+  /** R132: the side column's body text and controls, and its headings, each by its size and where. */
+  side: { size: number; where: string }[];
+  sideHeadings: { size: number; where: string }[];
   smallest: { size: number; where: string } | null;
   header: {
     height: number;
@@ -106,9 +111,17 @@ async function lookOf(html: string, sheet: string, width: number): Promise<Look>
       const panelSizes: number[] = [];
       const pageSizes: number[] = [];
       let smallest: { size: number; where: string } | null = null;
+      const side: { size: number; where: string }[] = [];
+      const sideHeadings: { size: number; where: string }[] = [];
       for (const el of Array.from(document.body.querySelectorAll("*"))) {
         if (ownText(el) === "" || !seen(el)) continue;
         const style = getComputedStyle(el);
+        // R132: the side column's text, its headings apart, a mark left out (it is not text).
+        if (el.closest(".panel-frames__side, .app-side-type") !== null && !el.matches(MARK) && !el.matches(VALUE)) {
+          const at = { size: parseFloat(style.fontSize), where: where(el) };
+          if (el.closest(HEADING) !== null) sideHeadings.push(at);
+          else if (el.matches(BODY_TEXT + ", button, a, span, strong")) side.push(at);
+        }
         if (!el.matches(VALUE) && el.closest(VALUE) === null) {
           const first = (style.fontFamily.split(",")[0] ?? "").replace(/["']/g, "").trim().toLowerCase();
           faces[first] ??= where(el);
@@ -117,6 +130,7 @@ async function lookOf(html: string, sheet: string, width: number): Promise<Look>
         const size = parseFloat(style.fontSize);
         if (!el.matches(MARK) && (smallest === null || size < smallest.size)) smallest = { size, where: where(el) };
         if (!el.matches(BODY_TEXT)) continue;
+        if (el.closest(".app-side-type") !== null) continue;
         (el.closest(".panel-frames") === null ? pageSizes : panelSizes).push(size);
       }
       const banner = document.querySelector("header.app-frame-header");
@@ -145,7 +159,7 @@ async function lookOf(html: string, sheet: string, width: number): Promise<Look>
           serviceName: name === null ? null : (name.textContent ?? "").replace(/\s+/g, " ").trim(),
         };
       }
-      return { brand: document.documentElement.getAttribute("data-brand"), faces, panelSizes, pageSizes, smallest, header };
+      return { brand: document.documentElement.getAttribute("data-brand"), faces, panelSizes, pageSizes, side, sideHeadings, smallest, header };
     });
   } finally {
     await browser.close();
@@ -165,7 +179,46 @@ describe("FL0: the face and brand measures are red on a planted page of the defe
   }, 60_000);
 });
 
+/** R132 (the owner, 6 December 2026, 17:08): what is not at the side column's smaller size, and the page's body text not at 19px. */
+function sideTypeProblems(look: Look): string[] {
+  return [
+    ...look.side.filter((t) => t.size !== 16).map((t) => `side text ${t.size}px: ${t.where}`),
+    ...look.sideHeadings.filter((t) => t.size < 16 || t.size > 19).map((t) => `side heading ${t.size}px: ${t.where}`),
+    ...look.pageSizes.filter((size) => size !== 19).map((size) => `page text ${size}px`),
+  ];
+}
+
+describe("FL0 (R132): the side column's text size is red on a planted page of the defect's own shape (rule 15)", () => {
+  it("finds a side column at the body's 19px, a side heading at 24px, and page text at 16px", async () => {
+    // The shape the owner's print had: the side column's panels in GOV.UK Frontend's 19px body beside the page's own 19px.
+    const html = `<!doctype html><html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk"><head><title>t</title></head>
+<body class="govuk-template__body"><main><p style="font:16px arial">Page text</p><div class="panel-frames"><div class="panel-frames__main"><p style="font:19px arial">Canvas text</p></div><div class="panel-frames__side"><h2 style="font:24px arial">Analyse</h2><p style="font:19px arial">Choose From and To.</p><button style="font:19px arial">Find</button></div></div></main></body></html>`;
+    const problems = sideTypeProblems(await lookOf(html, "", 1280));
+    expect(problems).toEqual(["side text 19px: main > div.panel-frames > div.panel-frames__side > p", "side text 19px: main > div.panel-frames > div.panel-frames__side > button", "side heading 24px: main > div.panel-frames > div.panel-frames__side > h2", "page text 16px"]);
+  }, 60_000);
+});
+
 describe("the frame, with the stylesheet the build writes", () => {
+  it.each([1280, 1440])("FL3 (R132): at %ipx the graph page's side column is at the smaller size, 16px, headings 16 to 19px; the page's body text 19px", async (width) => {
+    const page = await openPage(GRAPH, { recording: "graph", app: { frame: FRAME } });
+    const look = await lookOf(page.html, css, width);
+    expect(look.side.length).toBeGreaterThan(5);
+    expect(sideTypeProblems(look)).toEqual([]);
+  }, 60_000);
+
+  it("FL3b (R132): a side panel outside the panel frame (the case map's, B4) takes the same size by the class app-side-type", async () => {
+    const side = `<div class="app-side-type"><h2 class="govuk-heading-m">Layers</h2><h3 class="govuk-heading-s">Key</h3><p class="govuk-body">Each layer can be shown or hidden.</p><button class="govuk-button govuk-button--secondary">Draw a boundary</button></div>`;
+    const html = `<!doctype html><html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk"><head><title>t</title></head><body class="govuk-template__body"><main><p class="govuk-body">Page text</p>${side}</main></body></html>`;
+    const look = await lookOf(html, css, 1280);
+    expect(look.side.map((t) => t.size)).toEqual([16, 16]);
+    expect(look.sideHeadings.map((t) => t.size)).toEqual([19, 16]);
+    expect(sideTypeProblems(look)).toEqual([]);
+    // Without the class, the same panel is the page's 19px: the class, not the page, makes it smaller.
+    const bare = await lookOf(html.replace('class="app-side-type"', 'class="case-map-side"'), css, 1280);
+    expect(bare.side).toEqual([]);
+    expect(bare.pageSizes).toContain(19);
+  }, 60_000);
+
   it("FL1: <html> carries data-brand=\"govuk\" on Home, a case page and the graph page", async () => {
     for (const [path, rec] of [["/", "home"], ["/cases?case=c-quay", "case-page"], [GRAPH, "graph"]] as const) {
       const page = await openPage(path, { recording: rec, app: { frame: FRAME } });

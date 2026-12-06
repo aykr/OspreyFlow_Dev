@@ -72,6 +72,9 @@ describe("the Inspector as the prototype's graph screen draws it (PV-GRAPH item 
       ["Part of:", "Fenwick Moor Prison"],
     ]);
     expect(links?.items[0]?.link).toEqual({ href: "/cases/graph?case=c-fen&node=g-wing", words: "Wing F", name: "Show Wing F in the Inspector", go: "g-wing" });
+    // An item the canvas cannot name is said by its type, never a link with no words (the review's S1).
+    const unnamed = nodeInspection({ place, nodeId: "g-yard4", details: { ...yard, neighbours: [{ id: "g-x", linkType: "BESIDE", name: "", type: "Person" }] }, contactTypes: [], types, asks: [] });
+    expect(unnamed.parts.find((p) => p.id === "links")?.items[0]?.link).toMatchObject({ words: "A Person with no name", name: "Show A Person with no name in the Inspector" });
     // A caller that knows only how many of each (an older store) still says the count in the title.
     const counted = nodeInspection({ place, nodeId: "g-yard4", details: { ...yard, neighbours: undefined }, contactTypes: [], types, asks: [] });
     expect(counted.parts.find((p) => p.id === "links")?.title).toBe("Links in this case (3)");
