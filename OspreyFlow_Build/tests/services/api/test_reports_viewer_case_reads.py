@@ -98,7 +98,7 @@ def test_the_classes_hold_the_reads_r90_names() -> None:
     for kept in ("save_case_view", "share_case_view", "delete_case_view", "board_match_suggestions",
                  "list_board_promotions", "preview_trend", "list_packs", "seed_route", "search_route",
                  "open_board", "get_dossier_document_route", "get_investigation_access_history",
-                 "explore_counts_route", "link_ends_route", "item_documents_route", "list_sites",
+                 "explore_counts_route", "link_ends_route", "item_documents_route", "item_provenance_route", "list_sites",
                  "list_case_views", "open_case_view", "working_set_members", "get_batch_expansion"):
         assert kept not in names, kept  # fmt: skip
     assert len(opened) >= 10 and len(refused) >= 150

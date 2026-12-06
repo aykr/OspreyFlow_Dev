@@ -993,6 +993,26 @@ class WorkingSetService:
             cluster_id=cluster_id, member_node_ids=sorted(member_ids), pairs=pairs
         )
 
+    async def cluster_of(
+        self, investigation_id: str, principal: Principal, node_id: NodeId
+    ) -> list[NodeId]:
+        """FC4 (ADR-112 Amendment 15): the other members of `node_id`'s cluster in this case, as
+        this reader's canvas is given them (`_reader_clusters`, walked out from this one node): a
+        member they may not see is in no cluster of theirs, so it is never named and never counted.
+        Empty where the item is in no cluster of more than one."""
+        clusters = await self._reader_clusters(investigation_id, principal, touching=[node_id])
+        own = clusters.get(node_id)
+        if own is None:
+            return []
+        return sorted(n for n, cluster in clusters.items() if cluster == own and n != node_id)
+
+    async def holds(self, investigation_id: str, node_id: NodeId) -> bool:
+        """FC4 (ADR-112 Amendment 15, decision 2): whether this case's working set stores
+        `node_id`, by id alone. A caller asks it only of a case the reader may open, about an item
+        the reader may see; the answer alone is never said for any other case."""
+        held, _ = await self._store.held_among(investigation_id, [node_id], [])
+        return node_id in held
+
     async def _reader_clusters(
         self,
         investigation_id: str,

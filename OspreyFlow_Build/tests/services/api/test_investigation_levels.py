@@ -90,6 +90,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/dossier/documents/{document_id}"): V,
     # The security batch S6: an item's documents are a read, at Viewer (and `investigate`).
     ("GET", P + "/nodes/{node_id}/documents"): V,
+    # FC4 (C-2135; ADR-112 Amendment 15): an item's provenance is a read, at Viewer (and `investigate`).
+    ("GET", P + "/nodes/{node_id}/provenance"): V,
     ("GET", P + "/history"): V,
     ("GET", P + "/data-feeds"): V,  # ADR-110 decision 9
     ("GET", P + "/ingest/recipes/{recipe_id}/runs"): V,  # ADR-110 decision 7

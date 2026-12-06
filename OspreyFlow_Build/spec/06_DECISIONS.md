@@ -43223,3 +43223,60 @@ routes that group 3 (`b8078b2ac`) refused them, because Amendment 9's case-read 
    - the pages' R54 sweep (`apps/pages/test/batch8/sweep.test.ts`) reads the Conduit's gates from
      its source, `CASE_GRAPH_READS` among them (B8S7), and holds the graph, the saved views list
      and the map to saying the right (B8S6).
+
+### ADR-112, Amendment 15 (6 December 2026) — one item's provenance: its case-history steps and the other cases its reader may open — ACCEPTED (the conductor's rulings C-2135 and its reserved number, 6 December 2026; FC4)
+
+The owner's R96 asks for a per-item page, "item provenance, opened from the graph". Provenance is
+stored once per item, not per fact (`Provenance.sources`; `Node.properties` is a plain dict), and no
+route read one item's provenance, so FC4 is full stack (its own task line): `GET
+/v1/investigations/{id}/nodes/{node_id}/provenance`, `investigate`, the case at Viewer
+(`services/api/item_provenance.py`; spec 03 §3.6's row). Most of what it says is the item's own
+(its state, first seen, sources, the pipeline that loaded it) and is read as every item read is,
+through the graph adapter as the caller (rule 3), so an item the caller may not see is the same 404
+as one not there. Two of its parts read past the item, and each is a decision recorded here.
+
+**Decision 1: this case's history steps, for one item.** The history store keeps each step's whole
+canvas snapshot, unfiltered (ADR-124 decision 8), and no per-step changes. The route asks the store
+for each step's label, time and one fact, whether its snapshot holds this item's id
+(`InvestigationHistoryStore.steps_holding`: `nodes @> [{"id": …}]`, no body read), and says the
+steps at which that changed: added to the canvas, taken off it. The caller may already see the item,
+so its membership tells them nothing of any other; a step with no snapshot (an edit to the brief) is
+left out, as it never changed the canvas.
+
+**Decision 2: the other cases the caller may open that hold the item — an information flow.** Among
+the cases `InvestigationStore.list_for` gives the caller (the cases they hold a level in, as every
+case list reads them), those whose working set stores the item's id (`held_among`, by id alone) are
+named, by name only. Why the caller learns nothing about cases they cannot open:
+- the cases are filtered to the caller's own before anything else is asked of them, so a case they
+  cannot open is never asked whether it holds the item, and its answer can move nothing;
+- only names are sent: no id, no level, and no count, of the cases named or of any others;
+- past `OTHER_CASES_MOST` (50) of the caller's own cases, the rest are cut and the cut is said in
+  words (`other_cases_limited`, rule 2), counted against the caller's cases alone, so a holder they
+  cannot open can neither take a place under the cap nor make the cut appear;
+- the item itself is one the caller may see (else the route is its 404 before this is asked).
+Tested byte for byte (`tests/services/api/test_item_provenance_route_store.py`): a case the caller
+cannot open, holding the same item, changes the answer by not one byte; at a cap of one, such a case
+beside one they may open leaves the answer as it was without it, nothing said to be cut.
+
+**What else the answer holds, each narrowed first.** The pipeline that loaded the item is named only
+where the caller may open it (`StudioRecipeStore.list_all`, which reads as them); otherwise the part
+is absent exactly as for an item with no run on record, so another unit's pipeline is not said to
+exist. The cluster's other members are those the caller's own canvas collapses with it, by the links
+the adapter gives them (`WorkingSetService.cluster_of`, ADR-124 Amendment 19); a same-as link above
+the caller joins nothing. No load, recipe, run or source id is sent, nor a source's document id,
+locator or excerpt hash (rule 7: documents are shown by title through the documents route alone);
+no account id (who confirmed it). Rule 5: a model-made item says it stays inferred until a person
+confirms it.
+
+**Not covered yet: the dossiers that cite the item.** FS2's dossier store is not on this branch; the
+page names the part as not built. When it is built it needs its own rule 3 cases — a dossier the
+caller may not read leaves no trace, by name, count or order — and R131's version rule for which
+version of a dossier is said to cite the item.
+
+**Tests.** `tests/services/api/test_item_provenance_route_store.py` (the real ArcadeDB and Postgres:
+the whole answer, its keys exact and rule 7 by value; rule 5; the hidden item's 404; the gate and
+the right; the cluster's hidden member and hidden link; another unit's pipeline; the cases above;
+the cap), each case shown red by a plant of its own; the graph port's conformance case that
+`get_nodes` keeps an item's provenance and audit whole
+(`test_get_nodes_keeps_an_items_provenance_and_audit_whole`); the route tables
+(`test_route_rights.py`, `test_investigation_levels.py`, `test_reports_viewer_case_reads.py`).

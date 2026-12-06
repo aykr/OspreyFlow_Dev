@@ -1065,6 +1065,21 @@ class RecipeRunStore:
             external.triggered_by if external else None,
         )
 
+    async def run_of_load(self, load_id: str) -> tuple[str, datetime, datetime | None] | None:
+        """FC4 (ADR-112 Amendment 15): the run that wrote `load_id` (its own load, or a plain
+        pipeline's branch `<run's load>:<source node>`), as its pipeline's id, when it started and
+        when it finished; `None` when no run on record wrote it. For an item's provenance, which
+        names the pipeline only where the reader may open it and never says an id."""
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT recipe_id, started_at, finished_at FROM recipe_runs WHERE load_id = $1 "
+                "OR starts_with($1, load_id || ':') ORDER BY started_at DESC LIMIT 1",
+                load_id,
+            )
+        if row is None:
+            return None
+        return str(row["recipe_id"]), row["started_at"], row["finished_at"]
+
     async def run_as_of_load(self, load_id: str) -> str | None:
         """IS4f (the owner's O4 (a), 29 November 2026): whom the run that wrote `load_id` ran as,
         the principal a row it held because a "use it only" item was not found is run again as on

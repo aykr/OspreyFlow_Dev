@@ -593,6 +593,7 @@ from . import document_reader as document_reader_module
 from . import dossier as dossier_module
 from . import drawn_merge as drawn_merge_module
 from . import guides as guide_files
+from . import item_provenance as item_provenance_module
 from . import kyc as kyc_module
 from . import map_admin as map_admin_module
 from . import model_admin as model_admin_module
@@ -6758,6 +6759,43 @@ async def item_documents_route(
     other case reads here."""
     try:
         return await dossier_module.item_documents(extraction_candidates, graph, node_id, principal)
+    except dossier_module.ItemNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from None
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/nodes/{node_id}/provenance",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def item_provenance_route(
+    investigation: InvestigationViewerDep,
+    node_id: str,
+    principal: PrincipalDep,
+    graph: GraphDep,
+    working_set: WorkingSetDep,
+    history: HistoryDep,
+    recipe_runs: RecipeRunsDep,
+    studio_recipes: StudioRecipesDep,
+    investigations: InvestigationsDep,
+) -> item_provenance_module.ItemProvenance:
+    """One item's provenance, for its Provenance page (FC4; the conductor's ruling C-2135; ADR-112
+    Amendment 15): the item read through the graph adapter as the caller (rule 3), its sources,
+    the pipeline that loaded it by name where the caller may open it, its cluster as their canvas
+    collapses it, this case's steps that brought it on or took it off, and the other cases the
+    caller may open that hold it, by name (decision 2). An item the caller may not see is the same
+    404 as one not there. Not audited, like the other case reads here."""
+    try:
+        return await item_provenance_module.item_provenance(
+            investigation_id=investigation.id,
+            node_id=node_id,
+            principal=principal,
+            graph=graph,
+            working_set=working_set,
+            history=history,
+            runs=recipe_runs,
+            recipes=studio_recipes,
+            cases=investigations,
+        )
     except dossier_module.ItemNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from None
 

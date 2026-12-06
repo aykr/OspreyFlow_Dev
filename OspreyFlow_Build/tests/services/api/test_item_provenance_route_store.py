@@ -112,7 +112,12 @@ class Cases:
     at Viewer; `SHUT` they hold no level in, so it is neither listed nor opened; `STRANGER` holds no
     level in any. Any other id is not a case."""
 
-    NAMES = {CASE: "Harbour inquiry", OTHER: "Quay review", SHUT: "Sealed inquiry", IDLE: "Idle case"}
+    NAMES = {
+        CASE: "Harbour inquiry",
+        OTHER: "Quay review",
+        SHUT: "Sealed inquiry",
+        IDLE: "Idle case",
+    }
 
     def __init__(self, cases: list[str]) -> None:
         self.cases = cases
@@ -147,7 +152,9 @@ class Cases:
         return self._case(investigation_id)
 
     async def list_for(self, principal: Principal) -> list[tuple[Investigation, AccessLevel]]:
-        return [(self._case(c), AccessLevel.VIEWER) for c in self.cases if self._opens(c, principal)]
+        return [
+            (self._case(c), AccessLevel.VIEWER) for c in self.cases if self._opens(c, principal)
+        ]
 
 
 def _handling(classification: str = "OFFICIAL") -> Handling:
@@ -283,7 +290,9 @@ def _same_as(a: str, b: str, *, classification: str | None = None) -> EdgeWrite:
     )
 
 
-async def seed(world: World, *, holders: dict[str, list[str]], same_as: list[tuple[str, str]]) -> None:
+async def seed(
+    world: World, *, holders: dict[str, list[str]], same_as: list[tuple[str, str]]
+) -> None:
     """The world: the items, the pipelines that loaded them, this case's history (the crane seeded,
     the brief edited, the crane removed, then expanded back), and which cases hold which items."""
     recipe = await _pipeline(world, LOADER, PIPELINE, LOAD)
@@ -320,7 +329,9 @@ async def seed(world: World, *, holders: dict[str, list[str]], same_as: list[tup
         )
 
 
-async def ask(world: World, principal: Principal = READER, *, node: str = CRANE, case: str = CASE) -> httpx.Response:
+async def ask(
+    world: World, principal: Principal = READER, *, node: str = CRANE, case: str = CASE
+) -> httpx.Response:
     app.dependency_overrides[get_principal] = lambda: principal
     app.dependency_overrides[get_investigations] = lambda: world.cases
     app.dependency_overrides[get_audit] = Audit
@@ -328,9 +339,13 @@ async def ask(world: World, principal: Principal = READER, *, node: str = CRANE,
     app.dependency_overrides[get_history] = lambda: world.history
     app.dependency_overrides[get_recipe_runs] = lambda: world.runs
     app.dependency_overrides[get_studio_recipes] = lambda: world.recipes
-    app.dependency_overrides[get_working_set] = lambda: WorkingSetService(world.graph, world.working, SCHEME)
+    app.dependency_overrides[get_working_set] = lambda: WorkingSetService(
+        world.graph, world.working, SCHEME
+    )
     try:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
             return await client.get(f"/v1/investigations/{case}/nodes/{node}/provenance")
     finally:
         app.dependency_overrides.clear()
@@ -339,7 +354,9 @@ async def ask(world: World, principal: Principal = READER, *, node: str = CRANE,
 async def _ids(world: World) -> dict[str, str]:
     """The pipeline's id and its run's id, as the stores hold them: neither may reach the answer."""
     async with world.pool.acquire() as conn:
-        row = await conn.fetchrow("SELECT recipe_id, run_id FROM recipe_runs WHERE load_id = $1", LOAD)
+        row = await conn.fetchrow(
+            "SELECT recipe_id, run_id FROM recipe_runs WHERE load_id = $1", LOAD
+        )
     return {"recipe": str(row["recipe_id"]), "run": str(row["run_id"])}
 
 
@@ -393,9 +410,22 @@ async def test_an_items_provenance_reads_whole() -> None:
     assert body["cluster"] is None
     # S2 (the review of the reds): the answer's keys exactly, so no count of any kind can appear.
     assert set(body) == {
-        "node", "state", "stays_inferred", "extracted_by", "extraction_confidence", "first_seen",
-        "last_confirmed", "drawn", "sources_withheld", "sources_per_item", "facts", "loaded", "cluster",
-        "in_this_case", "other_cases", "other_cases_limited",
+        "node",
+        "state",
+        "stays_inferred",
+        "extracted_by",
+        "extraction_confidence",
+        "first_seen",
+        "last_confirmed",
+        "drawn",
+        "sources_withheld",
+        "sources_per_item",
+        "facts",
+        "loaded",
+        "cluster",
+        "in_this_case",
+        "other_cases",
+        "other_cases_limited",
     }
     assert set(body["loaded"]) == {"pipeline", "run_started_at", "run_finished_at"}
     assert all(set(step) == {"label", "created_at", "change"} for step in body["in_this_case"])
@@ -494,7 +524,9 @@ async def test_past_the_cap_the_other_cases_are_cut_and_said_to_be_cut_never_cou
     assert body["other_cases_limited"] is True
 
 
-async def test_a_hidden_holder_is_never_counted_against_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_hidden_holder_is_never_counted_against_the_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """M1 (the review of the reds): at a cap of one, the case the reader may open and one they may not
     both hold the item. The reader's cases are filtered before the cut: the one they may open is named,
     nothing is said to be cut, and the answer is byte for byte the one with no such case."""
@@ -508,7 +540,10 @@ async def test_a_hidden_holder_is_never_counted_against_the_cap(monkeypatch: pyt
         await world.working.add_nodes(SHUT, [_stub(CRANE)])
         holding = await ask(world)
     assert without.status_code == 200, without.text
-    assert (without.json()["other_cases"], without.json()["other_cases_limited"]) == ([{"name": "Quay review"}], False)
+    assert (without.json()["other_cases"], without.json()["other_cases_limited"]) == (
+        [{"name": "Quay review"}],
+        False,
+    )
     assert (holding.status_code, holding.content) == (without.status_code, without.content)
 
 
