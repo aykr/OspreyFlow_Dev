@@ -106,13 +106,15 @@ async def _connected_valkey() -> Valkey:
     cannot reach a running deployment's Valkey, and then fails here, saying why, and not on the
     first command with a bare connection error."""
     port = int(os.environ.get("VALKEY_PORT", "6379"))
-    client = Valkey(host="localhost", port=port, db=0)
+    # `VALKEY_HOST`, as the other store cases read it (localhost when unset, as CI's service runs).
+    host = os.environ.get("VALKEY_HOST", "localhost")
+    client = Valkey(host=host, port=port, db=0)
     try:
         await client.ping()
     except Exception as error:
         await client.aclose()
         pytest.fail(
-            f"no Valkey at localhost:{port} (VALKEY_PORT): these cases need one; "
+            f"no Valkey at {host}:{port} (VALKEY_HOST, VALKEY_PORT): these cases need one; "
             f"{type(error).__name__}: {error}",
             pytrace=False,
         )
@@ -364,7 +366,7 @@ async def test_a_case_written_before_the_index_existed_is_indexed_on_first_read(
     assert working_store.access_index_rebuilds == 1 and again.epoch == first.epoch
 
 
-async def test_the_index_keys_expire_with_the_case_and_clear_removes_them(
+async def test_the_index_keys_stay_with_the_case_and_clear_removes_them(
     indexed_store: tuple[ValkeyWorkingSetStore, Valkey, str],
 ) -> None:
     working_store, client, case = indexed_store
@@ -380,8 +382,10 @@ async def test_the_index_keys_expire_with_the_case_and_clear_removes_them(
         "edge_counts",
         "adjacency",
     )
+    # R96: a case's items stay until removed (spec 03 §4, amended 6 December 2026): no key of its set has an expiry (-1), so a set
+    # nobody touches for a day is still there. Until then each had 24 hours, and the Preview's demo graph opened empty.
     for part in parts:
-        assert await client.ttl(f"ws:{case}:{part}") > 0, part
+        assert await client.ttl(f"ws:{case}:{part}") == -1, part
 
     await working_store.clear(case)
 
@@ -762,12 +766,13 @@ async def test_a_rebuild_never_changes_an_existing_signatures_number(
     await assert_index_matches_bodies(working_store, case, "after the rebuild")
 
 
-async def test_a_write_sets_every_keys_expiry_in_its_own_script_and_needs_no_second_trip(
+async def test_a_write_keeps_every_key_in_its_own_script_and_needs_no_second_trip(
     indexed_store: tuple[ValkeyWorkingSetStore, Valkey, str],
 ) -> None:
-    """Violation caught: a write followed by a separate pipeline to refresh the TTLs, a round trip
-    for each write and a window in which the keys the script did not touch are not refreshed. The
-    script takes the sequence, delta and threshold keys too."""
+    """Violation caught: a write followed by a separate pipeline for the keys' lifetimes, a round trip
+    for each write and a window in which the keys the script did not touch keep an expiry. The script
+    takes the sequence, delta and threshold keys too, and removes any expiry they hold (one an older
+    Conduit set: R96, spec 03 §4 amended), so a set untouched past a day is still there."""
     working_store, client, case = indexed_store
     await working_store.add_nodes(case, [index_node("a")])
     await working_store.next_seq(case)
@@ -787,9 +792,35 @@ async def test_a_write_sets_every_keys_expiry_in_its_own_script_and_needs_no_sec
     finally:
         client.pipeline = real  # type: ignore[method-assign]
 
-    assert pipelines == [], "the write needed no pipeline of its own for the TTLs"
+    assert pipelines == [], "the write needed no pipeline of its own for the keys' lifetimes"
     for part in ("seq", "threshold", "nodes", "access_nodes", "node_counts", "access_meta"):
-        assert await client.ttl(f"ws:{case}:{part}") > 1_000, part
+        assert await client.ttl(f"ws:{case}:{part}") == -1, part
+
+
+async def test_an_upgrade_keeps_every_case_set_an_older_conduit_left_to_expire(
+    indexed_store: tuple[ValkeyWorkingSetStore, Valkey, str],
+) -> None:
+    """Violation caught: the expiry gone from new writes only, so a case nobody writes to after the
+    upgrade still loses its set when the 24 hours an older Conduit gave it run out (the Preview's demo
+    graph, 6 December 2026). The Conduit's start removes every `ws:` key's expiry
+    (`ValkeyWorkingSetStore.keep_every_case`), and touches no other key."""
+    working_store, client, case = indexed_store
+    await working_store.add_nodes(case, [index_node("a"), index_node("b")])
+    await working_store.add_edges(case, [index_edge("ab", "a", "b")])
+    keys = [k.decode() if isinstance(k, bytes) else str(k) async for k in client.scan_iter(match=f"ws:{case}:*")]
+    assert len(keys) > 5
+    for key in keys:
+        await client.expire(key, 86_400)
+    other = f"not-a-working-set-{case}"
+    await client.set(other, "1", ex=600)
+    try:
+        kept = await working_store.keep_every_case()
+        assert kept >= len(keys)
+        for key in keys:
+            assert await client.ttl(key) == -1, key
+        assert await client.ttl(other) > 0, "a key outside the working sets was touched"
+    finally:
+        await client.delete(other)
 
 
 def _add_nodes_args(*nodes: Node) -> list[object]:

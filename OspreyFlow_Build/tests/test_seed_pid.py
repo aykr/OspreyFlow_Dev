@@ -1003,6 +1003,69 @@ async def test_a_subject_with_a_picture_history_is_not_touched() -> None:
     assert all(not a[0].endswith(value) for a in fake.attached)
 
 
+# WP-DEMO (6 December 2026; the conductor's (C), on B1's finding `2026-12-06_0941_b1-graph-empty.md`): the demo case's graph opens
+# drawn on a fresh seed and after every reset, with the Vance network the Preview's graph held (about 11 items and 18 links), never
+# empty. Each item is found by reference, as the pictures are; the links are the ones among them that the reader may see.
+
+
+class _Starting:
+    def __init__(self, missing: set[str] | None = None) -> None:
+        self.missing = missing or set()
+        self.added: list[list[str]] = []
+        self.linked: list[list[str]] = []
+
+    async def find(self, entity_type: str, identifier: str, value: str) -> Any:
+        return None if value in self.missing else SimpleNamespace(id=f"stored-{entity_type}-{value}")
+
+    async def add(self, ids: list[str]) -> int:
+        self.added.append(list(ids))
+        return len(ids)
+
+    async def link(self, ids: list[str]) -> int:
+        self.linked.append(list(ids))
+        return 18
+
+
+def test_the_starting_graph_is_the_vance_network_each_item_a_plan_entity_with_a_reference() -> None:
+    assert seed_pid.STARTING_GRAPH == (
+        "principal", "brother", "third_member", "mother", "sister", "ocg:larkhill-lane", "pin:brother", "est:fenwick-moor",
+        "cell:F1-11", "yard:03",
+    )  # fmt: skip
+    for key in seed_pid.STARTING_GRAPH:
+        PLAN.entity(key)
+        entity_type, identifier, value = seed_pid.identity_of(PLAN, key)
+        assert entity_type and identifier and value, key
+
+
+async def test_the_seed_puts_the_starting_items_on_the_case_s_graph_with_the_links_among_them() -> None:
+    fake = _Starting()
+    summary = await seed_pid.seed_starting_graph(PLAN, find=fake.find, add=fake.add, link=fake.link)
+    ids = [f"stored-{t}-{v}" for t, _, v in (seed_pid.identity_of(PLAN, k) for k in seed_pid.STARTING_GRAPH)]
+    assert fake.added == [ids], "every starting item put on the graph, by the id the store holds, in one add"
+    assert fake.linked == [ids], "the links among them added, once"
+    assert (summary.items, summary.links, summary.missing) == (10, 18, [])
+    assert summary.ok
+    assert seed_pid.starting_graph_lines(summary) == ["The case's graph: 10 items and 18 links drawn to start with."]
+
+
+async def test_a_starting_item_not_found_is_named_and_fails_the_seed() -> None:
+    _, _, value = seed_pid.identity_of(PLAN, "yard:03")
+    fake = _Starting(missing={value})
+    summary = await seed_pid.seed_starting_graph(PLAN, find=fake.find, add=fake.add, link=fake.link)
+    assert summary.missing == ["yard:03"] and summary.items == 9
+    assert not summary.ok
+
+
+def test_the_reset_puts_the_starting_graph_back_and_says_so() -> None:
+    """The reset's notes no longer say it cannot undo the working sets wholesale: it puts the starting items back (`_reset`)."""
+    assert "  - The contents of working sets." not in seed_pid.CANNOT_UNDO
+    source = Path(seed_pid.__file__).read_text(encoding="utf-8")
+    reset = source[source.index("async def _reset("):source.index("async def _set_watches_quietly(")]
+    assert "seed_starting_graph(" in reset
+    seed = source[source.index("async def _seed_into("):source.index("async def check_case(")]
+    assert "seed_starting_graph(" in seed
+
+
 async def test_a_subject_not_found_is_counted_and_fails_the_seed() -> None:
     first = PLAN.picture_subjects[0]
     _, _, value = seed_pid.identity_of(PLAN, first)
@@ -1901,7 +1964,8 @@ async def test_the_reset_says_what_it_cannot_undo(tmp_path: Path) -> None:
         "last run",
         "alerts and the cases they opened",
         "review-queue findings",
-        "contents of working sets",
+        # WP-DEMO (6 December 2026): the reset puts the starting graph back, and cannot undo what was drawn on it since.
+        "what was put on the case's graph since the seed",
         "hotlists and saved patterns",
         "climbing version number",
         "recipe repository",
@@ -2500,7 +2564,18 @@ def _wire_the_seed(
     monkeypatch.setattr(seed_pid, "write_listed_files", lambda plan, root: files)
     monkeypatch.setattr(seed_pid, "run_recipe_as", run_recipe_as)
     monkeypatch.setattr(seed_pid, "commit_recipe_file", commit)
-    monkeypatch.setattr(seed_pid, "WorkingSetService", lambda *a, **k: None)
+    class Working:
+        """The case's working set, for the starting graph (WP-DEMO): what is put on it, and as whom."""
+
+        def __init__(self, *a: Any, **k: Any) -> None: ...
+
+        async def add_by_ids(self, case: str, ids: Any, links: Any, principal: Principal) -> None:
+            log.append(("starting graph", len(ids)))
+
+        async def links_among(self, case: str, principal: Principal, ids: Any) -> Any:
+            return SimpleNamespace(added=0)
+
+    monkeypatch.setattr(seed_pid, "WorkingSetService", Working)
     monkeypatch.setattr(seed_pid, "ValkeyWorkingSetStore", lambda *a, **k: None)
     monkeypatch.setattr(seed_pid, "EntityPictureService", Pictures)
     queue = _Queue()
