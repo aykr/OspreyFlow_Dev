@@ -39,6 +39,7 @@ from schemas.domain import Principal
 from schemas.rights import (
     ADMINISTRATION_RIGHTS,
     CUSTOM_ROLE_PREFIX,
+    RETIRED_RIGHTS,
     SINGLE_RIGHT_PREFIX,
     Right,
     forbidden_pairs_in,
@@ -97,6 +98,19 @@ _BUILT_IN_NAMES = frozenset(
     }
 )
 _RIGHT_VALUES = {r.value: r for r in Right}
+#: A right as a stored role names it: a retired right as its successor (FC8, R127 Q3).
+_STORED = {**{name: right for name, right in RETIRED_RIGHTS.items()}, **_RIGHT_VALUES}
+
+
+def _stored_rights(names: Sequence[str]) -> list[Right]:
+    """A stored role's rights, each once, in its order: a retired right read as the right that
+    replaced it, any other name this deployment does not know left out."""
+    out: list[Right] = []
+    for name in names:
+        right = _STORED.get(name)
+        if right is not None and right not in out:
+            out.append(right)
+    return out
 
 
 def name_key(name: str) -> str:
@@ -227,7 +241,7 @@ def _role(row: asyncpg.Record, team: Team | None = None, holders: int = 0) -> Cu
         id=row["id"],
         name=row["name"],
         version=row["version"],
-        rights=[_RIGHT_VALUES[r] for r in row["rights"] if r in _RIGHT_VALUES],
+        rights=_stored_rights(row["rights"]),
         changed_by=row["changed_by"],
         changed_at=row["changed_at"],
         holders=holders,
@@ -297,10 +311,7 @@ class CustomRoleStore:
                 rows = await conn.fetch(
                     "SELECT id, rights FROM custom_roles WHERE id = ANY($1::text[])", list(ids)
                 )
-        return {
-            r["id"]: frozenset(_RIGHT_VALUES[x] for x in r["rights"] if x in _RIGHT_VALUES)
-            for r in rows
-        }
+        return {r["id"]: frozenset(_stored_rights(r["rights"])) for r in rows}
 
     async def expand(self, principal: Principal) -> Principal:
         ids = custom_role_ids(principal.roles)

@@ -493,8 +493,6 @@ from schemas.promotions import (
     Promotion,
     PromotionDecision,
     PromotionDetails,
-    PromotionInput,
-    PromotionSheet,
     RemovedCaseLayer,
     RemovedCaseLayers,
     TypeChoice,
@@ -5432,11 +5430,12 @@ async def delete_case_view(
 # first, so a reader with no level on the case is refused as for a case that does not exist; the
 # registry and the views store answer only by case, and every element is read through the
 # reader's principal, scoped to the case's read set and filtered in the adapter (rule 3). Reading a
-# board needs the case's level and `investigate`; drawing needs Editor and `draw_on_boards`.
+# board needs the case's level and `investigate`; drawing needs Editor and `submit_data` (R94,
+# R127 Q3; FC8): each item drawn is submitted data, Added by its drawer.
 
-#: Drawing needs reading too: a role holding `draw_on_boards` without `investigate` would make a
+#: Drawing needs reading too: a role holding `submit_data` without `investigate` would make a
 #: board it could not open (the orchestrator's review of L3.3, finding 6).
-_DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]
+_DRAWS = [Depends(require_right(Right.SUBMIT_DATA)), Depends(require_right(Right.INVESTIGATE))]
 _READS_BOARDS = [Depends(require_right(Right.INVESTIGATE))]
 
 
@@ -5767,10 +5766,6 @@ async def open_board(
     return opened.model_copy(
         update={
             "may_draw": may_draw,
-            # Exactly the promotion routes' check (the orchestrator's review, minor 7): the board's
-            # own creator (`own_board`), `_PROMOTES`' rights and the case's Author level.
-            "may_promote": board.created_by == principal.id
-            and await _may_promote(investigation.id, principal, investigations),
             "grading_scheme": grading.scheme,
             "grading_grades": grading.grades,
         }
@@ -5791,22 +5786,7 @@ def _graded_in_the_deployments_scheme(given: Grading | None, grading: GradingSet
 
 
 def _may_draw(principal: Principal) -> bool:
-    return Right.DRAW_ON_BOARDS in rights_for(principal.roles)
-
-
-async def _may_promote(
-    investigation_id: str, principal: Principal, investigations: InvestigationStore
-) -> bool:
-    """`_PROMOTES`' rights and the case's Author level (`InvestigationAuthorDep`), as asked of a
-    promotion route."""
-    held = rights_for(principal.roles)
-    if Right.PROMOTE_TO_DATASET not in held or Right.INVESTIGATE not in held:
-        return False
-    try:
-        await investigations.get_authorized(investigation_id, principal, need=AccessLevel.AUTHOR)
-    except (InvestigationNotFoundError, InsufficientAccessError):
-        return False
-    return True
+    return Right.SUBMIT_DATA in rights_for(principal.roles)
 
 
 @app.post("/v1/investigations/{investigation_id}/boards/{board_id}/share", dependencies=_DRAWS)
@@ -6122,16 +6102,14 @@ async def list_drawn_watches(
 
 # --- promotion (ADR-143 decisions 8 and 10; Amendment 2 decision 1; spec 03 §3.1d; L3.4) --------
 #
-# Promoting needs the case's Author level and `promote_to_dataset` (ADR-112 Amendment 4, I12), on
-# the promoter's own board. The Studio's *Analyst promotions* list is behind the dataset's own gate
+# Promoting from a board is gone (R94, R127 Q3; FC8): each item drawn is submitted data, verified
+# and merged on its own; the board's *Promote…* sheet and its POST went with `promote_to_dataset`.
+# A promotion in flight is still listed on its board and decided (R127 Q2). The Studio's *Analyst
+# promotions* list is behind the dataset's own gate
 # and `review_promotions`; deciding also needs to be one of the dataset's Authors, never the
 # proposer. A removed case's layer is merged or deleted by one of the dataset's Authors (ADR-145
 # Amendment 4 decision 3: owning, no Studio right), or deleted by an administrator.
 
-_PROMOTES = [
-    Depends(require_right(Right.PROMOTE_TO_DATASET)),
-    Depends(require_right(Right.INVESTIGATE)),
-]
 _REVIEWS = [Depends(require_right(Right.REVIEW_PROMOTIONS))]
 #: A removed case's layer merged or deleted by one of the dataset's Authors: a write, so it names
 #: a right every Author holds and a Reports Viewer does not (ADR-112: a Reports Viewer is refused
@@ -6231,50 +6209,6 @@ async def _audit_promotion(
         resolved_query=query,
         result_cardinality=count,
     )
-
-
-@app.get(
-    "/v1/investigations/{investigation_id}/boards/{board_id}/promotion-sheet",
-    dependencies=_PROMOTES,
-)
-async def promotion_sheet(
-    investigation: InvestigationAuthorDep,
-    board_id: str,
-    principal: PrincipalDep,
-    boards: BoardsDep,
-    promotions: PromotionsDep,
-) -> PromotionSheet:
-    """*Promote…* (decision 8): the board's drawn items not yet promoted, each with every check it
-    fails, the undecided matches as warnings, and how it will be recorded."""
-    board = await boards.own_board(investigation.id, board_id, principal.id)
-    return await promotions.sheet(board, principal)
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/boards/{board_id}/promotions",
-    status_code=status.HTTP_201_CREATED,
-    dependencies=_PROMOTES,
-)
-async def promote_drawn_items(
-    investigation: InvestigationAuthorDep,
-    board_id: str,
-    body: PromotionInput,
-    principal: PrincipalDep,
-    boards: BoardsDep,
-    promotions: PromotionsDep,
-    audit: AuditDep,
-) -> Promotion:
-    """*Promote*: every check run again here, then one load, committed at once or sent for review
-    under the dataset's policy (ADR-145 decision 8)."""
-    board = await boards.own_board(investigation.id, board_id, principal.id)
-    record = await promotions.promote(board, body.item_ids, principal)
-    await _audit_promotion(
-        audit, principal, "promote_drawn_items", investigation.id,
-        len(record.node_ids) + len(record.edge_ids), board_id=board_id,
-        promotion_id=record.id, load_id=record.load_id, dataset_id=record.dataset_id,
-        status=record.status, node_ids=list(record.node_ids), edge_ids=list(record.edge_ids),
-    )  # fmt: skip
-    return await promotions.view(record, principal, with_board=True, show_case=True)
 
 
 @app.get(

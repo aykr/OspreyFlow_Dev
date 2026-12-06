@@ -178,12 +178,8 @@ class BoardOpened(BaseModel):
     grading_scheme: GradingScheme = "5x5x5"
     #: Its parts' grades (ADR-143 Amendment 6: a scheme file's are known only from here).
     grading_grades: GradingSchemeAnswer | None = None
-    #: Whether this reader may draw on it (its creator, holding `draw_on_boards`).
+    #: Whether this reader may draw on it (its creator, holding `submit_data`: R94, R127 Q3; FC8).
     may_draw: bool = False
-    #: Whether this reader may promote from it (CARRIES, docs D2a): one who may draw on it, at the
-    #: case's Author level, holding `promote_to_dataset` (the promotion routes' own conditions; they
-    #: still refuse whatever this says).
-    may_promote: bool = False
 
 
 class DrawnItemMade(BaseModel):
