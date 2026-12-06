@@ -34,6 +34,10 @@ test.describe("the Analyse panel by keyboard", () => {
         await page.keyboard.press("Enter");
         await expect(page.locator("#analyse [data-analyse-said]")).toHaveText("2 steps, shown on the graph:");
         await expect(page.locator("#analyse [data-analyse-steps] li")).toHaveText(["Vance, Ryan", "USES → Seized handset", "CALLED → 07700 900418"]);
+        // "Shown on the graph": the route's three items lit, the rest quiet, as Find paths lights a route (`lightRoute`).
+        const canvas = page.getByRole("application", { name: "The case's live graph" });
+        await expect(canvas).toHaveAttribute("data-path-lit", "3");
+        await expect(canvas).not.toHaveAttribute("data-path-quiet", "0");
         registerCovered("ANALYSE_ACTIONS", "find-how-two-items-are-connected-by-keyboard");
       },
       { analyse: ANALYSE_WORLD },
