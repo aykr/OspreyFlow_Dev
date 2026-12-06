@@ -118,10 +118,10 @@ def rig() -> Iterator[_Rig]:
 #: Every route that changes the purpose: (method, path under the case, body). Each is Author's.
 WRITES = [
     ("PUT", "/purpose", {"text": "A purpose"}),
-    ("POST", "/questions", {"text": "A question"}),
-    ("PUT", "/questions/q-1", {"text": "Changed"}),
-    ("DELETE", "/questions/q-1", None),
-    ("PUT", "/questions/q-1/status", {"status": "answered", "dossiers": ["d-1"]}),
+    ("POST", "/purpose/questions", {"text": "A question"}),
+    ("PUT", "/purpose/questions/q-1", {"text": "Changed"}),
+    ("DELETE", "/purpose/questions/q-1", None),
+    ("PUT", "/purpose/questions/q-1/status", {"status": "answered", "dossiers": ["d-1"]}),
 ]
 
 
@@ -130,7 +130,7 @@ def _send(client: TestClient, method: str, path: str, body: object, case: str = 
 
 
 def _one_question(rig: _Rig) -> str:
-    made = rig.as_(AUTHOR).client.post(f"{C}/questions", json={"text": "Who orchestrates?"})
+    made = rig.as_(AUTHOR).client.post(f"{C}/purpose/questions", json={"text": "Who orchestrates?"})
     assert made.status_code == 201, made.text
     rig.audit.records.clear()
     rig.history.steps.clear()
@@ -139,7 +139,7 @@ def _one_question(rig: _Rig) -> str:
 
 def test_a_viewer_reads_the_purpose(rig: _Rig) -> None:
     rig.as_(AUTHOR).client.put(f"{C}/purpose", json={"text": "Who moves the money?"})
-    rig.as_(AUTHOR).client.post(f"{C}/questions", json={"text": "Who orchestrates?"})
+    rig.as_(AUTHOR).client.post(f"{C}/purpose/questions", json={"text": "Who orchestrates?"})
     read = rig.as_(VIEWER).client.get(f"{C}/purpose")
     assert read.status_code == 200, read.text
     assert read.json() == {
@@ -204,12 +204,12 @@ def test_each_change_is_audited_by_id_and_is_one_history_step(rig: _Rig) -> None
     question = _one_question(rig)
     steps = [
         ("PUT", "/purpose", {"text": "A purpose no audit may hold"}, "case_purpose_set"),
-        ("PUT", f"/questions/{question}", {"text": "Words no audit may hold"}, "case_question_edit"),
-        ("PUT", f"/questions/{question}/status", {"status": "answered", "dossiers": ["d-1"]},
+        ("PUT", f"/purpose/questions/{question}", {"text": "Words no audit may hold"}, "case_question_edit"),
+        ("PUT", f"/purpose/questions/{question}/status", {"status": "answered", "dossiers": ["d-1"]},
          "case_question_answered"),
-        ("PUT", f"/questions/{question}/status", {"status": "open"}, "case_question_reopened"),
-        ("DELETE", f"/questions/{question}", None, "case_question_remove"),
-        ("POST", "/questions", {"text": "Another"}, "case_question_add"),
+        ("PUT", f"/purpose/questions/{question}/status", {"status": "open"}, "case_question_reopened"),
+        ("DELETE", f"/purpose/questions/{question}", None, "case_question_remove"),
+        ("POST", "/purpose/questions", {"text": "Another"}, "case_question_add"),
     ]  # fmt: skip
     for method, path, body, action in steps:
         rig.audit.records.clear()
@@ -225,16 +225,16 @@ def test_each_change_is_audited_by_id_and_is_one_history_step(rig: _Rig) -> None
 def test_the_limits_and_rule_5_are_refused_in_words(rig: _Rig) -> None:
     client = rig.as_(AUTHOR).client
     for n in range(MAX_QUESTIONS):
-        assert client.post(f"{C}/questions", json={"text": f"Q{n}"}).status_code == 201
-    over = client.post(f"{C}/questions", json={"text": "One more"})
+        assert client.post(f"{C}/purpose/questions", json={"text": f"Q{n}"}).status_code == 201
+    over = client.post(f"{C}/purpose/questions", json={"text": "One more"})
     assert (over.status_code, over.json()["error"]) == (409, "too_many_questions")
     assert f"at most {MAX_QUESTIONS} questions" in over.json()["detail"]
-    named_none = client.put(f"{C}/questions/q-1/status", json={"status": "answered"})
+    named_none = client.put(f"{C}/purpose/questions/q-1/status", json={"status": "answered"})
     assert (named_none.status_code, named_none.json()["error"]) == (422, "dossier_required")
     # Rule 5: words never carry a status, and a reopening names no dossier.
-    smuggled = client.put(f"{C}/questions/q-1", json={"text": "x", "status": "answered"})
+    smuggled = client.put(f"{C}/purpose/questions/q-1", json={"text": "x", "status": "answered"})
     assert smuggled.status_code == 422
-    reopened = client.put(f"{C}/questions/q-1/status", json={"status": "open", "dossiers": ["d"]})
+    reopened = client.put(f"{C}/purpose/questions/q-1/status", json={"status": "open", "dossiers": ["d"]})
     assert reopened.status_code == 422
     long = client.put(f"{C}/purpose", json={"text": "x" * 2001})
     assert (long.status_code, long.json()["error"]) == (422, "invalid_purpose_text")
@@ -247,14 +247,14 @@ def test_an_answer_names_only_what_its_person_may_read(rig: _Rig) -> None:
     question = _one_question(rig)
     client = rig.as_(AUTHOR).client
     hidden = rig.dossiers.readers.pop("d-secret")
-    refused = client.put(f"{C}/questions/{question}/status",
+    refused = client.put(f"{C}/purpose/questions/{question}/status",
                          json={"status": "answered", "dossiers": ["d-secret"]})  # fmt: skip
-    missing = client.put(f"{C}/questions/{question}/status",
+    missing = client.put(f"{C}/purpose/questions/{question}/status",
                          json={"status": "answered", "dossiers": ["d-none"]})  # fmt: skip
     assert refused.status_code == missing.status_code == 404
     assert refused.json() == missing.json()
     rig.dossiers.readers["d-secret"] = hidden
-    done = client.put(f"{C}/questions/{question}/status",
+    done = client.put(f"{C}/purpose/questions/{question}/status",
                       json={"status": "answered", "dossiers": ["d-secret", "d-open"]})  # fmt: skip
     assert done.status_code == 200, done.text
     seen = rig.as_(VIEWER).client.get(f"{C}/purpose").json()["questions"][0]

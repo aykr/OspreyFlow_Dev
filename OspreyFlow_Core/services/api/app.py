@@ -673,10 +673,14 @@ from .case_brief import (
 )
 from .case_brief_resolvers import title_resolvers
 from .case_purpose import (
+    CasePurpose,
     CasePurposeError,
     CasePurposeService,
     CasePurposeStore,
     InMemoryCasePurposes,
+    PurposeTextBody,
+    QuestionStatusBody,
+    check_new,
 )
 from .case_views import (
     CaseViewStore,
@@ -4567,6 +4571,10 @@ class CreateInvestigationInput(BaseModel):
     #: which reads as the POLE core model; a list, empty included, is a choice. An unknown pack is a
     #: 422.
     domains: list[DomainPack] | None = None
+    #: R97 (FS5): the case's optional purpose and questions, checked whole before the case is made
+    #: (`case_purpose.check_new`: each limit refused by name, never cut) and written with it.
+    purpose: str | None = None
+    questions: list[str] | None = None
 
 
 @app.post(
@@ -4580,6 +4588,7 @@ async def create_investigation(
     datasets: DatasetsDep,
     models: TargetModelsDep,
     audit: AuditDep,
+    case_purpose: CasePurposeDep,
     body: CreateInvestigationInput | None = None,
 ) -> Investigation:
     """Needs no grant: whoever creates a case is its first Author (ADR-052 §4). The name is
@@ -4599,6 +4608,9 @@ async def create_investigation(
     own = {d.id for d in await datasets.list_for(principal)}
     if not set(named) <= own:
         raise DatasetRefusedError("not every dataset is one of this unit's")
+    purpose = (body.purpose or "") if body is not None else ""
+    questions = list(body.questions or []) if body is not None else []
+    check_new(purpose, questions)  # R97: refused whole before the case exists
     # ADR-126 Amendment 2: a case reading a dataset with a live model takes its packs from the
     # model, so packs sent with it are not stored (they would only stand again were the model
     # gone, which it never is). They are kept for a dataset with no model yet (Amendment 3).
@@ -4614,6 +4626,9 @@ async def create_investigation(
         resolved_query={"dataset_ids": list(named)},
         result_cardinality=1,
     )
+    if purpose.strip() or questions:
+        # R97: the creator is the case's first Author, so the purpose is theirs to write.
+        await case_purpose.start(investigation.id, principal, purpose, questions)
     return await with_derived_packs(investigation, datasets, models)
 
 
@@ -9407,6 +9422,160 @@ async def reject_email_candidate_route(
     )
     return RejectedResponse()
 
+
+
+# --- the case's purpose and questions (R97; FS5) -------------------------------------------------
+#
+# Read at Viewer by anyone who may read the case, every change at Author with `work_cases` (as the
+# brief's). The service's own docstring has the rules: rule 3 (a dossier the reader may not read is
+# not there), rule 5 (only `set_case_question_status_route` marks a question answered, naming its
+# dossiers), rule 2 (a limit is refused by name). Each change is audited by id, never by text, and
+# is one History step (`_record_purpose_edit`). The questions sit under `/purpose`: the case's
+# `/questions` are Ask & Chat's.
+
+
+async def _purpose_changed(
+    audit: AuditWriter,
+    history: InvestigationHistoryStore,
+    principal: Principal,
+    case_id: str,
+    action: str,
+    **query: Any,
+) -> None:
+    await audit.record(
+        principal=principal,
+        action=action,
+        investigation_id=case_id,
+        resolved_query=query,
+        result_cardinality=1,
+    )
+    await _record_purpose_edit(history, case_id, principal)
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/purpose",
+    dependencies=[Depends(require_case_read())],
+)
+async def get_case_purpose_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, case_purpose: CasePurposeDep
+) -> CasePurpose:
+    """The purpose and questions as this reader may read them. Not audited, as the brief's read."""
+    return await case_purpose.read(investigation.id, principal)
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/purpose",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def set_case_purpose_route(
+    investigation: InvestigationAuthorDep,
+    body: PurposeTextBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Set or clear (an empty text) the case's purpose."""
+    held = await case_purpose.set_purpose(investigation.id, principal, body.text)
+    await _purpose_changed(audit, history, principal, investigation.id, "case_purpose_set")
+    return held
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/purpose/questions",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def add_case_question_route(
+    investigation: InvestigationAuthorDep,
+    body: PurposeTextBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Add a question, open; a 21st is 409 `too_many_questions`."""
+    held = await case_purpose.add_question(investigation.id, principal, body.text)
+    await _purpose_changed(
+        audit, history, principal, investigation.id, "case_question_add",
+        question_id=held.questions[-1].id,
+    )  # fmt: skip
+    return held
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def edit_case_question_route(
+    investigation: InvestigationAuthorDep,
+    question_id: str,
+    body: PurposeTextBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """New words for a question; its answer stays."""
+    held = await case_purpose.edit_question(investigation.id, question_id, principal, body.text)
+    await _purpose_changed(
+        audit, history, principal, investigation.id, "case_question_edit", question_id=question_id
+    )
+    return held
+
+
+@app.delete(
+    "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def remove_case_question_route(
+    investigation: InvestigationAuthorDep,
+    question_id: str,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Remove a question, with its answer."""
+    held = await case_purpose.remove_question(investigation.id, question_id, principal)
+    await _purpose_changed(
+        audit, history, principal, investigation.id, "case_question_remove", question_id=question_id
+    )
+    return held
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/purpose/questions/{question_id}/status",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def set_case_question_status_route(
+    investigation: InvestigationAuthorDep,
+    question_id: str,
+    body: QuestionStatusBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Rule 5: the one route that marks a question answered, a person's request naming the dossiers
+    that answer it (each one this person may read in this case: rule 3), or opens it again. No model
+    path reaches it (`test_case_purpose_status.py`)."""
+    if body.status == "answered":
+        held = await case_purpose.answer(investigation.id, question_id, principal, body.dossiers)
+        action = "case_question_answered"
+    else:
+        if body.dossiers:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"error": "dossiers_with_open",
+                        "message": "A question opened again names no dossier."},
+            )  # fmt: skip
+        held = await case_purpose.reopen(investigation.id, question_id, principal)
+        action = "case_question_reopened"
+    await _purpose_changed(
+        audit, history, principal, investigation.id, action, question_id=question_id
+    )
+    return held
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #
