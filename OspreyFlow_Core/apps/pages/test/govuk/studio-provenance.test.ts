@@ -43,11 +43,13 @@ const REPORT = {
   },
 };
 
-const RIGHTS = [...ALL_RIGHTS];
+// The promotions read asks review_promotions, which ALL_RIGHTS leaves out.
+const RIGHTS = [...ALL_RIGHTS, "review_promotions"];
 const open: World[] = [];
 async function make(over: Parameters<typeof person>[0] = {}): Promise<World> {
   const w = await world(person({ rights: RIGHTS, provenance: REPORT, ...over }), [], { tree: "govuk", pages: ALL_PAGES });
   seedPromotions(w.me, {
+    author: true,
     promotions: [
       promotion({ id: "p-new", status: "committed", proposed_by_name: "Priya Shah", reviewed_by_name: "Alex Morgan", reviewed_at: iso(2), case_name: "Fenwick Moor throw-overs", nodes: 2, links: 1 }),
       promotion({ id: "p-no", status: "rejected", proposed_by_name: "Alex Morgan", reviewed_by_name: "Priya Shah", reviewed_at: iso(3), case_name: "Fenwick Moor throw-overs", nodes: 1, links: 0 }),

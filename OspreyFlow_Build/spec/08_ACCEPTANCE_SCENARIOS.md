@@ -4547,6 +4547,19 @@ the React words and the `studio-frame` and `studio-releases` rows of `apps/pages
 | SO2 | Check then import with scripts off: the same flow as SK2 with scripts switched off, the folder sent as a form with its paths. | `apps/workspace/keyboard/ingest-studio.spec.ts` "a release is checked, then imported as drafts, by keyboard" | `govuk/scripts-off/studio-releases.spec.ts` | GOV.UK |
 | SO3 | Replace own draft with scripts off: the same flow as SK3, a button in place of the tick's own check. | `apps/workspace/keyboard/ingest-studio.spec.ts` "an importer's own draft is replaced only once confirmed, by keyboard" | `govuk/scripts-off/studio-releases.spec.ts` | GOV.UK |
 
+### Scenario PR — Load data's provenance report (FC15)
+
+**Status: written first** (6 December 2026, FC15; the prototype of 5 December 2026, `provrep`). Step 5 of Load data's strip, `/studio/provenance?dataset=…`, read as the person from `GET /v1/datasets/{id}/provenance` (behind the dataset's gate and `edit_pipelines`; the items counted by the graph as the reader, `dataset_items_by_load`, held by `tests/conformance/graph_port/test_dataset_items_by_load.py`; the route by `tests/services/api/test_dataset_provenance_route.py`) and the promotions route's list. The prototype's *One item* search has no route behind it and is not built; a run's *Changed* and *Removed* are not what a run records (it records items added and matched, and links added), so the report says those.
+
+| ID | Behaviour | Source | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| PR1 | The sources are a table, each source's words (a pipeline by its name; merged from cases, other loads, drawn or typed), its items, its share of the dataset's readable items and its last load; the period (last 30 days, last 7, since the dataset was made) is a GET form, the one asked chosen. | the prototype's `provrep` | `govuk/studio-provenance.test.ts` | GOV.UK |
+| PR2 | The period's runs of the reader's pipelines, newest first, a run's counts said as withheld where the reader may not view its source, who started it said by the trigger, never an id. | the prototype's `provrep` | `govuk/studio-provenance.test.ts` | GOV.UK |
+| PR3 | What changed through submitted data: the submissions decided in the period, each what it added, its case where the reader may be told it, who added and who verified it, and the outcome. | the prototype's `provrep` | `govuk/studio-provenance.test.ts` | GOV.UK |
+| PR4 | Access (rules 3 and 4): without Edit pipelines the report is one sentence and nothing of it; another unit's dataset is the frame's words; a refused promotions read is said in its part, the rest of the report shown. | the prototype's `provrep` | `govuk/studio-provenance.test.ts` | GOV.UK |
+| PR5 | Download the report (CSV): the page's numbers, the period's, as a file, no cell read by a spreadsheet as a formula; by keyboard and with scripts off. | the prototype's `provrep` | `govuk/studio-provenance.test.ts`, `keyboard/studio-provenance.spec.ts` PRK1, `scripts-off/studio-provenance.spec.ts` PRO1 | GOV.UK |
+| PR6 | The strip's step 5 is this page, marked open. | the prototype's `loaddata` | `govuk/studio-provenance.test.ts` | GOV.UK |
+
 **What each is read from.** A row's words are in the React file it names: change the screen and the row's check fails until the row is read again.
 
 **What the page does differently, for the owner** (each is listed in the slice's report; an exception is the owner's to agree, never the builder's):

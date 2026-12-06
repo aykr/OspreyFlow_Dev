@@ -102,7 +102,9 @@ export function loadDataNav(pathsById: ReadonlyMap<string, string>, datasetId: s
   const open = placed.find(({ leaf }) => leaf.view !== undefined && leaf.view === openView) ?? placed.find(({ leaf }) => leaf.view === undefined);
   const steps = STEPS.map((step) => {
     const first = step.pages.map((id) => pathsById.get(id)).find((path): path is string => path !== undefined);
-    return { n: step.n, caption: step.caption, label: step.label, href: first === undefined ? null : on(first), current: open !== undefined && step.groups.includes(open.group) };
+    // Open by its groups' leaf, or by its own page where that page is no leaf (step 5, the provenance report).
+    const ownPage = open === undefined && step.pages.some((id) => pathsById.get(id) === openPath);
+    return { n: step.n, caption: step.caption, label: step.label, href: first === undefined ? null : on(first), current: ownPage || (open !== undefined && step.groups.includes(open.group)) };
   });
   const groups = GROUPS.map((group) => ({
     heading: group.heading,

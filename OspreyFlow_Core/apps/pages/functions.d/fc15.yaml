@@ -1,0 +1,12 @@
+# FC15's function ids (0.7.5, landing A2; slice L2's per-batch file). Read after ../FUNCTIONS.yaml.
+#
+# Load data's provenance report per dataset (the prototype of 5 December 2026, `provrep`): step 5 of the strip, a page of its own at
+# /studio/provenance?dataset=…, read from GET /v1/datasets/{id}/provenance and the promotions route's list. Its rows are scenario PR.
+functions:
+  - id: studio-provenance
+    name: "Load data: Provenance report"
+    where: "GOV.UK page apps/pages/server/provenance.ts, apps/pages/server/views/provenanceWords.ts, apps/pages/views/studio/provenance.njk"
+    slice: "FC15"
+    scenario: "PR1, PR2, PR3, PR4, PR5, PR6"
+    route: "/studio/provenance"
+    status: "built"

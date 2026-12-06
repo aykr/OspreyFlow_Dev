@@ -20,12 +20,13 @@ export const OTHER_CASE = "case-other";
 export const OTHER_DATASET_NAME = "Second dataset (synthetic)";
 export const OTHER_DATASET = "second-ds";
 
-/** The strip's stops (FE9): four steps, the fifth (the Provenance report) words alone until FC15 serves it. */
+/** The strip's stops (FE9): the five steps, the fifth the provenance report's page (FC15). */
 export const STRIP_STOPS: readonly string[] = [
   "a: Domain model",
   "a: Sources and pipelines",
   "a: Runs, releases and lists",
   "a: Review submitted data",
+  "a: Provenance report",
 ];
 
 /** The side navigation's stops (FE9): the pages this tree serves, in the prototype's groups. */
