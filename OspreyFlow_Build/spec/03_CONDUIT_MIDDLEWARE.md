@@ -913,7 +913,7 @@ one investigation's own working set, not global to the principal:
 ```
 GET    /v1/investigations/{id}/resolution/threshold          the same ThresholdResponse PUT sets
 PUT    /v1/investigations/{id}/resolution/threshold          set τ; triggers a reproject delta
-POST   /v1/investigations/{id}/resolution/link               analyst-asserted SAME_AS (optional `reason`, kept as the audit justification — ADR-080)
+POST   /v1/investigations/{id}/resolution/link               *Confirm* on a scored SAME_AS alone (C-2309): the pair is read for the reader through the adapter (`edges_among`, SAME_AS) before anything is written; none, or one the reader may not see, is the one 422 `no_link_to_confirm` in the same words, and a new "same as" is drawn on a board (`…/boards/{board}/same-as`); confirmed, it is an analyst-asserted SAME_AS (optional `reason`, kept as the audit justification — ADR-080)
 POST   /v1/investigations/{id}/resolution/split               analyst-asserted NOT_SAME_AS (optional `reason`, as above)
 GET    /v1/investigations/{id}/resolution/explain/{cluster}  the read described just above
 ```
