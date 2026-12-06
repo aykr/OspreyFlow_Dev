@@ -707,6 +707,7 @@ from .custom_roles import (
     RoleRefused,
     custom_role_ids,
     giver_may_give,
+    leaves_no_organisation_manager,
     leaves_no_people_manager,
     role_refusal,
 )
@@ -19362,6 +19363,7 @@ async def set_person_roles_route(
             after = [p.model_copy(update={"roles": list(body.roles)}) if p.id == user_id else p
                      for p in people]  # fmt: skip
             leaves_no_people_manager(after, current)
+            leaves_no_organisation_manager(people, current, after, current)
         except RoleRefused as error:
             raise _role_refused(error) from None
         person = await identity_admin.set_roles(user_id, body.roles)
@@ -19482,9 +19484,10 @@ async def change_role_route(
                 names_taken=await custom_roles.names(except_id=role_id),
             )
             current = await custom_roles.current_rights()
-            leaves_no_people_manager(
-                await identity_admin.list_people(), {**current, role_id: frozenset(rights)}
-            )
+            everyone = await identity_admin.list_people()
+            changed_to = {**current, role_id: frozenset(rights)}
+            leaves_no_people_manager(everyone, changed_to)
+            leaves_no_organisation_manager(everyone, current, everyone, changed_to)
             before, after = await custom_roles.update(role_id, body.name, rights, by=principal.id)
         except RoleRefused as error:
             raise _role_refused(error) from None
@@ -19615,10 +19618,10 @@ async def change_menu_route(
                     names_taken=[n for n in names if n != current[rid].name],
                 )
             held = await custom_roles.current_rights()
-            leaves_no_people_manager(
-                await identity_admin.list_people(),
-                {**held, **{rid: frozenset(r) for rid, r in checked.items()}},
-            )
+            everyone = await identity_admin.list_people()
+            changed_to = {**held, **{rid: frozenset(r) for rid, r in checked.items()}}
+            leaves_no_people_manager(everyone, changed_to)
+            leaves_no_organisation_manager(everyone, held, everyone, changed_to)
         except RoleRefused as error:
             raise _role_refused(error) from None
         for rid, rights in checked.items():
@@ -20098,9 +20101,10 @@ async def set_guest_sign_in_route(
         current = await custom_roles.current_rights()  # fresh under the lock, as disabling reads it
         if not body.admitted:
             try:
-                leaves_no_people_manager(
-                    [p for p in await admin.list_people() if not p.guest], current
-                )
+                everyone = await admin.list_people()
+                members = [p for p in everyone if not p.guest]
+                leaves_no_people_manager(members, current)
+                leaves_no_organisation_manager(everyone, current, members, current)
             except RoleRefused as error:
                 raise _role_refused(error) from None
         before = await admin.set_guests_admitted(body.admitted, principal.id)
@@ -20220,10 +20224,11 @@ async def disable_person_route(
         current = await custom_roles.current_rights()
         # The lock-out, read fresh under the lock (the caller's own token may be stale).
         try:
-            leaves_no_people_manager(
-                [p.model_copy(update={"enabled": False}) if p.id == user_id else p for p in people],
-                current,
-            )
+            disabled = [
+                p.model_copy(update={"enabled": False}) if p.id == user_id else p for p in people
+            ]
+            leaves_no_people_manager(disabled, current)
+            leaves_no_organisation_manager(people, current, disabled, current)
         except RoleRefused as error:
             raise _role_refused(error) from None
         holders = {
@@ -20357,9 +20362,10 @@ async def remove_person_route(
     async with custom_roles.people_lock():
         current = await custom_roles.current_rights()
         try:
-            leaves_no_people_manager(
-                [p for p in await identity_admin.list_people() if p.id != user_id], current
-            )
+            everyone = await identity_admin.list_people()
+            remaining = [p for p in everyone if p.id != user_id]
+            leaves_no_people_manager(remaining, current)
+            leaves_no_organisation_manager(everyone, current, remaining, current)
             teams_now = await custom_roles.teams(_today())
             if led := [t for t in teams_now if user_id in (t.lead, t.cover)]:
                 raise RoleRefused(
