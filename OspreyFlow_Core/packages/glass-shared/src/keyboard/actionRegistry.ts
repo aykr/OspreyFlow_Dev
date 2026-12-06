@@ -525,6 +525,10 @@ export const BOARD_ACTIONS = defineActionRegistry("BOARD_ACTIONS", [
   // FE3 (R94, "Board to be made easier to draw on"): N on an item is the keyboard's double-click to add, and Arrange is a form.
   "add-an-item-beside-another-by-the-n-key",
   "arrange-the-board-by-keyboard",
+  // The owner's ruling of 6 December 2026 ((a) and (b)): Ctrl+Z undoes the last Arrange or Add, one step; Delete on one's own item opens
+  // its Withdraw page.
+  "undo-the-last-arrange-or-add-by-ctrl-z",
+  "withdraw-an-own-item-by-the-delete-key",
 ] as const);
 
 /** The Ingest Studio's *Analyst promotions* (ADR-143 decision 10; Amendment 2 decision 1; L3.4):

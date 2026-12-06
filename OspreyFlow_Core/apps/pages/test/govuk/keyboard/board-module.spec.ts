@@ -175,6 +175,85 @@ test.describe("the board module with scripts", () => {
     );
   });
 
+  // The owner's ruling of 6 December ((a) and (b)): Ctrl+Z undoes the last Arrange or Add, one step; Delete on one's own item opens its
+  // Withdraw page, the confirmation its link opens.
+  test("BM8: Ctrl+Z after Arrange puts the board back in one write; a second does nothing; Ctrl+Z after an Add withdraws the item", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        const before = await xOf(page, "Evening Tide");
+        await page.getByRole("radio", { name: "Circle" }).focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Arrange", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Circle.");
+        expect(await xOf(page, "Evening Tide")).not.toBe(before);
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.press("Control+z");
+        await expect(page.getByRole("alert")).toContainText("Undone: the board is back as it was before Circle.");
+        expect(world.layout_calls).toHaveLength(2);
+        expect(await xOf(page, "Evening Tide")).toBe(before);
+        // One step: nothing more is kept, so Ctrl+Z sends nothing and says so.
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.press("Control+z");
+        await expect(page.locator("#board-moves")).toHaveText("There is nothing to undo.");
+        expect(world.layout_calls).toHaveLength(2);
+        // An Add by N and the type's form, then Ctrl+Z: the item is withdrawn, by its own withdrawal.
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("n");
+        await page.getByRole("link", { name: "Person", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await page.getByRole("textbox", { name: "The person's name" }).focus();
+        await page.keyboard.type("Watchman");
+        await page.getByRole("textbox", { name: "Family name" }).focus();
+        await page.keyboard.type("Watch");
+        await page.getByRole("radio", { name: "OFFICIAL" }).first().focus();
+        await page.keyboard.press("Space");
+        for (const part of ["Source", "Intelligence", "Handling"]) {
+          await page.getByRole("group", { name: part, exact: true }).getByRole("radio").first().focus();
+          await page.keyboard.press("Space");
+        }
+        await page.getByRole("textbox", { name: "Source note" }).focus();
+        await page.keyboard.type("Gate log");
+        await page.getByRole("button", { name: "Add to board" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("Watchman added to the board");
+        await item(page, "Watchman").focus();
+        await page.keyboard.press("Control+z");
+        await expect(page.getByRole("alert")).toContainText("Undone: Watchman is withdrawn.");
+        await expect(item(page, "Watchman")).toHaveCount(0);
+        registerCovered("BOARD_ACTIONS", "undo-the-last-arrange-or-add-by-ctrl-z");
+      },
+      DRAWS,
+      world,
+    );
+  });
+
+  test("BM9: Delete on one's own item opens its Withdraw page and Enter on Withdraw it takes it off; Delete on a loaded item does nothing", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.press("Delete");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
+        await expect(item(page, "Evening Tide")).toBeFocused();
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("Delete");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Tall man?");
+        await page.getByRole("button", { name: "Withdraw it" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("Tall man withdrawn");
+        await expect(item(page, "Tall man")).toHaveCount(0);
+        registerCovered("BOARD_ACTIONS", "withdraw-an-own-item-by-the-delete-key");
+      },
+      DRAWS,
+      fresh(),
+    );
+  });
+
   test("BM4: Escape stops a link before its second end; a reader who did not make the board has no item to stop on", async ({ page }) => {
     await withBoards(
       assets,

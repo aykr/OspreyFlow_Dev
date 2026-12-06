@@ -167,7 +167,7 @@ test.describe("the boards page with scripts switched off", () => {
 
   // FE3 (R94): with no script, Arrange is the same form; the module's hint and the drop's form stay hidden and are never a stop; an item
   // added at a place is the address's own (`&x=`, `&y=`), carried to the type's form.
-  test("BO8: Arrange completes by its form with no script; the hint and the drop's form are not shown; a place in the address reaches the form", async ({ page }) => {
+  test("BO8: Arrange, and its Undo, complete by their forms with no script; the hint and the drop's form are not shown; a place in the address reaches the form", async ({ page }) => {
     const layoutCalls: string[] = [];
     const world = { ...(JSON.parse(JSON.stringify(VIEW_WORLD())) as ReturnType<typeof VIEW_WORLD>), layout_calls: layoutCalls };
     await withBoards(
@@ -189,6 +189,13 @@ test.describe("the boards page with scripts switched off", () => {
         expect(layoutCalls).toHaveLength(1);
         const sent = (JSON.parse(layoutCalls[0] as string) as { positions: Record<string, { y: number }> }).positions;
         expect(sent["k-tall"]?.y).toBeLessThan(sent["k-vessel"]?.y as number);
+        // The owner's ruling (a) of 6 December: Undo is a plain form too. It puts back the places the board had, once.
+        await expect(page.locator("#board-undo")).toContainText("Undo puts the board back as it was before Hierarchy.");
+        await page.getByRole("button", { name: "Undo", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("Undone: the board is back as it was before Hierarchy.");
+        expect(layoutCalls).toHaveLength(2);
+        await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
         await openBoards(page, base, `${QUAY_PATH}&add=item&x=0.4&y=0.7`);
         await page.getByRole("link", { name: "Person", exact: true }).focus();
         await page.keyboard.press("Enter");

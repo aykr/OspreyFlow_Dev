@@ -23,6 +23,10 @@
  *  - the five arrangements not what their names say, or not the same twice                                  -> BF7
  *  - the drop's form shown with no script, offered for an item not the reader's, or posting elsewhere        -> BF8
  *  - a dropped picture's banner not naming its item                                                          -> BF9
+ *  - Undo not putting back the places the picture had, or undoing more than one step                         -> BF10
+ *  - Undo of an Add not withdrawing that item by its own withdrawal, or undoing an earlier write than the last -> BF11
+ *  - Undo on another's board, or putting back an item the reader can no longer see, or a refusal said as done  -> BF12
+ *  - the Delete key offered on an item not the reader's own                                                  -> BF13
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -355,7 +359,7 @@ describe("a file dropped on an item (FE3, R94)", () => {
     // The words a script shows with it are on the page too, hidden: how to add, link and drop.
     // The review's S5: the prototype's tool-row line, as far as the build does it, above the picture under Arrange.
     expect(words(d.getElementById("board-hint"))).toBe(
-      'Arrange with "Hierarchy" after choosing an item to put it at the top · Double-click to add an item · drag from the ● on an item to link it · drop a picture on one of your own items to attach it · N adds an item beside the one you are on',
+      'Arrange with "Hierarchy" after choosing an item to put it at the top · Double-click to add an item · drag from the ● on an item to link it · drop a picture on one of your own items to attach it · N adds, Ctrl+Z undoes, Delete removes',
     );
     expect(d.getElementById("board-hint")?.hasAttribute("hidden")).toBe(true);
     const arrange = formFor(d, "arrange") as HTMLFormElement;
@@ -391,5 +395,135 @@ describe("a file dropped on an item (FE3, R94)", () => {
     expect((await upload()).status).toBe(303);
     expect((await upload()).status).toBe(303);
     expect(bannerOf((await getAs(w, BOARD)).text)).toBe("Picture added to The item.");
+  });
+});
+
+// The owner's ruling of 6 December 2026 ((a) and (b), `OWNER_BOARD_DECISIONS_2026-12-06.md`): one step undone, the last Arrange or the
+// last Add, and the Delete key opening an own item's Withdraw page. Undo is a plain form, the same with a script and without; it sends
+// the board's own layout write or the item's own withdrawal, so the route's own checks (the creator, the items the reader may see) hold.
+const round6 = (n: number): number => Math.round(n * 1e6) / 1e6;
+const WITHDRAW_PATH = new RegExp(`^POST /v1/investigations/${CASE}/board-items/([^/]+)/withdraw$`);
+
+/** Adds an item named `label` by the type's own form, its hidden fields as the page writes them. */
+async function addItem(w: World, label: string): Promise<void> {
+  const page = mainOf((await getAs(w, `${BOARD}&add=item&type=Person&x=0.5&y=0.5`)).text);
+  const form = formFor(page, "add-item") as HTMLFormElement;
+  const fields: Record<string, string> = {};
+  for (const input of Array.from(form.querySelectorAll<HTMLInputElement>("input[type='hidden']"))) fields[input.name] = input.value;
+  for (const name of (fields["required"] ?? "").split(",").filter((n) => n !== "")) fields[`property.${name}`] = "Watch";
+  const res = await postAs(w, BOARD, { ...fields, _csrf: w.csrf, label, marking: "OFFICIAL", "grade.source": "B", "grade.intelligence": "2", "grade.handling": "1", source_note: "Seen from the wall" });
+  expect(res.status, "the add").toBe(303);
+}
+
+describe("one step undone, and Delete (FE3; the owner's ruling of 6 December)", () => {
+  it("BF10: after Arrange the board offers Undo, which puts back every place the picture had, in one write, and only once", async () => {
+    const w = await world();
+    const before = mainOf((await getAs(w, BOARD)).text);
+    expect(formFor(before, "undo"), "nothing yet to undo").toBeUndefined();
+    const data = JSON.parse(before.getElementById("page-data")?.textContent ?? "{}") as { items: { id: string; x: number; y: number }[] };
+    const was = Object.fromEntries(data.items.map((i) => [i.id, { x: round6(i.x / 960), y: round6(i.y / 480) }]));
+    expect((await postAs(w, BOARD, { _csrf: w.csrf, action: "arrange", layout: "circle", top: "0" })).status).toBe(303);
+    const page = mainOf((await getAs(w, BOARD)).text);
+    const undo = formFor(page, "undo");
+    expect(undo?.getAttribute("method")).toBe("post");
+    expect(undo?.getAttribute("action")).toBe(BOARD);
+    expect(undo?.id).toBe("board-undo");
+    expect(Array.from(undo?.querySelectorAll("button") ?? []).map(words)).toEqual(["Undo"]);
+    expect(words(undo)).toContain("Undo puts the board back as it was before Circle.");
+    for (const id of [...SHOWN, "d-hidden"]) expect(undo?.outerHTML ?? "", id).not.toContain(id);
+    w.options.layout_calls?.splice(0);
+    w.conduit.calls.splice(0);
+    const res = await postAs(w, BOARD, { _csrf: w.csrf, action: "undo" });
+    expect(res.status).toBe(303);
+    expect(res.headers["location"]).toBe(BOARD);
+    expect(writes(w.conduit.calls)).toEqual([`PUT ${LAYOUT}`]);
+    expect(sentPositions(w)).toEqual(was);
+    const after = await getAs(w, BOARD);
+    expect(bannerOf(after.text)).toBe("Undone: the board is back as it was before Circle.");
+    expect(formFor(mainOf(after.text), "undo"), "one step: nothing more to undo").toBeUndefined();
+    // One step, no history: a second Undo writes nothing and says so.
+    w.conduit.calls.splice(0);
+    expect((await postAs(w, BOARD, { _csrf: w.csrf, action: "undo" })).status).toBe(303);
+    expect(writes(w.conduit.calls)).toEqual([]);
+    expect(bannerOf((await getAs(w, BOARD)).text)).toBe("There is nothing to undo.");
+  });
+
+  it("BF11: after an Add, Undo withdraws that item by its own withdrawal; another drawing write after it leaves nothing to undo", async () => {
+    const w = await world({ items: [...ITEMS] });
+    await addItem(w, "Watchman");
+    const page = mainOf((await getAs(w, BOARD)).text);
+    expect(words(formFor(page, "undo"))).toContain("Undo withdraws Watchman, which you have just added.");
+    w.conduit.calls.splice(0);
+    expect((await postAs(w, BOARD, { _csrf: w.csrf, action: "undo" })).status).toBe(303);
+    const sent = writes(w.conduit.calls);
+    expect(sent).toHaveLength(1);
+    const made = WITHDRAW_PATH.exec(sent[0] ?? "")?.[1];
+    expect(made).toBeDefined();
+    expect(w.options.items.find((i) => i.drawn?.item_id === made)?.drawn?.label).toBe("Watchman");
+    const after = await getAs(w, BOARD);
+    expect(bannerOf(after.text)).toBe("Undone: Watchman is withdrawn.");
+    // Named by the banner alone: no longer drawn, in the tables or among the reader's own items.
+    const drawnNow = mainOf(after.text);
+    drawnNow.querySelector(".govuk-notification-banner")?.remove();
+    expect(words(drawnNow.querySelector("main"))).not.toContain("Watchman");
+    // A link drawn after the Add is the last write: Undo no longer withdraws the item (and the link with it).
+    await addItem(w, "Lookout");
+    const link = await postAs(w, BOARD, { _csrf: w.csrf, action: "draw-link", type: "KNOWS", source: "d-tall", target: "d-lark", label: "Knows", marking: "OFFICIAL", "grade.source": "B", "grade.intelligence": "2", "grade.handling": "1", scheme: "5x5x5", source_note: "Seen from the wall" });
+    expect(link.status, link.text.slice(0, 200)).toBe(303);
+    expect(formFor(mainOf((await getAs(w, BOARD)).text), "undo")).toBeUndefined();
+  });
+
+  it("BF12: Undo stays within the reader's own board and own items, and never puts back an item they can no longer see; a refusal is not said as done", async () => {
+    // Another's board: no Undo, and a posted one is the page of a path nothing serves, with nothing sent.
+    const w = await world({ items: [...ITEMS] });
+    expect((await postAs(w, BOARD, { _csrf: w.csrf, action: "arrange", layout: "circle", top: "0" })).status).toBe(303);
+    w.conduit.calls.splice(0);
+    expect((await postAs(w, `/cases/boards?case=${CASE}&board=b-shift`, { _csrf: w.csrf, action: "undo" })).status).toBe(404);
+    expect((await postAs(w, `${BOARD}&add=item`, { _csrf: w.csrf, action: "undo" })).status).toBe(404);
+    expect((await postAs(w, BOARD, { action: "undo" })).status).toBe(403);
+    expect(writes(w.conduit.calls)).toEqual([]);
+    const blake = await world({ as: BLAKE });
+    expect(formFor(mainOf((await getAs(blake, `/cases/boards?case=${CASE}&board=b-shift`)).text), "undo")).toBeUndefined();
+    // An item the reader can no longer see (Berth 4 raised above their clearance) is not in the Undo's write.
+    w.options.items = w.options.items.map((i) => (i.id === "n-berth" ? { ...i, marking: "SECRET" } : i));
+    w.options.layout_calls?.splice(0);
+    expect((await postAs(w, BOARD, { _csrf: w.csrf, action: "undo" })).status).toBe(303);
+    expect(Object.keys(sentPositions(w)).sort()).toEqual(SHOWN.filter((id) => id !== "n-berth").sort());
+    // An added item no longer the reader's own to withdraw (withdrawn meanwhile): nothing sent, and nothing said as undone.
+    const v = await world({ items: [...ITEMS] });
+    await addItem(v, "Watchman");
+    v.options.items = v.options.items.map((i) => (i.drawn?.label === "Watchman" ? { ...i, withdrawn: true } : i));
+    v.conduit.calls.splice(0);
+    expect((await postAs(v, BOARD, { _csrf: v.csrf, action: "undo" })).status).toBe(303);
+    expect(writes(v.conduit.calls)).toEqual([]);
+    expect(bannerOf((await getAs(v, BOARD)).text)).toBe("There is nothing to undo.");
+    // The layout route refusing or failing: never said as undone.
+    for (const answer of [
+      { status: 403, body: { error: "not_the_boards_creator" } },
+      { status: 500, body: {} },
+    ]) {
+      const r = await world();
+      expect((await postAs(r, BOARD, { _csrf: r.csrf, action: "arrange", layout: "circle", top: "0" })).status).toBe(303);
+      await getAs(r, BOARD);
+      r.options.layout_answer = answer;
+      const res = await postAs(r, BOARD, { _csrf: r.csrf, action: "undo" });
+      expect(res.status, String(answer.status)).toBe(answer.status === 500 ? 502 : 404);
+      expect(bannerOf((await getAs(r, BOARD)).text)).toBe("");
+    }
+  });
+
+  it("BF13: the module's data names each of the reader's own items' Withdraw page, for the Delete key, and no other's; the hint says Ctrl+Z and Delete", async () => {
+    const w = await world();
+    const d = mainOf((await getAs(w, BOARD)).text);
+    const data = JSON.parse(d.getElementById("page-data")?.textContent ?? "{}") as { items: { id: string; withdraw?: string | null }[] };
+    expect(data.items.map((i) => [i.id, i.withdraw])).toEqual([
+      ["n-vessel", null],
+      ["n-berth", null],
+      ["d-tall", `${BOARD}&withdraw=i-tall`],
+      ["d-lark", `${BOARD}&withdraw=i-lark`],
+    ]);
+    expect(words(d.getElementById("board-hint"))).toBe(
+      'Arrange with "Hierarchy" after choosing an item to put it at the top · Double-click to add an item · drag from the ● on an item to link it · drop a picture on one of your own items to attach it · N adds, Ctrl+Z undoes, Delete removes',
+    );
   });
 });
