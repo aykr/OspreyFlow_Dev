@@ -15,7 +15,7 @@ Which test fails if it is broken (rule 12):
 from __future__ import annotations
 
 import pytest
-from services.api.admin_menu import MENU_ROWS, MenuRefused, level_of, rights_with
+from services.api.admin_menu import MENU_ROWS, ON_THE_ROLES_PAGE, MenuRefused, level_of, rights_with
 
 from schemas.rights import ROLE_RIGHTS, Right
 
@@ -30,7 +30,9 @@ def test_every_right_is_in_exactly_one_row() -> None:
         for right in row.read | row.work:
             assert right not in seen, f"{right} is in {seen[right]} and {row.id}"
             seen[right] = row.id
-    assert set(seen) == set(Right), f"in no row: {sorted(set(Right) - set(seen))}"
+    # A right the grid never gives (C3) is in no row, and only those.
+    assert set(seen) | ON_THE_ROLES_PAGE == set(Right), f"in no row: {sorted(set(Right) - set(seen))}"
+    assert not set(seen) & ON_THE_ROLES_PAGE
 
 
 def test_the_rows_are_the_prototypes_in_its_order() -> None:

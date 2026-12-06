@@ -87,7 +87,7 @@ def test_the_account_the_install_makes_holds_admin_and_analyst(
     monkeypatch.setattr(first_admin.subprocess, "run", kcadm)
     first_admin.create_first_administrator(["docker", "compose", "exec", "-T"])
     roles = kcadm.users["admin"]["attributes"]["roles"]
-    assert sorted(roles) == ["analyst", "osprey-admin"]
+    assert sorted(roles) == ["analyst", "osprey-admin", "right:manage_organisation"]
     assert Right.INVESTIGATE in rights_for(roles)
     with pytest.raises(first_admin.FirstAdministratorRefused, match="was not changed"):
         first_admin.create_first_administrator(["docker", "compose", "exec", "-T"])

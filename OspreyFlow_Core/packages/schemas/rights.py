@@ -108,6 +108,11 @@ class Right(StrEnum):
     # Administration
     ADMINISTER_SYSTEM = "administer_system"  # A1
     MANAGE_PEOPLE = "manage_people"  # A2
+    # C3 (the owner's ruling R101, 5 December 2026): removes a unit from the organisation's list,
+    # and sees every unit's people, datasets and live cases counted, where any other
+    # administrator sees their own unit's alone (review S1). No built-in role holds it; a custom
+    # role gives it. Adding a unit stays Manage people's.
+    MANAGE_ORGANISATION = "manage_organisation"
     MANAGE_DASHBOARDS = "manage_dashboards"  # A3
     OPERATE_SCHEDULES = "operate_schedules"  # A4
     MANAGE_ONTOLOGY = "manage_ontology"  # A5
@@ -189,13 +194,17 @@ LEGACY_ROLE_RIGHTS: dict[str, frozenset[Right]] = {
 #: by someone who holds it, so that a holder of `manage_people` alone cannot give themselves
 #: `administer_system` (ADR-145 Amendment 5, pending the owner's answer to L2.5 Q3b).
 ADMINISTRATION_RIGHTS = frozenset({
-    R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_DASHBOARDS, R.OPERATE_SCHEDULES,
-    R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER, R.MANAGE_MODELS,
+    R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_ORGANISATION, R.MANAGE_DASHBOARDS,
+    R.OPERATE_SCHEDULES, R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER,
+    R.MANAGE_MODELS,
 })  # fmt: skip
 
 #: A right whose name on screen is not its id with spaces (RIGHT_NAMES in the Glass's
 #: `packages/glass-shared/src/help/roles.ts`).
-RIGHT_NAMES: dict[str, str] = {"edit_target_model": "Edit domain model"}
+RIGHT_NAMES: dict[str, str] = {
+    "edit_target_model": "Edit domain model",
+    "manage_organisation": "Manage the organisation",  # C3 (R101), as the prototype names it
+}
 
 
 def right_name(right: Right | str) -> str:

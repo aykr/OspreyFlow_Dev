@@ -51,6 +51,7 @@ export type Right =
   | "read_data_feeds"
   | "administer_system"
   | "manage_people"
+  | "manage_organisation"
   | "manage_dashboards"
   | "operate_schedules"
   | "manage_ontology"

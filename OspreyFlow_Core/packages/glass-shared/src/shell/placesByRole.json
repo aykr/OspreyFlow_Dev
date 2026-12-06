@@ -383,6 +383,13 @@
    "places": [],
    "answered_hidden": []
   },
+  "right:manage_organisation": {
+   "rights": [
+    "manage_organisation"
+   ],
+   "places": [],
+   "answered_hidden": []
+  },
   "right:manage_people": {
    "rights": [
     "manage_people"

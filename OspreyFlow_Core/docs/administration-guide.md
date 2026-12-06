@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.51** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 2.52** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.52 | 2026-12-06 | The rights table: *Manage the organisation* (`manage_organisation`) removes a unit and sees every unit's people, datasets and cases counted; no built-in role holds it, and the first administrator is given it at install (C3; the owner's ruling R101). |
 | 2.51 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 2.50 | 2026-12-05 | The rights table: *Work cases* (`work_cases`) and *Read cases* (`read_cases`) in place of `share_case`, and a custom role holding either makes everyone given it an Editor, or a Viewer, of every case of their unit; a case is never given to one person (the owner's ruling R90; ADR-052 Amendment 13). |
 | 2.49 | 2026-12-05 | §8's `ospreyflow release export` row: a pipeline marked above what you may view is left out, and the command says so in the same words whatever was left out, never how many, as the command does since the security batch's S9 (the guide had said it says how many). Level with spec/10. PDF made again. |
@@ -2531,6 +2532,7 @@ Each right, in plain words:
 | `read_data_feeds` | See the data feeds a case's pipelines send. |
 | `administer_system` | Change how the deployment runs. |
 | `manage_people` | Add people and give them roles. |
+| `manage_organisation` | Remove units from the organisation's list, and see every unit's people, datasets and cases counted. |
 | `manage_dashboards` | Register dashboards. |
 | `operate_schedules` | Pause and resume schedules. |
 | `manage_ontology` | Change the deployment's ontology. |

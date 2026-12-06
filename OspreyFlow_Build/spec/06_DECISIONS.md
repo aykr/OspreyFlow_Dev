@@ -43006,8 +43006,14 @@ is "Fenwick Moor throw-overs", reading "Prison Intelligence Dataset (synthetic d
    the owner's question Q7 is open), the units with their people, datasets and live cases counted,
    Add a unit (a duplicate refused), a unit removed only when no person, dataset or case belongs to
    it, and the people whose directory unit is not on the list named (they open nothing). Any
-   administrator adds and removes units; the right Manage the organisation, and moving people and
-   datasets between units, are 0.7.6.
+   administrator adds units. *As built by C3 (the owner's ruling R101, 5 December 2026: "S1 counts
+   across units and unit removal only for Manage the organisation holders"):* the right Manage the
+   organisation (`manage_organisation`) removes a unit, beside Manage people, and sees every unit's
+   people, datasets and live cases counted, where any other administrator sees their own unit's
+   alone. No built-in role holds it; it is an administration right, given only by its holder, and
+   the installer's first administrator holds it from the install (`harness/first_admin.py`), so a
+   deployment starts with one holder. Admin › Menu's grid never gives it (`ON_THE_ROLES_PAGE`).
+   Moving people and datasets between units stays 0.7.6.
 4. **A person's unit is chosen from the list** on their page and on Invite: `POST /v1/admin/people`
    and `PUT /v1/admin/people/{id}/access` refuse any other (422 `unit_not_on_the_list`) before the
    identity provider is asked. Every dataset shows its unit.

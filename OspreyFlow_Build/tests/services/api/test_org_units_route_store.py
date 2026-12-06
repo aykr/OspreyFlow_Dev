@@ -283,7 +283,7 @@ async def test_the_first_list_holds_the_units_already_in_use(world: SimpleNamesp
     # A unit taken off (nothing belonging to it) is not put back by the next start; a unit data
     # comes to belong to (a seed registering a dataset directly) is declared at the next start.
     assert (await call(world, ADMIN, "POST", body={"name": "Empty"})).status_code == 201
-    assert (await call(world, ADMIN, "DELETE", at("Empty"))).status_code == 204
+    assert (await call(world, ORG, "DELETE", at("Empty"))).status_code == 204
     await world.datasets.create(Principal(id="d", clearance="S", org_unit="Later"), "Seeded")
     await open_units(world)
     assert await listed(world) == [NORTH, SOUTH, "Later"]
@@ -299,11 +299,11 @@ async def test_a_fresh_list_starts_with_the_installers_units(world: SimpleNamesp
         ("administration", "installer"), ("verify", "installer"),
     ]  # fmt: skip
     # Taken off by an administrator, it stays off at the next start: they were given once.
-    assert (await call(world, ADMIN, "DELETE", at("verify"))).status_code == 204
+    assert (await call(world, ORG, "DELETE", at("verify"))).status_code == 204
     await open_units(world, ("administration", "verify"))
     assert await listed(world) == ["administration"]
     # Every unit taken off: still not refilled (the recheck's S2).
-    assert (await call(world, ADMIN, "DELETE", at("administration"))).status_code == 204
+    assert (await call(world, ORG, "DELETE", at("administration"))).status_code == 204
     await open_units(world, ("administration", "verify"))
     assert await listed(world) == []
 
@@ -315,7 +315,7 @@ async def test_an_upgraded_list_is_given_the_installers_units_once(world: Simple
     await open_units(world, ("administration", "verify"))
     assert await listed(world) == ["administration", "verify"]
     await world.datasets.create(Principal(id="d", clearance="S", org_unit=NORTH), "Later")
-    assert (await call(world, ADMIN, "DELETE", at("administration"))).status_code == 204
+    assert (await call(world, ORG, "DELETE", at("administration"))).status_code == 204
     await open_units(world, ("administration", "verify"))
     assert await listed(world) == [NORTH, "verify"]
 

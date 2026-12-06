@@ -10,7 +10,9 @@
 import type { BuiltInRole } from "../../../schemas/generated";
 import BY_ROLE from "../shell/placesByRole.json" with { type: "json" };
 
-export type Right = BuiltInRole["rights"][number];
+/** Every right a role may hold: the built-in roles' rights, and C3's Manage the organisation, which no built-in role holds
+ * (the owner's ruling R101; a custom role gives it, and the first administrator holds it from the install). */
+export type Right = BuiltInRole["rights"][number] | "manage_organisation";
 
 /** The four places (ADR-145 Amendment 4 decision 1). */
 export const PLACE_WORDS = {
@@ -89,6 +91,7 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   read_data_feeds: "See the data feeds a case's pipelines send.",
   administer_system: "Change how the deployment runs.",
   manage_people: "Add people and give them roles.",
+  manage_organisation: "Remove units from the organisation's list, and see every unit's people, datasets and cases counted.",
   manage_dashboards: "Register dashboards.",
   operate_schedules: "Pause and resume schedules.",
   manage_ontology: "Change the deployment's ontology.",
@@ -103,6 +106,7 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
  * to the screens' words. */
 const RIGHT_NAMES: Partial<Record<Right, string>> = {
   edit_target_model: "Edit domain model",
+  manage_organisation: "Manage the organisation",
 };
 
 /** A right's name in words: `review_promotions` reads "Review promotions". Admin's labels take it from

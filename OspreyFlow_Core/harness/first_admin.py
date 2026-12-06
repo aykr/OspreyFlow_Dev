@@ -44,8 +44,9 @@ FIRST_ADMIN_USERNAME = "admin"
 
 #: The first administrator's roles, by the names `schemas.rights.ROLE_RIGHTS` gives them: Admin,
 #: and Analyst so that the cases they author open (ADR-114 Amendment 33, the owner's ruling of
-#: 4 November 2026).
-FIRST_ADMIN_ROLES = (ADMIN_ROLE, "analyst")
+#: 4 November 2026). And Manage the organisation as a single grant (C3; the owner's ruling R101):
+#: no built-in role holds it and only its holder gives it, so the deployment starts with one.
+FIRST_ADMIN_ROLES = (ADMIN_ROLE, "analyst", "right:manage_organisation")
 
 
 def one_time_code() -> str:

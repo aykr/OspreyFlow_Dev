@@ -25,7 +25,7 @@ export const RIGHT_GROUPS: { label: string; rights: string[] }[] = [
   { label: "Reporting", rights: ["read_reports", "read_report_feed", "read_data_feeds"] },
   {
     label: "Administration",
-    rights: ["administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology",
+    rights: ["administer_system", "manage_people", "manage_organisation", "manage_dashboards", "operate_schedules", "manage_ontology",
              "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"],  // prettier-ignore
   },
 ];

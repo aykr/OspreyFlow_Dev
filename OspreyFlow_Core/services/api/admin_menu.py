@@ -71,6 +71,11 @@ def _row(
     return MenuRow(row_id, name, frozenset(read or set()), frozenset(work or set()), place)
 
 
+#: Rights the menu's grid never gives: each is a finer right, given on a role's own page by its
+#: holder (R101: "finer rights stay on the role's page"). C3: Manage the organisation, which no
+#: built-in role holds and only its holder gives, so Work on Admin in the grid never hands it out.
+ON_THE_ROLES_PAGE: frozenset[Right] = frozenset({R.MANAGE_ORGANISATION})
+
 MENU_ROWS: tuple[MenuRow, ...] = (
     _row(
         "cases",
@@ -137,7 +142,7 @@ MENU_ROWS: tuple[MenuRow, ...] = (
             R.LOAD_SCREENING_LISTS,
         },
     ),
-    _row("admin", "Admin", work=set(ADMINISTRATION_RIGHTS)),
+    _row("admin", "Admin", work=set(ADMINISTRATION_RIGHTS) - ON_THE_ROLES_PAGE),
 )
 
 ROWS_BY_ID: dict[str, MenuRow] = {row.id: row for row in MENU_ROWS}

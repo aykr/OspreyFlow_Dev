@@ -205,6 +205,23 @@ def unguarded(right: str, routes: list[APIRoute]) -> list[tuple[str, str, list[s
 REFERENCE_READS: dict[str, set[str]] = {"grading-scheme": {"/v1/grading-scheme"}}
 
 
+#: A route a section holds behind a right of its own, narrower than the section's, with why: the section's page offers it
+#: only to that right's holders, and the route refuses everyone else. Each is checked against its own right (both cases
+#: below), never left unchecked.
+NARROWER: dict[tuple[str, str, str], tuple[str, str]] = {
+    # FC13 (R101): Admin › Menu's order is set by Administer system, never by Manage people.
+    ("menu", "PUT", "/v1/admin/menu/order"): ("administer_system", "the menu's order: R101"),
+    # C3 (R101): a unit is removed only by a holder of Manage the organisation.
+    ("units", "DELETE", "/v1/admin/units/{name}"): ("manage_organisation", "unit removal: R101, C3"),
+}
+
+
+def _right_of(section: str, right: str, route: Any) -> str:
+    """The right `route` must need: its narrower one where `NARROWER` names it, else the section's."""
+    method = sorted(route.methods or {"GET"})[0]
+    return NARROWER.get((section, method, route.path), (right, ""))[0]
+
+
 def _guarded_part(section: str, routes: list[Any]) -> list[Any]:
     return [r for r in routes if r.path not in REFERENCE_READS.get(section, set())]
 
@@ -222,7 +239,11 @@ def test_each_section_s_routes_need_its_right(section: str) -> None:
     s = _one(section)
     routes = section_routes(ADMIN / s["module"], _routes(), section)
     assert routes, f"{section}: its module's walk found no route; the scan is not reading it"
-    assert unguarded(s["right"], _guarded_part(section, routes)) == []
+    guarded = _guarded_part(section, routes)
+    assert [u for r in guarded for u in unguarded(_right_of(section, s["right"], r), [r])] == []
+    # A narrower right named for a route this section does not call is a stale entry.
+    called = {(sorted(r.methods or {"GET"})[0], r.path) for r in guarded}
+    assert {(m, p) for (sec, m, p) in NARROWER if sec == section} <= called
 
 
 def test_a_section_reading_a_reference_catalogue_reads_it_and_nothing_unguarded() -> None:
@@ -255,14 +276,19 @@ def test_each_section_s_routes_refuse_a_principal_without_its_right(section: str
 
     s = _one(section)
     routes = _guarded_part(section, section_routes(ADMIN / s["module"], _routes(), section))
-    who = Principal(id=f"section-{section}", clearance="SECRET", org_unit="unit-1",
-                    roles=[f"right:{r.value}" for r in Right if r.value != s["right"]])  # fmt: skip
+    def without(right: str) -> Principal:
+        return Principal(id=f"section-{section}", clearance="SECRET", org_unit="unit-1",
+                         roles=[f"right:{r.value}" for r in Right if r.value != right])  # fmt: skip
+
+    who = without(s["right"])
     app.dependency_overrides[get_principal] = lambda: who
     client = TestClient(app, raise_server_exceptions=False)
     answers: list[tuple[str, int, str]] = []
     try:
         for route in routes:
             method = sorted(route.methods or {"GET"})[0]
+            # A route behind a narrower right is refused to whoever lacks that one (`NARROWER`).
+            who = without(_right_of(section, s["right"], route))
             response = client.request(
                 method, _path(route), headers={"Authorization": "Bearer x"}, json={}
             )

@@ -11881,10 +11881,12 @@ async def list_units_route(
 ) -> UnitsView:
     """Every unit on the list, by name, the administrator's own with its people, datasets and live
     cases counted (another unit's uncounted), and each person whose directory unit is not on the
-    list (R89's warning), by name."""
+    list (R89's warning), by name. A holder of Manage the organisation sees every unit counted
+    (C3; the owner's ruling R101)."""
     names = await units.names()
     people = await identity_admin.list_people()
     by_people, by_datasets, by_cases = await _belonging_by_unit(people, datasets, investigations)
+    across = Right.MANAGE_ORGANISATION in rights_for(principal.roles)
     rows = [
         UnitRow(
             name=name,
@@ -11892,7 +11894,7 @@ async def list_units_route(
             datasets=by_datasets.get(name, 0),
             cases=by_cases.get(name, 0),
         )
-        if unit_among(name, principal)
+        if across or unit_among(name, principal)
         else UnitRow(name=name, people=None, datasets=None, cases=None)
         for name in names
     ]
@@ -11937,7 +11939,12 @@ async def add_unit_route(
 @app.delete(
     "/v1/admin/units/{name}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+    # C3 (R101): unit removal only for holders of Manage the organisation, among the administrators
+    # who manage people (whose Admin › Organisation and units offers it).
+    dependencies=[
+        Depends(require_right(Right.MANAGE_ORGANISATION)),
+        Depends(require_right(Right.MANAGE_PEOPLE)),
+    ],
 )
 async def remove_unit_route(
     name: str,

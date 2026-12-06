@@ -2287,6 +2287,7 @@ Each right, in plain words:
 | `read_data_feeds` | See the data feeds a case's pipelines send. |
 | `administer_system` | Change how the deployment runs. |
 | `manage_people` | Add people and give them roles. |
+| `manage_organisation` | Remove units from the organisation's list, and see every unit's people, datasets and cases counted. |
 | `manage_dashboards` | Register dashboards. |
 | `operate_schedules` | Pause and resume schedules. |
 | `manage_ontology` | Change the deployment's ontology. |
