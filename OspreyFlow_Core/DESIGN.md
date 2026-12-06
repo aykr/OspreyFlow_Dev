@@ -182,8 +182,12 @@ dichromat simulation:
 
 Tritanopia is not solvable with nine hues and is recorded as a known limit, not a pass. Mitigation
 is structural and applies to all users: **hue is never the only encoding** — every channel is paired
-with a node shape and, above 40% zoom, a label. Six shapes (circle, square, rounded square, diamond,
-triangle, ring) cross with the nine channels.
+with a node shape and, above 40% zoom, a label. Seven shapes cross with the nine channels: circle, square,
+diamond, hexagon, triangle, page and pin, the shapes the ontology loader accepts and refuses any other
+(`packages/glass-shared/src/ontology/schema.ts`, `KNOWN_SHAPES`). The map and legends draw them from
+`color/nodeVisual.ts`, and the GOV.UK live graph's canvas draws each as its own (`modules/graph/index.ts`), never one folded into
+another (the conductor's ruling C-2039, 6 December 2026). Where two types share a shape their hue tells them apart, and their
+labels do too.
 
 Minimum contrast of every channel against its own theme's panel surface: 3.1:1 dark, 3.3:1 light.
 

@@ -57,12 +57,72 @@ export const PICTURED_NODE_SIZE = 9;
 /** The size every other node is drawn at. */
 export const NODE_SIZE = 2;
 
+/** The shared loader's other three shapes (`color/nodeVisual.ts` draws them as SVG for the map and the legend), drawn on the canvas as
+ * signed distance functions in Sigma's form (`sdf_<name>(uv, size)`), each to the same proportions as its SVG: the conductor's ruling
+ * C-2039 (revised, 20:40), so no two shapes fold into one and hue is never the only encoding (DESIGN.md §3.4). */
+const GLSL_TRIANGLE = /* glsl */ `
+float sdf_tri3(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
+  vec2 e0 = p1 - p0, e1 = p2 - p1, e2 = p0 - p2;
+  vec2 v0 = p - p0, v1 = p - p1, v2 = p - p2;
+  vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+  vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+  vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+  float s = sign(e0.x * e2.y - e0.y * e2.x);
+  vec2 d = min(min(vec2(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
+  return -sqrt(d.x) * sign(d.y);
+}`;
+/** A hexagon, a corner at the top as the SVG's: Inigo Quilez's hexagon with the axes swapped, its inradius √3/2 of the size. */
+const SDF_HEXAGON = {
+  name: "hexagon",
+  uniforms: [],
+  inradiusFactor: Math.sqrt(3) / 2,
+  glsl: /* glsl */ `
+float sdf_hexagon(vec2 uv, float size) {
+  const vec3 k = vec3(-0.866025404, 0.5, 0.577350269);
+  float r = size * 0.866025404;
+  vec2 p = abs(uv.yx);
+  p -= 2.0 * min(dot(k.xy, p), 0.0) * k.xy;
+  p -= vec2(clamp(p.x, -k.z * r, k.z * r), r);
+  return length(p) * sign(p.y);
+}`,
+};
+/** A sheet, 0.72 of its height wide, its top right-hand corner folded (0.4 of the size), as the SVG's page. */
+const SDF_PAGE = {
+  name: "page",
+  uniforms: [],
+  inradiusFactor: 0.72,
+  glsl: /* glsl */ `
+float sdf_page(vec2 uv, float size) {
+  vec2 b = vec2(0.72 * size, size);
+  vec2 d = abs(uv) - b;
+  float sheet = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+  vec2 n = vec2(0.70710678, 0.70710678);
+  float fold = dot(uv, n) - dot(vec2(0.72 * size, 0.6 * size), n);
+  return max(sheet, fold);
+}`,
+};
+/** A map-pin teardrop: a circle (0.62 of the size, its centre 0.28 above the middle) on a point at the foot, as the SVG's pin. */
+const SDF_PIN = {
+  name: "pin",
+  uniforms: [],
+  inradiusFactor: 0.62,
+  glsl: `${GLSL_TRIANGLE}
+float sdf_pin(vec2 uv, float size) {
+  float r = 0.62 * size;
+  vec2 c = vec2(0.0, 0.28 * size);
+  float head = length(uv - c) - r;
+  float shoulder = 0.86 * r;
+  float point = sdf_tri3(uv, vec2(-shoulder, c.y - 0.5 * r), vec2(shoulder, c.y - 0.5 * r), vec2(0.0, -size));
+  return min(head, point);
+}`,
+};
+
 /** The node primitives with a picture's layer over the fill: Sigma 4's own circle and fill, then `@sigma/node-image`'s layer, which
  * draws a node's `image` as it is (its transparent pixels show the fill). */
 function imagePrimitives() {
   return {
     nodes: {
-      shapes: [sdfCircle(), sdfSquare(), sdfDiamond(), sdfTriangle()],
+      shapes: [sdfCircle(), sdfSquare(), sdfDiamond(), sdfTriangle(), SDF_HEXAGON, SDF_PAGE, SDF_PIN],
       variables: { image: { type: "string" as const, default: "" } },
       layers: [layerFill(), layerImage({ drawingMode: "image", padding: 0, imageAttribute: "image" })],
     },

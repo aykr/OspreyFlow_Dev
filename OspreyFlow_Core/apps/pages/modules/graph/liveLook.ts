@@ -3,29 +3,19 @@
 // only encoding, every channel is paired with a shape), sized by how connected it is, and the same mark beside its type in the legend.
 // Plain TypeScript, no DOM: the page reads the tokens and writes the drawing's attributes.
 
-/** The shapes the canvas draws (Sigma 4's SDF shapes). */
-export const CANVAS_SHAPES = ["circle", "square", "diamond", "triangle"] as const;
+/** The shapes the canvas draws: the shared ontology loader's seven (`packages/glass-shared/src/ontology/schema.ts`, `KNOWN_SHAPES`;
+ * `color/nodeVisual.ts`'s `NodeShape`), each as a shape of its own (the conductor's ruling C-2039, revised 20:40), so hue is never
+ * the only encoding (DESIGN.md §3.4). */
+export const CANVAS_SHAPES = ["circle", "square", "diamond", "hexagon", "triangle", "page", "pin"] as const;
 export type CanvasShape = (typeof CANVAS_SHAPES)[number];
 
 /** The nine channels the design system defines (`DATA_CHANNELS`); anything else is no channel. */
 export const CHANNELS = ["ochre", "rose", "plum", "violet", "indigo", "azure", "cyan", "jade", "moss"] as const;
 
-/** An ontology's shape name drawn as the nearest shape the canvas has: a pin as a diamond (it points), a page and a rounded square as
- * a square, a ring and a hexagon as a circle. A shape the canvas does not know is a circle. */
-const NEAREST: Readonly<Record<string, CanvasShape>> = {
-  circle: "circle",
-  ring: "circle",
-  hexagon: "circle",
-  square: "square",
-  "rounded square": "square",
-  page: "square",
-  diamond: "diamond",
-  pin: "diamond",
-  triangle: "triangle",
-};
-
+/** An ontology's shape as the canvas draws it: itself; one the shared loader does not know (which it refuses) a circle. */
 export function canvasShapeOf(shape: unknown): CanvasShape {
-  return typeof shape === "string" ? (NEAREST[shape.trim().toLowerCase()] ?? "circle") : "circle";
+  const named = typeof shape === "string" ? shape.trim().toLowerCase() : "";
+  return (CANVAS_SHAPES as readonly string[]).includes(named) ? (named as CanvasShape) : "circle";
 }
 
 export interface ItemLook {

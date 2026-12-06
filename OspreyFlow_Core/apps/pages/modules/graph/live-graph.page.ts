@@ -802,9 +802,12 @@ function start(): void {
   let routes: LiveRoute[] = [];
   let routeAt = routeCycle(1);
   let unlight: (() => void) | null = null;
+  /** The route lit now (Find paths' or Analyse's), so a redraw of the items' looks can light it again (the item 2 review, S1). */
+  let litRoute: LiveRoute | null = null;
   const putBack = (): void => {
     unlight?.();
     unlight = null;
+    litRoute = null;
     canvas.removeAttribute("data-path-lit");
     canvas.removeAttribute("data-path-quiet");
     handle?.renderer.refresh();
@@ -822,6 +825,7 @@ function start(): void {
     const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
     const lit = lightRoute(h.graph as never, route, quiet);
     unlight = lit.restore;
+    litRoute = route;
     canvas.setAttribute("data-path-lit", String(lit.lit.length));
     canvas.setAttribute("data-path-quiet", String(lit.quiet));
     h.renderer.refresh();
@@ -909,6 +913,12 @@ function start(): void {
   const applyLooks = (): void => {
     const h = handle;
     if (!h) return;
+    // A lit route is put back first, so the looks are drawn under it, and lit again last (the item 2 review, S1).
+    const routeHeld = litRoute;
+    if (routeHeld) {
+      unlight?.();
+      unlight = null;
+    }
     const style = getComputedStyle(canvas);
     const quiet = style.getPropertyValue("--text-tertiary").trim();
     const said = new Set<string>();
@@ -927,6 +937,12 @@ function start(): void {
     if (clock) drawClock(false);
     applyImages();
     drawLegendItems();
+    if (routeHeld) {
+      const lit = lightRoute(h.graph as never, routeHeld, style.getPropertyValue("--border").trim());
+      unlight = lit.restore;
+      canvas.setAttribute("data-path-lit", String(lit.lit.length));
+      canvas.setAttribute("data-path-quiet", String(lit.quiet));
+    }
     h.renderer.refresh();
   };
   /** Drawn items drawn as drawn: the drawing's quiet colour (a token), counted on the canvas (GG2g4). */
@@ -2010,8 +2026,10 @@ function start(): void {
     analyseRoute = undefined;
     putBack();
     const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
-    const lit = lightRoute(h.graph as never, { nodes: wanted.nodes.map((id) => ({ id, type: "", label: "" })), edges: wanted.edges.map((id) => ({ id, type: "" })) }, quiet);
+    const route = { nodes: wanted.nodes.map((id) => ({ id, type: "", label: "" })), edges: wanted.edges.map((id) => ({ id, type: "" })) } as LiveRoute;
+    const lit = lightRoute(h.graph as never, route, quiet);
     unlight = lit.restore;
+    litRoute = route;
     canvas.setAttribute("data-path-lit", String(lit.lit.length));
     canvas.setAttribute("data-path-quiet", String(lit.quiet));
     h.renderer.refresh();

@@ -118,6 +118,9 @@
 .live-graph__key[data-shape="circle"] { border-radius: 50%; }
 .live-graph__key[data-shape="diamond"] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .live-graph__key[data-shape="triangle"] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.live-graph__key[data-shape="hexagon"] { clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+.live-graph__key[data-shape="page"] { clip-path: polygon(14% 0, 66% 0, 86% 20%, 86% 100%, 14% 100%); }
+.live-graph__key[data-shape="pin"] { clip-path: polygon(50% 100%, 18% 50%, 14% 30%, 22% 12%, 38% 2%, 62% 2%, 78% 12%, 86% 30%, 82% 50%); }
 .live-graph__key[data-channel="ochre"] { background: var(--ch-ochre); }
 .live-graph__key[data-channel="rose"] { background: var(--ch-rose); }
 .live-graph__key[data-channel="plum"] { background: var(--ch-plum); }
