@@ -17,8 +17,8 @@
 // tests, and the signal again, against the real renderer, by the perf spec's readiness case.
 import { layerImage } from "@sigma/node-image";
 import Graph from "graphology";
-import Sigma from "sigma";
-import { layerFill, sdfCircle } from "sigma/rendering";
+import Sigma, { DEFAULT_STYLES } from "sigma";
+import { layerFill, sdfCircle, sdfDiamond, sdfSquare, sdfTriangle } from "sigma/rendering";
 
 /** What the module draws: the shape of the shared package's `Node` and `Edge`, narrowed to what drawing reads. */
 export interface DrawnNode {
@@ -47,6 +47,9 @@ export interface GraphOptions {
   /** Draws a node's `image` attribute (a data address) inside its circle (slice GG2h1: an item's own picture, a type's icon); a node with
    * none is its circle alone. Off unless a page asks for it, so the budget page and the saved view draw as they always have. */
   images?: boolean;
+  /** The owner's look of 6 December 2026, 17:08, item 2: draws each node's `shape` attribute (circle, square, diamond, triangle) and a
+   * halo, in the colour given, around a node whose `halo` attribute is true (the item chosen). With `images` only. */
+  halo?: string;
 }
 
 /** The size a node is drawn at when it holds a picture: large enough that the picture can be seen. */
@@ -59,11 +62,30 @@ export const NODE_SIZE = 2;
 function imagePrimitives() {
   return {
     nodes: {
-      shapes: [sdfCircle()],
+      shapes: [sdfCircle(), sdfSquare(), sdfDiamond(), sdfTriangle()],
       variables: { image: { type: "string" as const, default: "" } },
       layers: [layerFill(), layerImage({ drawingMode: "image", padding: 0, imageAttribute: "image" })],
     },
   };
+}
+
+/** Sigma's own styles, with each node's `shape` drawn and, around a node whose `halo` is true, a ring of `halo`'s colour with no
+ * shadow; a node under the pointer keeps Sigma's own white backdrop. */
+function lookStyles(halo: string) {
+  return {
+    ...DEFAULT_STYLES,
+    nodes: {
+      ...DEFAULT_STYLES.nodes,
+      shape: { attribute: "shape", defaultValue: "circle" },
+      backdropVisibility: { whenData: "halo", then: "visible", else: { whenState: "isHovered", then: "visible", else: "hidden" } },
+      backdropColor: { whenData: "halo", then: halo, else: DEFAULT_STYLES.nodes.backdropColor },
+      backdropShadowColor: { whenData: "halo", then: "transparent", else: DEFAULT_STYLES.nodes.backdropShadowColor },
+      backdropArea: { whenData: "halo", then: "node", else: "both" },
+      backdropPadding: 5,
+      // Readable labels (item 2): 14px, the size the page measures its labels at (`LABEL_PX`), where Sigma 4 draws 12 by default.
+      labelSize: 14,
+    },
+  } as const;
 }
 
 export interface GraphHandle {
@@ -151,7 +173,9 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
     labelRenderedSizeThreshold: 0,
     ...options.settings,
   };
-  const renderer = options.images ? new Sigma(graph, container, { settings, primitives: imagePrimitives() }) : new Sigma(graph, container, { settings });
+  const renderer = options.images
+    ? new Sigma(graph, container, { settings, primitives: imagePrimitives(), ...(options.halo ? { styles: lookStyles(options.halo) } : {}) })
+    : new Sigma(graph, container, { settings });
 
   const shown = (): Promise<void> =>
     new Promise((resolve) => {

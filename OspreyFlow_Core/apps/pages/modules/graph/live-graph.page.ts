@@ -25,6 +25,7 @@ import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
 import { attachGrid } from "../matrix/grid.js";
 import { NODE_SIZE, PICTURED_NODE_SIZE, mountGraph } from "./index.js";
+import { lookOf, sizeByLinks } from "./liveLook.js";
 import { ICON_WORDS, choiceOfValue, iconPickersOf, iconStore, nodeImageOf, ownPictureOf } from "./liveIcons.js";
 import { PICTURE_WORDS, depictableTypes, depictionsOf, legalBasisOf, pictureApiFor, pictureCalls, picturesToRead } from "./livePictures.js";
 import { drawingUri, thumbnailOf } from "./liveThumbnail.js";
@@ -434,6 +435,13 @@ function start(): void {
 
   // ------------------------------------------------------------------------------------------ the selection bar and saving a view (GG2g1)
   const barBox = byId("live-graph-selection");
+  // The B1 items 1-4 review, S2: the bar's own height, so the legend ends above it (`graphPage.css`, --selection-height).
+  const stageBox = byId("live-graph-stage");
+  if (barBox && stageBox && typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      if (!barBox.hidden) stageBox.style.setProperty("--selection-height", `${Math.ceil(barBox.getBoundingClientRect().height)}px`);
+    }).observe(barBox);
+  }
   const barCount = byId("live-graph-selection-count");
   const barActions = byId("live-graph-selection-actions");
   const saveBox = byId("live-graph-save");
@@ -531,6 +539,13 @@ function start(): void {
       for (const id of lit) if (!now.includes(id) && handle.graph.hasNode(id)) handle.graph.setNodeAttribute(id, "highlighted", false);
       for (const id of now) handle.graph.setNodeAttribute(id, "highlighted", true);
       lit = now;
+      // The owner's look at 17:08, item 2: the item chosen ringed (the halo), and no other.
+      const chosen = focused;
+      handle.graph.forEachNode((id, a) => {
+        const ringed = id === chosen;
+        if ((a["halo"] === true) !== ringed) handle?.graph.setNodeAttribute(id, "halo", ringed);
+      });
+      canvas.setAttribute("data-halo", chosen !== null && handle.graph.hasNode(chosen) ? "1" : "0");
       handle.renderer.refresh();
     }
     const node = focused !== null && g?.hasNode(focused) ? g.getNodeAttribute(focused, "data") : undefined;
@@ -888,6 +903,32 @@ function start(): void {
     event.preventDefault();
     backToCanvas();
   });
+  /** The owner's look at 17:08, item 2: each item in its type's channel colour and shape, as the ontology assigns them (a type with no
+   * channel, or the ontology unread, in the tertiary text colour, a circle). Drawn-by-hand, lit and playback colours are laid over again
+   * after, so a look never undoes them; the looks drawn are said on the canvas by type, never by id. */
+  const applyLooks = (): void => {
+    const h = handle;
+    if (!h) return;
+    const style = getComputedStyle(canvas);
+    const quiet = style.getPropertyValue("--text-tertiary").trim();
+    const said = new Set<string>();
+    h.graph.forEachNode((id) => {
+      const type = dataOf(id)?.type ?? "";
+      const look = lookOf(type, entityTypes as readonly { name: string; channel?: unknown; shape?: unknown }[]);
+      const colour = (look.channel ? style.getPropertyValue(`--ch-${look.channel}`).trim() : "") || quiet;
+      h.graph.setNodeAttribute(id, "shape", look.shape);
+      if (quietColours.has(id)) quietColours.set(id, colour);
+      else if (colour) h.graph.setNodeAttribute(id, "color", colour);
+      said.add(`${type}:${look.channel ?? "none"}:${look.shape}`);
+    });
+    canvas.setAttribute("data-item-looks", [...said].sort().join(";"));
+    markDrawn();
+    if (litNodes !== null) applyLit();
+    if (clock) drawClock(false);
+    applyImages();
+    drawLegendItems();
+    h.renderer.refresh();
+  };
   /** Drawn items drawn as drawn: the drawing's quiet colour (a token), counted on the canvas (GG2g4). */
   const markDrawn = (): void => {
     const h = handle;
@@ -1363,6 +1404,14 @@ function start(): void {
         .sort(([a], [b]) => a.localeCompare(b, "en-GB"))
         .map(([type, count]) => {
           const li = el("li", type);
+          // The owner's look at 17:08, item 2: the type's own mark (its channel's colour and its shape) before its name, as the canvas draws it.
+          const look = lookOf(type, entityTypes as readonly { name: string; channel?: unknown; shape?: unknown }[]);
+          const key = el("span");
+          key.className = "live-graph__key";
+          key.setAttribute("aria-hidden", "true");
+          key.setAttribute("data-shape", look.shape);
+          key.setAttribute("data-channel", look.channel ?? "none");
+          li.prepend(key, " ");
           const figure = el("span", String(count));
           figure.setAttribute("class", "live-graph__legend-count");
           li.append(" ", figure);
@@ -1494,6 +1543,7 @@ function start(): void {
       overCap.refill();
       if (labelsBox && !labelsBox.hidden) drawPickers();
       drawLegendIcons();
+      applyLooks();
       show();
     })
     .catch(() => {
@@ -1737,7 +1787,7 @@ function start(): void {
       else if (drawn.from === "type") typed += 1;
       if ((h.graph.getNodeAttribute(id, "image") ?? "") === drawn.image) return;
       h.graph.setNodeAttribute(id, "image", drawn.image);
-      h.graph.setNodeAttribute(id, "size", itemSize(h, drawn.image));
+      h.graph.setNodeAttribute(id, "size", itemSize(h, id, drawn.image));
     });
     canvas.setAttribute("data-pictured-items", String(own));
     canvas.setAttribute("data-icon-items", String(typed));
@@ -2041,14 +2091,17 @@ function start(): void {
     raiseStrip(store);
     showEmpty(store.order === 0);
     if (!handle) {
+      // The owner's look at 17:08, item 2: the item chosen ringed in the focus colour (a token: GOV.UK's yellow).
+      const haloColour = getComputedStyle(canvas).getPropertyValue("--focus").trim();
       handle = mountGraph(
         canvas,
         { nodes: store.mapNodes((id, a) => ({ id, type: a.data.type })), edges: store.mapEdges((id, _a, source, target) => ({ id, source, target })) },
         // G4 GRAPH (d, rows 6 and 7): the zoom, the legend and the selection bar lie on the canvas, so the drawing keeps a margin inside
         // its edges, where they sit, and an item drawn at an edge is not hidden under the selection bar it is chosen with.
-        { labelOf: (id) => labelOfId(id), images: true, settings: { stagePadding: STAGE_PADDING_PX } },
+        { labelOf: (id) => labelOfId(id), images: true, settings: { stagePadding: STAGE_PADDING_PX }, ...(haloColour ? { halo: haloColour } : {}) },
       );
       wire(handle);
+      applyLooks();
       selectAnswer();
     } else {
       const drawn = handle.graph;
@@ -2061,6 +2114,7 @@ function start(): void {
       const nodes = store.filterNodes((id) => !drawn.hasNode(id)).map((id) => ({ id, type: store.getNodeAttribute(id, "data").type }));
       const edges = store.filterEdges((id) => !drawn.hasEdge(id)).map((id) => ({ id, source: store.source(id), target: store.target(id) }));
       void handle.expand({ nodes, edges }).then(() => {
+        applyLooks();
         applyLegend();
         counts();
         if (handle) smallGraph(handle);
@@ -2199,8 +2253,18 @@ function start(): void {
     return { x: look.x, y: look.y, ratio: 1 / zoom, angle: 0 };
   };
   let refit = (): void => undefined;
-  /** The size an item is drawn at: a picture's size with a picture, or on a small graph; else `NODE_SIZE`. */
-  const itemSize = (h: GraphHandle, image: unknown): number => ((typeof image === "string" && image !== "") || h.graph.order <= SMALL_GRAPH_MOST ? PICTURED_NODE_SIZE : NODE_SIZE);
+  /** The size an item is drawn at: on a small graph by how connected it is (the owner's look at 17:08, item 2: a hub stands out); on a
+   * larger one a picture's size with a picture, else `NODE_SIZE`, which the frame budget is measured with. */
+  const itemSize = (h: GraphHandle, id: string, image: unknown): number => {
+    if (h.graph.order <= SMALL_GRAPH_MOST) {
+      let most = 0;
+      h.graph.forEachNode((other) => {
+        most = Math.max(most, h.graph.degree(other));
+      });
+      return sizeByLinks(h.graph.hasNode(id) ? h.graph.degree(id) : 0, most);
+    }
+    return typeof image === "string" && image !== "" ? PICTURED_NODE_SIZE : NODE_SIZE;
+  };
   /** Every label and visible items on a small graph, Sigma's thinning and `NODE_SIZE` on a larger one. The label setting is set only when
    * the graph crosses the line, as each setting redraws; the sizes are written while it is small, and once more as it crosses. */
   let wasSmall: boolean | null = null;
@@ -2209,12 +2273,15 @@ function start(): void {
     if (!small && wasSmall === false) return;
     let changed = false;
     h.graph.forEachNode((id, a) => {
-      const size = itemSize(h, a["image"]);
+      const size = itemSize(h, id, a["image"]);
       if (a["size"] !== size) {
         h.graph.setNodeAttribute(id, "size", size);
         changed = true;
       }
     });
+    // The owner's look at 17:08, item 2: the sizes drawn, least to most, said on the canvas (never which item is which).
+    const sizes = h.graph.mapNodes((_id, a) => Number(a["size"] ?? 0));
+    canvas.setAttribute("data-item-size-range", sizes.length === 0 ? "" : `${Math.min(...sizes)}-${Math.max(...sizes)}`);
     if (small !== wasSmall) {
       wasSmall = small;
       h.renderer.setSetting("labelDensity", small ? ALL_LABELS : 1);

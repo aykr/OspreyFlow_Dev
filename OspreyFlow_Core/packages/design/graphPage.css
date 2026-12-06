@@ -107,6 +107,26 @@
   background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
 }
 .live-graph__legend > * { flex: none; }
+/* The B1 items 1-4 review, S2: with the selection bar drawn, the legend ends above it, as the prototype runs the bar below the legend
+   (the bar's height measured by the module into --selection-height). */
+.live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend { max-height: calc(100% - 3 * var(--sp-16) - var(--selection-height, 3rem)); }
+.live-graph__stage:has(.live-graph__selection:not([hidden])) .live-graph__legend:is([data-position="bottom-right"], [data-position="bottom-left"]) { bottom: calc(2 * var(--sp-16) + var(--selection-height, 3rem)); }
+/* The owner's look at 17:08, item 2: each item type's mark in the legend, its channel's colour (a token) and its shape, as the canvas draws it. */
+.live-graph__key { flex: none; display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: var(--sp-4); background: var(--text-tertiary); }
+.live-graph__legend li:has(> .live-graph__key) { justify-content: flex-start; }
+.live-graph__legend li > .live-graph__legend-count { margin-left: auto; }
+.live-graph__key[data-shape="circle"] { border-radius: 50%; }
+.live-graph__key[data-shape="diamond"] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.live-graph__key[data-shape="triangle"] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.live-graph__key[data-channel="ochre"] { background: var(--ch-ochre); }
+.live-graph__key[data-channel="rose"] { background: var(--ch-rose); }
+.live-graph__key[data-channel="plum"] { background: var(--ch-plum); }
+.live-graph__key[data-channel="violet"] { background: var(--ch-violet); }
+.live-graph__key[data-channel="indigo"] { background: var(--ch-indigo); }
+.live-graph__key[data-channel="azure"] { background: var(--ch-azure); }
+.live-graph__key[data-channel="cyan"] { background: var(--ch-cyan); }
+.live-graph__key[data-channel="jade"] { background: var(--ch-jade); }
+.live-graph__key[data-channel="moss"] { background: var(--ch-moss); }
 .live-graph__legend > .live-graph__legend-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .live-graph__legend[data-position="bottom-right"] { top: auto; bottom: var(--sp-16); }
 .live-graph__legend[data-position="bottom-left"] { top: auto; right: auto; bottom: var(--sp-16); left: var(--sp-16); }
