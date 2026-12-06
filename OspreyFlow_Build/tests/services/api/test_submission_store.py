@@ -96,6 +96,7 @@ async def test_an_added_item_is_added_by_its_adder(store: SubmissionStore) -> No
     await _added(store)
     held = await store.get("i-1")
     assert held is not None
+    assert not held.migrated  # drawn after submitted data began (M2's switch)
     assert (held.state, held.added_by, held.case_id, held.dataset_id) == ("added", ADDER, CASE, DS)
     assert [(e.action, e.by) for e in await store.history("i-1")] == [("added", ADDER)]
     await _refused("exists", store.add("i-1", case_id=CASE, dataset_id=DS, by=ADDER))
@@ -221,6 +222,8 @@ async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
         promoted = await store.get("b-promoted")
         assert open_ is not None and (open_.state, open_.added_by) == ("added", ADDER)
         assert promoted is not None and promoted.state == "merged"
+        # M2's switch reads this: an item held before submitted data began is the migration's.
+        assert open_.migrated and promoted.migrated
         assert await store.get("b-gone") is None
     finally:
         await store.close()

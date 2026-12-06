@@ -430,6 +430,34 @@ def test_an_approved_promotion_takes_its_items_out_of_the_merge_queue(
     assert _as("erin").get("/v1/submissions/queue").json() == []
 
 
+def test_the_switch_for_new_items_promotes_them_open_and_refuses_them_closed(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2 (the FS1 review) and the owner's Q2: whether the old promotion flow takes an item drawn
+    after submitted data began is one switch, `submissions.NEW_ITEMS_MAY_BE_PROMOTED`, read by one
+    check (`submissions.promotable`). Open (as built, Q2 (b)), such an item is promoted; closed, it
+    is refused in words and nothing is written, while an item held before (the migration's) still
+    goes."""
+    from services.api import submissions as submissions_module
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    assert submissions_module.NEW_ITEMS_MAY_BE_PROMOTED is True
+    board = _board()
+    opened = _promote(board, _item(board)["item_id"])
+    assert opened.status_code == 201, opened.text
+
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    board = _board()
+    made = _item(board)
+    refused = _promote(board, made["item_id"])
+    assert (refused.status_code, refused.json()["error"]) == (409, "submit_instead"), refused.text
+    assert "Verify and Merge" in refused.json()["detail"]
+    assert pw.graph.node(made["element_id"]).datasets == [pw.items.items[made["item_id"]].dataset_id]
+    subs.items[made["item_id"]] = replace(subs.items[made["item_id"]], migrated=True)
+    assert _promote(board, made["item_id"]).status_code == 201
+
+
 def test_the_review_check_fails_with_the_commit_made_at_once(
     pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
