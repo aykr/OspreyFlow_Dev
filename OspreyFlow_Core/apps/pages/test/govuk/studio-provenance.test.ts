@@ -8,6 +8,8 @@
  *  - a source's row, its share or its words lost, or a kind drawn as its code                              -> PR1
  *  - the period not the one asked, or its choice not a GET form                                             -> PR1
  *  - the runs drawn with counts the reader may not see, or a run's starter drawn as an id                  -> PR2
+ *  - a run's links updated and rows withdrawn missing, a run from before them drawn as 0, a withheld run's drawn, "withdrawn"
+ *    left to read as "deleted", or a count that is not one read as if it were                               -> PR7
  *  - a submission not decided in the period listed, or one decided in it left out                          -> PR3
  *  - a refusal of the report drawn as its route's words, or anything of another unit's dataset shown      -> PR4 (rules 3 and 4)
  *  - the promotions read refused said as nothing changed                                                   -> PR4
@@ -37,8 +39,10 @@ const REPORT = {
       { kind: "none", name: null, items: 1, last_loaded: null },
     ],
     runs: [
-      { pipeline: "Visit bookings", run: { run_id: "run-2", trigger: "schedule", started_at: iso(1), finished_at: iso(1), outcome: "succeeded", run_as: "eng-1", withheld: false, rows_read: 10, nodes_created: 12, nodes_referenced: 29, edges_created: 3, rows_rejected: 0 } },
+      { pipeline: "Visit bookings", run: { run_id: "run-2", trigger: "schedule", started_at: iso(1), finished_at: iso(1), outcome: "succeeded", run_as: "eng-1", withheld: false, rows_read: 10, nodes_created: 12, nodes_referenced: 29, edges_created: 3, rows_rejected: 0, links_merged: 4, rows_withdrawn: 6 } },
       { pipeline: "PIN phone calls", run: { run_id: "run-1", trigger: "manual", started_at: iso(2), finished_at: iso(2), outcome: "succeeded", run_as: "eng-1", withheld: true } },
+      // FC15 part 2: a run recorded before the ledger kept links updated and rows withdrawn.
+      { pipeline: "Visit bookings", run: { run_id: "run-0", trigger: "schedule", started_at: iso(9), finished_at: iso(9), outcome: "succeeded", run_as: "eng-1", withheld: false, rows_read: 9, nodes_created: 8, nodes_referenced: 1, edges_created: 2, rows_rejected: 0, links_merged: null, rows_withdrawn: null } },
     ],
   },
 };
@@ -97,9 +101,10 @@ describe("Load data's provenance report (Scenario PR)", () => {
   it("PR2: the runs of the period, a withheld run's counts said as withheld, the starter said by the trigger, never an id", async () => {
     const w = await make();
     const rows = tableRows(placeOf((await w.get(PAGE)).text), "Pipeline runs");
-    expect(rows.map((r) => [r[1], r[3], r[4], r[5], r[6]])).toEqual([
+    expect(rows.map((r) => [r[1], r[3], r[4], r[5], r[8]])).toEqual([
       ["Visit bookings", "12", "29", "3", "The schedule"],
       ["PIN phone calls", "Withheld", "Withheld", "Withheld", "Run now"],
+      ["Visit bookings", "8", "1", "2", "The schedule"],
     ]);
     expect(placeOf((await w.get(PAGE)).text)).not.toContain("eng-1");
   });
@@ -147,5 +152,30 @@ describe("Load data's provenance report (Scenario PR)", () => {
   it("PR6: the strip's step 5 is this page, marked open", async () => {
     const w = await make();
     expect((await w.get(PAGE)).text).toMatch(/<a href="\/studio\/provenance\?dataset=[^"]*" aria-current="step">Provenance report<\/a>/);
+  });
+});
+
+describe("FC15 part 2: links updated and rows withdrawn (the owner's ruling (a) of 6 December 2026, 09:09)", () => {
+  it("PR7: each run's five counts, a run from before said as not recorded (never 0), a withheld run's withheld, what withdrawn means said, in the page and the CSV; a count that is not one is the report's unreadable words", async () => {
+    const w = await make();
+    const place = placeOf((await w.get(PAGE)).text);
+    const head = /<thead[\s\S]*?<\/thead>/.exec(place.slice(place.indexOf("Pipeline runs")))?.[0] ?? "";
+    expect([...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => (m[1] as string).trim())).toEqual(["Result", "Pipeline", "When", "Added", "Matched", "Links added", "Links updated", "Rows withdrawn", "Started by"]);
+    expect(tableRows(place, "Pipeline runs").map((r) => [r[1], r[6], r[7]])).toEqual([
+      ["Visit bookings", "4", "6"],
+      ["PIN phone calls", "Withheld", "Withheld"],
+      ["Visit bookings", "Not recorded", "Not recorded"],
+    ]);
+    // "Withdrawn" is not "deleted": the items stay until their load is reverted.
+    expect(place).toContain("Rows withdrawn are rows a full refresh no longer found: their timeline events are taken back, and their items stay until their load is reverted.");
+    const csv = (await w.get(PAGE + "&period=30d&format=csv")).text;
+    expect(csv).toContain("Result,Pipeline,When,Added,Matched,Links added,Links updated,Rows withdrawn,Started by");
+    expect(csv).toMatch(/Visit bookings,[^\n]*,12,29,3,4,6,The schedule/);
+    expect(csv).toMatch(/Visit bookings,[^\n]*,8,1,2,Not recorded,Not recorded,The schedule/);
+    // A strict reader: a count that is not a count makes the report unreadable, never a guessed number.
+    const bad = structuredClone(REPORT) as { runs: { run: Record<string, unknown> }[] };
+    (bad.runs[0] as { run: Record<string, unknown> }).run["rows_withdrawn"] = "6";
+    const refused = await make({ provenance: bad as unknown as typeof REPORT });
+    expect(placeOf((await refused.get(PAGE)).text)).toContain("The provenance report could not be read just now.");
   });
 });
