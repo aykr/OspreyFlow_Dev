@@ -14,7 +14,12 @@ route receives (`SourceGovernanceInput`):
   changes no marking (even where the source's marking is now above the ceiling), no ceiling set,
   a marking outside the scheme (refused, failing closed) — each its own case below;
 - the default-marking route changing with the shared check
-  (`test_the_default_marking_route_refuses_and_accepts_as_before`).
+  (`test_the_default_marking_route_refuses_and_accepts_as_before`);
+- ADR-140 Amendment 28: a handling code the editor may not receive set on a source
+  (`test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written`),
+  and the check refusing what it should accept: a code the editor holds
+  (`test_a_handling_code_the_editor_may_receive_is_accepted`), an edit that keeps the source's code
+  (`test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`).
 
 Refused means 422 `governance_marking_refused` with the `problems` in words, and the store, the
 flags, the following drafts and the audit trail untouched.
@@ -47,8 +52,13 @@ PEOPLE = {
     "engineer": Principal(id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
     # Below the SECRET a source may be marked: they may not mark one above their own clearance.
     "junior": Principal(id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"]),
+    # ADR-140 Amendment 28: an engineer who may receive the handling code R, and no other.
+    "coded": Principal(
+        id="cod-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"],
+        receivable_handling_codes=["R"],
+    ),
 }
-CASES = {"eng-1": {"case-a": ["ds-a"]}, "jun-1": {"case-j": ["ds-a"]}}
+CASES = {"eng-1": {"case-a": ["ds-a"]}, "jun-1": {"case-j": ["ds-a"]}, "cod-1": {"case-c": ["ds-a"]}}
 CEILING_ENV = "OSPREY_HIGHEST_MARKING"
 
 
@@ -538,3 +548,39 @@ def test_an_edit_that_keeps_losing_the_race_is_told_to_try_again_and_writes_noth
     assert racing._sources[made["id"]].handling["classification"] in {"OFFICIAL", "OFFICIAL-SENSITIVE"}
     assert racing._sources[made["id"]].handling["handling_code"] == "P"
     _nothing_else_happened(world)
+
+
+# --- ADR-140 Amendment 28: a handling code the person may receive -------------------------------
+
+CODE_WORDS = (
+    "the handling code R is not one you may receive: a source's rows are never given a code the "
+    "person declaring it could not read"
+)
+
+
+def test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written(
+    world: SimpleNamespace,
+) -> None:
+    made = _register(world)
+    before = world.sources._sources[made["id"]]
+    response = _edit(world, made["id"], HANDLING | {"handling_code": "R"})
+    assert response.status_code == 422, response.text
+    assert response.json()["error"] == "governance_marking_refused"
+    assert response.json()["problems"] == [CODE_WORDS]
+    assert world.sources._sources[made["id"]] == before
+    _nothing_else_happened(world)
+
+
+def test_a_handling_code_the_editor_may_receive_is_accepted(world: SimpleNamespace) -> None:
+    made = _register(world)
+    response = _edit(world, made["id"], HANDLING | {"handling_code": "R"}, who="coded")
+    assert response.status_code == 200, response.text
+    assert world.sources._sources[made["id"]].handling["handling_code"] == "R"
+
+
+def test_an_edit_that_keeps_the_handling_code_is_not_newly_refused(world: SimpleNamespace) -> None:
+    """The source keeps P, which the engineer may not receive: the edit changes its legal basis
+    alone, so the code is not judged again (as a marking left as it is is not)."""
+    made = _register(world)
+    response = _edit(world, made["id"], dict(HANDLING))
+    assert response.status_code == 200, response.text
