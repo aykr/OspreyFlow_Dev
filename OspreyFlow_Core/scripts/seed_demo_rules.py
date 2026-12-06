@@ -146,7 +146,11 @@ def main(
     parser = argparse.ArgumentParser(
         prog="python -m scripts.seed_demo_rules", description=__doc__.split("\n\n")[0]
     )
-    parser.add_argument("--investigation-scope", required=True, help="the demo case's id")
+    named = parser.add_mutually_exclusive_group(required=True)
+    named.add_argument("--investigation-scope", help="the demo case's id")
+    named.add_argument(
+        "--case-name", help="the demo case's name, as the pack's seed names it (`seed_internal`)"
+    )
     parser.add_argument("--writer", default=WRITER, help="the case's Author, who writes the rules")
     parser.add_argument(
         "--deployer",
@@ -178,6 +182,19 @@ def main(
     current = {"as": "writer"}
     with TestClient(app) as client:
         datasets = client.app.state.datasets  # type: ignore[attr-defined]
+        if args.investigation_scope is None:
+            # The case the writer, its Author, holds under the pack's name: one, or the seed stops.
+            app.dependency_overrides[get_principal] = lambda: people["writer"]
+            listed = client.get("/v1/investigations").json()
+            app.dependency_overrides.clear()
+            found = [
+                c["id"] for c in listed if isinstance(c, dict) and c.get("name") == args.case_name
+            ]
+            if len(found) != 1:
+                said = f"Refused: {len(found)} cases named {args.case_name!r} are the writer's."
+                print(said, file=sys.stderr)
+                return 1
+            args.investigation_scope = found[0]
         # As `get_principal` does for every request (ADR-099): each reads only the case's datasets.
         portal = client.portal
         assert portal is not None  # inside `with`, the client's event loop runs

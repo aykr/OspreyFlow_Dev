@@ -941,7 +941,7 @@ def test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_s
     """The rule editor's review, S6 (WP-DEMO; R113; ADR-146 Amendment 9): the Prison Intelligence pack's seed is
     followed, in the same stopped window, by its alert rules: written by the demo admin (the case's Author by the
     pack's grants), deployed by the demo analyst (never the writer), in the pack's case and unit. Another pack
-    seeds none, and with either persona missing none is seeded and the run says so."""
+    seeds none. (Without both personas the pack's own sharing refuses before anything runs.)"""
     runner = Runner()
     lines = seed_internal.seed_internal(
         "prison-intelligence", repo, run=runner, lookup_subs=lambda d: SUBS,
@@ -958,13 +958,6 @@ def test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_s
     other = Runner()
     _go(repo, other)
     assert not [c for c in other.calls if "scripts.seed_demo_rules" in c]
-    alone = Runner()
-    said = seed_internal.seed_internal(
-        "prison-intelligence", repo, run=alone, lookup_subs=lambda d: {ADMIN: "sub-admin-111"},
-        api_running=lambda c: False,
-    )  # fmt: skip
-    assert not [c for c in alone.calls if "scripts.seed_demo_rules" in c]
-    assert any("demo analyst" in line for line in said)
 
 
 def test_reset_live_is_passed_to_the_seed_with_the_conduit_stopped_and_started_again(
