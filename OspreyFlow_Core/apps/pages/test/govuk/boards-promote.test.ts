@@ -497,6 +497,9 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
       expect(promotionsProblems(real)).toEqual([]);
       expect(promotionsProblems(real.replace("</main>", "<p>Pat Proposer</p></main>"))).not.toEqual([]);
       expect(promotionsProblems(real.replace("</main>", "<p>ospreyflow revert-load load-p-old</p></main>"))).not.toEqual([]);
+      // FE3 review M2: a load's id alone, in the shapes a page would carry it, caught by "load-p" and by nothing else.
+      expect(promotionsProblems(real.replace("</main>", "<p>load-p7</p></main>"))).toEqual(["the page shows load-p"]);
+      expect(promotionsProblems(real.replace("</main>", '<p><a href="/promotions?load=load-p7">The load</a></p></main>'))).toEqual(["the page shows load-p"]);
       expect(deploymentProblems(real.replace("</main>", "<p>above this deployment's highest marking, SECRET.</p></main>"), "SECRET")).not.toEqual([]);
     });
   });
