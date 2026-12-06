@@ -240,3 +240,21 @@ async def test_a_revert_removes_its_elements_and_the_links_at_them_from_every_st
     assert [n.id for n in (await store.get_step(case_b, b1)).nodes] == ["k2"]
     assert await store.remove_elements(["r1", "r-secret"], ["re1"]) == 0
     assert await store.remove_elements([], []) == 0
+
+
+async def test_the_steps_list_with_who_made_each(store: InvestigationHistoryStore) -> None:
+    """FS7: the case's History names who made each step; the listing gives it beside each step, as
+    `list_steps` gives the step (its label shown as fixed text, its restorability), in order."""
+    global _run
+    _run += 1
+    case = f"case-steps-by-{_run}-{datetime.now(UTC).timestamp()}"
+    await store.record_step(case, seq=1, label="Seeded", created_by="acct-demo", nodes=[], edges=[])
+    await store.record_step(
+        case, seq=2, label="Edited the purpose or questions", created_by="acct-priya", nodes=[], edges=[]
+    )
+    listed = await store.list_steps_by(case)
+    assert [(s.label, s.restorable, by) for s, by in listed] == [
+        ("Seeded", True, "acct-demo"),
+        ("Edited the purpose or questions", False, "acct-priya"),
+    ]
+    assert [s for s, _ in listed] == await store.list_steps(case)
