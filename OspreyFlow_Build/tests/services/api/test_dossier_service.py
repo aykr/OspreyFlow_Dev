@@ -300,3 +300,60 @@ async def test_a_dossier_addresses_only_this_cases_question() -> None:
         await service.start(CASE, PRIYA, "Elsewhere", question_id="q-9")
     with pytest.raises(QuestionNotInCaseError):
         await service.set_question(CASE, made.id, PRIYA, "q-9")
+
+
+# --- publishing (FS4; R98; the draft ADR-152 Amendment 7, Decision 2) ---------------------------------------------------------
+
+
+async def _closed_dossier(service: DossierService, hypothesis: str, *nodes: str) -> str:
+    made = await service.start(CASE, PRIYA, hypothesis)
+    for node in nodes:
+        await service.add_item(CASE, made.id, PRIYA, node, "for", "")
+    await service.conclude(CASE, made.id, PRIYA, "On the evidence, yes.", "likely")
+    await service.close(CASE, made.id, PRIYA, "supported")
+    return made.id
+
+
+async def test_a_closed_dossier_is_published_and_read_as_published() -> None:
+    from services.api.dossiers import NotClosedError, NotPublishedError
+
+    service = _service(_Graph(VANCE, HANDSET, SECRET_SOURCE))
+    working = await service.start(CASE, PRIYA, "Still working")
+    with pytest.raises(NotClosedError):
+        await service.publish(CASE, working.id, PRIYA)
+    dossier = await _closed_dossier(service, "Vance runs the supply", "node-vance")
+    published = await service.publish(CASE, dossier, PRIYA)
+    assert (published.version, published.status, published.confidence) == (4, "supported", "likely")
+    # Reopened and changed afterwards: the published version is what readers read, unchanged.
+    await service.reopen(CASE, dossier, PRIYA)
+    await service.add_item(CASE, dossier, PRIYA, "node-handset", "for", "")
+    read = await service.read_published(CASE, dossier, OFFICIAL_READER)
+    assert (read.version, [e.title for e in read.entries], read.status) == (4, ["Vance, Ryan"], "supported")
+    assert [p.dossier_id for p in await service.published(CASE, OFFICIAL_READER)] == [dossier]
+    assert (await service.read(CASE, dossier, PRIYA)).published == [4]
+    # Withdrawn: gone from what readers read; the version stays in the record.
+    await service.withdraw(CASE, dossier, 4, PRIYA, "Superseded.")
+    assert await service.published(CASE, OFFICIAL_READER) == []
+    with pytest.raises(NotPublishedError):
+        await service.read_published(CASE, dossier, OFFICIAL_READER)
+    assert (await service.read(CASE, dossier, PRIYA, version=4)).status == "supported"
+
+
+async def test_a_published_dossier_a_reader_may_not_read_is_not_there_for_them() -> None:
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    hidden = await _closed_dossier(service, "A source names the supplier", "node-source")
+    await service.publish(CASE, hidden, PRIYA)
+    assert await service.published(CASE, OFFICIAL_READER) == []
+    with pytest.raises(DossierNotFoundError):
+        await service.read_published(CASE, hidden, OFFICIAL_READER)
+    assert [p.dossier_id for p in await service.published(CASE, PRIYA)] == [hidden]
+
+
+async def test_a_withdrawal_needs_its_reason() -> None:
+    from services.api.dossiers import DossierTextError
+
+    service = _service(_Graph(VANCE))
+    dossier = await _closed_dossier(service, "Vance runs the supply", "node-vance")
+    await service.publish(CASE, dossier, PRIYA)
+    with pytest.raises(DossierTextError, match="cannot be empty"):
+        await service.withdraw(CASE, dossier, 4, PRIYA, "  ")
