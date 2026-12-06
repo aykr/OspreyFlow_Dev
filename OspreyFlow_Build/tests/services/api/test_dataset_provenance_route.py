@@ -10,7 +10,9 @@ Each invariant and the case that fails without it (rule 12):
 - the runs are the period's, newest first, a hidden pipeline's not among them; a run whose source the reader may not view has its
   counts withheld (`_schedule_run_view`): `test_pv2_the_runs_of_the_period`;
 - access (rules 3 and 4): Edit pipelines is the right; another unit's dataset and one that does not exist are the same 404, and
-  nothing is asked of the graph or the runs for either; the graph is asked as the reader, of this dataset: `test_pv3_access`.
+  nothing is asked of the graph or the runs for either; the graph is asked as the reader, of this dataset: `test_pv3_access`;
+- FC15 part 2: a run's links merged and rows withdrawn are answered beside its other counts, withheld with them where the reader may
+  not view its source (rule 3), and a run recorded before them answers `None`, never 0: `test_pv_links_merged_and_rows_withdrawn`.
 
 The fakes answer as the real stores do (rule 15): the recipes' listing is the reader's own unit's, the graph's counts are given per
 reader as the conformance suite shows the real store answers, and the dataset gate is the real one (`require_studio_dataset`).
@@ -54,12 +56,13 @@ def _recipe(rid: str, label: str, unit: str = "north") -> StudioRecipeDraft:
     )  # fmt: skip
 
 
-def _run(rid: str, load: str | None, started: datetime, source: Handling = OFFICIAL, **counts: int) -> RecipeRun:
+def _run(rid: str, load: str | None, started: datetime, source: Handling = OFFICIAL, **counts: int | None) -> RecipeRun:
     return RecipeRun(
         run_id=f"run-{rid}-{load}-{started.isoformat()}", recipe_id=rid, recipe_version=1, investigation_id=DATASET,
         trigger="schedule", slot=None, run_as="eng", source=source, started_at=started, finished_at=started + timedelta(minutes=5),
         outcome="succeeded", rows_read=10, nodes_created=counts.get("created", 3), nodes_referenced=0, edges_created=1,
         rows_rejected=0, rows_held=0, load_id=load, failure=None,
+        links_merged=counts.get("merged"), rows_withdrawn=counts.get("withdrawn"),
     )  # fmt: skip
 
 
@@ -82,8 +85,8 @@ class _Runs:
     def __init__(self) -> None:
         self.asked: list[tuple[str, datetime | None]] = []
         self.runs = [
-            _run("p-visits", "L-visits-2", NOW - timedelta(days=1)),
-            _run("p-calls", "L-calls-1", NOW - timedelta(days=2), source=SECRET),
+            _run("p-visits", "L-visits-2", NOW - timedelta(days=1), merged=2, withdrawn=7),
+            _run("p-calls", "L-calls-1", NOW - timedelta(days=2), source=SECRET, merged=1, withdrawn=4),
             _run("p-south", "L-south-1", NOW - timedelta(days=3)),
             _run("p-visits", "L-visits-1", NOW - timedelta(days=40)),
         ]
@@ -180,3 +183,13 @@ async def test_pv3_access(world: SimpleNamespace) -> None:
     await _get(world, "eng")
     assert world.graph.asked == [(DATASET, "eng")]
     assert [e["action"] for e in world.audit.entries] == ["read_dataset_provenance"]
+
+
+async def test_pv_links_merged_and_rows_withdrawn(world: SimpleNamespace) -> None:
+    body = (await _get(world, "eng", period="all")).json()
+    visits, calls, older = (r["run"] for r in body["runs"])
+    assert (visits["links_merged"], visits["rows_withdrawn"]) == (2, 7)
+    # Rule 3: withheld with the run's other counts where the reader may not view the source.
+    assert calls["withheld"] is True and (calls["links_merged"], calls["rows_withdrawn"]) == (None, None)
+    # A run recorded before the two: not recorded, never 0.
+    assert (older["links_merged"], older["rows_withdrawn"]) == (None, None)
