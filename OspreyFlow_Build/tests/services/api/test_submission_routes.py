@@ -449,3 +449,40 @@ def test_a_drawn_items_handling_reaches_its_submission_and_an_edit_refreshes_it(
     one, two = _item(board), _item(board, label="Unknown female")
     link = str(_link(board, one["element_id"], two["element_id"]).json()["item_id"])
     assert [h.classification for h in subs.handlings[link]] == ["OFFICIAL"]
+
+
+def test_a_link_whose_end_the_reader_may_not_view_takes_the_missing_items_path(
+    subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review3's second S1: a link's row carries its ends' handlings as well as its own, as the graph's
+    # first line holds a link to its ends. Bob may view the link's marking but not one end's: Verify and
+    # Reject on it answer as on a missing item, with no graph read.
+    board = _board()
+    seen = _item(board)
+    hidden = _item(board, label="Source", marking="OFFICIAL-SENSITIVE")  # above Bob's OFFICIAL
+    made = _link(board, seen["element_id"], hidden["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    assert sorted(h.classification for h in subs.handlings[link]) == ["OFFICIAL", "OFFICIAL", "OFFICIAL-SENSITIVE"]
+    reads = _graph_reads(monkeypatch)
+    base = f"/v1/investigations/{K}/submissions"
+    for item in (link, "no-such-item"):
+        for act, body in (("verify", {"comment": "x", "content": "none"}), ("reject", {"reason": "x"})):
+            answer = _as("bob").post(f"{base}/{item}/{act}", json=body)
+            assert (answer.status_code, answer.json()) == (404, {"detail": MISSING}), (item, act)
+    assert reads == []
+
+
+def test_an_ends_raised_marking_reaches_the_rows_resting_on_it(
+    subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An end raised by its author's edit refreshes the row of each link, "same as" and picture resting on it.
+    board = _board()
+    one, two = _item(board), _item(board, label="Unknown female")
+    link = str(_link(board, one["element_id"], two["element_id"]).json()["item_id"])
+    raised = _as("alice").patch(f"/v1/investigations/{K}/board-items/{one['item_id']}", json={"marking": "OFFICIAL-SENSITIVE"})
+    assert raised.status_code == 200, raised.text
+    assert "OFFICIAL-SENSITIVE" in [h.classification for h in subs.handlings[link]]
+    reads = _graph_reads(monkeypatch)
+    answer = _as("bob").post(f"/v1/investigations/{K}/submissions/{link}/reject", json={"reason": "x"})
+    assert (answer.status_code, answer.json(), reads) == (404, {"detail": MISSING}, [])

@@ -170,3 +170,17 @@ async def test_a_type_proposal_is_filtered_by_what_it_rests_on_and_never_filled(
         async with store._pool.acquire() as conn:  # type: ignore[attr-defined]
             await conn.execute("UPDATE submission_states SET handlings = NULL WHERE item_id = $1", plain)
     assert await store.unfilled() == []
+
+
+async def test_a_rows_handlings_are_replaced_only_from_what_was_read(store: SubmissionStore) -> None:
+    # The start-up sync refreshes a stale row (an end raised outside the board's edit, as a load may), and never writes over
+    # a change made since it read the row.
+    item = await _add(store, _h())
+    assert await store.handlings_of(item) == [_h()]
+    assert await store.handlings_of("no-such-item") is None
+    assert (item, CASE, [_h()]) in await store.element_handlings()
+    assert not await store.replace_handlings(item, [_h("SECRET")], [_h("TOP SECRET")])  # not what the row holds
+    assert await store.handlings_of(item) == [_h()]
+    assert await store.replace_handlings(item, [_h()], [_h(), _h("SECRET")])
+    assert await store.get(item, READERS[0], SCHEME) is None
+    assert await store.get(item, READERS[1], SCHEME) is not None
