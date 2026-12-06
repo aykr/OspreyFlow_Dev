@@ -406,3 +406,162 @@ def test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read(
     refused = _as("olive").post(f"/v1/submissions/{secret}/reject", json={"reason": "x"})
     missing = _as("olive").post("/v1/submissions/no-such-item/reject", json={"reason": "x"})
     assert (refused.status_code, refused.json()) == (missing.status_code, missing.json()) == (404, {"detail": MISSING})
+
+
+# --- R127 Q4's review (15:56): M1, M2 and S1 -----------------------------------------------------
+
+
+def _boards(world: SimpleNamespace, subs: InMemorySubmissionStore) -> Any:
+    """The Conduit's Boards over this world, built as `get_boards` builds it: for the merge's own
+    checks, which no route calls until FC11's merge (the seam FC11 calls)."""
+    from services.api.boards import Boards
+
+    return Boards(
+        graph=app.state.graph, views=world.views, items=world.items, datasets=world.datasets,
+        ontology=app.state.ontology, scheme=app.state.handling_scheme, models=world.models,
+        media=world.media, submissions=subs,
+    )  # fmt: skip
+
+
+def _picture_by(world: SimpleNamespace, picture: str, author: str) -> None:
+    """The picture's item as another person's: no route makes one (a picture is its node's drawer's,
+    `Boards._picture_subject`), so this is what a guard behind that one must still refuse."""
+    from dataclasses import replace
+
+    world.items.items[picture] = replace(world.items.items[picture], author=author)
+
+
+def test_r127_q4_a_picture_is_given_by_its_nodes_drawer_alone(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    """M1 (a), the guard in front: only the node's drawer gives it a picture, so through the routes a
+    picture's author is always its node's, and the node's two-person rule is the picture's."""
+    board = _board()
+    node = _item(board)
+    other = _as("bob").put(
+        f"/v1/investigations/{K}/boards/{board}/nodes/{node['element_id']}/picture",
+        params={"name": "tall.png", "marking": "OFFICIAL", "source_note": "Gate camera"},
+        content=b"bob's",
+    )
+    assert other.status_code in (403, 404), other.text
+
+
+def test_r127_q4_verify_is_refused_to_whoever_added_a_picture_of_the_node(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    """M1 (a), the conductor's ruling: a node is not verified by whoever added any of its live
+    pictures (`own_item`, in words). It tells them nothing: they added it."""
+    board = _board()
+    node = _item(board)
+    shown = _picture(board, node["element_id"])
+    _picture_by(world, str(shown.json()["item_id"]), "bob")
+    status, body = _verify(node["item_id"], "bob")
+    assert (status, body["detail"]["error"]) == (409, "own_item"), body
+    assert "picture" in body["detail"]["message"]
+    assert subs.items[node["item_id"]].state == "added"
+
+
+async def test_r127_q4_merge_is_refused_to_whoever_added_a_picture_of_the_node(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    """M1 (a) at Merge: the check FC11's merge calls refuses a merger who added one of the node's
+    live pictures (`own_item`), and lets another merger through."""
+    from services.api.submissions import SubmissionRefused
+
+    board = _board()
+    node = _item(board)
+    shown = _picture(board, node["element_id"])
+    assert _verify(node["item_id"], "bob")[0] == 200
+    _picture_by(world, str(shown.json()["item_id"]), "erin")
+    boards = _boards(world, subs)
+    with pytest.raises(SubmissionRefused) as refused:
+        await boards.merge_pictures(K, node["item_id"], by="erin")
+    assert refused.value.code == "own_item" and "picture" in str(refused.value)
+    assert [p.item_id for p in await boards.merge_pictures(K, node["item_id"], by="olive")] == [
+        str(shown.json()["item_id"])
+    ]
+
+
+async def test_r127_q4_a_picture_rides_into_a_merge_only_if_the_nodes_verifier_read_it(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    """M1 (b), the conductor's ruling: *Verify* records which pictures its verifier read, and only
+    those ride into the merge. Bob (OFFICIAL) verifies a node whose picture is OFFICIAL-SENSITIVE:
+    he could not read it, so it stays on the board, unmerged, and nothing about it reaches him."""
+    board = _board()
+    node = _item(board)
+    hidden = _as("alice").put(
+        f"/v1/investigations/{K}/boards/{board}/nodes/{node['element_id']}/picture",
+        params={"name": "tall.png", "marking": "OFFICIAL-SENSITIVE", "source_note": "Gate camera"},
+        content=b"sensitive",
+    )
+    assert hidden.status_code == 201, hidden.text
+    status, body = _verify(node["item_id"], "bob")
+    assert status == 200, body
+    assert "verified_pictures" not in body  # nothing of it reaches the verifier
+    assert subs.items[node["item_id"]].verified_pictures == ()
+    assert await _boards(world, subs).merge_pictures(K, node["item_id"], by="erin") == []
+    # One the verifier read rides.
+    seen_node = _item(board, label="Unknown female")
+    seen = _picture(board, seen_node["element_id"])
+    assert _verify(seen_node["item_id"], "bob")[0] == 200
+    assert subs.items[seen_node["item_id"]].verified_pictures == (str(seen.json()["item_id"]),)
+    riding = await _boards(world, subs).merge_pictures(K, seen_node["item_id"], by="erin")
+    assert [p.item_id for p in riding] == [str(seen.json()["item_id"])]
+    # Sent back, the record goes with the verification.
+    back = _as("erin").post(f"/v1/submissions/{seen_node['item_id']}/reject", json={"reason": "x"})
+    assert back.status_code == 200, back.text
+    assert subs.items[seen_node["item_id"]].verified_pictures == ()
+
+
+def test_r127_q4_a_picture_the_reader_may_not_read_is_not_folded_into_their_token(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    """S1 (rule 3, rule 12): the node's token folds in only the pictures its reader may read. Bob
+    (OFFICIAL) reads the same token before and after an OFFICIAL-SENSITIVE picture is added, so his
+    *Verify* holds; Erin (SECRET) reads it, and her token moves."""
+    board = _board()
+    node = _item(board)
+    bob_before, erin_before = _content(node["item_id"], "bob"), _content(node["item_id"], "erin")
+    added = _as("alice").put(
+        f"/v1/investigations/{K}/boards/{board}/nodes/{node['element_id']}/picture",
+        params={"name": "tall.png", "marking": "OFFICIAL-SENSITIVE", "source_note": "Gate camera"},
+        content=b"sensitive",
+    )
+    assert added.status_code == 201, added.text
+    assert _content(node["item_id"], "bob") == bob_before
+    assert _content(node["item_id"], "erin") != erin_before
+    assert _verify(node["item_id"], "bob", content=bob_before)[0] == 200
+
+
+def test_r127_q4_a_verified_nodes_picture_is_neither_edited_nor_withdrawn_until_sent_back(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    """M2: a picture is part of its node, so once the node is *Verified* its author neither edits
+    nor withdraws the picture until the node is sent back; the guard reads the node's submission."""
+    board = _board()
+    node = _item(board)
+    shown = _picture(board, node["element_id"])
+    picture = str(shown.json()["item_id"])
+    assert _verify(node["item_id"], "bob")[0] == 200
+    _sent_back_first(_edit(picture, "Taller man"))
+    withdrawn = _as("alice").post(f"/v1/investigations/{K}/board-items/{picture}/withdraw")
+    _sent_back_first(withdrawn)
+    assert world.items.items[picture].withdrawn_at is None
+    back = _as("bob").post(
+        f"/v1/investigations/{K}/submissions/{node['item_id']}/reject", json={"reason": "Say who"}
+    )
+    assert back.status_code == 200, back.text
+    assert _as("alice").post(f"/v1/investigations/{K}/board-items/{picture}/withdraw").status_code == 200
+
+
+def test_a_verified_item_is_not_withdrawn_until_it_is_sent_back(
+    subs: InMemorySubmissionStore,
+) -> None:
+    """M2's other half (FS1's M1 for withdrawal): a withdrawal changes what the verifier saw, so a
+    *Verified* item is not withdrawn until it is sent back, as an edit is refused."""
+    item = _drawn()
+    assert _verify(item, "bob")[0] == 200
+    _sent_back_first(_as("alice").post(f"/v1/investigations/{K}/board-items/{item}/withdraw"))
+    assert subs.items[item].state == "verified"
+
