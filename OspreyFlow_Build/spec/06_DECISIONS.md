@@ -34646,7 +34646,8 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    keyboard as on the case map); part 5's routes, `POST …/rules/drafts/pattern` and `PUT …/rules/{id}/draft/pattern`
    (Author, `author_rules`): a rule over several items names one of its writer's own saved patterns (any other 404
    `pattern_not_found`) on the case's own dataset, keeps no `.bpmn` or `.dmn` (Amendment 5's codec writes a sentence), and
-   is tested by matching it as the tester within the dataset (`judge_pattern`), then deployed as any draft. As first planned: part 5 needs the
+   is tested by matching it as the tester within the dataset (`judge_pattern`), now, claiming no period (`days` empty), then
+   deployed as any draft. As first planned: part 5 needs the
    editor's draft routes to take a saved pattern as well as a sentence (check 2 of B1's sizing: today a case's pattern rule is
    refused, 409 `use_the_rule_editor`): conformance and route tests first, recorded here when built.
 5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):
@@ -34656,6 +34657,28 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    dataset predicate). Pages: `test/govuk/rule-editor.test.ts` (RE1 to RE9) and the walks `keyboard/rule-editor.spec.ts`,
    `scripts-off/rule-editor.spec.ts` (RW1 to RW4), red at `ebf3678d8` before the pages were built. That a saved draft never
    runs is `test_a_saved_draft_keeps_its_rule_files_and_never_runs`.
+   **Every test since** (the pages review's S7), each red first or by a plant on record in `~/v075-reports/proofs/b6-rule-ed/`:
+   - *Deploy and Preview, after the reviews:* `test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule` (R90's one
+     Author); `test_rule_editor_review.py`: `test_a_preview_reads_the_rules_datasets_own_screening_list_as_test_does` (M1),
+     `test_the_offer_no_longer_says_a_rule_waits_for_a_second_person` (M2), `test_preview_and_test_never_read_a_dataset_the_reader_does_not`
+     (S4), `test_test_reads_a_composite_only_within_the_readers_own_members` (S-A),
+     `test_a_narrowed_preview_counts_only_what_the_reader_may_see_is_audited_and_writes_nothing` (S5),
+     `test_the_bootstrap_moves_no_untested_pending_change` (S-B), `test_a_make_live_left_waiting_goes_back_to_its_draft_and_another_deploys_it`
+     (S6); `test_drawn_datasets.py`'s `test_no_rule_is_made_in_its_case` with make-live at Editor (S3, S-C);
+     `test_rule_drafts_store.py`'s `test_the_writer_never_makes_their_own_draft_live`; `test_route_rights.py` and
+     `test_investigation_levels.py`, both pattern routes.
+   - *Part 2, the link:* RL1 to RL4 (`rule-editor.test.ts`); walks RW5 and RW10 to RW13.
+   - *Part 3, the count, and the removals:* RE1 to RE4; walks RW2, RW8, RW9.
+   - *Part 4, the area:* RA1 to RA4 and RV3 (the map's own words); walks RW6 (typed, and the no-map words with scripts on),
+     `keyboard/rule-area-map.spec.ts` RAM1 (drawn, finishing sends nothing: red with the form sent on finishing) and RAM2 (Esc).
+   - *Part 5, the pattern:* `test_rule_editor_pattern_routes.py`: `test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dataset`
+     (the POST and the PUT refused each way; a missing pattern refused as a hidden one), `test_a_pattern_draft_never_runs_and_keeps_its_dataset`,
+     `test_a_pattern_test_counts_nothing_outside_the_rules_dataset`, `test_a_pattern_test_reads_a_composite_only_within_the_readers_own_members`,
+     `test_a_pattern_test_says_it_matches_now_and_records_no_period`, `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words`,
+     `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`; pages RP1 to RP4, RV1, RV2; walks RW7, RW14, RW15.
+   - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
+   - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
+     refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.
 
 ### ADR-142, Amendment 7 (10 November 2026) — a second merge session prepares merges; the orchestrator alone lands them
 
