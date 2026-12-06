@@ -277,12 +277,14 @@ class SavedResultService:
             middle = [display_name(n) for n in answer.paths[0].nodes[1:-1]]
             summary = f"{answer.degree} steps" + (f": through {_listed(middle)}" if middle else "")
             if len(answer.paths) > 1:
-                summary += f" ({len(answer.paths)} routes{', and more' if answer.more else ''})"
+                summary += f" ({len(answer.paths)} routes)"
         nodes = {n.id: n for p in answer.paths for n in p.nodes}
         edges = {e.id: e for p in answer.paths for e in p.edges}
         return await self._keep(
             case_id, principal, "connections", title, summary,
-            req.model_dump(mode="json"), answer.model_dump(mode="json"),
+            # Not `more`: whether routes lie beyond those kept is the saver's to know, and they may
+            # pass through items a later reader may not see (the FS3 review, S4; rule 7).
+            req.model_dump(mode="json"), answer.model_dump(mode="json", exclude={"more"}),
             sorted(nodes), _rests_on(nodes.values(), edges.values()),
         )  # fmt: skip
 
