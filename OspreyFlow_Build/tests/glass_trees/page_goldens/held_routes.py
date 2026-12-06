@@ -62,8 +62,10 @@ _READERS: dict[str, tuple[str, str, list[str], bool]] = {
     "held-engineer-2": ("engineer-held-2", "OFFICIAL", _ENGINEER, True),
     # The same, cleared for SECRET: reads the SECRET row too.
     "held-engineer-secret": ("engineer-held-secret", "SECRET", _ENGINEER, True),
-    # An analyst: reads and rejects (`decide_held_rows`), and may not release (no loader's role).
-    "held-no-loader": ("analyst-held-no-loader", "OFFICIAL", ["analyst"], True),
+    # An analyst granted the held-rows rights singly: reads and rejects (`decide_held_rows`), and may not release (no
+    # `run_pipelines`, the loader's). Since R128 (ADR-112 Amendment 13) no built-in role holds the held rights without loading,
+    # so the grants are single rights (`schemas.rights.SINGLE_RIGHT_PREFIX`), keeping the loader's own refusal exercised.
+    "held-no-loader": ("analyst-held-no-loader", "OFFICIAL", ["analyst", "right:read_held_rows", "right:decide_held_rows"], True),
     # A data engineer of another unit: the dataset's gate does not reach them, so every route is a dataset that does not exist.
     "held-other-unit": ("engineer-held-other-unit", "OFFICIAL", _ENGINEER, False),
     # A Rule author, of the unit: no `read_held_rows`.
