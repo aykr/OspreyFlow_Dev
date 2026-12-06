@@ -70,8 +70,11 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 
 function draw(res: Response, status: number, view: SearchView, form: Form, extra: Record<string, unknown> = {}): void {
   // FE5: a refused choice of How are these connected? is an error on the page as a refused search is.
-  const title = view.kind === "refused" || extra["connectError"] !== undefined ? SEARCH_WORDS.errorTitle : SEARCH_WORDS.title;
-  res.status(status).render("search", { title, page: "search", words: SEARCH_WORDS, view, form, caseHref: caseGraphHref(form.caseId), ...extra });
+  const refusedForm = view.kind === "refused" || extra["connectError"] !== undefined;
+  const title = refusedForm ? SEARCH_WORDS.errorTitle : SEARCH_WORDS.title;
+  // The governing prototype (6 December 2026): the words are searched from the frame's Search, so a refusal of what was asked (not of
+  // the reader: those are other pages) keeps the case's bar, whose box holds the words and says why they were refused.
+  res.status(status).render("search", { title, page: "search", words: SEARCH_WORDS, view, form, caseHref: caseGraphHref(form.caseId), ...(refusedForm ? { keepCaseBar: true } : {}), ...extra });
 }
 
 /** One value of the query, given at most once: absent is empty; given twice (or not as text) is `undefined`. */

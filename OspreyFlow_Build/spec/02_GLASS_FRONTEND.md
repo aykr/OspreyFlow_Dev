@@ -901,7 +901,10 @@ The `pages` service (`apps/pages`) serves two trees of server-rendered pages fro
 
 **The frame's Search, pinned, and the case's heading** (0.7.5 FE1; the owner's R96, and the ruling (b) of 6 December 2026 on the case's
 name). Search sits at the end of the service navigation row, before Your account and Sign out: a case's search on a case's page (`/cases/search`,
-its box `case-bar-q`; none on the search page itself, whose own box is the one), a search of the person's cases elsewhere (`/cases`). The
+its box `case-bar-q`), a search of the person's cases elsewhere (`/cases`). On the search page itself it holds the words searched and says a
+refusal of them; the page has no words box of its own, says "To search again, use the search bar at the top of the page", and has its
+filters beside the results, a GET form of their own that keeps the words (the governing prototype of 6 December 2026; `search-prototype.test.ts`
+SR1 to SR4, `keyboard/search.spec.ts` SR-K1, `scripts-off/search.spec.ts` SP14). The
 context bar keeps Where you are and Ask. The protective marking strip and the header with the service navigation row stay at the top
 of the window as the page scrolls (`position: sticky`, the stylesheet's alone, so the same with no script), and the page's scroll padding
 keeps a stop the keyboard reaches below them. On a view's own page (Graph, Map, Timeline, Board, and Submitted data when it is served)

@@ -392,7 +392,8 @@ function errorProblems(html: string, message: string, field: string): string[] {
   const summary = /<div class="govuk-error-summary"[^>]*>\s*<div role="alert">([\s\S]*?)<\/ul>/.exec(main)?.[1] ?? "";
   if (!unescape(textOf(summary)).includes("There is a problem")) found.push("there is no error summary");
   if (!summary.includes(`<a href="#${field}">`) || !unescape(textOf(summary)).includes(message)) found.push(`the summary does not say ${JSON.stringify(message)} with a link to #${field}`);
-  if (!new RegExp(`\\sid="${field}"`).test(main)) found.push(`nothing on the page has the id ${field}`);
+  // The words' box is the frame's Search since the governing prototype (6 December 2026): it is on the page, not in the main landmark.
+  if (!new RegExp(`\\sid="${field}"`).test(field === "case-bar-q" ? strip(html) : main)) found.push(`nothing on the page has the id ${field}`);
   if (/<table\b/.test(main)) found.push("a refused search draws a table");
   if (mainText(html).includes(SEARCH_WORDS.none) || /Found (about )?\d/.test(mainText(html))) found.push("a refused search is said as a result");
   if (!/<title>Error: /.test(html)) found.push("the title does not say there is an error");
@@ -903,17 +904,17 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   it("SP6: a search the route refuses (422) is said in the form's error summary, with the words kept, never as no results", async () => {
     const long = "k".repeat(201);
     const refusals: { params: Params; message: string; field: string }[] = [
-      { params: { q: "" }, message: "Enter the words to search for", field: "search-words" },
-      { params: { q: long }, message: "The words to search for must be 200 characters or fewer", field: "search-words" },
+      { params: { q: "" }, message: "Enter the words to search for", field: "case-bar-q" },
+      { params: { q: long }, message: "The words to search for must be 200 characters or fewer", field: "case-bar-q" },
       { params: { q: "kestrel", ...dated("from", "yesterday", "", "") }, message: "The From date must be a real date, for example 30 11 2026", field: "search-from-day" },
       { params: { q: "kestrel", ...dated("from", "31", "2", "2026") }, message: "The From date must be a real date, for example 30 11 2026", field: "search-from-day" },
       { params: { q: "kestrel", ...dated("to", "1", "13", "2026") }, message: "The To date must be a real date, for example 30 11 2026", field: "search-to-day" },
       { params: { q: "kestrel", ...dated("from", "1", "2", "2026"), ...dated("to", "1", "1", "2026") }, message: "The date filter ends before it starts", field: "search-from-day" },
       { params: { q: "kestrel", dataset: "ds-not-the-cases" }, message: "A chosen dataset is not one of this case's datasets. Untick it and search again.", field: "search-datasets" },
       { params: { q: "kestrel", dataset: manyDatasets(201) }, message: "Choose fewer datasets", field: "search-datasets" },
-      { params: { q: "kestrel", page: "51" }, message: "Results are listed 1000 deep at most; narrow the search to see further", field: "search-words" },
-      { params: { q: "kestrel", page: "zz" }, message: "That page of results cannot be asked for", field: "search-words" },
-      { params: { q: "kestrel", page: "0" }, message: "That page of results cannot be asked for", field: "search-words" },
+      { params: { q: "kestrel", page: "51" }, message: "Results are listed 1000 deep at most; narrow the search to see further", field: "case-bar-q" },
+      { params: { q: "kestrel", page: "zz" }, message: "That page of results cannot be asked for", field: "case-bar-q" },
+      { params: { q: "kestrel", page: "0" }, message: "That page of results cannot be asked for", field: "case-bar-q" },
       { params: { q: "kestrel", group: "g".repeat(101) }, message: "Choose a group from the list", field: "search-group" },
     ];
     for (const { params, message, field } of refusals) {
@@ -951,7 +952,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     for (const { body, message } of shapes) {
       const res = await getAs(await world({ answer: { status: 422, body } }), pageOf("c-harbour", { q: "kestrel" }));
       expect(res.status, JSON.stringify(body)).toBe(422);
-      expect(errorProblems(res.text, message, "search-words"), JSON.stringify(body)).toEqual([]);
+      expect(errorProblems(res.text, message, "case-bar-q"), JSON.stringify(body)).toEqual([]);
       expect(res.text).not.toContain("nd-secret-9");
     }
     // Every line the page can say of a refusal is one a case above asks for: a new line with no case fails here.
@@ -1149,8 +1150,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(formProblems((await getAs(w, path)).text), path).toEqual([]);
     }
     const res = await getAs(w, pageOf("c-harbour", { q: "kestrel" }));
+    // The words are the frame's Search's since the governing prototype (6 December 2026): the page's own fields are its filters.
     expect(fieldsOf(withoutConnect(res.text)).filter((f) => f.type !== "hidden").map((f) => f.name || f.tag)).toEqual([
-      "q",
       "group", "group", "group", "group", "group", "group",
       "dataset", "dataset",
       ...DATE_FIELDS,
@@ -1220,7 +1221,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
           ["a result skipped", withRows(rows.slice(1))],
           ["a result drawn twice", withRows([...rows, rows[0] as string])],
           ["a dataset's name left out", real.replace("<li>Gate camera log</li>", "")],
-          ["the words lost", real.replace('value="kestrel"', 'value=""')],
+          // The words the page keeps (its filters' form), not the frame's box above the main landmark.
+          ["the words lost", real.replace(/(<main\b[\s\S]*?)value="kestrel"/, '$1value=""')],
         ],
         (html) => resultsProblems(html, "kestrel", ROWS_OF_FIVE),
       );
@@ -1252,7 +1254,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
           ["a 422 shown as no results", refused.replace(/<div class="govuk-error-summary"[\s\S]*?<\/ul>/, `<p>${SEARCH_WORDS.none}</p>`)],
           ["an empty table", refused.replace("</main>", "<table></table></main>")],
         ],
-        (html) => errorProblems(html, "Enter the words to search for", "search-words"),
+        (html) => errorProblems(html, "Enter the words to search for", "case-bar-q"),
       );
       const over = (await getAs(w, pageOf("c-harbour", { q: "kestrel", dataset: manyDatasets(201) }))).text;
       planted(
@@ -1315,9 +1317,11 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
           // The search form's own button, not the layout's sign-out, which comes first on the page.
           ["the submit out of the tab order", real.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"', '<button type="submit" tabindex="-1" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"')],
           ["a button that submits nothing", real.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"', '<button type="button" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"')],
-          ["a field with no label", real.replace(/<label class="govuk-label" for="search-words">[\s\S]*?<\/label>/, "")],
-          ["the words cut", real.replace('id="search-words"', 'id="search-words" maxlength="200"')],
-          ["a POST form", real.replace('method="get"', 'method="post"')],
+          // The page's own fields (its filters): the words' box is the frame's, checked by the frame's own checks.
+          ["a field with no label", real.replace(/<label class="govuk-label govuk-checkboxes__label" for="search-datasets">[\s\S]*?<\/label>/, "")],
+          ["a field cut", real.replace('id="search-from-day"', 'id="search-from-day" maxlength="200"')],
+          // The page's own form (its filters), not the frame's Search above the main landmark.
+          ["a POST form", real.replace(/(<main\b[\s\S]*?)method="get"/, '$1method="post"')],
           ["a table with no caption", real.replace(/<caption[\s\S]*?<\/caption>/, "")],
           ["a skipped heading", real.replace("</h1>", "</h1><h3>Skipped</h3>")],
         ],

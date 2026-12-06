@@ -60,11 +60,14 @@ const DATE_STOPS = ["From date", "To date"].flatMap((legend) => ["Day", "Month",
 export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
+  // The governing prototype (6 December 2026): the words are the frame's Search's, in the service navigation row, on this page too.
+  "input: Search this case",
+  "button: Search",
   "a: Your account",
   "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
-  "input: Words to search for",
+  // The filters, beside the results: their own form, which keeps the words.
   ...DATE_STOPS,
-  "button: Search",
+  "button: Filter",
   "a: Back to this case",
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,
@@ -73,14 +76,15 @@ export const FIRST_TAB_ORDER = [
 export const RESULTS_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
+  "input: Search this case",
+  "button: Search",
   "a: Your account",
   "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
-  "input: Words to search for",
   "input: All (23)",
   "input: Quay ledger (12)",
   "input: Gate camera log (11)",
   ...DATE_STOPS,
-  "button: Search",
+  "button: Filter",
   // FE5 (R97): How are these connected?, then each result's Choose box before its row's own stops.
   "button: How are these connected?",
   // Slice DS: each result of the first page links to its item's documents.

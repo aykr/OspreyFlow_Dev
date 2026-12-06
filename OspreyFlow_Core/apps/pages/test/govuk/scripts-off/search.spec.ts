@@ -21,17 +21,26 @@ test.describe("the case search page with scripts switched off", () => {
     await withSearch(assets, async (base, conduit) => {
       await openSearch(page, base);
       expect(await fieldTabOrder(page)).toEqual(FIRST_TAB_ORDER);
-      await page.getByRole("textbox", { name: "Words to search for" }).focus();
+      await page.getByRole("textbox", { name: "Search this case" }).focus();
       await page.keyboard.type("berth");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("table", { name: "Results for ‘berth’" }).getByRole("row")).toHaveCount(21);
       expect(searches(conduit)).toEqual(["POST /v1/investigations/k-harbour/search"]);
       expect(await fieldTabOrder(page)).toEqual(RESULTS_TAB_ORDER);
-      await expect(page.getByRole("textbox", { name: "Words to search for" })).toHaveValue("berth");
+      await expect(page.getByRole("textbox", { name: "Search this case" })).toHaveValue("berth");
       await page.getByRole("link", { name: "Next page" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByText("Page 2")).toBeVisible();
       await expect(page.getByRole("table").getByRole("rowheader")).toHaveText(["Berth operator 21", "Berth operator 22", "Berthold, Sam"]);
+      // The governing prototype (6 December 2026): the navigation's Search holds the words; the filters beside the results keep them.
+      await expect(page.getByRole("textbox", { name: "Search this case" })).toHaveValue("berth");
+      await expect(page.getByRole("main").getByRole("textbox", { name: /search|words/i })).toHaveCount(0);
+      await page.getByRole("checkbox", { name: "Gate camera log (11)" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Filter" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Found 11 results.")).toBeVisible();
+      await expect(page).toHaveURL(/[?&]q=berth(&|$)/);
     });
   });
 });
@@ -48,7 +57,7 @@ test.describe("How are these connected? with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("link", { name: "Choose between 2 and 25 results" })).toBeVisible();
       await expect(page.getByRole("checkbox", { name: "Choose Berth operator 3", exact: true })).toBeChecked();
-      await expect(page.getByRole("textbox", { name: "Words to search for" })).toHaveValue("berth");
+      await expect(page.getByRole("textbox", { name: "Search this case" })).toHaveValue("berth");
       await page.getByRole("checkbox", { name: "Choose Berth operator 5", exact: true }).focus();
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "How are these connected?" }).focus();

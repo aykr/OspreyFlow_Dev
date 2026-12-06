@@ -31,7 +31,6 @@
 {% from "ui/problem.njk" import problem %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/table.njk" import table %}
-{% from "ui/textField.njk" import textField %}
 {% block content %}
 <div data-panel-frame="side" data-panel-mode="normal">
 <section data-panel-slot="search" data-id="search" data-folded="false" aria-labelledby="search-heading">
@@ -60,12 +59,16 @@
 {% elif connectError %}
 {{ errorSummary({ title: words.problem, errors: [connectError] }) }}
 {% endif %}
-<p>{{ words.lede }}</p>
-<form method="get" action="/cases/search">
+{#- The governing prototype (6 December 2026): the words are the frame's Search's, which holds them here (`nav-search.njk`); the page
+    says where to search again, and has no words box of its own. -#}
+<p data-search-again>{% if form.q %}{{ words.againFor(form.q) }}{% else %}{{ words.againNone }}{% endif %}</p>
+<div class="search-layout">
+<div class="search-layout__side">
+{#- The filters, beside the results: a GET form of their own that keeps the words, so applying them searches the same words again. -#}
+<form method="get" action="/cases/search" class="search-filters">
 <input type="hidden" name="case" value="{{ form.caseId }}">
-{#- REQ-068: no list under the box: the page offers none, and the browser is asked to offer none of its remembered entries, whose
-    choosing would fill the box and search nothing. Enter in the box is the form's one button, Search. -#}
-{{ textField({ name: "q", id: "search-words", label: words.words, value: form.q, error: form.errors["search-words"], autocomplete: "off" }) }}
+<input type="hidden" name="q" value="{{ form.q }}">
+<h2>{{ words.filters }}</h2>
 {% if form.groups.length %}
 {% set groupItems = [] %}{% for option in form.groups %}{% set groupItems = (groupItems.push({ value: option.value, text: option.label, checked: option.checked }), groupItems) %}{% endfor %}
 {{ radios({ name: "group", id: "search-group", legend: words.group, items: groupItems, error: form.errors["search-group"] }) }}
@@ -76,8 +79,10 @@
 {% endif %}
 {{ dateInput({ id: "search-from", namePrefix: "from", legend: words.from, hint: words.dateHint, day: form.from.day, month: form.from.month, year: form.from.year, error: form.errors["search-from-day"] }) }}
 {{ dateInput({ id: "search-to", namePrefix: "to", legend: words.to, hint: words.dateHint, day: form.to.day, month: form.to.month, year: form.to.year, error: form.errors["search-to-day"] }) }}
-{{ button({ text: words.search }) }}
+{{ button({ text: words.filter }) }}
 </form>
+</div>
+<div class="search-layout__results">
 {% if view.kind == "unreadable" %}
 <p role="alert">{{ words.unreadable }}</p>
 {% elif view.kind == "results" %}
@@ -109,6 +114,8 @@
 {% endif %}</nav>
 {% endif %}
 {% endif %}
+</div>
+</div>
 {% endif %}
 </div>
 </section>

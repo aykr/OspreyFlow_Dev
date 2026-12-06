@@ -166,3 +166,9 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .app-ai-mark { display: inline-block; border: 2px solid currentColor; padding: 0 3px; margin-right: 6px; font-size: 0.75em; font-weight: 700; line-height: 1.2; vertical-align: middle; }
 /* About this case's caption (R54): the case's name above the page's heading, as GOV.UK Frontend 6.6.0's large caption. */
 .app-case-caption { display: block; margin: 0 0 5px; font-size: 1.5rem; line-height: 1.25; color: var(--govuk-secondary-text-colour, #505a5f); }
+/* The case's search page as the governing prototype draws it (6 December 2026): the filters in a grey column beside the results. */
+.search-layout { display: flex; flex-wrap: wrap; gap: 20px 30px; align-items: flex-start; }
+.search-layout__side { flex: 0 0 17rem; background: #f3f2f1; padding: 15px; box-sizing: border-box; }
+.search-layout__side h2 { margin-top: 0; }
+.search-layout__results { flex: 1 1 30rem; min-width: 0; }
+.app-nav-search__error { display: block; margin: 0; }

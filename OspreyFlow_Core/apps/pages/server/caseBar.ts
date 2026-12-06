@@ -11,9 +11,10 @@
  *   holds, and addresses made from it. Whether the person may search or ask is each page's own to say, and the Conduit's to decide.
  * - **The Ask address** is the case's Ask page, unless the page's own render passes `caseBar.askHref` (the graph page opens Ask beside
  *   the graph): that is kept.
- * - **On the search page** (`/cases/search`) the bar carries the words searched for (`q`) and `searchHere`: the page's own form is this
- *   case's search, with its filters, and its box already holds the words, so the bar draws no second box there (no two fields share a
- *   label, and there is one Search button), keeping Ask and its sentence.
+ * - **On the search page** (`/cases/search`) the bar carries the words searched for (`q`) and `searchHere`: the frame's Search, in the
+ *   service navigation row, holds them, and says a refusal of them, and the page has no words box of its own (the governing prototype,
+ *   6 December 2026). The page's own refusal of what was asked keeps the bar (`keepCaseBar`), so the words can be put right where they
+ *   were typed.
  *
  * - **About this case** (the owner's ruling R54): opening a case opens its graph, so the case's own page (`/cases?case=<id>`) is linked
  *   from the bar; on that page itself (the case named and nothing else asked) it is marked as the current page.
@@ -109,7 +110,10 @@ export function caseBarInFrame(): RequestHandler {
     res.render = ((view: string, options?: object | ((err: Error, html: string) => void), callback?: (err: Error, html: string) => void) => {
       const opts = (typeof options === "function" ? {} : (options ?? {})) as Record<string, unknown>;
       const cb = (typeof options === "function" ? options : callback) as ((err: Error, html: string) => void) | undefined;
-      const bar = view === "error" || res.statusCode >= 400 || !req.session?.auth ? undefined : caseBarFor(req.path, req.query as Record<string, unknown>);
+      // A page's own refusal of what was asked on it (the search page's, `keepCaseBar`) keeps the bar: the words are searched from the
+      // frame there. Every other answer of 400 or more, a refusal of the reader included, has none.
+      const kept = opts["keepCaseBar"] === true && req.path === SEARCH_PATH;
+      const bar = view === "error" || (res.statusCode >= 400 && !kept) || !req.session?.auth ? undefined : caseBarFor(req.path, req.query as Record<string, unknown>);
       if (bar === undefined) {
         render(view, opts, cb);
         return;

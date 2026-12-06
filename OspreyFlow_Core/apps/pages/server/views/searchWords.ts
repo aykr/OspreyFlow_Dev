@@ -35,11 +35,16 @@ export function rightRequired(body: unknown): string | undefined {
 export const PAGE_SIZE = 20;
 
 export const SEARCH_WORDS = {
-  title: "Search this case",
+  // The governing prototype's search screen (6 December 2026): the page is the results; the words are the frame's Search's.
+  title: "Search results",
   // Slice DS: each result links to its item's documents, the dossier page, when the service serves it.
   dossier: (name: string): string => `Documents that mention ${name}`,
-  errorTitle: "Error: Search this case",
+  errorTitle: "Error: Search results",
   lede: "Search the records this case reads. This page only shows what is found.",
+  againFor: (q: string): string => `For “${q}”. To search again, use the search bar at the top of the page.`,
+  againNone: "Search this case with the search bar at the top of the page.",
+  filters: "Show",
+  filter: "Filter",
   words: "Words to search for",
   group: "Group",
   all: "All",
@@ -361,7 +366,7 @@ export interface ResultRow {
 
 export interface ErrorLine {
   /** The id of the part of the form the line links to. */
-  field: "search-words" | "search-group" | "search-datasets" | "search-from-day" | "search-to-day";
+  field: "case-bar-q" | "search-group" | "search-datasets" | "search-from-day" | "search-to-day";
   message: string;
 }
 
@@ -501,18 +506,18 @@ function listedError(entry: unknown): ErrorLine {
   const where = Array.isArray(loc) ? (loc as unknown[]) : [];
   const [, field, inner] = where;
   if (field === "query") {
-    if (type === "string_too_short") return { field: "search-words", message: SEARCH_WORDS.errors.noWords };
+    if (type === "string_too_short") return { field: "case-bar-q", message: SEARCH_WORDS.errors.noWords };
     const max = isObject(ctx) ? ctx["max_length"] : undefined;
     const message = type === "string_too_long" && isCount(max) ? SEARCH_WORDS.errors.longWords(max) : SEARCH_WORDS.errors.words;
-    return { field: "search-words", message };
+    return { field: "case-bar-q", message };
   }
   if (field === "group") return { field: "search-group", message: SEARCH_WORDS.errors.group };
   // A refused date is linked to its first field, the day (GOV.UK's date input), which shows the date's own message.
   if (field === "filters" && inner === "date_from") return { field: `search-from-day`, message: SEARCH_WORDS.errors.from };
   if (field === "filters" && inner === "date_to") return { field: "search-to-day", message: SEARCH_WORDS.errors.to };
   if (field === "filters" && inner === "datasets") return { field: "search-datasets", message: SEARCH_WORDS.errors.datasets };
-  if (field === "page") return { field: "search-words", message: SEARCH_WORDS.errors.page };
-  return { field: "search-words", message: SEARCH_WORDS.errors.other };
+  if (field === "page") return { field: "case-bar-q", message: SEARCH_WORDS.errors.page };
+  return { field: "case-bar-q", message: SEARCH_WORDS.errors.other };
 }
 
 /** The lines of the error summary for the route's 422; at least one, whatever its shape. */
@@ -520,9 +525,9 @@ export function refusalErrors(body: unknown): ErrorLine[] {
   const detail = isObject(body) ? body["detail"] : undefined;
   if (Array.isArray(detail) && detail.length > 0) return (detail as unknown[]).map(listedError);
   if (isText(detail)) {
-    if (TOO_DEEP.test(detail)) return [{ field: "search-words", message: capitalised(detail) }];
+    if (TOO_DEEP.test(detail)) return [{ field: "case-bar-q", message: capitalised(detail) }];
     if (detail === DATES_BACKWARDS) return [{ field: `search-from-day`, message: capitalised(detail) }];
     if (detail.startsWith(NOT_A_DATASET)) return [{ field: "search-datasets", message: SEARCH_WORDS.errors.otherDataset }];
   }
-  return [{ field: "search-words", message: SEARCH_WORDS.errors.other }];
+  return [{ field: "case-bar-q", message: SEARCH_WORDS.errors.other }];
 }
