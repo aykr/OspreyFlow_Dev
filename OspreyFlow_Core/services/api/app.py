@@ -9989,10 +9989,22 @@ async def reopen_dossier_route(
     dependencies=[Depends(require_right(Right.READ_REPORTS))],
 )
 async def list_published_dossiers_route(
-    investigation: InvestigationViewerDep, principal: PrincipalDep, dossiers: DossiersDep
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
 ) -> PublishedDossierList:
-    """Reports > Published's dossiers: each live publication of one this reader may read."""
-    return PublishedDossierList(published=await dossiers.published(investigation.id, principal))
+    """Reports > Published's dossiers: each live publication of one this reader may read. Every
+    read is audited by the count it sent (ADR-113 decision 5, as the published packs' was)."""
+    found = await dossiers.published(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="list_published_dossiers",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=len(found),
+    )
+    return PublishedDossierList(published=found)
 
 
 @app.get(
@@ -10004,9 +10016,19 @@ async def read_published_dossier_route(
     dossier_id: str,
     principal: PrincipalDep,
     dossiers: DossiersDep,
+    audit: AuditDep,
 ) -> DossierView:
-    """The newest published version not withdrawn, frozen, as this reader is shown it."""
-    return await dossiers.read_published(investigation.id, dossier_id, principal)
+    """The newest published version not withdrawn, frozen, as this reader is shown it. Every read
+    is audited by its dossier and version, never its words (ADR-113 decision 5)."""
+    read = await dossiers.read_published(investigation.id, dossier_id, principal)
+    await audit.record(
+        principal=principal,
+        action="read_published_dossier",
+        investigation_id=investigation.id,
+        resolved_query={"dossier_id": dossier_id, "version": read.version},
+        result_cardinality=1,
+    )
+    return read
 
 
 # --- the case's History (R96; FS7) -----------------------------------------------------------

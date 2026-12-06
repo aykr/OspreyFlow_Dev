@@ -291,6 +291,15 @@ READS_AND_OTHER: tuple[str, ...] = (
     # R97 (FS5): the case's purpose and questions, with the brief's.
     "case_purpose_set", "case_question_add", "case_question_edit", "case_question_remove",
     "case_question_answered", "case_question_reopened",
+    # FS2 to FS7 (R96 to R98, R131): the case's dossiers, its saved results and its History, each
+    # by id; Published's two reads (review M2 of R124, as the published packs' were: ADR-113
+    # decision 5).
+    "case_dossiers_seed", "dossier_cite", "dossier_cite_result", "dossier_close",
+    "dossier_comment_set", "dossier_conclusion_set", "dossier_entry_take_out",
+    "dossier_gap_add", "dossier_gap_remove", "dossier_item_add", "dossier_pin_moved",
+    "dossier_publish", "dossier_question_set", "dossier_reopen", "dossier_restore",
+    "dossier_start", "dossier_withdraw", "get_case_history", "list_published_dossiers",
+    "read_published_dossier", "result_save",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
     "embedded_dashboard_guest_token", "expand", "expand_preview",
@@ -345,7 +354,13 @@ AWAITED_ACTIONS: frozenset[str] = frozenset()
 #: finds the old rows, and their words are shown as before. A dashboard's grant by a case's
 #: Author went with C4 (ADR-052 Amendment 14: Admin › Dashboards chooses each dashboard's
 #: cases). The same check leaves these alone, and holds that nothing writes them.
-RETIRED_ACTIONS: frozenset[str] = frozenset({"grant_access", "revoke_access"})
+RETIRED_ACTIONS: frozenset[str] = frozenset({
+    "grant_access", "revoke_access",
+    # R124 (ADR-113 Amendment 6): the report pack routes are gone; their rows keep their kind.
+    "add_pack_item", "create_pack", "export_pack", "list_published_packs", "publish_pack",
+    "read_pack", "read_published_pack", "refresh_pack_item", "remove_pack_item", "reorder_pack",
+    "withdraw_pack",
+})  # fmt: skip
 
 #: The kinds whose words the reader's own section shows them, and the right that section needs.
 WORDS_SHOWN_WITH: dict[str, Right] = {
