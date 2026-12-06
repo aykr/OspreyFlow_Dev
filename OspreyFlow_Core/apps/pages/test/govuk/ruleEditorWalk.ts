@@ -10,6 +10,8 @@
  *  - RW4, deploy by another holder: a tested draft deployed by someone who did not write it.
  *  - RW5, a link (part 2): Add a link; its kind, then its link type; the draft saved with it.
  *  - RW6, an area (part 4): present at a place inside an area whose corners are typed; the draft saved with it.
+ *  - RW7, a pattern rule (part 5), its severity High chosen by keyboard, sent and said on its draft (the S4 review's M4).
+ *  - RW16, Show the drawn pattern followed by the writer from the draft to the query builder (the S4 review's M4).
  */
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
@@ -50,9 +52,13 @@ async function choose(page: Page, reach: Reach, name: string, value: string): Pr
   const values = await radios.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
   const at = values.indexOf(value);
   expect(at, `${name} offers ${value}`).toBeGreaterThanOrEqual(0);
-  await reach(page, radios.first());
-  for (let i = 0; i < at; i += 1) await page.keyboard.press("ArrowDown");
-  if (at === 0) await page.keyboard.press("Space"); // the first, which an arrow never reaches
+  // Tab enters a group at its chosen radio where one is chosen (a default, as severity's Medium), else at its first.
+  const chosen = await radios.evaluateAll((els) => els.findIndex((e) => (e as HTMLInputElement).checked));
+  const from = chosen >= 0 ? chosen : 0;
+  await reach(page, radios.nth(from));
+  for (let i = from; i < at; i += 1) await page.keyboard.press("ArrowDown");
+  for (let i = from; i > at; i -= 1) await page.keyboard.press("ArrowUp");
+  if (at === from && chosen < 0) await page.keyboard.press("Space"); // the first, which an arrow never reaches
   await expect(page.locator(`input[type=radio][name="${name}"][value="${value}"]`)).toBeChecked();
 }
 
@@ -135,7 +141,7 @@ export const PATTERN_WORLD = swap({
   },
   [`POST ${R}/drafts/pattern`]: { id: "rule-ed-2" },
   [`GET ${R}`]: [{ ...LISTED_RULE, id: "rule-ed-2", name: "The ring" }],
-  [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } },
+  [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200, severity: "high" } },
 });
 
 export async function patternRule(page: Page, reach: Reach, base: string, conduit: RecordedConduit): Promise<void> {
@@ -145,11 +151,35 @@ export async function patternRule(page: Page, reach: Reach, base: string, condui
   await reach(page, page.getByRole("textbox", { name: /Rule name/ }));
   await page.keyboard.type("The ring");
   await choose(page, reach, "pattern_id", "pat-ring");
+  // The S4 review's M4: High chosen by keyboard (Medium is chosen already), sent with the draft and said on it.
+  await choose(page, reach, "severity", "high");
   await press(page, reach, page.getByRole("button", { name: "Save as a draft" }));
   await expect(page).toHaveURL(`${base}/rules?case=${CASE}&draft=rule-ed-2&done=saved`);
   await expect(page.getByText("Matches your saved pattern “Phone ring round Wing F”")).toBeVisible();
   const posted = conduit.sent.filter((s) => s.request === `POST ${R}/drafts/pattern`).map((s) => JSON.parse(s.body) as unknown);
-  expect(posted).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring", severity: "medium" }]);
+  expect(posted).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring", severity: "high" }]);
+  const severity = page.getByRole("main").locator(".govuk-summary-list__row", { hasText: "Severity" });
+  await expect(severity.locator("dd")).toHaveText("High");
+}
+
+/** The writer's world with the query builder's reads answered (`server/patterns.ts`'s `frameOf`, then the pattern's load): the case,
+ * the writer's case list at their level, the model, and their own saved pattern, the draft's drawn pattern (synthetic). */
+export const SHOW_PATTERN_WORLD = swap({
+  [`GET /v1/investigations/${CASE}`]: { id: CASE, name: "Harbour inquiry", created_at: "2026-11-01T09:00:00Z", created_by: "sub-writer", owning_unit: "unit-1", domains: [] },
+  "GET /v1/investigations": [{ id: CASE, name: "Harbour inquiry", level: "author" }],
+  "GET /v1/ontology": { entity_types: [{ name: "Person", properties: [{ name: "family_name", type: "string", indexed: true }] }, { name: "Phone", properties: [] }], edge_types: [{ name: "CALLED", label: "called" }] },
+  [`GET /v1/investigations/${CASE}/patterns`]: {
+    patterns: [{ id: "sp-ed-1", pattern_id: "pat-ed-1", version: 1, name: "Rule: Okafor's calls", owner_id: "sub-writer", created_at: "2026-12-06T09:00:00Z", definition: { nodes: [{ var: "subject", entity_type: "Person", where: { family_name: "Okafor" } }], edges: [] } }],
+  },
+  [`GET /v1/investigations/${CASE}/patterns/pat-ed-1`]: { id: "sp-ed-1", pattern_id: "pat-ed-1", version: 1, name: "Rule: Okafor's calls", owner_id: "sub-writer", created_at: "2026-12-06T09:00:00Z", definition: { nodes: [{ var: "subject", entity_type: "Person", where: { family_name: "Okafor" } }], edges: [] } },
+});
+
+/** The S4 review's M4: the writer follows Show the drawn pattern from the draft to their pattern in the query builder. */
+export async function showDrawnPattern(page: Page, reach: Reach, base: string): Promise<void> {
+  await page.goto(`${base}${DRAFT}`);
+  await press(page, reach, page.getByRole("link", { name: "Show the drawn pattern" }));
+  await expect(page).toHaveURL(`${base}/cases/patterns?case=${CASE}&pattern=pat-ed-1`);
+  await expect(page.getByRole("main")).toContainText("Rule: Okafor's calls");
 }
 
 /** The pages review's M4: each draft action removed by its own button, reached the walk's way. */
@@ -232,7 +262,8 @@ export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reac
   ["RW5: the rule's one link, its kind chosen, then its link type, the draft saved with it (part 2)", WRITER, addLink],
   // No basemap here, so the map module asks nothing of the recorded Conduit: the typed box is this walk's (the map's: `rule-area-map.spec.ts`).
   ["RW6: present at a place inside an area, its corners typed, the draft saved with it (part 4)", swap({ "GET /v1/map/providers": { default: null, providers: [] } }), addArea],
-  ["RW7: from Several items, a saved pattern saved as a rule's draft (part 5)", PATTERN_WORLD, patternRule],
+  ["RW7: from Several items, a saved pattern saved as a rule's draft (part 5), its severity High chosen by keyboard", PATTERN_WORLD, patternRule],
+  ["RW16: the writer follows Show the drawn pattern from the draft to the query builder (the S4 review's M4)", SHOW_PATTERN_WORLD, (p, r, b) => showDrawnPattern(p, r, b)],
   // The pages review's M4: one step for each action that had none.
   ["RW8: a condition removed by its own button", WRITER, (p, r, b, c) => removes(p, r, b, c, "Remove the condition: family name is Okafor", "conditions", [(SAVED_SENTENCE["conditions"] as unknown[])[1]])],
   ["RW9: the count removed by its own button", WRITER, (p, r, b, c) => removes(p, r, b, c, "Remove the count", "frequency", null)],
