@@ -10605,9 +10605,11 @@ async def admin_site_plans_route(
 async def admin_remove_site_plan_route(
     site_id: str, principal: PrincipalDep, sites: SitesDep, audit: AuditDep
 ) -> dict[str, str]:
-    """A site plan removed from Admin › Maps (WP part A, M2): out of every read at once, its file
-    kept 30 days (`SiteStore.purge_removed`). Only a plan the reader may see is removed; another
-    unit's, one marked above them and one that does not exist are one 404 (rule 3)."""
+    """A site plan removed from Admin › Maps (WP part A, M2): out of every read at once. Its row
+    and file are kept: the media store has no delete yet, so `SiteStore.purge_removed` is not run
+    (purging the row alone would leave its file with nothing pointing at it). Only a plan the
+    reader may see is removed; another unit's, one marked above them and one that does not exist
+    are one 404 (rule 3)."""
     try:
         await sites.remove(site_id, principal, now=datetime.now(UTC))
     except SiteNotFoundError:
