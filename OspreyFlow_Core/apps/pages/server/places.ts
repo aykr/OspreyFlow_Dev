@@ -225,8 +225,11 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         const bar = (opts as { caseBar?: { tabs?: CaseTabs } }).caseBar;
         if (bar?.tabs !== undefined) (opts as { caseBar: { tabs: CaseTabs } }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights) };
         // R109: on a Rules and alerts page with a case chosen, the navigation's search is the case's own (`views/nav-search.njk`), as on the
-        // case's own pages, where the case bar holds it. It reads nothing: the case is the page's.
-        const search = chosen !== null && current === "rules" ? { frameCaseSearch: { caseId: chosen, words: CASE_BAR_WORDS, q: "", searchHere: false } } : {};
+        // case's own pages, where the case bar holds it. It reads nothing: the case is the page's. The case's search asks investigate,
+        // so a reader whose rights are known to lack it (a Reports viewer) keeps "Search your cases" (B1's R121 check); with the rights
+        // unread it is the case's own, as before, and the route answers for itself.
+        const caseSearchOpens = rights === null || rights.has("investigate");
+        const search = chosen !== null && current === "rules" && caseSearchOpens ? { frameCaseSearch: { caseId: chosen, words: CASE_BAR_WORDS, q: "", searchHere: false } } : {};
         render(view, places === undefined ? { ...(opts as object), ...width, ...search } : { ...(opts as object), ...width, ...search, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;
