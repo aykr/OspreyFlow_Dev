@@ -55,6 +55,19 @@ const PEOPLE = "/admin?section=people";
 const NOWHERE = "/nothing-is-served-here";
 const ADMINISTER_SYSTEM = "administer_system";
 
+
+/** The Admin frame of the 6 December prototype (the adviser's NOTE_ADMIN_FRAME): the back link, the caption, the one heading. */
+function adminFrameOf(html: string): { back: { text: string; href: string } | undefined; caption: string | undefined; h1: string | undefined; sectionList: boolean } {
+  const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+  const back = /<a class="govuk-back-link" href="([^"]*)">([\s\S]*?)<\/a>/.exec(main);
+  return {
+    back: back ? { href: (back[1] as string).replace(/&amp;/g, "&"), text: textOf(back[2] as string).replace(/\s+/g, " ").trim() } : undefined,
+    caption: /<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(main)?.[1]?.trim(),
+    h1: /<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(main)?.[1]?.replace(/<[^>]+>/g, "").trim(),
+    sectionList: /aria-label="Admin sections"/.test(html),
+  };
+}
+
 // ------------------------------------------------------------------------------------------------ the world
 
 const conduits: AdminConduit[] = [];
@@ -225,6 +238,33 @@ const BUILT = SECTIONS.map((s) => s.id);
 // ------------------------------------------------------------------------------------------------ the index
 
 describe("the Admin index (the govuk tree)", () => {
+  it("AX17: a section page is the prototype's frame: ‹ Admin first, its group as a small caption, its own one heading, and no section list (the 6 December prototype)", async () => {
+    const w = await world();
+    const frame = adminFrameOf((await getAs(w, PEOPLE)).text);
+    expect(frame).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "People and access", h1: "People", sectionList: false });
+  });
+
+  it("AX18: every section this world serves has the same frame, its group's caption and its heading without \"Admin:\"", async () => {
+    const w = await world({ rights: [MANAGE_PEOPLE, ADMINISTER_SYSTEM] });
+    for (const [id, caption, h1] of [
+      ["people", "People and access", "People"],
+      ["roles", "People and access", "Roles and rights"],
+      ["units", "People and access", "Organisation and units"],
+      ["menu", "What people see", "Menu"],
+    ] as const) {
+      const frame = adminFrameOf((await getAs(w, `/admin?section=${id}`)).text);
+      expect(frame, id).toEqual({ back: { text: "Admin", href: "/admin" }, caption, h1, sectionList: false });
+    }
+  });
+
+  it("AX19: the index alone lists the groups, in the prototype's order, each its sections as cards linking to them", async () => {
+    const w = await world({ rights: [MANAGE_PEOPLE, ADMINISTER_SYSTEM] });
+    const main = mainOf((await getAs(w, INDEX)).text);
+    expect([...main.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => textOf(m[1] as string).trim())).toEqual(["People and access", "Data", "What people see", "Running the service"]);
+    const cards = [...main.matchAll(/<div class="app-card">\s*<h3[^>]*><a[^>]*href="\/admin\?section=([a-z-]+)"[^>]*>([^<]*)<\/a><\/h3>/g)].map((m) => [m[1], m[2]]);
+    expect(cards.slice(0, 4)).toEqual([["units", "Organisation and units"], ["people", "People"], ["roles", "Roles and rights"], ["grading-scheme", "Grading scheme"]]);
+  });
+
   it("AX1: a holder of the right to manage people alone is offered the People group's built section, and nothing else", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const res = await getAs(w, INDEX);

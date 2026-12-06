@@ -39,6 +39,18 @@ import type { DashboardsConduit } from "./adminDashboardsConduit.js";
 const UNITS = "/admin?section=units";
 const CASES = "/admin?section=cases";
 const DASHBOARDS = "/admin?section=dashboards";
+
+/** The Admin frame of the 6 December prototype (the adviser's NOTE_ADMIN_FRAME): the back link, the caption, the one heading. */
+function adminFrameOf(html: string): { back: { text: string; href: string } | undefined; caption: string | undefined; h1: string | undefined; sectionList: boolean } {
+  const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+  const back = /<a class="govuk-back-link" href="([^"]*)">([\s\S]*?)<\/a>/.exec(main);
+  return {
+    back: back ? { href: (back[1] as string).replace(/&amp;/g, "&"), text: textOf(back[2] as string).replace(/\s+/g, " ").trim() } : undefined,
+    caption: /<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(main)?.[1]?.trim(),
+    h1: /<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(main)?.[1]?.replace(/<[^>]+>/g, "").trim(),
+    sectionList: /aria-label="Admin sections"/.test(html),
+  };
+}
 const NOWHERE = "/nothing-is-served-here";
 const NORTH = "Intelligence unit, North";
 const SOUTH = "Intelligence unit, South";
@@ -446,6 +458,19 @@ describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendmen
     expect(conduit.calls.map((c) => `${c.method} ${c.url}`)).toContain("GET /v1/admin/dashboards/osprey-dashboard-orders");
     // Another unit's dashboard is the routes' 404: not there, and nothing of it is said.
     expect((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-south`)).status).toBe(404);
+  });
+
+  it("OF1: FE10's and C3's pages are the Admin frame: ‹ Admin, the group's caption and the heading; one level down ‹ the parent and the parent as the caption (the 6 December prototype)", async () => {
+    const d = await dashWorld();
+    expect(adminFrameOf((await getAs(d, DASHBOARDS)).text)).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "What people see", h1: "Dashboards", sectionList: false });
+    expect(adminFrameOf((await getAs(d, `${DASHBOARDS}&cases=osprey-dashboard-orders`)).text)).toEqual({
+      back: { text: "Dashboards", href: DASHBOARDS }, caption: "Dashboards", h1: "Which cases does osprey-dashboard-orders read?", sectionList: false,
+    });
+    const u = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION]);
+    expect(adminFrameOf((await getAs(u, UNITS)).text)).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "People and access", h1: "Organisation and units", sectionList: false });
+    expect(adminFrameOf((await getAs(u, `${UNITS}&unit=${encodeURIComponent(NORTH)}`)).text)).toEqual({
+      back: { text: "Organisation and units", href: UNITS }, caption: "Units", h1: NORTH, sectionList: false,
+    });
   });
 
   it("DC2: the list and a dashboard's page say what the prototype says, and nothing of the case Author's grant C4 removed (FE10)", async () => {
