@@ -1,0 +1,229 @@
+"""`geo.site_plan_file` (SITE-STEP2, ADR-010 Amendment 3 decisions 1 to 4): the plan a person sends at Add
+a site's step 2, read by its bytes (never its name or content type), checked against the caps, and drawn
+as the one image the site keeps: a PNG or JPEG as sent, a PDF's chosen page or a TIFF as a PNG. A
+GeoTIFF comes back placed (`geo.geotiff`); anything the reader cannot take is refused in words before
+anything is stored.
+
+The PDFs here are written by hand (a page of known size, a black rectangle at a known place), so what
+the renderer draws can be checked without a PDF library of the test's own."""
+
+from __future__ import annotations
+
+import io
+import zlib
+
+import numpy as np
+import pytest
+import tifffile
+from geo import site_plan_file as spf
+from geo.geotiff import Placed, Unplaced
+from geo.image_dimensions import image_content_type, image_dimensions
+from geo.png_write import encode_png
+
+
+def pdf(pages: list[tuple[int, int, tuple[int, int, int, int] | None]]) -> bytes:
+    """A PDF of `pages`, each (width pt, height pt, a black rectangle x, y, w, h in points or None)."""
+    objects: list[bytes] = []
+    kids = []
+    for n, (w, h, rect) in enumerate(pages):
+        body = b"0 g %d %d %d %d re f" % rect if rect else b""
+        content_no = 3 + 2 * n + 1
+        page_no = 3 + 2 * n
+        kids.append(page_no)
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Contents %d 0 R >>"
+            % (w, h, content_no)
+        )
+        objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body))
+    head = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [%s] /Count %d >>"
+        % (b" ".join(b"%d 0 R" % k for k in kids), len(kids)),
+    ]
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for no, obj in enumerate(head + objects, start=1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n%s\nendobj\n" % (no, obj))
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(offsets) + 1))
+    for off in offsets:
+        out.write(b"%010d 00000 n \n" % off)
+    out.write(
+        b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+        % (len(offsets) + 1, xref)
+    )
+    return out.getvalue()
+
+
+def _png(width: int, height: int) -> bytes:
+    return encode_png(np.full((height, width, 3), 200, dtype=np.uint8))
+
+
+def _pixels(png: bytes) -> np.ndarray:
+    """The PNG's pixels by the specification (filter 0 rows, as `png_write` writes them)."""
+    at, idat, header = 8, b"", b""
+    while at < len(png):
+        length = int.from_bytes(png[at : at + 4], "big")
+        kind, body = png[at + 4 : at + 8], png[at + 8 : at + 8 + length]
+        if kind == b"IHDR":
+            header = body
+        elif kind == b"IDAT":
+            idat += body
+        at += 12 + length
+    width, height = (
+        int.from_bytes(header[0:4], "big"),
+        int.from_bytes(header[4:8], "big"),
+    )
+    channels = {0: 1, 2: 3, 6: 4}[header[9]]
+    raw = np.frombuffer(zlib.decompress(idat), dtype=np.uint8).reshape(
+        height, 1 + width * channels
+    )
+    return raw[:, 1:].reshape(height, width, channels)
+
+
+# --- what is kept ---------------------------------------------------------------------------------
+
+
+def test_a_png_is_kept_as_sent_and_not_placed() -> None:
+    data = _png(30, 20)
+    read = spf.read_plan(data)
+    assert (read.kind, read.image, read.width, read.height, read.placement) == (
+        "png",
+        data,
+        30,
+        20,
+        None,
+    )
+
+
+def test_a_pdf_page_is_drawn_as_a_png_of_the_page_with_its_marks_where_the_page_has_them() -> (
+    None
+):
+    # 144 x 72 pt; a black square 36 pt from the left and 18 pt up, 18 pt a side.
+    read = spf.read_plan(pdf([(144, 72, (36, 18, 18, 18))]))
+    assert read.kind == "pdf" and read.pages == 1
+    assert image_content_type(read.image) == "image/png"
+    assert image_dimensions(read.image) == (read.width, read.height)
+    scale = read.width / 144
+    assert read.width == 300 and read.height == 150  # 150 pixels to the inch
+    pixels = _pixels(read.image)[:, :, :3].astype(int)
+    inside = pixels[int((72 - 27) * scale), int(45 * scale)]
+    outside = pixels[int(10 * scale), int(10 * scale)]
+    assert inside.max() < 60 and outside.min() > 200, (inside, outside)
+    assert isinstance(read.placement, Unplaced)
+
+
+def test_the_chosen_page_is_the_one_drawn() -> None:
+    data = pdf([(144, 72, None), (72, 144, (0, 0, 72, 144))])
+    first, second = spf.read_plan(data, page=1), spf.read_plan(data, page=2)
+    assert (first.width, first.height) == (300, 150) and (
+        second.width,
+        second.height,
+    ) == (150, 300)
+    assert _pixels(second.image)[:, :, :3].max() < 60, "page 2 is the black one"
+    assert _pixels(first.image)[:, :, :3].min() > 200
+
+
+def test_a_large_page_is_drawn_no_more_than_eight_thousand_pixels_on_its_longer_side() -> (
+    None
+):
+    # An A0 sheet at 150 to the inch would be 7016 x 4961; a sheet 4 m long would be far past the cap.
+    read = spf.read_plan(pdf([(11339, 2835, None)]))
+    assert max(read.width, read.height) == spf.MAX_SIDE_PX == 8000
+
+
+def _tiff(pixels: np.ndarray, **kw: object) -> bytes:
+    out = io.BytesIO()
+    tifffile.imwrite(out, pixels, **kw)  # type: ignore[arg-type]
+    return out.getvalue()
+
+
+def test_a_tiff_is_drawn_as_a_png_and_placed_from_its_tags() -> None:
+    keys = (1, 1, 0, 3, 1024, 0, 1, 1, 1025, 0, 1, 1, 3072, 0, 1, 27700)
+    data = _tiff(
+        np.zeros((40, 60, 3), dtype=np.uint8),
+        photometric="rgb",
+        compression="zlib",
+        extratags=[(33550, "d", 3, (1.0, 1.0, 0.0), False),
+                   (33922, "d", 6, (0, 0, 0, 400000.0, 300000.0, 0), False),
+                   (34735, "H", len(keys), keys, False)],
+    )  # fmt: skip
+    read = spf.read_plan(data)
+    assert (read.kind, read.width, read.height) == ("tiff", 60, 40)
+    assert image_content_type(read.image) == "image/png"
+    assert isinstance(read.placement, Placed)
+
+
+def test_a_grey_tiff_and_one_without_tags_are_drawn_and_not_placed() -> None:
+    read = spf.read_plan(_tiff(np.full((10, 12), 9, dtype=np.uint8)))
+    assert (read.width, read.height) == (12, 10)
+    assert isinstance(read.placement, Unplaced)
+    assert int(_pixels(read.image).max()) == 9
+
+
+# --- what is refused, in words, before anything is stored ----------------------------------------
+
+
+def _refused(data: bytes, **kw: int) -> spf.PlanRefused:
+    with pytest.raises(spf.PlanRefused) as refused:
+        spf.read_plan(data, **kw)
+    assert refused.value.words.strip(), "said in words"
+    return refused.value
+
+
+def test_a_file_over_fifty_megabytes_is_refused_by_its_size() -> None:
+    over = _png(4, 4) + b"\0" * (spf.MAX_PLAN_BYTES - len(_png(4, 4)) + 1)
+    assert len(over) == 50 * 1024 * 1024 + 1
+    assert _refused(over).code == "plan_too_large"
+    assert spf.read_plan(over[:-1]).kind == "png", "exactly 50 MB is taken"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"GIF89a....",
+        b"<svg xmlns='http://www.w3.org/2000/svg'/>",
+        b"PK\x03\x04 a DWG in a zip",
+        b"",
+    ],
+    ids=["gif", "svg", "zip", "empty"],
+)
+def test_a_file_that_is_no_plan_this_service_reads_is_refused_whatever_its_name(
+    data: bytes,
+) -> None:
+    assert _refused(data).code == "not_a_plan"
+
+
+def test_a_page_past_the_end_is_refused_with_the_count() -> None:
+    refused = _refused(pdf([(72, 72, None), (72, 72, None)]), page=3)
+    assert (
+        refused.code == "no_such_page"
+        and "2 pages" in refused.words
+        and "1 to 2" in refused.words
+    )
+    assert _refused(pdf([(72, 72, None)]), page=0).code == "no_such_page"
+
+
+def test_a_pdf_that_cannot_be_opened_is_refused() -> None:
+    assert _refused(b"%PDF-1.4\nthis is not a PDF at all").code == "unreadable_pdf"
+
+
+def test_a_tiff_compressed_in_a_way_this_service_cannot_read_is_refused() -> None:
+    data = _tiff(np.zeros((8, 8), dtype=np.uint8), compression="lzw")
+    refused = _refused(data)
+    assert refused.code == "tiff_not_drawable" and "Deflate" in refused.words
+
+
+def test_a_sixteen_bit_tiff_is_refused_not_shrunk() -> None:
+    assert (
+        _refused(_tiff(np.zeros((8, 8), dtype=np.uint16))).code == "tiff_not_drawable"
+    )
+
+
+def test_a_tiff_over_the_pixel_cap_is_refused_before_it_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(spf, "MAX_TIFF_PIXELS", 63)
+    assert _refused(_tiff(np.zeros((8, 8), dtype=np.uint8))).code == "tiff_too_large"
