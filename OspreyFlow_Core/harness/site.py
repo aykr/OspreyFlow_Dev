@@ -477,8 +477,8 @@ DEFAULT_MARKING = "OFFICIAL"
 
 def marking_floor(config: OspreyConfig) -> str:
     """The marking a surface with no case data shows (ADR-115 decision 2): the deployment's own, or,
-    when it sets none, OFFICIAL (Amendment 9), its scheme's lowest only for a scheme without OFFICIAL.
-    The scheme is the one the Conduit loads (UK law enforcement)."""
+    when it sets none, OFFICIAL (Amendment 9), its scheme's lowest only for a scheme without
+    OFFICIAL. The scheme is the one the Conduit loads (UK law enforcement)."""
     from ontology.handling import load_uk_le_scheme
 
     known = load_uk_le_scheme().classification
