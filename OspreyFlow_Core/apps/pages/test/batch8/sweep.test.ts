@@ -201,7 +201,9 @@ function waysOn(html: string, at: string): { how: string; to: string }[] {
   return ways;
 }
 
-/** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts with the graph. */
+/** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts with the graph. Since the
+ * owner's R103 the graph, the saved views list and the map read the views, which ask `investigate`: they stay here, as addresses that
+ * may be typed by hand, and say the right (B8S6). */
 const STARTS = [
   `/cases/graph?case=${CASE}`,
   `/cases?case=${CASE}&settings=1`,
@@ -269,17 +271,22 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     await walk(w);
   });
 
-  it("B8S6: the empty saved views list and map say that saving a view needs the right, with no link to save one; a failed rights read offers none either", async () => {
+  it("B8S6: the graph, the saved views list and the map tell a reader without the right to investigate the right (R103), with the way Home; a failed rights read offers no way to save a view", async () => {
     w = await world(true);
     const text = (html: string): string => (new JSDOM(html).window.document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();
     const hrefs = (html: string): string[] => Array.from(new JSDOM(html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
-    const SAYS = "Saving a view needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
-    for (const path of [`/cases/views?case=${CASE}`, `/cases/map?case=${CASE}`]) {
+    // The owner's R103: the case's saved views ask `investigate`, and each of these pages reads them first. The right is true of the
+    // person whatever the case (REQ-044, rule 3), so it is said; the way on is Home, never the graph, which would say it again.
+    for (const [path, doing] of [
+      [`/cases/graph?case=${CASE}`, "open the case's graph"],
+      [`/cases/views?case=${CASE}`, "open the case's saved views"],
+      [`/cases/map?case=${CASE}`, "open the case's map"],
+    ] as const) {
       const page = await w.get(path);
-      expect(page.status, path).toBe(200);
-      expect(text(page.html), path).toContain(SAYS);
-      expect(hrefs(page.html).filter((href) => href.startsWith(`/cases?case=${CASE}`)), path).toEqual([]);
-      expect(hrefs(page.html), path).toContain(`/cases/graph?case=${CASE}`);
+      expect(page.status, path).toBe(403);
+      expect(text(page.html), path).toContain(`You need the right “Investigate” to ${doing}. Ask an administrator to give you the right, then try again.`);
+      expect(hrefs(page.html), path).toContain("/");
+      expect(hrefs(page.html).filter((href) => href.startsWith("/cases")), path).toEqual([]);
     }
     // The rights could not be read: nothing is offered, and the page says so.
     const unread: Answer = { request: "GET /v1/me/rights", status: 503, body: { detail: "unavailable" } };
