@@ -29,7 +29,7 @@ import {
   sourceName,
   whenWords,
 } from "./views/provenanceWords.js";
-import type { Period, Report, Submission } from "./views/provenanceWords.js";
+import type { Period, Report, RunRow, Submission } from "./views/provenanceWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 const PATH = "/studio/provenance";
@@ -56,6 +56,14 @@ async function submissionsOf(conduit: Conduit, datasetId: string, since: string 
   return rows === undefined ? { said: W.submissionsUnread } : { rows };
 }
 
+/** FC15 part 2's two counts: withheld with the rest; a finished run from before the ledger kept them is Not recorded, never 0; a run
+ * that did not finish says nothing, as its other counts do. */
+function kept(r: RunRow, n: number | null): string {
+  if (r.withheld) return W.withheld;
+  if (n !== null) return String(n);
+  return r.outcome === "succeeded" ? W.notRecorded : "";
+}
+
 function csvOf(report: Report, submissions: { rows: Submission[] } | { said: string }): string {
   const line = (cells: string[]): string => cells.map(csvCell).join(",");
   const out = [line(W.sourcesHead.slice())];
@@ -63,7 +71,7 @@ function csvOf(report: Report, submissions: { rows: Submission[] } | { said: str
   out.push("", line(W.runsHead.slice()));
   for (const r of report.runs) {
     const count = (n: number | null): string => (r.withheld ? W.withheld : String(n ?? ""));
-    out.push(line([W.outcomes[r.outcome] ?? r.outcome, r.pipeline, whenWords(r.startedAt), count(r.added), count(r.matched), count(r.links), W.triggers[r.trigger] ?? r.trigger]));
+    out.push(line([W.outcomes[r.outcome] ?? r.outcome, r.pipeline, whenWords(r.startedAt), count(r.added), count(r.matched), count(r.links), kept(r, r.updated), kept(r, r.withdrawn), W.triggers[r.trigger] ?? r.trigger]));
   }
   out.push("", line(W.submissionsHead.slice()));
   if ("rows" in submissions) for (const s of submissions.rows) out.push(line([s.what, s.caseName, s.addedBy, s.verifiedBy, s.outcome]));
@@ -99,7 +107,7 @@ async function provenanceGet(req: Request, res: Response): Promise<void> {
     sources: report.sources.map((s) => ({ name: sourceName(s), items: String(s.items), share: shareOf(s.items, report.total), last: s.kind === "pipeline" ? whenWords(s.lastLoaded) : "" })),
     runs: report.runs.map((r) => {
       const count = (n: number | null): string => (r.withheld ? W.withheld : String(n ?? ""));
-      return { result: W.outcomes[r.outcome] ?? r.outcome, pipeline: r.pipeline, when: whenWords(r.startedAt), added: count(r.added), matched: count(r.matched), links: count(r.links), by: W.triggers[r.trigger] ?? r.trigger };
+      return { result: W.outcomes[r.outcome] ?? r.outcome, pipeline: r.pipeline, when: whenWords(r.startedAt), added: count(r.added), matched: count(r.matched), links: count(r.links), updated: kept(r, r.updated), withdrawn: kept(r, r.withdrawn), by: W.triggers[r.trigger] ?? r.trigger };
     }),
     submissions: "rows" in submissions ? submissions.rows : null,
     submissionsSaid: "rows" in submissions ? W.submissionsSaid(submissions.rows.length) : submissions.said,

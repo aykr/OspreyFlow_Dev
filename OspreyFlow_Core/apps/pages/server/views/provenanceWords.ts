@@ -31,7 +31,11 @@ export const PROVENANCE_WORDS = {
     "The submissions are not available to you: they need the right to review promotions, or the dataset is not one of yours. The rest of the report is.",
   submissionsUnread: "The submissions could not be read just now. The rest of the report is shown. Try again in a few minutes.",
   runsCaption: "Pipeline runs",
-  runsHead: ["Result", "Pipeline", "When", "Added", "Matched", "Links added", "Started by"],
+  runsHead: ["Result", "Pipeline", "When", "Added", "Matched", "Links added", "Links updated", "Rows withdrawn", "Started by"],
+  /** FC15 part 2 (the owner's ruling (a) of 6 December 2026): what the two counts are, and that withdrawn is not deleted. */
+  runsNote:
+    "Links updated are links already there that a run added to. Rows withdrawn are rows a full refresh no longer found: their timeline events are taken back, and their items stay until their load is reverted. A run from before these two were kept says Not recorded.",
+  notRecorded: "Not recorded",
   noRuns: "No run of a pipeline of yours in the period.",
   withheld: "Withheld",
   outcomes: {
@@ -61,6 +65,9 @@ export interface RunRow {
   added: number | null;
   matched: number | null;
   links: number | null;
+  /** FC15 part 2: `null` for a run recorded before the ledger kept them, or one that did not finish. */
+  updated: number | null;
+  withdrawn: number | null;
 }
 
 export interface Report {
@@ -105,11 +112,12 @@ export function readReport(raw: unknown): Report | undefined {
     const o = (each ?? {}) as Record<string, unknown>;
     const run = (o["run"] ?? {}) as Record<string, unknown>;
     if (!isText(o["pipeline"]) || !isText(run["trigger"]) || !isText(run["started_at"]) || !isText(run["outcome"])) return undefined;
-    const counts = [run["nodes_created"], run["nodes_referenced"], run["edges_created"]].map((v) => orNull(v, isCount));
+    const counts = [run["nodes_created"], run["nodes_referenced"], run["edges_created"], run["links_merged"], run["rows_withdrawn"]].map((v) => orNull(v, isCount));
     if (counts.some((c) => c === undefined)) return undefined;
     runs.push({
       pipeline: o["pipeline"], trigger: run["trigger"], startedAt: run["started_at"], outcome: run["outcome"], withheld: run["withheld"] === true,
       added: counts[0] as number | null, matched: counts[1] as number | null, links: counts[2] as number | null,
+      updated: counts[3] as number | null, withdrawn: counts[4] as number | null,
     });  // prettier-ignore
   }
   return { period: r["period"], since, total: r["total_items"], sources, runs };

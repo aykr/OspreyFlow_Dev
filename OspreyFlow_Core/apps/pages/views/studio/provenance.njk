@@ -27,9 +27,10 @@
 {% set rows = [] %}{% for s in pv.submissions %}{% set rows = (rows.push([{ text: s.what }, { text: s.caseName }, { text: s.addedBy }, { text: s.verifiedBy }, { text: s.outcome }]), rows) %}{% endfor %}
 {{ pvTable({ caption: pw.submissionsCaption, head: head, rows: rows }) }}
 {% endif %}
-{% if pv.runs.length %}{% set head = [] %}{% for h in pw.runsHead %}{% set head = (head.push({ text: h, numeric: loop.index0 >= 3 and loop.index0 <= 5 }), head) %}{% endfor %}
-{% set rows = [] %}{% for r in pv.runs %}{% set rows = (rows.push([{ text: r.result }, { text: r.pipeline }, { text: r.when }, { text: r.added, numeric: true }, { text: r.matched, numeric: true }, { text: r.links, numeric: true }, { text: r.by }]), rows) %}{% endfor %}
+{% if pv.runs.length %}{% set head = [] %}{% for h in pw.runsHead %}{% set head = (head.push({ text: h, numeric: loop.index0 >= 3 and loop.index0 <= 7 }), head) %}{% endfor %}
+{% set rows = [] %}{% for r in pv.runs %}{% set rows = (rows.push([{ text: r.result }, { text: r.pipeline }, { text: r.when }, { text: r.added, numeric: true }, { text: r.matched, numeric: true }, { text: r.links, numeric: true }, { text: r.updated, numeric: true }, { text: r.withdrawn, numeric: true }, { text: r.by }]), rows) %}{% endfor %}
 {{ pvTable({ caption: pw.runsCaption, head: head, rows: rows }) }}
+<p>{{ pw.runsNote }}</p>
 {% else %}<h2>{{ pw.runsCaption }}</h2>
 <p>{{ pw.noRuns }}</p>
 {% endif %}

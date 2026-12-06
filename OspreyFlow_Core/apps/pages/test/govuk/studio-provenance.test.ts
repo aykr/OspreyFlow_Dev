@@ -173,8 +173,9 @@ describe("FC15 part 2: links updated and rows withdrawn (the owner's ruling (a) 
     expect(csv).toMatch(/Visit bookings,[^\n]*,12,29,3,4,6,The schedule/);
     expect(csv).toMatch(/Visit bookings,[^\n]*,8,1,2,Not recorded,Not recorded,The schedule/);
     // A strict reader: a count that is not a count makes the report unreadable, never a guessed number.
-    const bad = structuredClone(REPORT) as { runs: { run: Record<string, unknown> }[] };
-    (bad.runs[0] as { run: Record<string, unknown> }).run["rows_withdrawn"] = "6";
+    // The fixture answers by period (`REPORT["30d"]`), as the route does for the period asked.
+    const bad = structuredClone(REPORT) as unknown as Record<string, { runs: { run: Record<string, unknown> }[] }>;
+    ((bad["30d"] as { runs: { run: Record<string, unknown> }[] }).runs[0] as { run: Record<string, unknown> }).run["rows_withdrawn"] = "6";
     const refused = await make({ provenance: bad as unknown as typeof REPORT });
     expect(placeOf((await refused.get(PAGE)).text)).toContain("The provenance report could not be read just now.");
   });
