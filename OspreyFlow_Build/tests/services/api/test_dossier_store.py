@@ -391,3 +391,41 @@ async def test_an_assessment_folds_into_a_dossier_once(store: DossierStorage) ->
     folded = await store.latest(case, "judgement-0001")
     assert folded is not None and (folded.version, folded.made_by, folded.folded) == (1, ALEX, True)
     assert folded.content == content
+
+
+@pytest.mark.store
+async def test_the_assessments_already_held_are_folded_once() -> None:
+    """Each judgement already stored becomes a dossier with its id, in its case; a second run makes
+    nothing twice, and a judgement whose id is already a dossier's is left alone."""
+    from services.api.assessments import JudgementStore
+
+    async with _schema() as url:
+        judgements = await JudgementStore.connect(url)
+        store = await DossierStore.connect(url)
+        try:
+            assert await store.fold_judgements() == 0
+            async with judgements._pool.acquire() as conn:  # rows as an earlier release wrote them
+                for n, case in ((1, "case-a"), (2, "case-a"), (3, "case-b")):
+                    await conn.execute(
+                        "INSERT INTO judgements (id, investigation_id, owning_unit, statement, "
+                        "probability_band, supporting, contradicting, author, created_at) "
+                        "VALUES ($1, $2, 'unit-1', $3, 'likely', $4, '{}', $5, $6)",
+                        f"judgement-{n}", case, f"Statement {n}", [f"node-{n}"], ALEX, NOW,
+                    )  # fmt: skip
+            await store.fold(
+                "case-a", "judgement-2", PRIYA, NOW, started("Already a dossier")
+            )
+            assert await store.fold_judgements() == 2
+            assert await store.fold_judgements() == 0
+            one = await store.latest("case-a", "judgement-1")
+            assert one is not None and (one.folded, one.made_by, one.content.hypothesis) == (
+                True, ALEX, "Statement 1",
+            )  # fmt: skip
+            assert [e.ref for e in one.content.entries] == ["node-1"]
+            kept = await store.latest("case-a", "judgement-2")
+            assert kept is not None and kept.content.hypothesis == "Already a dossier"
+            assert await store.latest("case-b", "judgement-3") is not None
+            assert await store.latest("case-a", "judgement-3") is None
+        finally:
+            await store.close()
+            await judgements.close()

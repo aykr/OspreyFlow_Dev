@@ -137,6 +137,24 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/purpose/questions/{question_id}"): A,
     ("DELETE", P + "/purpose/questions/{question_id}"): A,
     ("PUT", P + "/purpose/questions/{question_id}/status"): A,
+    # The case's dossiers (R96, R97, FS2): read at Viewer (with `investigate`); every change at
+    # Editor (with `record_assessment`), as the assessments they fold in.
+    ("GET", P + "/dossiers"): V,
+    ("POST", P + "/dossiers"): E,
+    ("GET", P + "/dossiers/{dossier_id}"): V,
+    ("GET", P + "/dossiers/{dossier_id}/versions"): V,
+    ("GET", P + "/dossiers/{dossier_id}/compare"): V,
+    ("POST", P + "/dossiers/{dossier_id}/items"): E,
+    ("POST", P + "/dossiers/{dossier_id}/citations"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/entries/{entry_id}/comment"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/entries/{entry_id}/version"): E,
+    ("DELETE", P + "/dossiers/{dossier_id}/entries/{entry_id}"): E,
+    ("POST", P + "/dossiers/{dossier_id}/gaps"): E,
+    ("DELETE", P + "/dossiers/{dossier_id}/gaps/{gap_id}"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/conclusion"): E,
+    ("POST", P + "/dossiers/{dossier_id}/close"): E,
+    ("PUT", P + "/dossiers/{dossier_id}/question"): E,
+    ("POST", P + "/dossiers/{dossier_id}/restore"): E,
     # Changing a link (ADR-080) changes the case; reading a link's history is a read of it.
     ("POST", P + "/links/{edge_id}/change"): E,
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change
