@@ -48,7 +48,7 @@ async def judge_pattern(
     counted = await graph.match_count(saved.definition, deployer, ceiling=params.max_matches + 1)
     if counted > params.max_matches:
         raise RuntimeError(
-            f"more than {params.max_matches} nodes match “{saved.name}”; not alerted on in part"
+            f"more than {params.max_matches} items match “{saved.name}”; not alerted on in part"
         )
     if counted == 0:
         return []

@@ -34650,6 +34650,11 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    deployed as any draft. As first planned: part 5 needs the
    editor's draft routes to take a saved pattern as well as a sentence (check 2 of B1's sizing: today a case's pattern rule is
    refused, 409 `use_the_rule_editor`): conformance and route tests first, recorded here when built.
+   **When a pattern rule runs** (the owner's R117, ~15:00 on 6 December 2026): a rule over several items runs *After each
+   load is saved*, said in those words on its new page and its draft's page ("It runs: After each load is saved"), and has
+   **no schedule**: no schedule field is offered and none is built. This is what the evaluator already does (a drawn pattern
+   is judged after a load commits and never holds a row, `rule_evaluation.py`); the prototype is not redrawn for it. A
+   pattern's match and its cap are said in items, never nodes (the re-check's S-a and the conductor's S-R1).
 5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):
    `test_the_writer_never_deploys_their_own_rule` (both policies; red with the store's writer check removed,
    `~/v075-reports/proofs/b6-rule-ed/plant-writer.txt`), `test_another_holders_deploy_goes_live_at_once_under_either_policy`,
@@ -34676,6 +34681,8 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
      `test_a_pattern_test_counts_nothing_outside_the_rules_dataset`, `test_a_pattern_test_reads_a_composite_only_within_the_readers_own_members`,
      `test_a_pattern_test_says_it_matches_now_and_records_no_period`, `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words`,
      `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`; pages RP1 to RP4, RV1, RV2; walks RW7, RW14, RW15.
+     R117: RP5 (both pattern pages say "It runs: After each load is saved" and carry no schedule field; red before the words).
+     S-R1: `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words` asserts items, never nodes (red with "nodes").
    - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
    - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
      refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.

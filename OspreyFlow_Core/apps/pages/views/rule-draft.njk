@@ -157,6 +157,7 @@
 {% if view.errors %}{% set listed = [] %}{% for key, message in view.errors %}{% set listed = (listed.push({ text: message, href: "#" + key }), listed) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: listed }) }}
 {% endif %}<h1>{{ view.title }}</h1>
 <p>{{ EW.patternLede }}</p>
+{{ summaryList({ rows: [{ key: EW.patternRunsKey, value: EW.patternRuns }] }) }}
 {% if view.watches %}<p>{{ words.watches(view.watches) }}</p>{% endif %}
 {% if view.patterns.length == 0 %}<p>{{ EW.noPatterns }}</p>
 {% else %}<form method="post" action="{{ view.action }}" novalidate>
@@ -172,6 +173,7 @@
 <h1>{{ view.title }}</h1>
 {% if view.said %}{% set savedHtml %}<p>{{ view.said.text }}</p><p>{{ words.savedWhereBefore }} <a href="{{ view.said.href }}">{{ words.savedWhereLink }}</a>{{ words.savedWhereAfter }}</p>{% endset %}{{ notification({ kind: "success", title: words.savedTitle, html: savedHtml }) }}
 {% endif %}<p class="govuk-body">{{ view.matches }}</p>
+{{ summaryList({ rows: [{ key: EW.patternRunsKey, value: EW.patternRuns }] }) }}
 <p class="govuk-body">{{ EW.neverRuns }}</p>
 {% if E.result %}<div class="govuk-inset-text" role="status"><p class="govuk-body">{{ E.result }}</p></div>
 {% endif %}<h2 class="govuk-heading-m">{{ EW.actionsHeading }}</h2>

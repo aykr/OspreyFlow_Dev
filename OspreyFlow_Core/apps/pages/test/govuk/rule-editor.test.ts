@@ -423,7 +423,7 @@ describe("the pages review of 14:16 (ADR-146 Amendment 9)", () => {
   });
 
   it("RV2 (S3): a pattern over its cap is said in the refusal's own words, never as a breakdown to try again", async () => {
-    const refusal = { error: "rule_change_refused", message: "More than 200 nodes match “Phone ring round Wing F”; not alerted on in part." };
+    const refusal = { error: "rule_change_refused", message: "More than 200 items match “Phone ring round Wing F”; not alerted on in part." };
     const rec: Recording = { answers: [{ request: `POST ${R}/rule-ed-2/test`, status: 409, body: refusal }, ...with_(PATTERN_WORLD).answers.filter((a) => a.request !== `POST ${R}/rule-ed-2/test`)] };
     const page = await openPage(PATTERN_PAGE, { recording: rec });
     const tested = await submit(page, { button: "Test the pattern now" }, {});

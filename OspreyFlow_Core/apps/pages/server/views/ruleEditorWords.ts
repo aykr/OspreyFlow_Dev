@@ -148,6 +148,9 @@ export const EDITOR_WORDS = {
   patternNameHint: "Up to 120 characters. It names the rule and its alerts.",
   matches: (name: string): string => `Matches your saved pattern “${name}”`,
   matchesUnnamed: "Matches one of your saved patterns",
+  /** The owner's R117: a pattern rule runs after each load is saved, said in words; it has no schedule (ADR-146 Amendment 9). */
+  patternRunsKey: "It runs",
+  patternRuns: "After each load is saved",
   patternTestNote: "Test shows what the pattern matches in this dataset now. A pattern has no preview over a period.",
   /** The pages review's M3: a pattern is matched against what is stored now. */
   patternTestButton: "Test the pattern now",
