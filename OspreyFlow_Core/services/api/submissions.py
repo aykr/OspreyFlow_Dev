@@ -433,21 +433,34 @@ class PostgresSubmissionStore:
         action: SubmissionAction,
         words: str | None,
     ) -> Submission:
-        """Read, check, then write only from the state read: a write that finds the item moved
-        meanwhile reads it again and is refused as the new state says."""
+        """Read, check, then write only from what was read: the state, and the verification and
+        rejection it held (the FS1 review, S2: a state that went away and came back by another
+        person's acts is not the one read). A write that finds the item moved meanwhile reads it
+        again and is refused as the new state says. Should the table's own checks refuse what the
+        store's let through, that is a refusal in words too, never a database error."""
         now = datetime.now(UTC)
+        n = 4 + len(args)
         async with self._pool.acquire() as conn, conn.transaction():
             held = await self._held(conn, item_id)
             check(held, by)  # type: ignore[operator]
-            record = await conn.fetchrow(
-                f"UPDATE submission_states SET {sets} "  # noqa: S608
-                f"WHERE item_id = $1 AND state = $2 RETURNING {_COLUMNS}",
-                item_id,
-                held.state,
-                by,
-                now,
-                *args,
-            )
+            try:
+                record = await conn.fetchrow(
+                    f"UPDATE submission_states SET {sets} "  # noqa: S608
+                    f"WHERE item_id = $1 AND state = $2 "
+                    f"AND verified_at IS NOT DISTINCT FROM ${n + 1} "
+                    f"AND rejected_at IS NOT DISTINCT FROM ${n + 2} RETURNING {_COLUMNS}",
+                    item_id,
+                    held.state,
+                    by,
+                    now,
+                    *args,
+                    held.verified_at,
+                    held.rejected_at,
+                )
+            except asyncpg.CheckViolationError as refused:
+                raise SubmissionRefused(
+                    "wrong_state", "This item has changed since you read it. Read it again."
+                ) from refused
             if record is None:
                 moved = await self._held(conn, item_id)
                 check(moved, by)  # type: ignore[operator]
