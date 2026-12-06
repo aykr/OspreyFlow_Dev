@@ -98,7 +98,9 @@ def test_pixel_is_point_moves_the_edges_half_a_pixel_out() -> None:
     data = _geotiff(
         scale=(2.0, 2.0, 0.0),
         tiepoint=(0, 0, 0, 400001.0, 299999.0, 0),
-        keys=_keys((MODEL_TYPE, PROJECTED_MODEL), (RASTER_TYPE, PIXEL_IS_POINT), (PROJECTED, 27700)),
+        keys=_keys(
+            (MODEL_TYPE, PROJECTED_MODEL), (RASTER_TYPE, PIXEL_IS_POINT), (PROJECTED, 27700)
+        ),
     )
     corners_xy = [(400000, 300000), (400400, 300000), (400400, 299800), (400000, 299800)]
     _assert_corners(_placed(data), _expected(27700, corners_xy))
@@ -108,7 +110,9 @@ def test_a_plan_in_longitude_and_latitude_is_placed_as_it_says() -> None:
     data = _geotiff(
         scale=(0.0001, 0.00005, 0.0),
         tiepoint=(0, 0, 0, -1.5, 54.25, 0),
-        keys=_keys((MODEL_TYPE, GEOGRAPHIC_MODEL), (RASTER_TYPE, PIXEL_IS_AREA), (GEOGRAPHIC, 4326)),
+        keys=_keys(
+            (MODEL_TYPE, GEOGRAPHIC_MODEL), (RASTER_TYPE, PIXEL_IS_AREA), (GEOGRAPHIC, 4326)
+        ),
     )
     lonlat = [(-1.5, 54.25), (-1.48, 54.25), (-1.48, 54.245), (-1.5, 54.245)]
     _assert_corners(_placed(data), lonlat)
@@ -135,7 +139,7 @@ def test_a_turned_plan_is_placed_from_its_transformation() -> None:
         (_geotiff(), "holds no map coordinates"),
         (
             _geotiff(scale=(2.0, 2.0, 0.0), tiepoint=(0, 0, 0, 400000.0, 300000.0, 0)),
-            "does not say which coordinate system",
+            "do not say which coordinate system",
         ),
         (
             _geotiff(
@@ -149,9 +153,17 @@ def test_a_turned_plan_is_placed_from_its_transformation() -> None:
             _geotiff(
                 scale=(2.0, 2.0, 0.0),
                 tiepoint=(0, 0, 0, 400000.0, 300000.0, 0),
-                keys=_keys((MODEL_TYPE, PROJECTED_MODEL), (PROJECTED, 999999)),
+                keys=_keys((MODEL_TYPE, PROJECTED_MODEL), (PROJECTED, 29999)),
             ),
-            "a coordinate system this service does not know (EPSG:999999)",
+            "a coordinate system this service does not know (EPSG:29999)",
+        ),
+        (
+            _geotiff(
+                scale=(2.0, 2.0, 0.0),
+                tiepoint=(0, 0, 0, 400000.0, 300000.0, 0),
+                keys=_keys((MODEL_TYPE, PROJECTED_MODEL), (PROJECTED, 32700)),
+            ),
+            "a coordinate system this service does not know (EPSG:32700)",
         ),
         (
             _geotiff(
@@ -161,7 +173,14 @@ def test_a_turned_plan_is_placed_from_its_transformation() -> None:
             "holds no map coordinates",
         ),
     ],
-    ids=["no-tags", "no-system", "user-defined", "unknown-epsg", "tie-point-without-scale"],
+    ids=[
+        "no-tags",
+        "no-system",
+        "user-defined",
+        "unknown-epsg",
+        "untransformable-epsg",
+        "tie-point-without-scale",
+    ],
 )
 def test_a_plan_whose_coordinates_cannot_be_read_is_not_placed_and_says_why(
     data: bytes, why: str
