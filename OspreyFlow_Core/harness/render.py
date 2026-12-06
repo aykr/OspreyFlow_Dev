@@ -186,6 +186,17 @@ _OLLAMA_PULL_SCRIPT = (
 )
 
 
+def _chosen_pulls(config: OspreyConfig) -> str:
+    """The pull script with the embeddings and vision models the settings choose (`models.<job>`,
+    each checked against the catalogue) in place of the catalogue's defaults, which the developer
+    stack's script above keeps (the review of M step 1, S5)."""
+    return _OLLAMA_PULL_SCRIPT.replace(
+        _pull_line(_EMBEDDING) + _pull_line(_VISION),
+        _pull_line(config.models.embedding) + _pull_line(config.models.vision),
+        1,
+    )
+
+
 #: ADR-135 Amendment 13: how long a model call is waited for, in seconds, the deployment's own
 #: model's (ADR-095) and a hosted engine's, as the adapters default them
 #: (`model_litellm/client.py`, `extract_laurium/adapter.py`). Tunables, not secrets: compose
@@ -204,7 +215,7 @@ def render_ollama_pull_script(config: OspreyConfig) -> str:
     rendered script to exactly that."""
     model = config.extraction_model
     line = f"pull_and_verify {model} {EXTRACTION_MODELS[model]}\n"
-    return _OLLAMA_PULL_SCRIPT.replace("wait\n", line + "wait\n")
+    return _chosen_pulls(config).replace("wait\n", line + "wait\n")
 
 
 def render_ollama_download_script(config: OspreyConfig) -> str:
@@ -548,23 +559,23 @@ def _local_model_table(config: OspreyConfig, extraction: str) -> str:
                 {
                     # `ollama/`, not `ollama_chat/`: an embeddings call is not a chat completion
                     # and LiteLLM routes the two prefixes to different Ollama endpoints.
-                    "model_name": _EMBEDDING,
+                    "model_name": config.models.embedding,
                     "litellm_params": {
-                        "model": f"ollama/{_EMBEDDING}",
+                        "model": f"ollama/{config.models.embedding}",
                         "api_base": "http://ollama:11434",
                     },
                 },
                 {
-                    "model_name": _VISION,
+                    "model_name": config.models.vision,
                     "litellm_params": {
-                        "model": f"ollama_chat/{_VISION}",
+                        "model": f"ollama_chat/{config.models.vision}",
                         "api_base": "http://ollama:11434",
                     },
                 },
                 {
-                    "model_name": _TRANSCRIPTION,
+                    "model_name": config.models.transcription,
                     "litellm_params": {
-                        "model": f"openai/{_TRANSCRIPTION}",
+                        "model": f"openai/{config.models.transcription}",
                         # `whisper`, this deployment's own name for it — see the docstring.
                         "api_base": "http://whisper:8000/v1",
                         "api_key": "not-needed",
