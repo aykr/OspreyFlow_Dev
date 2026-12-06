@@ -15,6 +15,8 @@
 //    empty; the canvas not carrying the chosen item's name, or naming one before anything is chosen                  -> GP8 (17:08 item 1)
 //  - an Editor's toolbar on more than one row at 1280; Grid, Show links or Clear the graph on the row, not under More;
 //    More left open once a tool in it is chosen                                                                    -> GP9 (17:08 item 4)
+//  - the announcer's line drawn under the canvas, or its words lost to a screen reader                             -> GP11 (review S3)
+//  - More drawn with no tool in it to offer, or not drawn again once one is offered                                -> GP12 (review S4)
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -251,6 +253,49 @@ for (const width of [1280, 1440]) {
           await expect(more).not.toHaveAttribute("open", "");
         },
         { ...WORLD, level: "editor" },
+      );
+    });
+
+    test(`GP11: the item chosen is said to a screen reader alone: the announcer holds its words and takes no room under the canvas (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const canvas = page.getByRole("application", { name: "The case's live graph" });
+          await canvas.focus();
+          const announce = page.locator("#live-graph-announce");
+          await expect(announce).toHaveText("Fenwick Moor Prison, Establishment, 3 links");
+          await expect(announce).toHaveAttribute("role", "status");
+          const said = await box(page, "#live-graph-announce");
+          expect(said.height, "the announcer drawn as a line of text").toBeLessThanOrEqual(1);
+          expect(said.width, "the announcer drawn as a line of text").toBeLessThanOrEqual(1);
+        },
+        WORLD,
+      );
+    });
+
+    test(`GP12: More is drawn only while it holds a tool the reader is offered (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const more = page.locator(".live-graph__toolbar details.live-graph__more");
+          // A Viewer is offered Grid alone of More's tools (Clear the graph, Show links and Export are an Editor's or need a right).
+          await expect(more).toBeVisible();
+          await more.locator("summary").click();
+          const offered = await more.locator(".live-graph__more-items > button").evaluateAll((tools) => tools.filter((t) => !(t as HTMLElement).hidden).map((t) => t.textContent));
+          expect(offered).toEqual(["Grid"]);
+          // Each tool keeps its own conditions; when none is left to offer (Grid taken away as the module takes a tool away, by `hidden`),
+          // More goes with them, and comes back with the first tool offered again.
+          const grid = more.locator('button[data-action="grid"]');
+          await grid.evaluate((el) => ((el as HTMLElement).hidden = true));
+          await expect(more).toBeHidden();
+          await grid.evaluate((el) => ((el as HTMLElement).hidden = false));
+          await expect(more).toBeVisible();
+        },
+        WORLD,
       );
     });
 
