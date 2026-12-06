@@ -910,6 +910,43 @@ class DossierStore:
                 raise ValueError(f"dossier {dossier_id} exists")
         return made
 
+    async def import_dossier(
+        self,
+        case_id: str,
+        dossier_id: str,
+        versions: list[tuple[str, datetime, DossierContent]],
+        publications: list[Publication],
+    ) -> bool:
+        """A whole dossier written at once, with its versions in order and its publications, unless
+        one with this id exists; whether it wrote it. For a migration alone (`pack_migration.py`,
+        FS4), which no route reaches: it writes what it is given, as a migration must."""
+        if not versions:
+            raise ValueError("a dossier has at least one version")
+        by, at, content = versions[0]
+        first = _first(case_id, dossier_id, by, at, content, folded=False)
+        async with self._pool.acquire() as conn, conn.transaction():
+            await self._case_lock(conn, case_id)
+            if not await self._insert_first(conn, first):
+                return False
+            held = first
+            for by, at, content in versions[1:]:
+                held = _next(held, by, at, content, None)
+                await self._insert_version(conn, held)
+            for p in publications:
+                await conn.execute(
+                    "INSERT INTO dossier_publications (dossier_id, version, published_by, "
+                    "published_at, withdrawn_by, withdrawn_at, withdrawal_reason) "
+                    "VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                    dossier_id,
+                    p.version,
+                    p.published_by,
+                    p.published_at,
+                    p.withdrawn_by,
+                    p.withdrawn_at,
+                    p.withdrawal_reason,
+                )
+        return True
+
     async def fold(
         self, case_id: str, dossier_id: str, by: str, at: datetime, content: DossierContent
     ) -> bool:

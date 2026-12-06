@@ -637,6 +637,13 @@ class PackStore:
             )
         return [await self._pack(r) for r in rows]
 
+    async def every_pack(self) -> list[ReportPack]:
+        """Every pack of every case, oldest first: for the migration into dossiers alone (FS4,
+        `pack_migration.py`), which no route reaches."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch("SELECT * FROM report_packs ORDER BY created_at, id")
+        return [await self._pack(r) for r in rows]
+
     async def get(self, case_id: str, pack_id: str) -> ReportPack | None:
         """Only within its own case: another case's pack is not found."""
         async with self._pool.acquire() as conn:
