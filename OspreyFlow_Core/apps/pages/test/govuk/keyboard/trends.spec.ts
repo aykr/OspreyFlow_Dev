@@ -58,13 +58,13 @@ test.describe("Trends with scripts", () => {
     });
   });
 
-  test("TK3: a dossier chosen with Space, For chosen, and Enter on Cite in the dossier cites the trend and opens the dossier (FC7)", async ({ page }) => {
+  test("TK3: a dossier chosen with Space, Against chosen, and Enter on Cite in the dossier cites the trend and opens the dossier (FC7)", async ({ page }) => {
     await withService("trend-citer", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
       await page.goto(`${s.base}${PAGE}&trend=trend-ferry`);
       await page.getByLabel("Ferries carry the parcels").focus();
       await page.keyboard.press("Space");
-      await page.getByLabel("For the hypothesis").focus();
+      await page.getByLabel("Against the hypothesis").focus();
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Cite in the dossier" }).focus();
       await page.keyboard.press("Enter");

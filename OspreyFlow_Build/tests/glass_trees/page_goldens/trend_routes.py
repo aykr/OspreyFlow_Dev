@@ -23,7 +23,8 @@ the names and the audit are `pack_routes`' stand-ins.
 * `trends-add`: the official editor adds "Ferry crossings" to the case's one pack; `trends-nopack`: the case holds no pack;
 * `trends-delete`: the official editor deletes "Ferry crossings", and the list after it holds two;
 * `trends-cite` (FC7, R98: Trends' Add to pack becomes Cite in a dossier): the citing editor reads the case's dossiers (one working:
-  "Ferries carry the parcels"), saves "Ferry crossings" as a result (`POST …/results`, its figures counted by the real
+  "Ferries carry the parcels"; one closed, "Callum throws them himself", which a trend cannot be cited in), saves "Ferry crossings" as
+  a result (`POST …/results`, its figures counted by the real
   `get_result_runners` as the reader) and cites it in that dossier (`POST …/dossiers/{dossier}/results`); `trends-nodossier`: the case
   holds no dossier;
 * `trends-viewer`: a Viewer of the case, refused the delete for the level (403);
@@ -103,7 +104,7 @@ DOSSIER = "dossier-harbour"
 RESULT = "result-cite-1"
 SAVE_RESULT = Ask(path=f"/v1/investigations/{CASE}/results", method="POST", json={"kind": "trend", "trend_id": "trend-ferry"})
 CITE = Ask(path=f"/v1/investigations/{CASE}/dossiers/{DOSSIER}/results", method="POST",
-           json={"result_id": RESULT, "side": "for", "comment": ""})  # fmt: skip
+           json={"result_id": RESULT, "side": "against", "comment": ""})  # fmt: skip
 RIGHTS = Ask(path="/v1/me/rights")
 
 
@@ -304,7 +305,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         get_working_set,
     )
     from services.api.dossier_service import DossierService
-    from services.api.dossiers import InMemoryDossiers, started
+    from services.api.dossiers import Conclusion, InMemoryDossiers, started
     from services.api.saved_result_service import SavedResultService
     from services.api.saved_results import InMemorySavedResults
 
@@ -325,6 +326,9 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         dossier_store = InMemoryDossiers()
         if golden.world not in ("trends-nodossier", "quiet"):
             asyncio.run(dossier_store.create(CASE, DOSSIER, "trend-reader-official", _SAVED, started("Ferries carry the parcels")))
+            closed = started("Callum throws them himself").model_copy(update={
+                "status": "not_supported", "conclusion": Conclusion(text="The phone places him elsewhere.", confidence="unlikely")})
+            asyncio.run(dossier_store.create(CASE, "dossier-closed", "trend-reader-official", _SAVED, closed))
 
         async def no_questions(_case: str) -> set[str]:
             return set()

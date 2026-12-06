@@ -131,6 +131,21 @@
           {
             "against_count": 0,
             "for_count": 0,
+            "hypothesis": "Callum throws them himself",
+            "id": "dossier-closed",
+            "last_at": "2026-11-01T09:00:00Z",
+            "last_by": "trend-reader-official",
+            "last_by_name": null,
+            "question_id": null,
+            "started_at": "2026-11-01T09:00:00Z",
+            "started_by": "trend-reader-official",
+            "started_by_name": null,
+            "status": "not_supported",
+            "versions": 1
+          },
+          {
+            "against_count": 0,
+            "for_count": 0,
             "hypothesis": "Ferries carry the parcels",
             "id": "dossier-harbour",
             "last_at": "2026-11-01T09:00:00Z",
@@ -239,7 +254,7 @@
             "latest_version": null,
             "marking": "OFFICIAL",
             "ref": "result-cite-1",
-            "side": "for",
+            "side": "against",
             "title": "Ferry crossings",
             "version": null
           }
@@ -265,7 +280,7 @@
       "json": {
         "comment": "",
         "result_id": "result-cite-1",
-        "side": "for"
+        "side": "against"
       },
       "method": "POST",
       "path": "/v1/investigations/case-estuary/dossiers/dossier-harbour/results",

@@ -172,12 +172,13 @@ describe("Trends on the GOV.UK tree", () => {
     expect(words(page.text)).toContain("Cite in a dossier");
     expect(words(page.text)).toContain("Ferries carry the parcels");
     expect(words(page.text)).not.toContain("Add to pack");
-    const res = await p.post(PAGE, { action: "cite", trend: "trend-ferry", dossier: "dossier-harbour", side: "for" });
+    expect(words(page.text)).not.toContain("Callum throws them himself"); // a closed dossier is not offered
+    const res = await p.post(PAGE, { action: "cite", trend: "trend-ferry", dossier: "dossier-harbour", side: "against" });
     expect(res.status).toBe(303);
     expect(res.headers["location"]).toBe(`/cases/dossiers?case=${CASE}&dossier=dossier-harbour`);
     expect(writesOf(p)).toEqual([
       { method: "POST", url: `/v1/investigations/${CASE}/results`, json: { kind: "trend", trend_id: "trend-ferry" } },
-      { method: "POST", url: `/v1/investigations/${CASE}/dossiers/dossier-harbour/results`, json: { result_id: "result-cite-1", side: "for", comment: "" } },
+      { method: "POST", url: `/v1/investigations/${CASE}/dossiers/dossier-harbour/results`, json: { result_id: "result-cite-1", side: "against", comment: "" } },
     ]);
   });
 
