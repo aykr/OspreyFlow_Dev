@@ -4,6 +4,7 @@ export type Typology = "pattern";
 export type PatternId = string;
 export type MaxMatches = number;
 export type Severity = "low" | "medium" | "high";
+export type PatternVersion = number | null;
 
 /**
  * ADR-109 phase D, the no-code typology builder: a sub-graph drawn in the query builder and
@@ -17,5 +18,6 @@ export interface PatternRuleParams {
   pattern_id: PatternId;
   max_matches?: MaxMatches;
   severity?: Severity;
+  pattern_version?: PatternVersion;
   [k: string]: unknown;
 }

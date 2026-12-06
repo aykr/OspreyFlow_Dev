@@ -34670,6 +34670,15 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    right it needs, never as a passing fault. *Show the drawn pattern* opens the draft's saved pattern in the query builder,
    which is its writer's own (the pattern store filters by owner) and asks `investigate`, so it is offered only to the
    draft's writer holding `investigate` (the S4 review's M3), never to the deployer who reads the draft.
+   **A rule runs the drawn pattern's version its draft pinned** (the S4 re-check's M-R1; the conductor's decision (a),
+   16:19 on 6 December 2026). Once *Show the drawn pattern* opened a rule's pattern in the query builder, its Save made a new
+   version that a live rule read at its next run, with no draft, Test or second person. So every rule that rests on a drawn
+   pattern, a sentence rule's and a pattern rule's alike, carries `pattern_version`: pinned when its draft is saved (the
+   sentence's drawn pattern at the version just saved; a pattern rule's at its pattern's version then), deployed with the
+   draft and run at it (`judge_pattern`, `sentence_rules._context`). A new version saved in the builder changes nothing live
+   until it is saved into a draft, tested and deployed by another person. A rule (or a draft or pending change) saved before
+   pinning takes its pattern's current version once, at the start that first finds it, each pin recorded in
+   `rule_pattern_pins`; a pinned rule is never pinned again.
    **The prototype's parts, built** (the S4 review's S3): *Write a new rule* says the rule as one sentence before any save,
    from the form's choices as they stand (the first type, Medium, the case team, after each load), with a hint that saving
    the draft says it with the writer's own; a pattern rule's severity is listed High, Medium, Low; and its drawn pattern is
@@ -34720,7 +34729,12 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
      each red before. Walks (the S4 review's M4): RW7 chooses High by keyboard, sees it sent and said (red with the severity
      planted out of the POST, `~/v075-reports/proofs/b6-rw7-plant.txt`); RW16 follows *Show the drawn pattern* by Tab and
      Enter to the writer's pattern in the query builder, which reads a part named in words (`subject`, `other`) by letter
-     (red: such a pattern was unreadable).
+     (red: such a pattern was unreadable); PW1 and PW2 pin the list's and a proposal's reading of such parts (red with the
+     old check planted back).
+   - *The pinned version (M-R1):* `test_rule_editor_pattern_routes.py`'s `test_a_live_pattern_rule_runs_the_version_its_draft_pinned`,
+     `test_a_live_sentence_rule_runs_the_version_its_draft_pinned` (each saves a new version over the live rule's pattern
+     through the builder's route; red, the live rule matched it) and
+     `test_a_rule_deployed_before_pinning_takes_its_patterns_current_version_once_at_start_recorded` (red: no pin).
    - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
    - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
      refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.

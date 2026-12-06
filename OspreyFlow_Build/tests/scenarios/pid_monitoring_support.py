@@ -246,7 +246,7 @@ class RulePatterns:
         self.rule = rule
         self.pattern = compile_pattern(rule.params.sentence, ONTOLOGY)
 
-    async def get_authorized(self, pattern_id: str, principal: Principal) -> SavedPattern:
+    async def get_authorized(self, pattern_id: str, principal: Principal, *, version: int | None = None) -> SavedPattern:
         if principal.id != self.rule.owner_id or pattern_id != self.rule.params.pattern_id:  # type: ignore[union-attr]
             raise PatternNotFoundError(pattern_id)
         return SavedPattern(id=f"saved-{pattern_id}", pattern_id=pattern_id, version=1,

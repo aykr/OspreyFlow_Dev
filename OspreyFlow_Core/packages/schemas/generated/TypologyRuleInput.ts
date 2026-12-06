@@ -39,6 +39,7 @@ export type Typology6 = "pattern";
 export type PatternId = string;
 export type MaxMatches = number;
 export type Severity = "low" | "medium" | "high";
+export type PatternVersion = number | null;
 export type Typology7 = "sentence";
 export type PatternId1 = string;
 export type Subject = string;
@@ -282,6 +283,7 @@ export type Every = "daily" | "weekly";
 export type Hour = number;
 export type Weekday = number | null;
 export type MaxMatches1 = number;
+export type PatternVersion1 = number | null;
 export type Typology8 = "high_risk_jurisdiction";
 /**
  * @minItems 1
@@ -380,6 +382,7 @@ export interface PatternRuleParams {
   pattern_id: PatternId;
   max_matches?: MaxMatches;
   severity?: Severity;
+  pattern_version?: PatternVersion;
   [k: string]: unknown;
 }
 /**
@@ -395,6 +398,7 @@ export interface SentenceRuleParams {
   pattern_id: PatternId1;
   sentence: RuleSentence;
   max_matches?: MaxMatches1;
+  pattern_version?: PatternVersion1;
   [k: string]: unknown;
 }
 /**

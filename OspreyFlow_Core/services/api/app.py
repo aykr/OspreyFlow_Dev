@@ -17930,9 +17930,14 @@ async def deploy_typology_rule(
         raise UseTheRuleEditor()
     if body.params.typology == "pattern":
         try:
-            await patterns_store.get_authorized(body.params.pattern_id, principal)
+            mine = await patterns_store.get_authorized(body.params.pattern_id, principal)
         except PatternNotFoundError:
             raise ReleaseRefused("only a pattern you saved can be deployed as a rule") from None
+        if body.params.pattern_version is None:
+            # M-R1 (a): pinned at the version deployed, as a draft's is.
+            body = body.model_copy(
+                update={"params": body.params.model_copy(update={"pattern_version": mine.version})}
+            )
     rule = await typology_rules.create(principal, investigation.id, body)
     await audit.record(
         principal=principal,
@@ -18687,7 +18692,7 @@ async def _save_pattern_draft(
     """ADR-146 Amendment 9 decision 4: a pattern rule's draft, on the case's own dataset, naming a
     pattern its writer saved (any other is refused exactly as a missing one, rule 3)."""
     dataset = await rule_editor.declared_dataset(investigation_id, body.dataset_id, datasets)
-    await patterns_store.get_authorized(body.pattern_id, principal)
+    pattern = await patterns_store.get_authorized(body.pattern_id, principal)
     if rule_id is not None:
         current = await typology_rules.get_listed(rule_id, investigation_id, principal)
         if current.dataset_id != dataset.id:
@@ -18697,7 +18702,11 @@ async def _save_pattern_draft(
     spec = TypologyRuleInput(
         name=body.name,
         params=PatternRuleParams(
-            pattern_id=body.pattern_id, max_matches=body.max_matches, severity=body.severity
+            pattern_id=body.pattern_id,
+            # M-R1 (a): the version saved now is the one the rule is tested at and runs.
+            pattern_version=pattern.version,
+            max_matches=body.max_matches,
+            severity=body.severity,
         ),
         trigger="post_commit",
     )
@@ -19005,7 +19014,10 @@ async def _compiled_rule(
     return TypologyRuleInput(
         name=body.name,
         params=SentenceRuleParams(
-            pattern_id=saved.pattern_id, sentence=sentence, max_matches=body.max_matches
+            pattern_id=saved.pattern_id,
+            pattern_version=saved.version,
+            sentence=sentence,
+            max_matches=body.max_matches,
         ),
         trigger=sentence.runs,
         budget_ms=body.budget_ms,

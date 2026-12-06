@@ -187,7 +187,10 @@ async def _context(
     if gate.patterns is None:
         raise RuntimeError("this run has no pattern store to read the rule's drawn pattern from")
     try:
-        saved = await gate.patterns.get_authorized(params.pattern_id, deployer)
+        # M-R1 (a): the version its draft pinned, never a later one saved over it.
+        saved = await gate.patterns.get_authorized(
+            params.pattern_id, deployer, version=params.pattern_version
+        )
     except PatternNotFoundError:
         raise RuntimeError(
             "the rule's drawn pattern is no longer its author's to read; the rule cannot run"

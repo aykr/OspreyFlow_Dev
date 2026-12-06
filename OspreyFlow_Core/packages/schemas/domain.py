@@ -1330,6 +1330,12 @@ class PatternRuleParams(BaseModel):
     #: ADR-146 Amendment 9 (the pages review's S4): the severity its alerts are raised at. Medium
     #: when unsaid, as a pattern rule's alerts were raised before it was kept (the kind's default).
     severity: AlertSeverity = "medium"
+    #: ADR-146 Amendment 9 (the S4 re-check's M-R1; the conductor's decision (a)): the drawn
+    #: pattern's version this rule runs, pinned when its draft is saved and deployed with it, so a
+    #: new version saved in the query builder changes nothing live until it is saved into a draft,
+    #: tested and deployed by another person. `None` only on a rule saved before pinning, which the
+    #: next start pins at its pattern's current version (`typology_rules.py`, `rule_pattern_pins`).
+    pattern_version: int | None = Field(default=None, ge=1)
 
 
 TypologyParams = Annotated[

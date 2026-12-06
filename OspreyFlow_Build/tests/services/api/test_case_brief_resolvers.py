@@ -46,7 +46,7 @@ class _Patterns:
     def __init__(self) -> None:
         self.owner = {"p1": ("me", "Organised-crime links on the wing")}
 
-    async def get_authorized(self, pattern_id: str, principal: Principal) -> Any:
+    async def get_authorized(self, pattern_id: str, principal: Principal, *, version: int | None = None) -> Any:
         found = self.owner.get(pattern_id)
         if found is None or found[0] != principal.id:
             raise PatternNotFoundError(pattern_id)

@@ -342,7 +342,7 @@ async def test_a_monitor_is_evaluated_for_a_run_that_only_referenced_nodes(
             return self.count.count(monitor_id)
 
     class _Patterns:
-        async def get_authorized(self, pattern_id: str, principal: Principal) -> Any:
+        async def get_authorized(self, pattern_id: str, principal: Principal, *, version: int | None = None) -> Any:
             return SimpleNamespace(
                 name="a pattern",
                 definition=PatternQuery(nodes=[PatternNode(var="e", entity_type="Endpoint")], edges=[]),

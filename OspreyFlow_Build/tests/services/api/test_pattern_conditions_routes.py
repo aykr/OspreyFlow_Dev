@@ -183,7 +183,7 @@ async def test_a_typology_rule_replays_the_saved_patterns_condition() -> None:
     )  # fmt: skip
 
     class _Patterns:
-        async def get_authorized(self, pattern_id: str, principal: Principal) -> SavedPattern:
+        async def get_authorized(self, pattern_id: str, principal: Principal, *, version: int | None = None) -> SavedPattern:
             return saved
 
     rule = TypologyRule(

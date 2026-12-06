@@ -118,6 +118,52 @@ ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS bpmn BYTEA;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS dmn BYTEA;
 CREATE UNIQUE INDEX IF NOT EXISTS typology_rule_versions_one_draft
     ON typology_rule_versions (rule_id) WHERE status = 'draft';
+-- ADR-146 Amendment 9 (the S4 re-check's M-R1; the conductor's decision (a)): a rule resting on a
+-- drawn pattern runs the version its draft pinned. A rule, or a draft or pending change, saved
+-- before pinning takes its pattern's current version, once, at the start that first finds it,
+-- and each such pin is recorded. Nothing is pinned again: a pinned rule is never matched here.
+CREATE TABLE IF NOT EXISTS rule_pattern_pins (
+    rule_id TEXT NOT NULL,
+    pattern_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    pinned_at TIMESTAMPTZ NOT NULL,
+    of_draft BOOLEAN NOT NULL DEFAULT false
+);
+DO $pin$
+BEGIN
+    IF to_regclass('saved_patterns') IS NOT NULL THEN
+        WITH latest AS (
+            SELECT pattern_id, max(version) AS v FROM saved_patterns GROUP BY pattern_id
+        ),
+        pinned AS (
+            UPDATE typology_rules r
+            SET params = jsonb_set(r.params, '{pattern_version}', to_jsonb(l.v))
+            FROM latest l
+            WHERE r.params->>'pattern_id' = l.pattern_id
+              AND r.params->>'typology' IN ('pattern', 'sentence')
+              AND COALESCE(r.params->'pattern_version', 'null'::jsonb) = 'null'::jsonb
+            RETURNING r.id, l.pattern_id, l.v
+        )
+        INSERT INTO rule_pattern_pins (rule_id, pattern_id, version, pinned_at)
+            SELECT id, pattern_id, v, now() FROM pinned;
+        WITH latest AS (
+            SELECT pattern_id, max(version) AS v FROM saved_patterns GROUP BY pattern_id
+        ),
+        pinned AS (
+            UPDATE typology_rule_versions t
+            SET params = jsonb_set(t.params, '{pattern_version}', to_jsonb(l.v))
+            FROM latest l
+            WHERE t.status IN ('draft', 'pending')
+              AND t.params->>'pattern_id' = l.pattern_id
+              AND t.params->>'typology' IN ('pattern', 'sentence')
+              AND COALESCE(t.params->'pattern_version', 'null'::jsonb) = 'null'::jsonb
+            RETURNING t.rule_id, l.pattern_id, l.v
+        )
+        INSERT INTO rule_pattern_pins (rule_id, pattern_id, version, pinned_at, of_draft)
+            SELECT rule_id, pattern_id, v, now(), true FROM pinned;
+    END IF;
+END
+$pin$;
 CREATE TABLE IF NOT EXISTS rule_runs (
     id TEXT PRIMARY KEY,
     rule_id TEXT NOT NULL,
