@@ -1009,7 +1009,7 @@ export const MATCH_CENSUS = {
   MatchSuggestions: { drawn: ["suggestions", "more"], checked: [], left: [] },
   MatchSuggestion: { drawn: ["drawn", "loaded", "score", "why"], checked: ["state"], left: [] },
   DrawnWatch: { drawn: ["element_id", "owner"], checked: ["kind"], left: ["id", "item_id", "case_id", "dataset_id", "created_at", "ended_at"] },
-  MeResponse: { drawn: ["id"], checked: [], left: ["clearance", "org_unit", "roles", "receivable_handling_codes"] },
+  MeResponse: { drawn: ["id"], checked: [], left: ["clearance", "org_unit", "roles", "receivable_handling_codes", "welcome_seen"] },
 } as const;
 
 /** One suggestion as the page says it, with its decisions' addresses when the reader may draw on the board. */
