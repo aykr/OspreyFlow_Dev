@@ -57,7 +57,9 @@ interface Kept {
 }
 
 function page(status: number, title: string, view: Record<string, unknown>, frame: boolean): SectionOutcome {
-  const context = { title, page: "admin-dashboards", words: W, view, action: DASHBOARDS_HREF, listHref: DASHBOARDS_HREF };
+  // One level down (a dashboard's cases, registering, removing): the way back is to Dashboards, its name the caption (the prototype).
+  const parent = view["kind"] === "table" || view["kind"] === "message" ? undefined : { label: W.parent, href: DASHBOARDS_HREF };
+  const context = { title, page: "admin-dashboards", words: W, view, action: DASHBOARDS_HREF, listHref: DASHBOARDS_HREF, parent };
   return { kind: "page", status, template: "admin/dashboards", context, frame };
 }
 const message = (status: number, words: string): SectionOutcome => page(status, W.title, { kind: "message", words }, false);
@@ -332,9 +334,9 @@ async function dashboardsPost(req: Request, access: Access): Promise<SectionOutc
 
 export const dashboards: AdminSection = {
   id: "dashboards",
-  label: "Dashboard identities",
-  group: "People",
-  order: 3,
+  label: "Dashboards",
+  group: "What people see",
+  order: 1,
   right: "manage_dashboards",
   get: dashboardsGet,
   post: dashboardsPost,

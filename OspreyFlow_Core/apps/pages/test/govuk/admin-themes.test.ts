@@ -323,14 +323,16 @@ describe("Admin › Themes (the govuk tree)", () => {
   });
 
   // 0.7.5 lane B2 (FC13; R101): Places and views is retired; Menu (the People group) replaces it.
-  it("TH40: Themes in the side navigation under Running after Maps, for a holder of administer_system alone", async () => {
+  it("TH40: Themes is a card of What people see on the Admin index, for a holder of administer_system alone (the 6 December prototype)", async () => {
     const all = ["administer_system", "manage_geospatial", "manage_models", "operate_schedules"];
     const w = await world({ rights: all });
     const res = await getAs(w, "/admin");
-    const nav = /<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(res.text)?.[0] ?? "";
-    const running = /<h2 class="admin-nav__group">Running<\/h2>\s*<ul class="admin-nav__list">([\s\S]*?)<\/ul>/.exec(nav)?.[1] ?? "";
-    expect([...running.matchAll(/<li>(?:<a [^>]*>)?([^<]+)/g)].map((m) => m[1])).toEqual(["Operations", "System", "Models", "Maps", "Themes"]);
-    expect(nav).toContain('href="/admin?section=themes"');
+    // The index's cards (the 6 December prototype): Themes is What people see's, after the sections this person's rights offer there.
+    const at = res.text.indexOf("<h2>What people see</h2>");
+    const next = res.text.indexOf("<h2>", at + 1);
+    const seen = at === -1 ? "" : res.text.slice(at, next === -1 ? undefined : next);
+    expect([...seen.matchAll(/<h3 class="app-card__title"><a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]).at(-1)).toBe("Themes");
+    expect(seen).toContain('href="/admin?section=themes"');
     const other = await getAs(await world({ rights: ["manage_geospatial", "manage_models"] }), "/admin");
     expect(other.text).not.toContain("section=themes");
   });

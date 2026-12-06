@@ -20,7 +20,7 @@ import { bearer } from "../../support/studioWorld.js";
 // (Policies, slice AD3u) and Demo packs (slice AD3w), as React orders the groups. Themes (slice AD4b) follows System in Running: the GOV.UK
 // tree's own section, offered on the right to administer the system.
 // The GOV.UK frame's place, account link and footer (FRM1) around the index's own.
-const INDEX_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Organisation and units", "a: People and roles", "a: Roles", "a: Menu", "a: Datasets", "a: Cases", "a: Connections", "a: System", "a: Themes", "a: Grading scheme", "a: Demo packs", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const INDEX_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Organisation and units", "a: People", "a: Roles and rights", "a: Grading scheme", "a: Datasets", "a: Cases", "a: Connections", "a: Demo packs", "a: Menu", "a: Themes", "a: System", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -67,25 +67,30 @@ async function withAdmin(run: (base: string) => Promise<void>): Promise<void> {
 }
 
 test.describe("the Admin index with scripts", () => {
-  test("AX14: Tab reaches the skip link, the sign-out, each side-navigation link in order and the way back; a coming section is no stop", async ({ page }) => {
+  test("AX14: Tab reaches the skip link, the sign-out, each card's link in the four groups' order and the way back; a coming section is no stop", async ({ page }) => {
     await withAdmin(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin");
-      await expect(page.getByRole("navigation", { name: "Admin sections" })).toHaveCount(1);
+      // The 6 December prototype's index: the groups' cards, and no section list.
+      await expect(page.getByRole("navigation", { name: "Admin sections" })).toHaveCount(0);
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["People and access", "Data", "What people see", "Running the service"]);
       expect(await tabOrder(page)).toEqual(INDEX_TAB_ORDER);
     });
   });
 
-  test("AX14: Enter on a side-navigation link reaches its section, marked as the current page there", async ({ page }) => {
+  test("AX14: Enter on a card's link reaches its section, drawn in the Admin frame, and Enter on its way back returns to the index", async ({ page }) => {
     await withAdmin(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin`);
-      await page.getByRole("link", { name: "People and roles" }).focus();
+      await page.getByRole("main").getByRole("link", { name: "People", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/admin\\?section=people$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: People");
-      await expect(page.getByRole("navigation", { name: "Admin sections" }).getByRole("link", { name: "People and roles" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("People");
+      await expect(page.getByText("People and access", { exact: true })).toHaveCount(1);
+      await page.getByRole("main").getByRole("link", { name: "Admin", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/admin$`));
     });
   });
 });

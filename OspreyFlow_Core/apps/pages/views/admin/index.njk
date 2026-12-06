@@ -3,6 +3,13 @@
 {% extends "admin/frame.njk" %}
 {% block section %}
 {% if view.kind == "index" %}<p>{{ adminWords.lede }}</p>
+{#- The 6 December prototype's index: each group a heading, its sections as cards, a section still coming its words with no link. -#}
+{% for group in nav.groups %}<h2>{{ group.label }}</h2>
+<div class="app-cards">{% for item in group.items %}<div class="app-card">
+<h3 class="app-card__title">{% if item.href %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}{{ item.label }}{% endif %}</h3>
+{% if item.coming %}<p class="app-card__line"><strong>{{ adminWords.coming }}</strong> {{ item.coming }}</p>{% endif %}
+</div>{% endfor %}</div>
+{% endfor %}
 {% elif view.kind == "ended" %}<p role="alert">{{ ended }}</p>
 {% else %}<p role="alert">{{ adminWords.navUnreadable }}</p>
 {% endif %}

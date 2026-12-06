@@ -87,7 +87,11 @@ async function draw(req: Request, conduit: Conduit, unit: string | undefined, ov
     if (mine?.status === 401) return ended();
     const rights = mine?.status === 200 ? rightsOf(mine.json) : undefined;
     const mayRemove = rights?.includes(MANAGE_ORGANISATION) ?? false;
-    const outcome = page(over?.status ?? 200, { kind: "unit", unit: row, counted, empty, mayRemove, problem: over?.problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
+    const outcome = page(over?.status ?? 200, { kind: "unit", unit: row, counted, empty, mayRemove, problem: over?.problem }, true, {
+      title: over ? `${W.errorPrefix} ${row.name}` : row.name,
+      // One level down: back to Organisation and units, the caption "Units" (the 6 December prototype's unit page).
+      parent: { label: W.title, href: UNITS_SECTION_HREF, caption: W.unitCaption },
+    });
     return rights !== undefined && outcome.kind === "page" ? { ...outcome, rights } : outcome;
   }
   const frame = req.res?.locals["frame"] as FrameView | undefined;
@@ -144,7 +148,7 @@ async function unitsPost(req: Request, access: Access): Promise<SectionOutcome> 
 export const units: AdminSection = {
   id: "units",
   label: "Organisation and units",
-  group: "People",
+  group: "People and access",
   order: 0,
   right: "manage_people",
   get: unitsGet,

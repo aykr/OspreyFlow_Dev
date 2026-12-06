@@ -448,8 +448,8 @@ async function peoplePost(req: Request, access: Access): Promise<SectionOutcome>
 
 export const people: AdminSection = {
   id: "people",
-  label: "People and roles",
-  group: "People",
+  label: "People",
+  group: "People and access",
   order: 1,
   right: "manage_people",
   get: peopleGet,

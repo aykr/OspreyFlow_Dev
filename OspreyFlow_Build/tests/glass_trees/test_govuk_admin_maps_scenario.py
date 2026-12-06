@@ -58,7 +58,7 @@ AREAS_TEST_NAME = "admin-maps-areas.test.ts"
 AREA_IDS = [f"MG{n}" for n in range(21, 33)]
 EXPECTED_IDS = READ_IDS + PROVIDER_IDS + AREA_IDS
 #: The ids before MG's in the `admin` row: AP's, AX's, OP's, SY's and MO's.
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)]
+BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 20)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)]
 
 
 def read(path: Path) -> str:
@@ -188,7 +188,7 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if not re.search(r"^  maps,$", data["sections"], flags=re.MULTILINE) or 'import { maps } from "./maps.js";' not in data["sections"]:
         found.append("the Admin section list (sections.ts) does not hold Maps")
-    for label, needle in (("its id", 'id: "maps"'), ("its label", 'label: "Maps"'), ("its group", 'group: "Running"'), ("its order", "order: 4"), ("its right", 'right: "manage_geospatial"')):
+    for label, needle in (("its id", 'id: "maps"'), ("its label", 'label: "Maps"'), ("its group", 'group: "Data"'), ("its order", "order: 4"), ("its right", 'right: "manage_geospatial"')):
         if needle not in data["module"]:
             found.append(f"the Maps section does not name {label}: {needle!r}")
     # The key rules: no field that could hold a key, nor a provider's address or credential, is read; no provider walked.

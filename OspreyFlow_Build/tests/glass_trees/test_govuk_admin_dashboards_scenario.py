@@ -57,7 +57,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(DI\d+): """)
 #: DI1 to DI11 (slice AD3g).
 EXPECTED_IDS = [f"DI{n}" for n in range(1, 12)]
 #: The `admin` row's ids before DI's: AP, AX, AR, DS and CX (AD-a), then OP, SY, MO, MG, GD, AU and DP (AD-b).
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 33)] + [f"GD{n}" for n in range(1, 7)] + [f"AU{n}" for n in range(1, 13)] + [f"DP{n}" for n in range(1, 7)]
+BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 20)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 33)] + [f"GD{n}" for n in range(1, 7)] + [f"AU{n}" for n in range(1, 13)] + [f"DP{n}" for n in range(1, 7)]
 #: The keyboard and scripts-off cases each form needs (rule 13): words in a DI11 case's title.
 WALKED = ("Register a dashboard by keyboard", "Remove a dashboard by keyboard")
 #: A keyboard case's title: DI11.

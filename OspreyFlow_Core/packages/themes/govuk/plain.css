@@ -149,3 +149,13 @@
 .app-steps__step--current { background: #ffffff; border-bottom-color: #1d70b8; }
 .app-steps__step--current a { font-weight: 700; color: #0b0c0c; text-decoration: none; }
 .app-steps__caption { font-size: 14px; color: #505a5f; }
+
+/* The Admin index's cards (the 6 December prototype's `admin`): each group's sections side by side, a card each. */
+.app-cards { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 30px; }
+.app-card { flex: 1 1 280px; max-width: 360px; border: 1px solid #b1b4b6; padding: 15px 20px; }
+.app-card__title { margin: 0 0 8px; }
+.app-card__line { margin: 0; color: #505a5f; }
+
+/* The Admin frame's way back (the 6 December prototype): a link like every other, link blue (the frame's rule C5), not GOV.UK's black. */
+.govuk-back-link, .govuk-back-link:link, .govuk-back-link:visited { color: #1d70b8; }
+.govuk-back-link::before { border-color: #1d70b8; }

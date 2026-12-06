@@ -10,7 +10,9 @@
  * and register it again, since nothing here keeps a copy and nothing shows it back.
  */
 export const ADMIN_DASHBOARDS_WORDS = {
-  title: "Admin: Dashboard identities",
+  title: "Admin: Dashboards",
+  /** A page one level down says its way back, and its caption, by the section's name (the 6 December prototype). */
+  parent: "Dashboards",
   intro:
     "A dashboard shows a unit's figures to people who don't open cases. You choose which cases each dashboard reads; nobody gives it access one case at a time. It never reads above the clearance you give it.",
   caption: "Dashboard identities",

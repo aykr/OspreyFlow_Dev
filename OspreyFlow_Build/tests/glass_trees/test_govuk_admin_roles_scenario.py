@@ -57,8 +57,8 @@ PAGE_TEST_NAME = "admin-roles.test.ts"
 TEAMS_TEST_NAME = "admin-teams.test.ts"
 #: AR1 to AR12 (slice AD3f1), then the teams' AR13 to AR22 (slice AD3f2).
 EXPECTED_IDS = [f"AR{n}" for n in range(1, 23)]
-#: The `admin` row's ids before AR's: AP1 to AP65, then AX1 to AX16.
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)]
+#: The `admin` row's ids before AR's: AP1 to AP65, then AX1 to AX19.
+BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 20)]
 
 
 def read(path: Path) -> str:

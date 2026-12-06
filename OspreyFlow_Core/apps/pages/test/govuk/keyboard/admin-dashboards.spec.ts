@@ -60,7 +60,7 @@ async function withDashboards(run: (base: string) => Promise<void>): Promise<voi
 async function openDashboards(page: import("@playwright/test").Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/admin?section=dashboards`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Dashboard identities");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboards");
 }
 
 test.describe("Admin › Dashboard identities with scripts", () => {
@@ -69,7 +69,7 @@ test.describe("Admin › Dashboard identities with scripts", () => {
       await openDashboards(page, base);
       await page.getByRole("button", { name: "Register a dashboard" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Register a dashboard");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Register a dashboard");
       await page.getByRole("textbox", { name: "Name" }).focus();
       await page.keyboard.type("Supplier figures");
       const group = page.getByRole("group", { name: "Reads at clearance" });
@@ -81,7 +81,7 @@ test.describe("Admin › Dashboard identities with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Register" })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Dashboard registered");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard registered");
       await expect(page.locator("main code")).toHaveText(FAKE_DASHBOARD_SECRET);
     });
   });
@@ -91,10 +91,10 @@ test.describe("Admin › Dashboard identities with scripts", () => {
       await openDashboards(page, base);
       await page.getByRole("link", { name: "Remove osprey-dashboard-orders" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Remove osprey-dashboard-orders");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Remove osprey-dashboard-orders");
       await page.getByRole("button", { name: "Remove osprey-dashboard-orders" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Dashboard identities");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboards");
       await expect(page.getByRole("alert").filter({ hasText: "osprey-dashboard-orders is removed." })).toHaveCount(1);
     });
   });

@@ -598,7 +598,7 @@ async function modelsPost(req: Request, access: Access): Promise<SectionOutcome>
 export const models: AdminSection = {
   id: "models",
   label: "Models",
-  group: "Running",
+  group: "Data",
   order: 3,
   right: "manage_models",
   get: modelsGet,

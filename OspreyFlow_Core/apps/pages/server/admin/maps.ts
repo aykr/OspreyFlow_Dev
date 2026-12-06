@@ -485,7 +485,7 @@ async function mapsPost(req: Request, access: Access): Promise<SectionOutcome> {
 export const maps: AdminSection = {
   id: "maps",
   label: "Maps",
-  group: "Running",
+  group: "Data",
   order: 4,
   right: "manage_geospatial",
   get: mapsGet,

@@ -55,13 +55,14 @@ async function tabTo(page: Page, stop: string): Promise<string[]> {
     await page.keyboard.press("Tab");
     const name = await focused(page);
     if (name === stop) return passed;
-    if (name === "(page)" || passed.includes(name)) break;
+    // A wrap is the first stop again: the Admin frame's way back shares its name, "Admin", with the bar's link.
+    if (name === "(page)" || (passed.length > 0 && name === passed[0])) break;
     passed.push(name);
   }
   throw new Error(`Tab never reached ${stop}; it passed ${JSON.stringify(passed)}`);
 }
 
-test("AMK1: Menu from the side navigation by Enter; Board for Lead analyst set to Work by the arrow keys and saved by Enter; Load data moved down by Enter", async ({ page }) => {
+test("AMK1: Menu from the Admin index's card by Enter; Board for Lead analyst set to Work by the arrow keys and saved by Enter; Load data moved down by Enter", async ({ page }) => {
   const token = "tok-admin-menu-keyboard";
   const conduit = await recordedConduit(RECORDED, token);
   const service = await startQueueService(assets, conduit.url, token);

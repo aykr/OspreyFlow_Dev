@@ -68,7 +68,7 @@ async function withRoles(run: (base: string) => Promise<void>): Promise<void> {
 async function openRoles(page: import("@playwright/test").Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/admin?section=roles`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Roles");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Roles and rights");
 }
 
 test.describe("Admin › Roles with scripts", () => {
@@ -77,7 +77,7 @@ test.describe("Admin › Roles with scripts", () => {
       await openRoles(page, base);
       await page.getByRole("link", { name: "Copy Analyst into a new role" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: New role");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("New role");
       const name = page.getByRole("textbox", { name: "Role name" });
       await name.focus();
       await page.keyboard.press("ControlOrMeta+a");
@@ -110,7 +110,7 @@ test.describe("Admin › Roles with scripts", () => {
       await openRoles(page, base);
       await page.getByRole("link", { name: "Edit Northern desk" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Edit Northern desk");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit Northern desk");
       const box = page.getByRole("checkbox", { name: "Read reports" });
       await box.focus();
       await page.keyboard.press("Space");
@@ -126,11 +126,11 @@ test.describe("Admin › Roles with scripts", () => {
       await openRoles(page, base);
       await page.getByRole("link", { name: "Versions of Northern desk" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Versions of Northern desk");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Versions of Northern desk");
       await expect(page.getByRole("table", { name: "Versions of Northern desk" }).getByRole("rowheader")).toHaveText(["v1", "v2"]);
       await page.getByRole("link", { name: "Back to Roles" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Roles");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Roles and rights");
     });
   });
 
@@ -140,7 +140,7 @@ test.describe("Admin › Roles with scripts", () => {
       await openRoles(page, base);
       await page.getByRole("link", { name: "Team for Northern desk" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Northern desk");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Northern desk");
       await page.getByRole("textbox", { name: "Team mailbox" }).focus();
       await page.keyboard.type("north@example.org");
       await page.keyboard.press("Tab");

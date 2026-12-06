@@ -125,8 +125,8 @@ async function menuPost(req: Request, access: Access): Promise<SectionOutcome> {
 export const menu: AdminSection = {
   id: "menu",
   label: "Menu",
-  group: "People",
-  order: 4,
+  group: "What people see",
+  order: 0,
   right: "manage_people",
   get: menuGet,
   post: menuPost,

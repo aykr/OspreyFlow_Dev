@@ -57,14 +57,18 @@ async function withMaps(run: (base: string) => Promise<void>): Promise<void> {
 const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("Admin › Maps with scripts on", () => {
-  test("MG8: Tab reaches the skip link, the sign-out, the side navigation's link, each provider's link and Add a provider (AD3s), and the way back", async ({ page }) => {
+  test("MG8: Tab reaches the skip link, the sign-out, the way back to Admin, each provider's link and Add a provider (AD3s), and the way back", async ({ page }) => {
     await withMaps(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=maps`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Maps");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maps");
       await expect(page.getByRole("table", { name: "Map providers", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Maps", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-      await page.getByRole("link", { name: "Maps", exact: true }).focus();
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Admin", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
+      await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));
+      await page.getByRole("main").getByRole("link", { name: "Maps", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
     });

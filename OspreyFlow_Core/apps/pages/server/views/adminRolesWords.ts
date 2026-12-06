@@ -13,7 +13,7 @@ import { ADMINISTRATION_RIGHTS, ROLES, groupsFor, rightName, rightSays } from "@
 import { placeNamesOnThePages } from "./adminWords.js";
 
 export const ADMIN_ROLES_WORDS = {
-  title: "Admin: Roles",
+  title: "Admin: Roles and rights",
   intro:
     "A role is a set of rights: what a person may do, never what they may see. Built-in roles are copied, never edited. No role both proposes and approves the same kind of decision, and you cannot give an administration right you do not hold.",
   builtIn: "Built-in roles",

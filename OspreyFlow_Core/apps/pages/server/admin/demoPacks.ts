@@ -42,8 +42,8 @@ async function demoPacksGet(req: Request, access: Access): Promise<SectionOutcom
 export const demoPacks: AdminSection = {
   id: "demo-packs",
   label: "Demo packs",
-  group: "Demo packs",
-  order: 1,
+  group: "Data",
+  order: 5,
   right: "administer_system",
   get: demoPacksGet,
 };

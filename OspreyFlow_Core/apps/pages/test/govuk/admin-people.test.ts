@@ -453,7 +453,7 @@ describe("the People list (the govuk tree)", () => {
     expect(table?.caption).toBe("People and their roles");
     expect(table?.columns).toEqual(["Person", "Roles", "State"]);
     expect(table?.rows.map((r) => r.head)).toEqual(PEOPLE.map((p) => p.name));
-    expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Admin: People" });
+    expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "People" });
     expect(/<title>Admin: People<\/title>/.test(res.text)).toBe(true);
     expect(structureProblems(res.text)).toEqual([]);
     // Slice AD3b: the list's three reads were the routes' own goldens, as this person, and nothing of the list was the hand fixture's.
@@ -692,8 +692,8 @@ describe("the People list (the govuk tree)", () => {
     // The Admin side navigation's links come after the frame's header (slice AD3c, scenario AX14): People, then Roles (slice AD3f1).
     // Each person's name is a link to their page since slice AD3e1, in the table's order.
     // R89: Organisation and units leads the People group's sections.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "Organisation and units", "People and roles", "Roles", "Menu", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, "/admin?section=units", PATH, "/admin?section=roles", "/admin?section=menu", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "Admin", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, "/admin", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

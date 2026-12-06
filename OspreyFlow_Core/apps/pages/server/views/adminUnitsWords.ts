@@ -12,6 +12,7 @@ export const THEMES_HREF = "/admin?section=themes";
 
 export const ADMIN_UNITS_WORDS = {
   title: "Organisation and units",
+  unitCaption: "Units",
   organisationHeading: "Organisation",
   noOrganisation: "Not set",
   change: "Change",

@@ -17,7 +17,7 @@ import { bearer } from "../../support/studioWorld.js";
 
 /** The stops of the People page, in the page's own order: the skip link, the layout's sign-out, the Admin side navigation's one link
  * (slice AD3c), the link to Help, the way back. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Organisation and units", "a: People and roles", "a: Roles", "a: Menu", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Admin", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -82,10 +82,10 @@ async function openPeople(page: import("@playwright/test").Page, base: string): 
 }
 
 test.describe("the Admin People page with scripts switched off", () => {
-  test("AK1: Tab reaches the skip link first, then the sign-out, the side navigation, the link to Help and the way back, in the page's order, and the table adds no stop", async ({ page }) => {
+  test("AK1: Tab reaches the skip link first, then the sign-out, the way back to Admin, the link to Help and the way back, in the page's order, and the table adds no stop", async ({ page }) => {
     await withPeople(async (base) => {
       await openPeople(page, base);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: People");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("People");
       await expect(page.getByRole("table", { name: "People and their roles" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(PEOPLE_TAB_ORDER);
     });
@@ -128,7 +128,7 @@ test.describe("the Admin People page with scripts switched off", () => {
       await page.goto(`${base}/admin?section=people`);
       await page.getByRole("link", { name: "Invite a person" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Invite a person");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invite a person");
       await page.getByRole("textbox", { name: "Sign-in name" }).focus();
       await page.keyboard.type("casey.test");
       await page.keyboard.press("Tab");
@@ -154,7 +154,7 @@ test.describe("the Admin People page with scripts switched off", () => {
       await expect(page.getByRole("checkbox", { name: "Reports Viewer" })).toBeFocused();
       await page.getByRole("button", { name: "Invite" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: A one-time code");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("A one-time code");
       await expect(page.getByRole("alert")).toContainText("Give this one-time code to Casey Test in person.");
     });
   });
@@ -165,7 +165,7 @@ test.describe("the Admin People page with scripts switched off", () => {
       await page.goto(`${base}/admin?section=people`);
       await page.getByRole("link", { name: "Alex Example" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Alex Example");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alex Example");
       await page.getByRole("checkbox", { name: "Reports Viewer for Alex Example" }).focus();
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Save roles" }).focus();

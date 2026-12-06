@@ -59,7 +59,8 @@ const ADMINISTER_SYSTEM = "administer_system";
 /** The Admin frame of the 6 December prototype (the adviser's NOTE_ADMIN_FRAME): the back link, the caption, the one heading. */
 function adminFrameOf(html: string): { back: { text: string; href: string } | undefined; caption: string | undefined; h1: string | undefined; sectionList: boolean } {
   const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
-  const back = /<a class="govuk-back-link" href="([^"]*)">([\s\S]*?)<\/a>/.exec(main);
+  // GOV.UK's back link: its address and its class in either order.
+  const back = /<a\b(?=[^>]*class="govuk-back-link")[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(main);
   return {
     back: back ? { href: (back[1] as string).replace(/&amp;/g, "&"), text: textOf(back[2] as string).replace(/\s+/g, " ").trim() } : undefined,
     caption: /<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(main)?.[1]?.trim(),
@@ -122,31 +123,34 @@ const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s$
 const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=|name="_csrf" value=)"[^"]*"/g, '$1"T"');
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";
 
-interface NavItem {
+interface Card {
   label: string;
   href: string | undefined;
-  current: boolean;
+  coming: string | undefined;
 }
-interface Nav {
-  label: string | undefined;
-  groups: { heading: string; items: NavItem[] }[];
-}
+type Cards = { heading: string; cards: Card[] }[];
 
-/** The side navigation, as the page draws it; `undefined` when there is none. */
-function navOf(html: string): Nav | undefined {
-  const found = /<nav\b([^>]*)>([\s\S]*?)<\/nav>/.exec(mainOf(html));
-  if (!found) return undefined;
-  const groups: Nav["groups"] = [];
-  for (const g of (found[2] as string).matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>\s*<ul\b[^>]*>([\s\S]*?)<\/ul>/g)) {
-    const items = [...(g[2] as string).matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((li) => {
-      const a = /<a\b([^>]*)>([\s\S]*?)<\/a>/.exec(li[1] as string);
-      return a
-        ? { label: textOf(a[2] as string), href: attr(a[1] as string, "href")?.replace(/&amp;/g, "&"), current: attr(a[1] as string, "aria-current") === "page" }
-        : { label: textOf(li[1] as string), href: undefined, current: false };
+/** The Admin index's cards (the 6 December prototype), as the page draws them: each group's heading and its cards, a card's name, its
+ * link (none for a section still coming) and a coming section's words; `undefined` when the page draws no cards. */
+function cardsOf(html: string): Cards | undefined {
+  const main = mainOf(html);
+  if (!main.includes('class="app-cards"')) return undefined;
+  const groups: Cards = [];
+  for (const part of main.split(/(?=<h2\b)/).slice(1)) {
+    const heading = textOf(/<h2\b[^>]*>([\s\S]*?)<\/h2>/.exec(part)?.[1] ?? "");
+    const cards = [...part.matchAll(/<div class="app-card">([\s\S]*?)<\/div>/g)].map((c) => {
+      const title = /<h3 class="app-card__title">([\s\S]*?)<\/h3>/.exec(c[1] as string)?.[1] ?? "";
+      const a = /<a\b([^>]*)>([\s\S]*?)<\/a>/.exec(title);
+      const line = /<p class="app-card__line">([\s\S]*?)<\/p>/.exec(c[1] as string)?.[1];
+      return {
+        label: textOf(a ? (a[2] as string) : title),
+        href: a ? attr(a[1] as string, "href")?.replace(/&amp;/g, "&") : undefined,
+        coming: line === undefined ? undefined : textOf(line),
+      };
     });
-    groups.push({ heading: textOf(g[1] as string), items });
+    groups.push({ heading, cards });
   }
-  return { label: attr(found[1] as string, "aria-label"), groups };
+  return groups;
 }
 
 interface Stop {
@@ -194,46 +198,33 @@ const notFoundProblems = (refused: { status: number; text: string }, unknown: { 
   refused.status === 404 && unknown.status === 404 && steady(refused.text) === steady(unknown.text) ? [] : [`the answer (${refused.status}) is not the page of a path nothing serves`];
 
 /** What the side navigation of a person with `rights` must offer, read from the React place's own list (`sections.json`). */
-interface JsonSection {
-  id: string;
-  label: string;
-  right: string;
-  coming?: string;
-}
-const SECTIONS_JSON = JSON.parse(read(PAGES_DIR, "test", "react-record", "admin-sections.json")) as { groups: { label: string; sections: JsonSection[] }[] };
-
-/** A section of the GOV.UK tree alone, which the React place does not list: Admin › Themes, last in Running (slice AD4b; the owner's
- * T-5 (a) of 29 November 2026, no React part). `test_govuk_admin_index_scenario.py` holds the same entry. */
-const GOVUK_ONLY: Record<string, { id: string; label: string; right: string; coming?: string; at?: number }[]> = {
-  // 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place, beside Roles, opened by Manage people.
-  // Places and views (batch 5's A13, REQ-075) followed Themes here until R101 retired it (0.7.5 lane B2, FC13).
-  Running: [
-    { id: "themes", label: "Themes", right: "administer_system" },
-  ],
-  // R89 and R90 (group 4's part 4): Organisation and units first in People, and Cases after Datasets in Data, with no React twin yet.
-  People: [{ id: "units", label: "Organisation and units", right: "manage_people", at: 0 }, { id: "menu", label: "Menu", right: "manage_people" }],
-  Data: [{ id: "cases", label: "Cases", right: "administer_system", at: 1 }],
+/** The 6 December prototype's Admin index (`PROTOTYPE_FINAL_2026-12-06.html`, its `GROUPS`): the four groups, in order, and each
+ * group's sections in order, by the names the prototype gives them. The two sections still coming (`server/admin/coming.ts`), which
+ * the prototype does not draw, close Running the service. A section is offered to a holder of its own right alone. */
+const PROTOTYPE_GROUPS: [string, [string, string][]][] = [
+  ["People and access", [["units", "Organisation and units"], ["people", "People"], ["roles", "Roles and rights"], ["grading-scheme", "Grading scheme"]]],
+  ["Data", [["datasets", "Datasets"], ["cases", "Cases"], ["connections", "Connections"], ["models", "Models"], ["maps", "Maps"], ["demo-packs", "Demo packs"]]],
+  ["What people see", [["menu", "Menu"], ["dashboards", "Dashboards"], ["themes", "Themes"]]],
+  ["Running the service", [["system", "System"], ["operations", "Operations"], ["audit", "Audit"], ["approval-rights", "Approval rights"], ["uploads", "Uploads"]]],
+];
+const COMING_WORDS: Record<string, string> = {
+  "approval-rights": "Who may approve each kind of decision, how many people can, and a warning where fewer than two can.",
+  uploads: "The largest picture an analyst may add, and the formats accepted.",
 };
-function placed(sections: readonly JsonSection[], extra: readonly (JsonSection & { at?: number })[]): JsonSection[] {
-  const out = [...sections];
-  for (const s of extra) out.splice(s.at ?? out.length, 0, s);
-  return out;
+const RIGHT_OF: Record<string, string> = {
+  units: MANAGE_PEOPLE, people: MANAGE_PEOPLE, roles: MANAGE_PEOPLE, menu: MANAGE_PEOPLE, "grading-scheme": ADMINISTER_SYSTEM,
+  datasets: ADMINISTER_SYSTEM, cases: ADMINISTER_SYSTEM, connections: ADMINISTER_SYSTEM, models: "manage_models", maps: "manage_geospatial",
+  "demo-packs": ADMINISTER_SYSTEM, dashboards: "manage_dashboards", themes: ADMINISTER_SYSTEM, system: ADMINISTER_SYSTEM,
+  operations: "operate_schedules", audit: "read_audit", "approval-rights": ADMINISTER_SYSTEM, uploads: ADMINISTER_SYSTEM,
+};
+function expectedCards(rights: string[]): Cards {
+  return PROTOTYPE_GROUPS.map(([heading, sections]) => ({
+    heading,
+    cards: sections
+      .filter(([id]) => rights.includes(RIGHT_OF[id] as string))
+      .map(([id, label]) => ({ label, href: COMING_WORDS[id] === undefined ? `/admin?section=${id}` : undefined, coming: COMING_WORDS[id] === undefined ? undefined : `${ADMIN_WORDS.coming} ${COMING_WORDS[id]}` })),
+  })).filter((g) => g.cards.length > 0);
 }
-function expectedNav(rights: string[], built: readonly string[], current?: string): Nav["groups"] {
-  return SECTIONS_JSON.groups
-    .map((g) => ({
-      heading: g.label,
-      items: placed(g.sections, GOVUK_ONLY[g.label] ?? [])
-        .filter((s) => rights.includes(s.right) && (s.coming !== undefined || built.includes(s.id)))
-        .map((s) =>
-          s.coming !== undefined
-            ? { label: `${s.label} ${ADMIN_WORDS.coming} ${s.coming}`, href: undefined, current: false }
-            : { label: s.label, href: `/admin?section=${s.id}`, current: s.id === current },
-        ),
-    }))
-    .filter((g) => g.items.length > 0);
-}
-const BUILT = SECTIONS.map((s) => s.id);
 
 // ------------------------------------------------------------------------------------------------ the index
 
@@ -250,7 +241,6 @@ describe("the Admin index (the govuk tree)", () => {
       ["people", "People and access", "People"],
       ["roles", "People and access", "Roles and rights"],
       ["units", "People and access", "Organisation and units"],
-      ["menu", "What people see", "Menu"],
     ] as const) {
       const frame = adminFrameOf((await getAs(w, `/admin?section=${id}`)).text);
       expect(frame, id).toEqual({ back: { text: "Admin", href: "/admin" }, caption, h1, sectionList: false });
@@ -265,41 +255,45 @@ describe("the Admin index (the govuk tree)", () => {
     expect(cards.slice(0, 4)).toEqual([["units", "Organisation and units"], ["people", "People"], ["roles", "Roles and rights"], ["grading-scheme", "Grading scheme"]]);
   });
 
-  it("AX1: a holder of the right to manage people alone is offered the People group's built section, and nothing else", async () => {
+  it("AX1: a holder of the right to manage people alone is offered People and access's sections and the Menu, and nothing else", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const res = await getAs(w, INDEX);
     expect(res.status).toBe(200);
-    const nav = navOf(res.text);
-    expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "Organisation and units", href: "/admin?section=units", current: false }, { label: "People and roles", href: PEOPLE, current: false }, { label: "Roles", href: "/admin?section=roles", current: false }, { label: "Menu", href: "/admin?section=menu", current: false }] }]);
-    expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE], BUILT));
+    const cards = cardsOf(res.text);
+    expect(cards).toEqual([
+      { heading: "People and access", cards: [{ label: "Organisation and units", href: "/admin?section=units", coming: undefined }, { label: "People", href: PEOPLE, coming: undefined }, { label: "Roles and rights", href: "/admin?section=roles", coming: undefined }] },
+      { heading: "What people see", cards: [{ label: "Menu", href: "/admin?section=menu", coming: undefined }] },
+    ]);
+    expect(cards).toEqual(expectedCards([MANAGE_PEOPLE]));
     expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", ...FRAME_READS]);
     // Planted: every section listed whatever the rights. The same comparison finds it.
     const everything = navGroups(SECTIONS.map((s) => s.right).concat(ADMINISTER_SYSTEM, "read_audit", "manage_models"), undefined);
-    expect(everything.length).toBeGreaterThan(1);
-    expect(everything.map((g) => g.label)).not.toEqual(["People"]);
+    expect(everything.length).toBeGreaterThan(2);
+    expect(everything.map((g) => g.label)).not.toEqual(["People and access", "What people see"]);
   });
 
-  it("AX2: a holder of the right to administer the system alone has no People link, and the two coming sections as words with no link", async () => {
+  it("AX2: a holder of the right to administer the system alone has no People card, and the two coming sections as words with no link", async () => {
     const w = await world({ rights: [ADMINISTER_SYSTEM] });
     const res = await getAs(w, INDEX);
     expect(res.status).toBe(200);
-    const nav = navOf(res.text);
-    expect(nav?.groups).toEqual(expectedNav([ADMINISTER_SYSTEM], BUILT));
-    const policies = nav?.groups.find((g) => g.heading === "Policies");
-    // The Grading scheme is built (slice AD3u), first in the group, as React orders it; the two coming sections follow as words.
-    expect(policies?.items.map((i) => i.href)).toEqual(["/admin?section=grading-scheme", undefined, undefined]);
-    expect(policies?.items.map((i) => i.label)).toEqual([
-      "Grading scheme",
-      "Approval rights Coming Who may approve each kind of decision, how many people can, and a warning where fewer than two can.",
-      "Uploads Coming The largest picture an analyst may add, and the formats accepted.",
+    const cards = cardsOf(res.text);
+    expect(cards).toEqual(expectedCards([ADMINISTER_SYSTEM]));
+    const running = cards?.find((g) => g.heading === "Running the service");
+    // System is built, first in the group; the two coming sections follow as words, each its one line.
+    expect(running?.cards.map((c) => c.href)).toEqual(["/admin?section=system", undefined, undefined]);
+    expect(running?.cards.map((c) => [c.label, c.coming])).toEqual([
+      ["System", undefined],
+      ["Approval rights", "Coming Who may approve each kind of decision, how many people can, and a warning where fewer than two can."],
+      ["Uploads", "Coming The largest picture an analyst may add, and the formats accepted."],
     ]);
     expect(focusable(res.text).some((s) => s.href === PEOPLE)).toBe(false);
-    // 0.7.5 lane B2 (FC13): R101 retired Places and views (R27); Menu, in People, is the one source of truth.
-    expect(nav?.groups.flatMap((g) => g.items.map((i) => i.label))).not.toContain("Places and views");
+    // 0.7.5 lane B2 (FC13): R101 retired Places and views (R27); Menu is the one source of truth.
+    expect(cards?.flatMap((g) => g.cards.map((c) => c.label))).not.toContain("Places and views");
     expect(textOf(res.text)).not.toContain("It waits on a change to the service.");
     // Planted: a coming entry drawn as a link is found by the same reading.
-    const planted = res.text.replace(/<li>Approval rights/, '<li><a href="/admin?section=approval-rights">Approval rights</a>');
-    expect(navOf(planted)?.groups.find((g) => g.heading === "Policies")?.items[1]?.href).toBe("/admin?section=approval-rights");
+    const planted = res.text.replace('<h3 class="app-card__title">Approval rights', '<h3 class="app-card__title"><a href="/admin?section=approval-rights">Approval rights</a>');
+    expect(planted).not.toBe(res.text);
+    expect(cardsOf(planted)?.find((g) => g.heading === "Running the service")?.cards[1]?.href).toBe("/admin?section=approval-rights");
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044): Admin offered to nobody says it needs an administration right, where it was the 404 page.
@@ -386,13 +380,14 @@ describe("who may open a section, and which addresses are pages", () => {
 // ------------------------------------------------------------------------------------------------ a section in the frame
 
 describe("People inside the side navigation", () => {
-  it("AX9: People at its new address is drawn inside the side navigation, marked as the current page", async () => {
+  it("AX9: People at its own address is drawn in the Admin frame: ‹ Admin, its group's caption, its one heading, and no list of the sections", async () => {
     const w = await world();
     const res = await getAs(w, PEOPLE);
     expect(res.status).toBe(200);
-    expect(navOf(res.text)?.groups).toEqual(expectedNav([MANAGE_PEOPLE], BUILT, "people"));
+    expect(adminFrameOf(res.text)).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "People and access", h1: "People", sectionList: false });
+    expect(cardsOf(res.text)).toBeUndefined();
     expect(mainOf(res.text)).toContain("People and their roles");
-    expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Admin: People" });
+    expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "People" });
   });
 
   it("AX10: one render asks the people, then the roles, then the rights, once each and in that order", async () => {
@@ -403,7 +398,7 @@ describe("People inside the side navigation", () => {
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
-  it("AX11: rights that cannot be read: the index says so with no list (502); a section draws its content with the sentence in place of the side navigation", async () => {
+  it("AX11: rights that cannot be read: the index says so with no cards (502); a section draws its frame and content, which list no sections", async () => {
     const failures: Partial<AdminConduitOptions>[] = [
       { rights_answer: { status: 503, body: {} } },
       { rights_no_answer: true },
@@ -415,12 +410,13 @@ describe("People inside the side navigation", () => {
       const w = await world(failure);
       const index = await getAs(w, INDEX);
       expect(index.status, JSON.stringify(failure)).toBe(502);
-      expect(navOf(index.text)).toBeUndefined();
+      expect(cardsOf(index.text)).toBeUndefined();
       expect(textOf(mainOf(index.text))).toContain(ADMIN_WORDS.navUnreadable);
       const section = await getAs(w, PEOPLE);
       expect(section.status, JSON.stringify(failure)).toBe(200);
-      expect(navOf(section.text)).toBeUndefined();
-      expect(textOf(mainOf(section.text))).toContain(ADMIN_WORDS.navUnreadable);
+      expect(cardsOf(section.text)).toBeUndefined();
+      // The frame needs no rights: the way back, the caption and the heading are the section's own.
+      expect(adminFrameOf(section.text)).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "People and access", h1: "People", sectionList: false });
       expect(mainOf(section.text)).toContain("People and their roles");
     }
     // An ended session at the rights read: the index says to sign in again (401).
@@ -436,26 +432,23 @@ describe("People inside the side navigation", () => {
     }
   });
 
-  it("AX12: the side navigation is labelled, a heading for each group, the React place's order whatever the file's line order, the current page marked", async () => {
+  it("AX12: the index's cards: a heading for each group, the prototype's order of groups and sections whatever the file's line order", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE, ADMINISTER_SYSTEM] });
-    const res = await getAs(w, PEOPLE);
-    const nav = navOf(res.text);
-    expect(nav?.label).toBe("Admin sections");
-    expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE, ADMINISTER_SYSTEM], BUILT, "people"));
-    // Since slice AD3h, Datasets and Connections are the Data group's; System (Running, slice AD3n), then the coming sections and the
-    // Grading scheme (Policies), then Demo packs (slice AD3w), the last group: the React place's order of groups.
-    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Data", "Running", "Policies", "Demo packs"]);
-    // The order is each section's group and place: the table read backwards gives the same menu.
-    const forwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people");
-    const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people", [...SECTIONS].reverse());
+    const res = await getAs(w, INDEX);
+    const cards = cardsOf(res.text);
+    expect(cards).toEqual(expectedCards([MANAGE_PEOPLE, ADMINISTER_SYSTEM]));
+    expect(cards?.map((g) => g.heading)).toEqual(["People and access", "Data", "What people see", "Running the service"]);
+    // The order is each section's group and place: the table read backwards gives the same index.
+    const forwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], undefined);
+    const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], undefined, [...SECTIONS].reverse());
     expect(backwards).toEqual(forwards);
     // Planted: the order taken from the file's lines (a section appended out of order lands last) is caught by the same comparison.
-    // (Since slice AD3f1 Roles is a real section at place 2, so the plant is a section at place 3.)
-    const appended = [...SECTIONS, { ...(SECTIONS[0] as (typeof SECTIONS)[number]), id: "later", label: "Later", order: 3 }];
-    const inLineOrder = appended.map((s) => s.id);
+    const appended = [...SECTIONS, { ...(SECTIONS.find((x) => x.id === "people") as (typeof SECTIONS)[number]), id: "later", label: "Later", order: 2.5 }];
+    const inLineOrder = appended.filter((x) => x.right === MANAGE_PEOPLE).map((x) => x.label);
     const drawn = navGroups([MANAGE_PEOPLE], undefined, [...appended].reverse()).flatMap((g) => g.items.map((i) => i.label));
-    expect(drawn).toEqual(["Organisation and units", "People and roles", "Roles", "Later", "Menu"]);
-    expect(inLineOrder.reverse()).not.toEqual(["people", "roles", "later"]);
+    expect(drawn).toEqual(["Organisation and units", "People", "Roles and rights", "Later", "Menu"]);
+    expect(inLineOrder.at(-1)).toBe("Later");
+    expect(inLineOrder).not.toEqual(drawn);
   });
 
   it("AX13: one heading of the first level, no skipped level, no script, handler or inline style, links only", async () => {
@@ -476,12 +469,12 @@ describe("People inside the side navigation", () => {
     }
   });
 
-  it("AX14: the stops are the skip link, the sign-out, each side-navigation link in order, then the section's own", async () => {
+  it("AX14: the stops are the skip link, the bar, then the index's cards in order; a section's the way back, then the section's own", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const index = await getAs(w, INDEX);
     expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, "/admin?section=units", PEOPLE, "/admin?section=roles", "/admin?section=menu", "/", ...FOOTER_HREFS]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "Organisation and units", "People and roles", "Roles", "Menu", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "Admin", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
   });
 });
 

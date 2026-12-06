@@ -43,7 +43,8 @@ const DASHBOARDS = "/admin?section=dashboards";
 /** The Admin frame of the 6 December prototype (the adviser's NOTE_ADMIN_FRAME): the back link, the caption, the one heading. */
 function adminFrameOf(html: string): { back: { text: string; href: string } | undefined; caption: string | undefined; h1: string | undefined; sectionList: boolean } {
   const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
-  const back = /<a class="govuk-back-link" href="([^"]*)">([\s\S]*?)<\/a>/.exec(main);
+  // GOV.UK's back link: its address and its class in either order.
+  const back = /<a\b(?=[^>]*class="govuk-back-link")[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(main);
   return {
     back: back ? { href: (back[1] as string).replace(/&amp;/g, "&"), text: textOf(back[2] as string).replace(/\s+/g, " ").trim() } : undefined,
     caption: /<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(main)?.[1]?.trim(),

@@ -334,8 +334,8 @@ async function themesPost(req: Request, access: Access): Promise<SectionOutcome>
 export const themes: AdminSection = {
   id: "themes",
   label: "Themes",
-  group: "Running",
-  order: 5,
+  group: "What people see",
+  order: 2,
   right: "administer_system",
   get: themesGet,
   post: themesPost,

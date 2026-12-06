@@ -139,7 +139,7 @@ describe("Admin › Roles (the govuk tree)", () => {
     expect(index.status).toBe(200);
     expect(mainOf(index.text)).not.toContain('href="/admin?section=roles"');
     const holder = await world();
-    expect(mainOf((await getAs(holder, "/admin")).text)).toContain('<a href="/admin?section=roles">Roles</a>');
+    expect(mainOf((await getAs(holder, "/admin")).text)).toContain('<a href="/admin?section=roles">Roles and rights</a>');
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
@@ -160,7 +160,8 @@ describe("Admin › Roles (the govuk tree)", () => {
     const w = await world();
     const res = await getAs(w, `${ROLES}&role=new&copy=analyst`);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: New role");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("New role");
     expect(nameOf(res.text)).toBe("Analyst (copy)");
     expect(checkedOf(res.text)).toEqual(["create_case", "promote_to_dataset", "record_assessment"]);
     const preset = await getAs(w, `${ROLES}&role=new&copy=super_user`);
@@ -247,7 +248,8 @@ describe("Admin › Roles (the govuk tree)", () => {
     const w = await world();
     const res = await getAs(w, `${ROLES}&role=role-north&versions=1`);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Versions of Northern desk");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Versions of Northern desk");
     const rows = rowsIn(res.text).map((r) => r.join(" "));
     expect(rows).toEqual([
       "v1 North desk Create case 1 Nov 2026 09:00 UTC",

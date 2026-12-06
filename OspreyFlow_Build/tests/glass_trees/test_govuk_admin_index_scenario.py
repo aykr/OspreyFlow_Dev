@@ -66,11 +66,12 @@ SECTION = "## Scenario AX"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AX\d+): """)
 PAGE_TEST_NAME = "admin-index.test.ts"
 PATH = "/admin"
-EXPECTED_IDS = [f"AX{n}" for n in range(1, 17)]
+EXPECTED_IDS = [f"AX{n}" for n in range(1, 20)]
 #: Scenario AP's ids: AP1 to AP11, the invite's AP12 to AP24 (slice AD3d), AD3e1 to AD3e3's AP25 to AP64,
 #: and the security batch's S8 AP65 (AD3d, the sign-in kind's read).
 AP_IDS = [f"AP{n}" for n in range(1, 66)]
-GROUPS = ["People", "Data", "Running", "Policies", "Audit", "Demo packs"]
+#: The 6 December prototype's four groups (`adminWords.ts`'s `ADMIN_GROUPS`).
+GROUPS = ["People and access", "Data", "What people see", "Running the service"]
 
 
 def read(path: Path) -> str:
@@ -336,7 +337,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("/admin left out of the route list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the old address kept", lambda d: d["routes"].append("/admin/people"), route_problems, "old address"),
-    ("a section in a group that is not one", _in_section("people", 'group: "People"', 'group: "Persons"'), section_table_problems, "which is not one"),
+    ("a section in a group that is not one", _in_section("people", 'group: "People and access"', 'group: "Persons"'), section_table_problems, "which is not one"),
     ("People not listed", lambda d: d["sections"].pop("people"), section_table_problems, "People is not a listed section"),
     ("AX15 back to its 405", _replace("spec_08", "reaches the person's removal", "is 405; it reaches the person's removal"), rows_delete_problems, "is 405"),
     ("the real route's DELETE gone", _replace("app", '@app.delete(\n    "/v1/admin/people/{user_id}"', '@app.post(\n    "/v1/admin/people/{user_id}"'), rows_delete_problems, "re-probe"),

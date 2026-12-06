@@ -108,7 +108,8 @@ describe("Admin › Grading scheme (the govuk tree)", () => {
     expect(rowsOf(res.text).length).toBe(3);
     expect(res.text).not.toContain('href="/admin?section=grading-scheme"');
     const holder = await getAs(await world(), SECTION);
-    expect(holder.text).toContain('href="/admin?section=grading-scheme" aria-current="page"');
+    // The Admin frame (the 6 December prototype): the section's own page, its group's caption over its heading.
+    expect(holder.text).toMatch(/<span class="govuk-caption-m">People and access<\/span>\s*<h1>Grading scheme<\/h1>/);
   });
 
   it("GD4: with no session, the sign-in redirect, and nothing is asked", async () => {

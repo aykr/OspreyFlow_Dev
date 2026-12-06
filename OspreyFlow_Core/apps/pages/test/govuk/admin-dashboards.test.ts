@@ -115,7 +115,8 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
 }
 // 0.7.5 batch 5: the table, the banner, the fields and the buttons are read as facts from the pack's markup (`test/batch5/support/read.ts`).
 const rowsOf = (html: string): string[][] => rowsIn(html);
-const navLabels = (html: string): string[] => [...(/<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "").matchAll(/<a href="[^"]*"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1] as string);
+// The sections offered: the Admin index's cards (the 6 December prototype), since a section page lists none.
+const navLabels = (html: string): string[] => [...html.matchAll(/<h3 class="app-card__title"><a href="[^"]*"[^>]*>([^<]+)<\/a><\/h3>/g)].map((m) => m[1] as string);
 const register = (w: World, fields: Record<string, string> = {}) => post(w, { action: "register", name: "Supplier figures", clearance: "OFFICIAL", unit: "North unit", ...fields });
 const REMOVE_ORDERS = `${LIST}&remove=osprey-dashboard-orders`;
 
@@ -124,7 +125,8 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     const w = await world();
     const res = await getAs(w, LIST);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Dashboard identities");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Dashboards");
     expect(rowsOf(res.text)).toEqual([
       ["osprey-dashboard-orders", "svc-orders-0001", "OFFICIAL · North unit", "None yet", "Pulled 2026-11-28 09:15 UTC · 2 cases", "Choose cases for osprey-dashboard-orders Remove osprey-dashboard-orders"],
       ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Another unit's", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", ""],
@@ -132,7 +134,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(mainOf(res.text)).toContain("<code>svc-orders-0001</code>");
     expect(mainOf(res.text)).toContain(`<a href="/admin?section=dashboards&amp;remove=osprey-dashboard-orders">Remove osprey-dashboard-orders</a>`);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/dashboards", "GET /v1/me/rights", ...FRAME_READS]);
-    expect(navLabels(res.text)).toContain("Dashboard identities");
+    expect(navLabels((await getAs(w, "/admin")).text)).toContain("Dashboards");
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.
@@ -140,7 +142,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     const w = await world({ rights: ["administer_system"] });
     expect(rightRefusalProblems(await getAs(w, LIST), MANAGE_DASHBOARDS)).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/dashboards"]);
-    expect(navLabels((await getAs(w, "/admin")).text)).not.toContain("Dashboard identities");
+    expect(navLabels((await getAs(w, "/admin")).text)).not.toContain("Dashboards");
   });
 
   it("DI3: access control, the register form's reads: the sign-in kind decides first; for a person the Conduit refuses it, the right is named and the scheme is never asked", async () => {

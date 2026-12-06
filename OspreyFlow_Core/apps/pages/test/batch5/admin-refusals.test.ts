@@ -46,7 +46,7 @@ describe("Admin's refusals say which right", () => {
     const page = await openPage("/admin?section=people&invite=1", { recording: rec });
     expect(page.status).toBe(403);
     expect(page.text).not.toContain("Page not found");
-    expect(page.text).toContain("You need the right Manage people to open Admin: People and roles.");
+    expect(page.text).toContain("You need the right Manage people to open Admin: People.");
     expect(page.calls).toEqual(["GET /v1/admin/sign-in"]);
   });
 
