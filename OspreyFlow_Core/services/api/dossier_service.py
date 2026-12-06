@@ -32,7 +32,6 @@ from ontology.handling import HandlingScheme
 from ports.graph import GraphPort
 from schemas.domain import Judgement, Node, Principal
 
-from .case_purpose import CasePurposeStorage
 from .dossiers import (
     CitedDossierNotFoundError,
     ClosedStatus,
@@ -221,6 +220,9 @@ class DossierCompare(BaseModel):
 
 
 Names = Callable[[Iterable[str]], Awaitable[dict[str, str]]]
+#: `case id -> the ids of its questions`: what a dossier may address. Built in `app.py`, so this
+#: module never reaches the case's purpose (FS5's rule-5 walk keeps that to its owners).
+QuestionIds = Callable[[str], Awaitable[set[str]]]
 
 
 async def _no_names(_who: Iterable[str]) -> dict[str, str]:
@@ -247,7 +249,7 @@ class DossierService:
         scheme: HandlingScheme,
         labels: Sequence[str],
         *,
-        purposes: CasePurposeStorage,
+        questions: QuestionIds,
         names: Names = _no_names,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_id: Callable[[], str] = make_id,
@@ -256,7 +258,7 @@ class DossierService:
         self._graph = graph
         self._scheme = scheme
         self._labels = list(labels)
-        self._purposes = purposes
+        self._questions = questions
         self._names = names
         self._now = now
         self._new_id = new_id
@@ -501,8 +503,7 @@ class DossierService:
     async def _check_question(self, case_id: str, question_id: str | None) -> None:
         if question_id is None:
             return
-        held = await self._purposes.get(case_id)
-        if not any(q.id == question_id for q in held.questions):
+        if question_id not in await self._questions(case_id):
             raise QuestionNotInCaseError
 
     async def _change(
@@ -585,7 +586,8 @@ class DossierService:
         comment: str,
     ) -> DossierView:
         """Another dossier of this case, one the person may read, pinned to `version`."""
-        seen = await self._seen(case_id, principal)
+        # The citing dossier first: one this person may not read is missing, whatever they cite.
+        _, seen = await self._readable_latest(case_id, dossier_id, principal)
         if cited_id not in seen.readable and cited_id != dossier_id:
             raise CitedDossierNotFoundError
         entry = StoredEntry(

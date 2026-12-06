@@ -795,6 +795,24 @@ from .document_reader import (
     DocumentReaderView,
 )
 from .dossier import DocumentView
+from .dossier_service import (
+    AddItemBody,
+    CiteDossierBody,
+    CloseBody,
+    CommentBody,
+    ConclusionBody,
+    DossierCompare,
+    DossierHistory,
+    DossierList,
+    DossierService,
+    DossierView,
+    GapBody,
+    PinBody,
+    QuestionBody,
+    RestoreBody,
+    StartDossierBody,
+)
+from .dossiers import DossierError, DossierStore
 from .email_extraction import (
     EmailAcceptResult,
     EmailDocumentsResult,
@@ -1410,6 +1428,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # R97 (FS5): the case's purpose and questions. No start migrates the briefs: FE11 does, once, as
     # it removes the brief's writes (the conductor's ruling on the FS5 review, M3).
     case_purpose_store = await CasePurposeStore.connect(config.postgres.dsn)
+    # R96, R97 (FS2): the case's dossiers. Every assessment already held becomes a dossier with its
+    # id (R97 Decision 3), once; one saved afterwards is folded by its route.
+    dossier_store = await DossierStore.connect(config.postgres.dsn)
+    await dossier_store.fold_judgements()
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
     link_type_store = await LinkTypeProposalStore.connect(config.postgres.dsn)
     suppression_marks = await SuppressionMarkStore.connect(config.postgres.dsn)
@@ -1566,10 +1588,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         investigations=investigations,
     )
     app.state.case_brief = CaseBriefService(case_brief_store, brief_titles)
-    # R97 (FS5): a question's dossiers resolve through the assessments, each as its reader may read
-    # it, until FS2's dossier store lands (R97 Decision 3: an assessment becomes a dossier, its id
-    # kept).
-    app.state.case_purpose = CasePurposeService(case_purpose_store, brief_titles["assessment"])
+    # R96, R97 (FS2): the dossiers, each as its reader may read it (`dossier_service.py`). People
+    # are named by the directory the lifespan sets further on.
+    app.state.dossiers = DossierService(
+        dossier_store,
+        graph,
+        handling_scheme,
+        yardstick.labels(),
+        questions=lambda case_id: _question_ids(case_purpose_store, case_id),
+        names=lambda who: app.state.principal_names.display_names(who),
+    )
+    # R97 (FS5, swapped by FS2): a question's dossiers resolve through the dossiers, each as its
+    # reader may read it; an assessment named before FS2 is a dossier with its id (folded above).
+    app.state.case_purpose = CasePurposeService(case_purpose_store, app.state.dossiers.title)
     # ADR-090: the ontology in force is `default.yaml` plus every proposal, composed here and after
     # each proposal and decision, in place, so every service holding `ontology` sees it.
     app.state.link_types = LinkTypeService(
@@ -1908,6 +1939,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await org_units.close()
         await case_brief_store.close()
         await case_purpose_store.close()
+        await dossier_store.close()
         await link_changes_store.close()
         await link_type_store.close()
         await gaps_store.close()
@@ -2706,6 +2738,16 @@ def get_case_purpose(request: Request) -> CasePurposeService:
     return service
 
 
+async def _question_ids(store: CasePurposeStore, case_id: str) -> set[str]:
+    """FS2: the questions a dossier may address are its case's own (R97 Decision 2)."""
+    return {q.id for q in (await store.get(case_id)).questions}
+
+
+def get_dossiers(request: Request) -> DossierService:
+    """R96, R97 (FS2). Set by the lifespan; a test app overrides it."""
+    return request.app.state.dossiers  # type: ignore[no-any-return]
+
+
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 PrincipalResolverDep = Annotated[PrincipalResolver, Depends(get_principal_resolver)]
 SitesDep = Annotated[SiteStore, Depends(get_sites)]
@@ -2847,6 +2889,7 @@ PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_pla
 OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 CasePurposeDep = Annotated[CasePurposeService, Depends(get_case_purpose)]
+DossiersDep = Annotated[DossierService, Depends(get_dossiers)]
 
 
 def get_document_content(request: Request) -> DocumentContentService:
@@ -3863,6 +3906,15 @@ async def _resolution_link_handler(request: Request, exc: ResolutionLinkError) -
 async def _case_purpose_error_handler(request: Request, exc: CasePurposeError) -> JSONResponse:
     """R97 (FS5): each refusal of the purpose carries its own status, code and sentence, as the
     brief's. A dossier that does not exist and one the person may not read are one refusal."""
+    return JSONResponse(
+        status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
+    )
+
+
+@app.exception_handler(DossierError)
+async def _dossier_error_handler(request: Request, exc: DossierError) -> JSONResponse:
+    """R96, R97 (FS2): each refusal of a dossier carries its own status, code and sentence. A
+    dossier not in the case and one the person may not read are one refusal, in one body."""
     return JSONResponse(
         status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
     )
@@ -8320,6 +8372,7 @@ async def save_judgement_route(
     judgements_store: JudgementsStoreDep,
     graph: GraphDep,
     audit: AuditDep,
+    dossiers: DossiersDep,
 ) -> Judgement:
     """`investigation.id` (path, `AuthorizedInvestigationDep`-verified), never `body.
     investigation_id` — `SaveJudgementRequest`'s own docstring states this is deliberate, the same
@@ -8335,6 +8388,9 @@ async def save_judgement_route(
         author=principal.id,
     )
     saved = await judgements_store.save(judgement, principal, graph)
+    # R97 Decision 3 (FS2): the assessment is a dossier too, with its id, so FS5's questions can
+    # name it; folded once, never again.
+    await dossiers.fold(saved)
     await audit.record(
         principal=principal,
         action="judgement_save",
@@ -9584,6 +9640,304 @@ async def set_case_question_status_route(
         audit, history, principal, investigation.id, action, step=False, question_id=question_id
     )
     return held
+
+
+# --- the case's dossiers (R96, R97; FS2) ------------------------------------------------------
+#
+# Read at Viewer with `investigate` (a Reports viewer reads published versions only, R100); every
+# change at Editor with `record_assessment`, as the assessments the dossiers fold in. The service's
+# docstrings have the rules: a dossier is shown only to a reader shown every item it has cited, in
+# any version (rule 3, in the store's query, then the graph as the reader); a cited dossier the
+# reader may not read is left out entirely; every change is a version. Each change is audited by
+# id, never by its words. The versions are the dossier's own history; the case's History shows them
+# with FS7.
+
+_DOSSIER = "/v1/investigations/{investigation_id}/dossiers/{dossier_id}"
+_READ_DOSSIERS = [Depends(require_right(Right.INVESTIGATE))]
+_CHANGE_DOSSIERS = [Depends(require_right(Right.RECORD_ASSESSMENT))]
+
+
+async def _dossier_changed(
+    audit: AuditWriter, principal: Principal, case_id: str, action: str, **query: Any
+) -> None:
+    await audit.record(
+        principal=principal,
+        action=action,
+        investigation_id=case_id,
+        resolved_query=query,
+        result_cardinality=1,
+    )
+
+
+@app.get("/v1/investigations/{investigation_id}/dossiers", dependencies=_READ_DOSSIERS)
+async def list_dossiers_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, dossiers: DossiersDep
+) -> DossierList:
+    """The case's dossiers this reader is shown, each with counts of what they are shown."""
+    return DossierList(dossiers=await dossiers.list_dossiers(investigation.id, principal))
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/dossiers",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_CHANGE_DOSSIERS,
+)
+async def start_dossier_route(
+    investigation: InvestigationEditorDep,
+    body: StartDossierBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """Start a dossier: its hypothesis, and the case question it addresses, if any."""
+    made = await dossiers.start(investigation.id, principal, body.hypothesis, body.question_id)
+    await _dossier_changed(audit, principal, investigation.id, "dossier_start", dossier_id=made.id)
+    return made
+
+
+@app.get(_DOSSIER, dependencies=_READ_DOSSIERS)
+async def read_dossier_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    version: int | None = None,
+) -> DossierView:
+    """The dossier now, or at `version`, as this reader is shown it."""
+    return await dossiers.read(investigation.id, dossier_id, principal, version)
+
+
+@app.get(_DOSSIER + "/versions", dependencies=_READ_DOSSIERS)
+async def dossier_versions_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+) -> DossierHistory:
+    """Every version, each saying what changed in words naming only what this reader is shown."""
+    return DossierHistory(versions=await dossiers.history(investigation.id, dossier_id, principal))
+
+
+@app.get(_DOSSIER + "/compare", dependencies=_READ_DOSSIERS)
+async def compare_dossier_route(
+    investigation: InvestigationViewerDep,
+    dossier_id: str,
+    version: int,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+) -> DossierCompare:
+    """`version` beside now, row by row."""
+    rows = await dossiers.compare(investigation.id, dossier_id, principal, version)
+    now = await dossiers.read(investigation.id, dossier_id, principal)
+    return DossierCompare(version=version, now=now.version, rows=rows)
+
+
+@app.post(_DOSSIER + "/items", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def add_dossier_item_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: AddItemBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """An item for or against, read as the person adding it: one they may not see is not there."""
+    held = await dossiers.add_item(
+        investigation.id, dossier_id, principal, body.node_id, body.side, body.comment
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_item_add", dossier_id=dossier_id,
+        node_id=body.node_id,
+    )  # fmt: skip
+    return held
+
+
+@app.post(
+    _DOSSIER + "/citations", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS
+)
+async def cite_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: CiteDossierBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """Another dossier of this case the person may read, pinned to a version, never a loop."""
+    held = await dossiers.cite(
+        investigation.id, dossier_id, principal, body.dossier_id, body.version, body.side,
+        body.comment,
+    )  # fmt: skip
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_cite", dossier_id=dossier_id,
+        cited_id=body.dossier_id, version=body.version,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/entries/{entry_id}/comment", dependencies=_CHANGE_DOSSIERS)
+async def set_dossier_comment_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    entry_id: str,
+    body: CommentBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    held = await dossiers.comment(investigation.id, dossier_id, principal, entry_id, body.comment)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_comment_set", dossier_id=dossier_id,
+        entry_id=entry_id,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/entries/{entry_id}/version", dependencies=_CHANGE_DOSSIERS)
+async def use_dossier_version_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    entry_id: str,
+    body: PinBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The prototype's "Use version N": a cited dossier's pin moves only when the person moves
+    it."""
+    held = await dossiers.use_version(
+        investigation.id, dossier_id, principal, entry_id, body.version
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_pin_moved", dossier_id=dossier_id,
+        entry_id=entry_id, version=body.version,
+    )  # fmt: skip
+    return held
+
+
+@app.delete(_DOSSIER + "/entries/{entry_id}", dependencies=_CHANGE_DOSSIERS)
+async def take_out_dossier_entry_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    entry_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The prototype's "Take out": from this version on; the versions before keep it."""
+    held = await dossiers.take_out(investigation.id, dossier_id, principal, entry_id)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_entry_take_out", dossier_id=dossier_id,
+        entry_id=entry_id,
+    )  # fmt: skip
+    return held
+
+
+@app.post(_DOSSIER + "/gaps", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def add_dossier_gap_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: GapBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    held = await dossiers.add_gap(investigation.id, dossier_id, principal, body.text)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_gap_add", dossier_id=dossier_id
+    )
+    return held
+
+
+@app.delete(_DOSSIER + "/gaps/{gap_id}", dependencies=_CHANGE_DOSSIERS)
+async def remove_dossier_gap_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    gap_id: str,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    held = await dossiers.remove_gap(investigation.id, dossier_id, principal, gap_id)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_gap_remove", dossier_id=dossier_id,
+        gap_id=gap_id,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/conclusion", dependencies=_CHANGE_DOSSIERS)
+async def set_dossier_conclusion_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: ConclusionBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The conclusion and a word from the yardstick; a person's, never a model's (rule 5)."""
+    held = await dossiers.conclude(
+        investigation.id, dossier_id, principal, body.text, body.confidence
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_conclusion_set", dossier_id=dossier_id
+    )
+    return held
+
+
+@app.post(_DOSSIER + "/close", dependencies=_CHANGE_DOSSIERS)
+async def close_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: CloseBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """Supported or Not supported: needs a conclusion and a confidence; read-only from then on."""
+    held = await dossiers.close(investigation.id, dossier_id, principal, body.status)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_close", dossier_id=dossier_id,
+        status=body.status,
+    )  # fmt: skip
+    return held
+
+
+@app.put(_DOSSIER + "/question", dependencies=_CHANGE_DOSSIERS)
+async def set_dossier_question_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: QuestionBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """The case question it addresses (one of this case's), or none."""
+    held = await dossiers.set_question(investigation.id, dossier_id, principal, body.question_id)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_question_set", dossier_id=dossier_id,
+        question_id=body.question_id,
+    )  # fmt: skip
+    return held
+
+
+@app.post(_DOSSIER + "/restore", dependencies=_CHANGE_DOSSIERS)
+async def restore_dossier_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: RestoreBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """An earlier version brought back as a new one; nothing is lost."""
+    held = await dossiers.restore(investigation.id, dossier_id, principal, body.version)
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_restore", dossier_id=dossier_id,
+        version=body.version,
+    )  # fmt: skip
+    return held
+
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #

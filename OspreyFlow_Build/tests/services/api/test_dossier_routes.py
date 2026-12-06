@@ -69,7 +69,7 @@ from .test_case_brief_routes import (
     _Valkey,
     _Working,
 )
-from .test_dossier_service import SECRET_SOURCE, VANCE, _Graph
+from .test_dossier_service import SECRET_SOURCE, VANCE, _Graph, _questions_of
 
 C = "/v1/investigations/inv-1"
 CLEARED_EDITOR = EDITOR.model_copy(update={"clearance": "SECRET"})
@@ -90,7 +90,7 @@ class _Rig:
         ids = count(1)
         self.dossiers = DossierService(
             InMemoryDossiers(), self.graph, load_uk_le_scheme(), load_phia_yardstick().labels(),
-            purposes=self.purposes, new_id=lambda: f"d-{next(ids)}",
+            questions=_questions_of(self.purposes), new_id=lambda: f"d-{next(ids)}",
             now=lambda: datetime(2026, 12, 6, 13, 0, tzinfo=UTC),
         )  # fmt: skip
         self.case_purpose = CasePurposeService(

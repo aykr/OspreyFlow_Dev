@@ -673,6 +673,34 @@ class DossierStore:
     async def close(self) -> None:
         await self._pool.close()
 
+    async def fold_judgements(self) -> int:
+        """Each assessment already stored whose id is no dossier's yet becomes one, with its id, in
+        its case (R97 Decision 3); how many were made. Run at every start: a second run makes
+        nothing twice. An assessment saved afterwards is folded by its route."""
+        from .assessments import _row_to_judgement
+
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(96096)")
+            if await conn.fetchval("SELECT to_regclass('judgements')") is None:
+                return 0
+            rows = await conn.fetch(
+                "SELECT * FROM judgements j WHERE NOT EXISTS "
+                "(SELECT 1 FROM dossiers d WHERE d.id = j.id) ORDER BY created_at, id"
+            )
+            made = 0
+            for row in rows:
+                judgement = _row_to_judgement(row)
+                first = _first(
+                    judgement.investigation_id,
+                    judgement.id,
+                    judgement.author,
+                    judgement.created_at,
+                    content_from_judgement(judgement),
+                    folded=True,
+                )
+                made += await self._insert_first(conn, first)
+            return made
+
     @staticmethod
     async def _case_lock(conn: asyncpg.Connection, case_id: str) -> None:
         await conn.execute("SELECT pg_advisory_xact_lock(96096, hashtext($1))", case_id)

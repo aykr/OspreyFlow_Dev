@@ -112,11 +112,18 @@ FAIRLOP = _node("node-fairlop", "Fairlop, Dominic")
 SECRET_SOURCE = _node("node-source", "Source 41", classification="SECRET")
 
 
+def _questions_of(purposes: InMemoryCasePurposes):  # noqa: ANN202
+    async def ids(case_id: str) -> set[str]:
+        return {q.id for q in (await purposes.get(case_id)).questions}
+
+    return ids
+
+
 def _service(graph: _Graph, purposes: InMemoryCasePurposes | None = None) -> DossierService:
     ids = iter(f"id-{n:03d}" for n in range(1000))
     return DossierService(
         InMemoryDossiers(), graph, SCHEME, load_phia_yardstick().labels(),
-        purposes=purposes or InMemoryCasePurposes(), now=lambda: NOW, new_id=lambda: next(ids),
+        questions=_questions_of(purposes or InMemoryCasePurposes()), now=lambda: NOW, new_id=lambda: next(ids),
     )  # fmt: skip
 
 
