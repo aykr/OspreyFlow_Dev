@@ -1,0 +1,147 @@
+/**
+ * The Analyse panel on the case's graph (FC2; R96: "One Analyse panel: How are these two connected? (paths and connections merged),
+ * Query, Metrics"; R97; the governing prototype's `graph` screen), drawn by the server in the side column's `connections` slot, where
+ * Find connections stood, and complete with no script.
+ *
+ *   GET /cases/graph?case=<id>&analyse=connected|query|metrics[&source=<item>&target=<item>&steps=<n>]
+ *
+ * Its three tabs are links on the graph's own address; How are these connected? is a GET form of the items on the case's graph (its
+ * working set as this reader may see it: `GET …/working-set/members`, which the page already reads for the strip), From, To and Up to
+ * 3, 4, 5, 6 or 8 steps. A search asks one `POST …/paths` (`k` 1), whose route reads only what this reader may see (rule 3), and draws
+ * the route as the prototype says it: the steps in order, each item by name, its link's type before it. The route's ids go to the
+ * module to light on the graph (`analyseLit`), never as text; an item the route holds that the graph does not is counted. A choice the
+ * form does not offer is said in words, and nothing is asked. Metrics counts each item's links on the case's graph from what the page
+ * already read: no route, and nothing the reader is not sent. Query opens the query builder (`/cases/patterns`).
+ *
+ * Offered to a holder of `investigate` or `read_cases` (the paths route's `require_case_read()`): anyone else is told which right.
+ */
+import { v1 } from "./conduit.js";
+import type { Call, Reply } from "./conduit.js";
+import { ANALYSE_WORDS } from "./views/analyseWords.js";
+
+export type AnalyseTab = "connected" | "query" | "metrics";
+const TABS: readonly AnalyseTab[] = ["connected", "query", "metrics"];
+
+/** The tab asked for: `null` for none (the first, How are these connected?), `undefined` for a value the panel has none of (a 404). */
+export function analyseTabOf(query: Record<string, unknown>): AnalyseTab | null | undefined {
+  const asked = query["analyse"];
+  if (asked === undefined) return null;
+  return typeof asked === "string" && (TABS as readonly string[]).includes(asked) ? (asked as AnalyseTab) : undefined;
+}
+
+interface Item {
+  id: string;
+  label: string;
+}
+
+interface Step {
+  link: string | null;
+  label: string;
+}
+
+export interface AnalyseView {
+  tab: AnalyseTab;
+  tabs: { text: string; href: string | null; current: boolean }[];
+  needsRight?: string;
+  items: Item[];
+  form: { source: string; target: string; steps: number };
+  stepChoices: readonly number[];
+  said?: string;
+  steps?: Step[];
+  offGraph?: string;
+  problem?: string;
+  most?: string[];
+  queryHref: string;
+  words: typeof ANALYSE_WORDS;
+}
+
+export interface Lit {
+  nodes: string[];
+  edges: string[];
+}
+
+const NAME_KEYS = ["name", "family_name", "value_normalised", "value_raw", "account_number", "title"] as const;
+
+/** An item's name, by the boards' rule (`itemLabel`) on what the members route sends: its name, else its type. */
+function labelOf(node: { type?: unknown; properties?: unknown }): string {
+  const properties = (typeof node.properties === "object" && node.properties !== null ? node.properties : {}) as Record<string, unknown>;
+  for (const key of NAME_KEYS) {
+    const value = properties[key];
+    if (typeof value === "string" && value.trim()) {
+      const given = properties["given_names"];
+      if (key === "family_name" && typeof given === "string" && given.trim()) return `${value}, ${given}`;
+      return value;
+    }
+  }
+  return `Unnamed ${typeof node.type === "string" ? node.type : "item"}`;
+}
+
+const listOf = (body: unknown, key: string): Record<string, unknown>[] => {
+  const list = (body as Record<string, unknown> | null)?.[key];
+  return Array.isArray(list) ? list.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null) : [];
+};
+
+const href = (caseId: string, tab: AnalyseTab): string => `/cases/graph?case=${encodeURIComponent(caseId)}&analyse=${tab}#analyse`;
+
+/** The panel for this request, or `ended` when the paths route said the session has ended. `lit` is what the module lights. */
+export async function analysePanel(input: {
+  caseId: string;
+  query: Record<string, unknown>;
+  tab: AnalyseTab | null;
+  held: unknown;
+  members: unknown;
+  ask: (call: Call) => Promise<Reply | undefined>;
+}): Promise<{ view: AnalyseView; lit?: Lit } | "ended"> {
+  const { caseId, query } = input;
+  const tab = input.tab ?? "connected";
+  const words = ANALYSE_WORDS;
+  const nodes = listOf(input.members, "nodes").filter((n) => typeof n["id"] === "string");
+  const items: Item[] = nodes.map((n) => ({ id: n["id"] as string, label: labelOf(n) })).sort((a, b) => a.label.localeCompare(b.label, "en-GB"));
+  const labels = new Map(items.map((i) => [i.id, i.label]));
+  const view: AnalyseView = {
+    tab,
+    tabs: TABS.map((t) => ({ text: words.tabs[t], href: t === tab ? null : href(caseId, t), current: t === tab })),
+    items,
+    form: { source: "", target: "", steps: words.stepsDefault },
+    stepChoices: words.stepChoices,
+    queryHref: `/cases/patterns?case=${encodeURIComponent(caseId)}`,
+    words,
+  };
+  const rights = Array.isArray(input.held) ? (input.held as unknown[]) : [];
+  if (!rights.includes("investigate") && !rights.includes("read_cases")) return { view: { ...view, needsRight: words.needsRight } };
+  if (tab === "metrics") {
+    const counts = new Map<string, number>();
+    for (const e of listOf(input.members, "edges")) {
+      for (const end of [e["source"], e["target"]]) if (typeof end === "string" && labels.has(end)) counts.set(end, (counts.get(end) ?? 0) + 1);
+    }
+    const most = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || (labels.get(a[0]) ?? "").localeCompare(labels.get(b[0]) ?? "", "en-GB"))
+      .slice(0, 3)
+      .map(([id, n]) => `${labels.get(id) ?? ""} (${words.links(n)})`);
+    return { view: { ...view, most } };
+  }
+  if (tab !== "connected") return { view };
+  const source = query["source"];
+  const target = query["target"];
+  const stepsAsked = query["steps"];
+  if (source === undefined && target === undefined && stepsAsked === undefined) return { view };
+  const steps = typeof stepsAsked === "string" && /^\d{1,2}$/.test(stepsAsked) ? Number(stepsAsked) : Number.NaN;
+  const kept = { source: typeof source === "string" ? source : "", target: typeof target === "string" ? target : "", steps: Number.isNaN(steps) ? words.stepsDefault : steps };
+  const asked = { ...view, form: kept };
+  if (typeof source !== "string" || typeof target !== "string" || source === target) return { view: { ...asked, problem: words.sameItem } };
+  if (!labels.has(source) || !labels.has(target)) return { view: { ...asked, problem: words.notOnGraph } };
+  if (!(words.stepChoices as readonly number[]).includes(steps)) return { view: { ...asked, problem: words.stepsNotOffered } };
+  const reply = await input.ask({ method: "POST", path: v1("investigations", caseId, "paths"), json: { source, target, max_hops: steps, k: 1 } });
+  if (reply?.status === 401) return "ended";
+  if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...asked, problem: words.unreadable } };
+  const route = reply.json[0] as Record<string, unknown> | undefined;
+  if (route === undefined) return { view: { ...asked, said: words.none(steps, labels.get(source) ?? "", labels.get(target) ?? "") } };
+  const routeNodes = listOf(route, "nodes");
+  const routeEdges = listOf(route, "edges");
+  const stepsOf: Step[] = routeNodes.map((n, i) => ({ link: i === 0 ? null : typeof routeEdges[i - 1]?.["type"] === "string" ? (routeEdges[i - 1]?.["type"] as string) : null, label: labelOf(n) }));
+  const off = routeNodes.filter((n) => !labels.has(n["id"] as string)).length;
+  return {
+    view: { ...asked, said: words.found(routeEdges.length), steps: stepsOf, ...(off > 0 ? { offGraph: words.offGraph(off) } : {}) },
+    lit: { nodes: routeNodes.map((n) => n["id"] as string), edges: routeEdges.map((e) => e["id"] as string) },
+  };
+}

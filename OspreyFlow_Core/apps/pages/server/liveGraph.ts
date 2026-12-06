@@ -42,6 +42,7 @@ import type { PageModule } from "./pages.js";
 import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { graphChoice } from "./searchConnect.js";
+import { analysePanel, analyseTabOf } from "./analyse.js";
 import { GRAPH_MAP_WORDS, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
@@ -302,6 +303,9 @@ export function belowHrefs(caseId: string, query?: URLSearchParams): { hide: str
 
 /** The page, read and drawn: the case, its views, the inspector's reads, its match strictness; the banner said once. */
 async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: string, drawn: Drawn = {}): Promise<void> {
+  // FC2 (R96, R97): the Analyse panel's tab, from the graph's own address; a value it has none of is the one 404, before anything is read.
+  const analyseTab = req.method === "GET" ? analyseTabOf(req.query as Record<string, unknown>) : null;
+  if (analyseTab === undefined) return notFound(res);
   const toCase = caseHref(caseId);
   const found = await ask(conduit, { path: v1("investigations", caseId) });
   if (found === undefined) return unreadable(res, caseId);
@@ -415,6 +419,16 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   if (members?.status === 401) return ended(res);
   const markings = members?.status === 200 ? markingsDrawn(members.json) : [];
   const markingsUnread = members?.status !== 200;
+  // FC2: the Analyse panel, from what the page has read (the rights, the graph's members) and, for a search, one paths call.
+  const analysed = await analysePanel({
+    caseId,
+    query: req.method === "GET" ? (req.query as Record<string, unknown>) : {},
+    tab: analyseTab,
+    held,
+    members: members?.status === 200 ? members.json : undefined,
+    ask: (call) => ask(conduit, call),
+  });
+  if (analysed === "ended") return ended(res);
   // Defining a link type is offered to an Editor or Author holding `propose_types`, as its route takes it: their level read once, from
   // the case list, only for a holder of the right.
   // The level is the strictness section's when it read one (the case list, read once); else the list is read here, once.
@@ -440,7 +454,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // N2: the module is told whether the reader holds the right, which the expansion's routes need (absent when it could not be read).
   // FE5 (R97): what was chosen on the case's search for How are these connected?, 2 to 25 ids, for the module to select those it holds.
   const choose = graphChoice(req.query as Record<string, unknown>);
-  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(choose ? { choose } : {}), ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }) }).replace(/</g, "\\u003c");
+  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(choose ? { choose } : {}), ...(analysed.lit ? { analyseLit: analysed.lit } : {}), ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }) }).replace(/</g, "\\u003c");
   const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
   // Batch 7 (R68): the Graph | Map switch; (R32, R62) an item open in the inspector offers to play it on the graph's map. The page does
   // not read the item's type here: the map says when it is not one of the graph's vehicles or people.
@@ -452,7 +466,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.
   if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
-  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, ...panels }));
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, analyse: analysed.view, ...panels }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {

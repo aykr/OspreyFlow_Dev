@@ -1,0 +1,43 @@
+{#- The Analyse panel (FC2; R96, R97; the governing prototype's `graph` screen), in the side column's `connections` slot: its three
+    tabs as links on the graph's own address (the current one said, not linked), then the tab's own part. How are these connected? is a
+    GET form: From and To, the items on the case's graph by name (radios for fewer than seven, else a select: REQ-006), and Up to, as
+    radios. Its answer: the steps in order, the link's type before each item. The data is `server/analyse.ts`'s `AnalyseView`. With no
+    script it is all here; with one, the module lights the route's items on the graph (`analyseLit`). -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% macro analysePanel(a, caseId) %}
+<div id="analyse" class="analyse-panel">
+<nav aria-label="{{ a.words.tabsLabel }}"><ul class="analyse-panel__tabs">
+{% for t in a.tabs %}<li>{% if t.current %}<strong aria-current="page">{{ t.text }}</strong>{% else %}<a href="{{ t.href }}">{{ t.text }}</a>{% endif %}</li>
+{% endfor %}</ul></nav>
+{% if a.needsRight %}<p>{{ a.needsRight }}</p>
+{% elif a.tab == "metrics" %}
+<h3>{{ a.words.mostTitle }}</h3>
+{% if a.most.length %}<ol data-analyse-most>{% for m in a.most %}<li>{{ m }}</li>{% endfor %}</ol>{% else %}<p>{{ a.words.noItems }}</p>{% endif %}
+<p>{{ a.words.mostNote }}</p>
+{% elif a.tab == "query" %}
+<p>{{ a.words.queryLede }}</p>
+<p><a href="{{ a.queryHref }}">{{ a.words.queryLink }}</a></p>
+{% elif not a.items.length %}<p>{{ a.words.noItems }}</p>
+{% else %}
+{% if a.problem %}<p class="analyse-panel__problem" data-analyse-problem role="alert">{{ a.problem }}</p>{% endif %}
+<form method="get" action="/cases/graph" id="analyse-connected" novalidate>
+<input type="hidden" name="case" value="{{ caseId }}">
+<input type="hidden" name="analyse" value="connected">
+{% for end in [{ name: "source", label: a.words.from, chosen: a.form.source }, { name: "target", label: a.words.to, chosen: a.form.target }] %}
+{% set choices = [] %}{% for i in a.items %}{% set choices = (choices.push({ value: i.id, text: i.label, checked: i.id == end.chosen, selected: i.id == end.chosen }), choices) %}{% endfor %}
+{% if a.items.length < 7 %}{{ radios({ name: end.name, id: "analyse-" + end.name, legend: end.label, items: choices }) }}
+{% else %}{{ select({ name: end.name, id: "analyse-" + end.name, label: end.label, items: choices }) }}{% endif %}
+{% endfor %}
+{% set ways = [] %}{% for n in a.stepChoices %}{% set ways = (ways.push({ value: n | string, text: n | string, checked: n == a.form.steps }), ways) %}{% endfor %}
+{{ radios({ name: "steps", id: "analyse-steps", legend: a.words.upTo, items: ways, inline: true }) }}
+{{ button({ text: a.words.find }) }}
+</form>
+{% if a.said %}<p data-analyse-said>{{ a.said }}</p>{% endif %}
+{% if a.steps %}<ol data-analyse-steps>{% for s in a.steps %}<li>{% if s.link %}<span class="analyse-panel__link">{{ s.link }} → </span>{% endif %}{{ s.label }}</li>{% endfor %}</ol>
+{% if a.offGraph %}<p>{{ a.offGraph }}</p>{% endif %}
+<p>{{ a.words.note }}</p>{% endif %}
+{% endif %}
+</div>
+{% endmacro %}

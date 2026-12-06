@@ -1,0 +1,32 @@
+/**
+ * The Analyse panel's words (FC2; R96, R97; the governing prototype's `graph` screen, its Analyse panel), as the prototype says them
+ * where the build does the same; where it does not, the build's own words, said plainly.
+ */
+export const ANALYSE_WORDS = {
+  title: "Analyse",
+  tabsLabel: "Analyse",
+  tabs: { connected: "How are these connected?", query: "Query", metrics: "Metrics" },
+  from: "From",
+  to: "To",
+  // The prototype's "Up to [6] steps", as a short choice's legend (REQ-006: radios).
+  upTo: "Up to how many steps",
+  find: "Find the connection",
+  /** The steps the paths route takes (`PathRequest.max_hops`, 1 to 8: ADR-033); the prototype's 10 is past its ceiling. */
+  stepChoices: [3, 4, 5, 6, 8] as const,
+  stepsDefault: 6,
+  found: (steps: number): string => `${steps} step${steps === 1 ? "" : "s"}, shown on the graph:`,
+  none: (steps: number, from: string, to: string): string => `No connection within ${steps} steps between ${from} and ${to}.`,
+  offGraph: (count: number): string => `${count} of these ${count === 1 ? "isn't" : "aren't"} on the case's graph yet.`,
+  note: "A found path is shown, not stored.",
+  sameItem: "Choose two different items.",
+  notOnGraph: "Choose items on the case's graph.",
+  stepsNotOffered: "Choose up to 3, 4, 5, 6 or 8 steps.",
+  unreadable: "The connection could not be found just now. Try again in a moment.",
+  noItems: "Nothing is on this case's graph yet, so there is nothing to analyse.",
+  needsRight: "You need the right to investigate cases to analyse this graph.",
+  queryLede: "Find a pattern of items and links in this case, such as a person held at a place who used a device.",
+  queryLink: "Build a query",
+  mostTitle: "Most connected",
+  links: (n: number): string => `${n} link${n === 1 ? "" : "s"}`,
+  mostNote: "Counts only what is on this case's graph. A missing record changes the answer.",
+} as const;
