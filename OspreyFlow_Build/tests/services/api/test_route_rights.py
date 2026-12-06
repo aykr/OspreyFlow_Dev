@@ -62,6 +62,7 @@ ROUTE_RIGHTS = {
     "start_dataset_load": "run_pipelines",
     # IS6b2 (Amendment 4 item 8): its report, read under the dataset's own gate with the dataset map's right.
     "list_dataset_loads": "edit_pipelines",
+    "dataset_provenance_route": "edit_pipelines",
     "read_dataset_load": "edit_pipelines",
     # ADR-141 (phase 10): owned externally, the run API, the quota bar and Operations' figures.
     "read_pipeline_owned_externally": "schedule_pipelines",

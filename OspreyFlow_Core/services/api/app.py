@@ -270,6 +270,7 @@ from schemas.boards import (
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
 from schemas.compute import OwnershipTooComplex, OwnershipView
+from schemas.provenance import DatasetProvenance, ItemsFromSource, ProvenanceRun
 from schemas.dataset_load import (
     MAX_LOADS_A_PAGE,
     DatasetLoadList,
@@ -20120,6 +20121,71 @@ async def remove_dashboard_route(
 
 
 # --- Schedules and runs (ADR-110 decision 8, Amendment 2) -----------------------------------------
+
+
+#: FC15's periods, by their key: the days back, or none for since the dataset was made.
+_PROVENANCE_DAYS: dict[str, int | None] = {"7d": 7, "30d": 30, "all": None}
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/provenance",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def dataset_provenance_route(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    graph: GraphDep,
+    studio_recipes: StudioRecipesDep,
+    recipe_runs: RecipeRunsDep,
+    handling_scheme: HandlingSchemeDep,
+    audit: AuditDep,
+    period: Annotated[Literal["7d", "30d", "all"], Query()] = "30d",
+) -> DatasetProvenance:
+    """Load data's provenance report (FC15; the prototype's `provrep`): where the dataset's items come from, by source, and the runs
+    of the period. Behind the dataset's own gate and `edit_pipelines`, the dataset map's right, as the loads list is.
+
+    The items are the graph's count as the reader (`dataset_items_by_load`: the access step in the store's query, rule 3), each
+    load's under the pipeline that ran it, read from the dataset's runs; a pipeline the reader's own listing does not hold
+    (`pipelines_of`) is never named, its items counted under other loads, and its runs not listed. A run's counts are withheld where
+    the reader may not view its source (`_schedule_run_view`). The runs are the period's whole, never cut (rule 2)."""
+    days = _PROVENANCE_DAYS[period]
+    now = datetime.now(UTC)
+    since = None if days is None else now - timedelta(days=days)
+    visible = pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+    every_run = await recipe_runs.of_dataset(dataset_id, since=None)
+    pipeline_of_load = {run.load_id: run.recipe_id for run in every_run if run.load_id is not None}
+    counted = await graph.dataset_items_by_load(dataset_id, principal)
+    by_pipeline: dict[str, int] = {}
+    merged = other = unloaded = 0
+    for key, items in counted.items():
+        if key is None:
+            unloaded += items
+            continue
+        recipe = pipeline_of_load.get(key) or pipeline_of_load.get(key.split(":", 1)[0])
+        if recipe is not None and recipe in visible:
+            by_pipeline[recipe] = by_pipeline.get(recipe, 0) + items
+        elif key.startswith("promotion-"):
+            merged += items
+        else:
+            other += items
+
+    def last_loaded(recipe_id: str) -> datetime | None:
+        done = [r.finished_at for r in every_run if r.recipe_id == recipe_id and r.finished_at is not None and r.outcome == "succeeded"]
+        return max(done) if done else None
+
+    sources = [
+        ItemsFromSource(kind="pipeline", name=visible[rid].label, items=n, last_loaded=last_loaded(rid))
+        for rid, n in sorted(by_pipeline.items(), key=lambda kv: (-kv[1], visible[kv[0]].label.casefold(), kv[0]))
+    ]
+    sources += [ItemsFromSource(kind=kind, items=n) for kind, n in (("merged", merged), ("other", other), ("none", unloaded)) if n > 0]
+    runs = [
+        ProvenanceRun(pipeline=visible[run.recipe_id].label, run=_schedule_run_view(run, principal, handling_scheme))
+        for run in every_run
+        if run.recipe_id in visible and (since is None or run.started_at >= since)
+    ]
+    await audit.record(principal=principal, action="read_dataset_provenance",
+                       resolved_query={"dataset_id": dataset_id, "period": period}, result_cardinality=len(sources))  # fmt: skip
+    return DatasetProvenance(period=period, since=since, sources=sources, total_items=sum(s.items for s in sources), runs=runs)
 
 
 def _schedule_run_view(

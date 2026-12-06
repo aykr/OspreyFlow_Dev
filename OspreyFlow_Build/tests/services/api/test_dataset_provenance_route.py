@@ -104,6 +104,13 @@ class _Graph:
         return {"L-visits-1:s1": 3, "L-visits-2:s1": 2, "L-calls-1:s1": 4, "L-south-1:s1": 6, "promotion-p1": 5, None: 1}
 
 
+class _Cases:
+    """`InvestigationStore` for `get_principal`: these readers hold no case (Load data asks none, R102)."""
+
+    async def list_for(self, principal: Principal) -> list[tuple[Any, str]]:
+        return []
+
+
 class _Audit:
     def __init__(self) -> None:
         self.entries: list[dict[str, Any]] = []
@@ -119,7 +126,7 @@ async def world(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[SimpleNamespac
     datasets.add(Dataset(id=SOUTH_DATASET, name="South's", owning_unit="south", created_at=NOW, created_by="seed"))
     graph, runs, audit = _Graph(), _Runs(), _Audit()
     state = {
-        "principal_resolver": _Resolver(), "datasets": datasets, "studio_recipes": _Recipes(), "recipe_runs": runs, "graph": graph,
+        "principal_resolver": _Resolver(), "investigations": _Cases(), "datasets": datasets, "studio_recipes": _Recipes(), "recipe_runs": runs, "graph": graph,
         "audit": audit, "handling_scheme": load_uk_le_scheme(),
     }  # fmt: skip
     for name, value in state.items():

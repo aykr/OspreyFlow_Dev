@@ -93,6 +93,10 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # the pages service's own (apps/pages/server/datasetMap.ts), and the workspace's generic dataset calls reach it by their shape.
     (r"^/v1/datasets/\{dataset_id\}/run-order$", frozenset({"ingest"}),
      "the Studio's dataset map (apps/pages/server/datasetMap.ts)"),
+    # FC15: a dataset's provenance report, Load data's step 5 (`edit_pipelines`, the Studio's right); the page is the pages
+    # service's own (apps/pages/server/provenance.ts). Without this row the catch-all put it in the Glass.
+    (r"^/v1/datasets/\{dataset_id\}/provenance$", frozenset({"ingest"}),
+     "Load data's provenance report (apps/pages/server/provenance.ts)"),
     # ADR-140 Amendment 24 (B1): a dataset's own ontology, read by the Studio's pipeline editor and dataset map with the map's
     # right (`edit_pipelines`). Without this row the catch-all put it in the Glass, offering `edit_pipelines` alone the Glass.
     (r"^/v1/datasets/\{dataset_id\}/ontology$", frozenset({"ingest"}),

@@ -29,6 +29,7 @@ from schemas.boards import ALL_MODELS as BOARD_MODELS  # noqa: E402
 from schemas.case_views import ALL_MODELS as CASE_VIEW_MODELS  # noqa: E402
 from schemas.compute import ALL_MODELS as COMPUTE_PORT_MODELS  # noqa: E402
 from schemas.dataset_load import ALL_MODELS as DATASET_LOAD_MODELS  # noqa: E402
+from schemas.provenance import ALL_MODELS as PROVENANCE_MODELS  # noqa: E402
 from schemas.dataset_model import ALL_MODELS as DATASET_MODEL_MODELS  # noqa: E402
 from schemas.deployment import ALL_MODELS as DEPLOYMENT_MODELS  # noqa: E402
 from schemas.domain import ALL_MODELS as DOMAIN_MODELS  # noqa: E402
@@ -103,6 +104,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     *RELEASE_MODELS,
     *RUN_ORDER_MODELS,
     *DATASET_LOAD_MODELS,
+    *PROVENANCE_MODELS,
     *QUESTION_MODELS,
     *SEARCH_MODELS,
     *BATCH_EXPANSION_MODELS,
