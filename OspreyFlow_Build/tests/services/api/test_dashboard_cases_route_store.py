@@ -13,7 +13,8 @@ Each invariant and the case that fails without it:
 - a case removed after it was chosen is no longer read (`test_a_removed_case_is_not_pulled`);
 - the Author's grant is gone: its route is refused and a grant row left from before opens nothing
   (`test_the_authors_grant_is_gone`);
-- a dashboard removed from Admin › Dashboards keeps no choice (`test_a_removed_dashboard_keeps_none`);
+- a dashboard removed from Admin › Dashboards keeps no choice
+  (`test_a_removed_dashboard_keeps_none`);
 - another unit's dashboard is not removed, nor its cases revoked: the same 404, before the mart is
   touched (rule 3: `test_another_units_dashboard_is_not_removed`).
 
@@ -73,8 +74,8 @@ class _Directory:
 
 
 class _NoMart:
-    """The reporting mart, which a removal past the unit gate would reach first (it stamps before the
-    identity provider is called). Reaching it at all is the failure."""
+    """The reporting mart, which a removal past the unit gate would reach first (it stamps before
+    the identity provider is called). Reaching it at all is the failure."""
 
     async def holds_rows(self, client_id: str) -> bool:
         raise AssertionError(f"the removal went past the unit gate to the mart for {client_id}")
