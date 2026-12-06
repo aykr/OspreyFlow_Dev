@@ -15,11 +15,18 @@ route receives (`SourceGovernanceInput`):
   a marking outside the scheme (refused, failing closed) — each its own case below;
 - the default-marking route changing with the shared check
   (`test_the_default_marking_route_refuses_and_accepts_as_before`);
-- ADR-140 Amendment 28: a handling code the editor may not receive set on a source
-  (`test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written`),
-  and the check refusing what it should accept: a code the editor holds
-  (`test_a_handling_code_the_editor_may_receive_is_accepted`), an edit that keeps the source's code
-  (`test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`).
+- ADR-140 Amendment 28 (as corrected by the conductor's C-2237: a code is judged as reading judges
+  it): a restricted code the editor may not receive
+  (`test_a_restricted_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written`),
+  one they receive but for another unit's rows
+  (`test_a_restricted_code_for_another_units_rows_is_refused`), a code the scheme does not hold
+  (`test_a_code_the_scheme_does_not_hold_is_refused`); and the check refusing what it should
+  accept: a restricted code the editor receives, in their own unit
+  (`test_a_restricted_code_the_editor_may_receive_is_accepted`), an open code from an editor who
+  receives none (`test_an_open_code_is_accepted_from_an_editor_who_receives_no_code`), an edit
+  that keeps the source's code (`test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`),
+  a registration with an open code by a registrant who receives none
+  (`test_a_registrant_who_receives_no_code_registers_a_p_source`).
 
 Refused means 422 `governance_marking_refused` with the `problems` in words, and the store, the
 flags, the following drafts and the audit trail untouched.
@@ -49,19 +56,11 @@ HANDLING = {
     "owning_unit": "unit-1",
 }
 PEOPLE = {
-    # Each may receive P, which every source here is registered with (Amendment 28 judges a
-    # registration's code too), and C, which the cases below set as an "other declaration"; neither
-    # may receive R.
-    "engineer": Principal(
-        id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"],
-        receivable_handling_codes=["P", "C"],
-    ),
+    "engineer": Principal(id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
     # Below the SECRET a source may be marked: they may not mark one above their own clearance.
-    "junior": Principal(
-        id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"],
-        receivable_handling_codes=["P", "C"],
-    ),
-    # ADR-140 Amendment 28: an engineer who may receive the handling code R, and no other.
+    "junior": Principal(id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"]),
+    # ADR-140 Amendment 28: an engineer who may receive the restricted code R. The engineer and the
+    # junior receive no code at all, and may still read, and so declare, the open codes P and C.
     "coded": Principal(
         id="cod-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"],
         receivable_handling_codes=["R"],
@@ -559,15 +558,16 @@ def test_an_edit_that_keeps_losing_the_race_is_told_to_try_again_and_writes_noth
     _nothing_else_happened(world)
 
 
-# --- ADR-140 Amendment 28: a handling code the person may receive -------------------------------
+# --- ADR-140 Amendment 28: a handling code judged as reading judges it --------------------------
 
-CODE_WORDS = (
-    "the handling code R is not one you may receive: a source's rows are never given a code the "
-    "person declaring it could not read"
+RESTRICTED_WORDS = (
+    "the handling code R is restricted to those who receive it, in the rows' own unit, and you "
+    "may not read rows given it: a source's rows are never given a code the person declaring it "
+    "could not read"
 )
 
 
-def test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written(
+def test_a_restricted_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written(
     world: SimpleNamespace,
 ) -> None:
     made = _register(world)
@@ -575,25 +575,82 @@ def test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_noth
     response = _edit(world, made["id"], HANDLING | {"handling_code": "R"})
     assert response.status_code == 422, response.text
     assert response.json()["error"] == "governance_marking_refused"
-    assert response.json()["problems"] == [CODE_WORDS]
+    assert response.json()["problems"] == [RESTRICTED_WORDS]
     assert world.sources._sources[made["id"]] == before
     _nothing_else_happened(world)
 
 
-def test_a_handling_code_the_editor_may_receive_is_accepted(world: SimpleNamespace) -> None:
+def test_a_restricted_code_for_another_units_rows_is_refused(world: SimpleNamespace) -> None:
+    """The coded engineer receives R, but rows of unit-2 (their owning unit and originator) given R
+    are readable only in unit-2: `principal_may_view`'s unit half."""
+    made = _register(world)
+    before = world.sources._sources[made["id"]]
+    away = HANDLING | {"handling_code": "R", "owning_unit": "unit-2", "originator": "unit-2"}
+    response = _edit(world, made["id"], away, who="coded")
+    assert response.status_code == 422, response.text
+    assert response.json()["problems"] == [RESTRICTED_WORDS]
+    assert world.sources._sources[made["id"]] == before
+    _nothing_else_happened(world)
+
+
+def test_a_code_the_scheme_does_not_hold_is_refused(world: SimpleNamespace) -> None:
+    made = _register(world)
+    before = world.sources._sources[made["id"]]
+    response = _edit(world, made["id"], HANDLING | {"handling_code": "X"})
+    assert response.status_code == 422, response.text
+    assert response.json()["problems"] == [
+        "the handling code X is not one of the uk-le handling scheme's codes"
+    ]
+    assert world.sources._sources[made["id"]] == before
+    _nothing_else_happened(world)
+
+
+def test_a_restricted_code_the_editor_may_receive_is_accepted(world: SimpleNamespace) -> None:
     made = _register(world)
     response = _edit(world, made["id"], HANDLING | {"handling_code": "R"}, who="coded")
     assert response.status_code == 200, response.text
     assert world.sources._sources[made["id"]].handling["handling_code"] == "R"
 
 
+@pytest.mark.parametrize("code", ["P", "C"])
+def test_an_open_code_is_accepted_from_an_editor_who_receives_no_code(
+    world: SimpleNamespace, code: str
+) -> None:
+    """C-2237: P and C rows are readable by anyone cleared, received or not, so an editor who
+    receives no code may declare them."""
+    made = _register(world)
+    start = "C" if code == "P" else "P"
+    world.sources._sources[made["id"]].handling["handling_code"] = start
+    response = _edit(world, made["id"], HANDLING | {"handling_code": code}, who="junior")
+    assert response.status_code == 200, response.text
+    assert world.sources._sources[made["id"]].handling["handling_code"] == code
+
+
 def test_an_edit_that_keeps_the_handling_code_is_not_newly_refused(world: SimpleNamespace) -> None:
-    """The source keeps P, which the coded engineer may not receive (they hold R alone): the edit
-    changes its legal basis alone, so the code is not judged again (as a marking left as it is is
+    """The source keeps R, given it by the coded engineer; the engineer, who does not receive R,
+    edits its legal basis alone, so the code is not judged again (as a marking left as it is is
     not)."""
     made = _register(world)
-    response = _edit(world, made["id"], dict(HANDLING), who="coded")
+    coded = _edit(world, made["id"], HANDLING | {"handling_code": "R"}, who="coded")
+    assert coded.status_code == 200
+    response = _edit(world, made["id"], HANDLING | {"handling_code": "R"})
     assert response.status_code == 200, response.text
+
+
+def test_a_kept_restricted_code_moved_to_another_units_rows_is_judged(
+    world: SimpleNamespace,
+) -> None:
+    """The code is kept but its units change: the rows would be readable only in unit-2, so the
+    code is judged again, and refused to the coded engineer of unit-1."""
+    made = _register(world)
+    coded = _edit(world, made["id"], HANDLING | {"handling_code": "R"}, who="coded")
+    assert coded.status_code == 200
+    before = world.sources._sources[made["id"]]
+    away = HANDLING | {"handling_code": "R", "owning_unit": "unit-2", "originator": "unit-2"}
+    response = _edit(world, made["id"], away, who="coded")
+    assert response.status_code == 422, response.text
+    assert response.json()["problems"] == [RESTRICTED_WORDS]
+    assert world.sources._sources[made["id"]] == before
 
 
 @pytest.mark.parametrize("without", [None, "", "absent"], ids=["null", "empty", "left-out"])
@@ -636,4 +693,24 @@ def test_a_registration_with_a_code_the_registrant_may_not_receive_is_refused(
         headers=_as("engineer"),
     )
     assert response.status_code == 422, response.text
-    assert response.json() == {"error": "source_marking_refused", "problems": [CODE_WORDS]}
+    assert response.json() == {"error": "source_marking_refused", "problems": [RESTRICTED_WORDS]}
+
+
+def test_a_registrant_who_receives_no_code_registers_a_p_source(world: SimpleNamespace) -> None:
+    """C-2237's red: the engineer receives no code at all, and P rows are readable by anyone
+    cleared, so registering a P source is accepted."""
+    assert PEOPLE["engineer"].receivable_handling_codes == []
+    (world.root / "uploaded" / "ds-a" / "open.csv").write_text("a\n1\n")
+    response = world.client.post(
+        "/v1/datasets/ds-a/sources",
+        json={
+            "connection_id": "files",
+            "name": "Open stays",
+            "location": str(world.root / "uploaded" / "ds-a" / "open.csv"),
+            "handling": HANDLING,
+            "legal_basis": "Synthetic demonstration",
+        },
+        headers=_as("engineer"),
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["handling"]["handling_code"] == "P"

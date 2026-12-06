@@ -39,8 +39,6 @@ from services.api.sources import InMemorySourceStore
 from schemas.domain import Principal
 
 TOKEN = "synthetic-telco-secret-9f3a"
-#: ADR-140 Amendment 28 (the conductor's ruling Q2): each person here may receive the code P every
-#: source is registered with, as a registrant must.
 HANDLING = {
     "classification": "OFFICIAL",
     "handling_code": "P",
@@ -48,7 +46,7 @@ HANDLING = {
     "owning_unit": "unit-1",
 }
 PEOPLE = {
-    name: Principal(id=pid, clearance="SECRET", org_unit=unit, roles=[role], receivable_handling_codes=["P"])
+    name: Principal(id=pid, clearance="SECRET", org_unit=unit, roles=[role])
     for name, pid, unit, role in (
         ("engineer", "eng-1", "unit-1", "data_engineer"),
         ("analyst", "ana-1", "unit-1", "analyst"),

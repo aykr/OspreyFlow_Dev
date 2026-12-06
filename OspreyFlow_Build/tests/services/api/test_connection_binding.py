@@ -47,17 +47,15 @@ from schemas.domain import Principal
 from schemas.sources import ApiRead
 
 TOKEN = "synthetic-telco-secret-9f3a"
-#: ADR-140 Amendment 28 (the conductor's ruling Q2): each person here may receive the code P every
-#: source is registered with, as a registrant must.
 HANDLING = {"classification": "OFFICIAL", "handling_code": "P", "originator": "unit-1",
             "owning_unit": "unit-1"}  # fmt: skip
 PEOPLE = {
-    "author_a": Principal(id="a-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"], receivable_handling_codes=["P"]),
+    "author_a": Principal(id="a-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
     # Of another unit, with a dataset of its own (ds-b): every dataset of a unit is reached by
     # every data engineer of it (R90, R102), so the one not reaching ds-a is another unit's. B
     # still reaches ds-b, so a refusal through ds-b is the binding's, not the dataset's.
-    "author_b": Principal(id="b-1", clearance="SECRET", org_unit="unit-2", roles=["data_engineer"], receivable_handling_codes=["P"]),
-    "admin": Principal(id="adm-1", clearance="SECRET", org_unit="unit-1", roles=["osprey-admin"], receivable_handling_codes=["P"]),
+    "author_b": Principal(id="b-1", clearance="SECRET", org_unit="unit-2", roles=["data_engineer"]),
+    "admin": Principal(id="adm-1", clearance="SECRET", org_unit="unit-1", roles=["osprey-admin"]),
 }
 CASES = {"a-1": {"case-a": ["ds-a"]}, "b-1": {"case-b": ["ds-b"]}, "adm-1": {}}
 
