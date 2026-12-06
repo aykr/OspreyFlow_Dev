@@ -2178,28 +2178,37 @@ there. Their clearance and handling codes are set here, with Access."
 ### 9.1 The Admin place
 
 **Admin** is one of the four places (key `A`); Home and the place switcher offer it to whoever holds
-one of its sections' rights. A side list groups its sections, each shown only to someone holding its
-right, and each section's routes refuse anyone without it, so hiding a section is never the control.
-Under the GOV.UK theme the list is a GOV.UK side navigation. A section not built yet is not a link: its name
-stands with a **Coming** tag, and what it will hold is written beneath it. Each person in **People and roles**
-has **Save** and, beside it, links to the person's other actions on a line beneath their name.
+one of its sections' rights. Admin's first page lists its sections as cards, under four headings: **People
+and access**, **Data**, **What people see** and **Running the service**. Each card is shown only to someone
+holding its section's right, and each section's routes refuse anyone without it, so hiding a section is never
+the control. A section not built yet is a card with no link: its name, and beneath it the word **Coming** and
+what it will hold.
+
+A section's page has a link back to Admin at its top, a small caption naming its group, and its own heading;
+it does not list the other sections. A page one level down, such as a unit, a dataset or a dashboard's cases,
+links back to its section instead. Each person in **People** has **Save** and, beside it, links to the
+person's other actions on a line beneath their name.
 
 | Group | Section | Right | What it does |
 | --- | --- | --- | --- |
-| People | **People and roles** | `manage_people` | Invite people; set their roles, clearance, unit and handling codes; the Super user preset; **Disable…** with its transfers (section 9.9), re-enable; reset a sign-in; remove an account; join someone the organisation's sign-in refused to their account (section 9.7); name an Author for a case that has none |
-| People | **Roles** | `manage_people` | The built-in roles and their rights; custom roles; teams, their leads and cover (sections 9.2 and 9.8) |
-| People | **Dashboard identities** | `manage_dashboards` | Register a dashboard's account (its secret shown once; on Entra ID, by its app registration's application id, with no secret shown), see when it last pulled, remove it |
+| People and access | **Organisation and units** | `manage_people` | The organisation's units, and the people, datasets and cases of each; a unit added, or removed when nothing belongs to it |
+| People and access | **People** | `manage_people` | Invite people; set their roles, clearance, unit and handling codes; the Super user preset; **Disable…** with its transfers (section 9.9), re-enable; reset a sign-in; remove an account; join someone the organisation's sign-in refused to their account (section 9.7); name an Author for a case that has none |
+| People and access | **Roles and rights** | `manage_people` | The built-in roles and their rights; custom roles; teams, their leads and cover (sections 9.2 and 9.8) |
+| People and access | **Grading scheme** | `administer_system` | The deployment's grading scheme, read-only, with **Copy the grading change command** (section 8) |
 | Data | **Datasets** | `administer_system` | Every dataset's kind, unit, highest marking, egress, promotion policy, Authors and linked cases (section 9.10) |
+| Data | **Cases** | `administer_system` | Every live case of your unit, the dataset it reads and its Authors, with **Change Author** |
 | Data | **Connections** | `administer_system` | The named connections pipelines read through: files, a SQL database, an HTTP API or JSON files |
-| Running | **Operations** | `operate_schedules` | Every scheduled or watched pipeline (pause, resume, run now, change its time, its runs), and promotions waiting for review (section 9.11) |
-| Running | **System** | `administer_system` | Each component's health, the models in use, the version and whether an update exists, and who dataset owners may be |
-| Running | **Models** | `manage_models` | Model engines, each job's model, their keys, limits and usage (section 10.1) |
-| Running | **Maps** | `manage_geospatial` | Map providers and their keys, the local basemap, prefetch areas (section 10a) |
-| Policies | **Grading scheme** | `administer_system` | The deployment's grading scheme, read-only, with **Copy the grading change command** (section 8) |
-| Policies | **Approval rights** (coming) | `administer_system` | Who may approve each kind of decision, and a warning where fewer than two can |
-| Policies | **Uploads** (coming) | `administer_system` | The largest picture an analyst may add, and the formats accepted |
-| Audit | **Audit** | `read_audit` | The audit log, filtered by who, what and when (section 9.11) |
-| Demo packs | **Demo packs** | `administer_system` | Which packs are loaded, and the command that adds one |
+| Data | **Models** | `manage_models` | Model engines, each job's model, their keys, limits and usage (section 10.1) |
+| Data | **Maps** | `manage_geospatial` | Map providers and their keys, the local basemap, prefetch areas (section 10a) |
+| Data | **Demo packs** | `administer_system` | Which packs are loaded, and the command that adds one |
+| What people see | **Menu** | `manage_people` | Which places and parts each role sees, and the order of the places |
+| What people see | **Dashboards** | `manage_dashboards` | Register a dashboard's account (its secret shown once; on Entra ID, by its app registration's application id, with no secret shown), choose the cases it pulls, see when it last pulled, remove it |
+| What people see | **Themes** | `administer_system` | The service's name, logo, banner, and header and footer links |
+| Running the service | **System** | `administer_system` | Each component's health, the models in use, the version and whether an update exists, and who dataset owners may be |
+| Running the service | **Operations** | `operate_schedules` | Every scheduled or watched pipeline (pause, resume, run now, change its time, its runs), and promotions waiting for review (section 9.11) |
+| Running the service | **Audit** | `read_audit` | The audit log, filtered by who, what and when (section 9.11) |
+| Running the service | **Approval rights** (coming) | `administer_system` | Who may approve each kind of decision, and a warning where fewer than two can |
+| Running the service | **Uploads** (coming) | `administer_system` | The largest picture an analyst may add, and the formats accepted |
 
 **The guides from Home.** Home links this guide under Admin's card (**Read the administration guide
 (PDF)**), the user guide under the Glass's and the developer guide under the Ingest Studio's, each only
