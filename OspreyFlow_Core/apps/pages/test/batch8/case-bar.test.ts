@@ -190,8 +190,9 @@ describe("the case bar on every case page (R50 B)", () => {
     expect(bar).not.toBeNull();
     expect(d.querySelector(".app-context-bar input[name='q']")).toBeNull();
     expectAsk(d.querySelector(".app-context-bar") as Element, "/cases/ask?case=c-quay", "search");
-    const boxes = Array.from(d.querySelectorAll("main input[name='q']")) as HTMLInputElement[];
-    expect(boxes).toHaveLength(1);
+    // A box is a field the reader types in: FE5's How are these connected? form keeps the words as a hidden field, which is no box.
+    const boxes = Array.from(d.querySelectorAll("main input[name='q']:not([type='hidden'])")) as HTMLInputElement[];
+    expect(boxes.length).toBe(1);
     expect(boxes[0]?.value).toBe("harbour");
     // The date fields' Day, Month and Year are each a group's own, named by its legend; every other label is said once.
     const labels = Array.from(d.querySelectorAll("main label")).map(words).filter((w) => !["Day", "Month", "Year"].includes(w));
