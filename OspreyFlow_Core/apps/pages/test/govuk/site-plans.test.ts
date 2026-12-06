@@ -251,9 +251,10 @@ describe("site plans (scenario MP, GG5e1)", () => {
       expect(res.text).not.toContain(UNSUPPORTED);
     }
     w.conduit.calls.splice(0);
-    const big = await upload(w, Buffer.concat([pngOf(800, 600), Buffer.alloc(MAX * 2)]));
+    // ADR-010 Amendment 3 decision 3: a site's plan has the page's own 50 MB cap, not the general upload cap (`MAX` here).
+    const big = await upload(w, Buffer.concat([pngOf(800, 600), Buffer.alloc(50 * 1024 * 1024)]));
     expect(big.status).toBe(413);
-    expect(mainText(big.text)).toContain(SITE_WORDS.tooLarge(MAX));
+    expect(mainText(big.text)).toContain(ADD_WORDS.tooLarge);
     expect(calls(w.conduit)).toEqual([]);
   });
 

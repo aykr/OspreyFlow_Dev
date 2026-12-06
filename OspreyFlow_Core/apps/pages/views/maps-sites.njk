@@ -80,7 +80,9 @@
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <input type="hidden" name="label" value="{{ view.typed.label }}">
 <input type="hidden" name="marking" value="{{ view.typed.marking }}">
-{{ fileUpload({ id: "site-image", name: "image", label: aw.plan, error: view.fieldErrors.image or false }) }}
+{#- SITE-STEP2: the page before the plan, as the upload's reader takes no field after the file (DR24). -#}
+{{ textField({ id: "site-page", name: "page", label: aw.page, hint: aw.pageHint, value: view.typed.page or "1", numeric: true, width: "short", error: view.fieldErrors.page or false }) }}
+{{ fileUpload({ id: "site-image", name: "image", label: aw.plan, hint: aw.planHint, error: view.fieldErrors.image or false }) }}
 {{ button({ text: aw.continue, attributes: { "data-site": "upload" } }) }}
 </form>
 {% elif view.step == 3 %}

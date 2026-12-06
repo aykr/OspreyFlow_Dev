@@ -44,6 +44,8 @@ export const sitesHref = (caseId: string): string => `${MAPS_PATH}?case=${q(case
 export const chooseHref = (caseId: string): string => `${MAPS_PATH}?case=${q(caseId)}&tab=map`;
 export const addHref = (caseId: string): string => `${MAPS_PATH}?case=${q(caseId)}&add=1`;
 export const pinHref = (caseId: string, siteId: string): string => `${MAPS_PATH}?case=${q(caseId)}&site=${q(siteId)}&pin=1`;
+/** SITE-STEP2: step 4 of a site placed from its own file's coordinates. */
+export const checkHref = (caseId: string, siteId: string): string => `${MAPS_PATH}?case=${q(caseId)}&site=${q(siteId)}&check=1`;
 
 type Ask = (conduit: Conduit, call: Call) => Promise<Reply>;
 
@@ -140,13 +142,15 @@ export function drawSites(req: Request, res: Response, caseId: string, read: Sit
 export interface Typed {
   label: string;
   marking: string;
+  /** SITE-STEP2: step 2's *Page, for a PDF*, as given. */
+  page?: string;
 }
 
-export type Field = "label" | "marking" | "image";
+export type Field = "label" | "marking" | "image" | "page";
 
 /** Steps 1 and 2. A problem with what was sent is said in the summary and at its field (REQ-008). */
 export function drawNaming(res: Response, caseId: string, step: 1 | 2, view: { markings?: string[]; typed?: Typed; field?: Field; problem?: string; refused?: { happened: string; todo: string }; markingsFailed?: boolean }, status = 200): void {
-  const anchor = view.field === "marking" ? "#site-marking" : view.field === "image" ? "#site-image" : "#site-label";
+  const anchor = view.field === "marking" ? "#site-marking" : view.field === "image" ? "#site-image" : view.field === "page" ? "#site-page" : "#site-label";
   render(res, status, caseId, "sites", {
     kind: "add",
     step,
