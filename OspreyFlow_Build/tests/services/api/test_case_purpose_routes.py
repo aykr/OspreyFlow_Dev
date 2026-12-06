@@ -6,6 +6,9 @@ service's own rules are `test_case_purpose.py`; the store's, `test_case_purpose_
 
 Each invariant and the case that fails without it:
 - a Viewer reads the purpose and questions (`test_a_viewer_reads_the_purpose`);
+- a reader without `investigate` (a Reports viewer, a Viewer of the case by R90) is refused the
+  read by the right, whatever their level, and nothing of the purpose is sent (R100, R103; ADR-112
+  Amendment 10; rule 4) (`test_a_reader_without_investigate_is_refused_the_purpose`);
 - an Editor's or a Viewer's change is refused 403, audited as a denial, nothing written
   (`test_a_non_author_cannot_change_the_purpose_and_nothing_is_written`);
 - someone with no level gets the missing case's 404, word for word, on every route (rule 4)
@@ -149,6 +152,26 @@ def test_a_viewer_reads_the_purpose(rig: _Rig) -> None:
         ],
     }  # fmt: skip
     assert rig.as_(EDITOR).client.get(f"{C}/purpose").status_code == 200
+
+
+#: A Reports viewer (R90: `read_cases`, no `investigate`) at each level the rig gives by id.
+REPORTS_VIEWERS = [
+    Principal(id=p.id, clearance="OFFICIAL", org_unit="unit-1", roles=["reports_viewer"])
+    for p in (VIEWER, EDITOR, AUTHOR)
+]
+
+
+@pytest.mark.parametrize("reader", REPORTS_VIEWERS, ids=["viewer", "editor", "author"])
+def test_a_reader_without_investigate_is_refused_the_purpose(rig: _Rig, reader: Principal) -> None:
+    """R100 and R103 (ADR-112 Amendment 10): the case's reads ask `investigate`, which a Reports
+    viewer does not hold. The purpose names the case's questions and the dossiers that answer them,
+    so it is refused by the right, as the brief's read is, and no part of it is sent (rule 4)."""
+    rig.as_(AUTHOR).client.put(f"{C}/purpose", json={"text": "Who moves the money?"})
+    rig.as_(AUTHOR).client.post(f"{C}/purpose/questions", json={"text": "Who orchestrates?"})
+    read = rig.as_(reader).client.get(f"{C}/purpose")
+    assert read.status_code == 403, read.text
+    assert read.json() == {"detail": {"error": "right_required", "right": "investigate"}}
+    assert "Who" not in read.text
 
 
 @pytest.mark.parametrize(("method", "path", "body"), WRITES)

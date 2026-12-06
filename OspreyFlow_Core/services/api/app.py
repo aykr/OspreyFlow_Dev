@@ -9462,10 +9462,7 @@ async def _purpose_changed(
         await _record_purpose_edit(history, case_id, principal)
 
 
-@app.get(
-    "/v1/investigations/{investigation_id}/purpose",
-    dependencies=[Depends(require_case_read())],
-)
+@app.get("/v1/investigations/{investigation_id}/purpose")
 async def get_case_purpose_route(
     investigation: InvestigationViewerDep, principal: PrincipalDep, case_purpose: CasePurposeDep
 ) -> CasePurpose:
