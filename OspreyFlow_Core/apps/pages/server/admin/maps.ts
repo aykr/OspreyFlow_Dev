@@ -52,7 +52,13 @@ declare module "express-session" {
 const SECTION_HREF = "/admin?section=maps";
 const ADD_HREF = SECTION_HREF + "&add=1";
 
+/** The pages one level down (a map, its forms and questions, the areas, the schedule, the checks): back to Maps, "Maps" their caption. */
+const ONE_DOWN = new Set(["provider", "provider-form", "remove", "remove-key", "area-form", "remove-area", "schedule", "operation", "add"]);
+
 function page(status: number, view: Record<string, unknown>, frame: boolean, extra: Record<string, unknown> = {}): SectionOutcome {
+  if (ONE_DOWN.has(view["kind"] as string) && extra["parent"] === undefined) {
+    extra = { ...extra, parent: { label: ADMIN_MAPS_WORDS.mapsCaption, href: SECTION_HREF, caption: ADMIN_MAPS_WORDS.mapsCaption } };
+  }
   return { kind: "page", status, template: "admin/maps", context: { title: ADMIN_MAPS_WORDS.title, page: "admin-maps", words: ADMIN_MAPS_WORDS, schedules: MAP_SCHEDULES, view, ...extra }, frame };
 }
 const unreadable = (status = 502): SectionOutcome => page(status, { kind: "unreadable" }, false);
@@ -145,8 +151,10 @@ function providerPage(status: number, provider: ProviderView, extra: { said?: st
     defaultAction: href + "&action=default",
     editHref: href + "&edit=1",
     sectionHref: SECTION_HREF,
+    verifyHref: SECTION_HREF + "&verify=1",
   };
-  return page(status, view, true, extra.error === undefined ? {} : { errorTitle: true });
+  // A map's own page has its name as its heading (the 6 December prototype).
+  return page(status, view, true, { title: provider.label, ...(extra.error === undefined ? {} : { errorTitle: true }) });
 }
 
 function providerForm(status: number, provider: ProviderView | null, error?: string): SectionOutcome {

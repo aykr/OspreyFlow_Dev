@@ -129,6 +129,10 @@ describe("Admin › Maps as the 6 December prototype (M1a)", () => {
     expect(said).toContain("Remove the key");
     expect(mainOf(hosted.text)).toMatch(/<input\b(?=[^>]*type="password")(?=[^>]*name="key")(?![^>]*value="[^"])[^>]*>/);
     expect(mainOf((await getAs(w, `${SECTION}&provider=local-streets`)).text)).not.toContain("<h2>Key</h2>");
+    // A key the installer named in osprey.yaml is said as such, never as one set here.
+    const ogc = textOf(mainOf((await getAs(w, `${SECTION}&provider=ogc-synthetic`)).text));
+    expect(ogc).toContain("Key from the installer's settings.");
+    expect(ogc).not.toContain("A key is set. It is never shown again.");
   });
 
   it("MG36: Remove, never for the default: the default says another must be made the default first; any other says what removal does to people who chose it and to site plans", async () => {

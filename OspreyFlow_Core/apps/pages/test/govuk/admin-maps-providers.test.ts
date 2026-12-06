@@ -85,7 +85,8 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     const page = await getAs(w, HOSTED);
     expect(page.status).toBe(200);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/me/rights", ...FRAME_READS]);
-    expect(textOf(mainOf(page.text))).toContain("Hosted tiles (synthetic) (hosted-synthetic)");
+    // A map's own page has its name as its heading (the 6 December prototype).
+    expect(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(mainOf(page.text))?.[1]?.trim()).toBe("Hosted tiles (synthetic)");
     const section = await getAs(w, SECTION);
     expect(mainOf(section.text)).toContain('href="/admin?section=maps&amp;provider=hosted-synthetic"');
     expect(mainOf(section.text)).toContain('href="/admin?section=maps&amp;add=1"');

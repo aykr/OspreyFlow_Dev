@@ -62,8 +62,8 @@ test.describe("Admin › Maps with scripts on", () => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=maps`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maps");
-      await expect(page.getByRole("table", { name: "Map providers", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Admin", "input: ", "button: Search", "a: Admin", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      await expect(page.getByRole("table", { name: "Base maps", exact: true })).toHaveCount(1);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Admin", "input: ", "button: Search", "a: Admin", "a: Local streets", "a: Hosted tiles (synthetic)", "a: OGC service (synthetic)", "a: Add a base map", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
       await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
       await page.keyboard.press("Enter");
@@ -78,18 +78,18 @@ test.describe("Admin › Maps with scripts on", () => {
     await withMaps(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=maps`);
-      await page.getByRole("link", { name: "Hosted tiles (synthetic) (hosted-synthetic)", exact: true }).focus();
+      await page.getByRole("link", { name: "Hosted tiles (synthetic)", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps&provider=hosted-synthetic$`));
       await page.locator("#key").focus();
       await page.keyboard.type("sk-test-0000-synthetic");
       // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Rotate the key", exact: true })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Replace the key", exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("the key is set");
       await expect(page.locator("#key")).toHaveValue("");
-      await page.getByRole("button", { name: "Make the default: Hosted tiles (synthetic)", exact: true }).focus();
+      await page.getByRole("button", { name: "Make this the default map", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("The map now opens on Hosted tiles (synthetic).");
       await page.getByRole("link", { name: "Edit Hosted tiles (synthetic)", exact: true }).focus();

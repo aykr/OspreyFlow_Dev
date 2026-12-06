@@ -37,11 +37,12 @@
 {% if view.kind == "maps" %}
 {% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
 {% endif %}<p>{{ words.lede }}</p>
-<h2>{{ words.providers }}</h2>
+{#- The 6 December prototype's base maps: each by its name (the default tagged), where its tiles come from, its detail, health, state. -#}
+<h2>{{ words.baseMaps }}</h2>
+{% set rows = [] %}{% for p in view.providers %}{% set nameCell %}<a href="/admin?section=maps&amp;provider={{ p.id | urlencode }}">{{ p.label }}</a>{% if p.isDefault %} <strong>{{ words.defaultTag }}</strong>{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: p.source }, { text: p.detail }, { text: p.state }, { text: p.live }]), rows) %}{% endfor %}
+{% call(head) heads(words.baseMapColumns) %}{{ table({ caption: words.baseMaps, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+<p><a href="{{ view.addHref }}">{{ words.addBaseMap }}</a></p>
 <p>{% if view.changedHere %}{{ words.changedHere }}{% else %}{{ words.asInstalled }}{% endif %}</p>
-{% set rows = [] %}{% for p in view.providers %}{% set nameCell %}<a href="/admin?section=maps&amp;provider={{ p.id | urlencode }}">{{ p.label }} ({{ p.id }})</a>{% if p.isDefault %}<br>{{ words.isDefault }}{% endif %}{% endset %}{% set attributionCell %}{{ p.attribution }}<br>{{ p.licence }}{% endset %}{% set keyCell %}{{ p.key }}{% if p.keyNote %} {{ p.keyNote }}{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: p.tier }, { html: attributionCell }, { html: keyCell }, { text: p.state }]), rows) %}{% endfor %}
-{% call(head) heads(words.providerColumns) %}{{ table({ caption: words.providersCaption, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
-<p><a href="{{ view.addHref }}">{{ words.addProvider }}</a></p>
 <h2>{{ words.basemap }}</h2>
 {% call(rows) rowsOf(view.basemaps.concat([view.glyphs])) %}{% call(head) heads(words.basemapColumns) %}{{ table({ caption: words.basemapCaption, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}{% endcall %}
 <p>{{ view.builderState }}</p>
@@ -64,23 +65,28 @@
 {% endif %}{% elif view.kind == "provider" %}
 {% set p = view.provider %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error, href: "#key" if p.offersKey else none }] }) }}
 {% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
-{% endif %}<h2>{{ p.label }} ({{ p.id }})</h2>
-{% if p.isDefault %}<p>{{ words.isDefault }}</p>
-{% endif %}{{ summaryList({ rows: [{ key: words.tierLabel, value: p.tier }, { key: words.attributionLabel, value: p.attribution + " " + p.licence }, { key: words.keyHeading, value: p.key + ((" " + p.keyNote) if p.keyNote else "") }, { key: words.stateLabel, value: p.state }] }) }}
+{% endif %}{% set healthCell %}{{ p.state }} <a href="{{ view.verifyHref }}">{{ words.checkNow }}</a>{% endset %}
+{{ summaryList({ rows: [{ key: words.sourceLabel, value: p.sourceSaid }, { key: words.creditLabel, value: p.attribution }, { key: words.licenceLabel, value: p.licence }, { key: words.detailLabel, value: p.detail }, { key: words.healthLabel, html: healthCell }, { key: words.stateLabel, value: p.live }] }) }}
+{% if p.isDefault %}<p>{{ words.defaultMapSaid }}</p>
+{% elif p.ready %}<form method="post" action="{{ view.defaultAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ button({ text: words.makeDefaultMap, kind: "secondary" }) }}
+</form>
+{% else %}<p>{{ words.defaultLater }}</p>
+{% endif %}{% if p.needsKey %}<h2>{{ words.keyPart }}</h2>
+<p>{% if p.keyState == "none" %}<strong>{{ words.keyNoneSaid }}</strong>{% elif p.keyState == "set" %}{{ words.keySetSaid }}{% else %}{{ p.key }}.{% endif %}</p>
 {% if p.offersKey %}<form method="post" action="{{ view.keyAction }}" autocomplete="off">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-{{ passwordField({ name: "key", label: words.keyLabel(p.label, p.keyState == "set"), hint: words.keyHint, error: view.error }) }}
-{{ button({ text: words.setKey(p.keyState == "set") }) }}
+{{ passwordField({ name: "key", label: words.keyFieldLabel(p.keyState == "set"), hint: words.keyFieldHint, error: view.error }) }}
+{{ button({ text: words.keyButton(p.keyState == "set") }) }}
 </form>
-{% endif %}{% if p.keyState == "set" %}<p><a href="{{ view.removeKeyHref }}" aria-label="{{ words.removeKeyLabel(p.label) }}">{{ words.removeKey }}</a></p>
-{% endif %}{% if not p.isDefault %}<form method="post" action="{{ view.defaultAction }}">
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-{{ button({ text: words.makeDefault, kind: "secondary" if p.offersKey else none, attributes: { "aria-label": words.makeDefaultLabel(p.label) } }) }}
-</form>
-{% endif %}<p><a href="{{ view.editHref }}" aria-label="{{ words.editLabel(p.label) }}">{{ words.editProvider }}</a></p>
-{% if not p.isDefault %}<p><a href="{{ view.removeHref }}" aria-label="{{ words.removeProviderLabel(p.label) }}">{{ words.removeProvider }}</a></p>
-{% endif %}<p><a href="{{ view.sectionHref }}">{{ words.backToMaps }}</a></p>
-{% elif view.kind == "provider-form" %}
+{% endif %}{% if p.keyState == "set" %}<p><a href="{{ view.removeKeyHref }}" aria-label="{{ words.removeKeyLabel(p.label) }}">{{ words.removeKeyWords }}</a></p>
+{% endif %}{% endif %}<p><a href="{{ view.editHref }}" aria-label="{{ words.editLabel(p.label) }}">{{ words.editProvider }}</a></p>
+{% if p.isDefault %}<p>{{ words.defaultKept }}</p>
+{% else %}<h2>{{ words.removePart }}</h2>
+<p>{{ words.removeSaid }}</p>
+<p><a href="{{ view.removeHref }}">{{ words.removeMap(p.label) }}</a></p>
+{% endif %}{% elif view.kind == "provider-form" %}
 {% set d = view.draft %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
 {% endif %}<h2>{% if view.provider %}{{ words.editTitle(view.provider.label) }}{% else %}{{ words.addTitle }}{% endif %}</h2>
 {% if view.provider and view.provider.keyState == "set" %}{{ inset({ text: words.addressRemovesKey }) }}

@@ -89,17 +89,16 @@ function rowsOf(html: string, caption: string): string[][] {
 const PEOPLE = ["Keyholder Synthetic", "Mapper Synthetic"];
 
 describe("Admin › Maps (the govuk tree)", () => {
-  it("MG1: each provider's tier and key in the React section's words, never an identifier; the default marked", async () => {
+  // The 6 December prototype (WP part A, M1a): the section lists base maps by name, the default tagged; a map's key is said on its own
+  // page (MG35), in words, never a key state's code.
+  it("MG1: each base map by its name and source in words, never an identifier; the default tagged; its health in the section's words", async () => {
     const res = await getAs(await world(), SECTION);
     expect(res.status).toBe(200);
-    const rows = rowsOf(res.text, ADMIN_MAPS_WORDS.providersCaption);
-    expect(rows.map((r) => r[0])).toEqual([`Local streets (local-streets) ${ADMIN_MAPS_WORDS.isDefault}`, "Hosted tiles (synthetic) (hosted-synthetic)", "OGC service (synthetic) (ogc-synthetic)"]);
-    expect(rows.map((r) => r[1])).toEqual(["Tier 1: OpenStreetMap, built here", "Tier 3: hosted, through the Conduit", "Tier 4: an OGC service"]);
-    expect(rows.map((r) => r[3]?.split(" Set on ")[0])).toEqual(["No key needed", "Key set", "Key from the installer's settings"]);
-    expect(rows[1]?.[3]).toContain("Set on 21 Nov 2026");
-    expect(rows[0]?.[2]).toBe("© OpenStreetMap contributors ODbL-1.0: © OpenStreetMap contributors");
-    expect(rows.map((r) => r[4])).toEqual(["Ready", "Ready", "A key is named in osprey.yaml"]);
-    for (const row of rows) expect(row[3]).not.toMatch(/^(?:set|env|none)\b/);
+    const rows = rowsOf(res.text, ADMIN_MAPS_WORDS.baseMaps);
+    expect(rows.map((r) => r[0])).toEqual([`Local streets ${ADMIN_MAPS_WORDS.defaultTag}`, "Hosted tiles (synthetic)", "OGC service (synthetic)"]);
+    expect(rows.map((r) => r[1])).toEqual(["A tile file on this server", "A tile server", "An OGC map service"]);
+    expect(rows.map((r) => r[3])).toEqual(["Ready", "Ready", "A key is named in osprey.yaml"]);
+    for (const row of rows) expect(row.join(" ")).not.toMatch(/\((?:local-streets|hosted-synthetic|ogc-synthetic)\)|\b(?:set|env|none)\b/);
     expect(textOf(mainOf(res.text))).toContain(ADMIN_MAPS_WORDS.changedHere);
   });
 

@@ -11,7 +11,37 @@ import { MAP_KEY_WORDS, MAP_SCHEDULES, MAP_TIER_WORDS, formatNumber, utcStampOf 
 
 export const ADMIN_MAPS_WORDS = {
   title: "Admin: Maps",
-  lede: "The basemap providers analysts' maps are drawn from, each with its tier, attribution and licence, where its key is, and its state; the local basemap; and the areas whose tiles are fetched ahead of use. A key is kept by the Conduit alone: it is never shown again, never sent back and never in the audit log. Every change is recorded there.",
+  // The 6 December prototype's Maps (WP part A, M1a): the base maps people choose from, then the rest the section has kept.
+  lede: "The base maps people choose from in Maps and sites, and the site plans pinned onto them. Every change here is audited.",
+  baseMaps: "Base maps",
+  baseMapColumns: ["Map", "Source", "Detail", "Health", "State"],
+  defaultTag: "Default",
+  addBaseMap: "Add a base map",
+  sources: { file: "A tile file on this server", server: "A tile server", ogc: "An OGC map service" },
+  levels: (min: number, max: number): string => `Levels ${min} to ${max}`,
+  everyLevel: "Every level its source has",
+  live: "Live",
+  notLive: "Not live",
+  sourceLabel: "Source",
+  creditLabel: "Credit shown on the map",
+  detailLabel: "Detail",
+  healthLabel: "Health",
+  checkNow: "Check now",
+  defaultMapSaid: "This is the default map. People see it first; they can choose another in Maps and sites.",
+  defaultLater: "It can be made the default once it is live.",
+  makeDefaultMap: "Make this the default map",
+  keyPart: "Key",
+  keySetSaid: "A key is set. It is never shown again.",
+  keyNoneSaid: "No key is set. The map cannot be used until one is.",
+  keyFieldLabel: (set: boolean): string => (set ? "New key" : "Key"),
+  keyFieldHint: "Paste the key from the map provider. It takes effect straight away.",
+  keyButton: (set: boolean): string => (set ? "Replace the key" : "Save the key"),
+  removeKeyWords: "Remove the key",
+  removePart: "Remove this map",
+  removeSaid: "People who chose it see the default map instead. Site plans are pinned by their own points, so they stay on whichever map is open.",
+  removeMap: (label: string): string => `Remove ${label}`,
+  defaultKept: "The default map cannot be removed. Make another map the default first.",
+  mapsCaption: "Maps",
   providers: "Providers",
   providersCaption: "Map providers",
   providerColumns: ["Provider", "Tier", "Attribution and licence", "Key", "State"],
@@ -325,6 +355,12 @@ export interface ProviderRow {
   state: string;
   /** For the write parts (AD3s): whether it needs a key, and where its key is now. */
   needsKey: boolean;
+  /** The 6 December prototype's columns: where its tiles come from (and, for a file, which), its detail levels, whether it is live. */
+  source: string;
+  sourceSaid: string;
+  detail: string;
+  live: string;
+  ready: boolean;
   keyState: keyof typeof MAP_KEY_WORDS;
 }
 
@@ -341,6 +377,17 @@ export interface MapsView {
   areaNames: string[];
   regions: string[];
   fetchable: boolean;
+}
+
+/** Where a base map's tiles come from, in words: a tile file on this server (and which), an OGC service, or a tile server. */
+function sourceOf(p: Record<string, unknown>): { source: string; sourceSaid: string } {
+  const source = isString(p["source"]) ? p["source"] : "";
+  if (source.startsWith("file://")) {
+    const file = source.slice("file://".length).split("/").pop() ?? "";
+    return { source: ADMIN_MAPS_WORDS.sources.file, sourceSaid: `${ADMIN_MAPS_WORDS.sources.file}: ${file}` };
+  }
+  const words = isString(p["service"]) ? ADMIN_MAPS_WORDS.sources.ogc : ADMIN_MAPS_WORDS.sources.server;
+  return { source: words, sourceSaid: words };
 }
 
 export function mapsView(body: unknown): MapsView | undefined {
@@ -368,6 +415,10 @@ export function mapsView(body: unknown): MapsView | undefined {
       state: row["state"],
       needsKey: row["needs_key"],
       keyState,
+      ...sourceOf(p),
+      detail: isNumber(p["zoom_min"]) && isNumber(p["zoom_max"]) ? ADMIN_MAPS_WORDS.levels(p["zoom_min"], p["zoom_max"]) : ADMIN_MAPS_WORDS.everyLevel,
+      live: row["ready"] === true ? ADMIN_MAPS_WORDS.live : ADMIN_MAPS_WORDS.notLive,
+      ready: row["ready"] === true,
     });
   }
   const basemap = body["basemap"];
