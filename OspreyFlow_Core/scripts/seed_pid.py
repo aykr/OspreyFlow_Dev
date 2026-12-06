@@ -159,6 +159,7 @@ from services.ingest.load_revert import (
 from services.ingest.pipeline import pipeline_run_violations
 from services.ingest.recipe_loader import load_recipe
 from services.ingest.recipe_rules import RecipeRuleError
+from services.ingest.watermark import RefreshRead
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -402,6 +403,42 @@ def listed_folder(root: Path) -> Path:
 def incoming_folder(root: Path) -> Path:
     """Beneath the listed folder, where the listing does not look: batch 2 waits here."""
     return listed_folder(root) / INCOMING
+
+
+#: WP-DEMO for FC15 part 2 (ADR-110 Amendment 21): the pipeline the seed refreshes once as
+#: a full snapshot with its last row dropped, so Load data's provenance report shows a real
+#: Rows withdrawn on the Preview. One source, its row keys kept (`deduplicate`).
+WITHDRAWAL_FILE = "pid_number_owners.csv"
+
+
+def without_last_row(source: Path, into: Path) -> Path:
+    """The source file less its last row, the header and every other row as they were,
+    written to `into`."""
+    lines = source.read_text(encoding="utf-8").splitlines(keepends=True)
+    into.parent.mkdir(parents=True, exist_ok=True)
+    into.write_text("".join(lines[:-1] if len(lines) > 2 else lines), encoding="utf-8")
+    return into
+
+
+async def seed_one_withdrawal(
+    stages: Sequence[Resolved],
+    *,
+    root: Path,
+    refreshed_before: bool,
+    run: Callable[..., Awaitable[Any]],
+) -> Any:
+    """Refreshes `WITHDRAWAL_FILE`'s stage once, as a full snapshot that withdraws dropped
+    rows, from a copy of its file less its last row beneath the listed folder (where the
+    Studio's listing does not look). Nothing when a refresh is already in the ledger, or the
+    seed has no such stage."""
+    stage = next((item for item in stages if item.stage.file == WITHDRAWAL_FILE), None)
+    if refreshed_before or stage is None:
+        return None
+    dropped = without_last_row(
+        Path(stage.source), incoming_folder(root) / f"refresh-{WITHDRAWAL_FILE}"
+    )
+    refresh = RefreshRead(source_id=stage.recipe_id, mode="snapshot", dropped_rows="withdraw")
+    return await run(stage, source_location=str(dropped), refresh=refresh)
 
 
 def source_of(root: Path, file: str) -> str:
@@ -2495,6 +2532,35 @@ async def _seed_into(
             return report
 
         results = await run_stages(stages, loaded, run=one, standing_of=standing_of)
+
+        # WP-DEMO for FC15 part 2: one full-snapshot refresh with a row dropped, once, so
+        # Rows withdrawn has a real figure.
+        async def refreshed(
+            item: Resolved, *, source_location: str, refresh: RefreshRead
+        ) -> LoadReport | PipelineRunReport:
+            return await run_recipe_as(
+                deps,
+                principal=principal,
+                recipe=entered[item.recipe_id],
+                investigation_id=FOLDER,
+                source_location=source_location,
+                trigger="source_refresh",
+                refresh=refresh,
+            )
+
+        owners = next((item for item in stages if item.stage.file == WITHDRAWAL_FILE), None)
+        before = owners is not None and any(
+            r.trigger == "source_refresh"
+            for r in await resources.recipe_runs.for_recipe(owners.recipe_id, limit=500)
+        )
+        withdrew = await seed_one_withdrawal(
+            stages, root=root, refreshed_before=before, run=refreshed
+        )
+        if withdrew is not None:
+            print(
+                f"  Number owners refreshed as a full snapshot: "
+                f"{withdrew.rows_withdrawn} row(s) withdrawn (FC15's Rows withdrawn)."
+            )
 
         async def present(source: str, link_type: str, target: str) -> bool:
             star = await resources.graph.expand(
