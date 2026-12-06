@@ -1407,8 +1407,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     places_shown_store = await places_shown_module.PlacesShownStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
     case_brief_store = await CaseBriefStore.connect(config.postgres.dsn)
-    # R97 (FS5): the case's purpose and questions; after the brief's store, whose briefs its first
-    # start migrates.
+    # R97 (FS5): the case's purpose and questions. No start migrates the briefs: FE11 does, once, as
+    # it removes the brief's writes (the conductor's ruling on the FS5 review, M3).
     case_purpose_store = await CasePurposeStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
     link_type_store = await LinkTypeProposalStore.connect(config.postgres.dsn)

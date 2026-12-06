@@ -25,11 +25,15 @@ question, an answer naming no dossier and one naming more than ten are each refu
 (`with_*`), applied under a row lock in Postgres (`CasePurposeStore`) and under a lock in memory
 (`InMemoryCasePurposes`), so a limit cannot differ between them (rule 15).
 
-**The migration.** At its first start the Postgres store makes each case brief already held into the
-case's purpose (`purpose_from_brief`): the priority the purpose, each requirement a question with
+**The migration, held until FE11** (the conductor's ruling on the FS5 review, M3, option (b)). No
+start runs it, and the brief stays the record while its page is the only one. FE11 runs it once
+(`CasePurposeStore.migrate_briefs`) as it removes the brief's writes, with FS2's dossiers, and
+follows the draft: one dossier per answered requirement, titled with its text, so no answered
+question names no dossier. As written here, it makes each case brief into the case's purpose
+(`purpose_from_brief`): the priority the purpose, each requirement a question with
 its status, an assessment attached a dossier the answer names (R97 Decision 3: an assessment becomes
 a dossier, and FS2 keeps its id), and a trend, pattern or view attached carried aside for FS2, never
-dropped. A case that already has a purpose is left alone, so a second start migrates nothing twice.
+dropped. A case that already has a purpose is left alone, so a second run migrates nothing twice.
 Until FS2's dossier store lands, a dossier is resolved through the assessments (`app.py`).
 """
 
@@ -375,15 +379,23 @@ class CasePurposeStore:
         self._pool = pool
 
     @classmethod
-    async def connect(cls, dsn: str, *, migrate: bool = True) -> CasePurposeStore:
-        """`migrate=False` is for a test that writes a purpose before the migration first runs."""
+    async def connect(cls, dsn: str) -> CasePurposeStore:
+        """Makes the table; migrates nothing (the FS5 review, M3: `migrate_briefs` is FE11's)."""
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(97097)")
             await conn.execute(_BOOTSTRAP_SQL)
-            if migrate and await conn.fetchval("SELECT to_regclass('case_briefs')") is not None:
-                await _migrate_briefs(conn)
         return cls(pool)
+
+    async def migrate_briefs(self) -> int:
+        """Each brief of a case with no purpose yet becomes its purpose; how many were made. Run by
+        nothing at start: FE11 runs it once, as it removes the brief's writes, with FS2's dossiers
+        (the conductor's ruling on the FS5 review, M3). Until then the brief is the record."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(97097)")
+            if await conn.fetchval("SELECT to_regclass('case_briefs')") is None:
+                return 0
+            return await _migrate_briefs(conn)
 
     async def close(self) -> None:
         await self._pool.close()
@@ -429,23 +441,27 @@ class CasePurposeStore:
         return changed
 
 
-async def _migrate_briefs(conn: asyncpg.Connection) -> None:
+async def _migrate_briefs(conn: asyncpg.Connection) -> int:
     """Each brief of a case with no purpose yet becomes its purpose; a case with one is left alone.
-    Run under the store's advisory lock, inside its transaction."""
+    Run under the store's advisory lock, inside its transaction. How many were made."""
     rows = await conn.fetch(
         "SELECT b.brief FROM case_briefs b "
         "WHERE NOT EXISTS "
         "(SELECT 1 FROM case_purposes p WHERE p.investigation_id = b.investigation_id)"
     )
+    count = 0
     for row in rows:
         made = purpose_from_brief(StoredBrief.model_validate_json(row["brief"]))
-        await conn.execute(
+        written = await conn.fetchval(
             "INSERT INTO case_purposes (investigation_id, purpose, updated_at) "
-            "VALUES ($1, $2, $3) ON CONFLICT (investigation_id) DO NOTHING",
+            "VALUES ($1, $2, $3) ON CONFLICT (investigation_id) DO NOTHING "
+            "RETURNING investigation_id",
             made.investigation_id,
             made.model_dump_json(),
             datetime.now(UTC),
         )
+        count += written is not None
+    return count
 
 
 # --- the wire form --------------------------------------------------------------------------
