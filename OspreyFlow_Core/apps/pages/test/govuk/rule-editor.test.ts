@@ -27,6 +27,9 @@
  *  - a pattern rule's severity not chosen, not sent, sent when not offered, or not said on its draft (S4)           -> RP6
  *  - a pattern rule's own page saying its cap in nodes, or that it runs anything but After each load is saved     -> RP7
  *  - a pattern rule's own page not saying its severity (the S4 review's S2)                                       -> RP8
+ *  - a pattern rule's severity listed in another order than the prototype's High, Medium, Low (S3)                 -> RP9
+ *  - the drawn pattern not shown on a pattern rule's new page or its draft (S3)                                -> RP10
+ *  - Write a new rule saying no sentence before a save, or asking one of anything but the form's choices (S3)  -> RS5
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -435,6 +438,26 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     const rows = Array.from(doc(page.html).querySelectorAll("main dt")).map((dt) => [(dt.textContent ?? "").trim(), (dt.nextElementSibling?.textContent ?? "").replace(/\s+/g, " ").trim()]);
     expect(rows).toContainEqual(["What it looks for", "matches of the drawn pattern (a pattern saved in the Query builder), up to 200 items: a high-severity alert"]);
   });
+
+  it("RP9 (the S4 review's S3; the prototype's step 4): a pattern rule's severity is listed High, Medium, Low", async () => {
+    const page = await openPage(NEW_PATTERN, { recording: with_(PATTERNS) });
+    const labels = Array.from(doc(page.html).querySelectorAll("input[name=severity]")).map((i) => (doc(page.html).querySelector(`label[for="${i.id}"]`)?.textContent ?? "").trim());
+    expect(labels).toEqual(["High", "Medium", "Low"]);
+  });
+
+  it("RP10 (the S4 review's S3; the prototype's step 4): the drawn pattern is shown in words on its new page and on its draft", async () => {
+    const drawn = {
+      nodes: [{ var: "a", entity_type: "Person" }, { var: "b", entity_type: "Phone" }, { var: "c", entity_type: "Person" }],
+      edges: [{ edge_type: "CALLED", from_var: "a", to_var: "b" }, { edge_type: "USES", from_var: "c", to_var: "b" }],
+    };
+    const listed = { [`GET /v1/investigations/${CASE}/patterns`]: { patterns: [{ id: "sp-1", pattern_id: "pat-ring", version: 2, name: "Phone ring round Wing F", owner_id: "sub-writer", created_at: "2026-12-01T09:00:00Z", definition: drawn }] } };
+    const words = "Person ─ called → Phone ← uses ─ Person";
+    const page = await openPage(NEW_PATTERN, { recording: with_({ ...PATTERNS, ...listed }) });
+    expect(page.text).toContain(words);
+    const draft = await openPage(PATTERN_PAGE, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, ...listed }) });
+    expect(draft.status).toBe(200);
+    expect(draft.text).toContain(`The drawn pattern: ${words}`);
+  });
 });
 
 describe("the area drawn on a map, with scripts on (R113, part 4)", () => {
@@ -543,5 +566,19 @@ describe("the rule, as a sentence (the pages review's S4; the prototype's steps 
     expect(show(noInvestigate)).toBeUndefined();
     // The writer who may open it is offered it (RS1).
     expect(show(await openPage(DRAFT, { recording: REC }))).toBe(`/cases/patterns?case=${CASE}&pattern=pat-ed-1`);
+  });
+
+  it("RS5 (the S4 review's S3; the prototype's step 2): Write a new rule says the rule as one sentence before any save, from the choices as they stand", async () => {
+    // The route's answer for the new page's own sentence, recorded from a run of the route (`~/v075-scripts/b6/record_compile.py`).
+    const words = "When a Person, raise a medium-severity alert for the case team, after each load commits.";
+    const page = await openPage(NEW, { recording: with_({ [`POST ${R}/sentence/compile`]: { pattern: { nodes: [{ var: "subject", entity_type: "Person", node_id: null, where: {} }], edges: [], limit: 50000 }, words } }) });
+    expect(page.status).toBe(200);
+    const d = doc(page.html);
+    expect(Array.from(d.querySelectorAll("main h2")).map((h) => (h.textContent ?? "").trim())).toContain("The rule, as a sentence");
+    expect(page.text).toContain(words);
+    // What was asked is the form's own choices, nothing saved: the first subject, Medium, the case team, after each load.
+    expect(sent(page, `POST ${R}/sentence/compile`)).toEqual([{ conditions: [], subject: "Person", severity: "medium", team: "case", runs: "post_commit", on_hit: "load", scope: "this_case" }]);
+    expect(called(page, `POST ${R}/drafts`)).toEqual([]);
+    await checkPage(page);
   });
 });
