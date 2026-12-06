@@ -1023,3 +1023,59 @@ def test_a_cases_highest_is_the_highest_it_reads_or_the_schemes_for_none_or_unkn
     assert case_highest(["OFFICIAL", "OFFICIAL-SENSITIVE", "OFFICIAL"], order) == "OFFICIAL-SENSITIVE"
     assert case_highest([], order) == "SECRET"
     assert case_highest(["OFFICIAL", "TOP SECRET"], order) == "SECRET"
+
+
+# --- C3 review M2(a): nobody left able to manage the organisation ---------------------------------
+# Once no enabled person holds manage_organisation, nobody can ever give it again (an
+# administration right is given only by its holder), so each change that would take the last
+# holder's right away is refused in words, as the people managers' lock-out is. A deployment where
+# nobody holds it yet (Lite) is not refused anything.
+
+
+def _holder(pid: str = "org-1") -> None:
+    _person(pid, ["osprey-admin", "right:manage_organisation"])
+
+
+def test_a_non_holder_taking_the_last_holders_right_is_refused(world: SimpleNamespace) -> None:
+    _holder()
+    answer = _give(world, "ppl-1", "org-1", ["osprey-admin"])
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["detail"]["error"] == "locks_out_organisation"
+    assert "nobody able to manage the organisation" in answer.json()["detail"]["message"]
+    assert "right:manage_organisation" in PEOPLE["org-1"].roles
+
+
+def test_a_non_holder_giving_themselves_manage_the_organisation_is_refused(
+    world: SimpleNamespace,
+) -> None:
+    answer = _give(world, "ppl-1", "ppl-1", ["right:manage_people", "right:manage_organisation"])
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["detail"]["error"] == "beyond_your_rights"
+    assert PEOPLE["ppl-1"].roles == ["right:manage_people"]
+
+
+def test_a_custom_role_change_that_leaves_no_holder_is_refused(world: SimpleNamespace) -> None:
+    world.roles.seed("r4", "Organisation desk", [Right.MANAGE_ORGANISATION])
+    _person("org-2", ["osprey-admin", "role:r4"])
+    answer = world.client.put("/v1/admin/roles/r4", json={"name": "Organisation desk",
+                              "rights": ["investigate"]}, headers=_as("adm-1"))  # fmt: skip
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["detail"]["error"] == "locks_out_organisation"
+
+
+def test_disabling_the_last_holder_is_refused(world: SimpleNamespace) -> None:
+    _holder()
+    answer = _disable(world, [], who="org-1")
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["detail"]["error"] == "locks_out_organisation"
+    assert PEOPLE["org-1"].enabled
+
+
+def test_nothing_is_refused_where_nobody_holds_it_yet(world: SimpleNamespace) -> None:
+    assert _give(world, "adm-1", "eng-1", ["data_engineer", "analyst"]).status_code == 200
+
+
+def test_a_second_holder_may_lose_it(world: SimpleNamespace) -> None:
+    _holder()
+    _holder("org-2")
+    assert _give(world, "org-1", "org-2", ["osprey-admin"]).status_code == 200
