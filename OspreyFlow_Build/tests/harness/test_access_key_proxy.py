@@ -15,6 +15,7 @@ without one. `gate/B-proxy-*.raw.txt` has the runs, red and green. The proxy its
 from __future__ import annotations
 
 import os
+import tempfile
 import subprocess
 import time
 from pathlib import Path
@@ -294,7 +295,7 @@ def test_a_deployment_that_does_not_ask_is_answered_as_before(tmp_path: Path) ->
     port, plain = free_port(), free_port()
     process = run_caddy(write_caddyfile(tmp_path, port, plain, stand_in.server_address[1], ask=False), port)
     try:
-        status, fields = Proxy(port, stand_in, "").ask(HOST, "/")
+        status, fields = Proxy(port, stand_in, "", tmp_path).ask(HOST, "/")
         assert status == 200
         assert "x-robots-tag" not in fields and "set-cookie" not in fields
     finally:
@@ -367,7 +368,7 @@ def test_a_file_left_at_a_shared_path_never_stops_a_request(tmp_path: Path) -> N
     failed the request with curl's exit 23. The body is the test's own, in its own folder (`tmp_path`)."""
     stand_in = stand_in_server()
     port, plain = free_port(), free_port()
-    left = Path(os.environ.get("TMPDIR", "/tmp")) / f"osprey-proxy-body-{port}"
+    left = Path(tempfile.gettempdir()) / f"osprey-proxy-body-{port}"
     left.write_bytes(b"another run's")
     left.chmod(0o444)
     process = run_caddy(write_caddyfile(tmp_path, port, plain, stand_in.server_address[1], ask=False), port)
