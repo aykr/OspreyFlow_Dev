@@ -17,6 +17,7 @@
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/problem.njk" import problem %}
+{% from "ui/radios.njk" import radios %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
 {% block content %}
@@ -24,6 +25,18 @@
 {% if view.window.refused %}<div tabindex="-1" autofocus data-part="window-problem">{{ errorSummary({ title: words.windowProblem, errors: [{ text: view.window.refused, href: "#timeline-window-" + view.window.field }] }) }}</div>{% endif %}
 <{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ title }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 <p>{{ words.utc }}</p>
+{#- FC6 part 3: Play and Speed, hidden until the timeline module shows them (as the map trail's player is), on a page that offers week by
+    week. With scripts off, Show one week at a time and each week's Previous week and Next week do what Play does. It is outside the
+    part a step swaps, so it keeps the focus while the weeks change. -#}
+{% if view.play %}<section id="timeline-player" aria-labelledby="timeline-player-heading" hidden>
+<h2 id="timeline-player-heading">{{ words.playerHeading }}</h2>
+{{ button({ text: words.play.play, type: "button", kind: "secondary", attributes: { "data-timeline": "play", "aria-pressed": "false" } }) }}
+{% set speeds = [] %}{% for speed in words.speeds %}{% set speeds = (speeds.push({ value: speed.value, text: speed.text, checked: speed.value == "1000" }), speeds) %}{% endfor %}
+{{ radios({ name: "timeline_speed", id: "timeline-speed", legend: words.speedLegend, items: speeds }) }}
+<p id="timeline-player-said" aria-live="polite"></p>
+</section>{% endif %}
+{#- The part a step swaps: everything from the views to the body, the same on every page of the timeline. -#}
+<div data-part="stepped">
 <nav aria-label="{{ words.views }}">
 <ul>
 {% for choice in view.views %}<li>{% if choice.href %}<a href="{{ choice.href }}">{{ choice.text }}</a>{% else %}<strong aria-current="page">{{ choice.text }}</strong>{% endif %}</li>
@@ -45,8 +58,8 @@
 {% if view.week %}<section aria-labelledby="week-heading">
 <h2 id="week-heading">{{ view.week.heading }}</h2>
 <nav aria-label="{{ words.weeks }}"><ul>
-<li><a href="{{ view.week.previousWeek }}">{{ words.previousWeek }}</a></li>
-<li><a href="{{ view.week.nextWeek }}">{{ words.nextWeek }}</a></li>
+<li><a href="{{ view.week.previousWeek }}" data-week="previous">{{ words.previousWeek }}</a></li>
+<li><a href="{{ view.week.nextWeek }}" data-week="next">{{ words.nextWeek }}</a></li>
 </ul></nav>
 {% if view.week.lines.length %}<ul>
 {% for line in view.week.lines %}<li>{{ line.when }} · {{ line.kind }}: <a href="{{ line.href }}">{{ line.what }}</a></li>
@@ -54,7 +67,7 @@
 {% if view.week.showing %}<p>{{ view.week.showing }}</p>
 <p><a href="{{ view.week.next }}">{{ words.nextPage }}</a></p>{% endif %}
 </section>
-{% elif view.weekByWeek %}<p><a href="{{ view.weekByWeek }}">{{ words.weekByWeek }}</a></p>
+{% elif view.weekByWeek %}<p><a href="{{ view.weekByWeek }}" data-week="first">{{ words.weekByWeek }}</a></p>
 {% endif %}
 {#- FC6: the chosen event: what happened, its kind and when, each item a link to it on the graph, and the graph with both. -#}
 {% if view.event %}<section aria-labelledby="event-heading">
@@ -109,6 +122,7 @@
 {% elif body.kind == "none" %}
 {{ emptyState({ text: body.sentence }) }}
 {% endif %}
+</div>
 <p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "right" %}
@@ -126,3 +140,6 @@
 <p><a href="/">{{ words.back }}</a></p>
 {% endif %}
 {% endblock %}
+{#- FC6 part 3: the timeline module, with its data block, only where there is a week by week to play. -#}
+{% block page_data %}{% if pageData %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if pageData %}{% set timeline = assetIfBuilt('modules/timeline.ts') %}{% if timeline %}<script type="module" src="{{ timeline }}" nonce="{{ cspNonce }}" data-module="timeline"></script>{% endif %}{% endif %}{% endblock %}

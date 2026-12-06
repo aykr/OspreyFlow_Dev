@@ -141,6 +141,24 @@ export const TIMELINE_WORDS = {
   eventLine: (kind: string, when: string): string => `${kind} · ${when}`,
   eventItems: "Items:",
   showOnGraph: "Show on the graph",
+  // FC6 part 3 (the final prototype's Play and Speed): shown only by the timeline module; with scripts off, Show one week at a time and
+  // each week's Previous week and Next week do what Play does.
+  playerHeading: "Play week by week",
+  speedLegend: "Speed",
+  speeds: [
+    { value: "2000", text: "Slow: a week every 2 seconds" },
+    { value: "1000", text: "Normal: a week a second" },
+    { value: "400", text: "Fast: a week every 0.4 seconds" },
+  ],
+  /** The module's words for its button and its live line ("Playing · From … to … · 5 events this week"). */
+  play: {
+    play: "Play",
+    stop: "Stop",
+    playing: "Playing",
+    stopped: "Stopped",
+    finished: "Played to the last week",
+    failed: "The next week could not be shown, so play has stopped.",
+  },
 } as const;
 
 // ------------------------------------------------------------------------------------------------ words for a moment
@@ -387,7 +405,7 @@ interface GridCell {
 }
 
 export type Body =
-  | { kind: "density"; firstDay: string; counted: string; total: string; chart: Chart & { bars: Bar[]; first: string; last: string; axisY: number; axisRight: number }; rows: { head: string; cells: string[] }[] }
+  | { kind: "density"; firstDay: string; lastDay: string; counted: string; total: string; chart: Chart & { bars: Bar[]; first: string; last: string; axisY: number; axisRight: number }; rows: { head: string; cells: string[] }[] }
   | { kind: "grid"; total: string; chart: Chart & { cells: GridCell[]; days: { text: string; y: number }[]; hours: { text: string; x: number }[] }; rows: { head: string; cells: string[] }[] }
   | { kind: "none"; sentence: string }
   | { kind: "elsewhere"; lead: string; cases: { name: string; href: string; after: string }[] }
@@ -429,6 +447,8 @@ export interface TimelineView {
   /** FC6: this week, when the window is one; else the way to start week by week, when there is a first day to start from. */
   week?: WeekPanel;
   weekByWeek?: string;
+  /** FC6 part 3: Play, where the page offers week by week: the last day to play to (the first week is `weekByWeek`). */
+  play?: { end: string };
   /** FC6: the chosen event. */
   event?: EventPanel;
   /** GG3h: the window form's state: the view, the dates as asked, the window in words and its links, or the refusal. */
@@ -469,6 +489,8 @@ export function densityBody(read: { periods: Period[]; total: number }, interval
   return {
     kind: "density",
     firstDay: isoDay(first.start),
+    // The last period's last day: its end is the start of the day after (FC6 part 3, where Play ends).
+    lastDay: isoDay(new Date((periods[periods.length - 1] as Period).end.getTime() - 1)),
     counted,
     total: TIMELINE_WORDS.total(total),
     chart: {

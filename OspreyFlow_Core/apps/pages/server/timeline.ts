@@ -40,8 +40,9 @@
  *    be read (a 502), with no chart and no table (rule 2).
  *
  * It is the GOV.UK tree's alone: a service started for the Default tree answers `/cases/timeline` as a path nothing serves. GET is the
- * only method it answers, and it has no form, control or script. The brush, playback, the second case and the graph's dimming are the
- * timeline module's, later (decision 6).
+ * only method it answers. Its one form is the window's; where it offers week by week (FC6 part 3) it draws Play and Speed hidden, and the
+ * timeline module (`modules/timeline.ts`) shows them and plays the same weeks. The brush, the second case and the graph's dimming are
+ * the timeline module's, later (decision 6).
  */
 import type { Request, Response } from "express";
 
@@ -272,10 +273,17 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     extra["week"] = listed === undefined ? panel : { heading: panel.heading, lines: [], previousWeek: panel.previousWeek, nextWeek: panel.nextWeek };
   } else {
     const start = window !== null ? window.from : body.kind === "density" ? body.firstDay : undefined;
+    const end = window !== null ? window.to : body.kind === "density" ? body.lastDay : undefined;
     if (start !== undefined) extra["weekByWeek"] = timelineHref(caseId, choice, { from: start, to: plusDays(start, 6) });
+    // FC6 part 3: Play steps the same weeks, from the first (the page's own Show one week at a time link, so the data block holds no
+    // address) to the one holding the last day: the window's, or the count's own (the route's, so of the events this reader may see
+    // alone: rule 3). Nothing more is asked for it.
+    if (start !== undefined && end !== undefined) extra["play"] = { end };
   }
   if (chosen !== undefined) extra["event"] = eventPanel(caseId, chosen);
-  res.render("timeline", context({ ...timelineView(caseId, choice, body, window), ...extra }, { caseHeading: true }));
+  const play = extra["play"] as { end: string } | undefined;
+  const pageData = play ? { pageData: JSON.stringify({ page: "timeline", play: { ...play, words: TIMELINE_WORDS.play } }).replace(/</g, "\\u003c") } : {};
+  res.render("timeline", context({ ...timelineView(caseId, choice, body, window), ...extra }, { caseHeading: true, ...pageData }));
 }
 
 export const timelinePage: PageModule = {

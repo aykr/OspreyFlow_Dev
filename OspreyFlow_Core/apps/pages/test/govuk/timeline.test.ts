@@ -39,7 +39,7 @@ import type { Express } from "express";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { isPastEnd, nextWeekOf, stepInto, weekSaid, weekStartOf } from "../../modules/timeline/play.js";
+import { firstWeekOf, isPastEnd, nextWeekOf, stepInto, weekSaid, weekStartOf } from "../../modules/timeline/play.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -194,7 +194,9 @@ interface Stop {
 }
 function focusable(html: string): Stop[] {
   const stops: Stop[] = [];
-  for (const m of strip(html).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
+  // FC6 part 3: the player, hidden until the module shows it, adds no stop with scripts off.
+  const shown = strip(html).replace(/<section id="timeline-player"[^>]*\shidden>[\s\S]*?<\/section>/, "");
+  for (const m of shown.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
     const tag = (m[1] ?? m[4]) as string;
     const attrs = (m[2] ?? m[5]) as string;
     if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
@@ -287,7 +289,10 @@ function structureProblems(html: string): string[] {
   const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
   // GG3h: the window of dates is the one form the page may hold besides the sign-out, a GET of this page's own path.
   if (forms.some((f) => f !== "post /session/sign-out" && f !== "get /cases/timeline")) found.push(`a form that is not the sign-out or the window: ${forms.join("; ")}`);
-  const outsideWindow = mainOf(page).replace(/<form method="get" action="\/cases\/timeline"[\s\S]*?<\/form>/, "");
+  // FC6 part 3: the player's controls are the module's, inside its section, which is hidden until the module shows it.
+  const player = /<section id="timeline-player"[^>]*>[\s\S]*?<\/section>/.exec(mainOf(page))?.[0];
+  if (player !== undefined && !/^<section id="timeline-player"[^>]*\shidden>/.test(player)) found.push("the player is shown without a script");
+  const outsideWindow = mainOf(page).replace(player ?? "", "").replace(/<form method="get" action="\/cases\/timeline"[\s\S]*?<\/form>/, "");
   if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's");
   return found;
 }
@@ -888,6 +893,10 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(structureProblems(real.replace(TIMELINE_WORDS.tableFollows, ""))).not.toEqual([]);
       expect(structureProblems(real.replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
       expect(structureProblems(real.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
+      // FC6 part 3: the player shown without a script, and one of its controls moved out of it.
+      expect(real).toContain('<section id="timeline-player" aria-labelledby="timeline-player-heading" hidden>');
+      expect(structureProblems(real.replace('<section id="timeline-player" aria-labelledby="timeline-player-heading" hidden>', '<section id="timeline-player" aria-labelledby="timeline-player-heading">'))).not.toEqual([]);
+      expect(structureProblems(real.replace('<div data-part="stepped">', '<div data-part="stepped"><button type="button">Play</button>'))).not.toEqual([]);
       // A link taken out of the tab order.
       const stops = focusable(real.replace('<a href="/cases?case=', '<span data-href="/cases?case=')).map((s) => s.href);
       expect(stops).not.toContain(`/cases?case=${CASE}`);
@@ -1276,7 +1285,7 @@ describe("Play and Speed, week by week, with scripts on (FC6 part 3; R100; the f
   const playerOf = (html: string): string | undefined => /<section id="timeline-player"[\s\S]*?<\/section>/.exec(mainOf(html))?.[0];
   /** The page's data block, read. */
   const dataOf = (html: string): Record<string, unknown> => JSON.parse(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "{}") as Record<string, unknown>;
-  const docOf = (html: string): Document => new JSDOM(html, { url: "https://osprey.test/cases/timeline" }).window.document;
+  const docOf = (html: string): Document => new JSDOM(html).window.document;
 
   it("TL28: a page that offers week by week draws the player hidden, Play, Speed as three radios at the prototype's speeds, and an empty live line", async () => {
     const w = await world();
@@ -1325,10 +1334,16 @@ describe("Play and Speed, week by week, with scripts on (FC6 part 3; R100; the f
 
   it("TL29: Play starts at the first week the page offers and ends with the window's last day, or with the count's last day", async () => {
     const w = await world();
-    // The whole case: FORTY's first day is 2 March and its last 27 June (the 40th day, three days apart).
-    expect(dataOf((await getAs(w, pageOf(CASE))).text)["play"]).toMatchObject({ start: `${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`, end: "2026-06-27" });
+    // The whole case: FORTY's first day is 2 March and its last 27 June (the 40th day, three days apart). The first week is the page's
+    // own Show one week at a time; the data block holds the end alone, and no address (TL12).
+    const whole = (await getAs(w, pageOf(CASE))).text;
+    expect(firstWeekOf(docOf(whole))).toBe(`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`);
+    expect(Object.keys(dataOf(whole)["play"] as object)).toEqual(["end", "words"]);
+    expect((dataOf(whole)["play"] as Record<string, unknown>)["end"]).toBe("2026-06-27");
     // A window: its own first and last days, whatever the events in it.
-    expect(dataOf((await getAs(w, week("2026-03-04", "2026-03-20", "list"))).text)["play"]).toMatchObject({ start: `${pageOf(CASE, "list")}&from=2026-03-04&to=2026-03-10`, end: "2026-03-20" });
+    const windowed = (await getAs(w, week("2026-03-04", "2026-03-20", "list"))).text;
+    expect(firstWeekOf(docOf(windowed))).toBe(`${pageOf(CASE, "list")}&from=2026-03-04&to=2026-03-10`);
+    expect((dataOf(windowed)["play"] as Record<string, unknown>)["end"]).toBe("2026-03-20");
     // Access control (rule 3): an event above the reader, after their last, moves nobody's end but the reader who may see it.
     const later: TimelineCase["events"] = [...FORTY, { at: "2026-09-01T10:00:00Z", marking: 5 }];
     const cases = (): TimelineCase[] => CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour(later) : c));
@@ -1358,7 +1373,7 @@ describe("Play and Speed, week by week, with scripts on (FC6 part 3; R100; the f
       expect(part.querySelector("h1"), path).toBeNull();
     }
     const weekDoc = docOf((await getAs(w, week("2026-03-02", "2026-03-08"))).text);
-    expect(weekDoc.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("5 events this week");
+    expect(weekDoc.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("6 events this week");
     expect(weekDoc.querySelector("[data-part=stepped] a[data-week=next]")?.getAttribute("href")).toBe(`${pageOf(CASE, "time")}&from=2026-03-09&to=2026-03-15`);
     expect(weekDoc.querySelector("[data-part=stepped] a[data-week=previous]")?.getAttribute("href")).toBe(`${pageOf(CASE, "time")}&from=2026-02-23&to=2026-03-01`);
   });
@@ -1368,7 +1383,9 @@ describe("Play and Speed, week by week, with scripts on (FC6 part 3; R100; the f
     const overview = docOf((await getAs(w, pageOf(CASE))).text);
     const player = overview.getElementById("timeline-player");
     const first = docOf((await getAs(w, week("2026-03-02", "2026-03-08"))).text);
-    // The first step's address is the data block's start; each later one is the shown week's Next week, read from the page.
+    // The first step's address is the page's own Show one week at a time; each later one is the shown week's Next week.
+    expect(firstWeekOf(overview)).toBe(`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`);
+    expect(firstWeekOf(first)).toBeUndefined();
     expect(nextWeekOf(first)).toBe(`${pageOf(CASE, "time")}&from=2026-03-09&to=2026-03-15`);
     expect(nextWeekOf(overview)).toBeUndefined();
     expect(weekStartOf(`${pageOf(CASE, "time")}&from=2026-03-09&to=2026-03-15`)).toBe("2026-03-09");
@@ -1380,12 +1397,12 @@ describe("Play and Speed, week by week, with scripts on (FC6 part 3; R100; the f
     // The swap: the fetched page's stepped part in place of the shown one's, adopted as nodes; the player is the same node, untouched.
     expect(stepInto(overview, first)).toBe(true);
     expect(overview.getElementById("timeline-player")).toBe(player);
-    expect(overview.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("5 events this week");
+    expect(overview.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("6 events this week");
     expect(overview.querySelectorAll("[data-part=stepped]").length).toBe(1);
     // A page with no stepped part (a refusal, the page of a path nothing serves) is not swapped in.
     expect(stepInto(overview, docOf((await getAs(w, NOWHERE)).text))).toBe(false);
-    expect(overview.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("5 events this week");
+    expect(overview.querySelector("[data-part=stepped] #week-heading")?.textContent).toBe("6 events this week");
     // The live line: the state, the week as the page says it, and its count.
-    expect(weekSaid(overview, "Playing")).toBe("Playing · From 2 March 2026 to 8 March 2026 · 5 events this week");
+    expect(weekSaid(overview, "Playing")).toBe("Playing · From 2 March 2026 to 8 March 2026 · 6 events this week");
   });
 });
