@@ -43298,12 +43298,18 @@ which stay as accepted where this does not differ.*
    first administrator holds it (`harness/first_admin.py`). **Demo visitors never hold Admin:** the
    demo analyst, engineer and reports viewer hold neither `osprey-admin` nor this right. Test:
    `test_realm.py` (`test_the_demo_admin_holds_manage_the_organisation_and_no_demo_visitor_holds_admin`).
-3. **Entra ID (E1): open.** R126 says the right is given on Entra "through a mapped group like any
-   right", but on Entra no right is given through a group: roles are held by the deployment and given
-   in Admin › People, never by an Entra administrator (ADR-148 Amendment 8 decision 9). The lane's
-   question of 6 December 2026, 16:14, asks whether Entra's first administrators are given it with
-   Admin, as Keycloak's first administrator is; until it is answered, Amendment 24 decision 3 holds
-   for Entra.
+3. **Entra ID (E1): its first administrators hold it.** R126 says the right is given on Entra
+   "through a mapped group like any right", but on Entra no right is given through a group: roles
+   are held by the deployment and given in Admin › People, never by an Entra administrator (ADR-148
+   Amendment 8 decision 9, which stands; no group-to-role mapping). The conductor's answer of 6
+   December 2026, 16:14, to the lane's question (option (a)): **Entra's first administrators
+   (`OSPREY_FIRST_ADMINISTRATORS`) are given the single grant `right:manage_organisation` with Admin
+   when they are first recorded**, as Keycloak's first administrator is (`harness/first_admin.py`),
+   so an Entra deployment starts with a holder. From then on a holder gives it in Admin › People,
+   like any administration right, and **the way back in** (each named first administrator given
+   Admin again when nobody can manage people) **gives it again when nobody holds it**. A group-to-role
+   mapping would be a new ADR-148 amendment, the owner's to ask for. Tests:
+   `test_entra_people_live.py` (the first administrator holds it; the way back in gives it again).
 
 ### ADR-052, Amendment 14 (5 December 2026) — Admin › Dashboards chooses the cases each dashboard pulls; a person whose unit is not declared opens nothing — ACCEPTED (the owner's answers to the access lane's Q2 and Q5, 5 December 2026)
 

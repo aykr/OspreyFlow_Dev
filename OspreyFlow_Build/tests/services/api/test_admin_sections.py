@@ -214,6 +214,8 @@ NARROWER: dict[tuple[str, str, str], tuple[str, str]] = {
     ("menu", "PUT", "/v1/admin/menu/order"): ("administer_system", "the menu's order: R101"),
     # C3 (R101): a unit is removed only by a holder of Manage the organisation.
     ("units", "DELETE", "/v1/admin/units/{name}"): ("manage_organisation", "unit removal: R101, C3"),
+    # ADR-145 Amendment 25 (R126, S1): and a unit is added only by a holder of it.
+    ("units", "POST", "/v1/admin/units"): ("manage_organisation", "adding a unit: R126"),
 }
 
 

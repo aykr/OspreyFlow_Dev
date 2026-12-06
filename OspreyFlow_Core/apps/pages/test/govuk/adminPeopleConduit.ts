@@ -468,7 +468,8 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "Not authenticated" });
       // C3 (R101): a removal is judged by Manage the organisation first, then Manage people, as `remove_unit_route` declares them.
-      if (oneUnit && !reader.rights.includes(MANAGE_ORGANISATION)) return send(403, { detail: { error: "right_required", right: MANAGE_ORGANISATION } });
+      // ADR-145 Amendment 25 (R126): and an add too, as `add_unit_route` declares it.
+      if (!reader.rights.includes(MANAGE_ORGANISATION)) return send(403, { detail: { error: "right_required", right: MANAGE_ORGANISATION } });
       if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
       options.units = options.units ?? [...new Set(options.people.map((p) => p.org_unit).filter((u): u is string => typeof u === "string" && u !== ""))].sort();
       const key = (n: string): string => n.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
