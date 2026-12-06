@@ -75,6 +75,11 @@ dependencies = [
     # linear-time engine (BSD-3-Clause), so no pattern can stall a load (`services/api/value_match.py`).
     # Pinned exactly: the licence register's row P2 is held to this pin.
     "google-re2==1.1.20251105",
+    # R106 (the owner, 6 December 2026): Add a site's step 2 (SITE-STEP2, ADR-010 Amendment 3). pypdfium2 renders a plan's
+    # PDF page on the server, with the PDFium binary its wheel carries (no poppler); tifffile reads a GeoTIFF's raster and its
+    # placement tags (no GDAL). Pinned exactly: the licence register's rows are held to these pins.
+    "pypdfium2==5.15.2",
+    "tifffile==2026.11.26",
 ]
 
 [dependency-groups]
