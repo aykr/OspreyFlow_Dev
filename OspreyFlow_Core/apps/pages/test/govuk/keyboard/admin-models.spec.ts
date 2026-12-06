@@ -83,7 +83,7 @@ test.describe("Admin › Models with scripts", () => {
       await page.getByRole("link", { name: "Provider Beta (pr-beta)", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=models&engine=pr-beta$`));
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Admin", "input: ", "button: Search", "a: Admin", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "a: Admin", "input: ", "button: Search", "a: Models", "input: ", "button: Set the key", "button: Test the connection to Provider Beta", "a: Edit Provider Beta", "a: Set limits for Provider Beta", "a: Remove Provider Beta", "a: Back to Models", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.locator("#key").focus();
       await page.keyboard.type("sk-test-0000-synthetic");
       // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
@@ -95,7 +95,7 @@ test.describe("Admin › Models with scripts", () => {
       await page.goto(`${base}/admin?section=models&engine=pr-alpha`);
       await page.getByRole("link", { name: "Remove the key for Provider Alpha", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 2, name: "Remove the key for Provider Alpha?", exact: true })).toHaveCount(1);
+      await expect(page.getByRole("heading", { level: 1, name: "Remove the key for Provider Alpha?", exact: true })).toHaveCount(1);
       await page.getByRole("button", { name: "Yes, remove the key", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("Key removed.");
@@ -118,7 +118,7 @@ test.describe("Admin › Models with scripts", () => {
       await page.keyboard.type("sk-test-0000-synthetic");
       await page.getByRole("button", { name: "Check", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 2, name: "The check passed", exact: true })).toHaveCount(1);
+      await expect(page.getByRole("heading", { level: 1, name: "The check passed", exact: true })).toHaveCount(1);
       await page.getByRole("button", { name: "Add the engine", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("Provider Epsilon is added");

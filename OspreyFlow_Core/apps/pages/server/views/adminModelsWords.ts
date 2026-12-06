@@ -18,6 +18,8 @@ const checkCancelled = (label: string): string => `${label} was not added; its c
 
 export const ADMIN_MODELS_WORDS = {
   title: "Admin: Models",
+  /** The section's name, a sub-view's way back and caption (the 6 December prototype). */
+  modelsLabel: "Models",
   lede: "Engines outside this deployment that analysts may choose, each job's default engine, each engine's key and limits, and how much each is used. A key is kept by the model gateway alone: it is never shown again, never sent back and never in the audit log. Every change is recorded there.",
   declared: "What the installer declared",
   localOnly: "This deployment is local only: no engine outside it may be added here. The installer changes that in osprey.yaml (local_only: false), then runs ospreyflow apply.",

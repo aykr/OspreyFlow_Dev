@@ -55,8 +55,39 @@ declare module "express-session" {
 
 const SECTION_HREF = "/admin?section=models";
 
+/** A sub-view's own heading (the 6 December prototype's frame one level down), from what it shows; none for the section's own page. */
+function subTitle(view: Record<string, unknown>): string | undefined {
+  const W = ADMIN_MODELS_WORDS;
+  const label = (key: string): string => String(((view[key] ?? {}) as Record<string, unknown>)["label"] ?? "");
+  switch (view["kind"]) {
+    case "engine":
+      return label("engine");
+    case "edit":
+      return W.editTitle(label("engine"));
+    case "limits":
+      return W.limitsTitle(label("engine"));
+    case "remove-engine":
+      return W.removeEngineTitle(label("engine"));
+    case "remove":
+      return W.removeTitle(label("engine"));
+    case "new":
+      return W.newTitle;
+    case "new-form":
+      return W.newFormTitle(label("entry"));
+    case "checked":
+      return W.checkPassedTitle;
+    case "defaults":
+      return W.defaults;
+    default:
+      return undefined;
+  }
+}
+
 function page(status: number, view: Record<string, unknown>, frame: boolean, extra: Record<string, unknown> = {}): SectionOutcome {
-  return { kind: "page", status, template: "admin/models", context: { title: ADMIN_MODELS_WORDS.title, page: "admin-models", words: ADMIN_MODELS_WORDS, view, ...extra }, frame };
+  const own = subTitle(view);
+  // One level down: its own heading, back to Models, "Models" its caption (the 6 December prototype).
+  const down = own === undefined || own === "" ? {} : { title: own, parent: { label: ADMIN_MODELS_WORDS.modelsLabel, href: SECTION_HREF, caption: ADMIN_MODELS_WORDS.modelsLabel } };
+  return { kind: "page", status, template: "admin/models", context: { title: ADMIN_MODELS_WORDS.title, page: "admin-models", words: ADMIN_MODELS_WORDS, view, ...down, ...extra }, frame };
 }
 const unreadable = (status = 502): SectionOutcome => page(status, { kind: "unreadable" }, false);
 const ended = (): SectionOutcome => page(401, { kind: "ended" }, false, { ended: sessionWords(401, undefined, "") });
