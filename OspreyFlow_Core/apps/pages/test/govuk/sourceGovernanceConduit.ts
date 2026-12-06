@@ -127,6 +127,12 @@ export function answerGovernance(res: ServerResponse, asked: GovernanceAsked): b
             ? [`the marking must be one of the ${SCHEME.name} handling scheme's classifications`]
             : markingProblems(marking, current, asked.clearance, "the marking", "an edit never lowers a marking", "current");
     }
+    // ADR-140 Amendment 28, word for word (`handling_code_problems`): a code the edit changes that the person may not receive.
+    const code = handling["handling_code"];
+    const currentCode = (found["handling"] as Record<string, unknown>)["handling_code"];
+    if (typeof code === "string" && code !== "" && code !== currentCode && !(person.receivableCodes ?? []).includes(code)) {
+      problems.push(`the handling code ${code} is not one you may receive: a source's rows are never given a code the person declaring it could not read`);
+    }
     if (problems.length > 0) return json(res, 422, { error: "governance_marking_refused", problems });
     if (extra.raceOn?.has(asked.sourceId)) {
       return json(res, 409, { error: "source_changed", message: "the source was edited by someone else while this edit was being checked, so nothing was written: try again" });

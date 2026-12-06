@@ -157,6 +157,21 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
   });
 
+  it("LM3 (ADR-140 Amendment 28): the form offers only the codes the reader may receive, with the one the source keeps; one sent by hand is refused in the Conduit's words", async () => {
+    const codesOf = (html: string): string[] =>
+      [...(/<select[^>]*name="handling_code"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? "").matchAll(/<option value="([^"]+)"/g)].map((m) => m[1] as string);
+    // No code of their own: only HC-1, which the source keeps, is offered; HC-2 is not.
+    const none = await make({ clearance: "SECRET" });
+    expect(codesOf(placeOf((await none.get(`/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`)).text))).toEqual(["HC-1"]);
+    // Holding HC-2: both.
+    const held = await make({ clearance: "SECRET", receivableCodes: ["HC-2"] });
+    expect(codesOf(placeOf((await held.get(edit("governance"))).text))).toEqual(["HC-1", "HC-2"]);
+    // HC-2 sent by hand by the reader who may not receive it: refused, said at the form, nothing written.
+    const res = await post(none, "governance", { ...FORM, handling_code: "HC-2" });
+    expect(res.status).toBe(422);
+    expect(summaryOf(res.text)).toBe("the handling code HC-2 is not one you may receive: a source's rows are never given a code the person declaring it could not read");
+  });
+
   it("SN26: the default marking set, then cleared: a PUT of exactly {default_marking} each time, null to clear", async () => {
     const w = await make();
     const form = placeOf((await w.get(edit("default-marking"))).text);

@@ -165,6 +165,8 @@ export interface Person {
   datasetKind?: "composite" | "drawn";
   /** The person's clearance as `GET /v1/me` answers it (slice IS5b3); OFFICIAL when not given. */
   clearance?: string;
+  /** The handling codes the person may receive, as `GET /v1/me` answers them (ADR-140 Amendment 28); none when not given. */
+  receivableCodes?: string[];
 }
 
 /** The words the real Conduit sends with those 409s, as `dataset_scope.py` and `app.py` word them (the composite named: past the gate). */
@@ -507,7 +509,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     const has = (...rights: string[]): boolean => rights.every((r) => person.rights.includes(r));
 
     if (path === "/v1/me" && method === "GET") {
-      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
+      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: person.receivableCodes ?? [] });
     }
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     // The deployment's ontology (`GET /v1/ontology`): any signed-in person, as the real route (batch 1: the Model step's link form).
