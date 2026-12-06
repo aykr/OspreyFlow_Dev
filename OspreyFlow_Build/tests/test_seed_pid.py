@@ -1104,13 +1104,19 @@ def _starting_world(monkeypatch: pytest.MonkeyPatch, case: str | None) -> dict[s
     async def resources(config: Any) -> Resources:
         return Resources()
 
+    async def refuse_resources(config: Any) -> Any:
+        raise AssertionError("the starting graph opened the run's resources, the analytics store among them")
+
     def refuse(*a: Any, **k: Any) -> Any:
         raise AssertionError("the starting graph ran another part of the seed")
 
     monkeypatch.setattr(seed_pid, "_find_case", find_case)
     monkeypatch.setattr(seed_pid, "scope_to_case", scope)
     monkeypatch.setattr(seed_pid, "_starting_parts", parts)
-    monkeypatch.setattr(seed_pid, "build_run_resources", resources)
+    # The conductor, 10:44: the run's resources open the analytics store, whose DuckDB file the running API holds locked, so the
+    # mode opens its own few (the graph, Valkey, the datasets store) and never the run's.
+    monkeypatch.setattr(seed_pid, "build_run_resources", refuse_resources)
+    monkeypatch.setattr(seed_pid, "_working_set_resources", resources)
     monkeypatch.setattr(seed_pid, "ApiConfig", SimpleNamespace(from_env=lambda: SimpleNamespace(postgres=SimpleNamespace(dsn="postgres://x"))))
     for name in ("seed_all", "reset_live", "_seed_brief_into", "_require_author_of", "run_demo_checks", "seed_pictures", "write_listed_files"):
         monkeypatch.setattr(seed_pid, name, refuse)
@@ -1129,6 +1135,18 @@ async def test_the_starting_graph_mode_draws_the_starting_items_and_nothing_else
     assert held.get("closed") is True
     said = capsys.readouterr().out
     assert said.count("The case's graph: 10 items and 18 links drawn to start with.") == 2
+
+
+def test_the_starting_graph_mode_s_own_resources_open_no_analytics_store() -> None:
+    """What it opens, read from its source: the graph, Valkey and the datasets store; no analytics (DuckDB, ClickHouse), whose
+    file a running API holds locked, and no run resources."""
+    import inspect
+
+    source = inspect.getsource(seed_pid._working_set_resources).lower()
+    for opened in ("arcadedbclient", "valkey(", "postgresdatasetstore"):
+        assert opened in source, opened
+    for never in ("analytics", "duckdb", "clickhouse", "build_run_resources"):
+        assert never not in source, never
 
 
 async def test_the_starting_graph_mode_refuses_a_case_that_does_not_exist_in_words(
