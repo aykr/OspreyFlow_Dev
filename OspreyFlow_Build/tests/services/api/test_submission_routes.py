@@ -189,6 +189,12 @@ def test_an_item_the_reader_may_not_read_is_never_told(subs: InMemorySubmissionS
     status, body = _verify(secret, "bob")
     missing_status, missing_body = _verify("no-such-item", "bob")
     assert (status, body) == (missing_status, missing_body) == (404, {"detail": MISSING})
+    # *Reject* on the case too, asserted on its own (S3), not through what it shares with *Verify*.
+    base = f"/v1/investigations/{K}/submissions"
+    rejected = _as("bob").post(f"{base}/{secret}/reject", json={"reason": "x"})
+    missing = _as("bob").post(f"{base}/no-such-item/reject", json={"reason": "x"})
+    assert (rejected.status_code, rejected.json()) == (missing.status_code, missing.json())
+    assert rejected.json() == {"detail": MISSING}
 
 
 def test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read(
