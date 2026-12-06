@@ -22,6 +22,7 @@
  *  - a refused or failed arrangement said as done                                                            -> BF6
  *  - the five arrangements not what their names say, or not the same twice                                  -> BF7
  *  - the drop's form shown with no script, offered for an item not the reader's, or posting elsewhere        -> BF8
+ *  - a dropped picture's banner not naming its item                                                          -> BF9
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -157,11 +158,20 @@ describe("an item added where it is wanted (FE3, R94)", () => {
     expect(formFor(mainOf(plain.text), "add-item")?.querySelector<HTMLInputElement>("input[name='x']")?.value).not.toBe("0.25");
     const back = Array.from(mainOf(plain.text).querySelectorAll<HTMLAnchorElement>("main a")).every((a) => !a.href.includes("&x="));
     expect(back).toBe(true);
+    // The review's S3: a place at the board's very edge, given in the address, is kept where a box is whole (0.05 to 0.95), as the module
+    // and Arrange keep it.
+    const edge = await getAs(w, `${BOARD}&add=item&type=Person&x=0&y=1`);
+    expect(edge.status).toBe(200);
+    const edged = formFor(mainOf(edge.text), "add-item");
+    expect([edged?.querySelector<HTMLInputElement>("input[name='x']")?.value, edged?.querySelector<HTMLInputElement>("input[name='y']")?.value]).toEqual(["0.05", "0.95"]);
   });
 
   it("BF2: a place that is not two fractions, or given to another page, is the page of a path nothing serves", async () => {
     const w = await world();
-    for (const tail of ["&add=item&x=0.25", "&add=item&y=0.5", "&add=item&x=2&y=0.5", "&add=item&x=abc&y=0.5", "&add=item&x=0.2&x=0.3&y=0.5", "&add=link&x=0.2&y=0.5", "&x=0.2&y=0.5"]) {
+    // The review's S2: every shape a looser reading of a number would take (a negative, past 1, NaN, Infinity, an exponent, hex, a bare
+    // point, a plus, nothing), and a place given to a change.
+    const loose = ["-0.1", "1.5", "NaN", "Infinity", "1e-1", "0x1", ".5", "%2B0.5", ""].map((v) => `&add=item&x=${v}&y=0.5`);
+    for (const tail of ["&add=item&x=0.25", "&add=item&y=0.5", "&add=item&x=2&y=0.5", "&add=item&x=abc&y=0.5", "&add=item&x=0.2&x=0.3&y=0.5", "&add=link&x=0.2&y=0.5", "&x=0.2&y=0.5", ...loose, "&change=i-tall&x=0.2&y=0.5"]) {
       const res = await getAs(w, `${BOARD}${tail}`);
       expect(res.status, tail).toBe(404);
     }
@@ -215,17 +225,22 @@ describe("the board arranged (FE3, R94)", () => {
     expect(bannerOf(after.text)).toBe("The board is arranged: Circle.");
     const again = await getAs(w, BOARD);
     expect(bannerOf(again.text)).toBe("");
+    // The review's S6: the arrangement just used stays chosen in the form, for the board it was used on.
+    const chosen = formFor(mainOf(again.text), "arrange")?.querySelector<HTMLInputElement>("input[name='layout']:checked")?.value;
+    expect(chosen).toBe("circle");
   });
 
-  it("BF5: Hierarchy puts the chosen item on the top row and the items linked to it on the next", async () => {
+  it("BF5: Hierarchy puts the chosen item, not the first, alone on the top row, and each row after it one link further", async () => {
     const w = await world();
-    const res = await postAs(w, BOARD, { _csrf: w.csrf, action: "arrange", layout: "hierarchy", top: "0" });
+    // Tall man, the third in the picture's order (the review's S1: not the default first item, so a route ignoring `top` fails).
+    const res = await postAs(w, BOARD, { _csrf: w.csrf, action: "arrange", layout: "hierarchy", top: "2" });
     expect(res.status).toBe(303);
     const sent = sentPositions(w);
     const y = (id: string): number => sent[id]?.y ?? Number.NaN;
-    expect(y("n-vessel")).toBeLessThan(y("d-tall"));
-    expect(y("d-tall")).toBe(y("n-berth"));
-    expect(y("d-tall")).toBeLessThan(y("d-lark"));
+    expect(Object.values(sent).filter((p) => p.y === y("d-tall"))).toHaveLength(1);
+    expect(y("d-tall")).toBeLessThan(y("n-vessel"));
+    expect(y("n-vessel")).toBeLessThan(y("n-berth"));
+    expect(y("n-berth")).toBeLessThan(y("d-lark"));
   });
 
   it("BF6: an arrangement not offered, a top item not on the board, another's board, no token: nothing written; a refusal is not said as done", async () => {
@@ -247,11 +262,13 @@ describe("the board arranged (FE3, R94)", () => {
     // The layout route refusing, or failing: never a 303, never the banner.
     for (const answer of [
       { status: 404, body: { error: "board_not_found" } },
+      // The review's S4: the route's own refusal of a non-creator, after the pages' own checks passed.
+      { status: 403, body: { error: "not_the_boards_creator" } },
       { status: 500, body: {} },
     ]) {
       const refused = await world({ layout_answer: answer });
       const res = await postAs(refused, BOARD, { _csrf: refused.csrf, action: "arrange", layout: "tidy", top: "0" });
-      expect(res.status, String(answer.status)).toBe(answer.status === 404 ? 404 : 502);
+      expect(res.status, String(answer.status)).toBe(answer.status === 500 ? 502 : 404);
       const after = await getAs(refused, BOARD);
       expect(bannerOf(after.text)).toBe("");
     }
@@ -336,11 +353,43 @@ describe("a file dropped on an item (FE3, R94)", () => {
     expect(data.addForm).toBe(`${BOARD}&add=item`);
     expect(data.items?.map((i) => [i.id, i.picture])).toEqual(SHOWN.map((id) => [id, id === "d-tall" || id === "d-lark"]));
     // The words a script shows with it are on the page too, hidden: how to add, link and drop.
-    expect(words(d.getElementById("board-hint"))).toBe("Double-click an empty space to add an item there, or press N on an item to add one beside it. Drag from the ● on an item to another to link them. Drop a picture on one of your own items to attach it.");
+    // The review's S5: the prototype's tool-row line, as far as the build does it, above the picture under Arrange.
+    expect(words(d.getElementById("board-hint"))).toBe(
+      'Arrange with "Hierarchy" after choosing an item to put it at the top · Double-click to add an item · drag from the ● on an item to link it · drop a picture on one of your own items to attach it · N adds an item beside the one you are on',
+    );
     expect(d.getElementById("board-hint")?.hasAttribute("hidden")).toBe(true);
+    const arrange = formFor(d, "arrange") as HTMLFormElement;
+    const picture = d.querySelector("svg.board-picture") as Element;
+    const hint = d.getElementById("board-hint") as Element;
+    expect(arrange.compareDocumentPosition(hint) & 4, "the hint after Arrange").toBe(4);
+    expect(hint.compareDocumentPosition(picture) & 4, "the hint before the picture").toBe(4);
     const other = await world({ as: BLAKE });
     const theirs = mainOf((await getAs(other, BOARD)).text);
     expect(formFor(theirs, "upload-picture")).toBeUndefined();
     expect(theirs.getElementById("board-hint")).toBeNull();
+  });
+
+  it("BF9: the board's own copy of the form, posted with no picture page asked first, is said in the item's name, once (the review's S8)", async () => {
+    const w = await world();
+    const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001", "hex");
+    const upload = () =>
+      request(w.app)
+        .post(BOARD)
+        .set("Cookie", w.cookie)
+        .field("_csrf", w.csrf)
+        .field("action", "upload-picture")
+        .field("node", "d-tall")
+        .field("marking", "OFFICIAL")
+        .field("source_note", "Taken at the quay")
+        .attach("file", PNG, "harbour.png");
+    // The board drawn for its creator, as the drop's form is posted from it.
+    expect((await getAs(w, BOARD)).status).toBe(200);
+    const sent = await upload();
+    expect(sent.status).toBe(303);
+    expect(bannerOf((await getAs(w, BOARD)).text)).toBe("Picture added to Tall man.");
+    // The names are the board's last view's, used once, as the picture page's are: a second post with no board drawn between names none.
+    expect((await upload()).status).toBe(303);
+    expect((await upload()).status).toBe(303);
+    expect(bannerOf((await getAs(w, BOARD)).text)).toBe("Picture added to The item.");
   });
 });
