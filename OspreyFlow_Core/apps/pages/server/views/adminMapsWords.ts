@@ -77,8 +77,8 @@ export const ADMIN_MAPS_WORDS = {
   plansUnread: "The site plans could not be read just now. Try again in a few minutes.",
   addPlan: "Add a site plan in a case",
   removePlanTitle: (label: string): string => `Remove ${label}?`,
-  // Its file is not deleted yet: the media store has no delete (WP part A, M2's follow-up), so nothing here promises it is.
-  removePlanSaid: "It leaves its case at once, and no one sees it again. The audit log records who removed it.",
+  // The 6 December prototype's promise, kept by the Conduit's daily purge (`site_purge.py`: the row, then the file).
+  removePlanSaid: "It leaves its case at once. Its file is kept for 30 days, then deleted. The audit log records who removed it.",
   removePlanButton: "Remove the site plan",
   planRemoved: (label: string): string => `${label} is removed.`,
   providers: "Providers",

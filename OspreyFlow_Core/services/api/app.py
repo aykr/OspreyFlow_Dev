@@ -615,6 +615,7 @@ from . import resolution_trigger as resolution_trigger_module
 from . import review as review_module
 from . import risk as risk_module
 from . import rules_place as rules_place_clock
+from . import site_purge as site_purge_module
 from . import welcome as welcome_module
 from .add_by_identifiers import (
     MAX_IDENTIFIERS,
@@ -864,8 +865,8 @@ from .identity_admin import (
     PeopleOrder,
     PeopleQuery,
     PersonActionRefused,
-    PersonStatus,
     PersonExistsError,
+    PersonStatus,
     UnknownRoleError,
     allowed_role,
 )
@@ -1788,6 +1789,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     sweep_task = asyncio.create_task(run_daily_kyc_sweep(valkey, _sweep_day))
 
+    # Admin › Maps (WP part A, M2's follow-up; R107 as corrected on 6 December 2026): a removed
+    # site plan is kept 30 days, then deleted, row then file, once a day on one replica (a Valkey
+    # claim, as the sweep above).
+    async def _purge_day(day: date) -> site_purge_module.PurgeSaid:
+        return await site_purge_module.purge_site_plans(
+            sites, app.state.site_image_storage, now=datetime.now(UTC)
+        )
+
+    purge_task = asyncio.create_task(site_purge_module.run_daily_purge(valkey, _purge_day))
+
     # ADR-110 decision 2: scheduled pipeline runs, ticking each minute on every replica, each slot
     # run by the one that claims it, as the schedule's owner through the one run path.
     app.state.schedule_executor = _schedule_executor(app)
@@ -1854,6 +1865,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         sweep_task.cancel()
+        purge_task.cancel()
         schedule_task.cancel()
         monitoring_task.cancel()
         promotion_task.cancel()
@@ -10608,11 +10620,10 @@ async def admin_site_plans_route(
 async def admin_remove_site_plan_route(
     site_id: str, principal: PrincipalDep, sites: SitesDep, audit: AuditDep
 ) -> dict[str, str]:
-    """A site plan removed from Admin › Maps (WP part A, M2): out of every read at once. Its row
-    and file are kept: the media store has no delete yet, so `SiteStore.purge_removed` is not run
-    (purging the row alone would leave its file with nothing pointing at it). Only a plan the
-    reader may see is removed; another unit's, one marked above them and one that does not exist
-    are one 404 (rule 3)."""
+    """A site plan removed from Admin › Maps (WP part A, M2): out of every read at once; its row
+    and its file kept 30 days, then deleted by the daily purge (`site_purge`: the row, then the
+    file, one object of the site's own). Only a plan the reader may see is removed; another
+    unit's, one marked above them and one that does not exist are one 404 (rule 3)."""
     try:
         await sites.remove(site_id, principal, now=datetime.now(UTC))
     except SiteNotFoundError:
