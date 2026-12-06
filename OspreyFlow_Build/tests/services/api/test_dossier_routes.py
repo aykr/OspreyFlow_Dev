@@ -17,7 +17,8 @@ Each invariant and the case that fails without it:
 - a dossier the reader may not read is the missing dossier's 404 on every route that names it, the
   same body as one that does not exist (rule 3)
   (`test_a_dossier_you_cannot_read_is_missing_on_every_route`);
-- each change is audited by id, never by its words (`test_each_change_is_audited_by_id`);
+- each change is audited by id, never by its words (`test_each_change_is_audited_by_id`), and each Published read too
+  (`test_each_published_read_is_audited_by_id`, review M2);
 - a refusal on the wire carries its status, code and sentence: closed, a loop, a confidence not on
   the yardstick (`test_refusals_are_said_in_words`);
 - an assessment saved is folded into a dossier with its id, so FS5's questions can name it
@@ -302,6 +303,23 @@ def test_a_closed_dossier_is_published_and_a_reports_viewer_reads_it(rig: _Rig) 
     assert rig.as_(REPORTS_VIEWER).client.get(f"{C}/published/dossiers").json()["published"] == []
     unpublished = rig.client.get(f"{C}/published/dossiers/{d}")
     assert (unpublished.status_code, unpublished.json()["error"]) == (404, "publication_not_found")
+
+
+def test_each_published_read_is_audited_by_id(rig: _Rig) -> None:
+    """Review M2 (R124): reading Published is audited, as the published packs' reads were (ADR-113 decision 5): the list by the
+    count it sent, one publication by its dossier and version, never its words."""
+    d = rig.start("Words never audited on a read")
+    _close(rig, d)
+    rig.client.post(f"{C}/dossiers/{d}/publish")
+    rig.audit.records.clear()
+    rig.as_(REPORTS_VIEWER)
+    assert rig.client.get(f"{C}/published/dossiers").status_code == 200
+    assert rig.client.get(f"{C}/published/dossiers/{d}").status_code == 200
+    assert rig.audit.actions == ["list_published_dossiers", "read_published_dossier"]
+    listed, read = rig.audit.records
+    assert listed["result_cardinality"] == 1
+    assert (read["resolved_query"], read["result_cardinality"]) == ({"dossier_id": d, "version": 3}, 1)
+    assert "never audited" not in repr(rig.audit.records)
 
 
 def test_publishing_routes_keep_their_levels_rights_and_the_hidden_dossier_missing(rig: _Rig) -> None:
