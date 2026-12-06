@@ -131,6 +131,32 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
   });
 
+  it("LM1 (R125): Markings and handling codes, a leaf of Pipelines: with a source, its marking and handling code first in the governance form, the leaf open; with none, Choose a source", async () => {
+    const w = await make({ clearance: "OFFICIAL-SENSITIVE" });
+    const leaf = `/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`;
+    const res = await w.get(leaf);
+    expect(res.status).toBe(200);
+    const place = placeOf(res.text);
+    // The form is the source's own governance form: the marking and the handling code first, as the prototype draws them.
+    expect(radiosOf(place, "classification")).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);
+    expect(place.indexOf('name="classification"')).toBeLessThan(place.indexOf('name="handling_code"'));
+    expect(place.indexOf('name="handling_code"')).toBeLessThan(place.indexOf('name="legal_basis"'));
+    const nav = /<nav[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text)?.[1] ?? "";
+    expect(textOf(/<strong[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/strong>/.exec(nav)?.[1] ?? "")).toBe("Markings and handling codes");
+    // With no source: Choose a source, each linking to this leaf for that source.
+    const chooser = placeOf((await w.get(`/studio/sources?dataset=${DATASET}&view=markings`)).text);
+    expect(textOf(chooser)).toContain("Choose a source");
+    expect(chooser).toContain(`href="/studio/sources?dataset=${DATASET}&amp;source=src-calls&amp;view=markings"`);
+  });
+
+  it("LM2 (R125): from the leaf, a marking above the reader's clearance, sent by hand, is refused in the Conduit's words, at the form", async () => {
+    const w = await make({ clearance: "OFFICIAL-SENSITIVE" });
+    await w.get(`/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`);
+    const res = await post(w, "governance", { ...FORM, classification: "SECRET" });
+    expect(res.status).toBe(422);
+    expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
+  });
+
   it("SN26: the default marking set, then cleared: a PUT of exactly {default_marking} each time, null to clear", async () => {
     const w = await make();
     const form = placeOf((await w.get(edit("default-marking"))).text);
