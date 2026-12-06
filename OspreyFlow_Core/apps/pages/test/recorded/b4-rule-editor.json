@@ -132,10 +132,12 @@
             {
               "var": "subject",
               "entity_type": "Phone",
+              "node_id": null,
               "where": {}
             }
           ],
-          "edges": []
+          "edges": [],
+          "limit": 50000
         },
         "words": "When a Phone, raise a high-severity alert for the case team, after each load commits."
       }

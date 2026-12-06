@@ -34660,6 +34660,16 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    were raised at), chosen on the new page (Medium already, the rule frame's three) and said on the draft's page; its alerts
    are raised at it (`sentence_alert_fields`) and All alert rules says it (`severity_of`). Changing it after the first save
    is the draft route's (`PUT …/draft/pattern`); no page of its own is built for that in this landing.
+   **The rule, as a sentence, and *Show the drawn pattern*** (the pages review's S4, the prototype's steps 2 and 3). A sentence
+   rule's draft says the whole rule in one sentence, in the compile route's own words (`POST …/rules/sentence/compile`,
+   "When a …, raise a … alert …"; the prototype's "Raise a … alert … when …" word order is a named difference: the route's
+   words are the one source). **The compile read takes the draft's own right** (the S4 review's M2; the conductor's decision,
+   15:27 on 6 December 2026, Option 1): it reads no store and says only the draft's own parts, so it asks what reading the
+   draft asks, `read_alert_queue` and the Rules and alerts gate at Viewer, not `investigate`. A Rule author by role alone
+   gets the sentence; a reader the draft refuses gets the draft's own refusal. A refusal the page does meet is said as the
+   right it needs, never as a passing fault. *Show the drawn pattern* opens the draft's saved pattern in the query builder,
+   which is its writer's own (the pattern store filters by owner) and asks `investigate`, so it is offered only to the
+   draft's writer holding `investigate` (the S4 review's M3), never to the deployer who reads the draft.
 5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):
    `test_the_writer_never_deploys_their_own_rule` (both policies; red with the store's writer check removed,
    `~/v075-reports/proofs/b6-rule-ed/plant-writer.txt`), `test_another_holders_deploy_goes_live_at_once_under_either_policy`,
@@ -34690,6 +34700,13 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
      S-R1: `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words` asserts items, never nodes (red with "nodes").
      Severity: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts` (red before; each of the route, the alert's
      fields and `severity_of` planted out alone, red, `s4-severity-plants.txt`); pages RP6; walk RW7's saved body.
+   - *The sentence:* `test_rule_sentence_routes.py`'s `test_the_compile_read_takes_the_drafts_own_right` (a Rule author
+     gets the words; a reader without `read_alert_queue` gets the draft's own refusal; red at `investigate`) and
+     `test_the_compile_read_touches_no_store` (every store refusing; red with a graph read planted in the route);
+     `test_route_rights.py`'s row; `test_recordings_match_conduit.py` holds each recording's compile answer to the route's
+     check (red on a hand-written 200 for a reader the route refused; the answer is now recorded from a run of the route,
+     `~/v075-scripts/b6/record_compile.py`). Pages RS1 to RS4 (the sentence; a sentence unsaid; a refusal said as the
+     right; the link only for the writer holding `investigate`, red with it offered to the deployer).
    - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
    - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
      refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.

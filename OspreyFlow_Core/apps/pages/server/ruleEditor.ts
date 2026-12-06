@@ -25,6 +25,7 @@ import { identifier } from "./plainName.js";
 import { ask, draftHref, draw, drawDraft, notFound, open, readDraft, readForm, unreadable } from "./ruleDraft.js";
 import type { Settings } from "./ruleDraft.js";
 import { DRAFT_WORDS, SEVERITIES, bodyOf, keptOf } from "./views/ruleDraftWords.js";
+import { RIGHT_NEEDED_WORDS, rightRequired } from "./views/rightNeededWords.js";
 import type { Offer } from "./views/ruleDraftWords.js";
 import {
   CONDITIONS_MAX,
@@ -95,6 +96,9 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
     const compiled = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "rules", "sentence", "compile"), json: sentence });
     const said = compiled?.status === 200 ? (compiled.json as Fields | null)?.["words"] : undefined;
     sentenceWords = typeof said === "string" && said !== "" ? said : undefined;
+    // The S4 review's M2: a refusal is said as the right it needs, never as a passing fault.
+    const right = compiled === undefined ? undefined : rightRequired(compiled.status, compiled.json);
+    if (right !== undefined) sentenceWords = RIGHT_NEEDED_WORDS.happened(right, W.sentenceDoing);
   }
   return {
     act: draftHref(caseId, ruleId),
@@ -110,7 +114,8 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
     tested: version.tested,
     deploy,
     sentence: version.patternId === undefined ? (sentenceWords ?? W.sentenceUnsaid) : undefined,
-    showPattern: version.drawnPatternId === undefined ? undefined : `/cases/patterns?case=${encodeURIComponent(caseId)}&pattern=${encodeURIComponent(version.drawnPatternId)}`,
+    // The S4 review's M3: the drawn pattern is the writer's own, which the query builder (at `investigate`) opens to no one else.
+    showPattern: version.drawnPatternId === undefined || !writer || !who.rights.has("investigate") ? undefined : `/cases/patterns?case=${encodeURIComponent(caseId)}&pattern=${encodeURIComponent(version.drawnPatternId)}`,
   };
 }
 

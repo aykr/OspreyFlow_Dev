@@ -138,6 +138,8 @@ export const EDITOR_WORDS = {
   // The rule, as a sentence (the prototype's steps 2 and 3; the pages review's S4).
   sentenceHeading: "The rule, as a sentence",
   sentenceUnsaid: "The rule could not be put into one sentence just now. Its parts are listed below.",
+  /** What a refusal of the sentence was stopping (`RIGHT_NEEDED_WORDS.happened`). */
+  sentenceDoing: "see the rule as one sentence",
   showPattern: "Show the drawn pattern",
   // A rule over several items (part 5).
   patternTitle: "A rule over several items",

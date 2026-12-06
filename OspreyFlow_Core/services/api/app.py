@@ -18264,8 +18264,10 @@ async def import_rule_standard_files(
 
 @app.post(
     "/v1/investigations/{investigation_id}/rules/sentence/compile",
+    # ADR-146 Amendment 9 (the S4 review's M2; the conductor's Option 1): the draft's own parts said
+    # in words, reading no store, so it asks what reading the draft asks (`read_rule_draft`).
     dependencies=[
-        Depends(require_right(Right.INVESTIGATE)),
+        Depends(require_right(Right.READ_ALERT_QUEUE)),
         Depends(require_rules_place),
     ],
 )

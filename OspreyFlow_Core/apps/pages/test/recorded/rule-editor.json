@@ -9,7 +9,9 @@
         "clearance": "OFFICIAL",
         "org_unit": "unit-1",
         "roles": [
-          "rule_author"
+          "rule_author",
+          "right:deploy_rules",
+          "right:investigate"
         ],
         "receivable_handling_codes": []
       }
