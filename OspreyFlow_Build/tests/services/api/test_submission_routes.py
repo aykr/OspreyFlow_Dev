@@ -69,6 +69,17 @@ def test_a_drawn_item_is_added_by_its_drawer(subs: InMemorySubmissionStore) -> N
     assert (row["state"], row["added_by"], row["kind"]) == ("added", "alice", "node")
 
 
+def test_a_reports_viewer_never_reads_the_submitted_data(subs: InMemorySubmissionStore) -> None:
+    # M3 (the FS1 review): the list is part of how additions reach a dataset, so it keeps
+    # `investigate` alone, as the board's promotions list does; `read_cases` does not open it.
+    _drawn()
+    refused = _as("rita").get(f"/v1/investigations/{K}/submissions")
+    assert (refused.status_code, refused.json()["detail"]) == (
+        403,
+        {"error": "right_required", "right": "investigate"},
+    )
+
+
 def test_verify_is_another_editors_with_a_comment(subs: InMemorySubmissionStore) -> None:
     item = _drawn()
     status, body = _verify(item, "alice")
