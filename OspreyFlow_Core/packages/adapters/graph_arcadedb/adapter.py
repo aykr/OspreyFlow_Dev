@@ -1447,6 +1447,10 @@ class GraphArcadeDBAdapter:
         found = await asyncio.gather(*(one(d) for d in asked))
         return dict(zip(asked, found, strict=True))
 
+    async def dataset_items_by_load(self, dataset_id: str, principal: Principal) -> dict[str | None, int]:
+        """`GraphPort.dataset_items_by_load`: not written yet (FC15, the red)."""
+        return {}
+
     async def type_counts(self, principal: Principal) -> TypeCounts:
         nodes_query, edges_query = render_type_counts_gremlin(self._access, principal)
         return TypeCounts(
