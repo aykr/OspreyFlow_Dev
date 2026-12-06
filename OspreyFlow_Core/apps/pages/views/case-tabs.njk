@@ -1,0 +1,18 @@
+{#- The case's own navigation (FE2; R100; the final prototype's case pages), at the top of a case page's main landmark: the case's name, then
+    Views of this case as tabs (the page's own current, said and not linked), then This case as a row of links, More tools folded. Its data
+    is `caseBar.tabs` (`server/caseTabs.ts`); the case's name is the frame's (`framePlaces.where.caseName`, S2 (ii)): the page's one h1 on a view's own page (`caseBar.caseHeading`; FE1, the
+    owner's ruling (b) of 6 December 2026), where the page's own name is then an h2; plain words on every other case page. Plain links (the pack's plain type scale draws them: F4) and a
+    details element: it works by keyboard and with scripts off. -#}
+{%- set t = caseBar.tabs -%}
+<div class="app-case-header">
+{% if framePlaces and framePlaces.where and framePlaces.where.caseName %}{% if caseBar.caseHeading %}<h1 class="app-case-header__name">{{ framePlaces.where.caseName }}</h1>{% else %}<div class="app-case-header__name">{{ framePlaces.where.caseName }}</div>{% endif %}
+{% endif %}<nav class="app-case-tabs" aria-label="Views of this case"><ul class="app-sub-tabs__list app-case-tabs__list">
+{% for v in t.views %}<li class="app-sub-tabs__item{% if v.current %} app-sub-tabs__item--current{% endif %}">{% if v.current %}<strong aria-current="page">{{ v.text }}</strong>{% else %}<a href="{{ v.href }}">{{ v.text }}</a>{% endif %}</li>
+{% endfor %}</ul></nav>
+<nav class="app-case-links" aria-label="This case"><ul class="app-case-links__list">
+{% for l in t.links %}<li><a href="{{ l.href }}">{{ l.text }}</a></li>
+{% endfor %}{% if t.more.length %}<li><details class="app-case-links__more"><summary>More tools</summary><ul class="app-case-links__tools">
+{% for m in t.more %}<li><a href="{{ m.href }}">{{ m.text }}</a></li>
+{% endfor %}</ul></details></li>
+{% endif %}</ul></nav>
+</div>

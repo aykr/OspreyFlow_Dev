@@ -1,8 +1,20 @@
-{#- table: head [{ text, numeric }], rows [[{ text or html, numeric }]]; caption; firstCellIsHeader. A cell's html is the page's
-    own markup, already escaped where it holds data. -#}
+{#- table: head [{ text, numeric, hidden }], rows [[{ text or html, numeric }]]; caption; firstCellIsHeader; rowHeaderAt. A cell's html is
+    the page's own markup, already escaped where it holds data. A head's `hidden` says its words to a screen reader alone (FE5: the
+    search's Choose column). `rowHeaderAt` names the cell, counted from 0, that heads each row when it is not the first (FE5: a Choose box
+    before the result's name); GOV.UK Frontend's table heads only the first, so the pack draws that table itself, in the same classes. -#}
 {% from "govuk/components/table/macro.njk" import govukTable %}
 {% macro table(p) -%}
-{% set head = [] %}{% for h in p.head %}{% set head = (head.push({ text: h.text, format: "numeric" if h.numeric else none }), head) %}{% endfor %}
+{% set head = [] %}{% for h in p.head %}{% set head = (head.push({ text: none if h.hidden else h.text, html: ('<span class="govuk-visually-hidden">' + (h.text | escape) + '</span>') if h.hidden else none, format: "numeric" if h.numeric else none }), head) %}{% endfor %}
 {% set rows = [] %}{% for r in p.rows %}{% set cells = [] %}{% for c in r %}{% set cells = (cells.push({ text: c.text, html: c.html, format: "numeric" if c.numeric else none }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{% if p.rowHeaderAt %}
+<table class="govuk-table">
+{% if p.caption %}<caption class="govuk-table__caption govuk-table__caption--m">{{ p.caption }}</caption>
+{% endif %}<thead class="govuk-table__head"><tr class="govuk-table__row">{% for h in head %}<th scope="col" class="govuk-table__header{% if h.format %} govuk-table__header--numeric{% endif %}">{% if h.html %}{{ h.html | safe }}{% else %}{{ h.text }}{% endif %}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for r in rows %}<tr class="govuk-table__row">{% for c in r %}{% set content %}{% if c.html %}{{ c.html | safe }}{% else %}{{ c.text }}{% endif %}{% endset %}{% if loop.index0 == p.rowHeaderAt %}<th scope="row" class="govuk-table__header">{{ content | safe }}</th>{% else %}<td class="govuk-table__cell{% if c.format %} govuk-table__cell--numeric{% endif %}">{{ content | safe }}</td>{% endif %}{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
 {{ govukTable({ caption: p.caption, captionClasses: "govuk-table__caption--m" if p.caption else none, firstCellIsHeader: p.firstCellIsHeader, head: head, rows: rows }) }}
+{% endif %}
 {%- endmacro %}

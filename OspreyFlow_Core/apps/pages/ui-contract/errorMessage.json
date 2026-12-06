@@ -1,0 +1,9 @@
+{
+  "params": {
+    "id": "search-connect-error",
+    "text": "Choose between 2 and 25 results"
+  },
+  "shows": [
+    "Choose between 2 and 25 results"
+  ]
+}

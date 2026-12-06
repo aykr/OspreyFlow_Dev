@@ -60,9 +60,11 @@ export const FRAME_TAB_ORDER = [
   "a: Home",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
+  // The frame's search of your cases, in the service navigation row before the account (FE1, R96): `helpServer.ts`'s `tabOrder` names
+  // a field by its aria-label or text, so none.
+  "input: ", "button: Search",
   "a: Your account",
-  // The context bar's search of your cases: `helpServer.ts`'s `tabOrder` names a field by its aria-label or text, so none.
-  "button: Sign out", "a: Load data", "input: ", "button: Search",
+  "button: Sign out", "a: Load data",
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
   // The side navigation (FE9), the pages this tree serves, in the prototype's groups.

@@ -69,7 +69,6 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   { registry: "BOARD_ACTIONS", id: "withdraw-an-item-from-its-menu-by-keyboard", by: "GG4d" },
   { registry: "BOARD_ACTIONS", id: "decide-same-on-a-suggested-match-by-keyboard", by: "GG4f1" },
   { registry: "BOARD_ACTIONS", id: "decide-not-the-same-on-a-suggested-match-by-keyboard", by: "GG4f1" },
-  { registry: "BOARD_ACTIONS", id: "add-a-picture-to-a-drawn-item-by-keyboard", by: "GG4f2" },
   { registry: "BOARD_ACTIONS", id: "choose-a-picture-on-the-board-by-keyboard", by: "GG4f2" },
   { registry: "BOARD_ACTIONS", id: "promote-drawn-items-by-keyboard", by: "GG4f3" },
   { registry: "BOARD_ACTIONS", id: "close-the-promotion-sheet-by-escape", by: "GG4f3" },

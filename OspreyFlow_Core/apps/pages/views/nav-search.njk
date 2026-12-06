@@ -1,0 +1,21 @@
+{#- The frame's Search, in the service navigation row before Your account (FE1; the owner's R96: "Search in the service navigation row";
+    the final prototype's frame). Until FE1 it stood in the context bar (`context-bar.njk`, `case-bar.njk`); it is the same two searches:
+
+    - inside a case, the case's search: a GET to `/cases/search` with the case in a hidden field and the words box labelled "Search this
+      case" (shown: the frame review's S1, WCAG 2.2 3.3.2), its hint read by a screen reader (`caseBar`, `server/caseBar.ts`). On the case's
+      search page itself it is the search too, holding the words searched (`caseBar.q`), and a refusal of the words is said by its box
+      (the page's `form.errors["case-bar-q"]`): the page has no words box of its own (the governing prototype, 6 December 2026);
+    - outside a case, a search of your cases (the owner's ruling (a) of 5 December 2026): a GET to the case list with the words (`q`),
+      kept in the box.
+
+    Search is a secondary button. A GET form needs no script and gives a search an address. Each form is the page's search landmark,
+    and carries `data-frame-search`, so a page family's own checks set it aside as the frame's (`test/support/caseBar.ts`). -#}
+{% from "ui/barSearch.njk" import barSearch %}
+{% if caseBar and caseBar.caseId %}{% set navError = form.errors["case-bar-q"] if (caseBar.searchHere and form and form.errors) else none %}<form class="app-nav-search" data-frame-search data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ caseBar.words.landmark }}">
+<input type="hidden" name="case" value="{{ caseBar.caseId }}">
+{{ barSearch({ id: "case-bar-q", name: "q", label: caseBar.words.label, hint: caseBar.words.hint, value: caseBar.q, button: caseBar.words.search, place: "nav", error: navError }) }}
+</form>
+{% else %}<form class="app-nav-search" data-frame-search method="get" action="/cases" role="search" aria-label="Your cases">
+{{ barSearch({ id: "context-bar-q", name: "q", label: "Search your cases", value: contextQ, button: "Search", place: "nav" }) }}
+</form>
+{% endif %}

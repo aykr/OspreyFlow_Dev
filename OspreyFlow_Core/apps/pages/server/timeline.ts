@@ -186,7 +186,7 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   }
   if (body === "ended") return ended();
   if (body === "unreadable") return unreadable();
-  res.render("timeline", context(timelineView(caseId, choice, body, window)));
+  res.render("timeline", context(timelineView(caseId, choice, body, window), { caseHeading: true }));
 }
 
 export const timelinePage: PageModule = {

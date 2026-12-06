@@ -20,7 +20,7 @@ import { bearer } from "../../support/studioWorld.js";
 // (Policies, slice AD3u) and Demo packs (slice AD3w), as React orders the groups. Themes (slice AD4b) follows System in Running: the GOV.UK
 // tree's own section, offered on the right to administer the system.
 // The GOV.UK frame's place, account link and footer (FRM1) around the index's own.
-const INDEX_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Organisation and units", "a: People", "a: Roles and rights", "a: Grading scheme", "a: Datasets", "a: Cases", "a: Connections", "a: Demo packs", "a: Menu", "a: Themes", "a: System", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const INDEX_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Organisation and units", "a: People", "a: Roles and rights", "a: Grading scheme", "a: Datasets", "a: Cases", "a: Connections", "a: Demo packs", "a: Menu", "a: Themes", "a: System", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {

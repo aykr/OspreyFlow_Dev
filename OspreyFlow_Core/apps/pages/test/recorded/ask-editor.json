@@ -1,5 +1,5 @@
 {
-  "about": "The case's conversation for an Editor who holds ask_model, extract_files and investigate: the five answers the real route sends the senior reader, the will-read, an ask, an accept and an add by ids (the graph fact's three items), and the live graph page the add lands on. The frame's handling scheme too. Synthetic (rule 9): the world of test/govuk/askWorld.json.",
+  "about": "The case's conversation for an Editor who holds ask_model, extract_files and investigate: the five answers the real route sends the senior reader, the will-read, an ask, an accept and an add by ids (the graph fact's three items), and the live graph page the add lands on. The frame's handling scheme too. Synthetic (rule 9): the world of test/govuk/askWorld.json. Group 4 (f): the graph page reads the working set's members for its marking strip (an empty graph here: the strip is the floor).",
   "answers": [
     {
       "request": "GET /v1/investigations/c-harbour/questions",
@@ -645,6 +645,7 @@
           "SECRET"
         ]
       }
-    }
+    },
+    { "request": "GET /v1/investigations/c-harbour/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } }
   ]
 }

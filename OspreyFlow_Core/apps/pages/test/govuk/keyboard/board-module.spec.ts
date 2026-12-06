@@ -91,6 +91,241 @@ test.describe("the board module with scripts", () => {
     );
   });
 
+  // FE3 (R94): the board made easier to draw on, by keyboard. N on an item is the double-click's way: GG4d's choice of type with the place
+  // a row below the item, carried to the type's form; Arrange is a form of radios and a button; a picture, the drop's way, is the item's
+  // own picture page by its link.
+  test("BM5: N on an item opens the choice of type with the place beside it, and Enter on a type keeps the place to the form", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await expect(page.locator("#board-hint")).toBeVisible();
+        const x = await item(page, "Tall man").evaluate((el) => Number(el.getAttribute("x")) + Number(el.getAttribute("width")) / 2);
+        const y = await item(page, "Tall man").evaluate((el) => Number(el.getAttribute("y")) + Number(el.getAttribute("height")) / 2);
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("n");
+        const fx = Math.round((x / 960) * 1000) / 1000;
+        const fy = Math.round(((y + 64) / 480) * 1000) / 1000;
+        await expect(page).toHaveURL(new RegExp(`&add=item&x=${fx}&y=${fy}$`));
+        const person = page.getByRole("link", { name: "Person", exact: true });
+        await person.focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`&add=item&type=Person&x=${fx}&y=${fy}$`));
+        await expect(page.locator("form input[name='x']")).toHaveValue(String(fx));
+        await expect(page.locator("form input[name='y']")).toHaveValue(String(fy));
+        expect(world.layout_calls).toEqual([]);
+        registerCovered("BOARD_ACTIONS", "add-an-item-beside-another-by-the-n-key");
+      },
+      DRAWS,
+      world,
+    );
+  });
+
+  test("BM6: Arrange by keyboard: Circle chosen by an arrow, the button by Tab and Enter; one move of every item, and the board says so", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        // The item chosen on the board is Hierarchy's top item (the FE3 review's S6).
+        const topGroup = page.getByRole("group", { name: "Item at the top, for Hierarchy", exact: true });
+        await expect(topGroup.getByRole("radio", { name: "Evening Tide" })).toBeChecked();
+        await item(page, "Tall man").focus();
+        await expect(topGroup.getByRole("radio", { name: "Tall man" })).toBeChecked();
+        const tidy = page.getByRole("group", { name: "Arrange", exact: true }).getByRole("radio", { name: "Tidy (a grid)" });
+        await expect(tidy).toBeChecked();
+        await tidy.focus();
+        for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
+        await expect(page.getByRole("radio", { name: "Circle" })).toBeChecked();
+        for (let i = 0; i < 2; i += 1) await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Arrange", exact: true })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Circle.");
+        expect(world.layout_calls).toHaveLength(1);
+        expect(Object.keys((JSON.parse(world.layout_calls[0] as string) as { positions: Record<string, unknown> }).positions).sort()).toEqual(["k-tall", "k-vessel"]);
+        registerCovered("BOARD_ACTIONS", "arrange-the-board-by-keyboard");
+      },
+      DRAWS,
+      world,
+    );
+  });
+
+  test("BM7: a picture by keyboard, the drop's way: the item's Picture link by Enter, the marking by Space, the note typed, the file chosen, Upload by Enter", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await page.getByRole("link", { name: "Picture Tall man" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("A picture of Tall man");
+        await page.getByRole("radio", { name: "OFFICIAL" }).first().focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("textbox", { name: "Source note" }).focus();
+        await page.keyboard.type("Taken at the quay");
+        // The file chooser is the browser's own: the walk hands it the file, as a reader choosing one would.
+        await page.locator("#picture-file").setInputFiles({ name: "harbour.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
+        await page.getByRole("button", { name: "Upload the picture" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
+        registerCovered("BOARD_ACTIONS", "add-a-picture-to-a-drawn-item-by-keyboard");
+      },
+      DRAWS,
+      fresh(),
+    );
+  });
+
+  // The owner's ruling of 6 December ((a) and (b)): Ctrl+Z undoes the last Arrange or Add, one step; Delete on one's own item opens its
+  // Withdraw page, the confirmation its link opens.
+  test("BM8: Ctrl+Z after Arrange puts the board back in one write; a second does nothing; Ctrl+Z after an Add withdraws the item", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        const before = await xOf(page, "Evening Tide");
+        await page.getByRole("radio", { name: "Circle" }).focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Arrange", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Circle.");
+        expect(await xOf(page, "Evening Tide")).not.toBe(before);
+        // The review's M1: Ctrl+Z in a text field is the field's own undo, never the board's, while a step is kept.
+        const search = page.locator("#case-bar-q");
+        await search.focus();
+        await page.keyboard.type("harbour");
+        await page.keyboard.press("Control+z");
+        await expect(search).toHaveValue("");
+        await page.waitForTimeout(500);
+        expect(world.layout_calls).toHaveLength(1);
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Circle.");
+        await expect(page.locator("#board-undo")).toBeVisible();
+        // The review's S2: Ctrl+Z pressed again, or held, while Undo is on its way sends it once. The first is held at the browser until
+        // the second press is made, so the second always meets it in flight.
+        const undos: string[] = [];
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(/\/cases\/boards\?/, async (route) => {
+          const r = route.request();
+          if (r.method() === "POST" && (r.postData() ?? "").includes("action=undo")) {
+            undos.push(r.url());
+            await held;
+          }
+          await route.continue();
+        });
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.down("Control");
+        await page.keyboard.press("z");
+        await expect.poll(() => undos.length).toBe(1);
+        await page.keyboard.down("z");
+        await page.keyboard.down("z");
+        await page.keyboard.up("z");
+        await page.keyboard.press("z");
+        await page.keyboard.up("Control");
+        await page.waitForTimeout(300);
+        expect(undos).toHaveLength(1);
+        release();
+        await expect(page.getByRole("alert")).toContainText("Undone: the board is back as it was before Circle.");
+        await page.unroute(/\/cases\/boards\?/);
+        expect(world.layout_calls).toHaveLength(2);
+        expect(await xOf(page, "Evening Tide")).toBe(before);
+        // One step: nothing more is kept, so Ctrl+Z sends nothing and says so.
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.press("Control+z");
+        await expect(page.locator("#board-moves")).toHaveText("There is nothing to undo.");
+        expect(world.layout_calls).toHaveLength(2);
+        // An Add by N and the type's form, then Ctrl+Z: the item is withdrawn, by its own withdrawal.
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("n");
+        await page.getByRole("link", { name: "Person", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await page.getByRole("textbox", { name: "The person's name" }).focus();
+        await page.keyboard.type("Watchman");
+        await page.getByRole("textbox", { name: "Family name" }).focus();
+        await page.keyboard.type("Watch");
+        await page.getByRole("radio", { name: "OFFICIAL" }).first().focus();
+        await page.keyboard.press("Space");
+        for (const part of ["Source", "Intelligence", "Handling"]) {
+          await page.getByRole("group", { name: part, exact: true }).getByRole("radio").first().focus();
+          await page.keyboard.press("Space");
+        }
+        await page.getByRole("textbox", { name: "Source note" }).focus();
+        await page.keyboard.type("Gate log");
+        await page.getByRole("button", { name: "Add to board" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("Watchman added to the board");
+        await item(page, "Watchman").focus();
+        await page.keyboard.press("Control+z");
+        await expect(page.getByRole("alert")).toContainText("Undone: Watchman is withdrawn.");
+        await expect(item(page, "Watchman")).toHaveCount(0);
+        registerCovered("BOARD_ACTIONS", "undo-the-last-arrange-or-add-by-ctrl-z");
+      },
+      DRAWS,
+      world,
+    );
+  });
+
+  test("BM9: Delete on one's own item opens its Withdraw page and Enter on Withdraw it takes it off; Delete on a loaded item does nothing", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        // The review's S3: Backspace is Delete too (a Mac's delete key), as the prototype has it; in a text field it is the field's own.
+        const search = page.locator("#case-bar-q");
+        await search.focus();
+        await page.keyboard.type("ab");
+        await page.keyboard.press("Backspace");
+        await expect(search).toHaveValue("a");
+        await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("Backspace");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Tall man?");
+        await page.goBack();
+        await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.press("Delete");
+        await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
+        await expect(item(page, "Evening Tide")).toBeFocused();
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("Delete");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Tall man?");
+        await page.getByRole("button", { name: "Withdraw it" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("Tall man withdrawn");
+        await expect(item(page, "Tall man")).toHaveCount(0);
+        registerCovered("BOARD_ACTIONS", "withdraw-an-own-item-by-the-delete-key");
+      },
+      DRAWS,
+      fresh(),
+    );
+  });
+
+  // The review's S1: a move kept after an Arrange is the last thing done, so the Arrange is no longer Undo's.
+  test("BM10: an arrow-key move kept after Arrange leaves nothing to undo: Ctrl+Z sends nothing and says so", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await page.getByRole("button", { name: "Arrange", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Tidy.");
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.press("ArrowRight");
+        await expect.poll(() => world.layout_calls.length, { timeout: 5_000 }).toBe(2);
+        await expect(page.locator("#board-undo")).toHaveCount(0);
+        await page.keyboard.press("Control+z");
+        await expect(page.locator("#board-moves")).toHaveText("There is nothing to undo.");
+        await page.waitForTimeout(300);
+        expect(world.layout_calls).toHaveLength(2);
+      },
+      DRAWS,
+      world,
+    );
+  });
+
   test("BM4: Escape stops a link before its second end; a reader who did not make the board has no item to stop on", async ({ page }) => {
     await withBoards(
       assets,

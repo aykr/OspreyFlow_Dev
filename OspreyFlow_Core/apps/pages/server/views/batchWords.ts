@@ -35,7 +35,8 @@ export const BATCH_WORDS = {
 export const ADD_WORDS = {
   // A refusal page has no case name to give: its title is then the page's own, never one that ends at its colon (GRAPH1 review).
   title: (name: string): string => (name === "" ? "Add many to the graph" : `Add many to the graph: ${name}`),
-  lede: "Paste identifiers, one to a line or separated by commas. They are counted first, and nothing is added until you say so.",
+  lede: "Paste prison numbers, National Insurance numbers, phone numbers or account references, one to a line or separated by commas. They are counted first, and nothing is added until you say so.",
+  notRead: "A name or a record id finds nothing here: to add a person by name, search this case.",
   label: "Identifiers",
   hint: "At most 5,000 at once.",
   withLinks: "Also add the links among them and the rest of the graph",

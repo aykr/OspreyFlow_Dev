@@ -7,11 +7,10 @@
  * not `.` or `..`, holding no slash: the pages' own check of a case id), rendered below 400 and not as the error page. The case list
  * (`/cases` with no case), Home, Admin, Help and every refusal have no bar.
  *
- * **The search page's two boxes** (reading taken for batch 8): the search page's own form is this case's search, with its filters, and
- * its box already holds the words searched for. A second words box above it would be two boxes for one thing and two "Search" buttons,
- * one of which drops the filters. So on `/cases/search` the bar draws no box of its own: it keeps "Ask AI about this case" and the
- * sentence, and is not a search landmark; the page's own box ("Words to search for") is the one box. No two fields on any case page
- * share a label.
+ * **The search page's one box** (the governing prototype, 6 December 2026; until then batch 8's reading kept the page's own box): the
+ * words are the frame's Search's, in the service navigation row, which holds them on the results; the page has no words box of its own
+ * and says where to search again, and its filters, beside the results, keep the words. One box, one Search button, one search landmark.
+ * No two fields on any case page share a label.
  *
  * Which test fails if it is broken (rule 12):
  *  - the bar missing from a case page, or drawn below the page's heading                                      -> B8B1
@@ -73,10 +72,11 @@ function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/c
   const bar = d.querySelector(`.app-context-bar ${BAR}`);
   expect(bar, `${name}: no case bar`).not.toBeNull();
   // Above the page's own heading, as in the sketch.
-  const h1 = main.querySelector("h1") as Element;
+  // FE1 (ruling (b)): on a view's own page the h1 is the case's name, at the top of the main landmark; elsewhere the page's own.
+  const h1 = (main.querySelector("h1") ?? d.querySelector("h1")) as Element;
   expect(bar?.compareDocumentPosition(h1) && (bar.compareDocumentPosition(h1) & 4) !== 0, `${name}: the bar is not above the h1`).toBe(true);
-  // The one search landmark, a GET form to the case's search.
-  const form = bar?.closest("form") ?? bar?.querySelector("form");
+  // The one search landmark, a GET form to the case's search: the frame's, in the service navigation row since FE1 (R96).
+  const form = d.querySelector(".govuk-service-navigation form[role='search']");
   expect(form?.getAttribute("role"), name).toBe("search");
   expect(d.querySelectorAll("[role='search'], search")).toHaveLength(1);
   expect(form?.getAttribute("method")?.toLowerCase()).toBe("get");
@@ -100,7 +100,7 @@ function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/c
 
 /** Where each page's Ask goes: the Ask page, but on the graph page, which opens Ask beside the graph (R50 B; `graph-ask.test.ts`). */
 const askHrefOf = (path: string, caseId: string): string =>
-  path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open#graph-ask` : `/cases/ask?case=${caseId}`;
+  path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open` : `/cases/ask?case=${caseId}`;
 
 /** `described`: the page is whole, so the Ask link's description (said by the frame or the Ask panel, not the bar) is on it. */
 function expectAsk(bar: Element, href: string, name: string, described = true): void {
@@ -183,7 +183,7 @@ describe("the case bar on every case page (R50 B)", () => {
     expect(doc(twice.html).querySelector(BAR)).toBeNull();
   });
 
-  it("B8B4: on the search page the bar draws no second box: the page's own box holds the words, and no two fields share a label", async () => {
+  it("B8B4: on the search page the one box is the navigation's, holding the words; the page has none of its own, and no two fields share a label", async () => {
     const page = await openPage("/cases/search?case=c-quay&q=harbour", { recording: "search-results" });
     expect(page.status).toBe(200);
     const d = doc(page.html);
@@ -191,16 +191,18 @@ describe("the case bar on every case page (R50 B)", () => {
     expect(bar).not.toBeNull();
     expect(d.querySelector(".app-context-bar input[name='q']")).toBeNull();
     expectAsk(d.querySelector(".app-context-bar") as Element, "/cases/ask?case=c-quay", "search");
-    const boxes = Array.from(d.querySelectorAll("main input[name='q']")) as HTMLInputElement[];
-    expect(boxes).toHaveLength(1);
+    // The governing prototype (6 December 2026): the words are the frame's Search's, which holds them; the page keeps them only hidden
+    // (its filters' form and FE5's How are these connected? form), which is no box.
+    const boxes = Array.from(d.querySelectorAll("input[name='q']:not([type='hidden'])")) as HTMLInputElement[];
+    expect(boxes.map((b) => b.id)).toEqual(["case-bar-q"]);
     expect(boxes[0]?.value).toBe("harbour");
+    expect(d.querySelectorAll("main input[name='q']:not([type='hidden'])")).toHaveLength(0);
     // The date fields' Day, Month and Year are each a group's own, named by its legend; every other label is said once.
-    const labels = Array.from(d.querySelectorAll("main label")).map(words).filter((w) => !["Day", "Month", "Year"].includes(w));
-    expect(labels).toContain("Words to search for");
-    expect(labels).not.toContain("Search this case");
+    const labels = Array.from(d.querySelectorAll("label")).map(words).filter((w) => !["Day", "Month", "Year"].includes(w));
+    expect(labels).toContain("Search this case");
     expect(new Set(labels).size).toBe(labels.length);
-    expect(Array.from(d.querySelectorAll("main button")).filter((b) => words(b) === "Search")).toHaveLength(1);
-    expect(d.querySelectorAll("[role='search'], search").length).toBeLessThanOrEqual(1);
+    expect(Array.from(d.querySelectorAll("button")).filter((b) => words(b) === "Search")).toHaveLength(1);
+    expect(d.querySelectorAll("[role='search'], search")).toHaveLength(1);
     await checkPage(page);
   });
 });
@@ -212,7 +214,8 @@ describe("the case bar with scripts off (R50 B)", () => {
     const at = new URL(searched.url, "https://pages.test");
     expect([searched.status, at.pathname, at.searchParams.get("case"), at.searchParams.get("q")]).toEqual([200, "/cases/search", "c-quay", "harbour"]);
     expect(searched.calls).toContain("POST /v1/investigations/c-quay/search");
-    expect((doc(searched.html).getElementById("search-words") as HTMLInputElement | null)?.value).toBe("harbour");
+    // The navigation's box holds the words on the results (the governing prototype, 6 December 2026).
+    expect((doc(searched.html).getElementById("case-bar-q") as HTMLInputElement | null)?.value).toBe("harbour");
     expect(searched.text).toContain("Results");
     await checkPage(searched);
   });

@@ -44,7 +44,7 @@ async function focusMap(page: Page): Promise<void> {
 }
 
 /** Presses Tab until the button named `name` has focus; fails if it never does (the control is not reachable). */
-async function tabToButton(page: Page, name: string, limit = 60): Promise<void> {
+async function tabToButton(page: Page, name: string, limit = 80): Promise<void> {
   await page.locator("body").focus();
   for (let i = 0; i < limit; i += 1) {
     await page.keyboard.press("Tab");

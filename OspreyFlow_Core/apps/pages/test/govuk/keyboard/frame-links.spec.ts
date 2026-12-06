@@ -49,11 +49,13 @@ test("FL-K2: on a case's page, Where you are's place link is the context bar's f
   });
 });
 
-test("FL-K3: outside a case, Tab from Sign out reaches the search of your cases; words typed and Enter open the list kept to them", async ({ page }) => {
+test("FL-K3: outside a case, Shift+Tab from Your account reaches the search of your cases; words typed and Enter open the list kept to them", async ({ page }) => {
   await withCases(assets, async (base) => {
     await openCases(page, base, "/");
-    await page.getByRole("button", { name: "Sign out" }).focus();
-    await page.keyboard.press("Tab");
+    // FE1 (R96): the search ends the service navigation row, before Your account: Search, then its box, going back.
+    await page.getByRole("link", { name: "Your account" }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
     const box = page.getByRole("textbox", { name: "Search your cases" });
     await expect(box).toBeFocused();
     await page.keyboard.type("harbour");
@@ -66,7 +68,7 @@ test("FL-K3: outside a case, Tab from Sign out reaches the search of your cases;
     // Search is the box's own button: Tab from the box, Enter on it, the same.
     await page.getByRole("textbox", { name: "Search your cases" }).fill("ferry");
     await page.keyboard.press("Tab");
-    await expect(page.locator(".app-context-bar").getByRole("button", { name: "Search" })).toBeFocused();
+    await expect(page.locator(".govuk-service-navigation").getByRole("button", { name: "Search" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?q=ferry$`));
     await expect(page.locator("[data-cases-searched]")).toHaveText("1 case has “ferry” in its name.");

@@ -1651,8 +1651,18 @@ alert against a live deployment, not fixture data assembled by a test harness.
 The most important component in the Conduit.
 
 **Storage.** One Valkey hash per investigation holding the node and edge set in a compact binary
-encoding, plus a capped stream of deltas for reconnect. TTL of 24 hours on idle, with explicit
-save promoting the set to durable storage in the Vault.
+encoding, plus a capped stream of deltas for reconnect. **A case's items stay until removed**
+(amended 6 December 2026, a rule-11 correction to the owner's R96: "items are added to or removed
+from the case"). Until then the set had a TTL of 24 hours on idle, and a case nobody opened for a
+day lost its graph: the Preview's demo case opened empty (B1's finding, `2026-12-06_0941_b1-graph-empty.md`).
+No key of a case's set has an expiry: each write removes any (`PERSIST`, in its own script), and the
+Conduit's start removes any an older Conduit set (`ValkeyWorkingSetStore.keep_every_case`). Memory is
+bounded by the caps below (`working_set/models.py` `MAX_NODES`, `MAX_EDGES`; `working_set/test_service.py`'s
+two cap cases), not by time. Tests: `test_valkey_store.py`
+(`test_the_index_keys_stay_with_the_case_and_clear_removes_them`,
+`test_a_write_keeps_every_key_in_its_own_script_and_needs_no_second_trip`,
+`test_an_upgrade_keeps_every_case_set_an_older_conduit_left_to_expire`). Durable storage of a case's
+items in PostgreSQL, with Valkey as their cache, is FC1's (R96).
 
 **Caps.** 50,000 nodes, 250,000 edges. On breach the service does not truncate; it returns a
 `limit_exceeded` response naming the three options the Glass offers the analyst (`save_as_view`,

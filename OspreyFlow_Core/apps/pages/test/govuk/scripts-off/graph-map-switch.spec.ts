@@ -31,7 +31,8 @@ const ITEMS: ItemRow[] = [
   ["d", "Vehicle", { name: "White van" }],
 ];
 const SNAPSHOT = { seq: 1, op: "snapshot", withheld: false, nodes: ITEMS.map(([id, type, p]) => nodeOf(id, type, p)), edges: [edgeOf("ad", "a", "d")] };
-const nav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Show this case as" });
+// The switch is the case's views' tabs since FE2 (the frame's `views/case-tabs.njk`).
+const nav = (page: import("@playwright/test").Page) => page.getByRole("navigation", { name: "Views of this case" });
 
 test("GO1: Graph -> Map -> Graph by the switch's plain links, the graph's items listed on the map", async ({ page }) => {
   await withLive(
@@ -43,7 +44,7 @@ test("GO1: Graph -> Map -> Graph by the switch's plain links, the graph's items 
       await expect(page.locator("#case-map-items tbody tr th")).toHaveText(["Hale, Rowan", "White van"]);
       await nav(page).getByRole("link", { name: "Graph", exact: true }).press("Enter");
       await page.waitForURL(`**${LIVE_PATH}`);
-      await expect(nav(page).getByRole("link", { name: "Graph", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(nav(page).getByText("Graph", { exact: true })).toHaveAttribute("aria-current", "page");
       expect(streams).toHaveLength(0);
     },
     { snapshots: [SNAPSHOT], answer: mapAnswersFor(ITEMS, [["ad", "a", "d"]]) },

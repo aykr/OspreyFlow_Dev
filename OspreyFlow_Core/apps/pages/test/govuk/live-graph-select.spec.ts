@@ -12,7 +12,7 @@ import { NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS, SELECTION_LIVE_ACTIONS 
 import { SELECTION_WORDS, saveRequestOf } from "../../modules/graph/liveSelection.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { CASE, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+import { CASE, LIVE_PATH, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
 import type { LiveServer } from "./liveGraphServer.js";
 
 let assets: Assets;
@@ -224,5 +224,28 @@ test.describe("the live graph's selection", () => {
       expect(OFFERED_LIVE_ACTIONS as readonly string[]).toContain(id);
       expect(Object.keys(NOT_OFFERED_LIVE_ACTIONS)).not.toContain(id);
     }
+  });
+
+  // FE5 (R97): How are these connected? from the case's search opens the graph with what was chosen in the address. Those on the graph are
+  // selected on arrival, the first focused, and the page says how many of them are not; focusing the canvas keeps the choice, and Ctrl and
+  // an arrow key walk it by keyboard alone.
+  test("CN7: arriving from the search with three chosen, two on the graph: both selected, the third said, the choice kept on focus and walked by Ctrl+arrow", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base, `${LIVE_PATH}&choose=${ID}2&choose=missing-item&choose=${ID}8`);
+        await expect(page.locator(READY)).toHaveCount(1);
+        await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
+        await expect(page.locator("#live-graph-announce")).toHaveText("2 chosen from your search. 1 of them is not on the graph.");
+        await canvasOf(page).focus();
+        await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
+        await expect(label(page)).toHaveText("North quay");
+        await page.keyboard.press("Control+ArrowRight");
+        await expect(label(page)).toHaveText("Crate two");
+        await page.keyboard.press("Control+ArrowRight");
+        await expect(label(page)).toHaveText("North quay");
+      },
+      { snapshots: [TWELVE], level: "editor", world: { around: {} } },
+    );
   });
 });

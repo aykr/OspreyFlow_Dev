@@ -98,7 +98,7 @@ describe("the Match strictness section the server draws", () => {
     const res = await getAs(e);
     expect(res.status).toBe(200);
     // The case, its views, then the setting and the reader's level: each once.
-    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations", "POST /v1/analytics/histogram", "GET /v1/me/rights", ...FRAME_READS]);
+    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations", "POST /v1/analytics/histogram", "GET /v1/me/rights", `GET /v1/investigations/${CASE}/working-set/members`, ...FRAME_READS, "GET /v1/me"]);
     // Batch 8 (R50 D): the timeline's histogram read is between them; this world answers none, so nothing more of it is read.
     expect(e.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET /v1/investigations/${CASE}/resolution/threshold`]);
     // Drawn after the canvas region and outside it (the region stays hidden without scripts).

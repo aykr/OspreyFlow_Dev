@@ -1007,6 +1007,172 @@ async def test_a_subject_with_a_picture_history_is_not_touched() -> None:
     assert all(not a[0].endswith(value) for a in fake.attached)
 
 
+# WP-DEMO (6 December 2026; the conductor's (C), on B1's finding `2026-12-06_0941_b1-graph-empty.md`): the demo case's graph opens
+# drawn on a fresh seed and after every reset, with the Vance network the Preview's graph held (about 11 items and 18 links), never
+# empty. Each item is found by reference, as the pictures are; the links are the ones among them that the reader may see.
+
+
+class _Starting:
+    def __init__(self, missing: set[str] | None = None) -> None:
+        self.missing = missing or set()
+        self.added: list[list[str]] = []
+        self.linked: list[list[str]] = []
+
+    async def find(self, entity_type: str, identifier: str, value: str) -> Any:
+        return None if value in self.missing else SimpleNamespace(id=f"stored-{entity_type}-{value}")
+
+    async def add(self, ids: list[str]) -> int:
+        self.added.append(list(ids))
+        return len(ids)
+
+    async def link(self, ids: list[str]) -> int:
+        self.linked.append(list(ids))
+        return 18
+
+
+def test_the_starting_graph_is_the_vance_network_each_item_a_plan_entity_with_a_reference() -> None:
+    assert seed_pid.STARTING_GRAPH == (
+        "principal", "brother", "third_member", "mother", "sister", "ocg:larkhill-lane", "pin:brother", "est:fenwick-moor",
+        "cell:F1-11", "yard:03",
+    )  # fmt: skip
+    for key in seed_pid.STARTING_GRAPH:
+        PLAN.entity(key)
+        entity_type, identifier, value = seed_pid.identity_of(PLAN, key)
+        assert entity_type and identifier and value, key
+
+
+async def test_the_seed_puts_the_starting_items_on_the_case_s_graph_with_the_links_among_them() -> None:
+    fake = _Starting()
+    summary = await seed_pid.seed_starting_graph(PLAN, find=fake.find, add=fake.add, link=fake.link)
+    ids = [f"stored-{t}-{v}" for t, _, v in (seed_pid.identity_of(PLAN, k) for k in seed_pid.STARTING_GRAPH)]
+    assert fake.added == [ids], "every starting item put on the graph, by the id the store holds, in one add"
+    assert fake.linked == [ids], "the links among them added, once"
+    assert (summary.items, summary.links, summary.missing) == (10, 18, [])
+    assert summary.ok
+    assert seed_pid.starting_graph_lines(summary) == ["The case's graph: 10 items and 18 links drawn to start with."]
+
+
+async def test_a_starting_item_not_found_is_named_and_fails_the_seed() -> None:
+    _, _, value = seed_pid.identity_of(PLAN, "yard:03")
+    fake = _Starting(missing={value})
+    summary = await seed_pid.seed_starting_graph(PLAN, find=fake.find, add=fake.add, link=fake.link)
+    assert summary.missing == ["yard:03"] and summary.items == 9
+    assert not summary.ok
+
+
+# `--starting-graph` (the conductor, 6 December 2026, 10:36): the starting graph alone, on an installed deployment whose case's set
+# expired, with nothing else of the seed run (no load, no check, no reset, no brief, no picture), by the case's id or name.
+
+
+def test_the_starting_graph_mode_is_its_own_and_names_its_case() -> None:
+    args = seed_pid.parse_args(["--starting-graph", "--investigation-scope", "01M8TNJ6KGZ666J2C3PDDZBX9X"])
+    assert args.mode == "starting"
+    assert seed_pid.parse_args(["--starting-graph", "--case-name", "Fenwick Moor throw-overs"]).mode == "starting"
+    with pytest.raises(SystemExit):
+        seed_pid.parse_args(["--starting-graph"])
+    with pytest.raises(SystemExit):
+        seed_pid.parse_args(["--starting-graph", "--check", "--case-name", "X"])
+
+
+def _starting_world(monkeypatch: pytest.MonkeyPatch, case: str | None) -> dict[str, Any]:
+    """The mode's world: its case, a working set that keeps each item once, and every other part of the seed refusing to run."""
+    held: dict[str, Any] = {"items": set(), "adds": 0, "scoped": []}
+
+    async def find_case(dsn: str, args: Any, seeder: Principal) -> str | None:
+        return case
+
+    async def scope(base: Principal, case_id: str, datasets: Any) -> Principal:
+        held["scoped"].append(case_id)
+        return base
+
+    def parts(resources: Any, case_id: str, principal: Principal) -> dict[str, Any]:
+        async def find(entity_type: str, identifier: str, value: str) -> Any:
+            return SimpleNamespace(id=f"stored-{value}")
+
+        async def add(ids: list[str]) -> int:
+            held["adds"] += 1
+            held["items"].update(ids)
+            return len(ids)
+
+        async def link(ids: list[str]) -> int:
+            return 18
+
+        return {"find": find, "add": add, "link": link}
+
+    class Resources:
+        datasets_store = None
+
+        async def close(self) -> None:
+            held["closed"] = True
+
+    async def resources(config: Any) -> Resources:
+        return Resources()
+
+    async def refuse_resources(config: Any) -> Any:
+        raise AssertionError("the starting graph opened the run's resources, the analytics store among them")
+
+    def refuse(*a: Any, **k: Any) -> Any:
+        raise AssertionError("the starting graph ran another part of the seed")
+
+    monkeypatch.setattr(seed_pid, "_find_case", find_case)
+    monkeypatch.setattr(seed_pid, "scope_to_case", scope)
+    monkeypatch.setattr(seed_pid, "_starting_parts", parts)
+    # The conductor, 10:44: the run's resources open the analytics store, whose DuckDB file the running API holds locked, so the
+    # mode opens its own few (the graph, Valkey, the datasets store) and never the run's.
+    monkeypatch.setattr(seed_pid, "build_run_resources", refuse_resources)
+    monkeypatch.setattr(seed_pid, "_working_set_resources", resources)
+    monkeypatch.setattr(seed_pid, "ApiConfig", SimpleNamespace(from_env=lambda: SimpleNamespace(postgres=SimpleNamespace(dsn="postgres://x"))))
+    for name in ("seed_all", "reset_live", "_seed_brief_into", "_require_author_of", "run_demo_checks", "seed_pictures", "write_listed_files"):
+        monkeypatch.setattr(seed_pid, name, refuse)
+    return held
+
+
+async def test_the_starting_graph_mode_draws_the_starting_items_and_nothing_else_and_twice_holds_each_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    held = _starting_world(monkeypatch, "case-1")
+    args = seed_pid.parse_args(["--starting-graph", "--investigation-scope", "case-1"])
+    assert await seed_pid._starting(args) == 0
+    assert await seed_pid._starting(args) == 0
+    assert held["scoped"] == ["case-1", "case-1"]
+    assert held["adds"] == 2 and len(held["items"]) == len(seed_pid.STARTING_GRAPH), "run twice, each starting item held once"
+    assert held.get("closed") is True
+    said = capsys.readouterr().out
+    assert said.count("The case's graph: 10 items and 18 links drawn to start with.") == 2
+
+
+def test_the_starting_graph_mode_s_own_resources_open_no_analytics_store() -> None:
+    """What it opens, read from its source: the graph, Valkey and the datasets store; no analytics (DuckDB, ClickHouse), whose
+    file a running API holds locked, and no run resources."""
+    import inspect
+
+    source = inspect.getsource(seed_pid._working_set_resources).lower()
+    for opened in ("arcadedbclient", "valkey(", "postgresdatasetstore"):
+        assert opened in source, opened
+    for never in ("analytics", "duckdb", "clickhouse", "build_run_resources"):
+        assert never not in source, never
+
+
+async def test_the_starting_graph_mode_refuses_a_case_that_does_not_exist_in_words(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    held = _starting_world(monkeypatch, None)
+    args = seed_pid.parse_args(["--starting-graph", "--case-name", "No such case"])
+    assert await seed_pid._starting(args) == 1
+    assert held["adds"] == 0
+    assert "There is no such case, so no graph was drawn." in capsys.readouterr().out
+
+
+def test_the_reset_puts_the_starting_graph_back_and_says_so() -> None:
+    """The reset's notes no longer say it cannot undo the working sets wholesale: it puts the starting items back (`_reset`)."""
+    assert "  - The contents of working sets." not in seed_pid.CANNOT_UNDO
+    source = Path(seed_pid.__file__).read_text(encoding="utf-8")
+    reset = source[source.index("async def _reset("):source.index("async def _set_watches_quietly(")]
+    assert "seed_starting_graph(" in reset
+    seed = source[source.index("async def _seed_into("):source.index("async def check_case(")]
+    assert "seed_starting_graph(" in seed
+
+
 async def test_a_subject_not_found_is_counted_and_fails_the_seed() -> None:
     first = PLAN.picture_subjects[0]
     _, _, value = seed_pid.identity_of(PLAN, first)
@@ -1906,7 +2072,8 @@ async def test_the_reset_says_what_it_cannot_undo(tmp_path: Path) -> None:
         "last run",
         "alerts and the cases they opened",
         "review-queue findings",
-        "contents of working sets",
+        # WP-DEMO (6 December 2026): the reset puts the starting graph back, and cannot undo what was drawn on it since.
+        "what was put on the case's graph since the seed",
         "hotlists and saved patterns",
         "climbing version number",
         "recipe repository",
@@ -2520,7 +2687,18 @@ def _wire_the_seed(
     monkeypatch.setattr(seed_pid, "write_listed_files", lambda plan, root: files)
     monkeypatch.setattr(seed_pid, "run_recipe_as", run_recipe_as)
     monkeypatch.setattr(seed_pid, "commit_recipe_file", commit)
-    monkeypatch.setattr(seed_pid, "WorkingSetService", lambda *a, **k: None)
+    class Working:
+        """The case's working set, for the starting graph (WP-DEMO): what is put on it, and as whom."""
+
+        def __init__(self, *a: Any, **k: Any) -> None: ...
+
+        async def add_by_ids(self, case: str, ids: Any, links: Any, principal: Principal) -> None:
+            log.append(("starting graph", len(ids)))
+
+        async def links_among(self, case: str, principal: Principal, ids: Any) -> Any:
+            return SimpleNamespace(added=0)
+
+    monkeypatch.setattr(seed_pid, "WorkingSetService", Working)
     monkeypatch.setattr(seed_pid, "ValkeyWorkingSetStore", lambda *a, **k: None)
     monkeypatch.setattr(seed_pid, "EntityPictureService", Pictures)
     queue = _Queue()
@@ -2680,7 +2858,12 @@ async def test_the_seed_loads_into_its_dataset_and_never_through_the_case(
     )
     assert code == 0, capsys.readouterr().out
     assert [e for n, e in log if n == "scoped"] == [PID.id]
-    assert [e for n, e in log if n == "case-scoped"] == [], "the loader is never scoped to the case"
+    # WP-DEMO's starting graph (C1) is the case's working set, written once after every load as a reader scoped to the case;
+    # no load is: every run's scope is the dataset alone (below), and the one case scoping comes after the last run.
+    last_run = max(i for i, (n, _) in enumerate(log) if n == "run")
+    case_scoped = [(i, e) for i, (n, e) in enumerate(log) if n == "case-scoped"]
+    assert [e for _, e in case_scoped] == [CASE], "the loader is never scoped to the case"
+    assert all(i > last_run for i, _ in case_scoped), "the loader is never scoped to the case"
     scopes = {e for n, e in log if n == "run-scope"}
     assert scopes == {(PID.id, (PID.id,))}, scopes
     assert ledger.asked and set(ledger.asked) == {PID.id}, ledger.asked

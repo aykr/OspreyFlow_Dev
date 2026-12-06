@@ -195,10 +195,13 @@ const linksOf = (html: string): { href: string; text: string }[] =>
 /** The names of the boards the list's table holds. */
 const listed = (html: string): string[] => [...mainOf(html).matchAll(/<th scope="row"[^>]*>\s*<a\b[^>]*>([\s\S]*?)<\/a>\s*<\/th>/g)].map((m) => unescape(textOf(m[1] as string)));
 
+/** A part of the page with the `hidden` attribute (FE3's drop form, which only a script shows): never a stop, as in a browser. */
+const HIDDEN_PART = /<(section|div|p)\b[^>]*\shidden\b[^>]*>[\s\S]*?<\/\1>/g;
+
 /** Every stop of the page, in its order: a link, a button, a field that is not hidden. */
 function stops(html: string): string[] {
   const found: string[] = [];
-  for (const m of strip(html).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
+  for (const m of strip(html).replace(HIDDEN_PART, "").matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
     const tag = (m[1] ?? m[4]) as string;
     const attrs = (m[2] ?? m[5]) as string;
     if (tag === "input" && attr(attrs, "type") === "hidden") continue;

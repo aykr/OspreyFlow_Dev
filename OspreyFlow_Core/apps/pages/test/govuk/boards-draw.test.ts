@@ -249,10 +249,13 @@ function labelled(form: Form | undefined): Record<string, string> {
   return out;
 }
 
+/** A part of the page with the `hidden` attribute (FE3's drop form, which only a script shows): never a stop, as in a browser. */
+const HIDDEN_PART = /<(section|div|p)\b[^>]*\shidden\b[^>]*>[\s\S]*?<\/\1>/g;
+
 /** Every stop of the page, in its order: a link, a button, a field that is not hidden. */
 function stops(html: string): string[] {
   const found: string[] = [];
-  for (const m of strip(html).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
+  for (const m of strip(html).replace(HIDDEN_PART, "").matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>|<(input|select|textarea)\b([^>]*)>/g)) {
     const tag = (m[1] ?? m[4]) as string;
     const attrs = (m[2] ?? m[5]) as string;
     if (tag === "input" && attr(attrs, "type") === "hidden") continue;
@@ -874,6 +877,18 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     const w = await world();
     const board = await getAs(w, boardOf());
     expect(stops(board.text).slice(5, -FOOTER_TAB_STOPS.length)).toEqual([
+      // FE3 (R94): Arrange above the picture, its two choices as radios and its button. The drop's form below the board is hidden until
+      // a script shows it, so it is no stop (the next assertion shows it is there).
+      "input: layout=tidy",
+      "input: layout=organic",
+      "input: layout=hierarchy",
+      "input: layout=cluster",
+      "input: layout=circle",
+      "input: top=0",
+      "input: top=1",
+      "input: top=2",
+      "input: top=3",
+      "button: Arrange",
       "a: Add an item",
       "a: Draw a link",
       "a: Change Tall man",
@@ -887,6 +902,10 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       "a: Back to this case's boards",
       "a: Back to Home",
     ]);
+    // The hidden drop form is set aside only while hidden: shown, its fields are stops after the board's.
+    const shown = board.text.replace('<section class="board-drop" id="board-drop" hidden ', '<section class="board-drop" id="board-drop" ');
+    expect(shown).not.toBe(board.text);
+    expect(stops(shown)).toEqual(expect.arrayContaining(["input: file", "button: Attach the picture"]));
     const item = await getAs(w, addTypeOf("Person"));
     expect(stops(item.text).slice(5, -FOOTER_TAB_STOPS.length)).toEqual([
       "input: label",

@@ -1000,8 +1000,8 @@ describe("trends shown together (the govuk tree)", () => {
       const res = await trendsPage(await world(options));
       expect(structureProblems(res.text), JSON.stringify(options)).toEqual([]);
       const stops = focusable(res.text);
-      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Your account", "Sign out", "", "Search", ...before.map((l) => l[0]), ...buttons, ...after.map((l) => l[0]), "Back to Home", ...FOOTER_TEXTS]);
-      expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/account", undefined, undefined, undefined, ...before.map((l) => l[1]), ...buttons.map(() => undefined), ...after.map((l) => l[1]), "/", ...FOOTER_HREFS]);
+      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "", "Search", "Your account", "Sign out", ...before.map((l) => l[0]), ...buttons, ...after.map((l) => l[0]), "Back to Home", ...FOOTER_TEXTS]);
+      expect(stops.map((s) => s.href)).toEqual(["#main", "/", undefined, undefined, "/account", undefined, ...before.map((l) => l[1]), ...buttons.map(() => undefined), ...after.map((l) => l[1]), "/", ...FOOTER_HREFS]);
     }
     const res = await trendsPage(await world());
     expect(headings(mainOf(res.text))).toEqual([

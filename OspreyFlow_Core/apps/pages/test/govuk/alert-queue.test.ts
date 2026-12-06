@@ -716,7 +716,7 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(formProblems(res.text)).toEqual([]);
     // RM1f: the sign-out, the context bar's search of your cases (its box and Search, a GET that writes nothing), and the GET filter
     // form's fields and its Filter button, which read and write nothing.
-    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => `${s.tag}: ${s.text}`)).toEqual(["button: Sign out", "input: ", "button: Search", ...FILTER_STOPS]);
+    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => `${s.tag}: ${s.text}`)).toEqual(["input: ", "button: Search", "button: Sign out", ...FILTER_STOPS]);
     expect(textOf(mainOf(res.text))).not.toMatch(/\b(close|claim|assign|suppress|approve|release|edit|delete|add a|new rule|new watch)\b/i);
     const before = w.conduit.calls.length;
     const api = request(p.app);
@@ -744,10 +744,10 @@ describe("the alert queue page (the govuk tree)", () => {
     // Batch 9: Rules and alerts' tree, beside the queue and before it, Open alerts current (batch 4's three places, the F1 look's finding 2,
     // became the tree: `b9-tree.test.ts`).
     const places = treeStops(WING, "alerts-open", PAGES_REPORTS);
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    expect(order(list.text)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Closed alerts", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(order(list.text)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Closed alerts", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const placeHrefs = treeLinks(WING, "alerts-open", PAGES_REPORTS).map((l) => l.href.replace(/&/g, "&amp;"));
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", "/", "/account", undefined, undefined, undefined, ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", "/", undefined, undefined, "/account", undefined, ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it", async () => {

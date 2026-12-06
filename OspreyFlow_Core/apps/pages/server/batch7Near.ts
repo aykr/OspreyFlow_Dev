@@ -137,7 +137,7 @@ async function nearGet(req: Request, res: Response): Promise<void> {
   if (moreField !== undefined && moreField !== "1") return notFound();
   const mapHref = caseMapHref(caseId, viewId);
   const render = (status: number, title: string, view: Record<string, unknown>): void =>
-    void res.status(status).render("case-map-near", { title, page: "case-map", words: NEAR_WORDS, view: { mapHref, ...view } });
+    void res.status(status).render("case-map-near", { title, page: "case-map", words: NEAR_WORDS, view: { mapHref, ...view }, caseHeading: true });
   const unreadable = (status = 502): void => render(status, NEAR_WORDS.unreadableTitle, { kind: "unreadable" });
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;

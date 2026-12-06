@@ -86,8 +86,9 @@ export const MODEL_TAB_ORDER: string[] = [
   "a: Home",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
+  "input: Search your cases", "button: Search",
   "a: Your account",
-  "button: Sign out", "a: Load data", "input: Search your cases", "button: Search",
+  "button: Sign out", "a: Load data",
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).

@@ -49,6 +49,7 @@ class _Resolver:
 class _FakeGraph:
     def __init__(self) -> None:
         self.counts: list[Principal] = []
+        self.formed: list[Principal] = []
         self.ranked: list[tuple[Principal, str | None, int, int]] = []
         self.busiest: list[tuple[Principal, str | None, int, int]] = []
 
@@ -69,6 +70,11 @@ class _FakeGraph:
     async def type_counts(self, principal: Principal) -> TypeCounts:
         self.counts.append(principal)
         return TypeCounts(nodes={"Person": 5}, edges={"ASSOCIATE_OF": 4})
+
+    async def match_count(self, pattern: Any, principal: Principal, *, ceiling: int) -> int:
+        """Whether a starter chain is formed (ADR-100 Amendment 10): every one is, here."""
+        self.formed.append(principal)
+        return min(1, ceiling)
 
     async def most_connected(
         self,
@@ -388,6 +394,8 @@ def test_the_starter_questions_suit_the_types_the_case_can_see(client) -> None: 
     assert body["questions"][0]["id"] == CHAIN
     assert body["total"] >= 1
     assert [p.datasets for p in graph.counts] == [READS]
+    # Amendment 10: whether each chain is formed is asked of the store with the case's datasets too.
+    assert graph.formed and all(p.datasets == READS for p in graph.formed)
     assert audit.records[-1]["action"] == "explore_starter_questions"
     anonymous = TestClient(app).get("/v1/investigations/case-e/explore/starter-questions")
     assert anonymous.status_code in (401, 403)
@@ -449,7 +457,8 @@ def test_a_starter_question_runs_onto_the_case_with_its_datasets(client) -> None
     response = http.post(f"/v1/investigations/case-e/explore/starter-questions/{CHAIN}/run")
     assert response.status_code == 200, response.text
     assert response.json()["added_nodes"] == 2
-    assert [p.datasets for p in seen] == [READS] * 3
+    # Whether each offered chain is formed (Amendment 10), then the run's count, match and links.
+    assert len(seen) >= 4 and all(p.datasets == READS for p in seen)
     assert [(case, ids, p.datasets) for case, ids, _, p in seeded] == [
         ("case-e", ["hub", "c1"], READS)
     ]

@@ -57,14 +57,33 @@
 .app-account__button { margin: 0; padding: 0; border: 0; background: none; color: #1d70b8; font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; }
 .app-account__button:hover { text-decoration-thickness: 3px; }
 .app-account__button:focus { outline: 3px solid transparent; color: #0b0c0c; background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px #0b0c0c; text-decoration: none; }
+/* FE1 (R96): the Search in the service navigation row, before Your account: its label shown, a 34px box and a secondary Search, on one
+   line, 7px above and below so the row stays 49px. */
+.app-nav-end { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; }
+.app-nav-search { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 7px 0; }
+.app-nav-search__label { font-size: 1rem; line-height: 1.25; }
+.app-nav-search__input { width: 14rem; max-width: 100%; height: 34px; margin: 0; padding: 5px 8px; font-size: 1rem; line-height: 1.25; }
+.app-nav-search .govuk-button { margin: 0; padding: 6px 10px 5px; font-size: 1rem; line-height: 1.25; }
+/* FE1 (R96): the marking strip and the service navigation pinned at the window's top. The strip (29px) sticks at 0; the banner (the
+   black Generic header, 40px, then the navigation) sticks 11px above the top, so the black header goes under the strip and the
+   navigation sits directly beneath it. A field reached by Tab scrolls clear of both (WCAG 2.2 2.4.11). */
+.app-marking-pin { position: sticky; top: 0; z-index: 1001; }
+.app-frame-header { position: sticky; top: -11px; z-index: 1000; }
+/* A stop or a section's target below the pinned rows is scrolled clear of them (its own scroll margin), and the pinned rows' own stops,
+   Search among them, are never scrolled to (a padding on the page would: govuk-frontend's own is 0 here). The walks `frame-pin.spec.ts`
+   FP1 and FPO1. */
+main, main *, .app-footer * { scroll-margin-top: 90px; }
+/* A column a working page holds in view as it scrolls (the graph's side column, `panelFrame.css`) is held below the pinned rows, never
+   under them: the navigation row's foot is 79px from the window's top (`frame-pin.spec.ts`). */
+.govuk-template .panel-frames--flow .panel-frames__side { top: 79px; height: calc(100vh - 79px); max-height: calc(100vh - 79px); }
 /* 4. The phase banner: the component's own tag, 16px, a grey rule under it. */
 .app-phase { border-bottom: 1px solid #b1b4b6; }
 .app-phase .govuk-phase-banner { border-bottom: 0; padding-top: 8px; padding-bottom: 8px; }
 .app-phase .govuk-phase-banner__content { margin: 0; line-height: 24px; }
 .app-phase .govuk-phase-banner__content__tag { margin-right: 10px; }
-/* 5. The context bar: "Where you are" on the left, Search (and inside a case, Ask AI) on the right, 16px. */
+/* 5. The context bar: "Where you are" on the left and, inside a case, Ask AI on the right, 16px (the Search is the navigation's: FE1). */
 .app-context-bar { border-bottom: 1px solid #b1b4b6; background: #ffffff; font-size: 1rem; line-height: 1.25; }
-.app-context-bar__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+.app-context-bar__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; min-height: 50px; box-sizing: border-box; }
 .app-context-bar__where { margin: 0 auto 0 0; font-size: 1rem; line-height: 1.25; }
 .app-context-bar__sep { color: #505a5f; }
 .app-context-bar__search-form, .app-context-bar__case { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
@@ -121,6 +140,15 @@
 .app-sub-tabs__list { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 30px; padding: 0; border-bottom: 1px solid #b1b4b6; }
 .app-sub-tabs__item { margin: 0 4px 0 0; padding: 8px 16px; background: #f3f2f1; border: 1px solid transparent; border-bottom: 0; font-size: 1rem; }
 .app-sub-tabs__item--current { background: #ffffff; border-color: #b1b4b6; margin-bottom: -1px; }
+/* FE2: the case's own navigation (the final prototype): the case's name and its views' tabs on one line, This case's links under them. */
+.app-case-header { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 20px; margin-bottom: 20px; }
+.app-case-header__name { font-size: 1.5rem; font-weight: 700; margin: 0 0 8px; }
+.app-case-tabs .app-case-tabs__list { margin-bottom: 0; border-bottom: 0; }
+.app-case-links { flex-basis: 100%; }
+.app-case-links__list { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 1rem; }
+.app-case-links__more summary { color: #1d70b8; text-decoration: underline; cursor: pointer; }
+.app-case-links__tools { list-style: none; margin: 10px 0 0; padding: 0; }
+.app-case-links__tools li { margin-bottom: 5px; }
 .app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; margin-top: 30px; }
 /* Card top rules are black (FRAME_SKETCH_v3: blue is for links only). */
 .app-tile { list-style: none; border-top: 5px solid #0b0c0c; padding-top: 15px; }
@@ -167,3 +195,13 @@
 .app-people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 30px; align-items: start; }
 .app-people__filter { padding: 15px; background: #f3f2f1; }
 @media (max-width: 40.0525em) { .app-people { grid-template-columns: minmax(0, 1fr); } }
+
+/* The case's search page as the governing prototype draws it (6 December 2026): the filters in a grey column beside the results. */
+.search-layout { display: flex; flex-wrap: wrap; gap: 20px 30px; align-items: flex-start; }
+.search-layout__side { flex: 0 0 17rem; background: #f3f2f1; padding: 15px; box-sizing: border-box; }
+.search-layout__side h2 { margin-top: 0; }
+.search-layout__results { flex: 1 1 30rem; min-width: 0; }
+.app-nav-search__error { display: block; margin: 0; }
+/* The organisation's initials beside its name in the black header when no logo is uploaded (the governing prototype, 6 December
+   2026): a white-ruled box, at the one text size (R79) and the name's weight. */
+.app-header__initials { display: inline-block; min-width: 1.5em; padding: 0 4px; border: 2px solid currentColor; line-height: 1.25; text-align: center; font-size: 1rem; font-weight: 700; }

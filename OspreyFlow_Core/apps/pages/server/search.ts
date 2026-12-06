@@ -41,6 +41,9 @@
  * `POST` form to this same address with the anti-forgery token and the hit's own node (the record it is named by). The post is
  * `graphSeed.ts`'s. A level that cannot be read offers no form; the results are drawn as they are. A Viewer is offered none, and the
  * route's own gate refuses a hand-made post all the same.
+ *
+ * **How are these connected? (FE5, R97).** Each result has a Choose box, and a GET form of its own sends 2 to 25 of them to the case's
+ * graph (a 303, nothing asked here) or draws the search again with the choice refused in words and kept (`searchConnect.ts`).
  */
 import type { Request, Response } from "express";
 
@@ -56,6 +59,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { NOTHING_CHOSEN, SEARCH_WORDS, datePartNames, formOf, readResponse, refusalErrors, requestBody, resultsView, rightRequired } from "./views/searchWords.js";
 import type { Chosen, DateParts, Form, SearchView } from "./views/searchWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { CONNECT_FORM, CONNECT_WORDS, chooseId, connectKeep, connectOf } from "./searchConnect.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -65,8 +69,12 @@ interface Settings {
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 
 function draw(res: Response, status: number, view: SearchView, form: Form, extra: Record<string, unknown> = {}): void {
-  const title = view.kind === "refused" ? SEARCH_WORDS.errorTitle : SEARCH_WORDS.title;
-  res.status(status).render("search", { title, page: "search", words: SEARCH_WORDS, view, form, caseHref: caseGraphHref(form.caseId), ...extra });
+  // FE5: a refused choice of How are these connected? is an error on the page as a refused search is.
+  const refusedForm = view.kind === "refused" || extra["connectError"] !== undefined;
+  const title = refusedForm ? SEARCH_WORDS.errorTitle : SEARCH_WORDS.title;
+  // The governing prototype (6 December 2026): the words are searched from the frame's Search, so a refusal of what was asked (not of
+  // the reader: those are other pages) keeps the case's bar, whose box holds the words and says why they were refused.
+  res.status(status).render("search", { title, page: "search", words: SEARCH_WORDS, view, form, caseHref: caseGraphHref(form.caseId), ...(refusedForm ? { keepCaseBar: true } : {}), ...extra });
 }
 
 /** One value of the query, given at most once: absent is empty; given twice (or not as text) is `undefined`. */
@@ -105,6 +113,10 @@ async function searchGet(req: Request, res: Response): Promise<void> {
   if (typeof caseId !== "string" || caseId === "" || caseId === "." || caseId === ".." || caseId.includes("/")) return notFound(res);
   const chosen = chosenOf(req.query);
   if (chosen === undefined) return notFound(res);
+  // FE5 (R97): How are these connected? 2 to 25 chosen go to the case's graph with nothing asked here; any other number is said below.
+  const connect = connectOf(req.query, caseId);
+  if (connect.kind === "notText") return notFound(res);
+  if (connect.kind === "go") return void res.redirect(303, connect.href);
   // No words yet: nothing is searched and nothing is asked.
   if (req.query["q"] === undefined) return draw(res, 200, { kind: "form" }, formOf(caseId, NOTHING_CHOSEN));
 
@@ -146,7 +158,11 @@ async function searchGet(req: Request, res: Response): Promise<void> {
   const said = added !== undefined && added.address === address ? seedSaid(added, caseId, view.rows) : undefined;
   if (added !== undefined) delete req.session.searchSaid;
   // The case's name for "Where you are", from the case list read for the level (no read of its own for it: the frame review's S2).
-  draw(res, 200, { ...view, add: mayAdd ? { action: address } : undefined }, formOf(caseId, chosen, response), { seed: SEED_WORDS, seedSaid: said, ...(listed?.caseName ? { caseName: listed.caseName } : {}) });
+  // FE5: each result's Choose box and How are these connected?, the search's fields kept on the form; a refused choice said and kept.
+  const wrong = connect.kind === "wrong";
+  const connectView = { form: CONNECT_FORM, errorId: `${CONNECT_FORM}-error`, keep: connectKeep(caseId, chosen), chosen: wrong ? connect.kept : [], words: CONNECT_WORDS };
+  const connectError = wrong ? { text: CONNECT_WORDS.error, href: `#${chooseId(1)}` } : undefined;
+  draw(res, wrong ? 422 : 200, { ...view, add: mayAdd ? { action: address } : undefined }, formOf(caseId, chosen, response), { seed: SEED_WORDS, seedSaid: said, connect: connectView, ...(connectError ? { connectError } : {}), ...(listed?.caseName ? { caseName: listed.caseName } : {}) });
 }
 
 /** The reader's level on the case from the case list (`GET /v1/investigations`), or "viewer" when it cannot be read: no add is offered. */

@@ -10,7 +10,7 @@
 {% from "ui/textarea.njk" import textarea %}
 {% macro graphAsk(a, csrfToken) %}
 {% set W = a.words %}
-<section class="graph-ask" id="graph-ask" aria-labelledby="graph-ask-heading">
+<section class="graph-ask" id="graph-ask" aria-labelledby="graph-ask-heading" data-open-asked>
 <h3 id="graph-ask-heading">{{ aiMark({ words: W.beside.heading }) }}</h3>
 <p id="ask-ai-said">{{ W.beside.says }}</p>
 {% if a.unread %}<p role="alert">{{ W.beside.unread }}</p>
@@ -23,8 +23,11 @@
 </form>{% endif %}
 {% else %}<p>{{ W.beside.nobody }}</p>
 {% endif %}
-{% if a.may and a.may.ask %}<form method="post" action="{{ a.formAction }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="back" value="graph">
-{{ textarea({ id: "graph-ask-question", name: "question", label: W.form.label, hint: W.form.hint }) }}
+{% if a.mayUnread %}<p>{{ W.beside.mayUnread }}</p>
+{% elif a.may and a.may.ask and a.model == "unread" %}<p>{{ W.beside.modelUnread }}</p>
+{% elif a.may and a.may.ask and a.model == "none" %}<p>{{ W.beside.noModel }}</p>
+{% elif a.may and a.may.ask %}<form method="post" action="{{ a.formAction }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="back" value="graph">
+{{ textarea({ id: "graph-ask-question", name: "question", label: W.form.label, hint: W.form.hint, attributes: { autofocus: "" } }) }}
 <p>{{ W.form.wait }}</p>
 {{ button({ text: W.beside.askButton, name: "action", value: "ask" }) }}
 </form>

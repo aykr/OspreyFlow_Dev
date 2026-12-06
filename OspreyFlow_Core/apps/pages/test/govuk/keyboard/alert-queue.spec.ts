@@ -84,7 +84,7 @@ test.describe("the alert queue page with scripts", () => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alerts");
       await expect(page.getByRole("row")).toHaveCount(rows.length + 1); // the header row and each alert the route sent
-      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: q", "button: Search", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await stops(page)).toEqual(["a: Skip to main content", "a: Home", "input: q", "button: Search", "a: Your account", "button: Sign out", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 
@@ -102,7 +102,7 @@ test.describe("the alert queue page with scripts", () => {
   test("QK2: with no case, Tab reaches a link to each case, and Enter on one opens its queue", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, "/alert-queue");
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Closed alerts", ...cases.map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Closed alerts", ...cases.map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.getByRole("link", { name: "Wing review" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/alert-queue\\?case=${WING}$`));

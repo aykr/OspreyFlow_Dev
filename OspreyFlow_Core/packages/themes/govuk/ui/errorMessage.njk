@@ -1,0 +1,7 @@
+{#- errorMessage: id (ending -error, which the fields it is about name in their own describedBy); text. A message for fields answered
+    together that are not one group of a fieldset (FE5: the search's Choose boxes, one in each row of the results, refused as a set). The
+    error summary's link goes to the first of those fields, which shows this message by its describedBy (REQ-008). -#}
+{% from "govuk/components/error-message/macro.njk" import govukErrorMessage %}
+{% macro errorMessage(p) -%}
+{{ govukErrorMessage({ id: p.id, text: p.text }) }}
+{%- endmacro %}

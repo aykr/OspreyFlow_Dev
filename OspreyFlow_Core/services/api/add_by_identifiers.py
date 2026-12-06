@@ -21,6 +21,7 @@ the analyst may see, a repeat of one that did included; `undecided` those for wh
 nodes share the value than a lookup by kind reads and none of the kind was among them (rule 2: not
 a silent miss, so not "matched nothing"; see `FindLimitExceeded`); `matched_nothing` is `read` less
 `found` less `undecided`;
+`unread` those, of `matched_nothing`, whose shape is none of the four kinds (a name, a record id);
 `repeated` those that name what an earlier one in the list did (three spellings of one number are
 three read, three found, two repeated, and one node); `records` the different records found, which
 is what is added. Nodes are added once.
@@ -81,6 +82,10 @@ class IdentifierCounts(BaseModel):
     #: identifier that resolved, a repeat and a second identifier of one record included, and the
     #: add puts each record in the view once. Of the reader's own view, as `found` is (rule 3).
     records: int = 0
+    #: Of `matched_nothing`, those whose shape is none of the four kinds read (a name, a record id),
+    #: so never looked up (ADR-128 Amendment 7). Decided by the typed text alone,
+    #: never by what the store holds (rule 3).
+    unread: int = 0
 
 
 class AddByIdentifiersRequest(BaseModel):
@@ -188,5 +193,6 @@ async def resolve_identifiers(
         repeated=repeated,
         undecided=undecided,
         records=len(nodes),
+        unread=sum(1 for r in readings if r.kind not in _LOOKUPS),
     )
     return Resolution(counts=counts, nodes=nodes)

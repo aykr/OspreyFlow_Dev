@@ -1,4 +1,0 @@
-{#- The Graph | Map switch (0.7.5 batch 7; the owner's ruling R68, option (b)): two plain links under the case's title, on the live graph
-    page and on the case map, so it works by keyboard and with scripts off. The page the person is on is marked as the current page. Its
-    data is `switchOf` (`server/views/batch7GraphMapWords.ts`). -#}
-{% macro graphMapSwitch(sw) %}<nav class="app-graph-map-switch" aria-label="{{ sw.label }}"><ul class="app-graph-map-switch__list">{% for l in sw.links %}<li><a href="{{ l.href }}"{% if l.current %} aria-current="page"{% endif %}>{{ l.text }}</a></li>{% endfor %}</ul></nav>{% endmacro %}

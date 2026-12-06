@@ -19,6 +19,9 @@ export interface IdentifierCounts {
   /** How many different records were found: a repeat, or a second identifier of one record, is
    * found again but added once (build order step 18c, D7). Absent from an older Conduit. */
   records?: number;
+  /** Of `matched_nothing`, those that are none of the four kinds read (a name, a record id), so
+   * never looked up; decided by the text alone (ADR-128 Amendment 7). Absent from an older Conduit. */
+  unread?: number;
 }
 
 export interface AddedFromList {
@@ -44,6 +47,9 @@ export function countSentence(counts: IdentifierCounts): string {
       ? `, naming ${noun(counts.records, "different record", "different records")}. `
       : ". ") +
     `${NUMBER.format(counts.matched_nothing)} matched nothing you can see. ` +
+    (counts.unread
+      ? `${NUMBER.format(counts.unread)} of those ${counts.unread === 1 ? "is not" : "are not"} a prison number, National Insurance number, phone number or account reference, so ${counts.unread === 1 ? "it was" : "they were"} not looked up. `
+      : "") +
     (counts.undecided
       ? `${NUMBER.format(counts.undecided)} could not be told apart: too many records share it. `
       : "") +
