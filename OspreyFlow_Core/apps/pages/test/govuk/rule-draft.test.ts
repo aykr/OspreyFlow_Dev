@@ -109,8 +109,9 @@ const choicesOf = (html: string, name: string): string[] =>
   [...mainOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"`, "g"))].map((m) => unescaped(m[1] as string));
 const checkedOf = (html: string, name: string): string | undefined =>
   (new RegExp(`name="${name}" type="radio" value="([^"]*)" checked`).exec(mainOf(html))?.[1] as string | undefined) ?? undefined;
+/** What the pages wrote: not a GET, nor the compile read (a POST that reads no store, as `goldenConduit.ts`'s `PURE_POSTS` holds). */
 const writesOf = (v: Visit): { method: string; url: string; json: unknown }[] =>
-  v.conduit.calls.filter((c) => c.method !== "GET").map((c) => ({ method: c.method, url: c.url, json: c.json }));
+  v.conduit.calls.filter((c) => c.method !== "GET" && !c.url.endsWith("/rules/sentence/compile")).map((c) => ({ method: c.method, url: c.url, json: c.json }));
 
 describe("a rule's frame and its draft on the GOV.UK rules page", () => {
   it("RU39: the dataset chosen first, the frame filled and saved: one save of exactly the frame chosen, then a 303 to the draft", async () => {

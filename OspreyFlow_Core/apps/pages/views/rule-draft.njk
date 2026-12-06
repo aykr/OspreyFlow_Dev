@@ -40,6 +40,11 @@
 {% endif %}{% if view.problem %}<p role="alert">{{ view.problem }}</p>
 {% endif %}
 <p>{{ words.watches(view.offer.name) }}</p>
+{% if view.isNew and view.sentence %}{#- The prototype's step 2 (the S4 review's S3): the rule as one sentence before any save. -#}
+<h2 class="govuk-heading-m">{{ editorWords.sentenceHeading }}</h2>
+<div class="govuk-inset-text"><p class="govuk-body">{{ view.sentence }}</p></div>
+<p class="govuk-hint">{{ editorWords.sentenceNewHint }}</p>
+{% endif %}
 {% if view.editor %}{% set E = view.editor %}{% set EW = editorWords %}
 {#- RULE-ED (R113): what the draft holds, in words, each changed on its own page or removed by its own button; then Preview, Test and
     Deploy, each its own form with one button (REQ-002). A draft never runs. -#}
@@ -174,6 +179,7 @@
 <h1>{{ view.title }}</h1>
 {% if view.said %}{% set savedHtml %}<p>{{ view.said.text }}</p><p>{{ words.savedWhereBefore }} <a href="{{ view.said.href }}">{{ words.savedWhereLink }}</a>{{ words.savedWhereAfter }}</p>{% endset %}{{ notification({ kind: "success", title: words.savedTitle, html: savedHtml }) }}
 {% endif %}<p class="govuk-body">{{ view.matches }}</p>
+{% if view.drawn %}<p class="govuk-body">{{ view.drawn }}</p>{% endif %}
 {{ summaryList({ rows: [{ key: EW.severity, value: view.severity }, { key: EW.patternRunsKey, value: EW.patternRuns }] }) }}
 <p class="govuk-body">{{ EW.neverRuns }}</p>
 {% if E.result %}<div class="govuk-inset-text" role="status"><p class="govuk-body">{{ E.result }}</p></div>

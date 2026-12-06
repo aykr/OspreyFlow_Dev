@@ -46,7 +46,7 @@ import type { Frame, Offer, TeamOffer } from "./views/ruleDraftWords.js";
 import { keptOf } from "./views/ruleDraftWords.js";
 import { EDITOR_WORDS, readDraftVersion } from "./views/ruleEditorWords.js";
 import type { DraftVersion } from "./views/ruleEditorWords.js";
-import { editorParts, patternName } from "./ruleEditor.js";
+import { editorParts, patternName, sentenceSaid } from "./ruleEditor.js";
 import { RULES_PATH, rulesHref } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { answerRefusal } from "./rulesRefused.js";
@@ -166,7 +166,10 @@ export async function newRuleGet(req: Request, res: Response, caseId: string): P
   }
   const offer = only ?? form.offers.find((o) => o.id === datasetId);
   if (offer === undefined) return notFound(res);
-  drawFrame(res, 200, caseId, newRuleHref(caseId), offer, form.teams, { ...EMPTY_FRAME, subject: offer.subjects[0] ?? "" }, { problem: problemWords(req), isNew: true });
+  const frame = { ...EMPTY_FRAME, subject: offer.subjects[0] ?? "" };
+  // The prototype's step 2 (the S4 review's S3): the rule as one sentence before any save, from the choices as they stand.
+  const said = frame.subject === "" ? undefined : await sentenceSaid(conduit, caseId, bodyOf(frame, offer.id)["sentence"] as Record<string, unknown>);
+  drawFrame(res, 200, caseId, newRuleHref(caseId), offer, form.teams, frame, { problem: problemWords(req), isNew: true, sentence: said ?? EDITOR_WORDS.sentenceUnsaid });
 }
 
 /** The draft as its route sends it, with its rule's dataset from the list; `undefined` once the page's own answer is sent. */
@@ -214,7 +217,8 @@ export async function drawDraft(req: Request, res: Response, caseId: string, rul
       kind: "pattern-draft",
       title: DRAFT_WORDS.draftTitle(draft.frame.name),
       name: draft.frame.name,
-      matches: named === undefined ? EDITOR_WORDS.matchesUnnamed : EDITOR_WORDS.matches(named),
+      matches: named === undefined ? EDITOR_WORDS.matchesUnnamed : EDITOR_WORDS.matches(named.name),
+      drawn: named?.drawn === undefined ? undefined : EDITOR_WORDS.drawnPattern(named.drawn),
       severity: SEVERITIES.find((s) => s.value === draft.version.severity)?.label ?? "Medium",
       said: req.query["done"] === "saved" ? { text: DRAFT_WORDS.savedAs(draft.frame.name), href: rulesHref(caseId) } : undefined,
       back: rulesHref(caseId),

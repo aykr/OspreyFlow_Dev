@@ -79,6 +79,19 @@ async function whoIs(conduit: Conduit): Promise<{ id: string | undefined; rights
   return { id, rights: new Set(Array.isArray(list) ? (list.filter((r) => typeof r === "string") as string[]) : []) };
 }
 
+/**
+ * The rule as one sentence, the compile route's own words (it reads no store), for a draft or for Write a new rule's choices as they
+ * stand (the S4 review's S3). A refusal is said as the right it needs, never as a passing fault (M2); `undefined` when the route could
+ * not say it, which its caller says in words.
+ */
+export async function sentenceSaid(conduit: Conduit, caseId: string, sentence: Fields): Promise<string | undefined> {
+  const compiled = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "rules", "sentence", "compile"), json: sentence });
+  const right = compiled === undefined ? undefined : rightRequired(compiled.status, compiled.json);
+  if (right !== undefined) return RIGHT_NEEDED_WORDS.happened(right, W.sentenceDoing);
+  const said = compiled?.status === 200 ? (compiled.json as Fields | null)?.["words"] : undefined;
+  return typeof said === "string" && said !== "" ? said : undefined;
+}
+
 /** What the draft's page draws of the editor: its conditions and count in words, and which of Preview, Test and Deploy it offers. */
 export async function editorParts(conduit: Conduit, caseId: string, ruleId: string, offer: Offer, version: DraftVersion): Promise<Fields> {
   const sentence = version.sentence;
@@ -91,15 +104,7 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
   const mayDeploy = who.rights.has("deploy_rules");
   const deploy = writer ? { said: W.writer } : !mayDeploy ? { said: W.needsRight } : !version.tested ? { said: W.untested } : { offered: true };
   // The rule as one sentence: the compile route's own words (it reads no store); a sentence it cannot say is said so.
-  let sentenceWords: string | undefined;
-  if (version.patternId === undefined) {
-    const compiled = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "rules", "sentence", "compile"), json: sentence });
-    const said = compiled?.status === 200 ? (compiled.json as Fields | null)?.["words"] : undefined;
-    sentenceWords = typeof said === "string" && said !== "" ? said : undefined;
-    // The S4 review's M2: a refusal is said as the right it needs, never as a passing fault.
-    const right = compiled === undefined ? undefined : rightRequired(compiled.status, compiled.json);
-    if (right !== undefined) sentenceWords = RIGHT_NEEDED_WORDS.happened(right, W.sentenceDoing);
-  }
+  const sentenceWords = version.patternId === undefined ? await sentenceSaid(conduit, caseId, sentence) : undefined;
   return {
     act: draftHref(caseId, ruleId),
     conditions,
@@ -229,12 +234,53 @@ export async function countPage(req: Request, res: Response, caseId: string): Pr
   return afterSave(res, o, caseId, sent, (errors) => page(400, errors));
 }
 
-/** A saved pattern's name, as the person's own patterns list names it (`GET …/patterns`, the route's owner filter); `undefined` when
- * it cannot be read or is not theirs. */
-export async function patternName(conduit: Conduit, caseId: string, patternId: string): Promise<string | undefined> {
+/** A saved pattern's name and its drawing in words, as the person's own patterns list holds it (`GET …/patterns`, the route's owner
+ * filter); `undefined` when it cannot be read or is not theirs. */
+export async function patternName(conduit: Conduit, caseId: string, patternId: string): Promise<{ name: string; drawn?: string } | undefined> {
   const listed = await ask(conduit, { path: v1("investigations", caseId, "patterns") });
   const patterns = listed?.status === 200 ? readPatterns(listed.json) : undefined;
-  return patterns?.find((p) => p.id === patternId)?.name;
+  const found = patterns?.find((p) => p.id === patternId);
+  return found === undefined ? undefined : { name: found.name, drawn: drawingOf(listed?.json, patternId) };
+}
+
+/** A type as a sentence says it: `CALLED` is "called", `KEEPER_OF` "keeper of". */
+const linkName = (type: string): string => type.replace(/_/g, " ").toLowerCase();
+
+/**
+ * A saved pattern's drawing in words (the prototype's step 4; the S4 review's S3): its items by type, and each link by its type and
+ * direction, a chain followed as far as it goes, "Person ─ called → Phone ← uses ─ Person"; another part after a semicolon. An item
+ * with no type is "anything". `undefined` when the list holds no definition for it.
+ */
+export function drawingOf(body: unknown, patternId: string): string | undefined {
+  const list = (body as { patterns?: unknown } | null)?.patterns;
+  if (!Array.isArray(list)) return undefined;
+  const found = list.find((p) => (p as Fields)?.["pattern_id"] === patternId) as Fields | undefined;
+  const definition = found?.["definition"] as { nodes?: unknown; edges?: unknown } | undefined;
+  if (!Array.isArray(definition?.nodes) || !Array.isArray(definition?.edges) || definition.nodes.length === 0) return undefined;
+  const typeOf = new Map((definition.nodes as Fields[]).map((n) => [String(n["var"]), typeof n["entity_type"] === "string" && n["entity_type"] !== "" ? n["entity_type"] : "anything"]));
+  const name = (v: string): string => typeOf.get(v) ?? "anything";
+  const parts: string[] = [];
+  const shown = new Set<string>();
+  let part = "";
+  let last: string | undefined;
+  for (const e of definition.edges as Fields[]) {
+    const [from, to, type] = [String(e["from_var"]), String(e["to_var"]), linkName(String(e["edge_type"]))];
+    if (last === from) {
+      part += ` ─ ${type} → ${name(to)}`;
+      last = to;
+    } else if (last === to) {
+      part += ` ← ${type} ─ ${name(from)}`;
+      last = from;
+    } else {
+      if (part !== "") parts.push(part);
+      part = `${name(from)} ─ ${type} → ${name(to)}`;
+      last = to;
+    }
+    shown.add(from).add(to);
+  }
+  if (part !== "") parts.push(part);
+  for (const v of typeOf.keys()) if (!shown.has(v)) parts.push(name(v));
+  return parts.join("; ");
 }
 
 /** `GET|POST /rules?case=…&new=pattern`: a rule over several items, from one of the writer's own saved patterns (part 5). */
@@ -266,8 +312,10 @@ export async function patternNewPage(req: Request, res: Response, caseId: string
       back: rulesHref(caseId),
       drawHref: `/cases/patterns?case=${encodeURIComponent(caseId)}`,
       name: typed.name,
-      patterns: patterns.map((p) => ({ value: p.id, label: p.name, checked: p.id === typed.patternId })),
-      severities: SEVERITIES.map((s) => ({ value: s.value, label: s.label, checked: s.value === typed.severity })),
+      // The prototype's step 4: each pattern with its drawing in words (the S4 review's S3).
+      patterns: patterns.map((p) => ({ value: p.id, label: p.name, hint: drawingOf(listed?.json, p.id), checked: p.id === typed.patternId })),
+      // The prototype's step 4 lists severity High, Medium, Low (the S4 review's S3).
+      severities: [...SEVERITIES].reverse().map((s) => ({ value: s.value, label: s.label, checked: s.value === typed.severity })),
       datasets: only === undefined ? form.offers.map((o) => ({ value: o.id, label: o.name, checked: o.id === typed.dataset })) : undefined,
       watches: only === undefined ? undefined : only.name,
       errors,

@@ -381,7 +381,7 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
   it("RP6 (S4): a pattern rule's severity is chosen, Medium already, sent with it, and said on its draft; one not offered is said at its field", async () => {
     const page = await openPage(NEW_PATTERN, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT }) });
     const radios = Array.from(doc(page.html).querySelectorAll("input[name=severity]"));
-    expect(radios.map((r) => [r.getAttribute("value"), r.hasAttribute("checked")])).toEqual([["low", false], ["medium", true], ["high", false]]);
+    expect(radios.map((r) => [r.getAttribute("value"), r.hasAttribute("checked")])).toEqual([["high", false], ["medium", true], ["low", false]]);
     const legends = Array.from(doc(page.html).querySelectorAll("fieldset legend")).map((l) => (l.textContent ?? "").trim());
     expect(legends).toContain("Severity");
     await checkPage(page);

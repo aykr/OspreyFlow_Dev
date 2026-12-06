@@ -151,6 +151,10 @@ export const EDITOR_WORDS = {
   patternNameHint: "Up to 120 characters. It names the rule and its alerts.",
   matches: (name: string): string => `Matches your saved pattern “${name}”`,
   matchesUnnamed: "Matches one of your saved patterns",
+  /** The pattern's drawing in words (the prototype's step 4; the S4 review's S3). */
+  drawnPattern: (drawn: string): string => `The drawn pattern: ${drawn}`,
+  /** Under Write a new rule's sentence: it is the choices as they stand (the S4 review's S3). */
+  sentenceNewHint: "This is the rule with the choices below as they are now. Save it as a draft to see it with your own.",
   /** The owner's R117: a pattern rule runs after each load is saved, said in words; it has no schedule (ADR-146 Amendment 9). */
   patternRunsKey: "It runs",
   patternRuns: "After each load is saved",

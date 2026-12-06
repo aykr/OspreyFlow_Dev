@@ -100,8 +100,13 @@ def compiled(body: dict[str, Any]) -> Ask:
     return Ask(path=_path("/sentence/compile"), method="POST", json=kept)
 
 
+#: Write a new rule's sentence before any save (the S4 review's S3, the prototype's step 2): the frame's choices as they
+#: stand, sent as the page sends them (not normalised: nothing is saved yet).
+NEW_SENTENCE = Ask(path=_path("/sentence/compile"), method="POST", json=sentence())
+
+
 def goldens() -> list[Golden]:
-    form = [DATASETS, TEAMS]
+    form = [DATASETS, TEAMS, NEW_SENTENCE]
     opened = [RULES, draft(NEW), DATASETS, TEAMS]
     return [
         # The form, the save, the draft opened (with its sentence's words), saved again with its severity changed, opened again.
@@ -114,7 +119,7 @@ def goldens() -> list[Golden]:
         Golden("refused-team", "draft-author", [save({**FIRST, "sentence": sentence(team="team", team_id="team-gone")})]),
         Golden("refused-drawn", "draft-author", [save({**FIRST, "dataset_id": DRAWN})]),
         Golden("refused-fixed", "draft-author", [save_again(SEEDED, {**FIRST, "dataset_id": HARBOUR_TWO})]),
-        Golden("refused", "draft-viewer", [DATASETS, TEAMS, save(FIRST), draft(SEEDED)]),
+        Golden("refused", "draft-viewer", [DATASETS, TEAMS, NEW_SENTENCE, save(FIRST), draft(SEEDED)]),
         Golden("refused", "draft-no-right", [DATASETS, save(FIRST)]),
     ]  # fmt: skip
 

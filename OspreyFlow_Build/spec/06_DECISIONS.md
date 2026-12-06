@@ -34670,6 +34670,14 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    right it needs, never as a passing fault. *Show the drawn pattern* opens the draft's saved pattern in the query builder,
    which is its writer's own (the pattern store filters by owner) and asks `investigate`, so it is offered only to the
    draft's writer holding `investigate` (the S4 review's M3), never to the deployer who reads the draft.
+   **The prototype's parts, built** (the S4 review's S3): *Write a new rule* says the rule as one sentence before any save,
+   from the form's choices as they stand (the first type, Medium, the case team, after each load), with a hint that saving
+   the draft says it with the writer's own; a pattern rule's severity is listed High, Medium, Low; and its drawn pattern is
+   said in words on its new page (each pattern's hint) and its draft ("The drawn pattern: Person ─ called → Phone ← uses ─
+   Person"). A pattern rule on the Studio's *Checks on load* says "Matches of the drawn pattern, up to N items, after each
+   load is saved" and its Runs column "after each load is saved" (`LoadCheckRule.kind`; S1), and its own page says its
+   severity (S2). Its severity is changed after the first save only through the route, which is on the next landing's list
+   (S4).
 5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):
    `test_the_writer_never_deploys_their_own_rule` (both policies; red with the store's writer check removed,
    `~/v075-reports/proofs/b6-rule-ed/plant-writer.txt`), `test_another_holders_deploy_goes_live_at_once_under_either_policy`,
@@ -34706,7 +34714,10 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
      `test_route_rights.py`'s row; `test_recordings_match_conduit.py` holds each recording's compile answer to the route's
      check (red on a hand-written 200 for a reader the route refused; the answer is now recorded from a run of the route,
      `~/v075-scripts/b6/record_compile.py`). Pages RS1 to RS4 (the sentence; a sentence unsaid; a refusal said as the
-     right; the link only for the writer holding `investigate`, red with it offered to the deployer).
+     right; the link only for the writer holding `investigate`, red with it offered to the deployer); RS5 (the sentence on
+     Write a new rule, before any save), RP8 (a pattern rule's page says its severity), RP9 (High, Medium, Low), RP10 (the
+     drawing in words), CH9 (the Studio's Runs column) and `test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved`,
+     each red before.
    - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
    - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
      refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.
