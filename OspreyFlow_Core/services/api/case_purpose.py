@@ -26,9 +26,9 @@ question, an answer naming no dossier and one naming more than ten are each refu
 (`InMemoryCasePurposes`), so a limit cannot differ between them (rule 15).
 
 **The migration.** At its first start the Postgres store makes each case brief already held into the
-case's purpose (`purpose_from_brief`): the priority the purpose, each requirement a question with its
-status, an assessment attached a dossier the answer names (R97 Decision 3: an assessment becomes a
-dossier, and FS2 keeps its id), and a trend, pattern or view attached carried aside for FS2, never
+case's purpose (`purpose_from_brief`): the priority the purpose, each requirement a question with
+its status, an assessment attached a dossier the answer names (R97 Decision 3: an assessment becomes
+a dossier, and FS2 keeps its id), and a trend, pattern or view attached carried aside for FS2, never
 dropped. A case that already has a purpose is left alone, so a second start migrates nothing twice.
 Until FS2's dossier store lands, a dossier is resolved through the assessments (`app.py`).
 """
@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS case_purposes (
 
 
 class CasePurposeError(Exception):
-    """A refusal `app.py` answers with `status_code` and `{"error": error, "detail": <sentence>}`."""
+    """A refusal `app.py` answers with `status_code` and
+    `{"error": error, "detail": <sentence>}`."""
 
     status_code = 422
     error = "case_purpose_refused"
@@ -387,7 +388,8 @@ class CasePurposeStore:
             assert row is not None
             changed = await change(StoredPurpose.model_validate_json(row["purpose"]))
             await conn.execute(
-                "UPDATE case_purposes SET purpose = $2, updated_at = $3 WHERE investigation_id = $1",
+                "UPDATE case_purposes SET purpose = $2, updated_at = $3 "
+                "WHERE investigation_id = $1",
                 investigation_id,
                 changed.model_dump_json(),
                 datetime.now(UTC),
@@ -400,7 +402,8 @@ async def _migrate_briefs(conn: asyncpg.Connection) -> None:
     Run under the store's advisory lock, inside its transaction."""
     rows = await conn.fetch(
         "SELECT b.brief FROM case_briefs b "
-        "WHERE NOT EXISTS (SELECT 1 FROM case_purposes p WHERE p.investigation_id = b.investigation_id)"
+        "WHERE NOT EXISTS "
+        "(SELECT 1 FROM case_purposes p WHERE p.investigation_id = b.investigation_id)"
     )
     for row in rows:
         made = purpose_from_brief(StoredBrief.model_validate_json(row["brief"]))
