@@ -284,7 +284,8 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     ] as const) {
       const page = await w.get(path);
       expect(page.status, path).toBe(403);
-      expect(text(page.html), path).toContain(`You need the right “Investigate” to ${doing}. Ask an administrator to give you the right, then try again.`);
+      expect(text(page.html), path).toContain(`You need the right “Investigate” to ${doing}.`);
+      expect(text(page.html), path).toContain("Ask an administrator to give you the right, then try again.");
       expect(hrefs(page.html), path).toContain("/");
       expect(hrefs(page.html).filter((href) => href.startsWith("/cases")), path).toEqual([]);
     }

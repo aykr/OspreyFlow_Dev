@@ -33,6 +33,8 @@ import type { ItemRead, LinkRead } from "./savedViewWords.js";
 
 export const CASE_MAP_WORDS = {
   title: (name: string): string => `${name}: places on a map`,
+  // R103: choosing a view to map reads the saved views, which ask the right to investigate (REQ-044: said, with the way Home).
+  rightDoing: "open the case's map",
   lede: "The places in a saved view of this case that have a map position, on the case's basemap. Nothing on this page changes the view.",
   skip: "Skip to the table of places",
   mapLabel: "A map of the places in this view",
