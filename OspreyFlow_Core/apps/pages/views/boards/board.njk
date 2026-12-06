@@ -49,6 +49,16 @@
 {{ button({ text: words.arrangeButton, kind: "secondary" }) }}
 </form>
 {% endif %}
+{#- The owner's ruling (a) of 6 December: Undo, one step, the last Arrange or the last Add, a plain form the module's Ctrl+Z sends. Offered
+    only while a step is kept; what it takes back is said above its button. -#}
+{% if undo and view.own %}
+<form method="post" action="{{ view.own.here }}" class="board-undo" id="board-undo" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="undo">
+<p>{{ undo }}</p>
+{{ button({ text: words.undoButton, kind: "secondary" }) }}
+</form>
+{% endif %}
 {#- FE3: what the module adds, the prototype's tool-row line above the board (the FE3 review's S5), said only once the module runs (it
     shows this); with no script none of it is true. -#}
 {% if moves %}<p class="board-hint" id="board-hint" hidden>{{ words.boardHint }}</p>

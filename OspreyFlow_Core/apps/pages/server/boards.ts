@@ -61,7 +61,8 @@
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
-import { arrangePost } from "./boardsArrange.js";
+import { arrangePost, undoPost } from "./boardsArrange.js";
+import type { BoardUndo } from "./boardsArrange.js";
 import { ARRANGE_LAYOUTS } from "./views/boardArrange.js";
 import { DRAW_ACTIONS, drawGet, drawPost, drawingAsked } from "./boardsDraw.js";
 import type { DrawContext } from "./boardsDraw.js";
@@ -280,7 +281,13 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   if (view.module && view.draw && view.draw.mine.length > 0) {
     req.session.dropping = { board: `${caseId}\n${boardId as string}`, labels: Object.fromEntries(view.draw.mine.map((m) => [m.elementId, m.label])) };
   }
-  res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined, pictures, picturesUnread: pictures === undefined, promotions, promotionsUnread: promotions === undefined, ...moduled, saidMore: said?.board === `${caseId}\n${boardId as string}` ? said.more : undefined, saidList: said?.board === `${caseId}\n${boardId as string}` ? said.list : undefined, arranged: req.session.boardArranged?.[`${caseId}\n${boardId as string}`] }));
+  res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined, pictures, picturesUnread: pictures === undefined, promotions, promotionsUnread: promotions === undefined, ...moduled, saidMore: said?.board === `${caseId}\n${boardId as string}` ? said.more : undefined, saidList: said?.board === `${caseId}\n${boardId as string}` ? said.list : undefined, arranged: req.session.boardArranged?.[`${caseId}\n${boardId as string}`], undo: undoSaid(view, req.session.boardUndo?.[`${caseId}\n${boardId as string}`]) }));
+}
+
+/** What the board's Undo says it will take back, offered only to one who may draw on the board and only while there is a step kept. */
+function undoSaid(view: BoardView, step: BoardUndo | undefined): string | undefined {
+  if (view.draw === undefined || step === undefined) return undefined;
+  return step.kind === "arrange" ? BOARDS_WORDS.undoArrange(step.said) : BOARDS_WORDS.undoAdd(step.label);
 }
 
 /** A field of the posted form, when it was sent once. */
@@ -331,6 +338,14 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
     const conduit = await conduitAs(req, unreadable);
     if (conduit === undefined) return;
     return arrangePost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
+  }
+  // Undo (the owner's ruling (a) of 6 December): the board's own address and no other.
+  if (action === "undo") {
+    if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
+    const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
+    const conduit = await conduitAs(req, unreadable);
+    if (conduit === undefined) return;
+    return undoPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
   }
   // A promotion (slice GG4f3): the board's own address and no other.
   if (action === "promote") {

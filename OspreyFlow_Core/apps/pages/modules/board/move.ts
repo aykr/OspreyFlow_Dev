@@ -11,6 +11,10 @@ export const PAUSE_MS = 400;
 
 export const MOVE_WORDS = {
   keys: "Move it with the arrow keys, press Enter to draw a link from it, or N to add an item beside it",
+  // The owner's ruling (a) of 6 December: Ctrl+Z with no step kept (the server's own words, `BOARDS_WORDS.nothingToUndo`).
+  nothingToUndo: "There is nothing to undo.",
+  // The owner's ruling (b): added to an own item's key words.
+  deleteKey: ". Delete opens its Withdraw page",
   // FE3 (R94): a file dropped on the board.
   dropFor: (file: string, label: string): string => `Attach ${file} to ${label}`,
   dropNotYours: (label: string): string => `${label} is not one of your own drawn items, so it takes no picture here.`,
@@ -162,4 +166,7 @@ export const OFFERED_BOARD_ACTIONS = [
   "add-an-item-beside-another-by-the-n-key",
   "arrange-the-board-by-keyboard",
   "add-a-picture-to-a-drawn-item-by-keyboard",
+  // The owner's ruling of 6 December: BM8 and BM9.
+  "undo-the-last-arrange-or-add-by-ctrl-z",
+  "withdraw-an-own-item-by-the-delete-key",
 ] as const;

@@ -202,10 +202,17 @@ export const BOARDS_WORDS = {
   arrangeTopLabel: "Item at the top, for Hierarchy",
   arrangeButton: "Arrange",
   arranged: (said: string): string => `The board is arranged: ${said}.`,
-  // The prototype's tool-row line (`final/board.html`), as far as the build does it: a picture, not any file; N adds beside the item; no
-  // Undo or Delete key (with the owner). The FE3 review's S5.
+  // The prototype's tool-row line (`final/board.html`), as far as the build does it: a picture, not any file (the owner's ruling (c) of
+  // 6 December); Ctrl+Z and Delete as ruled ((a) and (b)). The FE3 review's S5.
   boardHint:
-    'Arrange with "Hierarchy" after choosing an item to put it at the top · Double-click to add an item · drag from the ● on an item to link it · drop a picture on one of your own items to attach it · N adds an item beside the one you are on',
+    'Arrange with "Hierarchy" after choosing an item to put it at the top · Double-click to add an item · drag from the ● on an item to link it · drop a picture on one of your own items to attach it · N adds, Ctrl+Z undoes, Delete removes',
+  // The owner's ruling (a) of 6 December: one step undone, the last Arrange or the last Add, said before and after.
+  undoButton: "Undo",
+  undoArrange: (said: string): string => `Undo puts the board back as it was before ${said}.`,
+  undoAdd: (label: string): string => `Undo withdraws ${label}, which you have just added.`,
+  undoneArrange: (said: string): string => `Undone: the board is back as it was before ${said}.`,
+  undoneAdd: (label: string): string => `Undone: ${label} is withdrawn.`,
+  nothingToUndo: "There is nothing to undo.",
   dropTitle: "Attach a picture",
   dropButton: "Attach the picture",
   /** The React editor's sentence (`BoardEditor.tsx`, `withdraw`): what the route's `Withdrawn` names, the links this board showed by name and
@@ -674,8 +681,9 @@ export interface BoardModuleData {
   case: string;
   board: string;
   surface: { width: number; height: number };
-  /** Each item's id and centre; `picture` when it is one of the reader's own drawn items, which a dropped file may be the picture of (FE3). */
-  items: { id: string; x: number; y: number; picture: boolean }[];
+  /** Each item's id and centre; `picture` when it is one of the reader's own drawn items, which a dropped file may be the picture of (FE3),
+   * and, for those alone, `withdraw`, its Withdraw page, which the Delete key opens (the owner's ruling (b) of 6 December). */
+  items: { id: string; x: number; y: number; picture: boolean; withdraw: string | null }[];
   links: { from: number; to: number }[];
   linkForm: string | null;
   /** GG4d's choice of type, where a double-click on the board adds an item, the place it chose added to it (FE3, R94). */
@@ -835,7 +843,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
           case: caseId,
           board: boardId,
           surface: { width: picture.width, height: BOARD_SURFACE_HEIGHT },
-          items: nodesRead.map((node, i) => ({ id: node.id, x: picture.items[i]?.x ?? 0, y: picture.items[i]?.y ?? 0, picture: mineIds.has(node.id) })),
+          items: nodesRead.map((node, i) => ({ id: node.id, x: picture.items[i]?.x ?? 0, y: picture.items[i]?.y ?? 0, picture: mineIds.has(node.id), withdraw: mineIds.has(node.id) ? withdrawHref(caseId, boardId, itemIds[node.id] as string) : null })),
           links: edgesRead.flatMap((edge) => (order.has(edge.source) && order.has(edge.target) ? [{ from: order.get(edge.source) as number, to: order.get(edge.target) as number }] : [])),
           linkForm: nodesRead.length > 1 ? linkHref(caseId, boardId) : null,
           addForm: addHref(caseId, boardId),

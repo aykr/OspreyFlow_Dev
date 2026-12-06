@@ -28,6 +28,7 @@ import type { Request, Response } from "express";
 
 import { v1 } from "./conduit.js";
 import type { Call, Reply } from "./conduit.js";
+import { keepUndo } from "./boardsArrange.js";
 import { BOARDS_WORDS, addTypeHref, boardHref, boardsHref, cannotView, nextPlace, placeOf } from "./views/boardsWords.js";
 import type { BoardView, DrawView, OwnItem, Position } from "./views/boardsWords.js";
 
@@ -577,6 +578,10 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
   if (reply.status === 409 || reply.status === 422) return redraw([refusalOf(reply.json)], reply.status);
   if (reply.status !== wanted) return ctx.unreadable();
   ctx.req.session.boardSaid = { board: key, words: said(reply) };
+  // The owner's ruling (a) of 6 December: an Add is what Undo takes back next (its item, by the id the route made); any other write is
+  // the last thing done, so an earlier Arrange or Add is no longer Undo's.
+  const made = action === "add-item" && isObject(reply.json) ? reply.json["item_id"] : undefined;
+  keepUndo(ctx, plain(made) ? { kind: "add", item: made, label: kept["label"] ?? "" } : undefined);
   if (withdrawn !== undefined) forgetAsked(ctx.req, key, withdrawn);
   ctx.res.redirect(303, back);
 }
