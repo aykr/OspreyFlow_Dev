@@ -1395,7 +1395,7 @@ entities within two hops: 409 `neighbourhood_too_large`, never a part-score.
 
 ```
 GET    /v1/investigations/{id}/sites                          the case's site plans the caller may see, oldest first: `[{id, label, marking, calibrated, grid_drawn}]`, a summary alone (not the image's key or the control points); the owning unit and the marking asked in the store's own `WHERE` as `get_authorized` asks them, a plan stored before the marking read as `unmarked_reads_as` (ADR-010 Amendment 2), so a plan above the caller is never read; investigate (403 `right_required`), Viewer (the security batch's S7, slice A11)
-POST   /v1/investigations/{id}/sites                          create; multipart, a label, a marking and the image itself (ADR-010 Amendment 2) Asks `add_site_plans` (ADR-112 Amendment 11), with the case's Editor level.
+POST   /v1/investigations/{id}/sites                          create; multipart, a label, a marking, the plan (`image`: a PDF, PNG, JPEG or TIFF, at most 50 MB, read by its bytes) and, for a PDF, `page` (from 1); a PDF page or TIFF is kept drawn as a PNG, and a GeoTIFF or GeoPDF is created placed, its four control points from the file (ADR-010 Amendments 2 and 3). Asks `add_site_plans` (ADR-112 Amendment 11), with the case's Editor level.
 GET    /v1/investigations/{id}/sites/{site_id}                one site's own metadata
 GET    /v1/investigations/{id}/sites/{site_id}/image           the site's uploaded image, proxied
 PATCH  /v1/investigations/{id}/sites/{site_id}/control-points  set the georeferencing control points Asks `add_site_plans` (ADR-112 Amendment 11).
