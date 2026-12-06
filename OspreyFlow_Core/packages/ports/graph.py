@@ -216,6 +216,7 @@ class GraphPort(Protocol):
         `upsert_nodes` creating each one: the given ids, in order, each at revision 1. For a
         writer whose ids come from elsewhere and must never change a node already recorded."""
         ...
+
     async def upsert_edges(self, edges: Sequence[EdgeWrite], tx: TxId) -> list[EdgeId]:
         """Write each link, merging into the stored link of its own audience (ADR-102 Amendment 3).
         `EdgeWrite.writes` is how many writes one stands for (ADR-127 Amendment 19): a new link is
@@ -569,12 +570,16 @@ class GraphPort(Protocol):
         zeros for one with nothing readable, so the answer says nothing of which exist."""
         ...
 
-    async def dataset_items_by_load(self, dataset_id: str, principal: Principal) -> dict[str | None, int]:
-        """FC15, Load data's provenance report ("Where the items come from"): the dataset's live nodes `principal` may read,
-        counted by the load that wrote them (`audit.load_id`; `None` for what no load wrote). As `dataset_footprints`, the dataset
-        asked stands in place of the reader's own and everything else is the access step every read uses (classification,
-        handling code and unit, reverted and superseded), counted in the store's own query (rule 3): no element, id, label or
-        property leaves it, and a load with nothing the reader may read is not answered, so a zero says nothing of what exists."""
+    async def dataset_items_by_load(
+        self, dataset_id: str, principal: Principal
+    ) -> dict[str | None, int]:
+        """FC15, Load data's provenance report ("Where the items come from"): the dataset's live
+        nodes `principal` may read, counted by the load that wrote them (`audit.load_id`; `None` for
+        what no load wrote). As `dataset_footprints`, the dataset asked stands in place of the
+        reader's own and everything else is the access step every read uses (classification,
+        handling code and unit, reverted and superseded), counted in the store's own query (rule 3):
+        no element, id, label or property leaves it, and a load with nothing the reader may read is
+        not answered, so a zero says nothing of what exists."""
         ...
 
     async def type_counts(self, principal: Principal) -> TypeCounts:

@@ -29,7 +29,6 @@ from schemas.boards import ALL_MODELS as BOARD_MODELS  # noqa: E402
 from schemas.case_views import ALL_MODELS as CASE_VIEW_MODELS  # noqa: E402
 from schemas.compute import ALL_MODELS as COMPUTE_PORT_MODELS  # noqa: E402
 from schemas.dataset_load import ALL_MODELS as DATASET_LOAD_MODELS  # noqa: E402
-from schemas.provenance import ALL_MODELS as PROVENANCE_MODELS  # noqa: E402
 from schemas.dataset_model import ALL_MODELS as DATASET_MODEL_MODELS  # noqa: E402
 from schemas.deployment import ALL_MODELS as DEPLOYMENT_MODELS  # noqa: E402
 from schemas.domain import ALL_MODELS as DOMAIN_MODELS  # noqa: E402
@@ -46,6 +45,7 @@ from schemas.packs import ALL_MODELS as PACK_MODELS  # noqa: E402
 from schemas.person_ownership import ALL_MODELS as OWNERSHIP_MODELS  # noqa: E402
 from schemas.profile import ALL_MODELS as PROFILE_MODELS  # noqa: E402
 from schemas.promotions import ALL_MODELS as PROMOTION_MODELS  # noqa: E402
+from schemas.provenance import ALL_MODELS as PROVENANCE_MODELS  # noqa: E402
 from schemas.provider_profile import ALL_MODELS as PROVIDER_PROFILE_MODELS  # noqa: E402
 from schemas.questions import ALL_MODELS as QUESTION_MODELS  # noqa: E402
 from schemas.release import ALL_MODELS as RELEASE_MODELS  # noqa: E402

@@ -324,7 +324,10 @@ def _ids(elements: RowElements | None, field: str) -> list[str] | None:
 def _merged_and_withdrawn(report: LoadReport | PipelineRunReport) -> tuple[int, int]:
     """FC15 part 2: the links the run merged into and the rows it withdrew, a pipeline's branches
     together (each branch is its own load, so a link two branches merged into counts in each)."""
-    loads = [b.report for b in report.branches] if isinstance(report, PipelineRunReport) else [report]
+    if isinstance(report, PipelineRunReport):
+        loads = [b.report for b in report.branches]
+    else:
+        loads = [report]
     return sum(len(r.merged_edge_ids) for r in loads), sum(r.rows_withdrawn for r in loads)
 
 
@@ -1154,14 +1157,17 @@ class RecipeRunStore:
         return [_row(r) for r in rows]
 
     async def of_dataset(self, dataset_id: str, *, since: datetime | None) -> list[RecipeRun]:
-        """FC15, Load data's provenance report: the dataset's runs, newest first, since `since` or ever (`None`). The dataset is in
-        the query's own `WHERE` (rule 3): a run counted under it (`dataset_id`), or one made before that column and moved to it by
-        WP-DS's migration (`investigation_id`). Bounded by the period, never by a row count (rule 2): a report of part of the
-        period would be a wrong report."""
+        """FC15, Load data's provenance report: the dataset's runs, newest first, since `since` or
+        ever (`None`). The dataset is in the query's own `WHERE` (rule 3): a run counted under it
+        (`dataset_id`), or one made before that column and moved to it by WP-DS's migration
+        (`investigation_id`). Bounded by the period, never by a row count (rule 2): a report of
+        part of the period would be a wrong report."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                f"SELECT {_COLUMNS} FROM recipe_runs WHERE (dataset_id = $1 OR investigation_id = $1) "
-                "AND ($2::timestamptz IS NULL OR started_at >= $2) ORDER BY started_at DESC, run_id DESC",
+                f"SELECT {_COLUMNS} FROM recipe_runs "
+                "WHERE (dataset_id = $1 OR investigation_id = $1) "
+                "AND ($2::timestamptz IS NULL OR started_at >= $2) "
+                "ORDER BY started_at DESC, run_id DESC",
                 dataset_id,
                 since,
             )

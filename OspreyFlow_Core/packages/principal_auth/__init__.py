@@ -1108,8 +1108,8 @@ class OwnerRecordUnavailable(PrincipalExchangeUnavailable):
 #: next, which is each caller's own (`NEXT_SLOT_WORDS`, `RUN_AGAIN_WORDS`, the KYC check's). The
 #: 24 hours are `ACCESS_FRESH`'s.
 ACCESS_OUT_OF_DATE_WORDS = (
-    "has not signed in to the service within the last 24 hours, so their clearance and unit are out "
-    "of date"
+    "has not signed in to the service within the last 24 hours, so their clearance and unit are "
+    "out of date"
 )
 #: What happens next for a slot of a schedule (a pipeline's, a rule's, a list's) or a watch.
 NEXT_SLOT_WORDS = "it runs at its next slot after they sign in"

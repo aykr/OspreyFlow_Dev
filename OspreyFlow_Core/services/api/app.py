@@ -20852,13 +20852,16 @@ async def dataset_provenance_route(
     audit: AuditDep,
     period: Annotated[Literal["7d", "30d", "all"], Query()] = "30d",
 ) -> DatasetProvenance:
-    """Load data's provenance report (FC15; the prototype's `provrep`): where the dataset's items come from, by source, and the runs
-    of the period. Behind the dataset's own gate and `edit_pipelines`, the dataset map's right, as the loads list is.
+    """Load data's provenance report (FC15; the prototype's `provrep`): where the dataset's items
+    come from, by source, and the runs of the period. Behind the dataset's own gate and
+    `edit_pipelines`, the dataset map's right, as the loads list is.
 
-    The items are the graph's count as the reader (`dataset_items_by_load`: the access step in the store's query, rule 3), each
-    load's under the pipeline that ran it, read from the dataset's runs; a pipeline the reader's own listing does not hold
-    (`pipelines_of`) is never named, its items counted under other loads, and its runs not listed. A run's counts are withheld where
-    the reader may not view its source (`_schedule_run_view`). The runs are the period's whole, never cut (rule 2)."""
+    The items are the graph's count as the reader (`dataset_items_by_load`: the access step in the
+    store's query, rule 3), each load's under the pipeline that ran it, read from the dataset's
+    runs; a pipeline the reader's own listing does not hold (`pipelines_of`) is never named, its
+    items counted under other loads, and its runs not listed. A run's counts are withheld where
+    the reader may not view its source (`_schedule_run_view`). The runs are the period's whole,
+    never cut (rule 2)."""
     days = _PROVENANCE_DAYS[period]
     now = datetime.now(UTC)
     since = None if days is None else now - timedelta(days=days)
@@ -20909,8 +20912,12 @@ async def dataset_provenance_route(
         for run in every_run
         if run.recipe_id in visible and (since is None or run.started_at >= since)
     ]
-    await audit.record(principal=principal, action="read_dataset_provenance",
-                       resolved_query={"dataset_id": dataset_id, "period": period}, result_cardinality=len(sources))  # fmt: skip
+    await audit.record(
+        principal=principal,
+        action="read_dataset_provenance",
+        resolved_query={"dataset_id": dataset_id, "period": period},
+        result_cardinality=len(sources),
+    )
     return DatasetProvenance(
         period=period,
         since=since,
