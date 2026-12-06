@@ -279,7 +279,10 @@ async function patternsGet(req: Request, res: Response): Promise<void> {
   const names = Object.keys(req.query);
   const caseId = req.query["case"];
   const patternId = req.query["pattern"];
-  if (!plain(caseId) || names.some((n) => n !== "case" && n !== "pattern") || (patternId !== undefined && !plain(patternId))) return notFound(res);
+  // The M-R1 review's M1: a rule's page opens the version of its pattern it pinned (`&version=N`, a whole number from 1, with a pattern).
+  const version = req.query["version"];
+  const versionOk = version === undefined || (patternId !== undefined && typeof version === "string" && /^[1-9][0-9]{0,8}$/.test(version));
+  if (!plain(caseId) || names.some((n) => n !== "case" && n !== "pattern" && n !== "version") || (patternId !== undefined && !plain(patternId)) || !versionOk) return notFound(res);
   const conduit = await conduitAs(req);
   if (conduit === undefined) return unreadable(res, 503);
   const frame = await frameOf(res, conduit, caseId);
@@ -291,7 +294,7 @@ async function patternsGet(req: Request, res: Response): Promise<void> {
     const kept = ours?.state !== undefined && fitsOntology(ours.state, frame.ontology) ? ours.state : emptyPattern();
     return draw(res, frame, { state: kept, ...(ours ? { banner: { says: ours.says, toGraph: ours.toGraph } } : {}) });
   }
-  const loaded = await ask(conduit, { path: v1("investigations", caseId, "patterns", patternId) });
+  const loaded = await ask(conduit, { path: v1("investigations", caseId, "patterns", patternId), ...(typeof version === "string" ? { query: { version } } : {}) });
   if (loaded === undefined) return unreadable(res);
   if (loaded.status === 401) return ended(res);
   if (refusedHere(loaded)) return notFound(res);

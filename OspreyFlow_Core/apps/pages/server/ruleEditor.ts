@@ -120,7 +120,7 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
     deploy,
     sentence: version.patternId === undefined ? (sentenceWords ?? W.sentenceUnsaid) : undefined,
     // The S4 review's M3: the drawn pattern is the writer's own, which the query builder (at `investigate`) opens to no one else.
-    showPattern: version.drawnPatternId === undefined || !writer || !who.rights.has("investigate") ? undefined : `/cases/patterns?case=${encodeURIComponent(caseId)}&pattern=${encodeURIComponent(version.drawnPatternId)}`,
+    showPattern: version.drawnPatternId === undefined || !writer || !who.rights.has("investigate") ? undefined : `/cases/patterns?case=${encodeURIComponent(caseId)}&pattern=${encodeURIComponent(version.drawnPatternId)}${version.patternVersion === undefined ? "" : `&version=${version.patternVersion}`}`,
   };
 }
 
@@ -235,8 +235,15 @@ export async function countPage(req: Request, res: Response, caseId: string): Pr
 }
 
 /** A saved pattern's name and its drawing in words, as the person's own patterns list holds it (`GET …/patterns`, the route's owner
- * filter); `undefined` when it cannot be read or is not theirs. */
-export async function patternName(conduit: Conduit, caseId: string, patternId: string): Promise<{ name: string; drawn?: string } | undefined> {
+ * filter); `undefined` when it cannot be read or is not theirs. With a pinned `version` (the M-R1 review's M1), that version alone
+ * (`GET …/patterns/{id}?version=N`, the same owner filter): never the list's latest, which is not what Test and Deploy run. */
+export async function patternName(conduit: Conduit, caseId: string, patternId: string, version?: number): Promise<{ name: string; drawn?: string } | undefined> {
+  if (version !== undefined) {
+    const read = await ask(conduit, { path: v1("investigations", caseId, "patterns", patternId), query: { version: String(version) } });
+    const body = read?.status === 200 ? (read.json as Fields | null) : undefined;
+    if (body?.["pattern_id"] !== patternId || body["version"] !== version || typeof body["name"] !== "string") return undefined;
+    return { name: body["name"], drawn: drawingOf({ patterns: [body] }, patternId) };
+  }
   const listed = await ask(conduit, { path: v1("investigations", caseId, "patterns") });
   const patterns = listed?.status === 200 ? readPatterns(listed.json) : undefined;
   const found = patterns?.find((p) => p.id === patternId);

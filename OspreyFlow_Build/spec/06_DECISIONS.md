@@ -34678,7 +34678,12 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    draft and run at it (`judge_pattern`, `sentence_rules._context`). A new version saved in the builder changes nothing live
    until it is saved into a draft, tested and deployed by another person. A rule (or a draft or pending change) saved before
    pinning takes its pattern's current version once, at the start that first finds it, each pin recorded in
-   `rule_pattern_pins`; a pinned rule is never pinned again.
+   `rule_pattern_pins`; a pinned rule is never pinned again. The draft's page describes the version it pinned, the one Test
+   and Deploy run, never a later one (the M-R1 review's M1): a pattern rule's draft names and draws that version
+   (`GET …/patterns/{id}?version=N`, the same owner filter) and says it ("Matches your saved pattern “Keepers”, version 1"),
+   and is told no name or drawing where that read is refused; *Show the drawn pattern* opens that version
+   (`/cases/patterns?…&pattern=…&version=N`, which the query builder reads, a version not held being the page of a path
+   nothing serves). Saving there makes a new version as ever, which no rule runs until it is drafted, tested and deployed.
    **The prototype's parts, built** (the S4 review's S3): *Write a new rule* says the rule as one sentence before any save,
    from the form's choices as they stand (the first type, Medium, the case team, after each load), with a hint that saving
    the draft says it with the writer's own; a pattern rule's severity is listed High, Medium, Low; and its drawn pattern is

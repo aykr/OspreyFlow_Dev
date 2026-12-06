@@ -150,6 +150,8 @@ export const EDITOR_WORDS = {
   patternName: "Rule name",
   patternNameHint: "Up to 120 characters. It names the rule and its alerts.",
   matches: (name: string): string => `Matches your saved pattern “${name}”`,
+  /** A draft pinned at a version of its pattern (the M-R1 review's M1): the version tested and deployed, said with its name. */
+  matchesAt: (name: string, version: number): string => `Matches your saved pattern “${name}”, version ${version}`,
   matchesUnnamed: "Matches one of your saved patterns",
   /** The pattern's drawing in words (the prototype's step 4; the S4 review's S3). */
   drawnPattern: (drawn: string): string => `The drawn pattern: ${drawn}`,
@@ -481,11 +483,18 @@ export interface DraftVersion {
   severity?: string;
   /** A sentence rule's drawn pattern, saved as its writer's at every save (its "advanced" view in the query builder). */
   drawnPatternId?: string;
+  /** The version of the pattern the draft pinned when saved (ADR-146 Amendment 9, M-R1): the one Test and Deploy run, and so the
+   * one the page describes (the M-R1 review's M1). Absent for a draft saved before pinning, until the next start pins it. */
+  patternVersion?: number;
 }
+
+/** A pinned version as the route gives it: a whole number from 1. */
+const versionOf = (value: unknown): { patternVersion: number } | Record<string, never> =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 ? { patternVersion: value } : {};
 
 export function readDraftVersion(body: unknown): DraftVersion | undefined {
   if (isObject(body) && isText(body["name"]) && isObject(body["params"]) && body["params"]["typology"] === "pattern" && isText(body["params"]["pattern_id"])) {
-    return { name: body["name"], proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "", tested: isText(body["tested_at"]), sentence: {}, patternId: body["params"]["pattern_id"], severity: isText(body["params"]["severity"]) ? body["params"]["severity"] : "medium" };
+    return { name: body["name"], proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "", tested: isText(body["tested_at"]), sentence: {}, patternId: body["params"]["pattern_id"], severity: isText(body["params"]["severity"]) ? body["params"]["severity"] : "medium", ...versionOf(body["params"]["pattern_version"]) };
   }
   if (!isObject(body) || !isText(body["name"]) || !isObject(body["params"]) || !isObject(body["params"]["sentence"])) return undefined;
   return {
@@ -493,6 +502,6 @@ export function readDraftVersion(body: unknown): DraftVersion | undefined {
     proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "",
     tested: isText(body["tested_at"]),
     sentence: body["params"]["sentence"],
-    ...(isText(body["params"]["pattern_id"]) ? { drawnPatternId: body["params"]["pattern_id"] } : {}),
+    ...(isText(body["params"]["pattern_id"]) ? { drawnPatternId: body["params"]["pattern_id"], ...versionOf(body["params"]["pattern_version"]) } : {}),
   };
 }

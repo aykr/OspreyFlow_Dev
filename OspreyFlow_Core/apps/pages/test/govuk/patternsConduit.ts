@@ -241,11 +241,11 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
         path = url;
       }
       calls.push({ method: req.method ?? "", url, path, headers: req.headers, body });
-      answer(req, res, path, body);
+      answer(req, res, path, body, new URL(url, "http://fixture").searchParams);
     });
   });
 
-  const answer = (req: IncomingMessage, res: ServerResponse, path: string, raw: string): void => {
+  const answer = (req: IncomingMessage, res: ServerResponse, path: string, raw: string, query: URLSearchParams = new URLSearchParams()): void => {
     const send = (status: number, body: unknown): void => {
       res.statusCode = status;
       res.setHeader("Content-Type", "application/json");
@@ -312,7 +312,16 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
     if (route === "case") return send(200, w.answers.case["analyst"]);
     if (route === "list") return send(200, { patterns: latestOf(reader.id) });
     if (route === "load") {
-      const found = latestOf(reader.id).find((row) => row["pattern_id"] === patternId);
+      // `patterns_load_route`'s `version: int | None`: absent, the latest of the reader's own; a whole number, that version of the
+      // reader's own alone (`PatternStore.get_authorized`), another's or one not held the same 404; anything else FastAPI's 422.
+      const asked = query.get("version");
+      if (asked !== null && !/^-?[0-9]+$/.test(asked)) {
+        return send(422, { detail: [{ type: "int_parsing", loc: ["query", "version"], msg: "Input should be a valid integer, unable to parse string as an integer", input: asked }] });
+      }
+      const found =
+        asked === null
+          ? latestOf(reader.id).find((row) => row["pattern_id"] === patternId)
+          : saved.find((row) => row["owner_id"] === reader.id && row["pattern_id"] === patternId && row["version"] === Number(asked));
       return found === undefined ? sendCanned(w.refusals.load["others"] as Canned) : send(200, found);
     }
 

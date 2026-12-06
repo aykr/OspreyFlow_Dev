@@ -212,12 +212,13 @@ export async function drawDraft(req: Request, res: Response, caseId: string, rul
   if (offer === undefined) return notFound(res);
   const editor = await editorParts(conduit, caseId, ruleId, offer, draft.version);
   if (draft.version.patternId !== undefined) {
-    const named = await patternName(conduit, caseId, draft.version.patternId);
+    const pinned = draft.version.patternVersion;
+    const named = await patternName(conduit, caseId, draft.version.patternId, pinned);
     return draw(res, status, {
       kind: "pattern-draft",
       title: DRAFT_WORDS.draftTitle(draft.frame.name),
       name: draft.frame.name,
-      matches: named === undefined ? EDITOR_WORDS.matchesUnnamed : EDITOR_WORDS.matches(named.name),
+      matches: named === undefined ? EDITOR_WORDS.matchesUnnamed : pinned === undefined ? EDITOR_WORDS.matches(named.name) : EDITOR_WORDS.matchesAt(named.name, pinned),
       drawn: named?.drawn === undefined ? undefined : EDITOR_WORDS.drawnPattern(named.drawn),
       severity: SEVERITIES.find((s) => s.value === draft.version.severity)?.label ?? "Medium",
       said: req.query["done"] === "saved" ? { text: DRAFT_WORDS.savedAs(draft.frame.name), href: rulesHref(caseId) } : undefined,
