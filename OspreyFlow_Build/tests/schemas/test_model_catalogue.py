@@ -237,3 +237,26 @@ def test_an_install_says_each_extraction_models_size_from_the_catalogue() -> Non
     assert not _string_literals(model_downloads.__file__) & {
         m.name for m in catalogue.models
     }
+
+
+def test_the_developer_stack_is_the_catalogues() -> None:
+    """The developer stack's two hand-written files, which `tools.model_names_check` leaves to this
+    test: every model `dev.yaml` pulls, at the catalogue's pin; whisper's commit, the catalogue's;
+    every model the dev gateway routes, the catalogue's (ADR-095 Amendment 3)."""
+    import re
+
+    from tools.layout import CORE
+
+    catalogue = load_catalogue()
+    pins = {m.name: m.digest for m in catalogue.models}
+    dev = (CORE / "deploy/compose/dev.yaml").read_text(encoding="utf-8")
+    pulled = re.findall(r"pull_and_verify ([\w.:/-]+) ([0-9a-f]{12})\b", dev)
+    assert pulled, "dev.yaml pulls nothing: the pattern no longer reads it"
+    assert all(pins.get(name) == pin for name, pin in pulled), pulled
+    whisper = catalogue.defaults["transcription"]
+    assert f'expected="{pins[whisper]}"' in dev
+    gateway = yaml.safe_load(
+        (CORE / "deploy/compose/litellm_config.yaml").read_text(encoding="utf-8")
+    )
+    routed = [entry["model_name"] for entry in gateway["model_list"]]
+    assert routed and set(routed) <= set(pins), routed
