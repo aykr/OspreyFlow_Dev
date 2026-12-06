@@ -170,7 +170,8 @@
 <p id="live-graph-selection-actions"></p>
 </div>
 </div>
-<p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
+{#- The item chosen, said to a screen reader alone (the B1 items 1-4 review, S3: the final prototype draws no such line). -#}
+<p class="live-graph__announce govuk-visually-hidden" id="live-graph-announce" role="status" aria-live="polite"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
 {#- Batch 2 (REQ-028): the short message's obvious close, shown by the module while there is a message. -#}
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="notice-close" hidden>{{ words.closeMessage }}</button></p>

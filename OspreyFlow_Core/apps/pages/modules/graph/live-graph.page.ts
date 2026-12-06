@@ -192,6 +192,17 @@ function start(): void {
   document.addEventListener("pointerdown", (event) => {
     if (more && !more.contains(event.target as Node)) closeMore(false);
   });
+  // The B1 items 1-4 review, S4: More is drawn only while it holds a tool the reader is offered; each tool keeps its own conditions,
+  // set by `hidden` wherever the module decides them, so More follows them as they change.
+  const moreItems = more?.querySelector<HTMLElement>(".live-graph__more-items") ?? null;
+  const syncMore = (): void => {
+    if (!more || !moreItems) return;
+    const offered = Array.from(moreItems.children).some((tool) => !(tool as HTMLElement).hidden);
+    if (!offered) closeMore(false);
+    more.hidden = !offered;
+  };
+  if (moreItems) new MutationObserver(syncMore).observe(moreItems, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
+  syncMore();
   /** A tool under More given the focus back (its dialog closed): More itself, while More is closed. */
   const focusTool = (tool: HTMLElement | null): void => {
     if (tool && more?.contains(tool) && !more.open) moreSummary?.focus();
