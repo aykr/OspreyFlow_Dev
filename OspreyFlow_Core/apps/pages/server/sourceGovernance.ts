@@ -185,7 +185,14 @@ function yoursOf(form: GovernanceForm, stored: GovernanceForm): string[] {
 }
 
 /** The edit posted: sent as the person whatever the page guesses, and its answer said. */
-export async function editPost(req: Request, res: Response, frame: Frame, sourceId: string, what: EditWhat, fields: Record<string, string>): Promise<void> {
+/** Where the form was posted from: the markings leaf's heading and lede (R125), kept on every answer drawn again. */
+export interface EditLeaf {
+  lede: string;
+  leafTitle: string;
+}
+
+export async function editPost(req: Request, res: Response, frame: Frame, sourceId: string, what: EditWhat, fields: Record<string, string>, leaf: EditLeaf | null = null): Promise<void> {
+  const asLeaf = leaf ?? {};
   const conduit = frame.conduit as Conduit;
   const datasetId = frame.datasetId as string;
   const base = v1("datasets", datasetId, "sources", sourceId);
@@ -194,7 +201,7 @@ export async function editPost(req: Request, res: Response, frame: Frame, source
   if (what === "governance") {
     const missing = missingOf(form, { codeRequired: false });
     if (missing.length > 0) {
-      await showEdit(req, res, frame, sourceId, what, { problem: [GOVERNANCE_WORDS.stillToGive(missing)], status: 400, form });
+      await showEdit(req, res, frame, sourceId, what, { ...asLeaf, problem: [GOVERNANCE_WORDS.stillToGive(missing)], status: 400, form });
       return;
     }
     // The source is read first, as the person, so a handling part the form does not show is sent back as stored.
@@ -203,7 +210,7 @@ export async function editPost(req: Request, res: Response, frame: Frame, source
     if (stored === undefined) {
       const gate = now?.status === 401 || now?.status === 403 || now?.status === 404 ? now.status : null;
       if (gate !== null) render(req, res, frame, bare(frame, "refused", sourceId, [refusalWords(gate, undefined, GOVERNANCE_WORDS.changeWhat)]), gate);
-      else await showEdit(req, res, frame, sourceId, what, { problem: [refusalWords(502, undefined, GOVERNANCE_WORDS.changeFailed)], status: 502, form });
+      else await showEdit(req, res, frame, sourceId, what, { ...asLeaf, problem: [refusalWords(502, undefined, GOVERNANCE_WORDS.changeFailed)], status: 502, form });
       return;
     }
     reply = await ask(conduit, { method: "PATCH", path: `${base}/governance`, json: governanceBody(form, stored.handling) });
@@ -227,14 +234,14 @@ export async function editPost(req: Request, res: Response, frame: Frame, source
   }
   if (reply?.status === 409 && said?.error === "source_changed") {
     // Read again as stored now; what the person entered is said beside it, never sent again by itself.
-    await showEdit(req, res, frame, sourceId, what, { problem: [GOVERNANCE_WORDS.race], status: 409, ...(what === "governance" ? { yours: form } : {}) });
+    await showEdit(req, res, frame, sourceId, what, { ...asLeaf, problem: [GOVERNANCE_WORDS.race], status: 409, ...(what === "governance" ? { yours: form } : {}) });
     return;
   }
   if (reply !== undefined && reply.status >= 400 && reply.status < 500) {
     const problems = Array.isArray(said?.problems) && said.problems.every((p) => typeof p === "string") ? (said.problems as string[]) : null;
     const words = problems ?? [typeof said?.detail === "string" && said.detail.trim() !== "" ? said.detail : refusalWords(reply.status, reply.json, GOVERNANCE_WORDS.changeWhat)];
-    await showEdit(req, res, frame, sourceId, what, { problem: words, status: reply.status, ...keep });
+    await showEdit(req, res, frame, sourceId, what, { ...asLeaf, problem: words, status: reply.status, ...keep });
     return;
   }
-  await showEdit(req, res, frame, sourceId, what, { problem: [refusalWords(502, undefined, GOVERNANCE_WORDS.changeFailed)], status: 502, ...keep });
+  await showEdit(req, res, frame, sourceId, what, { ...asLeaf, problem: [refusalWords(502, undefined, GOVERNANCE_WORDS.changeFailed)], status: 502, ...keep });
 }

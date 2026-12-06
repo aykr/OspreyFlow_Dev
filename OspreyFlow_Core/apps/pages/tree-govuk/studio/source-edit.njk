@@ -24,7 +24,8 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="source" value="{{ ev.sourceId }}">
-{% if ev.kind == "governance" %}{{ governanceFields(ev.form, ev.markings, ev.codes, gw) }}
+{% if ev.leafTitle %}<input type="hidden" name="view" value="markings">
+{% endif %}{% if ev.kind == "governance" %}{{ governanceFields(ev.form, ev.markings, ev.codes, gw) }}
 <p class="govuk-body">{{ gw.saveNote }}</p>
 {{ gated(gw.save, ev.why, "governance", "action", "governance") }}
 {% else %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ gw.defaultMarking }}</legend>

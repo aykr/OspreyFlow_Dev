@@ -493,7 +493,9 @@ async function sourcesPost(req: Request, res: Response): Promise<void> {
   const sourceId = plainId(fields["source"]);
   // A source's governance or default marking (slice IS5b3): posted whatever the page guesses, and said.
   if ((fields["action"] === "governance" || fields["action"] === "default-marking") && sourceId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
-    await editPost(req, res, frame, sourceId, fields["action"], fields);
+    // R125: the markings leaf's form says so (`view=markings`), and its answer is drawn as the leaf (the leaves re-check's S1).
+    const leaf = fields["action"] === "governance" && fields["view"] === "markings" ? { lede: SOURCE_LEAF_WORDS.markingsLede, leafTitle: SOURCE_LEAF_WORDS.markingsTitle } : null;
+    await editPost(req, res, frame, sourceId, fields["action"], fields, leaf);
     return;
   }
   const action = asAction(fields["action"]);
