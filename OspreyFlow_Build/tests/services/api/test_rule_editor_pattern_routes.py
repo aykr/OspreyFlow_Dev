@@ -33,11 +33,16 @@ from tests.services.api.test_rule_sentences import _node
 OKAFOR = PatternQuery(nodes=[PatternNode(var="p", entity_type="Person", where={"family_name": "Okafor"})], edges=[])
 
 
+def _providing(store: PatternStore) -> Any:
+    """A dependency answering `store` (no parameter of its own, which FastAPI would read as a query)."""
+    return lambda: store
+
+
 @pytest.fixture
 def world() -> Iterator[tuple[_World, TestClient, PatternStore]]:
     for w, client in _world("author_promotes"):
         patterns = client.portal.call(PatternStore.connect, PostgresConfig.from_env().dsn)  # type: ignore[union-attr]
-        app.dependency_overrides[get_patterns_store] = lambda store=patterns: store
+        app.dependency_overrides[get_patterns_store] = _providing(patterns)
         try:
             yield w, client, patterns
         finally:

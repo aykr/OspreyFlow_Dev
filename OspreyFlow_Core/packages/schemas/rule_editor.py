@@ -31,6 +31,17 @@ class RuleDatasetOffer(BaseModel):
     lists: list[OfferedList] = Field(default_factory=list)
 
 
+class PatternDraftInput(BaseModel):
+    """ADR-146 Amendment 9 decision 4 (R113, part 5): a rule over several items, drafted in the rule
+    editor from one of its writer's own saved patterns (the query builder's), on one of the case's
+    own datasets, chosen at the first save and never changed."""
+
+    name: str = Field(min_length=1, max_length=120)
+    dataset_id: str = Field(min_length=1, max_length=120)
+    pattern_id: str = Field(min_length=1, max_length=120)
+    max_matches: int = Field(default=200, ge=1, le=1000)
+
+
 class RuleTestResult(BaseModel):
     """*Test* (ADR-146 decision 3): how many alerts the draft would have raised over the dataset's
     last `days` days, run as its author, and the version it ran on."""
@@ -42,4 +53,4 @@ class RuleTestResult(BaseModel):
     words: str
 
 
-ALL_MODELS = (RuleDatasetOffer, RuleTestResult)
+ALL_MODELS = (RuleDatasetOffer, PatternDraftInput, RuleTestResult)

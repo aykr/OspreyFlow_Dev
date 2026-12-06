@@ -592,7 +592,7 @@ class TypologyRuleStore:
         spec: TypologyRuleInput,
         *,
         dataset_id: str,
-        files: RuleFiles,
+        files: RuleFiles | None,
         rule_id: str | None = None,
     ) -> TypologyRule:
         """The rule's one draft, saved with its `.bpmn` and `.dmn`, in one transaction. A new rule
@@ -676,8 +676,12 @@ class TypologyRuleStore:
 
     @staticmethod
     async def _keep_files(
-        conn: asyncpg.Connection, rule_id: str, version: int, files: RuleFiles
+        conn: asyncpg.Connection, rule_id: str, version: int, files: RuleFiles | None
     ) -> None:
+        # ADR-146 Amendment 9 decision 4: a drawn pattern has no `.bpmn` or `.dmn` (Amendment 5's
+        # codec writes a sentence); its versions keep none, and Export says so.
+        if files is None:
+            return
         await conn.execute(
             "UPDATE typology_rule_versions SET bpmn = $3, dmn = $4 "
             "WHERE rule_id = $1 AND version = $2",
