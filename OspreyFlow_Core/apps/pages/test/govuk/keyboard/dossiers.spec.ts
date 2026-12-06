@@ -46,7 +46,7 @@ async function startToClose(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kayleigh Pryce collects the packages in Yard 04");
 
   // An item, chosen on its own page: the first item, For, and a comment.
-  await press(page, page.getByRole("link", { name: "Add an item" }));
+  await press(page, page.getByRole("button", { name: "Add an item" }));
   await tabTo(page, page.locator("#node"));
   await page.keyboard.press("Space");
   await tabTo(page, page.locator("#side"));
@@ -58,7 +58,7 @@ async function startToClose(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("rowheader", { name: /Vance, Ryan/ })).toBeVisible();
 
   // Another dossier cited, against.
-  await press(page, page.getByRole("link", { name: "Cite another dossier" }));
+  await press(page, page.getByRole("button", { name: "Cite another dossier" }));
   await tabTo(page, page.locator("#cited"));
   await page.keyboard.press("Space");
   await tabTo(page, page.locator("#side"));
@@ -67,7 +67,7 @@ async function startToClose(page: Page, base: string): Promise<void> {
   await expect(page.getByText("The dossier is cited.")).toBeVisible();
 
   // A saved result cited, for (FS3).
-  await press(page, page.getByRole("link", { name: "Cite a saved result" }));
+  await press(page, page.getByRole("button", { name: "Cite a saved result" }));
   await tabTo(page, page.locator("#result"));
   await page.keyboard.press("Space");
   await tabTo(page, page.locator("#side"));

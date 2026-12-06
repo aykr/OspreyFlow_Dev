@@ -154,7 +154,7 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const caseQuery = req.query["case"];
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
       const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
-      const told = opts as { view?: unknown; caseName?: unknown };
+      const told = opts as { view?: unknown; caseName?: unknown; here?: unknown };
       const where = whereFor(current, settings.served, told.view, casePath && typeof caseQuery === "string" && caseQuery !== "", typeof told.caseName === "string" ? told.caseName : null);
       void (async () => {
         let rights: Set<string> | null = null;
@@ -187,6 +187,9 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
         const leaf = (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text;
         if (places !== undefined && leaf !== undefined && places.where.place !== null) places.where = { ...places.where, here: leaf };
+        // A page with no side tree may name its own last crumb (`here`, a render option): the final prototype's "Analyse networks ›
+        // ‹case› › Dossiers" (the FS2 review, S5). A side tree's leaf, where there is one, wins.
+        else if (places !== undefined && typeof told.here === "string" && places.where.place !== null) places.where = { ...places.where, here: told.here };
         // A page of a side tree is drawn the window's width, the tree at its edge (the final prototype's Rules and alerts). Only here, on
         // a page's own render below 400, so a refusal stays the unknown path's page byte for byte.
         const width = tree !== undefined && (tree as { layout?: string }).layout === undefined ? { frameWidth: "full" } : {};

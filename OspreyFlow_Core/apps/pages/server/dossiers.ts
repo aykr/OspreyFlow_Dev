@@ -125,6 +125,8 @@ function draw(res: Response, caseId: string, status: number, view: Record<string
   res.status(status).render("dossiers", {
     title: W.title,
     page: "dossiers",
+    // The trail's last crumb on every Dossiers page (the prototype: "… › ‹case› › Dossiers").
+    here: W.title,
     words: W,
     caseId,
     listHref: dossiersHref(caseId),

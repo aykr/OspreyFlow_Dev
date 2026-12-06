@@ -13,6 +13,7 @@
 {% from "ui/inset.njk" import inset %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/select.njk" import select %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/table.njk" import table %}
 {% from "ui/tag.njk" import tag %}
 {% from "ui/textarea.njk" import textarea %}
@@ -33,12 +34,11 @@
 · {{ words.marking }} <strong>{{ view.dossier.marking }}</strong> {{ words.markingWhy }} · {{ words.startedBy(view.dossier.started_by_name) }}</p>
 {% endmacro %}
 {% macro dossierTabs(words, view, here) %}
-<nav aria-label="Dossier">
-<ul>
-<li>{% if here == "dossier" %}<strong aria-current="page">{{ words.dossierTab }}</strong>{% else %}<a href="{{ view.dossierHref }}">{{ words.dossierTab }}</a>{% endif %}</li>
-<li>{% if here == "versions" %}<strong aria-current="page">{{ words.versionsTab(view.dossier.latest_version) }}</strong>{% else %}<a href="{{ view.versionsHref }}">{{ words.versionsTab(view.dossier.latest_version) }}</a>{% endif %}</li>
-</ul>
-</nav>
+{#- The theme's one tab row (sideNav's `tabs` layout, as the case's Reports pages draw theirs): each tab its own page. -#}
+{% call sideNav({ label: "Dossier", layout: "tabs", groups: [{ heading: "", items: [
+  { text: words.dossierTab, href: view.dossierHref, current: here == "dossier" },
+  { text: words.versionsTab(view.dossier.latest_version), href: view.versionsHref, current: here == "versions" }
+] }] }) %}{% endcall %}
 {% endmacro %}
 {% block content %}
 {% if said %}
@@ -172,7 +172,7 @@
 <p>{{ words.noEvidence }}</p>
 {% endif %}
 {% endfor %}
-{% if view.mayChange %}<p><a href="{{ view.addItemHref }}">{{ words.addItem }}</a> · <a href="{{ view.citeHref }}">{{ words.citeDossier }}</a></p>
+{% if view.mayChange %}<p>{{ button({ text: words.addItem, href: view.addItemHref, kind: "secondary" }) }} {{ button({ text: words.citeDossier, href: view.citeHref, kind: "secondary" }) }}</p>
 {% endif %}
 <h2 id="analysis">{{ words.analysisHeading(view.analysis.length) }}</h2>
 {% if view.analysis.length %}
@@ -194,7 +194,7 @@
 {% else %}
 <p>{{ words.noAnalysis }}</p>
 {% endif %}
-{% if view.mayChange %}<p><a href="{{ view.citeResultHref }}">{{ words.citeResult }}</a></p>
+{% if view.mayChange %}<p>{{ button({ text: words.citeResult, href: view.citeResultHref, kind: "secondary" }) }}</p>
 {% endif %}
 <h2 id="gap">{{ words.gapsHeading }}</h2>
 {% if view.gaps.length %}<ul>
