@@ -8,7 +8,7 @@
 //  - Ask beside the graph not taking focus on its question with scripts off, or the question not reading the graph -> B8S-ASK
 import { expect, test } from "@playwright/test";
 
-import { askWorld } from "../askConduit.js";
+import { askWorld, askWorldCiting } from "../askConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, openLive, withLive } from "../liveGraphServer.js";
@@ -123,6 +123,38 @@ test("B8S-ASK: with scripts off, the bar's Ask opens Ask with focus on the quest
       expect(asked.map((c) => JSON.parse(c.body))).toEqual([{ question: "Who is connected to Northgate Supplies?", read_from: "graph" }]);
     },
     { histogram: HISTOGRAM, level: "editor", routeLevel: "editor", rights: ["investigate", "ask_model", "extract_files"], ask: askWorld() },
+  );
+});
+
+// FC3 (R97; the conductor's C-2108): with no script, Ask's Try link is a plain link followed by Enter: the Analyse panel drawn by the
+// server with both ends filled, the route's steps listed and labelled Asked through AI.
+test("B8S-TRY: with scripts off, Ask's Try link by Enter opens Analyse on the two cited items, its steps listed and labelled Asked through AI", async ({ page }) => {
+  const node = (id: string, name: string) => ({ id, type: "Supplier", properties: { name }, handling: { classification: "OFFICIAL", handling_code: null, caveats: [] }, datasets: [] });
+  const nodes = [node("ls", "Northgate Supplies"), node("lo", "Order 4471"), node("ld", "Delivery 9")];
+  const edges = [
+    { id: "le1", type: "PLACED", source: "ls", target: "lo", properties: {}, handling: { classification: "OFFICIAL", handling_code: null, caveats: [] }, datasets: [] },
+    { id: "le2", type: "FULFILLED_BY", source: "lo", target: "ld", properties: {}, handling: { classification: "OFFICIAL", handling_code: null, caveats: [] }, datasets: [] },
+  ];
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, `${GRAPH}&ask=open`);
+      const tryLink = page.locator("#graph-ask [data-ask-try]").getByRole("link", { name: "How is Northgate Supplies connected to Delivery 9?" });
+      await tryLink.focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&analyse=connected&source=ls&target=ld&steps=6&via=ai#analyse$`));
+      const panel = page.locator("[data-panel-slot='connections']");
+      await expect(panel.locator("[data-analyse-via]")).toHaveText("Asked through AI. AI named these two items; the route below is worked out by the tool, not the model.");
+      await expect(panel.locator("ol[data-analyse-steps] li")).toHaveText(["Northgate Supplies", "PLACED → Order 4471", "FULFILLED_BY → Delivery 9"]);
+    },
+    {
+      histogram: HISTOGRAM,
+      level: "editor",
+      routeLevel: "editor",
+      rights: ["investigate", "ask_model", "extract_files"],
+      ask: askWorldCiting("Who supplied Delivery 9?", [["ls", "ld"]]),
+      analyse: { members: { nodes, edges }, paths: { "ls>ld": [{ nodes, edges, length: 2 }] } },
+    },
   );
 });
 

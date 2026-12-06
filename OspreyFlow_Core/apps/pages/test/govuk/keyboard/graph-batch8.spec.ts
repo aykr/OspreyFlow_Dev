@@ -16,7 +16,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { askWorld } from "../askConduit.js";
+import { askWorld, askWorldCiting } from "../askConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import type { ExpandWorld, Recorded } from "../expandConduit.js";
@@ -190,6 +190,40 @@ test("B8K5: Ask beside the graph by keyboard: the bar's Ask opens it in the side
       expect(server.askCalls.some((c) => c.method === "POST" && c.url.split("?")[0] === `/v1/investigations/${CASE}/questions`)).toBe(true);
     },
     { snapshots: [WORLD], level: "editor", routeLevel: "editor", rights: ["investigate", "ask_model", "extract_files"], ask: askWorld(), world: { around: {} } as ExpandWorld, histogram: HISTOGRAM },
+  );
+});
+
+// FC3 (R97; the conductor's C-2108; rule 13): under Ask's latest answer, Try: How is A connected to B? for the answer's own cited items on
+// the graph, reached by Tab and followed by Enter: the Analyse panel with both ends filled, its one paths call, the route lit, and the
+// answer labelled Asked through AI.
+test("B8K-TRY: Ask's Try link by Tab and Enter opens Analyse on the two cited items, the route lit and labelled Asked through AI", async ({ page }) => {
+  const nodes = WORLD.nodes;
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, `${GRAPH}&ask=open`);
+      await expect(page.locator(READY)).toHaveCount(1);
+      const tryLink = page.locator("#graph-ask [data-ask-try]").getByRole("link", { name: "How is Northgate Supplies connected to Delivery 9?" });
+      await tabTo(page, tryLink);
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&analyse=connected&source=ls&target=ld&steps=6&via=ai#analyse$`));
+      await expect(page.locator(READY)).toHaveCount(1);
+      const panel = page.locator("[data-panel-slot='connections']");
+      await expect(panel.locator("[data-analyse-via]")).toHaveText("Asked through AI. AI named these two items; the route below is worked out by the tool, not the model.");
+      await expect(panel.locator("[data-analyse-said]")).toHaveText("2 steps, shown on the graph:");
+      await expect(canvas(page)).toHaveAttribute("data-path-lit", "3");
+      expect(server.caseCalls.filter((c) => c.url.endsWith("/paths"))).toHaveLength(1);
+    },
+    {
+      snapshots: [WORLD],
+      level: "editor",
+      routeLevel: "editor",
+      rights: ["investigate", "ask_model", "extract_files"],
+      ask: askWorldCiting("Who supplied Delivery 9?", [["ls", "ld"]]),
+      analyse: { members: { nodes, edges: WORLD.edges }, paths: { "ls>ld": [{ nodes, edges: WORLD.edges, length: 2 }] } },
+      world: { around: {} } as ExpandWorld,
+      histogram: HISTOGRAM,
+    },
   );
 });
 

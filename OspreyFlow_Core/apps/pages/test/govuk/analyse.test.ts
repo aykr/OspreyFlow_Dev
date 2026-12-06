@@ -345,4 +345,51 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(query?.querySelector("a[href='/cases/patterns?case=c-harbour']")).not.toBeNull();
     expect(pathCalls(w)).toEqual([]);
   });
+
+  // FC3 (R97; the conductor's C-2108): Ask AI's Try link opens this panel with `&via=ai`, and the tool's answer is labelled for where the
+  // question came from. `via=ai` changes only the label: never the cap, the steps or a check.
+  const VIA_LABEL = "Asked through AI. AI named these two items; the route below is worked out by the tool, not the model.";
+  it("AN12: with via=ai the tool's answer is labelled Asked through AI, above it; the same address without it has no label; the call is the same", async () => {
+    const w = await world();
+    const via = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
+    expect(words(via?.querySelector("[data-analyse-via]"))).toBe(VIA_LABEL);
+    const label = via?.querySelector("[data-analyse-via]");
+    const said = via?.querySelector("[data-analyse-said]");
+    expect(label && said ? label.compareDocumentPosition(said) & 4 : 0, "the label above the answer").toBe(4);
+    expect(words(said)).toBe("2 steps, shown on the graph:");
+    // No route within the steps is still the tool's own answer, labelled the same.
+    const none = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-callum&steps=3&via=ai`)).d);
+    expect(words(none?.querySelector("[data-analyse-via]"))).toBe(VIA_LABEL);
+    const plain = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`)).d);
+    expect(plain?.querySelector("[data-analyse-via]")).toBeNull();
+    expect(words(plain)).not.toContain("Asked through AI");
+    // The form the reader sends again is their own question: it carries no via.
+    expect(via?.querySelector("input[name='via']")).toBeNull();
+    expect(w.paths.map((b) => JSON.parse(b) as unknown)).toEqual([
+      { source: "n-ryan", target: "n-phone", max_hops: 6, k: 1 },
+      { source: "n-ryan", target: "n-callum", max_hops: 3, k: 1 },
+      { source: "n-ryan", target: "n-phone", max_hops: 6, k: 1 },
+    ]);
+  });
+
+  it("AN13: with via=ai, a pair the reader cannot read, a step not offered or a refusal of the paths route gets the tool's own words, never the label", { timeout: 30_000 }, async () => {
+    const w = await world();
+    // An item not among the graph's members as this reader is sent them: the panel's own check, nothing asked.
+    const unread = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-kestrel&steps=6&via=ai`)).d);
+    expect(words(unread?.querySelector("[data-analyse-problem]"))).not.toBe("");
+    expect(unread?.querySelector("[data-analyse-via]")).toBeNull();
+    const steps = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=7&via=ai`)).d);
+    expect(steps?.querySelector("[data-analyse-via]")).toBeNull();
+    expect(pathCalls(w)).toEqual([]);
+    // The route's own refusal (the reader without the right at the route, or the case gone): said as the tool says it, unlabelled.
+    for (const status of [403, 404]) {
+      const refused = await world(["investigate"], "viewer", { paths_answer: { status, body: { detail: "refused" } } });
+      const panel = panelOf((await open(refused, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
+      expect(words(panel?.querySelector("[data-analyse-problem]")), String(status)).not.toBe("");
+      expect(panel?.querySelector("[data-analyse-via]"), String(status)).toBeNull();
+    }
+    // A reader without investigate is told the right, as without via.
+    const viewer = panelOf((await open(await world(["read_cases"]), `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
+    expect(viewer?.querySelector("[data-analyse-via]")).toBeNull();
+  });
 });
