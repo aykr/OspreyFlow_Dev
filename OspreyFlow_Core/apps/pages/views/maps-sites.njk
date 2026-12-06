@@ -101,7 +101,9 @@
 {{ imageButton({ name: "pick", src: view.image, alt: aw.pickAlt(view.label), width: view.width, height: view.height, focusable: false }) }}
 </div>
 <div class="maps-pair__side"><h3 class="maps-pair__heading">{{ aw.mapHeading }}</h3>
-<div class="maps-pair__map" id="site-pin-map" role="region" aria-label="{{ aw.mapRegion }}" hidden></div>
+{#- With scripts on, the map module shows this and a click places the next point (B2 FE8); with scripts off, it stays hidden. -#}
+<div class="maps-pair__map" id="site-pin-map" role="region" aria-label="{{ aw.mapRegion }}" hidden><div id="site-pin-canvas" class="maps-pair__canvas"></div>
+<p class="maps-pair__typed">{{ aw.orClick }}</p><p id="site-pin-status" role="status"></p></div>
 <p class="maps-pair__typed">{{ aw.typedOnMap }}</p>
 </div>
 </div>
@@ -119,7 +121,8 @@
 <div class="maps-fit__figure"><span class="maps-fit__number">{{ view.furthest }}</span> {{ aw.furthestSays }}</div>
 <div class="maps-fit__figure maps-fit__figure--{{ view.gradeId }}"><span class="maps-fit__number">{{ view.grade }}</span> {{ view.gradeSays }}</div>
 </div>
-<div class="maps-pair__map" id="site-check-map" role="region" aria-label="{{ aw.checkRegion }}" hidden></div>
+<div class="maps-pair__map" id="site-check-map" role="region" aria-label="{{ aw.checkRegion }}" hidden><div id="site-check-canvas" class="maps-pair__canvas"></div>
+<p id="site-check-status" role="status"></p></div>
 <p>{{ aw.checkLede }}</p>
 <form method="post" action="/cases/sites" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -135,4 +138,5 @@
 {% if view.kind != "add" %}<p class="maps-to-case"><a href="{{ view.toMap }}">{{ mw.toMap }}</a></p>{% endif %}
 <p class="maps-to-case"><a href="{{ view.toCase }}">{{ aw.toCase }}</a></p>
 {% endblock %}
+{% block scripts %}{% if draws %}{% set map = assetIfBuilt('modules/map/site-plan.page.ts') %}{% if map %}<script type="module" src="{{ map }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}
 {% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}

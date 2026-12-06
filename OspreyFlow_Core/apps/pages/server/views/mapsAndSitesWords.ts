@@ -99,6 +99,15 @@ export const ADD_WORDS = {
   mapRegion: "The map, to place the points on",
   typedOnMap: "Give each point's latitude and longitude below, read from the case map or a survey.",
   checkRegion: "The site over the map",
+  // With scripts on (steps 3 and 4's maps, `modules/map/site-plan.page.ts`): the words the module says, given it as page data.
+  pinMapLabel: "The map: click to place the next point",
+  orClick: "Or click on the map to place the next point there.",
+  // `{n}` is the point's number, put in by the module.
+  pinPlaced: "Point {n} is placed on the map.",
+  pinAllPlaced: "All three points have a place on the map. Clear a point's latitude and longitude to place it again.",
+  checkMapLabel: "The site's plan over the map, at the points you chose",
+  mapFailed: "The map could not be drawn just now. Give each point's latitude and longitude below.",
+  checkMapFailed: "The map could not be drawn just now. The fit above is worked out all the same.",
   markingsFailed: "A site cannot be added just now: this deployment's markings could not be read. Try again in a few minutes.",
   toCase: "Back to the case",
 } as const;

@@ -42,6 +42,7 @@ import { refusalWords } from "./views/studioWords.js";
 import { SITE_ADD_WORDS, SITE_LIST_WORDS } from "./views/batch6SitesWords.js";
 import { rightName } from "./views/helpWords.js";
 import { chooseMap, cornersPlaced, drawCheck, drawChoose, drawNaming, drawPin, drawSites, namingProblem, pairsOf, picked, pinHref, refusalProblem, sendCorners, siteLinesOf, sitesHref, typedPointsOf } from "./mapsAndSites.js";
+import type { MapRefs } from "./mapsAndSites.js";
 import { fitOf } from "./siteFit.js";
 import { ADD_WORDS, MAPS_WORDS } from "./views/mapsAndSitesWords.js";
 
@@ -193,6 +194,13 @@ async function readOne(conduit: Conduit, caseId: string, siteId: string): Promis
   const site = reply.status === 200 ? readSite(reply.json, caseId) : undefined;
   if (site === undefined || site.id !== siteId) throw new Unreadable();
   return site;
+}
+
+/** Steps 3 and 4's map (B2 FE8): the basemap the site page reads (none when the providers cannot be read) and the map's worker. */
+async function mapRefsOf(res: Response, conduit: Conduit): Promise<MapRefs> {
+  const providers = await ask(conduit, { path: v1("map", "providers") });
+  const basemap = providers.status === 200 ? basemapOf(providers.json) : null;
+  return { basemap, worker: (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js") };
 }
 
 async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: string, site: SiteRead, over: { status?: number; steps?: StepState; gridProblem?: string } = {}): Promise<void> {
@@ -417,17 +425,19 @@ async function changePost(req: Request, res: Response): Promise<void> {
     // B2 FE8: steps 3 and 4 of Add a site. The three points travel in the form's own fields between the steps; nothing is kept.
     const image = imageHref(caseId, site.id);
     let points = typedPointsOf(fields);
-    if (action === "again") return drawPin(res, caseId, { site, image, points });
-    if (action === "corners") return drawPin(res, caseId, { site, image, points: cornersPlaced(points, site), said: ADD_WORDS.cornersPlaced });
+    // The steps' maps (scripts on); Save draws no step, so it reads none.
+    const map = action === "save" ? undefined : await mapRefsOf(res, conduit);
+    if (action === "again") return drawPin(res, caseId, { site, image, points, map });
+    if (action === "corners") return drawPin(res, caseId, { site, image, points: cornersPlaced(points, site), said: ADD_WORDS.cornersPlaced, map });
     // A press on the plan's picture places the next point there (the scripts-off mouse's way), and the step is drawn again.
     const pressed = picked(points, fields, site);
-    if (action === "pin" && pressed !== undefined) return drawPin(res, caseId, { site, image, points: pressed });
+    if (action === "pin" && pressed !== undefined) return drawPin(res, caseId, { site, image, points: pressed, map });
     points = pressed ?? points;
     const read = pairsOf(points, site);
-    if ("problem" in read) return drawPin(res, caseId, { site, image, points, problem: read }, 422);
+    if ("problem" in read) return drawPin(res, caseId, { site, image, points, problem: read, map }, 422);
     const fit = fitOf(read.pairs, site.width, site.height);
-    if ("refused" in fit) return drawPin(res, caseId, { site, image, points, problem: refusalProblem(fit.refused) }, 422);
-    if (action === "pin") return drawCheck(res, caseId, site, image, points, fit);
+    if ("refused" in fit) return drawPin(res, caseId, { site, image, points, problem: refusalProblem(fit.refused), map }, 422);
+    if (action === "pin") return drawCheck(res, caseId, site, image, points, fit, {}, map);
     // Save: the fit worked out again from the points sent, never read from the page; the four corners to the Conduit's own route.
     const status = await sendCorners(ask, conduit, caseId, siteId, fit.corners);
     if (status === 403) return failedPage(res, caseId, 403, SITE_WORDS.notEditor);
@@ -459,7 +469,7 @@ async function namedPost(res: Response, caseId: string, fields: Record<string, s
 async function drawPinFor(res: Response, conduit: Conduit, caseId: string, site: SiteRead): Promise<void> {
   if (!(await mayEdit(conduit))) return drawNaming(res, caseId, 1, { refused: { happened: SITE_ADD_WORDS.needsEdit, todo: SITE_LIST_WORDS.askAdmin } }, 403);
   if (!(await isEditorOf(conduit, caseId))) return drawNaming(res, caseId, 1, { refused: { happened: SITE_ADD_WORDS.needsEditor, todo: SITE_ADD_WORDS.needsEditorTodo } }, 403);
-  drawPin(res, caseId, { site, image: imageHref(caseId, site.id) });
+  drawPin(res, caseId, { site, image: imageHref(caseId, site.id), map: await mapRefsOf(res, conduit) });
 }
 
 async function sitesRoute(req: Request, res: Response): Promise<void> {

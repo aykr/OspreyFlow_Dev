@@ -55,8 +55,19 @@ function tabsOf(caseId: string, on: "map" | "sites"): { text: string; href: stri
   ];
 }
 
-function render(res: Response, status: number, caseId: string, tab: "map" | "sites", view: Record<string, unknown>, title: string = MAPS_WORDS.title): void {
-  res.status(status).render("maps-sites", { title, page: "site-plans", mw: MAPS_WORDS, aw: ADD_WORDS, view: { caseId, tabs: tabsOf(caseId, tab), toCase: caseGraphHref(caseId), toMap: `/cases/map?case=${q(caseId)}`, ...view } });
+function render(res: Response, status: number, caseId: string, tab: "map" | "sites", view: Record<string, unknown>, title: string = MAPS_WORDS.title, data?: string): void {
+  res.status(status).render("maps-sites", { title, page: "site-plans", mw: MAPS_WORDS, aw: ADD_WORDS, view: { caseId, tabs: tabsOf(caseId, tab), toCase: caseGraphHref(caseId), toMap: `/cases/map?case=${q(caseId)}`, ...view }, ...(data ? { pageData: data, draws: true } : {}) });
+}
+
+/** Where a step's map reads its basemap and its worker (the site page's own, `sitePlans.ts`); none, and no map is drawn. */
+export interface MapRefs {
+  basemap: string | null;
+  worker: string;
+}
+
+/** A step's map's page data, for `modules/map/site-plan.page.ts`, with `<` escaped so the block cannot end early. */
+function mapData(data: Record<string, unknown>): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
 /** What was said for this case, once. */
@@ -217,6 +228,8 @@ export interface PinView {
   points?: readonly TypedPoint[];
   problem?: { problem: string; href: string };
   said?: string;
+  /** With scripts on, the map to click the points on (B2 FE8); none, and the step is drawn without it. */
+  map?: MapRefs;
 }
 
 export function drawPin(res: Response, caseId: string, pin: PinView, status = 200): void {
@@ -237,10 +250,20 @@ export function drawPin(res: Response, caseId: string, pin: PinView, status = 20
     points: points.map((p, i) => ({ n: i + 1, ...p, error: pin.problem?.href.startsWith(`#p${i + 1}`) ? pin.problem.problem : undefined, field: pin.problem?.href.slice(1) })),
     errors: pin.problem === undefined ? [] : [{ text: pin.problem.problem, href: pin.problem.href }],
     said: pin.said,
-  }, `${ADD_WORDS.title}: ${ADD_WORDS.steps[2]}`);
+  }, `${ADD_WORDS.title}: ${ADD_WORDS.steps[2]}`, pin.map && mapData({
+    page: "site-pin",
+    basemap: pin.map.basemap,
+    worker: pin.map.worker,
+    // Each point's place on the map as typed, where it reads as one, so the map can show it and centre on them.
+    placed: points.flatMap((p, i) => {
+      const at = whereOf(p.where);
+      return at === undefined ? [] : [{ n: i + 1, lat: at.lat, lon: at.lon }];
+    }),
+    words: { mapLabel: ADD_WORDS.pinMapLabel, mapFailed: ADD_WORDS.mapFailed, placed: ADD_WORDS.pinPlaced, allPlaced: ADD_WORDS.pinAllPlaced },
+  }));
 }
 
-export function drawCheck(res: Response, caseId: string, site: SiteRead, image: string, points: readonly TypedPoint[], fit: { furthest: number; grade: "good" | "fair" | "poor"; corners: unknown }, extra: Record<string, unknown> = {}): void {
+export function drawCheck(res: Response, caseId: string, site: SiteRead, image: string, points: readonly TypedPoint[], fit: { furthest: number; grade: "good" | "fair" | "poor"; corners: unknown }, extra: Record<string, unknown> = {}, map?: MapRefs): void {
   render(res, 200, caseId, "sites", {
     kind: "add",
     step: 4,
@@ -259,7 +282,19 @@ export function drawCheck(res: Response, caseId: string, site: SiteRead, image: 
     gradeSays: ADD_WORDS.gradeSays[fit.grade],
     gradeId: fit.grade,
     ...extra,
-  }, `${ADD_WORDS.title}: ${ADD_WORDS.steps[3]}`);
+  }, `${ADD_WORDS.title}: ${ADD_WORDS.steps[3]}`, map && mapData({
+    // The site page's own drawing, at the four corners the fit worked out: not yet saved, so no grid and no turn.
+    page: "site-check",
+    basemap: map.basemap,
+    worker: map.worker,
+    image,
+    points: fit.corners,
+    rows: null,
+    cols: null,
+    plan: null,
+    turn: { bearing: 0, pitch: 0 },
+    words: { mapLabel: ADD_WORDS.checkMapLabel, mapFailed: ADD_WORDS.checkMapFailed },
+  }));
 }
 
 /** The refusal of three points that place no plan, in the page's words, at point 1's field. */
