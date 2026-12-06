@@ -1220,19 +1220,7 @@ async function linkMenuByBackslash(page: Page): Promise<void> {
   await expect(page.locator("#live-graph-link-menu").getByRole("menuitem").first()).toBeFocused();
 }
 
-test("LR1: Link as the same from the selection's menu, by the backslash, the arrows and Enter; the reason typed and sent by Enter", pairRun(async (page, server) => {
-  await thePair(page);
-  await page.keyboard.press("\\");
-  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
-  for (let i = 0; i < 8 && !(await page.getByRole("menuitem", { name: "Link as the same" }).evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "Link as the same" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(reasonBox(page)).toBeFocused();
-  await page.keyboard.type("Same passport number (synthetic)");
-  await page.keyboard.press("Enter");
-  await expect.poll(() => server.manualCalls.map((c) => [c.route, c.body])).toEqual([["link", { node_a: "ra", node_b: "rb", reason: "Same passport number (synthetic)" }]]);
-  registerCovered("CANVAS_ACTIONS", "menu-item-manual-link");
-}));
+// LR1 (Link as the same from the selection's menu) went with the action (C-2309): *Same as…* is the board's.
 
 test("LR2: Mark as not the same from the selection's menu by End and Enter; the reason sent by Tab to the button and Enter", pairRun(async (page, server) => {
   await thePair(page);
