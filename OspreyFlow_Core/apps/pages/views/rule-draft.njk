@@ -53,6 +53,12 @@
 {% else %}<p class="govuk-body">{{ EW.noConditions }}</p>
 {% endif %}</div>
 {% if E.full %}<p class="govuk-body">{{ EW.fiveAtMost }}</p>{% else %}<p class="govuk-body"><a class="govuk-link" href="{{ E.addHref }}">{{ EW.addCondition }}</a></p>{% endif %}
+<h2 class="govuk-heading-m">{{ EW.linkHeading }}</h2>
+{% if E.linkWords %}<dl class="govuk-summary-list"><div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ E.link }}</dt><dd class="govuk-summary-list__value">{{ E.linkWords }}</dd><dd class="govuk-summary-list__actions"><form method="post" action="{{ E.act }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="act" value="remove-link"><button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">{{ EW.removeLink }}<span class="govuk-visually-hidden">{{ EW.removeLinkHidden }}</span></button></form></dd></div></dl>
+<p class="govuk-body"><a class="govuk-link" href="{{ E.linkHref }}">{{ EW.changeLink }}</a></p>
+{% else %}<p class="govuk-body">{{ EW.noLink }}</p>
+<p class="govuk-body"><a class="govuk-link" href="{{ E.linkHref }}">{{ EW.addLink }}</a></p>
+{% endif %}
 <h2 class="govuk-heading-m">{{ EW.countHeading }}</h2>
 {% if E.countWords %}<dl class="govuk-summary-list"><div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ E.count }}</dt><dd class="govuk-summary-list__value">{{ E.countWords }}</dd><dd class="govuk-summary-list__actions"><form method="post" action="{{ E.act }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="act" value="remove-count"><button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button">{{ EW.removeCount }}<span class="govuk-visually-hidden">{{ EW.removeCountHidden }}</span></button></form></dd></div></dl>
 <p class="govuk-body"><a class="govuk-link" href="{{ E.countHref }}">{{ EW.changeCount }}</a></p>
@@ -102,6 +108,23 @@
 {{ textField({ name: "at_least", label: EW.atLeast, hint: EW.atLeastHint, value: view.atLeast, numeric: true, width: "short", error: view.errors.at_least if view.errors else none }) }}
 {{ textField({ name: "days", label: EW.days, hint: EW.daysHint, value: view.days, numeric: true, width: "short", error: view.errors.days if view.errors else none }) }}
 {{ button({ text: EW.setCountButton }) }}
+{% endif %}</form>
+{% endif %}<p><a href="{{ view.back }}">{{ EW.backToDraft }}</a></p>
+{% elif view.kind == "link" or view.kind == "link-detail" %}{% set EW = editorWords %}
+{% if view.errors %}{% set listed = [] %}{% for key, message in view.errors %}{% set listed = (listed.push({ text: message, href: "#" + key }), listed) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: listed }) }}
+{% endif %}<h1>{{ view.title }}</h1>
+<p>{{ view.lede }}</p>
+{% if view.nothing %}<p>{{ view.nothing }}</p>
+{% else %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% if view.kind == "link" %}{{ group("kind", EW.kind, view.kinds) }}
+{{ button({ text: EW.continue }) }}
+{% else %}{% if view.linkKind == "linked" %}{{ group("link_type", EW.linkType, view.linkTypes) }}
+{% elif view.linkKind == "within_steps" %}{{ group("other_type", EW.otherType, view.otherTypes) }}
+{{ group("steps", EW.steps, view.steps) }}
+{% elif view.linkKind == "on_screening_list" %}{{ group("list_id", EW.list, view.lists) }}
+{% elif view.errors and view.errors.relationship %}<p class="govuk-error-message" id="relationship-error">{{ view.errors.relationship }}</p>
+{% endif %}{{ button({ text: EW.setLink }) }}
 {% endif %}</form>
 {% endif %}<p><a href="{{ view.back }}">{{ EW.backToDraft }}</a></p>
 {% elif view.kind == "deployed" %}

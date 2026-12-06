@@ -8,6 +8,7 @@
  *  - RW2, a count: Set a count… on the draft; a dated link chosen, the numbers typed; the draft saved with it.
  *  - RW3, preview and test by the writer: Preview on the last 90 days, then Test; the writer is offered no Deploy.
  *  - RW4, deploy by another holder: a tested draft deployed by someone who did not write it.
+ *  - RW5, a link (part 2): Add a link; its kind, then its link type; the draft saved with it.
  */
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
@@ -78,6 +79,19 @@ export async function setCount(page: Page, reach: Reach, base: string, conduit: 
   expect(saved(conduit)[0]?.["frequency"]).toEqual({ kind: "count", link_type: "called", at_least: 5, within_days: 14 });
 }
 
+export async function addLink(page: Page, reach: Reach, base: string, conduit: RecordedConduit): Promise<void> {
+  await page.goto(`${base}${DRAFT}`);
+  await press(page, reach, page.getByRole("link", { name: "Add a link" }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&link=1`);
+  await choose(page, reach, "kind", "linked");
+  await press(page, reach, page.getByRole("button", { name: "Continue" }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&link=linked`);
+  await choose(page, reach, "link_type", "owns");
+  await press(page, reach, page.getByRole("button", { name: "Set the link" }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&done=saved`);
+  expect(saved(conduit)[0]?.["relationship"]).toEqual({ kind: "linked", link_type: "owns" });
+}
+
 export async function previewAndTest(page: Page, reach: Reach, base: string): Promise<void> {
   await page.goto(`${base}${DRAFT}`);
   await expect(page.getByRole("button", { name: "Deploy the rule" })).toHaveCount(0);
@@ -100,5 +114,6 @@ export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reac
   ["RW1: from the draft, a condition added by its own page, the draft saved with it", WRITER, addCondition],
   ["RW2: the count changed by its own page, the draft saved with it", WRITER, setCount],
   ["RW3: the writer previews and tests the draft, and is offered no Deploy", WRITER, (p, r, b) => previewAndTest(p, r, b)],
+  ["RW5: the rule's one link, its kind chosen, then its link type, the draft saved with it (part 2)", WRITER, addLink],
   ["RW4: another holder of Deploy alert rules deploys the tested draft", DEPLOYER, (p, r, b) => deployByAnother(p, r, b)],
 ];

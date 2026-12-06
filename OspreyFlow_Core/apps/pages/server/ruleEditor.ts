@@ -3,6 +3,8 @@
  *
  *   GET|POST /rules?case={case}&draft={rule}&condition=new   add a condition on the rule's subject (radios: REQ-006), saving the draft
  *   GET|POST /rules?case={case}&draft={rule}&count=1         set the count in a time window, on a dated link the subject has
+ *   GET|POST /rules?case={case}&draft={rule}&link=1          choose the one link's kind (part 2), then on to its own page:
+ *   GET|POST /rules?case={case}&draft={rule}&link={kind}     linked, within_steps, on_hotlist or on_screening_list
  *   POST     /rules?case={case}&draft={rule}  act=…           remove a condition or the count; Preview; Test; Deploy
  *
  * Every save is the draft's own route (`PUT …/rules/{id}/draft`) with the frame and everything else the draft holds as saved; a
@@ -33,6 +35,10 @@ import {
   countOf,
   countWords,
   datedLinksOf,
+  linkKindsFor,
+  linkOf,
+  linkTypesOf,
+  linkWords,
   propertiesOf,
   refusedAt,
 } from "./views/ruleEditorWords.js";
@@ -63,6 +69,7 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
   const subject = typeof sentence["subject"] === "string" ? sentence["subject"] : "";
   const conditions = conditionsOf(sentence).map((c, at) => ({ key: W.conditionKey(at + 1), words: conditionWords(c), at }));
   const count = countOfSentence(sentence);
+  const relationship = typeof sentence["relationship"] === "object" && sentence["relationship"] !== null ? (sentence["relationship"] as Fields) : undefined;
   const who = await whoIs(conduit);
   const writer = who.id !== undefined && who.id === version.proposedBy;
   const mayDeploy = who.rights.has("deploy_rules");
@@ -75,6 +82,9 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
     count: count === undefined ? undefined : W.countKey,
     countWords: count === undefined ? undefined : countWords(count, offer.model, subject),
     countHref: `${draftHref(caseId, ruleId)}&count=1`,
+    link: relationship === undefined ? undefined : W.linkKey,
+    linkWords: relationship === undefined ? undefined : linkWords(relationship, offer.model, subject, offer.lists),
+    linkHref: `${draftHref(caseId, ruleId)}&link=1`,
     tested: version.tested,
     deploy,
   };
@@ -190,6 +200,51 @@ export async function countPage(req: Request, res: Response, caseId: string): Pr
   return afterSave(res, o, caseId, sent, (errors) => page(400, errors));
 }
 
+/** `GET|POST …&draft=…&link=1` (the kind, then on to its page) and `…&link={kind}` (its fields, saving the draft with it). */
+export async function linkPage(req: Request, res: Response, caseId: string): Promise<void> {
+  const asked = req.query["link"];
+  const o = await opened(req, res, caseId);
+  if (o === undefined) return;
+  const kinds = linkKindsFor(o.subject);
+  const back = draftHref(caseId, o.ruleId);
+  if (asked === "1") {
+    const chosen = field(req, "kind");
+    const page = (status: number, errors?: Record<string, string>): void =>
+      draw(res, status, { kind: "link", title: W.linkTitle, lede: W.linkLede(o.subject), action: `${back}&link=1`, back, kinds: kinds.map((k) => ({ ...k, checked: k.value === chosen })), errors });
+    if (req.method !== "POST") return page(200);
+    if (!kinds.some((k) => k.value === chosen)) return page(400, { kind: W.errors.kind });
+    return void res.redirect(303, `${back}&link=${chosen}`);
+  }
+  const kind = kinds.find((k) => k.value === asked)?.value;
+  if (kind === undefined) return notFound(res);
+  const typed: Record<string, string> = { link_type: field(req, "link_type"), other_type: field(req, "other_type"), steps: field(req, "steps"), list_id: field(req, "list_id") };
+  const radios = (list: { value: string; label: string }[], name: string) => list.map((x) => ({ ...x, checked: x.value === typed[name] }));
+  const links = linkTypesOf(o.offer.model, o.subject);
+  const screening = o.offer.lists.filter((l) => l.kind === "screening");
+  const first: Record<string, string> = { linked: "link_type", within_steps: "other_type", on_hotlist: "", on_screening_list: "list_id" };
+  const page = (status: number, errors?: Record<string, string>): void =>
+    draw(res, status, {
+      kind: "link-detail",
+      linkKind: kind,
+      title: { linked: W.linkTypeTitle, within_steps: W.stepsTitle, on_hotlist: W.hotlistTitle, on_screening_list: W.screeningTitle }[kind],
+      lede: kind === "on_hotlist" ? W.hotlistLede(o.subject) : W.linkLede(o.subject),
+      action: `${back}&link=${kind}`,
+      back,
+      nothing: kind === "linked" && links.length === 0 ? W.noLinkTypes(o.subject) : kind === "on_screening_list" && screening.length === 0 ? W.noScreeningLists : undefined,
+      linkTypes: radios(links.map((l) => ({ value: l.name, label: l.label })), "link_type"),
+      otherTypes: radios(o.offer.model.types.map((t) => ({ value: t.name, label: t.name })), "other_type"),
+      steps: radios(["1", "2", "3", "4"].map((n) => ({ value: n, label: n })), "steps"),
+      lists: radios(screening.map((l) => ({ value: l.id, label: l.name })), "list_id"),
+      errors,
+    });
+  if (req.method !== "POST") return page(200);
+  const made = linkOf(kind, typed, o.offer.model, o.subject, o.offer.lists);
+  if ("errors" in made) return page(400, made.errors);
+  const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { relationship: made.relationship });
+  // The route's refusal of the link is said at the page's first field (or above the button, for a hotlist).
+  return afterSave(res, o, caseId, sent, (errors) => page(400, { [first[kind] || "relationship"]: Object.values(errors)[0] ?? "" }));
+}
+
 /** `POST …&draft=…` with `act`: remove a condition or the count, Preview, Test, Deploy. */
 export async function editorAct(req: Request, res: Response, caseId: string): Promise<void> {
   const act = field(req, "act");
@@ -202,6 +257,10 @@ export async function editorAct(req: Request, res: Response, caseId: string): Pr
     const conditions = conditionsOf(sentence);
     if (at >= conditions.length) return notFound(res);
     const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { conditions: conditions.filter((_, i) => i !== at) });
+    return afterSave(res, o, caseId, sent, () => void res.redirect(303, draftHref(caseId, o.ruleId)));
+  }
+  if (act === "remove-link") {
+    const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { relationship: null });
     return afterSave(res, o, caseId, sent, () => void res.redirect(303, draftHref(caseId, o.ruleId)));
   }
   if (act === "remove-count") {

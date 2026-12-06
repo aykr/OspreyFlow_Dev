@@ -8,7 +8,8 @@
  */
 import { isList, isObject, isText, optional } from "./packTrendsWords.js";
 import { readModel } from "./ruleEditorWords.js";
-import type { ModelOffer } from "./ruleEditorWords.js";
+import { readLists } from "./ruleEditorWords.js";
+import type { ListOffer, ModelOffer } from "./ruleEditorWords.js";
 
 type Fields = Record<string, unknown>;
 
@@ -107,6 +108,8 @@ export interface Offer {
   subjects: string[];
   /** RULE-ED (R113): the dataset's model, its types' properties and its links, for the conditions and the count. */
   model: ModelOffer;
+  /** RULE-ED part 2: the lists the dataset may read (`RuleDatasetOffer.lists`), for a screening link. */
+  lists: ListOffer[];
 }
 
 /** `GET …/rules/datasets`'s `list[RuleDatasetOffer]`, strictly; `undefined` when it is not one. */
@@ -117,7 +120,7 @@ export function readOffers(body: unknown): Offer[] | undefined {
     if (!isObject(o) || !isText(o["id"]) || !isText(o["name"]) || typeof o["second_person"] !== "boolean" || !isObject(o["ontology"])) return undefined;
     const types = o["ontology"]["entity_types"];
     if (!isList(types) || !types.every((t) => isObject(t) && isText(t["name"]))) return undefined;
-    out.push({ id: o["id"], name: o["name"], secondPerson: o["second_person"], subjects: (types as Fields[]).map((t) => t["name"] as string), model: readModel(o["ontology"]) });
+    out.push({ id: o["id"], name: o["name"], secondPerson: o["second_person"], subjects: (types as Fields[]).map((t) => t["name"] as string), model: readModel(o["ontology"]), lists: readLists(o["lists"]) });
   }
   return out;
 }

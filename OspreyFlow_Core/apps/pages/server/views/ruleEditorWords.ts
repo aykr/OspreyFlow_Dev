@@ -73,9 +73,38 @@ export const EDITOR_WORDS = {
     choice: (values: readonly string[]): string => `Choose one of ${values.join(", ")}`,
     full: "A rule has at most five conditions. Remove one first.",
     link: "Choose the dated link to count",
+    kind: "Choose what kind of link",
+    linkType: "Choose the link type",
+    otherType: "Choose the kind of item",
+    steps: "Choose how many steps",
+    list: "Choose the screening list",
     atLeast: "Enter a whole number from 2 to 1,000",
     days: "Enter a whole number from 1 to 366",
   },
+  // The link (part 2).
+  linkHeading: "The link",
+  noLink: "No link: the item alone is enough.",
+  addLink: "Add a link",
+  changeLink: "Change the link",
+  removeLink: "Remove",
+  removeLinkHidden: " the link",
+  linkKey: "Link",
+  linkTitle: "A link",
+  linkLede: (subject: string): string => `What the ${subject} must be linked to, or be on. A rule has one link.`,
+  kind: "What kind of link",
+  continue: "Continue",
+  linkTypeTitle: "Linked by a link type",
+  linkType: "Which link type",
+  stepsTitle: "Within a number of steps",
+  otherType: "Of what kind of item",
+  steps: "Within how many steps",
+  hotlistTitle: "On a hotlist",
+  hotlistLede: (subject: string): string => `The rule matches a ${subject} whose identifier is on one of your active hotlists.`,
+  screeningTitle: "On a screening list",
+  list: "Which screening list",
+  noScreeningLists: "This dataset reads no screening list.",
+  noLinkTypes: (subject: string): string => `The dataset's model has no link type a ${subject} has.`,
+  setLink: "Set the link",
   // Preview, Test and Deploy.
   actionsHeading: "Preview, test and deploy",
   previewButton: "Preview on the last 90 days",
@@ -188,6 +217,75 @@ export function countWords(f: Fields, model: ModelOffer, subject: string): strin
   return `${label}${other ? ` a ${other}` : ""} ${String(f["at_least"])} or more times in ${String(f["within_days"])} days`;
 }
 
+/** The kinds of link a rule may have, each with the words its choice is offered in. `at_location` needs a drawn area (part 4). */
+export const LINK_KINDS = [
+  { value: "linked", label: "Linked to another item by a link type" },
+  { value: "within_steps", label: "Within a number of steps of a kind of item" },
+  { value: "on_hotlist", label: "On one of your hotlists" },
+  { value: "on_screening_list", label: "On a screening list" },
+] as const;
+
+/** Only a person or an organisation is screened by name (`rule_sentences.py`: `not_screened`). */
+const SCREENED = new Set(["Person", "Organisation"]);
+
+export interface ListOffer {
+  id: string;
+  name: string;
+  kind: string;
+}
+
+/** The kinds offered for `subject`. */
+export const linkKindsFor = (subject: string): (typeof LINK_KINDS)[number][] => LINK_KINDS.filter((k) => k.value !== "on_screening_list" || SCREENED.has(subject));
+
+/** The link types a subject has, dated or not. */
+export const linkTypesOf = (model: ModelOffer, subject: string): LinkOffer[] => model.links.filter((l) => touches(l, subject));
+
+/** The lists in an offer (`RuleDatasetOffer.lists`); one that is not whole is left out. */
+export function readLists(lists: unknown): ListOffer[] {
+  return (isList(lists) ? lists : []).filter(isObject).filter((l) => isText(l["id"]) && isText(l["name"]) && isText(l["kind"])).map((l) => ({ id: l["id"] as string, name: l["name"] as string, kind: l["kind"] as string }));
+}
+
+const otherEnd = (link: LinkOffer, subject: string): string | undefined => (link.from.includes(subject) ? link.to[0] : link.from[0]);
+
+/** A saved link, said: "Owns a Phone", "Within 2 steps of a Phone", "On one of your hotlists", "On the screening list …". */
+export function linkWords(r: Fields, model: ModelOffer, subject: string, lists: ListOffer[]): string {
+  switch (r["kind"]) {
+    case "linked": {
+      const link = model.links.find((l) => l.name === r["link_type"]);
+      const other = isText(r["other_type"]) ? r["other_type"] : link === undefined ? undefined : otherEnd(link, subject);
+      return `${link?.label ?? spoken(String(r["link_type"]))}${other ? ` a ${other}` : ""}`;
+    }
+    case "within_steps":
+      return `Within ${String(r["steps"])} ${r["steps"] === 1 ? "step" : "steps"} of a ${String(r["other_type"])}`;
+    case "on_hotlist":
+      return "On one of your hotlists";
+    case "on_screening_list": {
+      const list = lists.find((l) => l.id === r["list_id"]);
+      return list === undefined ? "On a screening list" : `On the screening list ${list.name}`;
+    }
+    case "at_location":
+      return `${spoken(String(r["link_type"]))} a place inside ${isObject(r["area"]) && isText(r["area"]["name"]) ? r["area"]["name"] : "the drawn area"}`;
+    default:
+      return "A link";
+  }
+}
+
+/** The link a detail page's fields say, or the errors at its fields. */
+export function linkOf(kind: string, form: Record<string, string>, model: ModelOffer, subject: string, lists: ListOffer[]): { relationship: Fields } | { errors: Record<string, string> } {
+  const W = EDITOR_WORDS.errors;
+  if (kind === "linked") {
+    return linkTypesOf(model, subject).some((l) => l.name === form["link_type"]) ? { relationship: { kind: "linked", link_type: form["link_type"] } } : { errors: { link_type: W.linkType } };
+  }
+  if (kind === "within_steps") {
+    const errors: Record<string, string> = {};
+    if (!model.types.some((t) => t.name === form["other_type"])) errors["other_type"] = W.otherType;
+    if (!/^[1-4]$/.test(form["steps"] ?? "")) errors["steps"] = W.steps;
+    return Object.keys(errors).length > 0 ? { errors } : { relationship: { kind: "within_steps", steps: Number(form["steps"]), other_type: form["other_type"] } };
+  }
+  if (kind === "on_hotlist") return { relationship: { kind: "on_hotlist" } };
+  return lists.some((l) => l.kind === "screening" && l.id === form["list_id"]) ? { relationship: { kind: "on_screening_list", list_id: form["list_id"] } } : { errors: { list_id: W.list } };
+}
+
 /** The condition page's fields as posted. */
 export interface ConditionForm {
   property: string;
@@ -266,6 +364,7 @@ export function refusedAt(body: unknown): { field: string; words: string; blank:
   const words = `${body["detail"].charAt(0).toUpperCase()}${body["detail"].slice(1)}`;
   if (body["blank"].startsWith("conditions[")) return { field: "property", words, blank: body["blank"] };
   if (body["blank"] === "frequency") return { field: "link", words, blank: body["blank"] };
+  if (body["blank"] === "relationship") return { field: "relationship", words, blank: body["blank"] };
   return { field: "", words, blank: body["blank"] };
 }
 

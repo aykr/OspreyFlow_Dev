@@ -34,7 +34,7 @@ import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import { aboutOf } from "./rulesAbout.js";
 import type { LeafId } from "./views/rulesAndAlertsNav.js";
 import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
-import { conditionPage, countPage, editorAct } from "./ruleEditor.js";
+import { conditionPage, countPage, editorAct, linkPage } from "./ruleEditor.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
@@ -95,7 +95,8 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
     return req.method === "POST" ? heldPost(req, res, caseId) : heldGet(req, res, caseId);
   }
   // RULE-ED (R113): a draft's condition and count pages, and its actions (remove, Preview, Test, Deploy).
-  if (req.query["draft"] !== undefined && (req.query["condition"] !== undefined || req.query["count"] !== undefined)) {
+  if (req.query["draft"] !== undefined && (req.query["condition"] !== undefined || req.query["count"] !== undefined || req.query["link"] !== undefined)) {
+    if (req.query["link"] !== undefined) return linkPage(req, res, caseId);
     return req.query["condition"] !== undefined ? conditionPage(req, res, caseId) : countPage(req, res, caseId);
   }
   if (req.query["draft"] !== undefined && req.method === "POST" && typeof (req.body as Record<string, unknown> | undefined)?.["act"] === "string") {
