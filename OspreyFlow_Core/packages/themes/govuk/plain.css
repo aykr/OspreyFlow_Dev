@@ -170,7 +170,8 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 /* FE9: Load data's five-step strip (the prototype's loaddata): one row of steps, each a small caption over its link, the open page's
    step underlined in the link colour. */
 .app-steps { background: #f3f2f1; border-bottom: 1px solid #b1b4b6; }
-.app-steps__inner { max-width: 1220px; margin: 0 auto; padding: 8px 30px 0; display: flex; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
+/* C-2314: from the left gutter, as the bar and the page below it are (the prototype's loaddata), not centred. */
+.app-steps__inner { padding: 8px 30px 0; display: flex; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
 .app-steps__title { font-weight: 700; margin: 0 0 12px; }
 .app-steps__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .app-steps__step { display: flex; flex-direction: column; padding: 4px 8px 6px; border-bottom: 4px solid transparent; }
@@ -195,6 +196,8 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .app-dataset-bar__one { display: inline-block; margin: 0 20px 0 0; }
 .app-dataset-bar__label { font-weight: 700; margin-right: 15px; }
 .app-dataset-bar__hint { display: inline-block; margin: 0; font-size: 16px; color: #505a5f; }
+/* C-2314: the frame's own parts (the state line, the help, the Needs-you note), spaced from the page's content above them. */
+.studio-after { margin-top: 30px; }
 
 /* The Admin index's cards (the 6 December prototype's `admin`): each group's sections side by side, a card each. */
 /* The Admin index's cards, three to a row as the 6 December prototype has them (one on a narrow screen); the lede spaced from the first group. */
