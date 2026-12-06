@@ -43,6 +43,8 @@ import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/gla
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { rightRefusalProblems } from "../batch5/support/refusal.js";
+import { openPage, recording } from "../kit/page.js";
+import type { Recording } from "../kit/page.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
 
@@ -519,4 +521,77 @@ describe("the fixture Conduit refuses what the real routes refuse", () => {
     const answer = await fetch(`${none.conduit.url}/v1/me/rights`, { headers: { authorization: `Bearer ${none.token}` } });
     expect([answer.status, await answer.json()]).toEqual([200, { rights: [] }]);
   });
+});
+
+// ------------------------------------------------------------------------------------------------ the cards' lines (the 6 December prototype)
+
+/** Every Admin section's recorded answers in one world (`test/recorded/admin-*.json`), and the three sections with no recording given here,
+ * synthetic: Organisation and units, Cases and Menu. An administrator holding every administration right. */
+function everySection(over: Record<string, { status: number; body: unknown }> = {}): Recording {
+  const names = ["index", "people", "roles", "grading-scheme", "datasets", "connections", "models", "maps", "demo-packs", "dashboards", "themes", "system", "operations", "audit"];
+  const given = [
+    { request: "GET /v1/admin/units", status: 200, body: { units: [{ name: "unit-north", people: 4, datasets: 2, cases: 3 }, { name: "unit-south", people: null, datasets: null, cases: null }], not_on_the_list: [] } },
+    { request: "GET /v1/admin/cases", status: 200, body: [
+      { id: "c-1", name: "Fenwick Moor throw-overs", unit: "unit-north", dataset: null, authors: [{ id: "p-1", name: "Priya Shah" }], no_author: false },
+      { id: "c-2", name: "Quiet case", unit: "unit-north", dataset: null, authors: [], no_author: true },
+    ] },
+    { request: "GET /v1/admin/menu", status: 200, body: { rows: [], roles: [], order: ["glass", "rules", "ingest", "admin"] } },
+    { request: "GET /v1/me/rights", status: 200, body: { rights: ["administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"] } },
+  ];
+  const answers = [...given, ...names.flatMap((n) => recording(`admin-${n}`).answers)];
+  const overridden = answers.map((a) => (over[a.request] ? { ...a, ...over[a.request] } : a));
+  return { about: "Every Admin section's answers, for the index's cards.", answers: overridden };
+}
+
+/** Each card's title and its line, as the index draws them. */
+const linesOf = (html: string): Record<string, string | undefined> =>
+  Object.fromEntries(
+    [...html.matchAll(/<div class="app-card">([\s\S]*?)<\/div>/g)].map((c) => [
+      textOf(/<h3 class="app-card__title">([\s\S]*?)<\/h3>/.exec(c[1] as string)?.[1] ?? "").trim(),
+      /<p class="app-card__line">([\s\S]*?)<\/p>/.exec(c[1] as string)?.[1] === undefined ? undefined : textOf(/<p class="app-card__line">([\s\S]*?)<\/p>/.exec(c[1] as string)?.[1] as string).replace(/\s+/g, " ").trim(),
+    ]),
+  );
+
+describe("the index's cards, each with its one line", () => {
+  it("AX20: each card's line is a count or a state read from its own section's route, as the person (the 6 December prototype)", async () => {
+    const page = await openPage("/admin", { recording: everySection() });
+    expect(page.status).toBe(200);
+    expect(linesOf(page.html)).toEqual({
+      "Organisation and units": "2 units",
+      People: "3 people",
+      "Roles and rights": "6 built-in roles · 1 custom",
+      "Grading scheme": "The 5x5x5 scheme · 5 handling codes",
+      Datasets: "3 datasets",
+      Cases: "2 cases · 1 has no Author",
+      Connections: "2 connections",
+      Models: "4 engines",
+      Maps: "3 base maps · 2 site plans",
+      "Demo packs": "1 installed: Supplier orders (synthetic)",
+      Menu: "4 places in the menu",
+      Dashboards: "1 dashboard",
+      Themes: "Supplier deliveries · beta",
+      System: "1 of 3 services healthy",
+      Operations: "1 schedule",
+      Audit: "120 entries you may read",
+      "Approval rights": "Coming Who may approve each kind of decision, how many people can, and a warning where fewer than two can.",
+      Uploads: "Coming The largest picture an analyst may add, and the formats accepted.",
+    });
+  }, 60_000);
+
+  it("AX21: a card's line is its route's answer to the person alone: a refused read (403, 404) or a failed one (5xx) is no line, never a count; the others stand (rules 3, 4 and 7)", async () => {
+    const page = await openPage("/admin", {
+      recording: everySection({
+        "GET /v1/admin/people": { status: 403, body: { detail: { error: "right_required", right: "manage_people" } } },
+        "GET /v1/admin/datasets": { status: 404, body: { detail: "not_found" } },
+        "GET /v1/admin/audit": { status: 503, body: {} },
+        "GET /v1/admin/audit?offset=0&limit=50": { status: 503, body: {} },
+      }),
+    });
+    expect(page.status).toBe(200);
+    const lines = linesOf(page.html);
+    expect([lines["People"], lines["Datasets"], lines["Audit"]]).toEqual([undefined, undefined, undefined]);
+    expect(lines["Roles and rights"]).toBe("6 built-in roles · 1 custom");
+    // Every read the index made is a GET, made as the person (the recording answers no other bearer), of a route the section itself reads.
+    expect(page.calls.every((c) => c.startsWith("GET "))).toBe(true);
+  }, 60_000);
 });
