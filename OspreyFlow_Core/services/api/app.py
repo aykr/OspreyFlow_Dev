@@ -20707,6 +20707,11 @@ async def remove_dashboard_route(
     Whichever step fails after the stamp, the removal is audited once, and the row names what
     completed."""
     registered = [d for d in await identity_admin.list_dashboards() if d.client_id == client_id]
+    # Another unit's dashboard is the cases route's 404, before anything is revoked or stamped (rule
+    # 3; the conductor's FE10 review). One with no unit is nobody's and any holder of the right may
+    # remove it, so that a legacy identity is never left that nobody can remove.
+    if any(d.org_unit is not None and not unit_among(d.org_unit, principal) for d in registered):
+        raise HTTPException(status_code=404, detail={"error": "dashboard_not_found"})
     revoked = [
         case
         for d in registered

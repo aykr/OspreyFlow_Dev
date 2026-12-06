@@ -14,7 +14,7 @@ export const ADMIN_DASHBOARDS_WORDS = {
   intro:
     "A dashboard shows a unit's figures to people who don't open cases. You choose which cases each dashboard reads; nobody gives it access one case at a time. It never reads above the clearance you give it.",
   caption: "Dashboard identities",
-  columns: ["Dashboard", "Account", "Reads at", "Cases it reads", "Figures", "Remove"],
+  columns: ["Dashboard", "Account", "Reads at", "Cases it reads", "Figures", "Actions"],
   // FE10: the cases a dashboard of the reader's unit reads, by name; another unit's says neither which nor how many.
   casesNone: "None yet",
   casesElsewhere: "Another unit's",

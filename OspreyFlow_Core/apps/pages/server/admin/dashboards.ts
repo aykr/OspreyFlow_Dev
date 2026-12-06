@@ -106,6 +106,10 @@ async function levelsFor(conduit: Conduit): Promise<SectionOutcome | { levels: s
 
 // ------------------------------------------------------------------------------------------------ the table
 
+/** The reader's own unit's dashboard (the list says the cases it reads), or one of no unit, which is nobody's: the removal route's
+ * own rule. */
+const removable = (d: Identity): boolean => d.casesRead !== null || d.unit === null;
+
 function tableView(req: Request, identities: Identity[]): SectionOutcome {
   const said = req.session.dashboardsSaid;
   if (said !== undefined) delete req.session.dashboardsSaid;
@@ -119,8 +123,9 @@ function tableView(req: Request, identities: Identity[]): SectionOutcome {
       casesWords: d.casesRead === null ? W.casesElsewhere : W.casesNone,
       figures: fresh.text,
       failing: fresh.failing,
-      remove: { href: `${DASHBOARDS_HREF}&remove=${encodeURIComponent(d.clientId)}`, words: W.removeLink(d.clientId) },
-      cases: { href: `${DASHBOARDS_HREF}&cases=${encodeURIComponent(d.clientId)}`, words: W.casesLink(d.clientId) },
+      // Only an action the Conduit would not refuse (the conductor's FE10 review): another unit's dashboard is its routes' 404.
+      remove: removable(d) ? { href: `${DASHBOARDS_HREF}&remove=${encodeURIComponent(d.clientId)}`, words: W.removeLink(d.clientId) } : null,
+      cases: d.casesRead !== null ? { href: `${DASHBOARDS_HREF}&cases=${encodeURIComponent(d.clientId)}`, words: W.casesLink(d.clientId) } : null,
     };
   });
   return page(200, W.title, { kind: "table", said: said ?? null, rows, newHref: `${DASHBOARDS_HREF}&new=1` }, true);
@@ -213,7 +218,7 @@ function confirmPage(status: number, id: string, errors: Errors): SectionOutcome
 async function removeGet(conduit: Conduit, id: string): Promise<SectionOutcome> {
   const read = await listFor(conduit);
   if (stops(read)) return read;
-  return read.identities.some((d) => d.clientId === id) ? confirmPage(200, id, []) : { kind: "not-found" };
+  return read.identities.some((d) => d.clientId === id && removable(d)) ? confirmPage(200, id, []) : { kind: "not-found" };
 }
 
 async function removePost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
@@ -222,7 +227,7 @@ async function removePost(req: Request, conduit: Conduit, body: Record<string, u
   // The list first, as the person: a refusal, or an identity it does not list, removes nothing.
   const read = await listFor(conduit);
   if (stops(read)) return read.kind === "page" ? notDone() : read;
-  if (!read.identities.some((d) => d.clientId === id)) return { kind: "not-found" };
+  if (!read.identities.some((d) => d.clientId === id && removable(d))) return { kind: "not-found" };
   const reply = await write(conduit, { method: "DELETE", path: v1("admin", "dashboards", id) });
   if (reply === undefined) return notDone();
   if (reply.status === 401) return ended();
