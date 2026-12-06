@@ -512,6 +512,7 @@ from schemas.rights import (
     MeResponse,
     Right,
     RightsResponse,
+    WelcomeState,
     rights_for,
     rights_listed,
 )
@@ -606,6 +607,7 @@ from . import resolution_trigger as resolution_trigger_module
 from . import review as review_module
 from . import risk as risk_module
 from . import rules_place as rules_place_clock
+from . import welcome as welcome_module
 from .add_by_identifiers import (
     MAX_IDENTIFIERS,
     AddByIdentifiersRequest,
@@ -1374,6 +1376,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     link_notes_store = await LinkNoteStore.connect(config.postgres.dsn)
     # REQ-075 (the security batch's S4): which places and views the deployment shows.
     places_shown_store = await places_shown_module.PlacesShownStore.connect(config.postgres.dsn)
+    # FC16 (R100): whether each person has seen the Welcome page.
+    welcome_store = await welcome_module.WelcomeStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
     case_brief_store = await CaseBriefStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
@@ -1519,6 +1523,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.judgements_store = judgements_store
     app.state.link_notes = LinkNoteService(link_notes_store, app.state.working_set)
     app.state.places_shown = places_shown_store
+    app.state.welcome = welcome_store
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
     # store gives that reader (`case_brief_resolvers.py`); each kind keeps its own access rule.
     app.state.case_brief = CaseBriefService(
@@ -1862,6 +1867,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await judgements_store.close()
         await link_notes_store.close()
         await places_shown_store.close()
+        await welcome_store.close()
         await case_brief_store.close()
         await link_changes_store.close()
         await link_type_store.close()
@@ -2604,6 +2610,11 @@ MapAdminDep = Annotated[map_admin_module.MapAdmin, Depends(get_map_admin)]
 
 def get_places_shown(request: Request) -> places_shown_module.PlacesShownStore:
     return request.app.state.places_shown  # type: ignore[no-any-return]
+
+
+def get_welcome(request: Request) -> welcome_module.WelcomeStore | None:
+    """FC16: the Welcome flag's store; `None` on an app started without its lifespan."""
+    return getattr(request.app.state, "welcome", None)
 
 
 def get_link_notes(request: Request) -> LinkNoteService:
@@ -22347,6 +22358,39 @@ async def record_session_event(
         )
     recorded = await watch.record_event(credentials.credentials, principal, body.kind)
     return SessionEventResponse(recorded=recorded)
+
+
+WELCOME_UNAVAILABLE = {"error": "welcome_unavailable"}
+
+
+@app.get("/v1/me/welcome", response_model=WelcomeState)
+async def my_welcome_route(
+    principal: PrincipalDep,
+    store: Annotated[welcome_module.WelcomeStore | None, Depends(get_welcome)],
+) -> Any:
+    """FC16 (R100: "a Welcome page for a first sign-in, by role, reopened from Help"): whether
+    the signed-in person has seen the Welcome page, and when they first did. Their own flag
+    alone, by the principal's id; every signed-in person reaches it, whatever their rights. 503
+    `welcome_unavailable` when the store cannot be read: the page service then sends no one to
+    it."""
+    if store is None:
+        return JSONResponse(status_code=503, content=WELCOME_UNAVAILABLE)
+    seen_at = await store.seen_at(principal.id)
+    return WelcomeState(seen=seen_at is not None, seen_at=seen_at)
+
+
+@app.post("/v1/me/welcome/seen", response_model=WelcomeState)
+async def mark_my_welcome_seen_route(
+    principal: PrincipalDep,
+    store: Annotated[welcome_module.WelcomeStore | None, Depends(get_welcome)],
+) -> Any:
+    """FC16: marks the Welcome page seen for the signed-in person, once (a second mark keeps the
+    first time). It takes no body: whom it marks is the principal, never a field a request
+    names (rule 3)."""
+    if store is None:
+        return JSONResponse(status_code=503, content=WELCOME_UNAVAILABLE)
+    seen_at = await store.mark_seen(principal.id)
+    return WelcomeState(seen=True, seen_at=seen_at)
 
 
 @app.get("/v1/me/rights")

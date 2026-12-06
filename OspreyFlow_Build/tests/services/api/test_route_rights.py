@@ -469,6 +469,10 @@ ROUTE_RIGHTS = {
     "my_rights_route": None,
     # ADR-148 Amendment 8: the caller's own principal as resolved, which the Glass shows.
     "me_route": None,
+    # FC16 (R100): the caller's own Welcome flag, read and marked by the principal's id alone; every signed-in person's, its
+    # access cases in `test_welcome_seen_route_store.py`.
+    "my_welcome_route": None,
+    "mark_my_welcome_seen_route": None,
     # L2.7 (ADR-145 decision 11, A2): the reader's own Needs you; each half gated by what it lists
     # (`needs_you.py`), its access cases in `test_needs_you.py`.
     "my_needs_you_route": None,
@@ -766,7 +770,7 @@ REFERENCE_CATALOGUES = frozenset({
 })  # fmt: skip
 #: Read routes that answer the caller's own principal as resolved (ADR-148 Amendment 8), never
 #: another person's.
-OWN_PRINCIPAL = frozenset({"me_route"})
+OWN_PRINCIPAL = frozenset({"me_route", "my_welcome_route"})
 #: Read routes any signed-in person may call that hold the deployment's data — its cases, its
 #: datasets and the person's own rights — and answer this person with none.
 EMPTY_FOR_NO_ROLE = frozenset({

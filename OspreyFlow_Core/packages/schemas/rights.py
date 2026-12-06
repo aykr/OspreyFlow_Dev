@@ -16,6 +16,7 @@ ledger.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
@@ -269,4 +270,13 @@ class RightsResponse(BaseModel):
     place_order: list[str] = Field(default_factory=list)
 
 
-ALL_MODELS: list[type[BaseModel]] = [RightsResponse, MeResponse]
+class WelcomeState(BaseModel):
+    """`GET /v1/me/welcome` and `POST /v1/me/welcome/seen` (0.7.5 group 4, task FC16; R100):
+    whether the signed-in person has
+    seen the Welcome page, and when they first did. Their own flag alone."""
+
+    seen: bool
+    seen_at: datetime | None = None
+
+
+ALL_MODELS: list[type[BaseModel]] = [RightsResponse, MeResponse, WelcomeState]

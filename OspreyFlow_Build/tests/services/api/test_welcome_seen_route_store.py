@@ -37,7 +37,9 @@ from schemas.domain import Principal
 pytestmark = pytest.mark.store
 
 ANALYST = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
-ENGINEER = Principal(id="engineer-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"])
+ENGINEER = Principal(
+    id="engineer-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"]
+)
 READ = "/v1/me/welcome"
 MARK = "/v1/me/welcome/seen"
 
@@ -59,17 +61,23 @@ async def world() -> AsyncIterator[SimpleNamespace]:
         await admin.close()
 
 
-async def call(w: SimpleNamespace, principal: Principal, method: str, path: str, body: Any = None) -> httpx.Response:
+async def call(
+    w: SimpleNamespace, principal: Principal, method: str, path: str, body: Any = None
+) -> httpx.Response:
     app.dependency_overrides[get_principal] = lambda: principal
     app.dependency_overrides[get_welcome] = lambda: w.store
     try:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
             return await client.request(method, path, json=body)
     finally:
         app.dependency_overrides.clear()
 
 
-async def test_a_person_who_has_not_seen_it_is_told_so_and_marking_it_is_kept(world: SimpleNamespace) -> None:
+async def test_a_person_who_has_not_seen_it_is_told_so_and_marking_it_is_kept(
+    world: SimpleNamespace,
+) -> None:
     before = await call(world, ANALYST, "GET", READ)
     assert before.status_code == 200, before.text
     assert before.json() == {"seen": False, "seen_at": None}
@@ -93,7 +101,9 @@ async def test_marking_it_again_keeps_the_first_time(world: SimpleNamespace) -> 
     assert [r["person_id"] for r in rows] == [ANALYST.id]
 
 
-async def test_the_flag_is_the_callers_own_and_a_body_naming_another_marks_only_the_caller(world: SimpleNamespace) -> None:
+async def test_the_flag_is_the_callers_own_and_a_body_naming_another_marks_only_the_caller(
+    world: SimpleNamespace,
+) -> None:
     await call(world, ANALYST, "POST", MARK, body={"person_id": ENGINEER.id, "id": ENGINEER.id})
     assert (await call(world, ENGINEER, "GET", READ)).json() == {"seen": False, "seen_at": None}
     assert (await call(world, ANALYST, "GET", READ)).json()["seen"] is True
@@ -102,9 +112,19 @@ async def test_the_flag_is_the_callers_own_and_a_body_naming_another_marks_only_
 
 
 @pytest.mark.parametrize(
-    "roles", [["analyst"], ["data_engineer"], ["reports_viewer"], ["osprey-admin"], ["rule_author"], ["role:nothing"]]
+    "roles",
+    [
+        ["analyst"],
+        ["data_engineer"],
+        ["reports_viewer"],
+        ["osprey-admin"],
+        ["rule_author"],
+        ["role:nothing"],
+    ],
 )
-async def test_every_signed_in_person_reaches_their_own_flag(world: SimpleNamespace, roles: list[str]) -> None:
+async def test_every_signed_in_person_reaches_their_own_flag(
+    world: SimpleNamespace, roles: list[str]
+) -> None:
     person = Principal(id=f"p-{roles[0]}", clearance="OFFICIAL", org_unit="unit-1", roles=roles)
     assert (await call(world, person, "GET", READ)).status_code == 200
     assert (await call(world, person, "POST", MARK)).status_code == 200
