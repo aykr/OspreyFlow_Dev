@@ -43192,3 +43192,49 @@ December 2026 (M1, M2(a)).*
 
 **Tests.** `test_dashboard_cases_route_store.py`, `test_undeclared_unit_opens_nothing_route_store.py`,
 `test_org_units_route_store.py`; plants M1a–M1c, S1, S2, S5a, S5b, C1 shown red.
+
+### ADR-095, Amendment 3 (6 December 2026) — One model catalogue, config-driven: every permitted model in one file shipped with the release, each job's default there, and nothing else naming a model — ACCEPTED (the owner's R112 and R129; landing M, step 1)
+
+*Reserved by the conductor, 6 December 2026, 17:39. The owner (R112, about 13:10): "swapping a model should be
+completely config driven"; R129 (about 16:05): "one catalogue, a default per job, set in the settings file".*
+
+**Why.** Decision 1 and Amendment 1 made a deployment's models a closed list in code (`EXTRACTION_MODELS` and its
+kind in `schemas/deployment.py`, each a `Literal`), and the render, the pull script, the gateway list, doctor, the
+download sizes, the adapter's conformance models and the licence gate each named the same models again. Adding or
+changing a model meant editing all of them and this ADR's table.
+
+**Decisions.**
+1. **One catalogue.** `OspreyFlow_Core/packages/schemas/model_catalogue.yaml`, beside its reader
+   (`schemas/model_catalogue.py`) in the package every image copies whole, holds each permitted model: its name (an
+   Ollama tag or a Hugging Face id), its source, its pin (an Ollama manifest's first 12 hex characters or a Hugging
+   Face commit, ADR-020), its download in bytes (read from its manifest or commit), its publisher, origin and licence,
+   the context it is served with where the deployment sets one, the GPU memory it needs where it has a GPU default,
+   and the jobs it may do: `ask` (Ask the case and Ask to search), `extraction`, `vision`, `embedding`,
+   `transcription`, `conformance` (the model port's proof, always pulled) and `ci_pipeline` (CI's pipeline check,
+   never pulled by a deployment). It also holds each job's default, and the defaults on an NVIDIA GPU.
+2. **A strict reader.** A key nobody reads, an entry without its pin, size, publisher, origin or licence, a model
+   named twice, a job with no model or no default, or a default naming a model that is not catalogued or cannot do
+   that job is refused at the first read, so a mistake in the file fails before any deployment.
+3. **Everything reads it.** The settings check each `models.<job>` against it in words ("… is not in the model
+   catalogue", "… cannot do <job>"), so a model is a name, not a `Literal`, and a catalogue change needs no code
+   change; the render's pull script, readiness check and gateway list; the downloads step's sizes; the adapter's
+   conformance and CI models; doctor's GPU check (read with PyYAML from beside its editable checkout, ADR-114
+   decision 3); and the licence gate, for every model at its pin. The licence register's rows name the catalogue
+   where they named `deployment.py`.
+4. **Nothing else names a model.** `tools/model_names_check.py` finds a catalogued name or any known family's Ollama
+   tag in the product's code (Python strings, docstrings and comments left out; TypeScript strings; YAML, JSON,
+   shell, TOML, Nunjucks and Dockerfile lines) outside the catalogue, the tests, the docs and the generated types.
+   The developer stack's two hand-written files (`deploy/compose/dev.yaml`, `deploy/compose/litellm_config.yaml`)
+   are held pin for pin to the catalogue by a test instead. Changing a model is a catalogue entry and a setting.
+5. **Step 1 changes no behaviour.** The catalogue holds the models shipped until now at their pins, Ask runs on the
+   extraction model as before (`ask`'s defaults are the extraction model's), and the render writes the same files
+   byte for byte. `models.ask` comes with Ask's own route (landing M step 4); the swap to Granite (step 2) is
+   catalogue entries and defaults; the allow list (step 3) reads `publisher`, `origin` and `licence`, which say "not
+   yet confirmed" until the register's rows are filled for the owner.
+
+**Tests.** `tests/schemas/test_model_catalogue.py` (the reader's refusals, each pin the register's, the shipped
+defaults, a setting off the catalogue or for a job it cannot do refused, the old tables the catalogue's, doctor, the
+download sizes, the developer stack), red first; `tests/test_model_names_check.py`, each part of the gate shown red
+by its own plant; `tests/licence_check/`, its plants moved to the catalogue's and the literal pull line's shapes;
+`tests/harness/test_deployment_models.py`, `test_gpu_render.py` and the render's own tests, unchanged in what they
+hold.
