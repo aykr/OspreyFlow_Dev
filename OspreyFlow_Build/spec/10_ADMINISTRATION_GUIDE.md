@@ -2304,6 +2304,7 @@ Each right, in plain words:
 | `read_audit` | Read the audit log. |
 | `read_export_ledger` | Read the record of what left the deployment. |
 | `manage_models` | Choose the models and their keys. |
+| `add_site_plans` | Add a site plan to a case and pin it on the map. |
 
 A custom role holding `work_cases` makes everyone given it an Editor of every case of their unit, and one holding `read_cases` a Viewer of every case of their unit (the owner's ruling R90): a case is never given to one person.
 

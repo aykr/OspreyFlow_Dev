@@ -43006,6 +43006,24 @@ access lane's part 2 shown red.
    rule-writing aid and the Rules and Monitoring place's routes are not among them.
 4. Rule author and Administrator hold neither.
 
+### ADR-112, Amendment 11 (6 December 2026) — Add site plans, a Maps group, and Manage maps by name
+
+**Context.** The 6 December prototype (WP part A, owner-approved) gives Admin › Maps two rights: *Manage maps*, the administrator's,
+and *Add site plans*, in a new Maps group, the Analyst's and the Data engineer's. A site plan was added and pinned behind
+`edit_graph`, which the Data engineer does not hold, and which also writes the graph, which adding a picture of a site does not.
+
+**Decision.**
+1. A new right, `add_site_plans` (M1, in a Maps group of its own), held by the Analyst and the Data engineer: adding a site plan to
+   a case (`POST /v1/investigations/{id}/sites`) and pinning it by its points (`PATCH …/control-points`) ask it, with the case's
+   Editor level as before. A site plan's grid (`POST …/grid`), whose cells become location items in the graph, keeps `edit_graph`.
+2. `manage_geospatial` is named **Manage maps** on every screen (`help/roles.ts`'s `RIGHT_NAMES`); its id is unchanged.
+3. The role form shows the Maps group (`admin/roleGroups.ts`).
+
+**The tests that fail if it is violated** (rule 12): `tests/schemas/test_rights.py` (the table: `add_site_plans` the Analyst's and the
+Data engineer's alone; fifty-six rights), `tests/services/api/test_route_rights.py` (`create_site` and `set_site_control_points` ask
+`add_site_plans`, `set_site_grid` `edit_graph`), and `apps/pages/test/govuk/site-plans.test.ts` MP50 and MP62 (Edit graph alone adds
+and pins nothing; Add site plans without Edit graph pins, and is offered no grid).
+
 ### ADR-099, Amendment 17 (5 December 2026) — a new case names an existing dataset of the unit; datasets are made only through Load data — ACCEPTED (the owner's ruling R86 of 5 December 2026)
 
 Amends Amendment 12 item 6. New case asks only which existing dataset of the person's unit the case
