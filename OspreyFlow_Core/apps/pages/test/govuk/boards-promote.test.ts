@@ -275,6 +275,17 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(bannerOf((await getAs(w, boardOf())).text)).toBeUndefined();
   });
 
+  // FE3 (the Undo review's S1): a promotion is the last thing done on the board, so the Arrange before it is no longer Undo's.
+  it("BD88a: a promotion after an Arrange leaves nothing to undo", async () => {
+    const w = await world();
+    const arranged = await request(w.app).post(boardOf()).set("Cookie", w.cookie).type("form").send(new URLSearchParams({ _csrf: w.csrf, action: "arrange", layout: "tidy", top: "0" }).toString());
+    expect(arranged.status).toBe(303);
+    expect((await getAs(w, boardOf())).text).toContain('id="board-undo"');
+    await getAs(w, sheetOf());
+    expect((await promote(w, ["i-tall"])).status).toBe(303);
+    expect((await getAs(w, boardOf())).text).not.toContain('id="board-undo"');
+  });
+
   it("BD89: a promotion sent for review is said from the answer's status, never the sheet's policy", async () => {
     const reviews = await world({ promotion: { ...PLAN, policy: "second_person_reviews" } });
     await getAs(reviews, sheetOf());

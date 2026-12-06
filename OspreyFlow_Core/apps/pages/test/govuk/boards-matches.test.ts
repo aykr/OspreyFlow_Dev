@@ -247,6 +247,17 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(bannerOf((await getAs(w, boardOf())).text)).toBeUndefined();
   });
 
+  // FE3 (the Undo review's S1): a match decided is the last thing done on the board, so the Arrange before it is no longer Undo's.
+  it("BD59a: a match decided after an Arrange leaves nothing to undo", async () => {
+    const w = await world();
+    expect((await postAs(w, boardOf(), { _csrf: w.csrf, action: "arrange", layout: "tidy", top: "0" })).status).toBe(303);
+    expect((await getAs(w, boardOf())).text).toContain('id="board-undo"');
+    const asked = await getAs(w, decideOf(true, "d-halloran", "n-rory"));
+    const form = formsOf(asked.text)[0];
+    expect((await postAs(w, form?.action ?? "", form?.hidden ?? {})).status).toBe(303);
+    expect((await getAs(w, boardOf())).text).not.toContain('id="board-undo"');
+  });
+
   it("BD60: Not the same sends same: false as a JSON boolean, and the banner says they are kept apart", async () => {
     const w = await world();
     const asked = await getAs(w, decideOf(false, "d-tall", "n-tallis"));

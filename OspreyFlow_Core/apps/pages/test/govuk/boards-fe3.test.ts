@@ -512,6 +512,29 @@ describe("one step undone, and Delete (FE3; the owner's ruling of 6 December)", 
     }
   });
 
+  it("BF14: a picture attached after an Add is the last thing done: Undo no longer withdraws the item (the review's S1)", async () => {
+    const w = await world({ items: [...ITEMS] });
+    await addItem(w, "Watchman");
+    const page = mainOf((await getAs(w, BOARD)).text);
+    expect(formFor(page, "undo")).toBeDefined();
+    const node = w.options.items.find((i) => i.drawn?.label === "Watchman")?.id as string;
+    const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001", "hex");
+    const sent = await request(w.app)
+      .post(BOARD)
+      .set("Cookie", w.cookie)
+      .field("_csrf", w.csrf)
+      .field("action", "upload-picture")
+      .field("node", node)
+      .field("marking", "OFFICIAL")
+      .field("source_note", "Taken at the quay")
+      .attach("file", PNG, "harbour.png");
+    expect(sent.status).toBe(303);
+    expect(formFor(mainOf((await getAs(w, BOARD)).text), "undo")).toBeUndefined();
+    w.conduit.calls.splice(0);
+    expect((await postAs(w, BOARD, { _csrf: w.csrf, action: "undo" })).status).toBe(303);
+    expect(writes(w.conduit.calls)).toEqual([]);
+  });
+
   it("BF13: the module's data names each of the reader's own items' Withdraw page, for the Delete key, and no other's; the hint says Ctrl+Z and Delete", async () => {
     const w = await world();
     const d = mainOf((await getAs(w, BOARD)).text);

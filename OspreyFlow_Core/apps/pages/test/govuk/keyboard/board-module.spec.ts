@@ -190,9 +190,45 @@ test.describe("the board module with scripts", () => {
         await page.keyboard.press("Enter");
         await expect(page.getByRole("alert")).toContainText("The board is arranged: Circle.");
         expect(await xOf(page, "Evening Tide")).not.toBe(before);
-        await item(page, "Evening Tide").focus();
+        // The review's M1: Ctrl+Z in a text field is the field's own undo, never the board's, while a step is kept.
+        const search = page.locator("#case-bar-q");
+        await search.focus();
+        await page.keyboard.type("harbour");
         await page.keyboard.press("Control+z");
+        await expect(search).toHaveValue("");
+        await page.waitForTimeout(500);
+        expect(world.layout_calls).toHaveLength(1);
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Circle.");
+        await expect(page.locator("#board-undo")).toBeVisible();
+        // The review's S2: Ctrl+Z pressed again, or held, while Undo is on its way sends it once. The first is held at the browser until
+        // the second press is made, so the second always meets it in flight.
+        const undos: string[] = [];
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(/\/cases\/boards\?/, async (route) => {
+          const r = route.request();
+          if (r.method() === "POST" && (r.postData() ?? "").includes("action=undo")) {
+            undos.push(r.url());
+            await held;
+          }
+          await route.continue();
+        });
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.down("Control");
+        await page.keyboard.press("z");
+        await expect.poll(() => undos.length).toBe(1);
+        await page.keyboard.down("z");
+        await page.keyboard.down("z");
+        await page.keyboard.up("z");
+        await page.keyboard.press("z");
+        await page.keyboard.up("Control");
+        await page.waitForTimeout(300);
+        expect(undos).toHaveLength(1);
+        release();
         await expect(page.getByRole("alert")).toContainText("Undone: the board is back as it was before Circle.");
+        await page.unroute(/\/cases\/boards\?/);
         expect(world.layout_calls).toHaveLength(2);
         expect(await xOf(page, "Evening Tide")).toBe(before);
         // One step: nothing more is kept, so Ctrl+Z sends nothing and says so.
@@ -236,6 +272,18 @@ test.describe("the board module with scripts", () => {
       assets,
       async (base) => {
         await openBoards(page, base, QUAY_PATH);
+        // The review's S3: Backspace is Delete too (a Mac's delete key), as the prototype has it; in a text field it is the field's own.
+        const search = page.locator("#case-bar-q");
+        await search.focus();
+        await page.keyboard.type("ab");
+        await page.keyboard.press("Backspace");
+        await expect(search).toHaveValue("a");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("Backspace");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Tall man?");
+        await page.goBack();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
         await item(page, "Evening Tide").focus();
         await page.keyboard.press("Delete");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
@@ -251,6 +299,30 @@ test.describe("the board module with scripts", () => {
       },
       DRAWS,
       fresh(),
+    );
+  });
+
+  // The review's S1: a move kept after an Arrange is the last thing done, so the Arrange is no longer Undo's.
+  test("BM10: an arrow-key move kept after Arrange leaves nothing to undo: Ctrl+Z sends nothing and says so", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await page.getByRole("button", { name: "Arrange", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Tidy.");
+        await item(page, "Evening Tide").focus();
+        await page.keyboard.press("ArrowRight");
+        await expect.poll(() => world.layout_calls.length, { timeout: 5_000 }).toBe(2);
+        await expect(page.locator("#board-undo")).toHaveCount(0);
+        await page.keyboard.press("Control+z");
+        await expect(page.locator("#board-moves")).toHaveText("There is nothing to undo.");
+        await page.waitForTimeout(300);
+        expect(world.layout_calls).toHaveLength(2);
+      },
+      DRAWS,
+      world,
     );
   });
 
