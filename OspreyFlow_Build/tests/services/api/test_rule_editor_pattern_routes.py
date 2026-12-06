@@ -1,0 +1,124 @@
+"""A rule over several items, as a drawn pattern, through the rule editor (`spec/06_DECISIONS.md`
+ADR-146 Amendment 9 decision 4; the owner's R113, part 5): a draft names one of its writer's own
+saved patterns on one of the case's own datasets; it never runs; *Test* counts its matches as the
+tester within that dataset; another holder of Deploy alert rules deploys it. The real rule store
+and the real pattern store, on Postgres; the graph read through the adapters' dataset predicate.
+
+What a mistake would do, and the case that catches it:
+- a draft naming someone else's pattern (rule 3: refused exactly as a missing one), another case's
+  or a drawn dataset, or saved without its right, place, case or level (rule 4):
+  `test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dataset`;
+- a pattern draft running before it is deployed, or its dataset changed:
+  `test_a_pattern_draft_never_runs_and_keeps_its_dataset`;
+- Test counting a match outside the rule's dataset, the writer deploying it, or Deploy before
+  Test: `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from schemas.domain import PatternNode, PatternQuery, Principal
+from services.api.app import app, get_patterns_store
+from services.api.config import PostgresConfig
+from services.api.datasets import Dataset
+from services.api.pattern_store import PatternStore
+
+from tests.services.api.test_rule_editor_routes import T0, _DatasetGraph, _World, _world
+from tests.services.api.test_rule_sentences import _node
+
+OKAFOR = PatternQuery(nodes=[PatternNode(var="p", entity_type="Person", where={"family_name": "Okafor"})], edges=[])
+
+
+@pytest.fixture
+def world() -> Iterator[tuple[_World, TestClient, PatternStore]]:
+    for w, client in _world("author_promotes"):
+        patterns = client.portal.call(PatternStore.connect, PostgresConfig.from_env().dsn)  # type: ignore[union-attr]
+        app.dependency_overrides[get_patterns_store] = lambda store=patterns: store
+        try:
+            yield w, client, patterns
+        finally:
+            client.portal.call(patterns.close)  # type: ignore[union-attr]
+
+
+def _save(client: TestClient, patterns: PatternStore, owner: Principal, name: str = "Okafor") -> str:
+    saved = client.portal.call(lambda: patterns.save(owner, pattern_id=None, name=name, definition=OKAFOR))  # type: ignore[union-attr]
+    return saved.pattern_id
+
+
+def _base(w: _World) -> str:
+    return f"/v1/investigations/{w.case}/rules"
+
+
+def _draft(w: _World, client: TestClient, pattern_id: str, dataset: str = "ds-1") -> Any:
+    return client.post(f"{_base(w)}/drafts/pattern", json={"name": "Okafor seen", "dataset_id": dataset, "pattern_id": pattern_id})
+
+
+def test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dataset(
+    world: tuple[_World, TestClient, PatternStore],
+) -> None:
+    w, client, patterns = world
+    mine = _save(client, patterns, w.author)
+    theirs = _save(client, patterns, w.checker, "Theirs")
+    made = _draft(w, client, mine)
+    assert made.status_code == 201, made.text
+    assert made.json()["params"] == {"typology": "pattern", "pattern_id": mine, "max_matches": 200}
+    assert made.json()["dataset_id"] == "ds-1"
+    refused = _draft(w, client, theirs)
+    assert (refused.status_code, refused.json()["error"]) == (404, "pattern_not_found")
+    for elsewhere in ("ds-other", "ds-drawn", "ds-missing"):
+        wrong = _draft(w, client, mine, elsewhere)
+        assert (wrong.status_code, wrong.json()["error"]) == (404, "dataset_not_found"), elsewhere
+    body = {"name": "n", "dataset_id": "ds-1", "pattern_id": mine}
+    w.as_ = w.outsider
+    assert client.post(f"{_base(w)}/drafts/pattern", json=body).status_code == 404
+    w.as_ = w.no_right
+    no_right = client.post(f"{_base(w)}/drafts/pattern", json=body)
+    assert (no_right.status_code, no_right.json()["detail"]["right"]) == (403, "author_rules")
+    w.as_ = w.checker  # an Editor: writing a rule stays the Author's (ADR-146 Amendment 9)
+    assert client.post(f"{_base(w)}/drafts/pattern", json=body).status_code == 403
+
+
+def test_a_pattern_draft_never_runs_and_keeps_its_dataset(world: tuple[_World, TestClient, PatternStore]) -> None:
+    w, client, patterns = world
+    made = _draft(w, client, _save(client, patterns, w.author))
+    rule_id = made.json()["id"]
+    assert client.get(f"{_base(w)}/{rule_id}/draft").json()["status"] == "draft"
+    store = client.portal.call(w.rules_store)  # type: ignore[union-attr]
+    active = client.portal.call(store.list_active_for_case, w.case)  # type: ignore[union-attr]
+    assert rule_id not in {r.id for r in active}
+    w.datasets.cases[w.case].append("ds-other")
+    moved = client.put(f"{_base(w)}/{rule_id}/draft/pattern", json={"name": "n", "dataset_id": "ds-other", "pattern_id": made.json()["params"]["pattern_id"]})
+    assert (moved.status_code, moved.json()["error"]) == (409, "rule_dataset_fixed")
+    again = client.put(f"{_base(w)}/{rule_id}/draft/pattern", json={"name": "Okafor seen again", "dataset_id": "ds-1", "pattern_id": made.json()["params"]["pattern_id"]})
+    assert again.status_code == 200, again.text
+    assert client.get(f"{_base(w)}/{rule_id}/draft").json()["name"] == "Okafor seen again"
+
+
+def test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another(
+    world: tuple[_World, TestClient, PatternStore],
+) -> None:
+    w, client, patterns = world
+    w.datasets.add(Dataset(id="ds-2", name="Visits", owning_unit="unit-1", created_at=T0, created_by="eng"))
+    w.datasets.cases[w.case] = ["ds-1", "ds-2", "ds-drawn"]
+    # Two Okafors, one in each dataset of the case: Test reads the rule's dataset alone.
+    w.graph = _DatasetGraph([_node("v1", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-1"]}),
+                             _node("v2", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-2"]})])  # fmt: skip
+    w.author = w.as_ = w.author.model_copy(update={"datasets": ["ds-1", "ds-2"]})
+    rule_id = _draft(w, client, _save(client, patterns, w.author)).json()["id"]
+    w.as_ = w.checker
+    untested = client.post(f"{_base(w)}/{rule_id}/make-live")
+    assert (untested.status_code, untested.json()["error"]) == (409, "rule_untested")
+    w.as_ = w.author
+    tested = client.post(f"{_base(w)}/{rule_id}/test")
+    assert tested.status_code == 200, tested.text
+    assert (tested.json()["would_raise"], tested.json()["days"]) == (1, 30)
+    assert "Okafor" in tested.json()["words"] and "v2" not in tested.json()["words"]
+    refused = client.post(f"{_base(w)}/{rule_id}/make-live")
+    assert (refused.status_code, refused.json()["error"]) == (409, "rule_writer_cannot_deploy")
+    w.as_ = w.checker
+    live = client.post(f"{_base(w)}/{rule_id}/make-live")
+    assert (live.status_code, live.json()["status"]) == (200, "active"), live.text
