@@ -1,0 +1,144 @@
+/**
+ * Admin › Maps as the 6 December prototype (`admin` › Maps, its map's page; WP part A, M1a; the conductor's 07:21 order): the base maps
+ * people choose from, over the routes the section already has (ADR-147). Each base map by its name, the default tagged; where its tiles
+ * come from, its detail levels, its health and whether it is live. A map's own page: back to Maps, its source, the credit shown on the
+ * map, its detail, its health with Check now, its state; the default said, or Make this the default map for a live one; its key, set or
+ * not, never shown back; and Remove, never for the default.
+ *
+ * What would be wrong, and the case that fails for it:
+ *  - the providers' old table (an id, a tier, a key per row) where the prototype lists base maps                -> MG33
+ *  - a map's page without the frame's way back to Maps, its own name as the heading, or Check now                -> MG34
+ *  - the default offered again, a map not live offered as the default                                            -> MG34
+ *  - a key shown back, or its words not saying it is never shown again; a key offered where none is needed      -> MG35
+ *  - the default offered for removal, or what removal does to people who chose it left unsaid                    -> MG36
+ */
+import type { Express } from "express";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createApp } from "../../server/app.js";
+import { PAGES } from "../../server/pageList.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { testClock } from "../support/clock.js";
+import { cookieFrom, request } from "../support/http.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { MANAGE_GEOSPATIAL, mapsConduit, mapsViewBody } from "./adminMapsConduit.js";
+import type { MapsConduit, MapsConduitOptions } from "./adminMapsConduit.js";
+
+
+const SECTION = "/admin?section=maps";
+
+const conduits: MapsConduit[] = [];
+afterEach(async () => {
+  while (conduits.length > 0) await conduits.pop()?.stop();
+});
+
+interface World {
+  app: Express;
+  conduit: MapsConduit;
+  cookie: string;
+  store: MemorySessionStore;
+  logged: string[];
+}
+
+async function world(options: Partial<MapsConduitOptions> & { rights?: string[] } = {}): Promise<World> {
+  const token = bearer();
+  const { rights, ...rest } = options;
+  const conduit = await mapsConduit({ readers: [{ token, rights: rights ?? [MANAGE_GEOSPATIAL] }], ...rest });
+  conduits.push(conduit);
+  const store = new MemorySessionStore({ clock: testClock() });
+  const logged: string[] = [];
+  const app = createApp({
+    store,
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: PAGES,
+    tree: "govuk",
+    log: (message: string) => void logged.push(message),
+    forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+  });
+  const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+  await request(app).get("/").set("Cookie", cookie);
+  conduit.calls.splice(0);
+  return { app, conduit, cookie, store, logged };
+}
+
+const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
+const calls = (c: MapsConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
+const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";
+const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=|name="_csrf" value=)"[^"]*"/g, '$1"T"');
+function rowsOf(html: string, caption: string): string[][] {
+  const table = [...mainOf(html).matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)].find((t) => textOf(/<caption\b[^>]*>([\s\S]*?)<\/caption>/.exec(t[1] as string)?.[1] ?? "") === caption);
+  const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(table?.[1] ?? "")?.[1] ?? "";
+  return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)));
+}
+const BASE_MAPS = "Base maps";
+const ZOOMED = mapsViewBody({
+  providers: (mapsViewBody()["providers"] as Record<string, unknown>[]).map((p, i) =>
+    i === 0 ? { ...p, provider: { ...(p["provider"] as Record<string, unknown>), zoom_min: 0, zoom_max: 16 } } : i === 2 ? { ...p, ready: false, state: "A key is named in osprey.yaml" } : p,
+  ),
+});
+const frameOf = (html: string): { back: string; caption: string; h1: string } => ({
+  back: textOf(/<a\b(?=[^>]*class="govuk-back-link")[^>]*>([\s\S]*?)<\/a>/.exec(mainOf(html))?.[1] ?? "").trim(),
+  caption: textOf(/<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(mainOf(html))?.[1] ?? "").trim(),
+  h1: textOf(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(mainOf(html))?.[1] ?? "").trim(),
+});
+
+describe("Admin › Maps as the 6 December prototype (M1a)", () => {
+  it("MG33: the section lists the base maps: each by its name, the default tagged, where its tiles come from, its detail levels, its health and whether it is live", async () => {
+    const res = await getAs(await world({ view: ZOOMED }), SECTION);
+    expect(res.status).toBe(200);
+    expect(frameOf(res.text)).toEqual({ back: "Admin", caption: "Data", h1: "Maps" });
+    expect(textOf(mainOf(res.text))).toContain("The base maps people choose from in Maps and sites, and the site plans pinned onto them. Every change here is audited.");
+    expect(mainOf(res.text)).toMatch(/<th\b[^>]*>Map<\/th>\s*<th\b[^>]*>Source<\/th>\s*<th\b[^>]*>Detail<\/th>\s*<th\b[^>]*>Health<\/th>\s*<th\b[^>]*>State<\/th>/);
+    expect(rowsOf(res.text, BASE_MAPS)).toEqual([
+      ["Local streets Default", "A tile file on this server", "Levels 0 to 16", "Ready", "Live"],
+      ["Hosted tiles (synthetic)", "A tile server", "Every level its source has", "Ready", "Live"],
+      ["OGC service (synthetic)", "An OGC map service", "Every level its source has", "A key is named in osprey.yaml", "Not live"],
+    ]);
+    expect(mainOf(res.text)).toContain('href="/admin?section=maps&amp;add=1"');
+    expect(textOf(mainOf(res.text))).toContain("Add a base map");
+    // An identifier is no word a person reads (rule 7): the old table's "(local-streets)" is gone.
+    expect(textOf(mainOf(res.text))).not.toContain("(local-streets)");
+  });
+
+  it("MG34: a map's page is the frame one level down: back to Maps, its name the heading; its source, credit, detail, health with Check now, state; the default said, a live map offered as the default, a map not live not", async () => {
+    const w = await world({ view: ZOOMED });
+    const local = await getAs(w, `${SECTION}&provider=local-streets`);
+    expect(frameOf(local.text)).toEqual({ back: "Maps", caption: "Maps", h1: "Local streets" });
+    const said = textOf(mainOf(local.text));
+    for (const words of ["Source", "A tile file on this server: basemap-synthetic.pmtiles", "Credit shown on the map", "© OpenStreetMap contributors", "Detail", "Levels 0 to 16", "Health", "Ready", "State", "Live"]) expect(said).toContain(words);
+    expect(mainOf(local.text)).toMatch(/<a href="\/admin\?section=maps&amp;verify=1"[^>]*>Check now<\/a>/);
+    expect(said).toContain("This is the default map. People see it first; they can choose another in Maps and sites.");
+    expect(said).not.toContain("Make this the default map");
+    const hosted = textOf(mainOf((await getAs(w, `${SECTION}&provider=hosted-synthetic`)).text));
+    expect(hosted).toContain("Make this the default map");
+    const ogc = textOf(mainOf((await getAs(w, `${SECTION}&provider=ogc-synthetic`)).text));
+    expect(ogc).not.toContain("Make this the default map");
+    expect(ogc).toContain("It can be made the default once it is live.");
+  });
+
+  it("MG35: a map's key: set, said as never shown again, Replace and Remove; none, said the map cannot be used until one is; no key part where none is needed; never the key", async () => {
+    const w = await world({ view: ZOOMED });
+    const hosted = await getAs(w, `${SECTION}&provider=hosted-synthetic`);
+    const said = textOf(mainOf(hosted.text));
+    expect(mainOf(hosted.text)).toContain("<h2>Key</h2>");
+    expect(said).toContain("A key is set. It is never shown again.");
+    expect(mainOf(hosted.text)).toMatch(/<button\b[^>]*>\s*Replace the key\s*<\/button>/);
+    expect(said).toContain("Remove the key");
+    expect(mainOf(hosted.text)).toMatch(/<input\b(?=[^>]*type="password")(?=[^>]*name="key")(?![^>]*value="[^"])[^>]*>/);
+    expect(mainOf((await getAs(w, `${SECTION}&provider=local-streets`)).text)).not.toContain("<h2>Key</h2>");
+  });
+
+  it("MG36: Remove, never for the default: the default says another must be made the default first; any other says what removal does to people who chose it and to site plans", async () => {
+    const w = await world({ view: ZOOMED });
+    const local = textOf(mainOf((await getAs(w, `${SECTION}&provider=local-streets`)).text));
+    expect(local).toContain("The default map cannot be removed. Make another map the default first.");
+    expect(local).not.toMatch(/Remove Local streets/);
+    const hosted = await getAs(w, `${SECTION}&provider=hosted-synthetic`);
+    expect(mainOf(hosted.text)).toContain("<h2>Remove this map</h2>");
+    expect(textOf(mainOf(hosted.text))).toContain("People who chose it see the default map instead. Site plans are pinned by their own points, so they stay on whichever map is open.");
+    expect(mainOf(hosted.text)).toMatch(/<a href="\/admin\?section=maps&amp;provider=hosted-synthetic&amp;action=remove"[^>]*>Remove Hosted tiles \(synthetic\)<\/a>/);
+  });
+});
