@@ -108,6 +108,8 @@ from services.api.config import ApiConfig, PostgresConfig
 from services.api.dataset_scope import scope_to_case
 from services.api.datasets import DatasetRefusedError, PostgresDatasetStore
 from services.api.document_content import UploadRefusedError
+from services.api.dossier_service import DossierService
+from services.api.dossiers import DossierStore
 from services.api.entity_pictures import EntityPictureService
 from services.api.history import InvestigationHistoryStore
 from services.api.ingest_sources import UPLOAD_SUBDIR, ingest_root
@@ -165,6 +167,7 @@ from demo_fixtures.datasets import PID
 from demo_fixtures.pid_files import SEED_ORDER, SeedStage, seed_stages
 from ontology.handling import HandlingScheme, load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
+from ontology.yardstick import load_phia_yardstick
 from schemas.domain import ExpandRequest, Node, PatternQuery, Principal, Subgraph
 from schemas.ingest import (
     LoadRecord,
@@ -1297,6 +1300,103 @@ def brief_lines(summary: BriefSummary, author_id: str) -> list[str]:
     ]
 
 
+# --- the case's dossiers (FS2; R96, R97; WP-DEMO) -----------------------------------------------
+#
+# The final prototype's three dossiers, so the case's Dossiers page is populated on the Preview the
+# day it lands: written through the dossier service as the case's Author (the brief's author), with
+# the plan's own people as their evidence, found by reference as the pictures' subjects are. Every
+# item is found before anything is written, so a missing one writes nothing and fails the step by
+# name. Only a case holding no dossier is written to: a second seed writes nothing, and an
+# analyst's own dossier is never touched. The seed marks no question answered and names no question
+# (rule 5; the purpose and questions replace the brief with FE11).
+
+#: (plan key, side, comment) for each dossier's items, in the prototype's order.
+DOSSIER_SEED: tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...] = (
+    (
+        "Ryan Vance runs the handset supply on Wing F",
+        (
+            ("brother", "for", "The handset was found in his cell, two days after the throw-over."),
+            ("relay_2", "against", "Also on Wing F and named in the throw-over: he may be the "
+             "receiver, not Vance."),
+        ),
+    ),
+    (
+        "Callum Vance throws the packages himself",
+        (
+            ("principal", "for", "Named by two prisoners as the thrower."),
+            ("relay_2", "against", "Was seen at the fence on both nights instead."),
+        ),
+    ),
+    (
+        "A family network on Wing F organises the throw-overs",
+        (
+            ("principal", "for", ""),
+            ("brother", "for", ""),
+        ),
+    ),
+)  # fmt: skip
+DOSSIER_GAP = "No forensic report on the handset yet."
+DOSSIER_CONCLUSION = ("The phone records place him elsewhere on two of the nights.", "unlikely")
+
+
+@dataclass
+class DossierSummary:
+    #: How many dossiers the step wrote (0: the case already held one, or an item was not found).
+    written: int = 0
+    #: Plan keys no reference found.
+    missing: list[str] = field(default_factory=list)
+    #: The case already held a dossier, so nothing was written.
+    left_alone: bool = False
+
+    @property
+    def ok(self) -> bool:
+        return not self.missing
+
+
+async def seed_dossiers(
+    service: Any,
+    case_id: str,
+    author: Principal,
+    *,
+    find: Callable[[str], Awaitable[Any]],
+) -> DossierSummary:
+    """Writes the prototype's dossiers when the case holds none (`DossierService`)."""
+    if await service.list_dossiers(case_id, author):
+        return DossierSummary(left_alone=True)
+    keys = sorted({key for _, items in DOSSIER_SEED for key, _, _ in items})
+    found = {key: await find(key) for key in keys}
+    missing = [key for key in keys if found[key] is None]
+    if missing:
+        return DossierSummary(missing=missing)
+    made: list[str] = []
+    for hypothesis, items in DOSSIER_SEED:
+        dossier = await service.start(case_id, author, hypothesis)
+        for key, side, comment in items:
+            await service.add_item(case_id, dossier.id, author, found[key].id, side, comment)
+        made.append(dossier.id)
+    handset, callum, family = made
+    await service.add_gap(case_id, handset, author, DOSSIER_GAP)
+    text, confidence = DOSSIER_CONCLUSION
+    await service.conclude(case_id, callum, author, text, confidence)
+    await service.close(case_id, callum, author, "not_supported")
+    latest = await service.read(case_id, handset, author)
+    await service.cite(case_id, family, author, handset, latest.version, "for", "")
+    return DossierSummary(written=len(made))
+
+
+def dossier_lines(summary: DossierSummary, author_id: str) -> list[str]:
+    if summary.left_alone:
+        said = "dossiers: the case already holds dossiers, left alone"
+    elif summary.missing:
+        said = f"dossiers: none written, since no reference found {', '.join(summary.missing)}"
+    else:
+        said = (
+            f"dossiers: {summary.written} written as {author_id}, one citing another, one closed; "
+            "no question marked"
+        )
+    return [said, f"check {'ok' if summary.ok else 'FAILED'}: the case's dossiers are there"]
+
+
 # --- the demo numbers (Amendment 32) -------------------------------------------------------------
 #
 # Brief 2 section 8 and Brief 1 section 5.8's table (without its Access row, ADR-120 Amendment 16),
@@ -1795,10 +1895,17 @@ def demo_check_lines(results: Sequence[CheckResult]) -> tuple[list[str], bool]:
     return lines, all(r.ok for r in results)
 
 
-def exit_code(*, files_ok: bool, pictures_ok: bool, demo_ok: bool, brief_ok: bool = True) -> int:
+def exit_code(
+    *,
+    files_ok: bool,
+    pictures_ok: bool,
+    demo_ok: bool,
+    brief_ok: bool = True,
+    dossiers_ok: bool = True,
+) -> int:
     """0 only when every file was read whole, every picture found, every demo number held and the
     case's brief is there."""
-    return 0 if files_ok and pictures_ok and demo_ok and brief_ok else 1
+    return 0 if files_ok and pictures_ok and demo_ok and brief_ok and dossiers_ok else 1
 
 
 # --- the seed ------------------------------------------------------------------------------------
@@ -2401,6 +2508,41 @@ async def _seed_brief_into(case_id: str, author: Principal, audit: AuditWriter) 
     return summary
 
 
+async def _seed_dossiers_into(
+    case_id: str, author: Principal, resources: Any, plan: pid_plan.Plan
+) -> DossierSummary:
+    """Writes the prototype's dossiers through the dossier service as the case's Author, each item
+    found by reference in the graph as that account, and audits the step when it wrote."""
+    store = await DossierStore.connect(PostgresConfig.from_env().dsn)
+
+    async def no_questions(_case: str) -> set[str]:
+        return set()
+
+    async def find(key: str) -> Any:
+        return await resources.graph.find_node(*identity_of(plan, key), author)
+
+    try:
+        service = DossierService(
+            store,
+            resources.graph,
+            resources.handling_scheme,
+            load_phia_yardstick().labels(),
+            questions=no_questions,
+        )
+        summary = await seed_dossiers(service, case_id, author, find=find)
+    finally:
+        await store.close()
+    if summary.written:
+        await resources.audit.record(
+            principal=author,
+            action="case_dossiers_seed",
+            investigation_id=case_id,
+            resolved_query={},
+            result_cardinality=summary.written,
+        )
+    return summary
+
+
 async def _seed_into(
     args: argparse.Namespace,
     root: Path,
@@ -2553,6 +2695,7 @@ async def _seed_into(
         watches=watches,
     )
     brief = await _seed_brief_into(case_id, author, resources.audit)
+    dossiers = await _seed_dossiers_into(case_id, author, resources, plan)
     draft = await store.get(reports_recipe_id())
     for line in summary_lines(results, run_as=base.id):
         print(line)
@@ -2567,6 +2710,8 @@ async def _seed_into(
     for line in inferred_lines(inferred[0]):
         print(line)
     for line in brief_lines(brief, author.id):
+        print(line)
+    for line in dossier_lines(dossiers, author.id):
         print(line)
     file_lines, files_ok = check_lines(results, rows)
     for line in file_lines:
@@ -2590,6 +2735,7 @@ async def _seed_into(
         pictures_ok=summary.ok and inferred[0].ok,
         demo_ok=demo_ok,
         brief_ok=brief.ok,
+        dossiers_ok=dossiers.ok,
     )
 
 
