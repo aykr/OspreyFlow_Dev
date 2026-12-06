@@ -11,6 +11,9 @@
  *  - the default offered again, a map not live offered as the default                                            -> MG34
  *  - a key shown back, or its words not saying it is never shown again; a key offered where none is needed      -> MG35
  *  - the default offered for removal, or what removal does to people who chose it left unsaid                    -> MG36
+ *  - Add a base map with a free address, without the map folder's files, or with no Check it and add it          -> MG37
+ *  - a file's base map not sent from the file, or the Conduit's refusal of a file that is not tiles lost          -> MG38
+ *  - a base map sent without a name, a file, a credit or a licence                                               -> MG39
  */
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
@@ -79,6 +82,7 @@ const ZOOMED = mapsViewBody({
     i === 0 ? { ...p, provider: { ...(p["provider"] as Record<string, unknown>), zoom_min: 0, zoom_max: 16 } } : i === 2 ? { ...p, ready: false, state: "A key is named in osprey.yaml" } : p,
   ),
 });
+const csrfOf = (html: string): string => /name="_csrf" value="([^"]*)"/.exec(html)?.[1] ?? "";
 const frameOf = (html: string): { back: string; caption: string; h1: string } => ({
   back: textOf(/<a\b(?=[^>]*class="govuk-back-link")[^>]*>([\s\S]*?)<\/a>/.exec(mainOf(html))?.[1] ?? "").trim(),
   caption: textOf(/<span class="govuk-caption-m">([\s\S]*?)<\/span>/.exec(mainOf(html))?.[1] ?? "").trim(),
@@ -144,5 +148,58 @@ describe("Admin › Maps as the 6 December prototype (M1a)", () => {
     expect(mainOf(hosted.text)).toContain("<h2>Remove this map</h2>");
     expect(textOf(mainOf(hosted.text))).toContain("People who chose it see the default map instead. Site plans are pinned by their own points, so they stay on whichever map is open.");
     expect(mainOf(hosted.text)).toMatch(/<a href="\/admin\?section=maps&amp;provider=hosted-synthetic&amp;action=remove"[^>]*>Remove Hosted tiles \(synthetic\)<\/a>/);
+  });
+});
+
+describe("Add a base map as the 6 December prototype (M1b)", () => {
+  const ADD = `${SECTION}&add=1`;
+  const formOf = (html: string): string => /<form\b[^>]*method="post"[^>]*action="\/admin\?section=maps&amp;add=1"[^>]*>([\s\S]*?)<\/form>/.exec(mainOf(html))?.[1] ?? "";
+
+  it("MG37: the page is the frame one level down; a tile file on this server, chosen from the map folder (one in use says so), its name, credit and licence; Check it and add it; no free address", async () => {
+    const res = await getAs(await world(), ADD);
+    expect(res.status).toBe(200);
+    expect(frameOf(res.text)).toEqual({ back: "Maps", caption: "Maps", h1: "Add a base map" });
+    const form = formOf(res.text);
+    expect(form).toContain('name="label"');
+    expect(textOf(form)).toContain("Name people see");
+    expect(textOf(form)).toContain("Tile file");
+    expect(textOf(form)).toContain("Files in the service's map folder. A server administrator puts a file there.");
+    expect(form).toContain('value="file:///tiles/built/basemap-demo-region.pmtiles"');
+    expect(textOf(form)).toContain("basemap-synthetic.pmtiles (used by Local streets)");
+    expect(textOf(form)).toContain("Credit shown on the map");
+    expect(form).toContain('name="attribution"');
+    expect(form).toContain('name="licence_id"');
+    expect(form).toMatch(/<button\b[^>]*>\s*Check it and add it\s*<\/button>/);
+    // No free address (the brief: tile servers come from an approved list, M4); the provider form's other fields are not asked here.
+    for (const gone of ['name="address"', 'name="way"', 'name="proxy"', 'name="id"']) expect(form).not.toContain(gone);
+  });
+
+  it("MG38: Check it and add it sends the base map from the file, its id from its name; the Conduit's check refuses a file that does not read as tiles, said with the form kept", async () => {
+    const w = await world({ untiled: { "basemap-demo-region.pmtiles": "The tile file basemap-demo-region.pmtiles holds no tiles." } });
+    const page = await getAs(w, ADD);
+    const csrf = csrfOf(page.text);
+    const send = (over: Record<string, string> = {}) =>
+      request(w.app).post(ADD).set("Cookie", w.cookie).type("form").send({ _csrf: csrf, label: "Local map, detailed", file: "file:///tiles/built/basemap-demo-region.pmtiles", attribution: "© OpenStreetMap contributors", licence_id: "ODbL-1.0", ...over });
+    const refused = await send();
+    expect(refused.status).toBe(409);
+    expect(textOf(mainOf(refused.text))).toContain("The tile file basemap-demo-region.pmtiles holds no tiles.");
+    expect(mainOf(refused.text)).toContain('value="Local map, detailed"');
+    const posted = w.conduit.calls.filter((c) => c.method === "POST" && c.url === "/v1/admin/maps/providers");
+    expect(posted).toHaveLength(1);
+    const provider = (JSON.parse(posted[0]?.body ?? "{}") as { provider: Record<string, unknown> }).provider;
+    expect(provider).toMatchObject({ id: "local-map-detailed", label: "Local map, detailed", kind: "vector", source: "file:///tiles/built/basemap-demo-region.pmtiles", attribution: "© OpenStreetMap contributors", licence: { id: "ODbL-1.0" } });
+    expect(provider).not.toHaveProperty("credential");
+  });
+
+  it("MG39: a name, a file, a credit and a licence are each needed: one left out is said against its field, and nothing is sent", async () => {
+    const w = await world();
+    const csrf = csrfOf((await getAs(w, ADD)).text);
+    for (const [field, words] of [["label", "Enter the name people see"], ["file", "Choose a tile file"], ["attribution", "Enter the credit shown on the map"], ["licence_id", "Enter the licence"]] as const) {
+      const sent = { _csrf: csrf, label: "Local map", file: "file:///tiles/built/basemap-demo-region.pmtiles", attribution: "© OpenStreetMap contributors", licence_id: "ODbL-1.0", [field]: "" };
+      const res = await request(w.app).post(ADD).set("Cookie", w.cookie).type("form").send(sent);
+      expect(res.status, field).toBe(400);
+      expect(textOf(mainOf(res.text)), field).toContain(words);
+    }
+    expect(w.conduit.calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 });

@@ -47,6 +47,8 @@ export interface Canned {
 export interface MapsConduitOptions {
   readers: Reader[];
   view?: Record<string, unknown>;
+  /** M1b: a tile file the Conduit would refuse when its header is read (`check_tile_file`), by name, with its words. */
+  untiled?: Record<string, string>;
   answers?: Partial<Record<"view" | "history" | "rights", Canned>>;
   /** The next write's reply, after the route's own refusals (slice AD3s). */
   writeAnswer?: Canned;
@@ -99,6 +101,11 @@ export function mapsViewBody(over: Partial<Record<string, unknown>> = {}): Recor
     changed_in_admin: true,
     basemap: {
       basemaps: [{ provider_id: "local-streets", file: "basemap-synthetic.pmtiles", built: true, size_bytes: 52_400_000, built_at: "2026-11-20T06:00:00Z" }],
+      // M1b: the map folder's tile files, each with the base map using it.
+      files: [
+        { name: "basemap-demo-region.pmtiles", source: "file:///tiles/built/basemap-demo-region.pmtiles", used_by: null },
+        { name: "basemap-synthetic.pmtiles", source: "file:///tiles/built/basemap-synthetic.pmtiles", used_by: "local-streets" },
+      ],
       glyphs_installed: true,
       glyph_fonts: ["Noto Sans Regular"],
       builder_ready: true,
@@ -320,6 +327,15 @@ export async function mapsConduit(options: MapsConduitOptions): Promise<MapsCond
       if ((p["credential"] ?? null) !== null) return refuse(mapRefused(409, CREDENTIAL_NAMED));
       if ((p["profile"] ?? null) !== null) return refuse(mapRefused(409, "A ready-made provider profile is set in osprey.yaml, not here."));
       if (needsKey(p) && (p["proxy"] ?? "none") === "none") return refuse(mapRefused(409, "A provider that takes a key must be fetched by the Conduit: fetched by the browser, its key would be in every analyst's browser."));
+      // M1b, as `MapAdmin._checked_file` refuses: a tile file not in the map folder, or one whose header does not read as tiles.
+      const source = typeof p["source"] === "string" ? p["source"] : "";
+      if (source.startsWith("file://")) {
+        const name = source.split("/").pop() ?? "";
+        const files = ((view["basemap"] as Record<string, unknown>)["files"] ?? []) as { name: string; source: string }[];
+        if (!files.some((f) => f.source === source)) return refuse(mapRefused(409, `The tile file ${name} is not in the service's map folder.`));
+        const untiled = options.untiled?.[name];
+        if (untiled !== undefined) return refuse(mapRefused(409, untiled));
+      }
     }
     if (id !== undefined && !key && req.method === "PUT") {
       if (p["id"] !== id) return refuse(mapRefused(409, "A provider's id cannot be changed; add a new provider."));
