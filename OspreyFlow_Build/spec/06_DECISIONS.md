@@ -35024,12 +35024,21 @@ merge into a link that was already there (ADR-127 decision 6). Counted literally
 5. An item's history (FC4) says created, matched, links updated and withdrawn, and no "fields changed" for a load: a run writes no field
    of an item it matched.
 6. Making a run able to update or retire items (an updating `on_match`, a snapshot that retires its dropped rows' items) is not 0.7.5.
+7. **The demo shows a real Rows withdrawn** (WP-DEMO; the conductor's ruling (b), 6 December 09:40). The prison-intelligence seed has a
+   withdrawal stage of its own after its stages at the seed moment: Number owners refreshed once, through `run_stages` like any stage
+   (the R17 guard and the standing-load check apply), as a source refresh read as a full snapshot that withdraws, from its file less its
+   last record. The seed writes that file under `incoming/`, where the Studio's listing does not look. The stage is named in
+   `pid_files.SEED_REFRESHES`, beside ADR-127 Amendment 23's order, which is unchanged. A reseed skips it because its load stands. The
+   rehearsal reset leaves it, as it leaves every load of the seed moment. Only the dropped row's events go (Amendment 15): no node
+   or link, so no chapter of the demo changes.
 
 **The tests that fail if it is violated** (rule 12): `tests/services/api/test_recipe_runs_counts_store.py`. A run's two counts are what its own
 load records hold, written through the real sink a run writes by, shown red on a sum that misses a branch
 (`test_the_counts_are_what_the_runs_records_hold`); a run from before reads `None` and the column has no default
 (`test_a_run_from_before_reads_not_recorded`). The route's withholding is `test_dataset_provenance_route.py`'s
-`test_pv_links_merged_and_rows_withdrawn`; the words are scenario PR7.
+`test_pv_links_merged_and_rows_withdrawn`; the words are scenario PR7. Point 7 is `tests/test_seed_pid_withdrawal.py`, shown red
+with the stage's refresh read planted out (`proofs/2026-12-06_b4-withdrawal-stage-plant.txt`), and `test_seed_pid.py`'s end to end over
+fakes.
 
 ### ADR-140, Amendment 20 (11 November 2026) — L1.9 part 1 as built: the S3 and Athena connectors
 
