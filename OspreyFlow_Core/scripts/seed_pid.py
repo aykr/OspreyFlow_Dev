@@ -1078,6 +1078,93 @@ async def seed_pictures(
     return summary
 
 
+#: WP-DEMO (6 December 2026; B1's finding `2026-12-06_0941_b1-graph-empty.md`): the items the demo
+#: case's graph opens with, on a
+#: fresh seed and after every reset: the Vance network the Preview's graph held (the principal, his
+#: brother, the third member, his
+#: mother and sister, Larkhill Lane Group, the brother's PIN, Fenwick Moor, cell F1-11 and yard 03),
+#: with the links among them.
+STARTING_GRAPH: tuple[str, ...] = (
+    "principal", "brother", "third_member", "mother", "sister", "ocg:larkhill-lane", "pin:brother",
+    "est:fenwick-moor",
+    "cell:F1-11", "yard:03",
+)  # fmt: skip
+
+
+@dataclass
+class StartingGraph:
+    """What the seed put on the case's graph to start with: items found and added, links added among
+    them, and the keys no
+    reference found (each fails the seed: the demo graph must open drawn)."""
+
+    items: int = 0
+    links: int = 0
+    missing: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.missing
+
+
+async def seed_starting_graph(
+    plan: pid_plan.Plan,
+    *,
+    find: Callable[[str, str, str], Awaitable[Any]],
+    add: Callable[[list[str]], Awaitable[int]],
+    link: Callable[[list[str]], Awaitable[int]],
+) -> StartingGraph:
+    """Puts `STARTING_GRAPH` on the case's graph: each item found by reference (as the pictures are,
+    never by plan id), added by
+    the ids the store holds in one add (the working set's own, so the reader's access and the cap
+    hold), then the links among
+    them that the reader may see. Idempotent: an item already on the graph is added again as
+    itself."""
+    summary = StartingGraph()
+    ids: list[str] = []
+    for key in STARTING_GRAPH:
+        entity_type, identifier, value = identity_of(plan, key)
+        node = await find(entity_type, identifier, value)
+        if node is None:
+            summary.missing.append(key)
+            continue
+        ids.append(node.id)
+    if ids:
+        summary.items = await add(ids)
+        summary.links = await link(ids)
+    return summary
+
+
+def starting_graph_lines(summary: StartingGraph) -> list[str]:
+    drawn = f"{summary.items} items and {summary.links} links"
+    lines = [f"The case's graph: {drawn} drawn to start with."]
+    if summary.missing:
+        lines.append(f"  Not found, so not drawn: {', '.join(summary.missing)}.")
+    return lines
+
+
+def _starting_parts(resources: Any, case_id: str, principal: Principal) -> dict[str, Any]:
+    """`seed_starting_graph`'s three parts through the case's working set, as the case-scoped reader
+    `principal`: the links
+    among the items are the ones it may see (`links_among`, rule 3), all or none against the cap
+    (rule 2)."""
+    working = WorkingSetService(
+        resources.graph, ValkeyWorkingSetStore(resources.valkey), resources.handling_scheme,
+        valkey=resources.valkey
+    )
+
+    async def find(entity_type: str, identifier: str, value: str) -> Any:
+        return await resources.graph.find_node(entity_type, identifier, value, principal)
+
+    async def add(ids: list[str]) -> int:
+        await working.add_by_ids(case_id, ids, [], principal)
+        return len(ids)
+
+    async def link(ids: list[str]) -> int:
+        return (await working.links_among(case_id, principal, ids)).added
+
+    return {"find": find, "add": add, "link": link}
+
+
 def picture_lines(summary: PictureSummary, subjects: int) -> list[str]:
     lines = [
         f"pictures: {subjects:,} subjects, {summary.attached:,} attached, {summary.skipped:,} "
@@ -1886,7 +1973,8 @@ CANNOT_UNDO = (
     "  - Rules deployed in a rehearsal, and what each has already raised: a rule raises a finding "
     "once, so retire the rehearsal's rule and write it again before the next run.",
     "  - Review-queue findings.",
-    "  - The contents of working sets.",
+    "  - What was put on the case's graph since the seed: the reset only puts the starting "
+    "items back.",
     "  - Hotlists and saved patterns.",
     "  - The reports recipe's climbing version number, and its commits in the recipe repository.",
     "  Nothing is deleted by hand.",
@@ -2553,6 +2641,11 @@ async def _seed_into(
         watches=watches,
     )
     brief = await _seed_brief_into(case_id, author, resources.audit)
+    # WP-DEMO: the demo case's graph opens drawn (STARTING_GRAPH).
+    starting = await seed_starting_graph(
+        plan, **_starting_parts(resources, case_id, await scope_to_case(base, case_id,
+        resources.datasets_store))
+    )
     draft = await store.get(reports_recipe_id())
     for line in summary_lines(results, run_as=base.id):
         print(line)
@@ -2563,6 +2656,8 @@ async def _seed_into(
     ):
         print(line)
     for line in picture_lines(summary, len(plan.picture_subjects)):
+        print(line)
+    for line in starting_graph_lines(starting):
         print(line)
     for line in inferred_lines(inferred[0]):
         print(line)
@@ -2696,7 +2791,7 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
                 now=datetime.now(UTC),
             )
 
-        return await reset_live(
+        code = await reset_live(
             case_id=case_id,
             root=root,
             ledger=resources.recipe_runs,
@@ -2712,6 +2807,14 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
             show_ids=args.show_ids,
             set_watches=lambda: _set_watches_quietly(store, scoped, case_id),
         )
+        # WP-DEMO: the reset puts the demo case's starting graph back (STARTING_GRAPH), so the graph
+        # opens drawn after it too.
+        starting = await seed_starting_graph(
+            plan, **_starting_parts(resources, case_id, scoped)
+        )
+        for line in starting_graph_lines(starting):
+            print(line)
+        return code if starting.ok else 1
     finally:
         await history.close()
         await store.close()

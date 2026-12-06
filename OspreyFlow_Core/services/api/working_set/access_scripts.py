@@ -17,10 +17,12 @@ The keys, in this order, for every script:
    11 seq                    12 deltas               13 threshold
 
 `meta` holds `sig_counter`, `sigs_version`, `version`, `epoch` and `self_links`, as fields of one
-hash so that they are lost together and a reader's check sees it. The last three keys are only
-refreshed here (the TTL), so that a write needs no second round trip. The arguments start with the
-idle TTL in seconds and a fresh epoch token (used only if the case has none), followed by what the
-script writes.
+hash so that they are lost together and a reader's check sees it. Every key's expiry is removed
+here (`PERSIST`: a case's items stay until removed, R96; spec 03 §4 as amended on 6 December
+2026, when the 24-hour idle TTL emptied the Preview's demo graph), so that a write needs no second
+round trip and a key an older Conduit gave an expiry loses it on the case's next write. The
+arguments start with a placeholder where the idle TTL was (kept so the others keep their places)
+and a fresh epoch token (used only if the case has none), followed by what the script writes.
 
 **A script that finds the index damaged stops and says so** (`access index damaged`): a signature
 number with no definition, a link in the adjacency with no entry. The store answers by rebuilding
@@ -147,7 +149,7 @@ end
 local function finish()
   redis.call('HINCRBY', META, 'version', 1)
   redis.call('HSETNX', META, 'epoch', ARGV[2])
-  for i = 1, 13 do redis.call('EXPIRE', KEYS[i], tonumber(ARGV[1])) end
+  for i = 1, 13 do redis.call('PERSIST', KEYS[i]) end
   return 1
 end
 """

@@ -1474,9 +1474,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-100 Amendment 3: the Explore panel's figures, kept per access class, cleared on a write
     # (the hook is on the graph, in `build_run_resources`).
     app.state.explore_cache = resources.explore_cache
-    app.state.working_set = WorkingSetService(
-        graph, ValkeyWorkingSetStore(valkey), handling_scheme, valkey=valkey
-    )
+    working_store = ValkeyWorkingSetStore(valkey)
+    # Spec 03 §4 as amended on 6 December 2026 (R96: a case's items stay until removed): a key an
+    # older Conduit gave the 24-hour idle TTL loses it now, so an upgrade empties no case's graph.
+    await working_store.keep_every_case()
+    app.state.working_set = WorkingSetService(graph, working_store, handling_scheme, valkey=valkey)
     app.state.audit = audit
     # SE8c: the first time a session is seen is recorded, from `get_principal`, and the page service
     # reports its sign-ins and sign-outs: both over the Valkey and the audit writer above.

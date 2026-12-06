@@ -1,7 +1,11 @@
 """Working-set storage — `spec/03_CONDUIT_MIDDLEWARE.md` §4: "One Valkey
 hash per investigation holding the node and edge set in a compact binary
-encoding, plus a capped stream of deltas for reconnect. TTL of 24 hours on
-idle."
+encoding, plus a capped stream of deltas for reconnect." A case's items stay
+until removed (R96; §4 as amended on 6 December 2026: the 24-hour idle TTL it
+had emptied the Preview's demo graph); memory is bounded by the caps, not by
+time (`models.py` `MAX_NODES` 50,000 and `MAX_EDGES` 250,000; `working_set/test_service.py`
+`test_expand_past_the_node_cap_raises_limit_exceeded_with_all_three_options` and
+`test_expand_past_the_edge_cap_raises_limit_exceeded`).
 
 `WorkingSetStorage` is a `Protocol` so `WorkingSetService`'s own logic —
 the cap check, the projection, the reconnect gap detection — can be
@@ -61,10 +65,10 @@ _log = logging.getLogger(__name__)
 #: (`ValkeyWorkingSetStore._rebuild_access_index`).
 _REBUILD_ATTEMPTS = 5
 
-#: `03_CONDUIT_MIDDLEWARE.md` §4: "TTL of 24 hours on idle". Refreshed on
-#: every mutating call — `_touch_ttl` — so an active investigation never
-#: expires mid-session; only one nobody has touched in a day does.
-IDLE_TTL_SECONDS = 24 * 60 * 60
+#: Where the write scripts' first argument once carried the 24-hour idle TTL (`access_scripts.py`):
+#: a placeholder since spec 03 §4's amendment of 6 December 2026 (R96: a case's items stay until
+#: removed), kept so the scripts' other arguments keep their places. Nothing expires a working set.
+_NO_TTL = 0
 
 #: Approximate cap on the capped delta stream (`~` trim, not exact — Valkey
 #: trims to *approximately* this many entries for O(1) trimming rather than
@@ -391,7 +395,7 @@ class ValkeyWorkingSetStore:
         reply = await _reply(
             script(
                 keys=_script_keys(investigation_id),
-                args=[IDLE_TTL_SECONDS, uuid.uuid4().hex, *args],
+                args=[_NO_TTL, uuid.uuid4().hex, *args],
             )
         )
         self.script_runs.append((name, elements, time.monotonic() - started))
@@ -403,7 +407,7 @@ class ValkeyWorkingSetStore:
         self, name: str, source: str, investigation_id: str, args: list[Any], elements: int
     ) -> Any:
         """One write script (`access_scripts.py`): the bodies, the counts, the entries and the
-        adjacency in one atomic step, the version counted up, every key's TTL refreshed, so that
+        adjacency in one atomic step, the version counted up, every key kept (no expiry), so that
         nothing follows it. A script that finds the index damaged stops and says so: the index is
         rebuilt from the bodies, and the chunk runs again (once: a second refusal is raised)."""
         try:
@@ -418,6 +422,8 @@ class ValkeyWorkingSetStore:
             return await self._run_once(name, source, investigation_id, args, elements)
 
     async def _touch_ttl(self, investigation_id: str) -> None:
+        """Every key of the case's set kept: any expiry removed (one an older Conduit set). A case's
+        items stay until removed (R96; spec 03 §4 as amended on 6 December 2026)."""
         pipe = self._client.pipeline()
         for key in (
             _node_key(investigation_id),
@@ -427,8 +433,24 @@ class ValkeyWorkingSetStore:
             _threshold_key(investigation_id),
             *_index_keys(investigation_id),
         ):
-            pipe.expire(key, IDLE_TTL_SECONDS)
+            pipe.persist(key)
         await _reply(pipe.execute())
+
+    async def keep_every_case(self) -> int:
+        """The Conduit's start: every working-set key (`ws:*`) an older Conduit gave the 24-hour
+        idle TTL loses it, so a case nobody writes to after the upgrade keeps its set (the
+        Preview's demo graph, 6 December 2026). Touches no other key. Returns how many keys it
+        looked at."""
+        seen = 0
+        pipe = self._client.pipeline()
+        async for raw in self._client.scan_iter(match="ws:*", count=500):
+            pipe.persist(raw)
+            seen += 1
+            if seen % 500 == 0:
+                await _reply(pipe.execute())
+                pipe = self._client.pipeline()
+        await _reply(pipe.execute())
+        return seen
 
     async def source_fidelity_nodes(self, investigation_id: str) -> dict[NodeId, Node]:
         raw = await _reply(self._client.hgetall(_node_key(investigation_id)))
