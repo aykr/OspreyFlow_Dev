@@ -402,6 +402,8 @@ def test_me_answers_the_resolved_principal_never_the_tokens_roles(entra_app, key
     assert response.json() == {
         "id": OID, "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": ["analyst"],
         "receivable_handling_codes": [],
+        # FC16: no welcome store in this app, so whether the welcome was seen is not known.
+        "welcome_seen": None,
     }  # fmt: skip
 
 
