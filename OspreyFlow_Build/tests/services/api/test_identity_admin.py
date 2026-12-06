@@ -634,7 +634,7 @@ async def test_an_account_ospreyflow_itself_uses_is_never_removed(idp: Idp) -> N
         with pytest.raises(PersonActionRefused) as refused:
             await admin.remove_person(uid)
         assert refused.value.error == "not_a_person"
-        assert "OspreyFlow itself uses" in refused.value.words
+        assert "the service itself uses" in refused.value.words
     assert not [c for c in realm.calls if c.startswith("DELETE")]
     people = {p.username: p for p in await admin.list_people()}
     assert people["osprey-verify-probe"].system_account is True
