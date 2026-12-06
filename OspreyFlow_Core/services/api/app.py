@@ -24207,6 +24207,20 @@ async def stream(websocket: WebSocket, investigation_id: str) -> None:
 
     investigations: InvestigationStore = websocket.app.state.investigations
     audit: AuditWriter = websocket.app.state.audit
+    # R100 (ADR-112 Amendment 10): the stream is the case's graph, so it asks `investigate`, as the
+    # case's graph routes do; a person without it (a Reports viewer, whom R90's role level makes a
+    # Viewer of every case of their unit) is closed 1008 before the case is read, exactly as for a
+    # missing case, so the refusal says nothing of whether the case exists.
+    if Right.INVESTIGATE not in rights_for(principal.roles):
+        await audit.record(
+            principal=principal,
+            action="access_denied",
+            investigation_id=investigation_id,
+            resolved_query={},
+            result_cardinality=0,
+        )
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
     try:
         await investigations.get_authorized(investigation_id, principal, need=AccessLevel.VIEWER)
     except (InvestigationNotFoundError, InsufficientAccessError):
