@@ -309,3 +309,21 @@ def test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one(
     missing = _answer(events, route, body(NO_SUCH_DEPOT))
     assert missing[0] == 200, missing
     assert hidden == missing
+
+
+def test_the_events_route_lists_and_counts_no_event_with_a_hidden_end() -> None:
+    """FC6 (R100; rule 3): `POST /v1/analytics/events` lists the case's events newest first, a page
+    at a time with the total. An event whose end the reader may not see is neither listed nor
+    counted: the answer is exactly the one for the corpus without it, total included."""
+    body = {"filter": {"investigation_scope": CASE}, "limit": 50}
+    status, without = _answer(VISIBLE, "/v1/analytics/events", body)
+    assert status == 200, without
+    assert without["total"] == 2
+    assert [e["edge_id"] for e in without["events"]] == ["e-2", "e-1"]  # newest first
+    for hidden in (_to_secret_depot(), _to_secret_depot(as_source=True)):
+        assert _answer([*VISIBLE, hidden], "/v1/analytics/events", body) == (200, without)
+    # A page says the whole total, so a list cut to its page is never silent (rule 2).
+    status, page = _answer(VISIBLE, "/v1/analytics/events", {**body, "limit": 1})
+    assert (status, page["total"], len(page["events"])) == (200, 2, 1)
+    status, rest = _answer(VISIBLE, "/v1/analytics/events", {**body, "limit": 1, "offset": 1})
+    assert (status, [e["edge_id"] for e in rest["events"]]) == (200, ["e-1"])

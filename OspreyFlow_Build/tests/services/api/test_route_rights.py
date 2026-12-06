@@ -282,6 +282,7 @@ ROUTE_RIGHTS = {
     "build_basemap_route": "manage_geospatial",
     "verify_map_route": "manage_geospatial",
     "histogram_route": "investigate",
+    "case_events_list_route": "investigate",
     "case_event_holders_route": "investigate",
     "cross_filter_route": "investigate",
     "first_seen_route": "investigate",
