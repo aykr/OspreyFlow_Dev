@@ -58,18 +58,20 @@ test.describe("Trends with scripts", () => {
     });
   });
 
-  test("TK3: a pack chosen with Space, and Enter on Add to pack adds the trend and opens the pack", async ({ page }) => {
-    await withService("trend-adder", async (s, conduit) => {
+  test("TK3: a dossier chosen with Space, For chosen, and Enter on Cite in the dossier cites the trend and opens the dossier (FC7)", async ({ page }) => {
+    await withService("trend-citer", async (s, conduit) => {
       await page.goto(`${s.base}/session/sign-in`);
       await page.goto(`${s.base}${PAGE}&trend=trend-ferry`);
-      await page.getByLabel("Harbour review").focus();
+      await page.getByLabel("Ferries carry the parcels").focus();
       await page.keyboard.press("Space");
-      await page.getByRole("button", { name: "Add to pack" }).focus();
+      await page.getByLabel("For the hypothesis").focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Cite in the dossier" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/\/packs\?case=case-estuary&pack=pack-trends-target$/);
-      // The pack's own page reads the pack routes, whose goldens are the Packs page's own; this golden set answers the trends routes.
-      expect(conduit.misses.filter((m) => !m.url.includes("/packs/pack-trends-target")).map((m) => `${m.method} ${m.url}`)).toEqual([]);
-      expect(conduit.calls.some((c) => c.method === "POST" && c.url.endsWith("/packs/pack-trends-target/items"))).toBe(true);
+      await expect(page).toHaveURL(/\/cases\/dossiers\?case=case-estuary&dossier=dossier-harbour$/);
+      // The dossier's own page reads the dossier routes, whose answers are not in this golden set; this set answers the trends routes.
+      expect(conduit.misses.filter((m) => !m.url.includes("/dossiers/dossier-harbour") && !m.url.endsWith("/purpose") && !m.url.endsWith("/case-estuary")).map((m) => `${m.method} ${m.url}`)).toEqual([]);
+      expect(conduit.calls.some((c) => c.method === "POST" && c.url.endsWith("/dossiers/dossier-harbour/results"))).toBe(true);
     });
   });
 });

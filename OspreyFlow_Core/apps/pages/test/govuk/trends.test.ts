@@ -1,7 +1,7 @@
 /**
  * Trends as a page of the GOV.UK tree (slice GR4d1; ADR-113 decision 1; ADR-126 decision 6; ADR-152 decisions 5, 6, 7, 10 and 12; FUNCTIONS
  * row `reports-trends`; scenario TB, written first). The case's saved trends, one trend's figures as a plain SVG chart and the table of the
- * same figures, Delete after a confirmation, and Add to pack, over the golden Conduit of the real trends routes
+ * same figures, Delete after a confirmation, and Cite in a dossier (FC7, R98), over the golden Conduit of the real trends routes
  * (`tests/glass_trees/page_goldens/trend_routes.py`). `tests/glass_trees/test_govuk_trends_scenario.py` holds the scenario and this file
  * in step.
  *
@@ -166,21 +166,26 @@ describe("Trends on the GOV.UK tree", () => {
     expect(links(after.text).map((l) => l.text)).not.toContain("Ferry crossings");
   });
 
-  it("TB7: Add to pack sends exactly the trend's kind and id, and lands on the pack", async () => {
-    const p = await as("trend-adder");
+  it("TB7: Cite in a dossier saves the trend as a result, cites it in the chosen dossier, and lands on the dossier (FC7, R98)", async () => {
+    const p = await as("trend-citer");
     const page = await p.get(trendPage("trend-ferry"));
-    expect(words(page.text)).toContain("Harbour review");
-    const res = await p.post(PAGE, { action: "add", trend: "trend-ferry", pack: "pack-trends-target" });
+    expect(words(page.text)).toContain("Cite in a dossier");
+    expect(words(page.text)).toContain("Ferries carry the parcels");
+    expect(words(page.text)).not.toContain("Add to pack");
+    const res = await p.post(PAGE, { action: "cite", trend: "trend-ferry", dossier: "dossier-harbour", side: "for" });
     expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(`/packs?case=${CASE}&pack=pack-trends-target`);
-    expect(writesOf(p)).toEqual([{ method: "POST", url: `/v1/investigations/${CASE}/packs/pack-trends-target/items`, json: { kind: "trend", trend_id: "trend-ferry" } }]);
+    expect(res.headers["location"]).toBe(`/cases/dossiers?case=${CASE}&dossier=dossier-harbour`);
+    expect(writesOf(p)).toEqual([
+      { method: "POST", url: `/v1/investigations/${CASE}/results`, json: { kind: "trend", trend_id: "trend-ferry" } },
+      { method: "POST", url: `/v1/investigations/${CASE}/dossiers/dossier-harbour/results`, json: { result_id: "result-cite-1", side: "for", comment: "" } },
+    ]);
   });
 
-  it("TB8: with no pack, React's words and a link to the Packs place", async () => {
-    const res = await (await as("trend-nopack")).get(trendPage("trend-ferry"));
-    expect(words(res.text)).toContain("Create a pack in the Packs place to add this trend to it.");
-    expect(mainOf(res.text)).toContain(`href="/packs?case=${CASE}"`);
-    expect(mainOf(res.text)).not.toContain('name="pack"');
+  it("TB8: with no dossier, where to start one", async () => {
+    const res = await (await as("trend-nodossier")).get(trendPage("trend-ferry"));
+    expect(words(res.text)).toContain("Start a dossier in this case's Dossiers to cite this trend in it.");
+    expect(mainOf(res.text)).toContain(`href="/cases/dossiers?case=${CASE}"`);
+    expect(mainOf(res.text)).not.toContain('name="dossier"');
   });
 
   it("TB9: access control, the reads: each reader's figures are the route's own for them, and the marking each was sent", async () => {
@@ -218,21 +223,21 @@ describe("Trends on the GOV.UK tree", () => {
     }
   });
 
-  it("TB11: a Viewer's Delete or Add is refused by the route for the level, and said in the page's words", async () => {
+  it("TB11: a Viewer's Delete or Cite is refused by the route for the level, and said in the page's words", async () => {
     const p = await as("trend-viewer");
     const deleted = await p.post(PAGE, { action: "delete", trend: "trend-ferry" });
     expect(deleted.status).toBe(403);
     expect(words(deleted.text)).toContain("Only an editor of this case can delete a trend.");
-    const added = await p.post(PAGE, { action: "add", trend: "trend-ferry", pack: "pack-trends-target" });
-    expect(added.status).toBe(403);
-    expect(words(added.text)).toContain("Only an editor of this case can add a trend to a pack.");
+    const cited = await p.post(PAGE, { action: "cite", trend: "trend-ferry", dossier: "dossier-harbour", side: "for" });
+    expect(cited.status).toBe(403);
+    expect(words(cited.text)).toContain("Only an editor of this case can cite a trend in a dossier.");
     expect(deleted.text).not.toMatch(/insufficient|editor access is needed/i);
   });
 
-  it("TB12: a delete or an add without the anti-forgery token is refused, and nothing is sent", async () => {
+  it("TB12: a delete or a cite without the anti-forgery token is refused, and nothing is sent", async () => {
     const p = await as("trend-official");
     expect((await p.post(PAGE, { action: "delete", trend: "trend-ferry" }, false)).status).toBe(403);
-    expect((await p.post(PAGE, { action: "add", trend: "trend-ferry", pack: "pack-trends-target" }, false)).status).toBe(403);
+    expect((await p.post(PAGE, { action: "cite", trend: "trend-ferry", dossier: "dossier-harbour", side: "for" }, false)).status).toBe(403);
     expect(writesOf(p)).toEqual([]);
   });
 

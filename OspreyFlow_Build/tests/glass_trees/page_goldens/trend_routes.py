@@ -22,6 +22,10 @@ the names and the audit are `pack_routes`' stand-ins.
   read by an OFFICIAL and a SECRET editor (the SECRET one counts one more meeting, and its marking is SECRET);
 * `trends-add`: the official editor adds "Ferry crossings" to the case's one pack; `trends-nopack`: the case holds no pack;
 * `trends-delete`: the official editor deletes "Ferry crossings", and the list after it holds two;
+* `trends-cite` (FC7, R98: Trends' Add to pack becomes Cite in a dossier): the citing editor reads the case's dossiers (one working:
+  "Ferries carry the parcels"), saves "Ferry crossings" as a result (`POST …/results`, its figures counted by the real
+  `get_result_runners` as the reader) and cites it in that dossier (`POST …/dossiers/{dossier}/results`); `trends-nodossier`: the case
+  holds no dossier;
 * `trends-viewer`: a Viewer of the case, refused the delete for the level (403);
 * refusals: a reader of reports alone (no `run_analysis`: 403), the outsider (no level: 404), a trend not in the case (404);
 * `quiet`: a case with no trend.
@@ -29,6 +33,7 @@ the names and the audit are `pack_routes`' stand-ins.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -55,6 +60,9 @@ READERS: dict[str, packs_world.Reader] = {
     "trend-adder": packs_world._reader("trend-reader-adder", "OFFICIAL", "editor"),
     "trend-nopack": packs_world._reader("trend-reader-nopack", "OFFICIAL", "editor"),
     "trend-deleter": packs_world._reader("trend-reader-deleter", "OFFICIAL", "editor"),
+    # FC7: one editor citing a trend in a dossier, and one in a case with no dossier.
+    "trend-citer": packs_world._reader("trend-reader-citer", "OFFICIAL", "editor"),
+    "trend-nodossier": packs_world._reader("trend-reader-nodossier", "OFFICIAL", "editor"),
     # GR4d2: one builder for each write, so each file holds one: a preview, a refused preview, a preview past the bound, a save, and a
     # Viewer's save.
     "trend-builder": packs_world._reader("trend-reader-builder", "OFFICIAL", "editor"),
@@ -89,6 +97,13 @@ def _delete(trend: str) -> Ask:
 
 
 PACKS = Ask(path=f"/v1/investigations/{CASE}/packs")
+#: FC7: the case's dossiers, for Cite in a dossier, read where a trend's page read the packs.
+DOSSIERS = Ask(path=f"/v1/investigations/{CASE}/dossiers")
+DOSSIER = "dossier-harbour"
+RESULT = "result-cite-1"
+SAVE_RESULT = Ask(path=f"/v1/investigations/{CASE}/results", method="POST", json={"kind": "trend", "trend_id": "trend-ferry"})
+CITE = Ask(path=f"/v1/investigations/{CASE}/dossiers/{DOSSIER}/results", method="POST",
+           json={"result_id": RESULT, "side": "for", "comment": ""})  # fmt: skip
 RIGHTS = Ask(path="/v1/me/rights")
 
 
@@ -126,18 +141,20 @@ def goldens() -> list[Golden]:
     one = [_figures(t) for t in TRENDS]
     return [
         *(Golden("me", reader, [RIGHTS]) for reader in READERS),
-        Golden("trends", "trend-official", [_trends(), *one, PACKS, _figures(MISSING), _trends(OTHER_CASE), _figures("trend-ferry", OTHER_CASE)]),
-        Golden("trends", "trend-secret", [_trends(), _figures("trend-ferry"), PACKS, OPTIONS, _preview(PREVIEW)]),
+        Golden("trends", "trend-official", [_trends(), *one, DOSSIERS, _figures(MISSING), _trends(OTHER_CASE), _figures("trend-ferry", OTHER_CASE)]),
+        Golden("trends", "trend-secret", [_trends(), _figures("trend-ferry"), DOSSIERS, OPTIONS, _preview(PREVIEW)]),
+        Golden("trends-cite", "trend-citer", [_trends(), _figures("trend-ferry"), DOSSIERS, SAVE_RESULT, CITE]),
+        Golden("trends-nodossier", "trend-nodossier", [_trends(), _figures("trend-ferry"), DOSSIERS]),
         Golden("trends-add", "trend-adder", [_trends(), _figures("trend-ferry"), PACKS, _add("trend-ferry")]),
         Golden("trends-nopack", "trend-nopack", [_trends(), _figures("trend-ferry"), PACKS]),
-        Golden("trends-delete", "trend-deleter", [_trends(), _figures("trend-ferry"), PACKS, _delete("trend-ferry"), _trends()]),
-        Golden("trends-viewer", "trend-viewer", [_trends(), _figures("trend-ferry"), PACKS, _delete("trend-ferry"), _add("trend-ferry")]),
+        Golden("trends-delete", "trend-deleter", [_trends(), _figures("trend-ferry"), DOSSIERS, _delete("trend-ferry"), _trends()]),
+        Golden("trends-viewer", "trend-viewer", [_trends(), _figures("trend-ferry"), DOSSIERS, _delete("trend-ferry"), SAVE_RESULT, CITE]),
         Golden("trends", "trend-reports-reader", [_trends(), _figures("trend-ferry"), OPTIONS]),
         Golden("trends", "trend-outsider", [_trends(), _figures("trend-ferry"), OPTIONS]),
         Golden("build", "trend-builder", [_trends(), OPTIONS, _preview(PREVIEW)]),
         Golden("build", "trend-refuser", [OPTIONS, _preview(REFUSED)]),
         Golden("build", "trend-limiter", [OPTIONS, _preview(LIMITED)]),
-        Golden("build", "trend-saver", [OPTIONS, _save(SAVED), _trends(), _figures(MADE), PACKS]),
+        Golden("build", "trend-saver", [OPTIONS, _save(SAVED), _trends(), _figures(MADE), DOSSIERS]),
         Golden("build", "trend-viewer-2", [OPTIONS, _save(SAVED)]),
         Golden("quiet", "trend-official", [_trends(QUIET_CASE)]),
     ]  # fmt: skip
@@ -281,9 +298,17 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         get_principal,
         get_principal_names,
         get_trend_store,
+        get_dossiers,
+        get_saved_results,
         get_typology_rules,
         get_working_set,
     )
+    from services.api.dossier_service import DossierService
+    from services.api.dossiers import InMemoryDossiers, started
+    from services.api.saved_result_service import SavedResultService
+    from services.api.saved_results import InMemorySavedResults
+
+    from ontology.yardstick import load_phia_yardstick
 
     scheme = packs_world._scheme()
     out: dict[str, Any] = {}
@@ -294,7 +319,22 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         made = iter(f"item-{golden.world}-made-{n}" for n in range(1, 100))
         monkeypatch.setattr(packs, "new_id", lambda made=made: next(made))
         give = packs_world._giving
+        # FC7: the dossiers and saved results, the real services over in-memory stores, ids and times fixed.
+        graph = packs_world.NothingCited()
+        results = SavedResultService(InMemorySavedResults(), graph, scheme, now=lambda: _SAVED, new_id=lambda: RESULT)
+        dossier_store = InMemoryDossiers()
+        if golden.world not in ("trends-nodossier", "quiet"):
+            asyncio.run(dossier_store.create(CASE, DOSSIER, "trend-reader-official", _SAVED, started("Ferries carry the parcels")))
+
+        async def no_questions(_case: str) -> set[str]:
+            return set()
+
+        entries = iter(f"entry-{golden.world}-{n}" for n in range(1, 100))
+        dossiers = DossierService(dossier_store, graph, scheme, load_phia_yardstick().labels(), questions=no_questions,
+                                  results=results.readable, now=lambda: _SAVED, new_id=lambda entries=entries: next(entries))  # fmt: skip
         app.dependency_overrides.update({
+            get_saved_results: give(results),
+            get_dossiers: give(dossiers),
             get_principal: give(reader.principal),
             get_investigations: give(packs_world.Cases(reader)),
             get_pack_store: give(pack_store),

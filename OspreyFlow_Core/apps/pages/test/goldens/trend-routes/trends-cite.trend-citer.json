@@ -1,0 +1,282 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "event_types": [
+            "MET"
+          ],
+          "filters": [],
+          "group_by": null,
+          "id": "trend-ferry",
+          "interval": "week",
+          "investigation_id": "case-estuary",
+          "measure": "count",
+          "measure_field": null,
+          "outside_case_domains": false,
+          "source": "events",
+          "title": "Ferry crossings",
+          "updated_at": "2026-11-01T09:00:00Z",
+          "weeks": 8
+        },
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "event_types": [
+            "PAID_TOLL"
+          ],
+          "filters": [],
+          "group_by": null,
+          "id": "trend-tolls",
+          "interval": "week",
+          "investigation_id": "case-estuary",
+          "measure": "count",
+          "measure_field": null,
+          "outside_case_domains": true,
+          "source": "events",
+          "title": "Toll payments",
+          "updated_at": "2026-11-01T09:00:00Z",
+          "weeks": 8
+        },
+        {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "event_types": [
+            "CALLED"
+          ],
+          "filters": [],
+          "group_by": "caller",
+          "id": "trend-busy",
+          "interval": "week",
+          "investigation_id": "case-estuary",
+          "measure": "count",
+          "measure_field": null,
+          "outside_case_domains": false,
+          "source": "events",
+          "title": "Calls by caller",
+          "updated_at": "2026-11-01T09:00:00Z",
+          "weeks": 8
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/trends",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "as_of": "2026-11-23T09:00:00Z",
+        "definition": {
+          "event_types": [
+            "MET"
+          ],
+          "filters": [],
+          "group_by": null,
+          "interval": "week",
+          "measure": "count",
+          "measure_field": null,
+          "source": "events",
+          "title": "Ferry crossings",
+          "weeks": 8
+        },
+        "marking": "OFFICIAL",
+        "result": {
+          "classifications": [
+            "OFFICIAL"
+          ],
+          "events": 4,
+          "handlings": [
+            {
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "originator": "unit-1",
+              "owning_unit": "unit-1"
+            }
+          ],
+          "interval": "week",
+          "measure": "count",
+          "points": [
+            {
+              "period_start": "2026-10-12T00:00:00Z",
+              "series": null,
+              "value": 1.0
+            },
+            {
+              "period_start": "2026-10-19T00:00:00Z",
+              "series": null,
+              "value": 2.0
+            },
+            {
+              "period_start": "2026-11-02T00:00:00Z",
+              "series": null,
+              "value": 1.0
+            }
+          ],
+          "series": [],
+          "total": 4.0,
+          "unvalued": 0
+        },
+        "window_start": "2026-09-28T09:00:00Z"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/trends/trend-ferry/figures",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "dossiers": [
+          {
+            "against_count": 0,
+            "for_count": 0,
+            "hypothesis": "Ferries carry the parcels",
+            "id": "dossier-harbour",
+            "last_at": "2026-11-01T09:00:00Z",
+            "last_by": "trend-reader-official",
+            "last_by_name": null,
+            "question_id": null,
+            "started_at": "2026-11-01T09:00:00Z",
+            "started_by": "trend-reader-official",
+            "started_by_name": null,
+            "status": "working",
+            "versions": 1
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-estuary/dossiers",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "found": {
+          "as_of": "2026-11-23T09:00:00Z",
+          "definition": {
+            "event_types": [
+              "MET"
+            ],
+            "filters": [],
+            "group_by": null,
+            "interval": "week",
+            "measure": "count",
+            "measure_field": null,
+            "source": "events",
+            "title": "Ferry crossings",
+            "weeks": 8
+          },
+          "marking": "OFFICIAL",
+          "result": {
+            "classifications": [
+              "OFFICIAL"
+            ],
+            "events": 4,
+            "handlings": [
+              {
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "originator": "unit-1",
+                "owning_unit": "unit-1"
+              }
+            ],
+            "interval": "week",
+            "measure": "count",
+            "points": [
+              {
+                "period_start": "2026-10-12T00:00:00Z",
+                "series": null,
+                "value": 1.0
+              },
+              {
+                "period_start": "2026-10-19T00:00:00Z",
+                "series": null,
+                "value": 2.0
+              },
+              {
+                "period_start": "2026-11-02T00:00:00Z",
+                "series": null,
+                "value": 1.0
+              }
+            ],
+            "series": [],
+            "total": 4.0,
+            "unvalued": 0
+          },
+          "window_start": "2026-09-28T09:00:00Z"
+        },
+        "id": "result-cite-1",
+        "inputs": {
+          "trend_id": "trend-ferry"
+        },
+        "kind": "trend",
+        "marking": "OFFICIAL",
+        "saved_at": "2026-11-01T09:00:00Z",
+        "saved_by": "trend-reader-citer",
+        "saved_by_name": null,
+        "summary": "4 events over 8 weeks",
+        "title": "Ferry crossings"
+      },
+      "json": {
+        "kind": "trend",
+        "trend_id": "trend-ferry"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/results",
+      "query": {},
+      "status": 201
+    },
+    {
+      "body": {
+        "conclusion": null,
+        "entries": [
+          {
+            "comment": "",
+            "detail": "4 events over 8 weeks",
+            "id": "entry-trends-cite-1",
+            "kind": "result",
+            "latest_version": null,
+            "marking": "OFFICIAL",
+            "ref": "result-cite-1",
+            "side": "for",
+            "title": "Ferry crossings",
+            "version": null
+          }
+        ],
+        "folded": false,
+        "gaps": [],
+        "hypothesis": "Ferries carry the parcels",
+        "id": "dossier-harbour",
+        "latest_version": 2,
+        "made_at": "2026-11-01T09:00:00Z",
+        "made_by": "trend-reader-citer",
+        "made_by_name": null,
+        "marking": "OFFICIAL",
+        "published": [],
+        "question_id": null,
+        "restored_from": null,
+        "started_at": "2026-11-01T09:00:00Z",
+        "started_by": "trend-reader-official",
+        "started_by_name": null,
+        "status": "working",
+        "version": 2
+      },
+      "json": {
+        "comment": "",
+        "result_id": "result-cite-1",
+        "side": "for"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-estuary/dossiers/dossier-harbour/results",
+      "query": {},
+      "status": 201
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "editor",
+  "reader": "trend-citer",
+  "route": "trend-routes",
+  "world": "trends-cite",
+  "written_by": "python -m scripts.page_goldens --write trend-routes"
+}
