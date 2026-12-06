@@ -485,3 +485,23 @@ async def test_reopening_makes_a_new_working_version_and_the_published_one_stays
     working = await _start(store, case, "Still working")
     with pytest.raises(NotClosedError):
         await store.change(case, working, PRIYA, NOW, _plain(reopened_content))
+
+
+async def test_a_restore_cannot_close_a_citation_loop(store: DossierStorage) -> None:
+    """The review's M1, step by step: a restore brings back a citation, and it is checked as a new citation is."""
+    case = new_id()
+    a = await _start(store, case, "A")
+    b = await _start(store, case, "B")
+    cited = await store.change(case, a, PRIYA, NOW, lambda c, look: with_citation(c, a, _cite(b, 1), look))  # A v2
+    await store.change(case, a, PRIYA, NOW, _plain(lambda c: without_entry(c, cited.content.entries[0].id)))  # A v3
+    await store.change(case, b, PRIYA, NOW, lambda c, look: with_citation(c, b, _cite(a, 3), look))  # B cites A v3
+    with pytest.raises(CitationLoopError):
+        await store.restore(case, a, 2, PRIYA, LATER)  # would bring back A -> B while B -> A
+    latest = await store.latest(case, a)
+    assert latest is not None and latest.version == 3
+    # A restore bringing back a citation that makes no loop is kept.
+    c = await _start(store, case, "C")
+    pinned = await store.change(case, c, PRIYA, NOW, lambda x, look: with_citation(x, c, _cite(b, 1), look))
+    await store.change(case, c, PRIYA, NOW, _plain(lambda x: without_entry(x, pinned.content.entries[0].id)))
+    back = await store.restore(case, c, 2, PRIYA, LATER)
+    assert [(e.ref, e.version) for e in back.content.entries] == [(b, 1)]
