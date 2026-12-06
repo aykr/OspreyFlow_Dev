@@ -209,3 +209,31 @@ def test_doctor_reads_the_gpu_model_its_memory_and_the_smaller_model_from_the_ca
     assert not literals & {m.name for m in catalogue.models}, (
         "doctor names a model of its own"
     )
+
+
+def _string_literals(path: str) -> set[str]:
+    import ast
+
+    tree = ast.parse(Path(path).read_text(encoding="utf-8"))
+    return {
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    }
+
+
+def test_an_install_says_each_extraction_models_size_from_the_catalogue() -> None:
+    """What an install says while it waits (build order step 25 (a)): the size is the catalogue's
+    download, in GB to one place, for every model the catalogue gives extraction; the module names
+    no model of its own."""
+    from harness import model_downloads
+
+    catalogue = load_catalogue()
+    for model in catalogue.for_job("extraction"):
+        size = f"({model.download_bytes / 1e9:.1f} GB)"
+        assert f"{model.name} {size}" in model_downloads.downloading_words(
+            model.name
+        ), model.name
+    assert not _string_literals(model_downloads.__file__) & {
+        m.name for m in catalogue.models
+    }
