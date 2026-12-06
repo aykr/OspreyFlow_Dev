@@ -247,6 +247,13 @@ ROUTE_RIGHTS = {
     "remove_link_note_route": "edit_graph",
     # ADR-128 decision 3: the brief is read by anyone who may read the case, edited by its Author.
     "get_case_brief_route": "investigate",
+    # R97 (FS5): the case's purpose and questions, read as the brief is, changed by its Author.
+    "get_case_purpose_route": "investigate",
+    "set_case_purpose_route": "work_cases",
+    "add_case_question_route": "work_cases",
+    "edit_case_question_route": "work_cases",
+    "remove_case_question_route": "work_cases",
+    "set_case_question_status_route": "work_cases",
     "set_brief_priority_route": "work_cases",
     "add_brief_requirement_route": "work_cases",
     "edit_brief_requirement_route": "work_cases",

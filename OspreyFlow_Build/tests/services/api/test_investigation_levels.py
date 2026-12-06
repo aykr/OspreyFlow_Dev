@@ -129,6 +129,14 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/brief/requirements/{requirement_id}/status"): A,
     ("POST", P + "/brief/requirements/{requirement_id}/attachments"): A,
     ("DELETE", P + "/brief/requirements/{requirement_id}/attachments/{kind}/{attachment_id}"): A,
+    # The case's purpose and questions (R97, FS5): anyone who may read the case reads them; its
+    # Author changes them.
+    ("GET", P + "/purpose"): V,
+    ("PUT", P + "/purpose"): A,
+    ("POST", P + "/purpose/questions"): A,
+    ("PUT", P + "/purpose/questions/{question_id}"): A,
+    ("DELETE", P + "/purpose/questions/{question_id}"): A,
+    ("PUT", P + "/purpose/questions/{question_id}/status"): A,
     # Changing a link (ADR-080) changes the case; reading a link's history is a read of it.
     ("POST", P + "/links/{edge_id}/change"): E,
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change
