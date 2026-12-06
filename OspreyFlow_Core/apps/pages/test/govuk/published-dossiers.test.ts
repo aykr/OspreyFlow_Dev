@@ -116,6 +116,10 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(page.text).not.toContain("Withdraw");
     expect(page.text).not.toContain("Source 41");
     await checkPage(page);
+    // Review S1: Withdraw is offered as the route allows it, by level as well as right: a Viewer holding record_assessment is not.
+    const viewer = await signedIn("vic");
+    const theirs = await open(viewer, LIST);
+    expect(rows(mainOf(theirs.html)).map((r) => r[3])).toEqual([""]);
     // R131 (S2): a version reopened after the publication that cites what they may not see takes nothing from them: the list
     // and the read are decided by the published version and those before it. The working dossier is still not theirs (R120).
     const world = publishedWorld();
