@@ -168,7 +168,8 @@ def test_the_add_from_the_list_route(client: tuple[TestClient, MapAdmin]) -> Non
 
 def test_the_deployment_config_takes_the_list_and_ships_it_empty() -> None:
     """`osprey.yaml` is validated whole (`OspreyConfig`, extra keys forbidden): the list is a field of its own, each entry a
-    `MapProvider`, and the committed file names it, empty, so the owner sees where it goes (R105: empty in 0.7.5)."""
+    `MapProvider`; the committed file holds no approved server (R105: empty in 0.7.5). The committed `osprey.yaml` is the owner's
+    file, never staged by a lane, so naming the key there, empty, is an owner diff."""
     from schemas.deployment import OspreyConfig
 
     held = OspreyConfig.model_validate({"map_approved_servers": [LISTED]})
@@ -177,5 +178,5 @@ def test_the_deployment_config_takes_the_list_and_ships_it_empty() -> None:
         OspreyConfig.model_validate({"map_approved_servers": [{"id": "no-licence", "label": "x"}]})
     committed = Path(__file__).resolve().parents[4] / "OspreyFlow_Core" / "osprey.yaml"
     raw = yaml.safe_load(committed.read_text())
-    assert raw["map_approved_servers"] == []
+    assert raw.get("map_approved_servers", []) == []
     assert OspreyConfig.model_validate(raw).map_approved_servers == []

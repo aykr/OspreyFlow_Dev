@@ -60,7 +60,7 @@ from schemas.appearance import (
     SignInSentence,
 )
 from schemas.domain import BUILT_IN_GRADING_SCHEMES, GradingSchemeAnswer
-from schemas.mapconfig import MapConfig
+from schemas.mapconfig import MapConfig, MapProvider
 from schemas.sources import (
     ATHENA_NAME,
     AWS_REGION,
@@ -2148,6 +2148,11 @@ class OspreyConfig(BaseModel):
     )
     network: NetworkConfig = Field(default_factory=NetworkConfig)
     map: MapConfig | None = Field(default=None, description="Default: none declared")
+    #: R105 (ADR-147 Amendment 7): the tile servers *Admin › Maps* may add, kept by the owner here
+    #: and never under `map:` (which the maps file replaces). Empty in 0.7.5: the map is the tile pack.
+    map_approved_servers: list[MapProvider] = Field(
+        default_factory=list, description="Default: none (the map is the deployment's tile pack)"
+    )
     reporting: ReportingConfig = Field(default_factory=ReportingConfig)
     monitoring: MonitoringConfig = Field(default_factory=MonitoringConfig)
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)

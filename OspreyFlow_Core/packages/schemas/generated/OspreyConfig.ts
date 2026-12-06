@@ -441,6 +441,10 @@ export type Style = string | null;
  */
 export type Attribution = string;
 /**
+ * Default: none (the map is the deployment's tile pack)
+ */
+export type MapApprovedServers = MapProvider[];
+/**
  * Default: false — run report-sync
  */
 export type Sync = boolean;
@@ -694,6 +698,7 @@ export interface OspreyConfig {
    * Default: none declared
    */
   map?: MapConfig | null;
+  map_approved_servers?: MapApprovedServers;
   reporting?: ReportingConfig;
   monitoring?: MonitoringConfig;
   connectors?: ConnectorsConfig;
