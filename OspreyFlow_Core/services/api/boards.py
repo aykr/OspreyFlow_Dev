@@ -187,9 +187,8 @@ class Boards:
         its drawer.
 
         Two writes, not one (the FS1 review, S5): should the second fail, the item is held with no
-        submission until the next start, whose migration gives it one, *Added* by its drawer (and
-        marked the migration's, so with the owner's Q2 switch closed it would still be
-        promotable)."""
+        submission until the next start, whose migration gives it one, *Added* by its drawer, and
+        not marked as held before submitted data began (`submissions.py`'s `connect`)."""
         await self.items.add(item, watch)
         if self.submissions is not None:
             await self.submissions.add(

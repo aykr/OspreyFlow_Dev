@@ -313,7 +313,8 @@ CREATE INDEX IF NOT EXISTS submission_events_by_item ON submission_events (item_
 #: FS1's migration: each board item a deployment already holds, not withdrawn, becomes a submission
 #: once: one promoted *Merged* (by the promotion that wrote it, `MIGRATED`), the rest *Added* by
 #: their author. Run at every start under the lock; an item already held is left alone (`ON CONFLICT
-#: DO NOTHING`), so a second start migrates nothing twice.
+#: DO NOTHING`), so a second start migrates nothing twice. `$1` is whether this is the first start:
+#: only then are the items marked `migrated` (held before submitted data began).
 _MIGRATE_BOARD_ITEMS_SQL = f"""
 WITH made AS (
     INSERT INTO submission_states
@@ -322,7 +323,7 @@ WITH made AS (
            CASE WHEN promoted_at IS NULL THEN 'added' ELSE 'merged' END,
            author, created_at,
            CASE WHEN promoted_at IS NULL THEN NULL ELSE '{MIGRATED}' END,
-           promoted_at, true
+           promoted_at, $1::boolean
     FROM board_items
     WHERE withdrawn_at IS NULL
     ON CONFLICT (item_id) DO NOTHING
@@ -354,9 +355,14 @@ class PostgresSubmissionStore:
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=4)
         async with pool.acquire() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(94094)")
+            # The start that makes the table is when submitted data begins: only its migration's
+            # items were held before it (`migrated`, which the owner's Q2 switch reads). A later
+            # start's migration gives an item whose submission write failed an ordinary *Added*
+            # row (the FS1 recheck, S-D).
+            first = await conn.fetchval("SELECT to_regclass('submission_states')") is None
             await conn.execute(_BOOTSTRAP_SQL)
             if await conn.fetchval("SELECT to_regclass('board_items')") is not None:
-                await conn.execute(_MIGRATE_BOARD_ITEMS_SQL)
+                await conn.execute(_MIGRATE_BOARD_ITEMS_SQL, first)
         return cls(pool)
 
     async def close(self) -> None:
