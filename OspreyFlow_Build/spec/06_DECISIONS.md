@@ -34608,11 +34608,20 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    at Editor too was put to the adviser (it would widen who writes rules) and is not built.
    (`test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule`, one Author as under R90: red with make-live at
    Author, when only the writer held the level.)
+   **After the review of 13:40** (`~/v075-reports/2026-12-06_1340_review-rule-ed-conduit.md`): nothing waits any more, so
+   the store's second-person branch of *Make live* is removed, with the route's `rule_make_live_proposed` audit, the
+   tested-draft branches of approve and reject, and `waits_to_go_live`; approve and reject now ask the administrator, for a
+   whole-deployment change alone. A make-live **left waiting by the flow before this amendment** (any deployment that used a
+   `second_person_reviews` dataset since L2.11 can hold one; the Preview had no demo rules before WP-DEMO's) is sent back
+   to its draft, its test kept, by the rule store's bootstrap at the Conduit's next start, for another holder to deploy
+   (S6). The offer's `second_person` is always false, and the pages no longer say a rule waits (M2).
 2. **Preview within the rule's one dataset** (the conductor, 12:57). `POST …/rules/preview` takes `dataset_id`, one of the
    case's own sources or composites (any other is refused exactly as one that does not exist, 404, rule 3), and then runs as
    *Test* does: the reader narrowed to the dataset's reach (`rule_reach`) and the sentence checked against the dataset's live
    model. A match in another dataset of the same case is not counted. Left out, the preview runs over the reader's reach in the
-   case, as before (the React builder's call).
+   case, as before (the React builder's call). After the review: the reach is the rule's dataset **intersected** with the
+   reader's own, never replaced (S4), in Preview and in Test alike; a named screening list is read within the rule's dataset
+   as Test reads it, another dataset's refused as a missing list (M1).
 3. **The pages (GOV.UK).** On a draft (`/rules?case=…&draft=…`): its conditions and its count said in words, each changed on
    a page of its own (`&condition=new`, `&count=1`; closed choices as radios, REQ-006) and removed by its own button; every
    save is the draft's own route with the frame and everything else as saved. The page's own checks say a test that does not
@@ -34621,8 +34630,12 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    dataset), *Test over the last 30 days*, and *Deploy the rule*, drawn only for a holder of `deploy_rules` who did not write
    the draft, once it is tested; the writer reads who deploys it. A rule's page links to a waiting draft; a draft is said to
    never run, on its page and on All alert rules ("Draft: never runs"). Drawing is never the gate: the routes refuse.
-4. **Still to build in RULE-ED** (in this order, each landing alone if time runs short): part 2, the one link (the five
-   relationship kinds); parts 4 and 5, a drawn area and a rule over several items as a drawn pattern. Part 5 needs the
+4. **The rest of RULE-ED.** Built since: part 2, the one link (linked, within steps, on a hotlist, on a screening list),
+   each kind on its own page; part 4, present at a place inside a drawn area, its corners typed (drawing it on a map with
+   scripts on is not yet built); part 5's routes, `POST …/rules/drafts/pattern` and `PUT …/rules/{id}/draft/pattern`
+   (Author, `author_rules`): a rule over several items names one of its writer's own saved patterns (any other 404
+   `pattern_not_found`) on the case's own dataset, keeps no `.bpmn` or `.dmn` (Amendment 5's codec writes a sentence), and
+   is tested by matching it as the tester within the dataset (`judge_pattern`), then deployed as any draft. As first planned: part 5 needs the
    editor's draft routes to take a saved pattern as well as a sentence (check 2 of B1's sizing: today a case's pattern rule is
    refused, 409 `use_the_rule_editor`): conformance and route tests first, recorded here when built.
 5. **Tests.** Conduit (`tests/services/api/test_rule_editor_routes.py`, the real rule store on Postgres):

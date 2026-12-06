@@ -160,7 +160,8 @@ export async function newRuleGet(req: Request, res: Response, caseId: string): P
   if (datasetId === undefined && only === undefined) {
     return draw(res, 200, {
       kind: "choose", caseId, action: RULES_PATH, back: rulesHref(caseId),
-      offers: form.offers.map((o) => ({ value: o.id, label: o.name, hint: o.secondPerson ? DRAFT_WORDS.secondPerson : undefined })),
+      // ADR-146 Amendment 9: making a rule live never waits (its deployer is the second person), so no dataset is said to.
+      offers: form.offers.map((o) => ({ value: o.id, label: o.name })),
     });
   }
   const offer = only ?? form.offers.find((o) => o.id === datasetId);

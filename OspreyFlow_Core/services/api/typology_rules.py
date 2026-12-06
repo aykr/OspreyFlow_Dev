@@ -108,6 +108,10 @@ ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS tested_by TEXT;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS tested_days INTEGER;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS would_raise INTEGER;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS asked_by TEXT;
+-- ADR-146 Amendment 9 (the review's S6): a tested draft's make-live left waiting by the flow before
+-- R113 goes back to its draft, its test kept, for another holder of Deploy alert rules to deploy.
+UPDATE typology_rule_versions SET status = 'draft', asked_by = NULL
+    WHERE status = 'pending' AND tested_at IS NOT NULL;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS bpmn BYTEA;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS dmn BYTEA;
 CREATE UNIQUE INDEX IF NOT EXISTS typology_rule_versions_one_draft
@@ -491,8 +495,9 @@ class TypologyRuleStore:
             if row is None:
                 raise RuleChangeRefused("nothing waiting for approval on this rule")
             waiting = _row_to_version(row)
-            # ADR-146 decision 3: neither the draft's author nor whoever asked for it to go live.
-            if principal.id in (waiting.proposed_by, row["asked_by"]):
+            # Never the change's proposer. (A tested draft never waits since ADR-146 Amendment 9:
+            # its deployer is the second person; the bootstrap sends any left waiting to draft.)
+            if principal.id == waiting.proposed_by:
                 raise OwnChangeRefused(
                     "you proposed this change; a second person with the right must approve it"
                 )
@@ -506,12 +511,6 @@ class TypologyRuleStore:
                 budget_ms=waiting.budget_ms,
             )  # fmt: skip
             if waiting.action == "deploy":
-                if waiting.tested_at is not None:
-                    # A make-live (ADR-146 decision 3): the version approved is the one that runs.
-                    author = principal.model_copy(update={"id": waiting.proposed_by})
-                    await self._apply(
-                        conn, rule, spec, author, waiting.version, dataset=rule.dataset_id
-                    )
                 await conn.execute(
                     "UPDATE typology_rules SET status = 'active' WHERE id = $1", rule.id
                 )
@@ -531,43 +530,24 @@ class TypologyRuleStore:
         self, rule_id: str, investigation_id: str, principal: Principal, reason: str
     ) -> TypologyRule:
         """The waiting change is turned down, with the reason, and the rule stays as it was. A
-        rejected deployment never ran: it is retired. Its proposer may withdraw it this way. A
-        tested draft asked to go live (ADR-146 decision 3) goes back to its draft, with the
-        reason."""
+        rejected deployment never ran: it is retired. Its proposer may withdraw it this way. (A
+        tested draft never waits since ADR-146 Amendment 9.)"""
         rule = await self.get_listed(rule_id, investigation_id, principal)
         now = datetime.now(UTC)
         async with self._pool.acquire() as conn, conn.transaction():
-            asked = await conn.fetchrow(
-                "SELECT proposed_by, asked_by FROM typology_rule_versions "
-                "WHERE rule_id = $1 AND status = 'pending' AND tested_at IS NOT NULL FOR UPDATE",
-                rule.id,
-            )
-            if asked is not None and principal.id in (asked["proposed_by"], asked["asked_by"]):
-                # ADR-146 Amendment 6 point 4: decided by another, never its author or the asker.
-                raise OwnChangeRefused(
-                    "you wrote this draft or asked for it to go live; another Author decides it"
-                )
-            back = await conn.fetchrow(
-                "UPDATE typology_rule_versions SET status = 'draft', asked_by = NULL, words = $2 "
-                "WHERE rule_id = $1 AND status = 'pending' AND tested_at IS NOT NULL "
-                "RETURNING version",
-                rule.id, reason,
+            row = await conn.fetchrow(
+                "UPDATE typology_rule_versions SET status = 'rejected', decided_by = $2, "
+                "decided_at = $3, words = $4 WHERE rule_id = $1 AND status = 'pending' "
+                "RETURNING action",
+                rule.id, principal.id, now, reason,
             )  # fmt: skip
-            if back is None:
-                row = await conn.fetchrow(
-                    "UPDATE typology_rule_versions SET status = 'rejected', decided_by = $2, "
-                    "decided_at = $3, words = $4 WHERE rule_id = $1 AND status = 'pending' "
-                    "RETURNING action",
-                    rule.id, principal.id, now, reason,
+            if row is None:
+                raise RuleChangeRefused("nothing waiting for approval on this rule")
+            if row["action"] == "deploy":
+                await conn.execute(
+                    "UPDATE typology_rules SET status = 'retired', retired_at = $2 WHERE id = $1",
+                    rule.id, now,
                 )  # fmt: skip
-                if row is None:
-                    raise RuleChangeRefused("nothing waiting for approval on this rule")
-                if row["action"] == "deploy":
-                    await conn.execute(
-                        "UPDATE typology_rules SET status = 'retired', retired_at = $2 "
-                        "WHERE id = $1",
-                        rule.id, now,
-                    )  # fmt: skip
         return await self._read(rule.id)
 
     async def versions(
@@ -728,11 +708,11 @@ class TypologyRuleStore:
         return _row_to_version(row)
 
     async def make_live(
-        self, rule_id: str, investigation_id: str, principal: Principal, *, second_person: bool
+        self, rule_id: str, investigation_id: str, principal: Principal
     ) -> TypologyRule:
-        """The tested draft goes live: at once, or, where the dataset's policy asks for a second
-        person (ADR-145 A3), on another person's approval, the rule running as it stood meanwhile.
-        Either way the rule then runs as the draft's author."""
+        """The tested draft goes live at once, deployed by someone who did not write it (ADR-146
+        Amendment 9: the deployer is the second person); the rule then runs as the draft's
+        author."""
         rule = await self.get_listed(rule_id, investigation_id, principal)
         if rule.status == "retired":
             raise RuleChangeRefused("a retired rule cannot be made live")
@@ -755,42 +735,19 @@ class TypologyRuleStore:
                 )
             if draft.tested_at is None:
                 raise RuleUntested("a rule goes live only once its draft is tested")
-            if second_person:
-                await conn.execute(
-                    "UPDATE typology_rule_versions SET status = 'pending', asked_by = $3 "
-                    "WHERE rule_id = $1 AND version = $2",
-                    rule.id, draft.version, principal.id,
-                )  # fmt: skip
-            else:
-                await conn.execute(
-                    "UPDATE typology_rule_versions SET status = 'applied', asked_by = $3, "
-                    "decided_by = $3, decided_at = $4 WHERE rule_id = $1 AND version = $2",
-                    rule.id, draft.version, principal.id, now,
-                )  # fmt: skip
-                spec = TypologyRuleInput(
-                    name=draft.name, params=draft.params, trigger=draft.trigger,
-                    budget_ms=draft.budget_ms,
-                )  # fmt: skip
-                author = principal.model_copy(update={"id": draft.proposed_by})
-                await self._apply(conn, rule, spec, author, draft.version, dataset=rule.dataset_id)
-                await conn.execute(
-                    "UPDATE typology_rules SET status = 'active' WHERE id = $1", rule.id
-                )
+            await conn.execute(
+                "UPDATE typology_rule_versions SET status = 'applied', asked_by = $3, "
+                "decided_by = $3, decided_at = $4 WHERE rule_id = $1 AND version = $2",
+                rule.id, draft.version, principal.id, now,
+            )  # fmt: skip
+            spec = TypologyRuleInput(
+                name=draft.name, params=draft.params, trigger=draft.trigger,
+                budget_ms=draft.budget_ms,
+            )  # fmt: skip
+            author = principal.model_copy(update={"id": draft.proposed_by})
+            await self._apply(conn, rule, spec, author, draft.version, dataset=rule.dataset_id)
+            await conn.execute("UPDATE typology_rules SET status = 'active' WHERE id = $1", rule.id)
         return await self._read(rule.id)
-
-    async def waits_to_go_live(
-        self, rule_id: str, investigation_id: str, principal: Principal
-    ) -> bool:
-        """Whether the change waiting on the rule is a tested draft asked to go live (ADR-146
-        decision 3), not a whole-deployment rule's change (ADR-133 decision 7)."""
-        rule = await self.get_listed(rule_id, investigation_id, principal)
-        async with self._pool.acquire() as conn:
-            found = await conn.fetchval(
-                "SELECT 1 FROM typology_rule_versions "
-                "WHERE rule_id = $1 AND status = 'pending' AND tested_at IS NOT NULL",
-                rule.id,
-            )
-        return found is not None
 
     async def rule_files(self, rule_id: str, version: int) -> RuleFiles | None:
         """The files saved beside one version, for *Export*. The caller has read the rule within

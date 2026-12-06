@@ -1,8 +1,8 @@
 """The rule editor's routes (`spec/06_DECISIONS.md` ADR-146 decision 3 and Amendment 6, L2.11), with
 the real rule store on Postgres, connected inside the app's own event loop: a rule is saved as a
 draft on one of the case's own datasets, never moved; it is tested over its dataset's last 30 days as
-the person testing; it goes live only once tested and, under a second-person policy, only on another
-Author's approval. Rule 4: every new route is refused without its right, outside the case and below
+the person testing; it goes live only once tested, deployed at once by a holder of Deploy alert rules
+at Editor who did not write it (ADR-146 Amendment 9: R113 and R90). Rule 4: every new route is refused without its right, outside the case and below
 its level. The codec is a stand-in on `app.state.rule_files` (rules-b's own is ADR-146 Amendment 5).
 
 What a mistake would do, and the case that catches it:
@@ -337,7 +337,7 @@ def test_the_writer_never_deploys_their_own_rule(policy: str) -> None:
 
 @pytest.mark.parametrize("policy", ["author_promotes", "second_person_reviews"])
 def test_another_holders_deploy_goes_live_at_once_under_either_policy(policy: str) -> None:
-    """R113 (ADR-146 Amendment 9): another holder of `deploy_rules` at the case's Author level deploys,
+    """R113 (ADR-146 Amendment 9): another holder of `deploy_rules` (at Editor, R90) deploys,
     and the rule goes live at once: that deployer is the second person, so a dataset's second-person
     policy is met with no third. Red with the policy still sending the deployer's Deploy to wait."""
     for w, client in _world(policy):
@@ -345,7 +345,8 @@ def test_another_holders_deploy_goes_live_at_once_under_either_policy(policy: st
         assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
         w.as_ = w.checker
         live = client.post(f"{_base(w)}/{rule_id}/make-live")
-        assert (live.status_code, live.json()["status"], live.json()["pending_action"]) == (200, "active", None), live.text
+        assert live.status_code == 200, live.text  # the status said first: a refusal shows its own words
+        assert (live.json()["status"], live.json()["pending_action"]) == ("active", None), live.text
         (entry,) = [e for e in w.audit.entries if e["action"] == "rule_made_live"]
         assert entry["principal"].id == w.checker.id
 
@@ -371,7 +372,8 @@ def test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule(policy: str
         assert client.post(f"{_base(w)}/{rule_id}/make-live").json()["error"] == "rule_writer_cannot_deploy"
         w.as_ = w.checker
         live = client.post(f"{_base(w)}/{rule_id}/make-live")
-        assert (live.status_code, live.json()["status"]) == (200, "active"), live.text
+        assert live.status_code == 200, live.text  # the status said first: a refusal shows its own words
+        assert live.json()["status"] == "active", live.text
 
 
 def test_a_preview_counts_only_the_rules_one_dataset(world: tuple[_World, TestClient]) -> None:
@@ -396,7 +398,8 @@ def test_a_preview_counts_only_the_rules_one_dataset(world: tuple[_World, TestCl
         assert one.json()["would_raise"] == 1, dataset
     for elsewhere in ("ds-other", "ds-drawn", "ds-missing"):
         refused = client.post(url, json={"sentence": LISTED, "dataset_id": elsewhere})
-        assert (refused.status_code, refused.json()["error"]) == (404, "dataset_not_found"), elsewhere
+        assert refused.status_code == 404, (elsewhere, refused.text)
+        assert refused.json()["error"] == "dataset_not_found", elsewhere
     w.as_ = w.outsider  # rule 4: no case of theirs, no preview on its dataset
     assert client.post(url, json={"sentence": LISTED, "dataset_id": "ds-1"}).status_code == 404
 
@@ -440,6 +443,11 @@ def test_another_cases_author_reaches_none_of_this_cases_rule(world: tuple[_Worl
                                ("POST", "reject", {"reason": "no"}),
                                ("PUT", "draft", {"name": "n", "dataset_id": "ds-1", "sentence": LISTED})):  # fmt: skip
         answer = client.request(method, f"{there}/{path}", json=body)
+        if path in ("approve", "reject"):
+            # ADR-146 Amendment 9: only a whole-deployment change waits, so these ask the administrator
+            # first, for every rule alike: a refusal that says nothing of this one.
+            assert answer.status_code == 403, path
+            continue
         assert (answer.status_code, answer.json().get("error")) == (404, "rule_not_found"), path
     w.as_ = w.author
     assert client.get(f"{_base(w)}/{rule_id}/draft").json()["name"] == "Okafor"

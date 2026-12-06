@@ -44,7 +44,6 @@ export const DRAFT_WORDS = {
   chooseTitle: "Which dataset does this rule watch?",
   // ADR-146 Amendment 8 (R109): asked only when the case reads more than one, and offering only the case's own.
   chooseHint: "A rule watches one of this case's datasets, and its dataset never changes. Its conditions are offered from that dataset's model.",
-  secondPerson: "Making a rule live on it waits for a second person's approval.",
   continue: "Continue",
   noDatasets: "This case has no dataset a rule can watch yet.",
   watches: (name: string): string => `Watches ${name}, a dataset this case reads. A rule's dataset never changes.`,

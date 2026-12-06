@@ -91,7 +91,8 @@ def test_preview_and_test_never_read_a_dataset_the_reader_does_not(world: tuple[
     preview = client.post(f"/v1/investigations/{w.case}/rules/preview", json={"sentence": LISTED, "dataset_id": "ds-1"})
     assert (preview.status_code, preview.json()["would_raise"]) == (200, 0), preview.text
     tested = client.post(f"{_base(w)}/{rule_id}/test")
-    assert (tested.status_code, tested.json()["would_raise"]) == (200, 0), tested.text
+    # The rule on ds-1 is out of this reader's reach: not found, or counted over nothing; never a count of ds-1.
+    assert tested.status_code == 404 or tested.json()["would_raise"] == 0, tested.text
 
 
 def test_a_narrowed_preview_counts_only_what_the_reader_may_see_is_audited_and_writes_nothing(

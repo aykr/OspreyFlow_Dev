@@ -178,6 +178,14 @@ describe("Preview, Test and Deploy on a draft (R113, parts 6, 7 and 8)", () => {
     expect(link?.getAttribute("href")).toBe(DRAFT);
   });
 
+  it("RE10: the dataset choice never says making the rule live waits for a second person (ADR-146 Amendment 9; the review's M2)", async () => {
+    const offers = recording(REC).answers.find((a) => a.request === `GET ${R}/datasets`)?.body as Record<string, unknown>[];
+    const two = [{ ...offers[0], second_person: true }, { ...offers[0], id: "ds-b4-radio", name: "Harbour radio log", second_person: true }];
+    const page = await openPage(`/rules?case=${CASE}&new=1`, { recording: with_({ [`GET ${R}/datasets`]: two }) });
+    expect(page.text).toContain("Which dataset does this rule watch?");
+    expect(page.text).not.toContain("waits for a second person");
+  });
+
   it("RE8: a draft is said never to run, on its page and on the list of every alert rule", async () => {
     const page = await openPage(DRAFT, { recording: REC });
     expect(page.text).toContain("A draft never runs.");

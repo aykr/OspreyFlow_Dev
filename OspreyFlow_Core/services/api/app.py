@@ -1103,7 +1103,7 @@ from .scheduler import (
     schedule_notice,
     validate_schedule,
 )
-from .screening import ListClearance, ScreeningListStore
+from .screening import ListClearance, ScreeningEntry, ScreeningListStore
 from .screening_refresh import (
     ListNotSubscribed,
     ListRefused,
@@ -18013,12 +18013,10 @@ async def approve_rule_change(
 ) -> TypologyRule:
     """ADR-133 decision 7, stage (d): a second person with the right approves the change waiting
     on a whole-deployment rule — its deployment, a new version, or its retirement. The person who
-    proposed it cannot. ADR-146 decision 3: a tested draft waiting to go live under its dataset's
-    second-person policy is approved by a holder of `deploy_rules` at the case's Author level,
-    never by its author or whoever asked; only a whole-deployment rule's change needs the
-    administrator."""
-    if not await typology_rules.waits_to_go_live(rule_id, investigation.id, principal):
-        _require_administrator(principal)
+    proposed it cannot. (Since ADR-146 Amendment 9 a tested draft never waits: it is deployed by
+    another holder of Deploy alert rules.)"""
+    # ADR-146 Amendment 9: a tested draft never waits; only a whole-deployment rule's change does.
+    _require_administrator(principal)
     try:
         rule = await typology_rules.approve(rule_id, investigation.id, principal)
     except OwnChangeRefused as refused:
@@ -18056,11 +18054,10 @@ async def reject_rule_change(
     audit: AuditDep,
 ) -> TypologyRule:
     """The change waiting on a whole-deployment rule turned down, with the reason — or withdrawn
-    by the person who proposed it. The rule stays as it was; a rejected deployment never runs. A
-    tested draft waiting to go live (ADR-146 decision 3) is sent back to its draft by the same
-    people who may approve it."""
-    if not await typology_rules.waits_to_go_live(rule_id, investigation.id, principal):
-        _require_administrator(principal)
+    by the person who proposed it. The rule stays as it was; a rejected deployment never runs.
+    (Since ADR-146 Amendment 9 a tested draft never waits.)"""
+    # ADR-146 Amendment 9: a tested draft never waits; only a whole-deployment rule's change does.
+    _require_administrator(principal)
     try:
         rule = await typology_rules.reject(rule_id, investigation.id, principal, body.reason)
     except OwnChangeRefused as refused:
@@ -18310,6 +18307,7 @@ async def read_rule_sentence(
     ],
 )
 async def preview_rule_sentence(
+    request: Request,
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
     graph: GraphDep,
@@ -18333,19 +18331,32 @@ async def preview_rule_sentence(
     of the case is not counted."""
     sentence = body.sentence
     reader, model = principal, ontology
+    named_list = None
     if body.dataset_id is not None:
         dataset = await rule_editor.declared_dataset(investigation.id, body.dataset_id, datasets)
-        reader = principal.model_copy(update={"datasets": rule_editor.rule_reach(dataset)})
+        reader = principal.model_copy(
+            update={"datasets": rule_editor.narrowed_reach(dataset, principal)}
+        )
         model = await rule_editor.dataset_ontology(
             dataset, ontology, datasets=datasets, models=models
         )
+        # The review's M1: a named list read within the rule's dataset, as Test reads it.
+        state = request.app.state
+
+        async def named_list(list_id: str, subject: str) -> list[ScreeningEntry]:
+            return await rule_editor.list_entries(
+                dataset, list_id, subject, datasets=datasets, models=models,
+                lists=getattr(state, "list_store", None),
+                rows_kept=getattr(state, "list_rows", None),
+            )  # fmt: skip
+
     check_sentence(sentence, model)
     preview = await preview_sentence(
         sentence, reader,
         await _sentence_context(
             sentence, reader, investigation.id, graph=graph, analytics=analytics,
             ontology=model, hotlists_store=hotlists_store, screening_lists=screening_lists,
-            influencers_store=influencers_store, scheme=handling_scheme,
+            influencers_store=influencers_store, scheme=handling_scheme, named_list=named_list,
         ),
     )  # fmt: skip
     await audit.record(
@@ -18804,7 +18815,7 @@ async def test_rule_draft(
             investigation.id, rule.dataset_id, datasets
         )
         pattern_tester = principal.model_copy(
-            update={"datasets": rule_editor.rule_reach(pattern_dataset)}
+            update={"datasets": rule_editor.narrowed_reach(pattern_dataset, principal)}
         )
         try:
             findings = await judge_pattern(
@@ -18830,7 +18841,9 @@ async def test_rule_draft(
     if draft is None or not isinstance(draft.params, SentenceRuleParams) or rule.dataset_id is None:
         raise RuleChangeRefused("this rule has no draft written as a sentence to test")
     dataset = await rule_editor.declared_dataset(investigation.id, rule.dataset_id, datasets)
-    tester = principal.model_copy(update={"datasets": rule_editor.rule_reach(dataset)})
+    tester = principal.model_copy(
+        update={"datasets": rule_editor.narrowed_reach(dataset, principal)}
+    )
     model = await rule_editor.dataset_ontology(dataset, ontology, datasets=datasets, models=models)
     sentence = draft.params.sentence
     check_sentence(sentence, model)
@@ -18888,15 +18901,13 @@ async def make_rule_live(
     if rule.dataset_id is None:
         raise RuleChangeRefused("this rule names no dataset; it is converted before it changes")
     dataset = await rule_editor.declared_dataset(investigation.id, rule.dataset_id, datasets)
-    second = False  # Amendment 9: the deployer, never the writer, is the second person.
-    made = await typology_rules.make_live(
-        rule_id, investigation.id, principal, second_person=second
-    )
+    # Amendment 9: the deployer, never the writer, is the second person, so nothing waits.
+    made = await typology_rules.make_live(rule_id, investigation.id, principal)
     await audit.record(
         principal=principal,
-        action="rule_make_live_proposed" if second else "rule_made_live",
+        action="rule_made_live",
         investigation_id=investigation.id,
-        resolved_query={"rule_id": rule_id, "version": made.pending_version or made.version,
+        resolved_query={"rule_id": rule_id, "version": made.version,
                         "dataset_id": dataset.id},
         result_cardinality=1,
     )  # fmt: skip
