@@ -1,6 +1,6 @@
 // The GOV.UK tree's Dossiers page by keyboard alone, with scripts on and with scripts off (FS2; `CLAUDE.md` rule 13; ADR-152 decision 6
 // and I4). Each case proves its actions end to end: a dossier started; an item added and another dossier cited, each chosen on its own
-// page; a saved result cited; a gap added, a conclusion saved and the dossier closed; an earlier version compared and restored; and a question marked answered
+// page; a saved result cited; a gap added, a conclusion saved, the dossier closed, published and reopened; an earlier version compared and restored; and a question marked answered
 // naming its dossier, then opened again. No `page.mouse`, no `.click()`, no script's focus on a field: Tab, Space, arrows, typing and
 // Enter only. The service is started for the `govuk` tree against a fixture that refuses what the real routes refuse and keeps what a
 // form saves.
@@ -89,6 +89,11 @@ async function startToClose(page: Page, base: string): Promise<void> {
   await press(page, page.getByRole("button", { name: "Supported", exact: true }));
   await expect(page.getByText("The dossier is closed as Supported.")).toBeVisible();
   await expect(page.getByText("This dossier is closed. It is read-only and stays in the case record.")).toBeVisible();
+  // Published, then reopened (FS4, R98).
+  await press(page, page.getByRole("button", { name: "Publish this version" }));
+  await expect(page.getByText("This version is published and frozen. Reports viewers can read it in Reports, Published.")).toBeVisible();
+  await press(page, page.getByRole("button", { name: "Reopen" }));
+  await expect(page.getByText("The dossier is open again.")).toBeVisible();
 }
 
 /** An earlier version compared, then restored; then a question answered naming its dossier, and opened again. */

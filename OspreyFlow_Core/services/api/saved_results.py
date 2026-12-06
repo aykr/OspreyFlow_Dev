@@ -20,9 +20,10 @@ its entry, so the dossier's own rule (`dossiers.py`) covers it too.
 - **Links.** Only a result's nodes are read again. `GraphPort` has no `get_edge` (a known gap), so
   a link reclassified upwards since the save is caught only by the handling it was saved with.
 - **A trend's events.** A trend keeps no nodes, so it has no second line at all: an event
-  reclassified upwards after the save stays counted for a reader below its new level, until the
-  trend is saved again. Rechecking needs a count of the trend's own fixed window as the reader, and
-  the trend's function counts back from now; that recount is a follow-up, not built.
+  reclassified upwards after the save stays counted in that saved result, for good, even for a
+  reader below its new level; a new save of the trend counts as the saver now may. Rechecking
+  needs a count of the trend's own fixed window as the reader, and the trend's function counts
+  back from now; that recount is a follow-up, not built.
 """
 
 from __future__ import annotations

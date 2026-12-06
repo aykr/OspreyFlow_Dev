@@ -231,7 +231,9 @@ describe("the case's Dossiers (FS2)", () => {
     expect(Array.from(takeOut).filter((b) => textIn(b) === "Take out").length).toBe(5); // four items and the cited analysis
     page = await submit(page, { button: "Supported" }, {});
     expect(page.text).toContain("The dossier is closed as Supported.");
-    expect(mainOf(page.html).querySelectorAll("form[method=post]")).toHaveLength(0);
+    // No change is offered once closed: only publishing this version and reopening (FS4).
+    const actions = Array.from(mainOf(page.html).querySelectorAll("form[method=post] input[name=action]")).map((i) => i.getAttribute("value"));
+    expect(actions).toEqual(["dossier-publish", "dossier-reopen"]);
     expect(page.text).toContain("This dossier is closed. It is read-only and stays in the case record.");
     expect(writes(w)).toEqual([
       `POST /v1/investigations/${CASE}/dossiers/d-handset/gaps`,

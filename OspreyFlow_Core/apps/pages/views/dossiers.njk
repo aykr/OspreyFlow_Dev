@@ -227,11 +227,22 @@
 {{ button({ text: words.supported, name: "status", value: "supported" }) }}
 {{ button({ text: words.notSupported, name: "status", value: "not_supported", kind: "secondary" }) }}
 </form>
-{% elif view.conclusion and view.conclusion.text %}
-<p>{{ view.conclusion.text }}</p>
-{% if view.conclusionWords %}<p>{{ words.confidence }}: <strong>{{ view.conclusionWords }}</strong></p>{% endif %}
 {% else %}
-<p>{{ words.noConclusion }}</p>
+{% if view.conclusion and view.conclusion.text %}<p>{{ view.conclusion.text }}</p>
+{% if view.conclusionWords %}<p>{{ words.confidence }}: <strong>{{ view.conclusionWords }}</strong></p>{% endif %}
+{% else %}<p>{{ words.noConclusion }}</p>
+{% endif %}
+{% if view.closed %}<p>{{ words.closedShort }}</p>
+{% if view.publishedNow %}<p>{{ tag({ text: words.publishedTag, kind: "good" }) }} {{ words.publishedWhere(view.dossier.version) }}</p>
+{% endif %}{% if view.mayPublish and not view.publishedNow %}<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-publish", caseId, view.dossier.id) }}
+{{ button({ text: words.publish }) }}
+</form>
+{% endif %}{% if view.mayReopen %}<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-reopen", caseId, view.dossier.id) }}
+{{ button({ text: words.reopen, kind: "secondary" }) }}
+</form>
+{% endif %}{% endif %}
 {% endif %}
 {% elif view.kind == "versions" %}
 {{ backLink({ href: listHref, text: words.backToList }) }}

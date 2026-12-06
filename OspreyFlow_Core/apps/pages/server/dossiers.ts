@@ -308,6 +308,8 @@ async function drawMode(req: Request, res: Response, conduit: Conduit, caseId: s
     if (purpose === undefined) return unreadable(res, caseId);
     const may = await offers(conduit, caseId);
     const open = may.change && dossier.status === "working" && dossier.version === dossier.latest_version;
+    // A closed dossier's current version: published, or offered for publishing; and reopening (FS4, R98).
+    const closedNow = may.change && dossier.status !== "working" && dossier.version === dossier.latest_version;
     const question = purpose.questions.find((q) => q.id === dossier.question_id);
     if (mode.kind === "question") {
       return draw(res, caseId, status, {
@@ -322,7 +324,8 @@ async function drawMode(req: Request, res: Response, conduit: Conduit, caseId: s
     }
     const typedConfidence = problem?.typed?.["confidence"] ?? dossier.conclusion?.confidence ?? "";
     return draw(res, caseId, status, {
-      kind: "dossier", ...base, ...head, mayChange: open,
+      kind: "dossier", ...base, ...head, mayChange: open, mayPublish: closedNow, mayReopen: closedNow,
+      publishedNow: dossier.published.includes(dossier.version),
       question: question?.text,
       questionHref: dossierHref(caseId, dossier.id, "&question=1"),
       sides: (["for", "against"] as const).map((side) => ({
@@ -503,6 +506,10 @@ async function callOf(conduit: Conduit, caseId: string, body: Record<string, unk
       const question = field(body, "question");
       return { method: "PUT", path: `${one}/question`, json: { question_id: question === "" ? null : question }, done: "question", from: { kind: "question", dossier }, back: to };
     }
+    case "dossier-publish":
+      return { method: "POST", path: `${one}/publish`, done: "published", from: at, back: to };
+    case "dossier-reopen":
+      return { method: "POST", path: `${one}/reopen`, done: "dossierReopened", from: at, back: to };
     case "dossier-restore": {
       const version = field(body, "version");
       return whole(version) ? { method: "POST", path: `${one}/restore`, json: { version: Number(version) }, done: "restored", from: { kind: "versions", dossier }, back: to } : undefined;

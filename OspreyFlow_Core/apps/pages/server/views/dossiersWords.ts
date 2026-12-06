@@ -104,6 +104,11 @@ export const DOSSIERS_WORDS = {
   supported: "Supported",
   notSupported: "Not supported",
   closed: "This dossier is closed. It is read-only and stays in the case record.",
+  closedShort: "Closed. Read-only.",
+  publish: "Publish this version",
+  publishedTag: "Published",
+  publishedWhere: (n: number): string => `Version ${n} is in Reports, Published.`,
+  reopen: "Reopen",
   // versions and compare
   versionsLede: "Every change is a version. Restoring brings an earlier version back as a new version, so nothing is lost.",
   versionsCaption: "Versions",
@@ -175,6 +180,8 @@ export const DOSSIERS_WORDS = {
     closedNotSupported: "The dossier is closed as Not supported.",
     question: "The question it addresses is saved.",
     restored: "The earlier version is restored as a new version.",
+    published: "This version is published and frozen. Reports viewers can read it in Reports, Published.",
+    dossierReopened: "The dossier is open again.",
     answered: "The question is marked answered.",
     reopened: "The question is open again.",
   },
@@ -286,6 +293,8 @@ export interface Dossier {
   started_by_name: string;
   made_by_name: string;
   made_at: string;
+  /** Its versions published and not withdrawn (FS4). */
+  published: number[];
 }
 
 export function dossierOf(body: unknown): Dossier | undefined {
@@ -311,6 +320,7 @@ export function dossierOf(body: unknown): Dossier | undefined {
     question_id: str(body["question_id"]) ? body["question_id"] : null, marking: body["marking"], entries, gaps, conclusion,
     started_by_name: str(body["started_by_name"]) ? body["started_by_name"] : "an analyst",
     made_by_name: str(body["made_by_name"]) ? body["made_by_name"] : "an analyst", made_at: str(body["made_at"]) ? body["made_at"] : "",
+    published: Array.isArray(body["published"]) ? (body["published"] as unknown[]).filter(num) : [],
   };
 }
 
