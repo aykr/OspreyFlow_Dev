@@ -13,7 +13,13 @@ Each invariant and the case that fails without it:
 - a case removed after it was chosen is no longer read (`test_a_removed_case_is_not_pulled`);
 - the Author's grant is gone: its route is refused and a grant row left from before opens nothing
   (`test_the_authors_grant_is_gone`);
-- a dashboard removed from Admin › Dashboards keeps no choice (`test_a_removed_dashboard_keeps_none`).
+- a dashboard removed from Admin › Dashboards keeps no choice (`test_a_removed_dashboard_keeps_none`);
+- the list names the live cases each dashboard of the reader's unit reads, by name only, and says
+  nothing of another unit's dashboard's cases, neither names nor a count (FE10; rules 3, 4 and 7:
+  `test_the_list_names_the_cases_only_for_your_units_dashboards`);
+- one dashboard, its unit and clearance, is read through the same unit gate as its cases: another
+  unit's and one that does not exist are the same 404, and the right is `manage_dashboards`
+  (FE10: `test_one_dashboard_is_read_through_its_unit`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -33,6 +39,7 @@ from services.api.app import (
     get_identity_admin,
     get_investigations,
     get_principal,
+    get_report_freshness,
 )
 from services.api.config import PostgresConfig
 from services.api.investigations import (
@@ -67,6 +74,13 @@ class _Directory:
 
     async def list_dashboards(self) -> list[DashboardIdentity]:
         return list(self.dashboards)
+
+
+class _NoFeed:
+    """Reporting is off: no dashboard has figures pulled."""
+
+    async def by_dashboard(self) -> dict[str, Any]:
+        return {}
 
 
 class _Audit:
@@ -111,6 +125,7 @@ async def call(
     app.dependency_overrides[get_audit] = lambda: w.audit
     app.dependency_overrides[get_investigations] = lambda: w.cases
     app.dependency_overrides[get_identity_admin] = lambda: w.directory
+    app.dependency_overrides[get_report_freshness] = _NoFeed
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://t"
@@ -193,3 +208,46 @@ async def test_a_removed_dashboard_keeps_none(world: SimpleNamespace) -> None:
     await call(world, ADMIN, "PUT", CASES, {"case_ids": [world.a]})
     await world.cases.revoke_everywhere(DASH.id, by=ADMIN)
     assert await world.cases.list_for(DASH) == []
+
+
+async def test_the_list_names_the_cases_only_for_your_units_dashboards(
+    world: SimpleNamespace,
+) -> None:
+    await call(world, ADMIN, "PUT", CASES, {"case_ids": [world.a, world.b]})
+    south = await call(world, FAR_ADMIN, "PUT", "/v1/admin/dashboards/osprey-dashboard-south/cases",
+                       {"case_ids": [world.theirs]})  # fmt: skip
+    assert south.status_code == 200, south.text
+    await world.cases.remove(world.b, by=ANALYST)
+    listed = await call(world, ADMIN, "GET", "/v1/admin/dashboards")
+    assert listed.status_code == 200, listed.text
+    reads = {d["client_id"]: d["cases_read"] for d in listed.json()}
+    assert reads == {"osprey-dashboard-north": ["Fenwick Moor throw-overs"],
+                     "osprey-dashboard-south": None}  # fmt: skip
+    # Another unit's dashboard: neither its cases' names nor their ids, nor how many there are.
+    assert "South's case" not in listed.text and world.theirs not in listed.text
+    assert world.a not in listed.text, "names only: no case id reaches the wire"
+    far = await call(world, FAR_ADMIN, "GET", "/v1/admin/dashboards")
+    assert {d["client_id"]: d["cases_read"] for d in far.json()} == {
+        "osprey-dashboard-north": None, "osprey-dashboard-south": ["South's case"],
+    }  # fmt: skip
+    assert "Fenwick Moor" not in far.text
+
+
+async def test_one_dashboard_is_read_through_its_unit(world: SimpleNamespace) -> None:
+    await call(world, ADMIN, "PUT", CASES, {"case_ids": [world.a]})
+    one = await call(world, ADMIN, "GET", "/v1/admin/dashboards/osprey-dashboard-north")
+    assert one.status_code == 200, one.text
+    body = one.json()
+    assert (body["org_unit"], body["clearance"], body["cases_read"]) == (
+        NORTH, "OFFICIAL", ["Fenwick Moor throw-overs"],
+    )  # fmt: skip
+    south = await call(world, ADMIN, "GET", "/v1/admin/dashboards/osprey-dashboard-south")
+    nobody = await call(world, ADMIN, "GET", "/v1/admin/dashboards/osprey-dashboard-x")
+    assert (south.status_code, south.content) == (nobody.status_code, nobody.content)
+    assert south.status_code == 404
+    assert (await call(world, FAR_ADMIN, "GET", "/v1/admin/dashboards/osprey-dashboard-north")
+            ).status_code == 404  # fmt: skip
+    refused = await call(world, ANALYST, "GET", "/v1/admin/dashboards/osprey-dashboard-north")
+    assert refused.status_code == 403
+    assert refused.json()["detail"] == {"error": "right_required", "right": "manage_dashboards"}
+    assert "read_dashboard" in [r["action"] for r in world.audit.rows]
