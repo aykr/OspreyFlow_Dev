@@ -1,5 +1,5 @@
 {
-  "about": "Admin › maps, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=maps /admin?section=maps&provider=local-streets /admin?section=maps&provider=hosted-synthetic /admin?section=maps&provider=ogc-synthetic /admin?section=maps&add=1 /admin?section=maps&verify=1 /admin?section=maps&area=new /admin?section=maps&area=Depot%20north&action=remove /admin?section=maps&area=Supplier%20yard&action=remove /admin?section=maps&schedule=1 /admin?section=maps&prefetch=1 /admin?section=maps&provider=local-streets&edit=1 /admin?section=maps&provider=hosted-synthetic&action=remove-key /admin?section=maps&provider=hosted-synthetic&edit=1 /admin?section=maps&provider=hosted-synthetic&action=remove /admin?section=maps&provider=ogc-synthetic&edit=1 /admin?section=maps&provider=ogc-synthetic&action=remove",
+  "about": "Admin › maps, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=maps /admin?section=maps&provider=local-streets /admin?section=maps&provider=hosted-synthetic /admin?section=maps&provider=ogc-synthetic /admin?section=maps&add=1 /admin?section=maps&plan=site-fenwick&action=remove /admin?section=maps&plan=site-harwood&action=remove /admin?section=maps&verify=1 /admin?section=maps&area=new /admin?section=maps&area=Depot%20north&action=remove /admin?section=maps&area=Supplier%20yard&action=remove /admin?section=maps&schedule=1 /admin?section=maps&prefetch=1 /admin?section=maps&provider=local-streets&edit=1 /admin?section=maps&provider=hosted-synthetic&action=remove-key /admin?section=maps&provider=hosted-synthetic&edit=1 /admin?section=maps&provider=hosted-synthetic&action=remove /admin?section=maps&provider=ogc-synthetic&edit=1 /admin?section=maps&provider=ogc-synthetic&action=remove",
   "answers": [
     {
       "request": "GET /v1/admin/maps",
@@ -98,6 +98,18 @@
               "built_at": "2026-11-20T06:00:00Z"
             }
           ],
+          "files": [
+            {
+              "name": "basemap-demo-region.pmtiles",
+              "source": "file:///tiles/built/basemap-demo-region.pmtiles",
+              "used_by": null
+            },
+            {
+              "name": "basemap-synthetic.pmtiles",
+              "source": "file:///tiles/built/basemap-synthetic.pmtiles",
+              "used_by": "local-streets"
+            }
+          ],
           "glyphs_installed": true,
           "glyph_fonts": [
             "Noto Sans Regular"
@@ -171,6 +183,32 @@
             "provider": null,
             "changes": {},
             "outcome": "saved"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/maps/site-plans",
+      "status": 200,
+      "body": {
+        "plans": [
+          {
+            "id": "site-fenwick",
+            "label": "Fenwick Moor: the site plan",
+            "unit": "unit-north",
+            "added_by": "Priya Shah",
+            "added_at": "2026-11-20T10:00:00Z",
+            "pinned": true,
+            "case": "Fenwick Moor throw-overs"
+          },
+          {
+            "id": "site-harwood",
+            "label": "Harwood Grange: the site plan",
+            "unit": "unit-north",
+            "added_by": null,
+            "added_at": "2026-11-22T09:00:00Z",
+            "pinned": false,
+            "case": null
           }
         ]
       }

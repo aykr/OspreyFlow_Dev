@@ -61,6 +61,23 @@ export const ADMIN_MAPS_WORDS = {
     licence_id: "Enter the licence",
   } as Record<string, string>,
   checkedAndAdded: (label: string): string => `${label} is checked and added.`,
+  // Site plans (M2): every plan of the reader's units, and a removal after its question.
+  plansHeading: "Site plans",
+  plansLede: "Plans of a site, pinned onto a base map by three points. People add them in a case, in Maps and sites, with the right Add site plans; here you can see them all and remove one.",
+  // Every column is named, its links' too (an empty header is no name to a screen reader).
+  plansColumns: ["Site plan", "Unit", "Added", "Fit", "Used in", "Remove"],
+  pinned: "Pinned by three points",
+  notPinned: "Not pinned yet",
+  caseNotHeld: "A case not in your list",
+  added: (by: string | null, day: string): string => (by === null ? day : `${by}, ${day}`),
+  removePlan: "Remove",
+  noPlans: "No site plan of your units yet.",
+  plansUnread: "The site plans could not be read just now. Try again in a few minutes.",
+  addPlan: "Add a site plan in a case",
+  removePlanTitle: (label: string): string => `Remove ${label}?`,
+  removePlanSaid: "It leaves its case at once. Its file is kept for 30 days, then deleted. The audit log records who removed it.",
+  removePlanButton: "Remove the site plan",
+  planRemoved: (label: string): string => `${label} is removed.`,
   providers: "Providers",
   providersCaption: "Map providers",
   providerColumns: ["Provider", "Tier", "Attribution and licence", "Key", "State"],
@@ -508,6 +525,43 @@ export function mapsHistoryView(body: unknown): string[][] | undefined {
   for (const e of body["entries"]) {
     if (!isObject(e) || !isString(e["at"]) || !isString(e["action"]) || !optionalString(e["provider"]) || !isString(e["outcome"])) return undefined;
     rows.push([utcStampOf(e["at"]), e["action"].replaceAll("_", " "), isString(e["provider"]) ? e["provider"] : "", e["outcome"]]);
+  }
+  return rows;
+}
+
+// ----------------------------------------------------------------------------------------------------------- site plans (M2)
+
+export interface SitePlanRow {
+  id: string;
+  label: string;
+  unit: string;
+  added: string;
+  fit: string;
+  usedIn: string;
+}
+
+const MONTH_WORDS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A day as the prototype says one, "20 Nov 2026"; what the server sent, if it is not a date. */
+function dayOf(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : `${at.getUTCDate()} ${MONTH_WORDS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+}
+
+/** `AdminSitePlans`, whole or not at all: who added a plan by name or not at all (never an id), its case by name or not at all. */
+export function sitePlansView(body: unknown): SitePlanRow[] | undefined {
+  if (!isObject(body) || !Array.isArray(body["plans"])) return undefined;
+  const rows: SitePlanRow[] = [];
+  for (const p of body["plans"] as unknown[]) {
+    if (!isObject(p) || !isString(p["id"]) || !isString(p["label"]) || !isString(p["unit"]) || !isString(p["added_at"]) || typeof p["pinned"] !== "boolean") return undefined;
+    if (!optionalString(p["added_by"]) || !optionalString(p["case"])) return undefined;
+    rows.push({
+      id: p["id"],
+      label: p["label"],
+      unit: p["unit"],
+      added: ADMIN_MAPS_WORDS.added(isString(p["added_by"]) ? p["added_by"] : null, dayOf(p["added_at"])),
+      fit: p["pinned"] ? ADMIN_MAPS_WORDS.pinned : ADMIN_MAPS_WORDS.notPinned,
+      usedIn: isString(p["case"]) ? p["case"] : ADMIN_MAPS_WORDS.caseNotHeld,
+    });
   }
   return rows;
 }

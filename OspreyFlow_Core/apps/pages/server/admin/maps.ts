@@ -36,7 +36,7 @@ import { MAP_SCHEDULES } from "@ospreyflow/glass-shared";
 
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
-import { ADMIN_MAPS_WORDS, areasOf, draftOf, fetchableOf, mapsHistoryView, mapsView, prefetchRunsView, providerView, verifyView } from "../views/adminMapsWords.js";
+import { ADMIN_MAPS_WORDS, sitePlansView, areasOf, draftOf, fetchableOf, mapsHistoryView, mapsView, prefetchRunsView, providerView, verifyView } from "../views/adminMapsWords.js";
 import type { AreaInput, MapsView, ProviderView } from "../views/adminMapsWords.js";
 import { refusalWords as sessionWords } from "../views/studioWords.js";
 import { ask, refused } from "./section.js";
@@ -53,7 +53,7 @@ const SECTION_HREF = "/admin?section=maps";
 const ADD_HREF = SECTION_HREF + "&add=1";
 
 /** The pages one level down (a map, its forms and questions, the areas, the schedule, the checks): back to Maps, "Maps" their caption. */
-const ONE_DOWN = new Set(["add-map", "provider", "provider-form", "remove", "remove-key", "area-form", "remove-area", "schedule", "operation", "add"]);
+const ONE_DOWN = new Set(["remove-plan", "add-map", "provider", "provider-form", "remove", "remove-key", "area-form", "remove-area", "schedule", "operation", "add"]);
 
 function page(status: number, view: Record<string, unknown>, frame: boolean, extra: Record<string, unknown> = {}): SectionOutcome {
   if (ONE_DOWN.has(view["kind"] as string) && extra["parent"] === undefined) {
@@ -86,7 +86,8 @@ type Query =
   | { kind: "area"; name: string | null }
   | { kind: "schedule" }
   | { kind: "prefetch" }
-  | { kind: "verify" };
+  | { kind: "verify" }
+  | { kind: "plan"; id: string };
 
 /** An area's name as `PrefetchArea` allows it; `new` is the add form's own word. */
 const AREA_NAME = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$/;
@@ -97,6 +98,12 @@ function queryOf(req: Request): Query | undefined {
   if (keys.includes("add")) return keys.every((k) => k === "section" || k === "add") && req.query["add"] === "1" ? { kind: "add" } : undefined;
   for (const one of ["schedule", "prefetch", "verify"] as const) {
     if (keys.includes(one)) return keys.every((k) => k === "section" || k === one) && req.query[one] === "1" ? { kind: one } : undefined;
+  }
+  // M2: a site plan's removal, its question first.
+  if (keys.includes("plan")) {
+    const id = req.query["plan"];
+    if (!keys.every((k) => k === "section" || k === "plan" || k === "action") || typeof id !== "string" || !PROVIDER_ID.test(id)) return undefined;
+    return req.query["action"] === "remove" ? { kind: "plan", id } : undefined;
   }
   if (keys.includes("area")) {
     const name = req.query["area"];
@@ -118,6 +125,35 @@ function queryOf(req: Request): Query | undefined {
 const providerHref = (id: string): string => SECTION_HREF + "&provider=" + encodeURIComponent(id);
 
 // ----------------------------------------------------------------------------------------------------------- the reads
+
+/** M2: the site plans of the reader's units, as the person; `undefined` when they could not be read (said in their place). */
+async function readPlans(conduit: Conduit): Promise<ReturnType<typeof sitePlansView>> {
+  const reply = await ask(conduit, v1("admin", "maps", "site-plans"));
+  return reply?.status === 200 ? sitePlansView(reply.json) : undefined;
+}
+
+const planHref = (id: string): string => SECTION_HREF + "&plan=" + encodeURIComponent(id) + "&action=remove";
+
+async function planQuestion(conduit: Conduit, id: string): Promise<SectionOutcome> {
+  const plans = await readPlans(conduit);
+  if (plans === undefined) return unreadable();
+  const plan = plans.find((p) => p.id === id);
+  if (plan === undefined) return { kind: "not-found" };
+  return page(200, { kind: "remove-plan", plan, action: planHref(id) }, true, { title: ADMIN_MAPS_WORDS.removePlanTitle(plan.label) });
+}
+
+async function removePlan(req: Request, conduit: Conduit, id: string): Promise<SectionOutcome> {
+  const plans = await readPlans(conduit);
+  if (plans === undefined) return unreadable();
+  const plan = plans.find((p) => p.id === id);
+  if (plan === undefined || field(req.body, "confirm") !== "yes") return { kind: "not-found" };
+  const reply = await write(conduit, { method: "DELETE", path: v1("admin", "maps", "site-plans", id) });
+  if (reply === undefined) return unreadable();
+  if (reply.status === 401) return ended();
+  if (reply.status !== 200) return { kind: "not-found" };
+  req.session.mapsSaid = ADMIN_MAPS_WORDS.planRemoved(plan.label);
+  return { kind: "see-other", location: SECTION_HREF };
+}
 
 /** The view, as the person: the outcome that stops the page, or its body. */
 async function readView(conduit: Conduit): Promise<SectionOutcome | { body: unknown }> {
@@ -174,6 +210,7 @@ async function mapsGet(req: Request, access: Access): Promise<SectionOutcome> {
   if (query === undefined) return { kind: "not-found" };
   if ("failed" in access) return unreadable(access.failed);
   const conduit = access.conduit;
+  if (query.kind === "plan") return planQuestion(conduit, query.id);
   if (query.kind === "add") {
     const view = await readView(conduit);
     if (viewStops(view)) return view;
@@ -217,8 +254,10 @@ async function mapsGet(req: Request, access: Access): Promise<SectionOutcome> {
   const drawn = mapsView(view.json);
   const changes = mapsHistoryView(history.json);
   if (drawn === undefined || changes === undefined) return unreadable();
+  const plans = await readPlans(conduit);
+  const sitePlans = plans === undefined ? { plansUnread: true, plans: [] } : { plans: plans.map((p) => ({ ...p, removeHref: planHref(p.id) })) };
   const links = { addHref: ADD_HREF, newAreaHref: SECTION_HREF + "&area=new", scheduleHref: SECTION_HREF + "&schedule=1", prefetchHref: SECTION_HREF + "&prefetch=1", verifyHref: SECTION_HREF + "&verify=1" };
-  return page(200, { kind: "maps", ...drawn, history: changes, ...links, ...said(req) }, true);
+  return page(200, { kind: "maps", ...drawn, history: changes, ...sitePlans, ...links, ...said(req) }, true);
 }
 
 /** What the last write did, said once, and only by the next view. */
@@ -503,6 +542,7 @@ async function mapsPost(req: Request, access: Access): Promise<SectionOutcome> {
   const query = queryOf(req);
   if (query === undefined || query.kind === "section" || (query.kind === "provider" && query.action === "page")) return { kind: "not-found" };
   if ("failed" in access) return unreadable(access.failed);
+  if (query.kind === "plan") return removePlan(req, access.conduit, query.id);
   if (query.kind === "add") return addBaseMap(req, access.conduit);
   if (query.kind === "area" || query.kind === "schedule" || query.kind === "prefetch" || query.kind === "verify") {
     // The view first, as the person: a refusal is the unknown path's page, and nothing is sent. It is also the fresh read the whole

@@ -43,6 +43,15 @@
 {% call(head) heads(words.baseMapColumns) %}{{ table({ caption: words.baseMaps, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
 <p><a href="{{ view.addHref }}">{{ words.addBaseMap }}</a></p>
 <p>{% if view.changedHere %}{{ words.changedHere }}{% else %}{{ words.asInstalled }}{% endif %}</p>
+{#- The 6 December prototype's site plans (M2): every plan of the reader's units, each with Remove; a failed read said, never as none. -#}
+<h2>{{ words.plansHeading }}</h2>
+<p>{{ words.plansLede }}</p>
+<p><a href="/cases">{{ words.addPlan }}</a></p>
+{% if view.plansUnread %}<p>{{ words.plansUnread }}</p>
+{% elif view.plans | length == 0 %}<p>{{ words.noPlans }}</p>
+{% else %}{% set rows = [] %}{% for p in view.plans %}{% set removeCell %}<a href="{{ p.removeHref }}">{{ words.removePlan }}<span class="visually-hidden"> {{ p.label }}</span></a>{% endset %}{% set rows = (rows.push([{ text: p.label }, { text: p.unit }, { text: p.added }, { text: p.fit }, { text: p.usedIn }, { html: removeCell }]), rows) %}{% endfor %}
+{% call(head) heads(words.plansColumns) %}{{ table({ caption: words.plansHeading, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{% endif %}
 <h2>{{ words.basemap }}</h2>
 {% call(rows) rowsOf(view.basemaps.concat([view.glyphs])) %}{% call(head) heads(words.basemapColumns) %}{{ table({ caption: words.basemapCaption, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}{% endcall %}
 <p>{{ view.builderState }}</p>
@@ -86,7 +95,15 @@
 {% else %}<h2>{{ words.removePart }}</h2>
 <p>{{ words.removeSaid }}</p>
 <p><a href="{{ view.removeHref }}">{{ words.removeMap(p.label) }}</a></p>
-{% endif %}{% elif view.kind == "add-map" %}
+{% endif %}{% elif view.kind == "remove-plan" %}
+<p>{{ words.removePlanSaid }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="confirm" value="yes">
+{{ button({ text: words.removePlanButton, kind: "warning" }) }}
+</form>
+<p><a href="/admin?section=maps">{{ words.backToMaps }}</a></p>
+{% elif view.kind == "add-map" %}
 {#- Add a base map (the 6 December prototype; M1b): a tile file on this server; a tile server waits on its approved list (M4). -#}
 {% if view.errors | length %}{% set errs = [] %}{% for e in view.errors %}{% set errs = (errs.push({ text: e.text, href: ("#" + e.field) if e.field else none }), errs) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: errs }) }}
 {% endif %}<form method="post" action="{{ view.action }}" novalidate>
