@@ -38,8 +38,10 @@ describe("the case map's errors say what happened and what to do (slice M2, REQ-
     expect(text).not.toMatch(/\binvestigate\b(?!”)/);
     expect(text).not.toMatch(/page not found/i);
     expect(announced(page.html)).toContain("“Investigate”");
-    // A way on: the view itself, which needs no right.
-    expect(page.html).toContain('href="/cases/views?case=k-depots&amp;view=k-twelve"');
+    // The way on is Home (R103): the view itself asks the same right, so a link to it, or to any case page, would say this again.
+    const hrefs = Array.from(new JSDOM(page.html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs).toContain("/");
+    expect(hrefs.filter((href) => href.startsWith("/cases"))).toEqual([]);
   }, 30_000);
 
   it("ME2: the basemap's absence, and a map that could not be drawn, each say what the person can do", () => {
