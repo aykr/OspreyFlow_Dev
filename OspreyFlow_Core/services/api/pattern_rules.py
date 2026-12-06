@@ -65,7 +65,11 @@ async def judge_pattern(
             typology="pattern",
             subject=params.pattern_id,
             refs=(*node_ids, *edge_ids),
-            words=f"The drawn pattern “{saved.name}” matched {len(node_ids)} node(s): {shown}",
+            # Said as items, as a person reads them (the rule editor's re-check, S-a).
+            words=(
+                f"The drawn pattern “{saved.name}” matched {len(node_ids)} "
+                f"{'item' if len(node_ids) == 1 else 'items'}: {shown}"
+            ),
             node_ids=node_ids,
             edge_ids=edge_ids,
         )

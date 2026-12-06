@@ -772,10 +772,14 @@ def seed_internal(
         if sample > 0:
             argv += ["--graph-fraud-rows", str(sample)]
     # WP-DEMO's alert rules (the pages review's S6): written by the demo admin, deployed by the demo
-    # analyst, never the writer (ADR-146 Amendment 9). The pack's sharing has both personas already.
+    # analyst, never the writer (ADR-146 Amendment 9); without the demo accounts, none, and said.
     after: list[str] | None = None
+    after_said: str | None = None
     if spec.after_seed is not None:
-        if DEMO_ADMIN_SUBJECT in subs and DEMO_ANALYST_SUBJECT in subs:
+        if DEMO_ADMIN_SUBJECT not in subs or DEMO_ANALYST_SUBJECT not in subs:
+            # The re-check's S-c: an install without the demo accounts (the first admin alone).
+            after_said = "No demo alert rules: they need a second person to deploy them."
+        else:
             after = [
                 *compose, "run", "--rm", "--no-deps", "--entrypoint", "python", *mounts,
                 *_switch_args(directory), "api", "-m", spec.after_seed,
@@ -795,6 +799,9 @@ def seed_internal(
     lines = [line.strip() for line in output.splitlines() if line.strip()]
     if after is not None:
         lines.append("The demo's alert rules: one deployed by the demo analyst, one draft.")
+    if after_said is not None:
+        print(after_said, flush=True)
+        lines.append(after_said)
     if sharing.note is not None:
         print(sharing.note, flush=True)
         lines.append(sharing.note)

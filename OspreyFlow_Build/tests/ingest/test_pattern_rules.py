@@ -68,7 +68,7 @@ async def test_a_drawn_pattern_raises_when_a_load_completes_it(stores: dict[str,
                                                       phone="447700900999")])  # fmt: skip
             (alert,) = await _alerts(stores, case)
             assert alert.typology == "pattern" and alert.trigger == "post_commit"
-            assert "The drawn pattern “Company with a phone” matched 2 node(s)" in (alert.words or "")
+            assert "The drawn pattern “Company with a phone” matched 2 items" in (alert.words or "")
             assert len(alert.referent_node_ids) == 2 and alert.alert_node_id is not None
     finally:
         await patterns.close()
