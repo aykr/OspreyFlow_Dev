@@ -81,7 +81,9 @@ const rowsOf = (main: Element, caption: string): string[][] => {
   const table = Array.from(main.querySelectorAll("table")).find((t) => textIn(t.querySelector("caption")).startsWith(caption));
   return Array.from(table?.querySelectorAll("tbody tr") ?? []).map((tr) => Array.from(tr.querySelectorAll("th, td")).map((c) => textIn(c)));
 };
-const writes = (w: Signed): string[] => w.conduit.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.url}`);
+/** The case's calls only: the app's own session events are not the page's. */
+const caseCalls = (w: Signed) => w.conduit.calls.filter((c) => c.url.startsWith("/v1/investigations"));
+const writes = (w: Signed): string[] => caseCalls(w).filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.url}`);
 
 describe("the case's Dossiers (FS2)", () => {
   it("DO1: what the case is for, its questions as this reader may read them, and the dossiers they are shown, counted as shown", async () => {
@@ -163,10 +165,10 @@ describe("the case's Dossiers (FS2)", () => {
     const compared = await follow(page, "Compare version 2 with now");
     expect(compared.status).toBe(200);
     const rows = rowsOf(mainOf(compared.html), "Version 2 compared with now");
-    expect(rows.find((r) => r[0] === "Items")).toEqual([
+    expect(rows.find((r) => r[0]?.startsWith("Items"))).toEqual([
       "Items Changed", "For: Vance, Ryan For: Seized handset For: 07700 900418", "For: Vance, Ryan For: Seized handset For: 07700 900418 Against: Fairlop, Dominic",
     ]);
-    expect(rows.find((r) => r[0] === "Hypothesis")?.[0]).toBe("Hypothesis");
+    expect(rows.find((r) => r[0]?.startsWith("Hypothesis"))?.[0]).toBe("Hypothesis"); // unchanged: no "Changed"
     await checkPage(compared);
   });
 
@@ -234,7 +236,7 @@ describe("the case's Dossiers (FS2)", () => {
     for (const path of [`/cases/dossiers`, `${PATH}&dossier=`, `${PATH}&dossier=..`, `${PATH}&versions=1`, `${PATH}&other=1`]) {
       const answered = await open(malformed, path);
       expect(answered.status, path).toBe(404);
-      expect(malformed.conduit.calls, path).toEqual([]);
+      expect(caseCalls(malformed), path).toEqual([]);
     }
   });
 
@@ -255,7 +257,10 @@ describe("the case's Dossiers (FS2)", () => {
     expect(rowsOf(mainOf(answered.html), "Questions this case should answer")[0]?.[1]).toBe("Answered");
     const sent = w.conduit.calls.find((c) => c.method === "PUT");
     expect(sent?.body).toEqual({ status: "answered", dossiers: ["d-handset"] });
-    const reopened = await submit(answered, { button: "Mark as open: Who orchestrates the throw-overs?" }, {});
+    // The first "Mark as open" is question 1's (each is named for its question to a screen reader).
+    w.conduit.calls.splice(0);
+    const reopened = await submit(answered, { button: "Mark as open" }, {});
+    expect(w.conduit.calls.find((c) => c.method === "PUT")?.url).toBe(`/v1/investigations/${CASE}/purpose/questions/q-1/status`);
     expect(reopened.text).toContain("The question is open again.");
     expect(rowsOf(mainOf(reopened.html), "Questions this case should answer")[0]?.[1]).toBe("Open");
   });

@@ -283,8 +283,10 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       ];
       const route = routes.find(([re, verb]) => re.test(rest) && verb === method);
       if (route === undefined) return send(500, { detail: `not modelled: ${method} ${path}` });
-      const [, , right, needs] = route;
-      if (!who.rights.includes(right)) return send(403, { detail: { error: "right_required", right } });
+      const [re, , right, needs] = route;
+      const caseRead = re.source === "^$" || re.source === "^\\/purpose$";
+      const held = who.rights.includes(right) || (caseRead && who.rights.includes("read_cases"));
+      if (!held) return send(403, { detail: { error: "right_required", right } });
       if (caseId !== CASE || who.level === undefined) return send(404, { error: "investigation_not_found" });
       const order = ["viewer", "editor", "author"];
       if (order.indexOf(who.level) < order.indexOf(needs)) return send(403, { detail: `This needs ${needs} access to the case.` });

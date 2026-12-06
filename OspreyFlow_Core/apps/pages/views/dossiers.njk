@@ -1,0 +1,298 @@
+{#- The case's Dossiers (FS2; R96, R97; the final prototype's screen `dossier`), drawn on the server and complete without a script. The
+    list: what the case is for and its questions (each status as the Conduit sent it to this reader), then the dossiers this reader is
+    shown, counted as shown, then the saved results. One dossier: its line (status, the question it addresses, its marking, who started
+    it), the Dossier and Versions tabs as links, the evidence for and against, the gaps, and the conclusion with closing. Every form is a
+    POST to `/cases/dossiers` with this session's anti-forgery token, the case and the dossier as hidden fields: an id is never words.
+    Forms are drawn only for a reader the Conduit would let use them, and never on a closed dossier. The words are
+    `server/views/dossiersWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/backLink.njk" import backLink %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/tag.njk" import tag %}
+{% from "ui/textarea.njk" import textarea %}
+{% from "ui/textField.njk" import textField %}
+{% macro hidden(csrf, action, caseId, dossierId) %}<input type="hidden" name="_csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="{{ action }}">
+<input type="hidden" name="case" value="{{ caseId }}">
+{% if dossierId %}<input type="hidden" name="dossier" value="{{ dossierId }}">
+{% endif %}{% endmacro %}
+{% macro dossierLine(words, view) %}
+<p>{{ view.versionLine }}</p>
+<h1>{{ view.dossier.hypothesis }}</h1>
+{% if view.oldVersion %}<p>{{ view.oldVersion }} <a href="{{ view.dossierHref }}">{{ words.dossierTab }}</a></p>
+{% endif %}
+<p>{{ tag({ text: view.statusWords, kind: view.tag }) }}
+{% if view.question %}{{ words.addresses }} <strong>{{ view.question }}</strong>{% else %}{{ words.addressesNone }}{% endif %}
+{% if view.mayChange %} <a href="{{ view.questionHref }}">{{ words.change }}<span class="visually-hidden"> the question it addresses</span></a>{% endif %}
+· {{ words.marking }} <strong>{{ view.dossier.marking }}</strong> {{ words.markingWhy }} · {{ words.startedBy(view.dossier.started_by_name) }}</p>
+{% endmacro %}
+{% macro dossierTabs(words, view, here) %}
+<nav aria-label="Dossier">
+<ul>
+<li>{% if here == "dossier" %}<strong aria-current="page">{{ words.dossierTab }}</strong>{% else %}<a href="{{ view.dossierHref }}">{{ words.dossierTab }}</a>{% endif %}</li>
+<li>{% if here == "versions" %}<strong aria-current="page">{{ words.versionsTab(view.dossier.latest_version) }}</strong>{% else %}<a href="{{ view.versionsHref }}">{{ words.versionsTab(view.dossier.latest_version) }}</a>{% endif %}</li>
+</ul>
+</nav>
+{% endmacro %}
+{% block content %}
+{% if said %}
+<div role="alert" aria-labelledby="dossiers-banner-title">
+<h2 id="dossiers-banner-title">{{ words.bannerTitle }}</h2>
+<p>{{ said }}</p>
+</div>
+{% endif %}
+{% if problem %}
+{{ errorSummary({ title: words.errorTitle, errors: [{ text: problem.text, href: "#" + problem.field }] }) }}
+{% endif %}
+{% if view.kind == "list" %}
+<p>{{ view.caption }}</p>
+<h1>{{ words.title }}</h1>
+<p>{{ words.lede }} <a href="/help">{{ words.howItWorks }}</a></p>
+<section aria-labelledby="purpose-heading">
+<h2 id="purpose-heading">{{ words.purposeHeading }}</h2>
+<p>{% if view.purpose %}{{ view.purpose }}{% else %}{{ words.noPurpose }}{% endif %}{% if view.mayAnswer %} <a href="{{ view.settingsHref }}">{{ words.changePurpose }}<span class="visually-hidden"> what this case is for</span></a>{% endif %}</p>
+{% if view.questions.length %}
+<table>
+<caption>{{ words.questionsCaption }}</caption>
+<thead><tr><th scope="col">{{ words.questionHead }}</th><th scope="col">{{ words.statusHead }}</th><th scope="col">{{ words.addressHead }}</th>{% if view.mayAnswer %}<th scope="col">{{ words.actionHead }}</th>{% endif %}</tr></thead>
+<tbody>
+{% for q in view.questions %}<tr>
+<th scope="row">{{ q.number }}. {{ q.text }}</th>
+<td>{% if q.answered %}{{ tag({ text: words.answered, kind: "good" }) }}{% else %}{{ tag({ text: words.open, kind: "info" }) }}{% endif %}</td>
+<td>{% if q.dossiers.length %}{% for d in q.dossiers %}<a href="{{ d.href }}">{{ d.title }}</a> {{ tag({ text: d.statusWords, kind: d.tag }) }}{% if not loop.last %}<br>
+{% endif %}{% endfor %}{% else %}{{ words.noneYet }}{% endif %}</td>
+{% if view.mayAnswer %}<td>{% if q.answered %}<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "question-open", caseId) }}<input type="hidden" name="question" value="{{ q.id }}">
+{{ button({ text: words.markOpen, kind: "secondary", attributes: { "aria-label": words.markOpen + ": " + q.text } }) }}
+</form>{% else %}<a href="{{ q.answerHref }}">{{ words.markAnswered }}<span class="visually-hidden">: {{ q.text }}</span></a>{% endif %}</td>{% endif %}
+</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noQuestions }}</p>
+{% endif %}
+<p>{{ words.rule5 }}</p>
+</section>
+<h2 id="dossiers-heading">{{ words.dossiersHeading(view.dossiers.length) }}</h2>
+{% if view.mayChange %}<p>{{ button({ text: words.start, href: view.startHref }) }} {{ words.startHint }}</p>
+{% endif %}
+{% if view.dossiers.length %}
+<table>
+<caption class="visually-hidden">{{ words.listCaption }}</caption>
+<thead><tr><th scope="col">{{ words.hypothesisHead }}</th><th scope="col">{{ words.statusHead }}</th><th scope="col">{{ words.forHead }}</th><th scope="col">{{ words.againstHead }}</th><th scope="col">{{ words.versionsHead }}</th><th scope="col">{{ words.lastHead }}</th></tr></thead>
+<tbody>
+{% for d in view.dossiers %}<tr>
+<th scope="row"><a href="{{ d.href }}">{{ d.hypothesis }}</a><br>
+<span>{{ words.startedBy(d.started_by_name) }}</span></th>
+<td>{{ tag({ text: d.statusWords, kind: d.tag }) }}</td>
+<td>{{ d.for_count }}</td>
+<td>{{ d.against_count }}</td>
+<td>{{ d.versions }}</td>
+<td>{{ d.last_by_name }}<br>
+{{ d.lastDay }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noDossiers }}</p>
+{% endif %}
+<h2 id="results-heading">{{ words.resultsHeading(0) }}</h2>
+<p>{{ words.noResults }}</p>
+{% elif view.kind == "start" %}
+{{ backLink({ href: listHref, text: words.backToList }) }}
+<p>{{ view.caption }}</p>
+<h1>{{ words.startTitle }}</h1>
+{% if view.mayChange %}
+<p>{{ words.startLede }}</p>
+<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-start", caseId) }}
+{{ textField({ name: "hypothesis", id: "hypothesis", label: words.hypothesisLabel, value: view.typed, error: (problem.text if (problem and problem.field == "hypothesis") else none) }) }}
+{{ button({ text: words.startButton }) }} <a href="{{ listHref }}">{{ words.cancel }}</a>
+</form>
+{% else %}
+<p>{{ words.cannotChange }}</p>
+{% endif %}
+{% elif view.kind == "answer" %}
+{{ backLink({ href: listHref, text: words.backToList }) }}
+<p>{{ view.question.text }}</p>
+<h1>{{ words.answerTitle }}</h1>
+{% if not view.mayAnswer %}
+<p>{{ words.cannotAnswer }}</p>
+{% elif not view.choices.length %}
+<p>{{ words.answerNone }}</p>
+{% else %}
+<p>{{ words.rule5 }}</p>
+<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "question-answer", caseId) }}<input type="hidden" name="question" value="{{ view.question.id }}">
+{{ checkboxes({ name: "dossiers", id: "dossiers", legend: words.answerLegend, hint: words.answerHint, items: view.choices, error: (problem.text if (problem and problem.field == "dossiers") else none) }) }}
+{{ button({ text: words.answerButton }) }} <a href="{{ listHref }}">{{ words.cancel }}</a>
+</form>
+{% endif %}
+{% elif view.kind == "dossier" %}
+{{ backLink({ href: listHref, text: words.backToList }) }}
+{{ dossierLine(words, view) }}
+{{ dossierTabs(words, view, "dossier") }}
+{% if view.closed %}{{ inset({ text: words.closed }) }}{% endif %}
+{% for s in view.sides %}
+<table>
+<caption>{{ s.caption }}</caption>
+<thead><tr><th scope="col">{{ words.itemHead }}</th><th scope="col">{{ words.commentHead }}</th>{% if view.mayChange %}<th scope="col"><span class="visually-hidden">{{ words.actionHead }}</span></th>{% endif %}</tr></thead>
+<tbody>
+{% for e in s.entries %}<tr>
+<th scope="row"><a href="{{ e.href }}">{{ e.title }}</a><br>
+<span>{{ e.detailLine }}</span></th>
+<td>{{ e.comment }}{% if e.newer %}<br>
+{{ words.newer(e.newer) }}{% endif %}</td>
+{% if view.mayChange %}<td><form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-take-out", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}">
+{{ button({ text: words.takeOut, kind: "secondary", attributes: { "aria-label": words.takeOut + ": " + e.title } }) }}
+</form>{% if e.newer %}<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-pin", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}"><input type="hidden" name="version" value="{{ e.newer }}">
+{{ button({ text: words.useVersion(e.newer), kind: "secondary" }) }}
+</form>{% endif %}</td>{% endif %}
+</tr>
+{% else %}<tr><td colspan="{{ 3 if view.mayChange else 2 }}">{{ words.noEvidence }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endfor %}
+{% if view.mayChange %}<p><a href="{{ view.addItemHref }}">{{ words.addItem }}</a> · <a href="{{ view.citeHref }}">{{ words.citeDossier }}</a></p>
+{% endif %}
+<h2 id="gap">{{ words.gapsHeading }}</h2>
+{% if view.gaps.length %}<ul>
+{% for g in view.gaps %}<li>{{ g.text }}{% if view.mayChange %} <form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-gap-remove", caseId, view.dossier.id) }}<input type="hidden" name="gap" value="{{ g.id }}">
+{{ button({ text: words.removeGap, kind: "secondary", attributes: { "aria-label": words.removeGap + ": " + g.text } }) }}
+</form>{% endif %}</li>
+{% endfor %}</ul>
+{% else %}<p>{{ words.noGaps }}</p>
+{% endif %}
+{% if view.mayChange %}
+<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-gap", caseId, view.dossier.id) }}
+{{ textField({ name: "text", id: "gap-text", label: words.addGap, value: view.typedGap, error: (problem.text if (problem and problem.field == "gap") else none) }) }}
+{{ button({ text: words.addGapButton, kind: "secondary" }) }}
+</form>
+{% endif %}
+<h2 id="conclusion">{{ words.conclusionHeading }}</h2>
+{% if view.mayChange %}
+<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-conclusion", caseId, view.dossier.id) }}
+{{ textarea({ name: "text", id: "conclusion-judgement", label: words.judgement, value: view.typedJudgement, rows: 5, error: (problem.text if (problem and problem.field == "conclusion-judgement") else none) }) }}
+{{ select({ name: "confidence", id: "conclusion-confidence", label: words.confidence, hint: words.yardstickHint, items: view.bands }) }}
+{{ button({ text: words.saveConclusion, kind: "secondary" }) }}
+</form>
+<h3>{{ words.closeHeading }}</h3>
+<p>{{ words.closeHint }}</p>
+<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-close", caseId, view.dossier.id) }}
+{{ button({ text: words.supported, name: "status", value: "supported" }) }}
+{{ button({ text: words.notSupported, name: "status", value: "not_supported", kind: "secondary" }) }}
+</form>
+{% elif view.conclusion and view.conclusion.text %}
+<p>{{ view.conclusion.text }}</p>
+{% if view.conclusionWords %}<p>{{ words.confidence }}: <strong>{{ view.conclusionWords }}</strong></p>{% endif %}
+{% else %}
+<p>{{ words.noConclusion }}</p>
+{% endif %}
+{% elif view.kind == "versions" %}
+{{ backLink({ href: listHref, text: words.backToList }) }}
+{{ dossierLine(words, view) }}
+{{ dossierTabs(words, view, "versions") }}
+<p>{{ words.versionsLede }}</p>
+<table>
+<caption class="visually-hidden">{{ words.versionsCaption }}</caption>
+<thead><tr><th scope="col">{{ words.versionsHead }}</th><th scope="col">{{ words.whoHead }}</th><th scope="col">{{ words.whenHead }}</th><th scope="col">{{ words.whatHead }}</th><th scope="col"><span class="visually-hidden">{{ words.actionHead }}</span></th></tr></thead>
+<tbody>
+{% for v in view.versions %}<tr>
+<th scope="row">{{ v.version }}{% if v.current %} {{ tag({ text: words.current, kind: "neutral" }) }}{% endif %}</th>
+<td>{{ v.who }}</td>
+<td>{{ v.when }}</td>
+<td>{{ v.changes }}</td>
+<td>{% if not v.current %}<a href="{{ v.compareHref }}">{{ words.compare(v.version) }}</a>{% if view.mayRestore %}<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-restore", caseId, view.dossier.id) }}<input type="hidden" name="version" value="{{ v.version }}">
+{{ button({ text: words.restore(v.version), kind: "secondary" }) }}
+</form>{% endif %}{% endif %}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% if view.compared %}
+<table>
+<caption>{{ words.compareCaption(view.compareVersion) }}</caption>
+<thead><tr><th scope="col"><span class="visually-hidden">{{ words.whatHead }}</span></th><th scope="col">{{ words.versionHead(view.compareVersion) }}</th><th scope="col">{{ words.nowHead }}</th></tr></thead>
+<tbody>
+{% for r in view.compared %}<tr>
+<th scope="row">{{ r.label }}{% if r.changed %}<br>
+{{ tag({ text: words.changed, kind: "warning" }) }}{% endif %}</th>
+<td>{% for line in r.then %}{{ line }}{% if not loop.last %}<br>
+{% endif %}{% endfor %}</td>
+<td>{% for line in r.now %}{{ line }}{% if not loop.last %}<br>
+{% endif %}{% endfor %}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% elif view.kind == "add-item" or view.kind == "add-dossier" %}
+{{ backLink({ href: view.dossierHref, text: view.dossier.hypothesis }) }}
+<p>{{ view.dossier.hypothesis }}</p>
+<h1>{% if view.kind == "add-item" %}{{ words.addTitle }}{% else %}{{ words.citeTitle }}{% endif %}</h1>
+{% set sides = [{ value: "for", text: words.sideFor, checked: view.typedSide == "for" }, { value: "against", text: words.sideAgainst, checked: view.typedSide == "against" }] %}
+{% if not view.mayChange %}
+<p>{% if view.closed %}{{ words.closed }}{% else %}{{ words.cannotChange }}{% endif %}</p>
+{% elif view.kind == "add-item" and not view.items.length %}
+<p>{{ words.noItems }}</p>
+{% elif view.kind == "add-dossier" and not view.others.length %}
+<p>{{ words.noOthers }}</p>
+{% else %}
+<p>{% if view.kind == "add-item" %}{{ words.addLede }}{% else %}{{ words.citeLede }}{% endif %}</p>
+<form method="post" action="/cases/dossiers" novalidate>
+{% if view.kind == "add-item" %}
+{{ hidden(csrfToken, "dossier-item", caseId, view.dossier.id) }}
+{{ radios({ name: "node", id: "node", legend: words.itemLegend, items: view.items, error: (problem.text if (problem and problem.field == "node") else none) }) }}
+{% else %}
+{{ hidden(csrfToken, "dossier-cite", caseId, view.dossier.id) }}
+{{ radios({ name: "cited", id: "cited", legend: words.citeLegend, items: view.others, error: (problem.text if (problem and problem.field == "cited") else none) }) }}
+{% endif %}
+{{ radios({ name: "side", id: "side", legend: words.sideLegend, items: sides, error: (problem.text if (problem and problem.field == "side") else none) }) }}
+{{ textarea({ name: "comment", id: "comment", label: words.commentLabel, hint: words.commentHint, value: view.typedComment, rows: 3, error: (problem.text if (problem and problem.field == "comment") else none) }) }}
+{{ button({ text: words.addButton if view.kind == "add-item" else words.citeButton }) }} <a href="{{ view.dossierHref }}">{{ words.cancel }}</a>
+</form>
+{% endif %}
+{% elif view.kind == "question" %}
+{{ backLink({ href: view.dossierHref, text: view.dossier.hypothesis }) }}
+<p>{{ view.dossier.hypothesis }}</p>
+<h1>{{ words.questionTitle }}</h1>
+{% if view.mayChange %}
+<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-question", caseId, view.dossier.id) }}
+{{ radios({ name: "question", id: "question", legend: words.questionTitle, items: view.choices }) }}
+{{ button({ text: words.questionButton }) }} <a href="{{ view.dossierHref }}">{{ words.cancel }}</a>
+</form>
+{% else %}
+<p>{% if view.closed %}{{ words.closed }}{% else %}{{ words.cannotChange }}{% endif %}</p>
+{% endif %}
+{% elif view.kind == "right" %}
+<h1>{{ words.rightTitle }}</h1>
+<p role="alert">{{ view.said }}</p>
+<p>{{ words.rightNext }}</p>
+{% elif view.kind == "cannot" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.said }}</p>
+<p><a href="{{ listHref }}">{{ words.backToList }}</a></p>
+{% elif view.kind == "write-failed" %}
+<h1>{{ words.writeFailedTitle }}</h1>
+<p role="alert">{{ words.writeFailed }}</p>
+<p><a href="{{ listHref }}">{{ words.backToList }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.ended }}</p>
+{% else %}
+<h1>{{ words.unreadableTitle }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+{% endblock %}
