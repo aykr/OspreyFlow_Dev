@@ -114,6 +114,8 @@ ROUTE_RIGHTS = {
     "withdraw_drawn_item": "submit_data",
     "board_match_suggestions": "investigate",
     "decide_board_match": "submit_data",
+    # FC8 part 2 (R94): *Same as…* on the board, submitted data like any drawn link.
+    "board_same_as": "submit_data",
     "upload_drawn_picture": "submit_data",
     "choose_drawn_picture": "submit_data",
     "board_pictures": "investigate",
@@ -161,7 +163,7 @@ ROUTE_RIGHTS = {
     "remove_nodes": "investigate",
     "get_resolution_threshold_route": "investigate",
     "set_resolution_threshold_route": "investigate",
-    "link_resolution_route": "resolve_entities",
+    # The graph's manual *Same as* moved to the board (FC8 part 2): `board_same_as`.
     "split_resolution_route": "resolve_entities",
     "explain_resolution_route": "investigate",
     "compute_metric_route": "run_analysis",

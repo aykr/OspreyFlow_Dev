@@ -53,6 +53,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/board-items/{item_id}/withdraw"): E,
     ("GET", P + "/boards/{board_id}/matches"): V,
     ("POST", P + "/boards/{board_id}/matches"): E,
+    ("POST", P + "/boards/{board_id}/same-as"): E,
     ("PUT", P + "/boards/{board_id}/nodes/{node_id}/picture"): E,
     ("POST", P + "/boards/{board_id}/nodes/{node_id}/picture"): E,
     ("GET", P + "/boards/{board_id}/pictures"): V,
@@ -78,7 +79,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("DELETE", P + "/nodes"): E,
     ("GET", P + "/resolution/threshold"): V,
     ("PUT", P + "/resolution/threshold"): E,
-    ("POST", P + "/resolution/link"): E,
+    # The graph's manual *Same as* moved to the board (FC8 part 2): `…/boards/{board_id}/same-as`.
     ("POST", P + "/resolution/split"): E,
     ("GET", P + "/resolution/explain/{cluster_id}"): V,
     ("POST", P + "/compute/{metric}"): V,

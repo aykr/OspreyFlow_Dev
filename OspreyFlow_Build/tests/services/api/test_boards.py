@@ -667,7 +667,9 @@ def test_same_as_refuses_what_is_not_on_the_board_one_item_twice_and_whom_drawin
     member on a shared board (the board's creator alone), and a reader without the right to submit data."""
     board, drawn = _drawn_mercer(world)
     url = f"/v1/investigations/{K}/boards/{board}/same-as"
-    off_board = _as("alice").post(url, json={"a": drawn, "b": "p-secret"})
+    # An item that would pass every other check, drawn on another of her boards: off this one, so a missing one.
+    elsewhere = _item(_board(), label="Elsewhere", properties={"family_name": "Else"})["element_id"]
+    off_board = _as("alice").post(url, json={"a": drawn, "b": elsewhere})
     assert off_board.status_code == 404, off_board.text
     twice = _as("alice").post(url, json={"a": drawn, "b": drawn})
     assert twice.status_code == 422, twice.text

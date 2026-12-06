@@ -65,6 +65,7 @@ from schemas.boards import (
     MatchSuggestion,
     MatchSuggestions,
     PictureChoice,
+    SameAsInput,
     Withdrawn,
 )
 from schemas.case_views import NodePosition
@@ -1123,6 +1124,42 @@ class Boards:
                 board_id=board.id, case_id=board.case_id, kind="match", element_id=ids[0],
                 author=principal.id, dataset_id=into.dataset_id, source=drawn.id,
                 target=loaded.id,
+            ),
+            None,
+        )  # fmt: skip
+        return ids[0]
+
+    async def same_as(self, board: StoredCaseView, given: SameAsInput, principal: Principal) -> str:
+        """*Same as…* (FC8 part 2; R94, the graph's manual link moved here): any two items on this
+        board, each drawn on it and live or placed on it as a reference, read as the principal (rule
+        3: one not on the board, or not seen, is a missing one). One confirmed `SAME_AS` into the
+        layer, marked as the stricter end, registered as the board's own and so submitted data;
+        neither item changes (rule 6)."""
+        for node_id in (given.a, given.b):
+            item = await self.items.by_element(board.case_id, node_id)
+            drawn_here = (
+                item is not None
+                and item.withdrawn_at is None
+                and item.kind == "node"
+                and item.board_id == board.id
+            )
+            if not drawn_here and node_id not in (board.node_ids or []):
+                raise ItemNotFound(node_id)
+        found = {n.id: n for n in await self.graph.get_nodes([given.a, given.b], principal)}
+        first, second = found.get(given.a), found.get(given.b)
+        if first is None or second is None:
+            raise ItemNotFound(given.b if first is not None else given.a)
+        stricter = merge_handling(first.handling, second.handling, self.scheme)
+        self.check_marking(stricter.classification, await self.ceiling(board.case_id), principal)
+        into = await self.into(board.case_id)
+        nodes, edges = match_writes(
+            first, second, same=True, into=into.dataset_id, principal=principal, stricter=stricter
+        )
+        _, ids = await self._write(nodes, edges)
+        await self._register(
+            new_item(
+                board_id=board.id, case_id=board.case_id, kind="match", element_id=ids[0],
+                author=principal.id, dataset_id=into.dataset_id, source=first.id, target=second.id,
             ),
             None,
         )  # fmt: skip

@@ -267,6 +267,7 @@ from schemas.boards import (
     MatchSuggestions,
     NewDrawing,
     PictureChoice,
+    SameAsInput,
     Withdrawn,
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
@@ -1042,7 +1043,6 @@ from .questions import (
 )
 from .recipe_run import (
     RecipeRunDeps,
-    _evaluate_watches_best_effort,
     _owner_resolver,
     _rule_gate,
     run_drawn_watches_best_effort,
@@ -5981,6 +5981,29 @@ async def decide_board_match(
     return MatchDecided(edge_id=edge_id)
 
 
+@app.post(
+    "/v1/investigations/{investigation_id}/boards/{board_id}/same-as",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_DRAWS,
+)
+async def board_same_as(
+    investigation: InvestigationEditorDep,
+    board_id: str,
+    body: SameAsInput,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    audit: AuditDep,
+) -> MatchDecided:
+    """*Same as…* (FC8 part 2; R94): two items on the board linked as the same, submitted data;
+    neither item changed (rule 6). The graph's own `POST …/resolution/link` went with it (the
+    conductor, 22:21)."""
+    board = await boards.own_board(investigation.id, board_id, principal.id)
+    edge_id = await boards.same_as(board, body, principal)
+    await _audit_board(audit, principal, "board_same_as", investigation.id,
+                       board_id=board_id, a=body.a, b=body.b, edge_id=edge_id)  # fmt: skip
+    return MatchDecided(edge_id=edge_id)
+
+
 @app.put(
     "/v1/investigations/{investigation_id}/boards/{board_id}/nodes/{node_id}/picture",
     status_code=status.HTTP_201_CREATED,
@@ -6648,64 +6671,9 @@ def _clean_reason(reason: str | None) -> str | None:
     return text or None
 
 
-@app.post(
-    "/v1/investigations/{investigation_id}/resolution/link",
-    dependencies=[Depends(require_right(Right.RESOLVE_ENTITIES))],
-)
-async def link_resolution_route(
-    investigation: InvestigationEditorDep,
-    body: ManualAssertionRequest,
-    principal: PrincipalDep,
-    working_set: WorkingSetDep,
-    audit: AuditDep,
-    valkey: Annotated[Valkey, Depends(get_valkey)],
-    handling_scheme: HandlingSchemeDep,
-    config: ConfigDep,
-    graph: GraphDep,
-    hotlists_store: HotlistsStoreDep,
-    monitors_store: MonitorsStoreDep,
-    patterns_store: PatternsStoreDep,
-    alerts_store: AlertsStoreDep,
-    principal_resolver: PrincipalResolverDep,
-    watch_reach: WatchReachDep,
-    ontology: OntologyDep,
-) -> ResolutionOutcome:
-    """Phase 7 Stage 6c: a manual link is a `SAME_AS` write that can grow a saved pattern's own
-    match set (`06_DECISIONS.md` ADR-037's own change-stream amendment names manual assertion as
-    one of its three producers) — evaluated synchronously here, the identical shape and the
-    identical `run_studio_recipe`'s own docstring reasoning for why only this principal's own
-    hotlists/monitors can fire from it. `split_resolution_route` below does not call evaluation at
-    all — a `NOT_SAME_AS` write can only shrink a match set, never grow one."""
-    outcome, entry = await resolution_module.link(working_set, investigation.id, body, principal)
-    await publish_delta(valkey, investigation.id, outcome.delta)
-    if entry is not None:
-        await _evaluate_watches_best_effort(
-            entry,
-            principal=principal,
-            graph=graph,
-            handling_scheme=handling_scheme,
-            config=config,
-            hotlists_store=hotlists_store,
-            monitors_store=monitors_store,
-            patterns_store=patterns_store,
-            alerts_store=alerts_store,
-            audit=audit,
-            valkey=valkey,
-            investigation_id=investigation.id,
-            action_on_failure="watch_evaluation_failed",
-            principal_resolver=principal_resolver,
-            watch_reach=watch_reach,
-            ontology=ontology,
-        )
-    await audit.record(
-        principal=principal,
-        action="manual_link",
-        investigation_id=investigation.id,
-        resolved_query={"node_a": body.node_a, "node_b": body.node_b},
-        result_cardinality=outcome.affected,
-        justification=_clean_reason(body.reason),
-    )
-    return outcome
+# The graph's manual *Same as* (`POST …/resolution/link`) moved to the board as submitted data
+# (FC8 part 2; R94; the conductor, 22:21): `board_same_as`. *Not the same* stays here, deciding
+# existing data.
 
 
 @app.post(

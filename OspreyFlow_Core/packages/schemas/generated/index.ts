@@ -540,6 +540,7 @@ export type { Withdrawn } from "./Withdrawn";
 export type { MatchSuggestion } from "./MatchSuggestion";
 export type { MatchSuggestions } from "./MatchSuggestions";
 export type { MatchDecision } from "./MatchDecision";
+export type { SameAsInput } from "./SameAsInput";
 export type { MatchDecided } from "./MatchDecided";
 export type { BoardPictures } from "./BoardPictures";
 export type { PictureChoice } from "./PictureChoice";

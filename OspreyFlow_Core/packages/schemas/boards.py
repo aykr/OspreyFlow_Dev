@@ -239,6 +239,23 @@ class MatchDecision(BaseModel):
     same: bool
 
 
+class SameAsInput(BaseModel):
+    """*Same as…* (FC8 part 2; R94): any two items on the board, drawn or placed there, linked as
+    the same by one confirmed `SAME_AS` in the layer, submitted data like any drawn link. Neither
+    item changes (decision 6; rule 6)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    a: NodeId
+    b: NodeId
+
+    @model_validator(mode="after")
+    def _two_items(self) -> SameAsInput:
+        if self.a == self.b:
+            raise ValueError("an item is the same as itself already: choose two items")
+        return self
+
+
 class MatchDecided(BaseModel):
     """The link a match decision wrote."""
 
@@ -291,6 +308,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     MatchSuggestion,
     MatchSuggestions,
     MatchDecision,
+    SameAsInput,
     MatchDecided,
     BoardPictures,
     PictureChoice,
