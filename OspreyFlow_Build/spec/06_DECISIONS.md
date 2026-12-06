@@ -34581,7 +34581,11 @@ except where this says so.
    whose rights open Load data; anyone else reads "A data engineer loads data for this case in Load data." Data feeds itself
    stays a read-only Reports page, as the final prototype draws it. Three further screens were put to the adviser rather than
    changed (`~/v075-reports/2026-12-06_1225_adviser-question.md`): Case settings' "Change the dataset" (R90), connection
-   strength's "Dataset it is in", and search's "Datasets" filter (FE5's).
+   strength's "Dataset it is in", and search's "Datasets" filter (FE5's). **The adviser's answer (6 December, 13:05):**
+   Case settings' "Change the dataset" comes off the page (the route stays, for Load data and administrators; it lands with
+   FE11); connection strength's "Dataset it is in", for the case's own influencers, offers only the case's own datasets and,
+   with one, asks nothing (said, and carried), the installation's set unchanged (`test/govuk/strength-case-datasets.test.ts`,
+   SD1 and SD2); search's filter is FE5's, the prototype's "Where from" governing.
 6. **Tests** (red first, `apps/pages`): the walks `test/govuk/keyboard/case-flow.spec.ts` and
    `test/govuk/scripts-off/case-flow.spec.ts` (CF1 into Rules and alerts, CF2 open and closed with Change case, CF3 a rule from
    the case, CF4 search), and `test/govuk/case-flow.test.ts` (CFU1 to CFU9). The route's "only the case's own" is held by the
