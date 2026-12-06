@@ -74,9 +74,9 @@ const toAbout = (html: string, id: string): string[] =>
   Array.from(doc(html).querySelectorAll("main a"))
     .map((a) => a.getAttribute("href") ?? "")
     .filter((href) => href === aboutHref(id) || href.startsWith(`${aboutHref(id)}#`));
-/** The graph's tools, as their links' words and addresses. */
+/** The graph's tools, as their links' words and addresses: in the case's row of links and its More tools (FC2). */
 const toolsOf = (html: string): [string, string][] =>
-  Array.from(doc(html).querySelectorAll("main nav.live-graph__tools a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
+  Array.from(doc(html).querySelectorAll("main nav[aria-label='This case'] a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
 const TOOLS_NEED_RIGHT =
   "Where to start, the query builder, Explore the case, Find connections, Find paths, Add many items, Connection strength and History and restore need the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
 const TOOLS_UNREAD =
@@ -316,14 +316,14 @@ describe("opening a case goes to its graph (R54)", () => {
     const hrefs = toolsOf(graph.html).map(([, href]) => href);
     for (const href of needs) expect(hrefs).not.toContain(href);
     expect(hrefs).toContain("/cases/views?case=c-quay");
-    expect(words(doc(graph.html).querySelector("main nav.live-graph__tools"))).toContain(TOOLS_NEED_RIGHT);
+    expect(words(doc(graph.html).querySelector("main .live-graph__tools-say"))).toContain(TOOLS_NEED_RIGHT);
     expect(toAbout(graph.html, "c-quay")).toEqual([]);
     await checkPage(graph);
     // Rights that cannot be read: none of the four, and said so.
     const unread = await openPage(graphHref("c-quay"), { recording: joined({ answers: [RIGHTS_UNREAD] }, QUAY()) });
     const unreadHrefs = toolsOf(unread.html).map(([, href]) => href);
     for (const href of needs) expect(unreadHrefs).not.toContain(href);
-    expect(words(doc(unread.html).querySelector("main nav.live-graph__tools"))).toContain(TOOLS_UNREAD);
+    expect(words(doc(unread.html).querySelector("main .live-graph__tools-say"))).toContain(TOOLS_UNREAD);
     await checkPage(unread);
   });
 

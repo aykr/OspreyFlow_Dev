@@ -243,8 +243,12 @@ test("B8K-G1: More tools by keyboard: Enter opens it, Tab reaches its tool, Ente
   await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
 }));
 
-test("B8K-G2: a jump on the title row's line is followed by Enter, its name the tool's whole words", run(GRAPH, async (page) => {
-  await tabTo(page, page.locator(".live-graph__jumps-line").getByRole("link", { name: "Find paths between two items" }));
+test("B8K-G2: a tool in the case row's More tools is followed by Enter (FC2: the graph's tools are there, its title row gone)", run(GRAPH, async (page) => {
+  const more = page.locator("main nav[aria-label='This case'] details");
+  await tabTo(page, more.locator("summary"));
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveAttribute("open", "");
+  await tabTo(page, more.getByRole("link", { name: "Find paths" }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/cases/paths\\?case=${CASE}$`));
 }));
