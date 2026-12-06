@@ -112,6 +112,21 @@ async def test_a_role_stored_with_a_retired_drawing_right_reads_as_holding_submi
     assert not {"right:draw_on_boards", "right:promote_to_dataset"} & set(expanded.roles)
 
 
+async def test_a_role_stored_with_the_retired_link_type_right_reads_as_holding_submit_data(world: SimpleNamespace) -> None:
+    """FC8 part 2 (the conductor's answers, 15:27 and 22:21): `submit_data` replaces `propose_link_type`, as it replaced the
+    drawing rights. A role saved before reads as holding it, once, never a right that no longer exists; `propose_types` stays."""
+    made = await world.roles.create("Type desk", [Right.INVESTIGATE], by="adm-1")
+    for table, key in (("custom_roles", "id"), ("custom_role_versions", "role_id")):
+        await world.raw.execute(f"UPDATE {table} SET rights = $2 WHERE {key} = $1", made.id,
+                                ["investigate", "propose_link_type", "propose_types"])  # fmt: skip
+    role = await world.roles.get(made.id, date(2026, 12, 6))
+    assert role is not None
+    assert role.rights == [Right.INVESTIGATE, Right.SUBMIT_DATA, Right.PROPOSE_TYPES]
+    expanded = await world.roles.expand(_who("p", [f"role:{made.id}"]))
+    assert "right:submit_data" in expanded.roles
+    assert "right:propose_link_type" not in expanded.roles
+
+
 async def test_the_store_refuses_a_second_role_of_the_same_name(world: SimpleNamespace) -> None:
     """The route's check reads names first; two at once still meet the store's own key."""
     await world.roles.create("Intel desk", [Right.INVESTIGATE], by="adm-1")

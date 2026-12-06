@@ -27,7 +27,6 @@ TABLE: dict[str, set[str]] = {
     "export": {A}, "export_override": {A},
     "investigate": {A, D}, "edit_graph": {A}, "confirm_inferred": {A}, "extract_files": {A},
     "resolve_entities": {A}, "record_assessment": {A}, "ask_model": {A}, "run_analysis": {A, D},
-    "propose_link_type": {A, D},
     # ADR-112 Amendment 4: the Analyst's type proposals, and the Data Engineer's type acceptance. Its drawing rights,
     # `draw_on_boards` and `promote_to_dataset`, are retired for `submit_data` (R94, R127 Q3; FC8).
     "propose_types": {A}, "accept_types": {D},
@@ -60,14 +59,15 @@ TABLE: dict[str, set[str]] = {
 }  # fmt: skip
 
 
-def test_there_are_fifty_five_rights_and_the_table_names_each_once() -> None:
+def test_there_are_fifty_four_rights_and_the_table_names_each_once() -> None:
     """Fifty-two until L3.2 removed `branch_case` with its routes (ADR-144 Amendment 1); fifty-two
     again with `write_sql_transforms` (ADR-112 Amendment 8, phase 8); fifty-three with
     `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5); fifty-four with R90's
     `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9); fifty-seven with
     R94's `submit_data`, `verify_submitted` and `merge_submitted` (the draft ADR-112 Amendment 12); fifty-five
-    with `draw_on_boards` and `promote_to_dataset` retired for `submit_data` (R127 Q3; FC8)."""
-    assert len(Right) == 55
+    with `draw_on_boards` and `promote_to_dataset` retired for `submit_data` (R127 Q3; FC8); fifty-four with
+    `propose_link_type` retired too, a new link type being a board submission (FC8 part 2)."""
+    assert len(Right) == 54
     assert set(TABLE) == {r.value for r in Right}
 
 
@@ -154,6 +154,15 @@ def test_r127_retires_drawing_and_promoting_for_submit_data() -> None:
     assert "draw_on_boards" not in values and "promote_to_dataset" not in values
     assert rights_for(["right:draw_on_boards", "right:promote_to_dataset"]) == frozenset()
     assert Right.SUBMIT_DATA in rights_for([A])
+
+
+def test_fc8_part_2_retires_proposing_link_types_for_submit_data() -> None:
+    """R94 and the conductor's answers (15:27 and 22:21, 6 December 2026): a new link type is a board submission, so
+    `propose_link_type` is no right at all, and a token naming it grants nothing. `propose_types` (entity types) and its pair
+    with `accept_types` stay while the owner decides whether analysts propose entity types in 0.7.5."""
+    assert "propose_link_type" not in {r.value for r in Right}
+    assert rights_for(["right:propose_link_type"]) == frozenset()
+    assert Right.PROPOSE_TYPES in rights_for([A])
 
 
 def test_a_custom_role_confers_exactly_its_given_rights_and_only_when_read() -> None:
