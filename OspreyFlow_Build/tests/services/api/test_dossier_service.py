@@ -387,3 +387,48 @@ async def test_the_published_read_sends_only_what_was_published() -> None:
     # The working read still tells an editor of the newer version.
     live = await service.read(CASE, citing.id, PRIYA)
     assert live.entries[0].latest_version == 5
+
+
+async def test_the_page_fixtures_version_words_are_the_services() -> None:
+    """Review M1 (rule 15): the pages' fixture Conduit says each version's change in words it takes from
+    `apps/pages/test/fixtures/dossier_versions/words.json`; each template there, filled in, is what the real service says."""
+    import json
+    from pathlib import Path
+
+    words = json.loads((Path(__file__).resolve().parents[4] / "OspreyFlow_Core" / "apps" / "pages" / "test" / "fixtures"
+                        / "dossier_versions" / "words.json").read_text(encoding="utf-8"))  # fmt: skip
+    service = _service(_Graph(VANCE, HANDSET))
+
+    async def last(dossier: str) -> list[str]:
+        return (await service.history(CASE, dossier, PRIYA))[-1].changes
+
+    cited = await _closed_dossier(service, "Vance runs the supply", "node-vance")
+    made = await service.start(CASE, PRIYA, "The supply runs through the wing")
+    said: dict[str, list[str]] = {"started": await last(made.id)}
+    await service.add_item(CASE, made.id, PRIYA, "node-handset", "against", "")
+    said["added"] = await last(made.id)
+    await service.cite(CASE, made.id, PRIYA, cited, 3, "for", "")
+    said["cited"] = await last(made.id)
+    dossier_entry = next(e for e in (await service.read(CASE, made.id, PRIYA)).entries if e.kind == "dossier")
+    await service.use_version(CASE, made.id, PRIYA, dossier_entry.id, 4)
+    said["used_version"] = await last(made.id)
+    await service.add_gap(CASE, made.id, PRIYA, "Who pays him?")
+    said["gap"] = await last(made.id)
+    await service.conclude(CASE, made.id, PRIYA, "Yes.", "likely")
+    said["conclusion"] = await last(made.id)
+    await service.close(CASE, made.id, PRIYA, "supported")
+    said["closed_supported"] = await last(made.id)
+    await service.reopen(CASE, made.id, PRIYA)
+    said["reopened"] = await last(made.id)
+    await service.close(CASE, made.id, PRIYA, "not_supported")
+    said["closed_not_supported"] = await last(made.id)
+    await service.reopen(CASE, made.id, PRIYA)
+    await service.restore(CASE, made.id, PRIYA, 2)
+    said["restored"] = await last(made.id)
+    handset = next(e for e in (await service.read(CASE, made.id, PRIYA)).entries if e.kind == "item")
+    await service.take_out(CASE, made.id, PRIYA, handset.id)
+    said["took_out"] = await last(made.id)
+
+    fill = {"title": "07700 900418", "side": "against", "dossier": "Vance runs the supply", "version": 4, "restored": 2}
+    expected = {key: [t.format(**fill) for t in templates] for key, templates in words.items()}
+    assert expected == said
