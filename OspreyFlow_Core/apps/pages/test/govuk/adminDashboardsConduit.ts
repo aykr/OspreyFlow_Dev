@@ -35,8 +35,18 @@ export interface DashboardsReader {
   rights: string[];
   clearance?: string;
   /** The reader's unit (`unit_among`): a dashboard of another unit is the one-dashboard and cases routes' 404, and the list's
-   * `cases_read` is null for it. Undefined: every dashboard is the reader's unit's. */
+   * `cases_read` is null for it. Undefined, with `units` undefined too: every dashboard is the reader's unit's. */
   unit?: string;
+  /** The reader's units, several (`units_of`), as the Conduit's `unit_among` reads them; `unit` is the one-unit shorthand. */
+  units?: string[];
+}
+
+/** `schemas.units.unit_among`, as the routes ask it: the record's unit among the reader's units; a record with no unit is nobody's.
+ * A reader given no unit at all (neither `unit` nor `units`) is the fixture's every-unit reader. */
+function unitAmong(recordUnit: string | null | undefined, reader: DashboardsReader): boolean {
+  const units = reader.units ?? (reader.unit !== undefined ? [reader.unit] : undefined);
+  if (units === undefined) return true;
+  return recordUnit !== null && recordUnit !== undefined && units.includes(recordUnit);
 }
 
 export interface DashboardWorld {
@@ -136,7 +146,7 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
     if (path === "/v1/handling-scheme") return send(200, { classification: ORDER, handling_codes: [] });
     if (!reader.rights.includes(MANAGE_DASHBOARDS)) return send(403, REFUSAL);
     if (path === "/v1/admin/dashboards/sign-in") return send(200, { kind: options.kind ?? "keycloak" });
-    const mine = (d: DashboardWorld): boolean => reader.unit === undefined || d.org_unit === reader.unit;
+    const mine = (d: DashboardWorld): boolean => unitAmong(d.org_unit, reader);
     const namesRead = (d: DashboardWorld): string[] => (options.cases ?? []).filter((c) => (d.chosen ?? []).includes(c.id)).map((c) => c.name);
     if (path === "/v1/admin/dashboards" && req.method === "GET") return send(200, world.map((d) => identityOf(d, mine(d) ? namesRead(d) : null)));
     if (one && req.method === "GET") {
@@ -170,7 +180,9 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
       }
       const at = world.findIndex((d) => d.client_id === id);
       // Another unit's dashboard: the removal route's 404, before anything is revoked or stamped (rule 3).
-      if (at !== -1 && !mine(world[at] as DashboardWorld)) return send(404, { detail: { error: "dashboard_not_found" } });
+      // A unit-less dashboard is nobody's and any holder may remove it, as the route has it.
+      const held = world[at];
+      if (held !== undefined && held.org_unit != null && !mine(held)) return send(404, { detail: { error: "dashboard_not_found" } });
       if (at === -1 || options.idp_refuses === true) return send(502, { error: "identity_provider_refused", detail: "the identity provider holds no such dashboard" });
       world.splice(at, 1);
       return send(204);
@@ -196,7 +208,7 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
     const own = reader.clearance ?? "SECRET";
     if (ORDER.indexOf(clearance) > ORDER.indexOf(own)) return send(403, { detail: { error: "dashboard_above_your_clearance", clearance } });
     // Only one of the reader's own units (`unit_among`), refused before the identity provider is asked.
-    if (reader.unit !== undefined && unit !== reader.unit) return send(403, { detail: { error: "dashboard_outside_your_unit", org_unit: unit } });
+    if (!unitAmong(unit, reader)) return send(403, { detail: { error: "dashboard_outside_your_unit", org_unit: unit } });
     const entra = options.kind === "entra";
     if (!entra && app !== null) return send(422, { error: "not_allowed", detail: "an application id names an Entra ID app registration; on this deployment the service creates the dashboard's own client: leave it out" });
     if (entra && app === null) return send(422, { error: "not_allowed", detail: "on Entra ID a dashboard identity is its own app registration: give its application id (the registration holds its secret)" });
