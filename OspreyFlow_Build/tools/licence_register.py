@@ -421,13 +421,8 @@ def _strings_of(tree: ast.AST, name: str) -> list[str]:
 def _weights(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     """`(name, pin, file)` for each model weight."""
     found: list[tuple[str, str, str]] = []
-    # CI's own pipeline model (slice CO3g): no deployment pulls it, and CI's job does.
-    adapter_package = "packages/adapters/model_litellm/__init__.py"
-    constants = _module_constants(ast.parse(sources[adapter_package]))
-    ci_model = _string(constants.get("CI_PIPELINE_MODEL"))
-    if ci_model is not None:
-        manifest = _string(constants.get("CI_PIPELINE_MODEL_MANIFEST"))
-        found.append((ci_model, manifest or "none", adapter_package))
+    # CI's own pipeline model (slice CO3g) is the catalogue's `ci_pipeline` job's, read with the
+    # catalogue below (ADR-095 Amendment 3): no deployment pulls it, and CI's job does.
     render = sources["harness/render.py"]
     for model, manifest in re.findall(
         r"pull_and_verify ([A-Za-z0-9_.:/-]+) ([0-9a-f]{12})\b", render
