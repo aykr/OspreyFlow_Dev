@@ -50,6 +50,8 @@ export interface CanvasReport {
   versions: CanvasVersion[];
   /** Live publications, by version. */
   published: number[];
+  /** When each version was published, where a test needs the order (newest first, as the store sends); the 5th otherwise. */
+  publishedAt?: Record<number, string>;
 }
 
 export interface CanvasWorld {
@@ -169,7 +171,8 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
       }
       if (rest === "/published/reports")
         return send(200, { published: world.reports.flatMap((r) => r.published.map((v) => ({ id: r.id, version: v, title: r.versions[v - 1]!.title,
-          published_by: r.started_by, published_by_name: nameOf(r.started_by), published_at: T(5) }))) });
+          published_by: r.started_by, published_by_name: nameOf(r.started_by), published_at: r.publishedAt?.[v] ?? T(5) })))
+          .sort((a, z) => z.published_at.localeCompare(a.published_at)) });
       const pm = /^\/published\/reports\/([^/]+)$/.exec(rest);
       if (pm !== null) {
         const r = world.reports.find((x) => x.id === pm[1]);

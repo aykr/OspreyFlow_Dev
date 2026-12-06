@@ -1,11 +1,12 @@
 /**
  * Reports › Published as a GOV.UK page (FC12; the owner's rulings R98, R100 and R124; the final prototype's `published` screen): the case's
  * published dossiers, one read as published, and a publication withdrawn by form. Report packs are gone (R124); a closed dossier's version
- * is what is published (FS4). Reports built on the canvas join this list with FS6.
+ * is what is published (FS4), and so is a report built on the canvas (FS6, R99), listed beside the dossiers (Amendment 7 decision 5).
  *
- * The Conduit is `dossiersConduit.ts`, which refuses what the real routes refuse (`list_published_dossiers_route` and
- * `read_published_dossier_route` ask `read_reports` and a Viewer's level; `withdraw_dossier_version_route` asks `record_assessment` and an
- * Editor's; an empty reason is the real 422; a withdrawn version the real 404).
+ * The Conduit is `publishedConduit.ts`: `dossiersConduit.ts` and `reportCanvasConduit.ts` behind one address, each refusing what its real
+ * routes refuse (`list_published_dossiers_route`, `read_published_dossier_route`, `list_published_reports_route` and
+ * `read_published_report_route` ask `read_reports` and a Viewer's level; the two withdrawals ask `record_assessment` and an Editor's; an
+ * empty reason is the real 422; a withdrawn version the real 404).
  *
  * Scenario PB of `spec/08_ACCEPTANCE_SCENARIOS.md`, held to this file by `tests/glass_trees/test_govuk_published_scenario.py`.
  *
@@ -20,6 +21,10 @@
  *  - a withdrawal that needs a script, takes an empty reason, or leaves the publication listed                              -> PB7
  *  - a withdrawal posted by hand by someone without the right drawn as done                                                 -> PB8
  *  - an id drawn: the dossier's, or who published it by account (rule 7; the scenario's LEFT_OUT census)                  -> PB1
+ *  - a published report not listed beside the dossiers, newest first, as "Report · Version {n}"; or an id drawn             -> PB9
+ *  - a published report read from its draft (which asks investigate, so a Reports viewer is refused: R100), with a form,
+ *    or a later version told; a never-published or missing report told apart                                            -> PB10
+ *  - a report's withdrawal that needs a script, takes an empty reason, or leaves it listed                                  -> PB11
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -36,13 +41,17 @@ import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { withoutCaseBar } from "../support/caseBar.js";
-import { CASE, PEOPLE, dossiersConduit, dossiersWorld, publishedWorld } from "./dossiersConduit.js";
-import type { DossiersConduit, World } from "./dossiersConduit.js";
+import { CASE, PEOPLE, dossiersWorld, publishedWorld } from "./dossiersConduit.js";
+import type { World } from "./dossiersConduit.js";
+import { publishedConduit } from "./publishedConduit.js";
+import type { PublishedConduit } from "./publishedConduit.js";
+import { canvasWorld } from "./reportCanvasConduit.js";
+import type { CanvasWorld } from "./reportCanvasConduit.js";
 
 const LIST = `/reports/published?case=${CASE}`;
 /** Scenario PB's census: the `PublishedDossier` fields the page never draws. */
-const LEFT_OUT = ["PublishedDossier.dossier_id", "PublishedDossier.published_by"];
-const conduits: DossiersConduit[] = [];
+const LEFT_OUT = ["PublishedDossier.dossier_id", "PublishedDossier.published_by", "PublishedReport.id", "PublishedReport.published_by"];
+const conduits: PublishedConduit[] = [];
 afterEach(async () => {
   while (conduits.length > 0) await conduits.pop()?.stop();
 });
@@ -50,12 +59,30 @@ afterEach(async () => {
 interface Signed {
   app: Express;
   cookie: string;
-  conduit: DossiersConduit;
+  conduit: PublishedConduit;
 }
 
-async function signedIn(as: string, world: World = publishedWorld()): Promise<Signed> {
+/** The canvas's world with nothing published: the dossiers' cases (PB1 to PB8) read as they did before reports joined the list. */
+function noReportPublished(): CanvasWorld {
+  const world = canvasWorld();
+  for (const r of world.reports) r.published = [];
+  return world;
+}
+
+/** The canvas's world with "Calls around the throw-overs" published at version 2, after the dossiers (newest first), and a draft
+ * never published. */
+function reportPublished(): CanvasWorld {
+  const world = canvasWorld();
+  world.reports[0]!.publishedAt = { 2: "2026-12-05T12:00:00Z" };
+  world.reports.push({ id: "r-draft", started_by: PEOPLE.alex!.id, published: [], versions: [
+    { version: 1, made_by: PEOPLE.alex!.id, made_at: "2026-12-05T09:00:00Z", title: "Visits by week, a draft", blocks: [] },
+  ] });
+  return world;
+}
+
+async function signedIn(as: string, world: World = publishedWorld(), canvas: CanvasWorld = noReportPublished()): Promise<Signed> {
   const token = bearer();
-  const conduit = await dossiersConduit([{ token, key: as }], world);
+  const conduit = await publishedConduit([{ token, key: as }], world, canvas);
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),
@@ -98,7 +125,7 @@ describe("Reports › Published (FC12, R124)", () => {
     const link = main.querySelector("#published-table tbody a") as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(`/reports/published?case=${CASE}&dossier=d-callum`);
     // The census (rule 7): the dossier's id is in the link's address alone, and who published is named, never their account.
-    expect(LEFT_OUT).toEqual(["PublishedDossier.dossier_id", "PublishedDossier.published_by"]);
+    expect(LEFT_OUT.slice(0, 2)).toEqual(["PublishedDossier.dossier_id", "PublishedDossier.published_by"]);
     expect(textIn(main)).not.toContain("d-callum");
     expect(textIn(main)).not.toContain("acct-alex");
     // The Reports tab row: no Packs (R124).
@@ -216,5 +243,73 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(res.status).toBe(403);
     expect(textOf(res.text)).toContain("You need the right “Record assessment”");
     expect(writes(w)).toEqual([`POST /v1/investigations/${CASE}/dossiers/d-callum/publications/2/withdraw`]);
+  });
+  it("PB9: a published report is listed beside the dossiers, newest first, as \"Report · Version n\", with Withdraw for an editor", async () => {
+    const w = await signedIn("alex", publishedWorld(), reportPublished());
+    const page = await open(w, LIST);
+    expect(page.status).toBe(200);
+    const main = mainOf(page.html);
+    expect(rows(main)).toEqual([
+      ["Calls around the throw-overs Report · Version 2", "Report", "Priya Shah 5 December 2026", "Withdraw Calls around the throw-overs"],
+      ["Callum Vance throws the packages himself Dossier · Version 2 · Marking OFFICIAL", "Not supported (unlikely)", "Alex Morgan 5 December 2026", "Withdraw Callum Vance throws the packages himself"],
+    ]);
+    const links = Array.from(main.querySelectorAll("#published-table tbody th a")).map((a) => a.getAttribute("href"));
+    expect(links).toEqual([`/reports/published?case=${CASE}&report=r-calls`, `/reports/published?case=${CASE}&dossier=d-callum`]);
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toContain(`GET /v1/investigations/${CASE}/published/reports`);
+    // The census (rule 7): the report's id is in its link's address alone; who published it is named, never their account.
+    expect(LEFT_OUT.slice(2)).toEqual(["PublishedReport.id", "PublishedReport.published_by"]);
+    expect(textIn(main)).not.toContain("r-calls");
+    expect(textIn(main)).not.toContain("acct-priya");
+    expect(page.text).not.toContain("Visits by week, a draft");
+    await checkPage(page);
+  });
+
+  it("PB10: a Reports viewer reads a published report as published, frozen, from the published route; a draft or missing one is not found", async () => {
+    const canvas = reportPublished();
+    const calls = canvas.reports[0]!;
+    const last = calls.versions[calls.versions.length - 1]!;
+    calls.versions.push({ ...last, version: 3, made_at: "2026-12-05T13:00:00Z", title: "Calls, worked on after publishing" });
+    const w = await signedIn("reports", publishedWorld(), canvas);
+    const list = await open(w, LIST);
+    const page = await follow(list, "Calls around the throw-overs");
+    expect(page.status).toBe(200);
+    const main = mainOf(page.html);
+    expect(textIn(main.querySelector("h1"))).toBe("Calls around the throw-overs");
+    expect(page.text).toContain("Report · Version 2 · Published, so frozen");
+    expect(page.text).toContain("Marking: OFFICIAL");
+    expect(Array.from(main.querySelectorAll("section.report-block h2")).map((h) => textIn(h))).toEqual(["CALLED: a count", "CALLED: over time, by week"]);
+    expect(page.text).toContain("Some of these events are withheld: their source is above your clearance. They are not counted as zero.");
+    expect(main.querySelector("form")).toBeNull();
+    expect(page.text).not.toContain("Calls, worked on after publishing");
+    expect(page.text).not.toMatch(/version \d+ of \d+/i);
+    expect(page.text).toContain("Back to Published");
+    // R100: read through the published route, which asks read_reports; never the draft, which asks investigate.
+    const asked = w.conduit.calls.map((c) => `${c.method} ${c.url}`);
+    expect(asked).toContain(`GET /v1/investigations/${CASE}/published/reports/r-calls`);
+    expect(asked.filter((c) => c.includes("/canvas-reports"))).toEqual([]);
+    await checkPage(page);
+    const draft = await open(w, `${LIST}&report=r-draft`);
+    const absent = await open(w, `${LIST}&report=r-nope`);
+    expect([draft.status, absent.status]).toEqual([404, 404]);
+    expect(draft.text).toBe(absent.text);
+  });
+
+  it("PB11: a report withdrawn by form alone: a reason is asked for; once withdrawn it leaves the list", async () => {
+    const w = await signedIn("alex", dossiersWorld(), reportPublished());
+    const list = await open(w, LIST);
+    const form = await follow(list, "Withdraw Calls around the throw-overs");
+    expect(form.status).toBe(200);
+    expect(textIn(mainOf(form.html).querySelector("h1"))).toBe("Withdraw version 2 of “Calls around the throw-overs” from Published");
+    await checkPage(form);
+    const empty = await submit(form, { button: "Withdraw from Published" }, { reason: " " });
+    expect(empty.status).toBe(400);
+    expect(empty.text).toContain("Say why it is being withdrawn");
+    expect(writes(w)).toEqual([]);
+    const done = await submit(empty, { button: "Withdraw from Published" }, { reason: "The weeks were counted again." });
+    expect(done.status).toBe(200);
+    expect(done.text).toContain("Withdrawn. Reports viewers no longer see it; the case record keeps it.");
+    expect(done.text).toContain("No dossier has been published in this case yet.");
+    expect(writes(w)).toEqual([`POST /v1/investigations/${CASE}/canvas-reports/r-calls/publications/2/withdraw`]);
+    expect(w.conduit.calls.find((c) => c.method === "POST")?.body).toEqual({ reason: "The weeks were counted again." });
   });
 });
