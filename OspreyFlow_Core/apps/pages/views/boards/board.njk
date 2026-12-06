@@ -83,7 +83,8 @@
 <h2>{{ words.drawTitle }}</h2>
 <ul>
 <li><a href="{{ view.draw.addHref }}">{{ words.addItem }}</a></li>
-{% if view.draw.linkHref %}<li><a href="{{ view.draw.linkHref }}">{{ words.drawLink }}</a></li>
+{% if view.draw.linkHref %}<li><a href="{{ view.draw.linkHref }}">{{ words.drawLink }}</a></li>{% endif %}
+{% if view.draw.sameAsHref %}<li><a href="{{ view.draw.sameAsHref }}">{{ words.sameAsLink }}</a></li>
 {% endif %}</ul>
 {% if view.draw.mine.length %}
 <h3>{{ words.yourItems }}</h3>

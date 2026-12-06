@@ -174,7 +174,7 @@ export interface Call {
 
 /** One audit row of a write the fixture carried out, as the route records one. */
 export interface Audit {
-  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items";
+  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items" | "board_same_as";
   board_id?: string;
   start?: string;
   item_id?: string;
@@ -619,6 +619,7 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     }
   };
   let pictured = 0;
+  let sameAsMade = 0;
   /** The pictures' routes, in the real routes' order (slice GG4f2): a refusal, or what answering carries out. */
   const pictureAnswer = (reader: Reader, match: RegExpExecArray, method: string, req: IncomingMessage, raw: Buffer, query: URLSearchParams): Refusal | { carry: () => Refusal; canned: Canned | undefined; cut: boolean | undefined } | { file: Buffer } => {
     const caseId = match[1] ?? "";
@@ -1063,6 +1064,44 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
         });
       }
       return send(outcome.status, outcome.body);
+    }
+    // *Same as…* (FC8 part 2; `board_same_as`): the router, the bearer, `_DRAWS` (submit_data, then investigate), the case's Editor gate,
+    // the body (`SameAsInput`: `a` and `b`, nothing else, two different items), the board and its creator, then each item on the board
+    // as the reader may see it (rule 3: off the board, or unseen, the one 404); one SAME_AS kept, audited as `board_same_as`.
+    const sameAsMatch = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/same-as$/.exec(path);
+    if (sameAsMatch) {
+      if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      for (const right of ["submit_data", "investigate"]) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
+      const found = options.cases.find((c) => c.id === sameAsMatch[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      if (reader.viewerCases?.includes(found.id) === true) return send(403, LEVEL_REFUSAL);
+      let given: Record<string, unknown>;
+      try {
+        given = JSON.parse(sent) as Record<string, unknown>;
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+      }
+      if (typeof given !== "object" || given === null || Array.isArray(given)) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary or object to extract fields from" }] });
+      const extra = Object.keys(given).find((key) => key !== "a" && key !== "b");
+      if (extra !== undefined) return send(422, { detail: [{ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" }] });
+      for (const key of ["a", "b"]) if (typeof given[key] !== "string") return send(422, { detail: [{ type: "missing", loc: ["body", key], msg: "Field required" }] });
+      const [a, b] = [given["a"] as string, given["b"] as string];
+      if (a === b) return send(422, { detail: [{ type: "value_error", loc: ["body"], msg: "Value error, an item is the same as itself already: choose two items" }] });
+      const board = options.boards.find((x) => x.id === sameAsMatch[2]);
+      if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return send(404, NOT_FOUND_BOARD);
+      if (board.created_by !== reader.id) return send(403, NOT_CREATOR);
+      const onBoard = (id: string): boolean =>
+        (board.drawn.includes(id) || board.references.includes(id)) && options.items.some((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+      if (!onBoard(a) || !onBoard(b)) return send(404, { error: "item_not_found" });
+      sameAsMade += 1;
+      const edgeId = `same-as-${sameAsMade}`;
+      audits.push({ action: "board_same_as", board_id: board.id });
+      return send(201, { edge_id: edgeId });
     }
     // The Promote… sheet's path went with `promote_to_dataset` (FC8): the router's 404, as the real app answers a path it does not serve.
     if (/^\/v1\/investigations\/[^/]+\/boards\/[^/]+\/promotion-sheet$/.test(path)) return send(404, { detail: "Not Found" });

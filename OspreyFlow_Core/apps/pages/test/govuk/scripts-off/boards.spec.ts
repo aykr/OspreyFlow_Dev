@@ -153,4 +153,18 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
     }, DRAWS);
   });
+
+  test("BO7: two items are submitted as the same by their form with no script (FC8 part 2)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await page.getByRole("link", { name: "Same as…" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Two items that are the same");
+      await page.getByRole("group", { name: "First item", exact: true }).getByRole("radio", { name: "Tall man" }).check();
+      await page.getByRole("group", { name: "Second item", exact: true }).getByRole("radio", { name: "Evening Tide" }).check();
+      await page.getByRole("button", { name: "Submit as the same" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Submitted as the same, for another person to check.");
+    }, DRAWS);
+  });
 });

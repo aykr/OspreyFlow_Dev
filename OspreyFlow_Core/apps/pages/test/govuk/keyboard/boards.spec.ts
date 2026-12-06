@@ -255,6 +255,23 @@ test.describe("the boards page with scripts", () => {
     }, DRAWS);
   });
 
+  // FC8 part 2 (R94; C-2309; rule 13): Same as…, the graph's Link as the same moved here, by keys alone.
+  test("BK14: two items are submitted as the same by keyboard: Same as…, each item by the arrow keys, Enter, and the board says it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Same as…" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Two items that are the same");
+      await tabTo(page, page.getByRole("group", { name: "First item", exact: true }).getByRole("radio").first());
+      await chooseRadio(page, "First item", "Tall man");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "Second item", "Evening Tide");
+      await tabTo(page, page.getByRole("button", { name: "Submit as the same" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Submitted as the same, for another person to check.");
+    }, DRAWS);
+  });
+
   test("BK9: an item is changed by keyboard: its Change link, the label typed over, Enter, and the board says it changed", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);

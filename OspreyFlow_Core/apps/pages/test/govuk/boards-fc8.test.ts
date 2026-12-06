@@ -109,7 +109,12 @@ describe("the board is where data is submitted (R94, R127 Q3; FC8)", { timeout: 
   });
 
   const sameAsPage = `${BOARD}&add=same-as`;
-  const fieldsOf = (html: string): string[] => Array.from(new JSDOM(html).window.document.querySelectorAll("main select")).map((sel) => `${sel.getAttribute("name")}: ${Array.from(sel.querySelectorAll("option")).map((o) => (o.textContent ?? "").trim()).join(", ")}`);
+  // Each choice as the page draws one of fewer than seven (REQ-006): a group of radios, its name and each label in order.
+  const fieldsOf = (html: string): string[] => {
+    const d = new JSDOM(html).window.document;
+    const names = [...new Set(Array.from(d.querySelectorAll("main input[type=radio]")).map((i) => i.getAttribute("name") ?? ""))];
+    return names.map((n) => `${n}: ${Array.from(d.querySelectorAll(`main input[type=radio][name="${n}"]`)).map((i) => (d.querySelector(`label[for="${i.id}"]`)?.textContent ?? "").trim()).join(", ")}`);
+  };
   const postAs = async (page: OpenedPage, fields: Record<string, string>): Promise<{ status: number; text: string; location?: string }> => {
     const res = await request(page.app).post(BOARD).set("Cookie", page.cookie).type("form").send(new URLSearchParams({ _csrf: csrfFromPage(page.html), ...fields }).toString());
     return { status: res.status, text: res.text, location: res.headers["location"] as string | undefined };
@@ -121,7 +126,7 @@ describe("the board is where data is submitted (R94, R127 Q3; FC8)", { timeout: 
     expect(mainLinks(board.html)).toContain("Same as…");
     const page = await open(sameAsPage, ["investigate", "submit_data"]);
     expect(page.status).toBe(200);
-    expect(fieldsOf(page.html)).toEqual(["a: Choose, Tall man, Short man", "b: Choose, Tall man, Short man"]);
+    expect(fieldsOf(page.html)).toEqual(["a: Tall man, Short man", "b: Tall man, Short man"]);
     expect(mainText(page.html)).toContain("Each stays as it is. The link is submitted for another person to check.");
     await checkPage(page);
     // Not to a reader who may not draw here.

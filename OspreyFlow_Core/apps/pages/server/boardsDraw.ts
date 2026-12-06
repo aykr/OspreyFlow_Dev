@@ -56,7 +56,7 @@ export interface DrawContext {
   ended: () => void;
 }
 
-export type Drawing = { kind: "add" } | { kind: "add-type"; type: string } | { kind: "link"; source?: string; target?: string } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
+export type Drawing = { kind: "add" } | { kind: "add-type"; type: string } | { kind: "link"; source?: string; target?: string } | { kind: "same-as" } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
 
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
@@ -71,6 +71,8 @@ export function drawingAsked(query: Request["query"]): Drawing | null | undefine
   for (const end of [source, target]) if (end !== undefined && !plain(end)) return undefined;
   if (add !== undefined) {
     if (add === "item") return type === undefined ? { kind: "add" } : plain(type) ? { kind: "add-type", type } : undefined;
+    // FC8 part 2: *Same as…*, two of the board's items (`POST …/boards/{board}/same-as`).
+    if (add === "same-as") return type === undefined ? { kind: "same-as" } : undefined;
     if (add !== "link" || type !== undefined) return undefined;
     return { kind: "link", ...(typeof source === "string" ? { source } : {}), ...(typeof target === "string" ? { target } : {}) };
   }
@@ -80,7 +82,7 @@ export function drawingAsked(query: Request["query"]): Drawing | null | undefine
   return null;
 }
 
-export const DRAW_ACTIONS: readonly string[] = ["add-item", "draw-link", "change", "withdraw"];
+export const DRAW_ACTIONS: readonly string[] = ["add-item", "draw-link", "same-as", "change", "withdraw"];
 
 // ------------------------------------------------------------------------------------------------ the ontology
 
@@ -138,6 +140,8 @@ interface Problem {
 export interface DrawForm {
   kind: "draw-form";
   title: string;
+  /** A line under the heading (FC8 part 2: what *Same as…* does to each item). */
+  hint?: string;
   action: string;
   hidden: { name: string; value: string }[];
   fields: Field[];
@@ -248,6 +252,30 @@ function linkForm(ctx: DrawContext, draw: DrawView, kept: Kept, problems: Proble
   };
 }
 
+/** *Same as…* (FC8 part 2; R94): two of the board's items, each id only in an option's value, submitted as the same. */
+function sameAsForm(ctx: DrawContext, draw: DrawView, kept: Kept, problems: Problem[]): DrawForm {
+  const said = (field: string): string | undefined => problems.find((p) => p.field === field)?.text;
+  const one = (name: "a" | "b", label: string): Field => ({
+    kind: "select",
+    id: `same-as-${name}`,
+    name,
+    label,
+    options: [{ value: "", text: BOARDS_WORDS.chooseGrade, selected: !kept[name] }, ...draw.ends.map((e) => ({ value: e.id, text: e.label, selected: kept[name] === e.id }))],
+    error: said(name),
+  });
+  return {
+    kind: "draw-form",
+    title: BOARDS_WORDS.sameAsTitle,
+    hint: BOARDS_WORDS.sameAsHint,
+    action: boardHref(ctx.caseId, ctx.boardId),
+    hidden: [{ name: "action", value: "same-as" }],
+    fields: [one("a", BOARDS_WORDS.sameAsFirst), one("b", BOARDS_WORDS.sameAsSecond)],
+    button: BOARDS_WORDS.sameAsButton,
+    back: boardHref(ctx.caseId, ctx.boardId),
+    errors: errorsOf("same-as", problems),
+  };
+}
+
 function changeForm(ctx: DrawContext, draw: DrawView, own: OwnItem, kept: Kept, problems: Problem[]): DrawForm {
   // A marking is never lowered: only the board's markings at or above the item's own are offered (question 6 (a)). The board's list is
   // the scheme's order, lowest first, cut to the reader.
@@ -299,6 +327,11 @@ export async function drawGet(ctx: DrawContext, view: BoardView, drawing: Drawin
     const onBoard = (id: string | undefined): id is string => id !== undefined && draw.ends.some((e) => e.id === id);
     const kept: Kept = { ...(onBoard(drawing.source) ? { source: drawing.source } : {}), ...(onBoard(drawing.target) ? { target: drawing.target } : {}) };
     const form = linkForm(ctx, draw, kept, []);
+    return ctx.render(form.title, form);
+  }
+  if (drawing.kind === "same-as") {
+    if (draw.sameAsHref === undefined) return ctx.notFound();
+    const form = sameAsForm(ctx, draw, {}, []);
     return ctx.render(form.title, form);
   }
   const own = draw.mine.find((m) => m.itemId === drawing.item);
@@ -447,7 +480,7 @@ function forgetAsked(req: Request, board: string, item: string): void {
 export async function drawPost(ctx: DrawContext, action: string): Promise<void> {
   const body = ctx.req.body as unknown;
   const kept: Kept = {};
-  for (const name of ["label", "marking", "grade.source", "grade.intelligence", "grade.handling", "source_note", "scheme", "type", "source", "target", "was.label", "was.marking", "was.source", "was.intelligence", "was.handling"]) {
+  for (const name of ["label", "marking", "grade.source", "grade.intelligence", "grade.handling", "source_note", "scheme", "type", "source", "target", "a", "b", "was.label", "was.marking", "was.source", "was.intelligence", "was.handling"]) {
     const value = field(body, name);
     if (value !== undefined) kept[name] = value;
   }
@@ -499,6 +532,20 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
       if (view === undefined) return;
       if (view.draw === undefined || view.draw.grades === undefined) return view.draw === undefined ? ctx.notFound() : ctx.unreadable();
       const form = linkForm(ctx, view.draw, kept, found.map((p) => (["label", "marking", "grade", "note", "type", "source", "target"].includes(p.field) ? p : { ...p, field: "source" })));
+      ctx.render(`${BOARDS_WORDS.errorPrefix} ${form.title}`, form, status);
+    };
+  } else if (action === "same-as") {
+    problems = [];
+    if (!plain(kept["a"]) || !plain(kept["b"])) problems.push({ field: "a", text: BOARDS_WORDS.needsSameAsItems });
+    else if (kept["a"] === kept["b"]) problems.push({ field: "b", text: BOARDS_WORDS.sameAsTwice });
+    call = { method: "POST", path: v1("investigations", ctx.caseId, "boards", ctx.boardId, "same-as"), json: { a: kept["a"], b: kept["b"] } };
+    wanted = 201;
+    said = () => BOARDS_WORDS.sameAsSaid;
+    redraw = async (found, status) => {
+      const view = await ctx.read();
+      if (view === undefined) return;
+      if (view.draw === undefined || view.draw.sameAsHref === undefined) return ctx.notFound();
+      const form = sameAsForm(ctx, view.draw, kept, found.map((p) => (["a", "b"].includes(p.field) ? p : { ...p, field: "a" })));
       ctx.render(`${BOARDS_WORDS.errorPrefix} ${form.title}`, form, status);
     };
   } else if (action === "change") {

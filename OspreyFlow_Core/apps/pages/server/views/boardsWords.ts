@@ -158,6 +158,16 @@ export const BOARDS_WORDS = {
   drawTitle: "Draw on this board",
   addItem: "Add an item",
   drawLink: "Draw a link",
+  // FC8 part 2 (R94; C-2309): two items on the board linked as the same, submitted data; the graph's own *Link as the same* went.
+  sameAsLink: "Same as…",
+  sameAsTitle: "Two items that are the same",
+  sameAsHint: "Each stays as it is. The link is submitted for another person to check.",
+  sameAsFirst: "First item",
+  sameAsSecond: "Second item",
+  sameAsButton: "Submit as the same",
+  sameAsSaid: "Submitted as the same, for another person to check.",
+  needsSameAsItems: "Choose the two items that are the same",
+  sameAsTwice: "Choose two different items",
   yourItems: "Your drawn items",
   change: "Change",
   withdraw: "Withdraw",
@@ -673,6 +683,8 @@ export interface DrawView {
   addHref: string;
   /** "Draw a link", offered when the board shows two items or more. */
   linkHref: string | undefined;
+  /** *Same as…* (FC8 part 2), offered as "Draw a link" is: when the board shows two items or more. */
+  sameAsHref: string | undefined;
   mine: OwnItem[];
   nodeTypes: string[];
   linkTypes: string[];
@@ -819,6 +831,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
           here: boardHref(caseId, boardId),
           addHref: addHref(caseId, boardId),
           linkHref: nodesRead.length > 1 ? linkHref(caseId, boardId) : undefined,
+          sameAsHref: nodesRead.length > 1 ? `${boardHref(caseId, boardId)}&add=same-as` : undefined,
           mine: nodesRead.flatMap((node) => {
             const itemId = itemIds[node.id];
             const d = node.drawn;

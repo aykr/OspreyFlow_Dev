@@ -876,6 +876,8 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(stops(board.text).slice(5, -FOOTER_TAB_STOPS.length)).toEqual([
       "a: Add an item",
       "a: Draw a link",
+      // FC8 part 2: Same as…, offered where Draw a link is.
+      "a: Same as…",
       "a: Change Tall man",
       "a: Picture Tall man",
       "a: Withdraw Tall man",
