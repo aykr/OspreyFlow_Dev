@@ -38,6 +38,7 @@ import pytest
 from services.api.boards import Boards
 from services.api.datasets import COMPOSITE, Dataset
 from services.api.investigations import AccessLevel
+from services.api.submissions import InMemorySubmissionStore
 
 from schemas.dataset_model import HomeCase
 from schemas.domain import SAME_AS, Principal, ProvenanceState
@@ -494,7 +495,8 @@ def _merge_commit(mw: SimpleNamespace) -> Any:
 
     boards = get_boards(SimpleNamespace(app=app), stamping(mw.graph, registry=mw.datasets),
                         mw.views, mw.items, mw.datasets, app.state.ontology,
-                        app.state.handling_scheme, mw.models)  # type: ignore[arg-type]  # fmt: skip
+                        app.state.handling_scheme, mw.models,
+                        InMemorySubmissionStore())  # type: ignore[arg-type]  # fmt: skip
     return boards, MergeCommit(
         promotions_store=mw.store, graph=boards.graph, datasets=mw.datasets, views=mw.views,
         items=mw.items, scheme=boards.scheme,
