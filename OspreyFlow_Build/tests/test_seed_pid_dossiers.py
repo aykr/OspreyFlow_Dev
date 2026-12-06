@@ -70,6 +70,8 @@ async def test_the_prototypes_dossiers_are_written() -> None:
     assert (handset.for_count, handset.against_count, handset.versions) == (1, 1, 4)
     callum = rows["Callum Vance throws the packages himself"]
     assert callum.status == "not_supported"
+    # FS4: the closed one is published, so Reports > Published holds a dossier on the Preview.
+    assert [(p.dossier_id, p.status) for p in await service.published(CASE, AUTHOR)] == [(callum.id, "not_supported")]
     family = await service.read(CASE, rows["A family network on Wing F organises the throw-overs"].id, AUTHOR)
     assert [(e.kind, e.title) for e in family.entries] == [
         ("item", "Callum Vance"), ("item", "Ryan Vance"), ("dossier", "Ryan Vance runs the handset supply on Wing F"),
