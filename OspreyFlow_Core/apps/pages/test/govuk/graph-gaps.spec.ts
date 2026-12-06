@@ -20,13 +20,18 @@
 //  - a type drawn in another colour or shape than its ontology's, its legend mark not the same, every item one size,
 //    or the item chosen with no halo (or one drawn before anything is chosen)                                      -> GP13 (17:08 item 2)
 //  - the selection bar drawn across the legend                                                                     -> GP14 (review S2)
+//  - an item sized by links past 200 items, or at NODE_SIZE at 200                                               -> GP15 (item 2 review S2)
+//  - a hexagon, page or pin drawn as a circle, square or diamond (hue the only difference: C-2039, revised)       -> GP16 (item 2 review S3)
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { GAPS_ENTITY_TYPES, GAPS_LINK_KINDS, GAPS_SNAPSHOT } from "./graphGapsWorld.js";
 import { buildPackedAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { openLive, withLive } from "./liveGraphServer.js";
+import { edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+
+/** `modules/graph/index.ts`'s NODE_SIZE (the frame budget's size), written here: that module needs a browser to load. */
+const NODE_SIZE = 2;
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -309,14 +314,14 @@ for (const width of [1280, 1440]) {
           await openLive(page, server.base);
           await expect(page.locator(READY)).toHaveCount(1);
           const canvas = page.getByRole("application", { name: "The case's live graph" });
-          // The ontology's channel and shape for each type; a type it does not name (Visit) quiet, a circle; a pin points (a diamond).
+          // The ontology's channel and shape for each type; a type it does not name (Visit) quiet, a circle; a pin its own shape (C-2039).
           await expect(canvas).toHaveAttribute("data-item-looks", /Establishment:azure:circle/);
-          for (const look of ["Location:ochre:diamond", "Person:indigo:square", "Incident:rose:diamond", "Vehicle:jade:triangle", "Visit:none:circle"]) {
+          for (const look of ["Location:ochre:pin", "Person:indigo:square", "Incident:rose:diamond", "Vehicle:jade:triangle", "Visit:none:circle"]) {
             await expect(canvas, look).toHaveAttribute("data-item-looks", new RegExp(look));
           }
           // The legend's mark for each type, in the same channel and shape.
           const key = (type: string) => page.locator("#live-graph-legend-items li", { hasText: type }).locator(".live-graph__key");
-          await expect(key("Location")).toHaveAttribute("data-shape", "diamond");
+          await expect(key("Location")).toHaveAttribute("data-shape", "pin");
           await expect(key("Location")).toHaveAttribute("data-channel", "ochre");
           const tokens = await page.evaluate(() => {
             const style = getComputedStyle(document.getElementById("graph") as HTMLElement);
@@ -388,6 +393,112 @@ for (const width of [1280, 1440]) {
           expect(bottom(move)).toBeLessThanOrEqual(bottom(legend) + 1);
         },
         WORLD,
+      );
+    });
+
+    test(`GP15: sized by links up to 200 items; at 201 every item is the frame budget's NODE_SIZE (${width})`, async ({ page }) => {
+      const chain = (count: number) => ({
+        seq: 1,
+        op: "snapshot",
+        withheld: false,
+        nodes: Array.from({ length: count }, (_, i) => nodeOf(`c${i}`, "Person", { name: `Person ${i}` })),
+        edges: Array.from({ length: count - 1 }, (_, i) => edgeOf(`l${i}`, `c${i}`, `c${i + 1}`)),
+      });
+      for (const [count, range] of [
+        [200, /^1\d(\.\d+)?-22$/],
+        [201, new RegExp(`^${NODE_SIZE}-${NODE_SIZE}$`)],
+      ] as const) {
+        await withLive(
+          assets,
+          async (server) => {
+            await openLive(page, server.base);
+            await expect(page.locator(READY)).toHaveCount(1);
+            const canvas = page.getByRole("application", { name: "The case's live graph" });
+            await expect(canvas).toHaveAttribute("data-drawn-items", String(count));
+            await expect(canvas, String(count)).toHaveAttribute("data-item-size-range", range);
+          },
+          { snapshots: [chain(count)] },
+        );
+      }
+    });
+
+    test(`GP16: a hexagon, a page and a pin draw as shapes of their own, unlike a circle, a square and a diamond (${width})`, async ({ page }) => {
+      const kinds = [
+        ["Circled", "azure", "circle"],
+        ["Hexed", "cyan", "hexagon"],
+        ["Squared", "indigo", "square"],
+        ["Paged", "violet", "page"],
+        ["Diamonded", "ochre", "diamond"],
+        ["Pinned", "rose", "pin"],
+      ] as const;
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const canvas = page.getByRole("application", { name: "The case's live graph" });
+          await expect(canvas).toHaveAttribute("data-item-looks", kinds.map(([t, c, sh]) => `${t}:${c}:${sh}`).sort().join(";"));
+          const colours = await page.evaluate((names) => {
+            const style = getComputedStyle(document.getElementById("graph") as HTMLElement);
+            return names.map((n) => style.getPropertyValue(`--ch-${n}`).trim());
+          }, kinds.map(([, c]) => c));
+          await page.locator("#live-graph-legend").evaluate((el) => ((el as HTMLElement).style.visibility = "hidden"));
+          await page.waitForTimeout(200);
+          const stage = await box(page, "#graph");
+          const shot = await page.screenshot({ clip: { x: stage.x + 8, y: stage.y + 8, width: stage.width - 16, height: stage.height - 16 } });
+          // For each colour, the box its pixels fill: its width against its height.
+          const drawn = await page.evaluate(
+            async ({ png, wanted }) => {
+              const image = new Image();
+              image.src = `data:image/png;base64,${png}`;
+              await image.decode();
+              const c = document.createElement("canvas");
+              c.width = image.width;
+              c.height = image.height;
+              const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+              ctx.drawImage(image, 0, 0);
+              const px = ctx.getImageData(0, 0, c.width, c.height).data;
+              return wanted.map((hex) => {
+                const w = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+                let [l, t, r, b, n] = [c.width, c.height, -1, -1, 0];
+                for (let y = 0; y < c.height; y += 1) {
+                  for (let x = 0; x < c.width; x += 1) {
+                    const at = (y * c.width + x) * 4;
+                    if (![0, 1, 2].every((k) => Math.abs((px[at + k] ?? 0) - (w[k] ?? 0)) <= 6)) continue;
+                    n += 1;
+                    [l, t, r, b] = [Math.min(l, x), Math.min(t, y), Math.max(r, x), Math.max(b, y)];
+                  }
+                }
+                return { pixels: n, aspect: (r - l + 1) / (b - t + 1), fill: n / ((r - l + 1) * (b - t + 1)) };
+              });
+            },
+            { png: shot.toString("base64"), wanted: colours },
+          );
+          const [circle, hexagon, square, sheet, diamond, pin] = drawn;
+          const said = JSON.stringify(drawn);
+          for (const one of drawn) expect(one.pixels, said).toBeGreaterThan(40);
+          // A hexagon with a corner at the top is narrower than it is tall; a circle is as wide as it is tall.
+          expect(circle?.aspect, said).toBeGreaterThan(0.93);
+          expect(hexagon?.aspect, said).toBeLessThan(0.92);
+          // A page is 0.72 of its height wide; a square is as wide as it is tall.
+          expect(square?.aspect, said).toBeGreaterThan(0.93);
+          expect(sheet?.aspect, said).toBeLessThan(0.85);
+          // A pin is a head on a point, far taller than wide; a diamond is as wide as it is tall.
+          expect(diamond?.aspect, said).toBeGreaterThan(0.93);
+          expect(pin?.aspect, said).toBeLessThan(0.8);
+        },
+        {
+          snapshots: [
+            {
+              seq: 1,
+              op: "snapshot",
+              withheld: false,
+              nodes: kinds.map(([type], i) => nodeOf(`k${i}`, type, { name: `${type} one` })),
+              edges: kinds.slice(1).map((_, i) => edgeOf(`kl${i}`, `k${i}`, `k${i + 1}`)),
+            },
+          ],
+          world: { around: {}, entityTypes: kinds.map(([name, channel, shape]) => ({ name, pole_class: "object", channel, shape })) },
+        },
       );
     });
 

@@ -1050,6 +1050,25 @@ async function findPathsTo(page: Page, downs: number): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
+// The B1 item 2 review, S1: items arriving while a route is lit are drawn in their type's look and then the route is lit again, so
+// the route still stands out and the newcomer is quiet with the rest (`applyLooks` ends by re-lighting the route held).
+test("LF1b: a route lit by Find paths stays lit as an item arrives; the newcomer is drawn quiet with the rest", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await onCanvas(page, server.base);
+      await findPathsTo(page, 3);
+      await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-quiet", "3");
+      server.push({ op: "add", nodes: [nodeOf("g", "Person", { name: "Late arrival" })], edges: [] });
+      await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "7");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-quiet", "4");
+    },
+    { snapshots: [LINE], paths: PATHS_CASE },
+  );
+});
+
 test("LF1: Find paths… from the item's menu, To by the arrow keys, Enter: one read, the first route lit", async ({ page }) => {
   await withLive(
     assets,

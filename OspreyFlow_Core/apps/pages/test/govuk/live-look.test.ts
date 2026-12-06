@@ -1,7 +1,7 @@
 // The owner's look of 6 December 2026, 17:08, item 2: an item's look from the ontology (`modules/graph/liveLook.ts`).
 // Which test fails if it is broken (rule 12):
 //  - a type drawn in a colour or shape other than its ontology's, or a channel outside the nine drawn          -> LK1
-//  - an ontology shape the canvas lacks drawn as anything but its nearest (a pin not pointing)                  -> LK2
+//  - a hexagon, a page or a pin folded into another shape (C-2039, revised): hue left the only encoding         -> LK2
 //  - a hub not larger than a leaf, a size outside its bounds, an item with no link not the least                -> LK3
 import { describe, expect, it } from "vitest";
 
@@ -23,17 +23,17 @@ describe("an item's look", () => {
     expect(lookOf("Person", [])).toEqual({ channel: null, shape: "circle" });
   });
 
-  it("LK2: each ontology shape drawn as its nearest canvas shape", () => {
-    expect(["circle", "ring", "hexagon", "square", "rounded square", "page", "diamond", "pin", "triangle", "Star", 3].map(canvasShapeOf)).toEqual([
+  it("LK2: each of the shared loader's seven shapes drawn as itself (C-2039, revised); any other a circle", () => {
+    expect(["circle", "square", "diamond", "hexagon", "triangle", "page", "pin", "Pin", "ring", "rounded square", 3].map(canvasShapeOf)).toEqual([
       "circle",
-      "circle",
-      "circle",
-      "square",
-      "square",
       "square",
       "diamond",
-      "diamond",
+      "hexagon",
       "triangle",
+      "page",
+      "pin",
+      "pin",
+      "circle",
       "circle",
       "circle",
     ]);
