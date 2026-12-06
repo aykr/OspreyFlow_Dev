@@ -196,3 +196,19 @@ async def test_a_result_you_cannot_read_cannot_be_cited() -> None:
     mine = await dossiers.start(CASE, OLU, "Vance runs the supply")
     with pytest.raises(ResultNotFoundError):
         await dossiers.cite_result(CASE, mine.id, OLU, secret.id, "for", "")
+
+
+async def test_a_kept_answer_says_nothing_of_routes_beyond_those_kept() -> None:
+    """The FS3 review, S4: the saver's "more" (routes beyond those sent, perhaps through items a later reader may not see) is not
+    kept, in the words or in what was found."""
+    results, _, analyses = _services(_Graph(VANCE, WING, OKAFOR, PRYCE))
+
+    async def with_more(case: str, req: ConnectionsRequest, who: Principal) -> Connections:
+        return Connections(degree=3, paths=[ROUTE, ROUTE], more=True, searched_to=3)
+
+    results._connections = with_more
+    saved = await results.save_connections(CASE, PRIYA, ConnectionsRequest(source="n-vance", target="n-pryce"))
+    assert saved.summary == "3 steps: through Wing F and Okafor, Lee (2 routes)"
+    assert "more" not in saved.found
+    stored = await results.store.get(CASE, saved.id)
+    assert stored is not None and "more" not in stored.found
