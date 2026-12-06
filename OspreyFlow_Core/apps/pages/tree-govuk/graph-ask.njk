@@ -18,6 +18,10 @@
 <h4>{{ W.beside.latest }}: {{ e.question }}</h4>
 {% for line in e.answer %}<p>{{ line }}</p>
 {% endfor %}<p data-ai-label>{{ aiMark({ words: W.suggested }) }}. {{ W.checkIt }}</p>
+{#- FC3 (R97; the conductor's C-2108): Ask AI runs the same Analyse tools: up to three pairs of the items this answer cites, both on the
+    reader's graph, each the Analyse panel's own address with both ends filled, where the tool's answer is labelled Asked through AI. -#}
+{% if a.tries and a.tries.length %}<div data-ask-try><p class="govuk-body">{{ W.beside.try }}</p>
+<ul class="govuk-list">{% for t in a.tries %}<li><a class="govuk-link" href="{{ t.href }}">{{ t.words }}</a></li>{% endfor %}</ul></div>{% endif %}
 {% if a.may and a.may.show and e.items %}<form method="post" action="{{ a.formAction }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ e.items.id }}">
 {{ button({ text: W.beside.show, kind: "secondary", name: "action", value: "show" }) }}
 </form>{% endif %}

@@ -43,6 +43,8 @@ export const ASK_BESIDE_WORDS = {
   heading: "Ask AI about this case",
   says: "Answers are suggested by AI. Check them against the case before you rely on them.",
   latest: "The latest answer",
+  /** FC3 (C-2108): before the answer's Try links, each a question for the Analyse panel's tool. */
+  try: "Try:",
   nobody: "Nobody has asked a question in this case yet.",
   unread: "The case's conversation could not be read just now. Nothing has changed. Try again in a few minutes.",
   whole: "The whole conversation, on the Ask page",
@@ -89,7 +91,8 @@ export const ASK_WORDS = {
 /** Each model the page reads: the fields it draws and the fields it leaves out (Scenario AC names the same). */
 export const CENSUS = {
   // An answer's `id` is drawn only as its actions' hidden value (slice GA1e), never as words; its markers' `node_ids` and `link_ids` are never
-  // on the page: the server half reads them again after a post (`answerNamed`).
+  // on the Ask page: the server half reads them again after a post (`answerNamed`). Beside the graph (FC3, C-2108), a cited item's id is in
+  // a Try link's address alone, as the Analyse panel's own form carries its items' ids: never in words (rule 7).
   QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations", "id"], left: ["author", "author_name"] },
   Citation: { drawn: ["title"], left: ["document_id"] },
   ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },

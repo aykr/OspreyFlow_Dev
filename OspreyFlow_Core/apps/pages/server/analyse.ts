@@ -72,6 +72,8 @@ export interface AnalyseView {
   steps?: Step[];
   offGraph?: string;
   problem?: string;
+  /** FC3 (C-2108): over the tool's own answer to a question Ask AI's Try link put (`&via=ai`); never over a check or a refusal. */
+  via?: { lead: string; rest: string };
   most?: string[];
   /** Metrics: items on the graph, but no link between any two of them (S4). */
   noLinks?: boolean;
@@ -87,7 +89,7 @@ export interface Lit {
 const NAME_KEYS = ["name", "family_name", "value_normalised", "value_raw", "account_number", "title"] as const;
 
 /** An item's name, by the boards' rule (`itemLabel`) on what the members route sends: its name, else its type. */
-function labelOf(node: { type?: unknown; properties?: unknown }): string {
+export function labelOf(node: { type?: unknown; properties?: unknown }): string {
   const properties = (typeof node.properties === "object" && node.properties !== null ? node.properties : {}) as Record<string, unknown>;
   for (const key of NAME_KEYS) {
     const value = properties[key];
@@ -184,13 +186,15 @@ export async function analysePanel(input: {
   if (reply?.status === 401) return "ended";
   if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...asked, problem: pathsRefused(reply?.status) } };
   const route = reply.json[0] as Record<string, unknown> | undefined;
-  if (route === undefined) return { view: { ...asked, said: words.none(steps, labels.get(source) ?? "", labels.get(target) ?? "") } };
+  // FC3 (C-2108): `via=ai` changes only this label, given here, past every check and the route's own answer: never the cap or a check.
+  const via = query["via"] === "ai" ? { via: words.viaAi } : {};
+  if (route === undefined) return { view: { ...asked, ...via, said: words.none(steps, labels.get(source) ?? "", labels.get(target) ?? "") } };
   const routeNodes = listOf(route, "nodes");
   const routeEdges = listOf(route, "edges");
   const stepsOf: Step[] = routeNodes.map((n, i) => ({ link: i === 0 ? null : typeof routeEdges[i - 1]?.["type"] === "string" ? (routeEdges[i - 1]?.["type"] as string) : null, label: labelOf(n) }));
   const off = routeNodes.filter((n) => !labels.has(n["id"] as string)).length;
   return {
-    view: { ...asked, said: words.found(routeEdges.length), steps: stepsOf, ...(off > 0 ? { offGraph: words.offGraph(off) } : {}) },
+    view: { ...asked, ...via, said: words.found(routeEdges.length), steps: stepsOf, ...(off > 0 ? { offGraph: words.offGraph(off) } : {}) },
     lit: { nodes: routeNodes.map((n) => n["id"] as string), edges: routeEdges.map((e) => e["id"] as string) },
   };
 }

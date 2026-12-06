@@ -14,6 +14,9 @@ export const ANALYSE_WORDS = {
   /** The steps the paths route takes (`PathRequest.max_hops`, 1 to 8: ADR-033); the prototype's 10 is past its ceiling. */
   stepChoices: [3, 4, 5, 6, 8] as const,
   stepsDefault: 6,
+  /** FC3 (C-2108): the label over the tool's answer to a question Ask AI's Try link put. The page wrote the question from the items
+   * the answer cited, so the prototype's "put into words by AI" would not be true; AI named the items. */
+  viaAi: { lead: "Asked through AI.", rest: "AI named these two items; the route below is worked out by the tool, not the model." },
   found: (steps: number): string => `${steps} step${steps === 1 ? "" : "s"}, shown on the graph:`,
   none: (steps: number, from: string, to: string): string => `No connection within ${steps} steps between ${from} and ${to}.`,
   offGraph: (count: number): string => `${count} of these ${count === 1 ? "isn't" : "aren't"} on the case's graph yet.`,

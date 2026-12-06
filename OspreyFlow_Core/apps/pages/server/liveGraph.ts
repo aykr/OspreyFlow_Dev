@@ -43,6 +43,7 @@ import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { graphChoice } from "./searchConnect.js";
 import { analysePanel, analyseTabOf, membersRead } from "./analyse.js";
+import { askTries, graphNames } from "./askTry.js";
 import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
@@ -244,7 +245,7 @@ const timelineProblemTitle = "There is a problem with the timeline";
  * form for `ask_model` at Editor or Author, else the right or level it needs; *Show on the graph* as the Ask page offers it). The posts are
  * the Ask page's own forms, sent to its address; the question's carries `back=graph`, so the answer comes back here. `"ended"` on a 401.
  */
-async function askBeside(conduit: Conduit, caseId: string, rights: Reply | undefined): Promise<"ended" | Record<string, unknown>> {
+async function askBeside(conduit: Conduit, caseId: string, rights: Reply | undefined, members: Reply | undefined): Promise<"ended" | Record<string, unknown>> {
   const formAction = `/cases/ask?case=${encodeURIComponent(caseId)}`;
   const base = { formAction, conversationHref: formAction, words: { ...ASK_WORDS, form: ASK_FORM_WORDS, beside: ASK_BESIDE_WORDS } };
   const read = await ask(conduit, { path: v1("investigations", caseId, "questions") });
@@ -260,7 +261,10 @@ async function askBeside(conduit: Conduit, caseId: string, rights: Reply | undef
   const said = { may, mayUnread: may === undefined, model };
   if (conversation === undefined) return { ...base, unread: true, ...said };
   const latest = conversation.kind === "conversation" ? conversation.entries[conversation.entries.length - 1] : undefined;
-  return { ...base, latest, ...said };
+  // FC3 (C-2108): Try: How is A connected to B?, from the latest answer's own cited items on the reader's graph.
+  const raw = conversation.kind === "conversation" && Array.isArray(read?.json) ? (read.json as unknown[])[(read.json as unknown[]).length - 1] : undefined;
+  const tries = latest === undefined ? [] : askTries(caseId, raw, graphNames(members));
+  return { ...base, latest, tries, ...said };
 }
 
 /** Whether an engine may answer Ask for this case: one offered for `extraction` and available to the case's data. */
@@ -446,7 +450,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // With a link open in the inspector (scripts off), the way to define a type for that link: its ends are then chosen on the form.
   const defineForLink = mayDefine && inspect !== null && "link" in inspect ? `${defineHref(caseId)}&link=${encodeURIComponent(inspect.link)}` : undefined;
   // Batch 8 (R50 B): Ask beside the graph, read only when it is open: the case's conversation, and what the person may do with it.
-  const askPanel = drawn.askOpen === true ? await askBeside(conduit, caseId, rights) : undefined;
+  const askPanel = drawn.askOpen === true ? await askBeside(conduit, caseId, rights, members) : undefined;
   if (askPanel === "ended") return ended(res);
   // The R54 review's M1 and its fixes' review's N1: the graph's gate is the case's level alone, but About this case (the case bar's link,
   // and "Back to this case" below) and four of the tools read routes that need `investigate`: offered only to a holder of it; the bar

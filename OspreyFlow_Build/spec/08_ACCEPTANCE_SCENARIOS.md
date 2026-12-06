@@ -4543,6 +4543,26 @@ items on the graph is not offered (a later part's). Link types to follow are not
 | DC1 | A dashboard's page ticks the cases it pulls (ADR-052 Amendment 14); *Save the cases* is one `PUT` of exactly the ticked ids, a 303 and a banner said once; a refused choice is said in the page's words. | `spec/06_DECISIONS.md` "Amendment 14" | `admin-access.test.ts` | GOV.UK |
 | OA1 | Each of these pages is whole without a script, and each of their actions is reached by keyboard with scripts on and off. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `admin-access.test.ts` | GOV.UK |
 
+## Scenario AT — Ask AI runs the Analyse tool, and the answer says where its question came from (FC3; R97; the conductor's ruling C-2108, 6 December 2026, GOV.UK tree)
+
+**What it is.** Under Ask's latest answer beside the graph (`/cases/graph?case=<id>&ask=open`), the page offers *Try:* and up to three
+links, *How is A connected to B?*, one for each pair of the items that answer itself cites on the graph (`graph_citations`, which the
+questions route has already filtered for the reader), both on the reader's graph as the members route sends it. Each link is the Analyse
+panel's own address with both ends filled and `&via=ai` (spec 02 §3.1, the Analyse row). The panel's tool, its checks and its refusals
+are unchanged; `via=ai` changes only one thing, the label over the tool's own answer: "**Asked through AI.** AI named these two items;
+the route below is worked out by the tool, not the model." The page writes the question; the model named the items, so the prototype's
+"put into words by AI" is not used. Nothing in the questions route, its schema or the model's evaluation changes (option B, the model
+proposing the tool, is ADR-level and outside 0.7.5).
+
+| # | Scenario | Test |
+|---|---|---|
+| AT1 | The tool's answer with `via=ai` is labelled *Asked through AI*, above it (a route found, or none within the steps); the same address without it has no label; the paths call is the same either way; the form the reader sends again carries no `via` | `apps/pages/test/govuk/analyse.test.ts` AN12 |
+| AT2 | With `via=ai`, an item not among the reader's members (one they cannot read), a step not offered, the paths route's 403 or 404, or a reader without `investigate` is answered in the tool's own words, never under the label (planted red: the label given before the checks) | `analyse.test.ts` AN13 |
+| AT3 | Up to three pairs, the answer's own cited items in the order cited, each once, both on the reader's graph, each the Analyse address with `via=ai`; an item off the reader's graph is in no pair and its id is nowhere on the page (planted red: the graph's filter removed) | `apps/pages/test/batch8/graph-ask.test.ts` B8G-TRY |
+| AT4 | No *Try* where fewer than two cited items are on the reader's graph, where the answer cites none, or where the graph's items cannot be read | `graph-ask.test.ts` B8G-TRY2 |
+| AT5 | By keyboard: the *Try* link reached by Tab and followed by Enter opens the panel with both ends filled, one paths call, the route lit and labelled (rule 13) | `apps/pages/test/govuk/keyboard/graph-batch8.spec.ts` B8K-TRY |
+| AT6 | With no script: the link followed by Enter is the server's panel, its steps listed and labelled | `apps/pages/test/govuk/scripts-off/graph-batch8.spec.ts` B8S-TRY |
+
 ## Scenario S — The Ingest Studio's frame and Releases as server-rendered pages (slice IS5a, Default tree)
 
 **0.7.5, slice D4:** the Default tree is deleted (the owner's ruling F3 of 1 December 2026), and with it its page tests (`test/default/studio-frame.test.ts`, `test/default/studio-releases.test.ts`) and its keyboard walk (`keyboard/studio-releases.spec.ts`); every row runs on the GOV.UK tree, whose tests carry the same ids.

@@ -35,6 +35,9 @@
 {{ radios({ name: "steps", id: "analyse-steps", legend: a.words.upTo, items: ways, inline: true }) }}
 {{ button({ text: a.words.find }) }}
 </form>
+{#- FC3 (R97; the conductor's C-2108): the tool's answer reached from Ask AI's Try link (`&via=ai`), said for where its question came
+    from; only over the tool's own answer, never over a check or a refusal. -#}
+{% if a.via %}<p class="analyse-panel__via" data-analyse-via><strong>{{ a.via.lead }}</strong> {{ a.via.rest }}</p>{% endif %}
 {% if a.said %}<p data-analyse-said>{{ a.said }}</p>{% endif %}
 {% if a.unjoined %}<p data-analyse-unjoined>{{ a.unjoined }}</p>{% endif %}
 {% if a.steps %}<ol data-analyse-steps>{% for s in a.steps %}<li>{% if s.link %}<span class="analyse-panel__link">{{ s.link }} → </span>{% endif %}{{ s.label }}</li>{% endfor %}</ol>
