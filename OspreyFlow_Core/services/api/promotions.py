@@ -574,6 +574,10 @@ class Promotions:
         matches: Sequence[Any] = (),
         copies: Sequence[Any] = (),
     ) -> PromotionRecord:
+        # Every load of the old flow is recorded here (a promotion, a removed case's layer merge,
+        # a drawn dataset's merge), so the owner's Q2 switch is asked here once for all three
+        # (the FS1 recheck, M-1), before anything is recorded.
+        await self._older_than_submitted_data(goes)
         if not goes:
             raise PromotionRefused(
                 "nothing_goes", "Nothing ticked can be promoted: see what was left out and why.",
@@ -627,7 +631,6 @@ class Promotions:
         goes, left = await self._plan(
             reads, problems, list(dict.fromkeys(ticked)), dataset, proposer
         )
-        await self._older_than_submitted_data(goes)
         layer = goes[0].item.dataset_id if goes else ""
         record = await self._record(
             trigger="analyst_promotion", case_id=board.case_id, board_id=board.id,
@@ -1242,7 +1245,9 @@ class Promotions:
         # recorded: of two merges through one grant at once, only the one that closed it goes on
         # (the store's conditional close, as a decision's); it is closed to reading the layer
         # through it too, and the reviewer reads as a reviewer does, never through it (the
-        # independent review, blocker 2 and round 2's minor).
+        # independent review, blocker 2 and round 2's minor). The Q2 switch is asked first, so a
+        # merge it refuses leaves the grant open for one it allows (the FS1 recheck, M-1).
+        await self._older_than_submitted_data(goes)
         if not await self.store.close_grant(grant.id, datetime.now(UTC)):
             raise PromotionRefused(
                 "no_open_grant",
