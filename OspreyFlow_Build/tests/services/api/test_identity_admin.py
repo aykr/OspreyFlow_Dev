@@ -31,6 +31,7 @@ from services.api.identity_admin import (
     DashboardExistsError,
     IdentityAdmin,
     IdentityAdminRefused,
+    PeopleQuery,
     PersonActionRefused,
     PersonExistsError,
     UnknownRoleError,
@@ -304,6 +305,19 @@ async def test_people_are_listed_without_service_accounts(idp: tuple[IdentityAdm
     (person,) = await admin.list_people()
     assert (person.username, person.name, person.roles, person.clearance, person.org_unit) == (
         "osprey-demo-analyst", "Demo Analyst", ["analyst"], "OFFICIAL", "verify")  # fmt: skip
+    await admin.aclose()
+
+
+async def test_find_people_narrows_the_realms_own_read(idp: tuple[IdentityAdmin, _Realm]) -> None:
+    """Admin › People's Filter (the conductor's 11:07 ruling): the adapter narrows its own read of the realm, read whole as the
+    lock-out needs it, so a filter never names an account the list leaves out (a service account)."""
+    admin, realm = idp
+    assert [p.username for p in await admin.find_people(PeopleQuery(unit="verify"))] == ["osprey-demo-analyst"]
+    assert await admin.find_people(PeopleQuery(unit="nowhere")) == []
+    assert await admin.find_people(PeopleQuery(name="service-account")) == [], "never a service account"
+    assert [p.username for p in await admin.find_people(PeopleQuery(status="active", order="name"))] == [
+        "osprey-demo-analyst"
+    ]
     await admin.aclose()
 
 
