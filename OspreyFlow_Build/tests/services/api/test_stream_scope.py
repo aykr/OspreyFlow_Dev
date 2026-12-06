@@ -39,10 +39,15 @@ from .working_set.fakes import FakeWorkingSetStore
 from .working_set.test_visible_link import SCHEME
 
 CASE = "case-h"
-#: What `POST /v1/ws-ticket` binds: `get_principal` outside a case reads no dataset.
-TICKET_READER = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", datasets=[])
+#: What `POST /v1/ws-ticket` binds: `get_principal` outside a case reads no dataset. An Analyst: the
+#: stream asks `investigate` (R100, R103; ADR-112 Amendment 10), so a reader with no role is refused.
+TICKET_READER = Principal(
+    id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", datasets=[], roles=["analyst"]
+)
 #: What the `Authorization` header path resolves: the token's identity, never scoped.
-HEADER_READER = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1")
+HEADER_READER = Principal(
+    id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"]
+)
 
 
 class _Granted:

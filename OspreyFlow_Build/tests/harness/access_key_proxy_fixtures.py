@@ -92,12 +92,15 @@ class Proxy:
     port: int
     stand_in: StandIn
     token: str
-    folder: Path | None = None
+    #: The test's own folder (`tmp_path`): the body of each request is written there, never under a shared temporary
+    #: folder by port, where a file another account left for that port fails the request (curl's exit 23; G4's run
+    #: 47616403060).
+    folder: Path
 
     body: bytes = b""
 
     def body_file(self) -> Path:
-        return Path(os.environ.get("TMPDIR", "/tmp")) / f"osprey-proxy-body-{self.port}"
+        return self.folder / "proxy-body"
 
     def ask(self, name: str, path: str = "/", *, method: str = "GET",
             user: str | None = None, key: str | None = None,

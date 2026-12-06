@@ -314,3 +314,4 @@ Amendment headings in another form at the baseline: 15
 | ADR-115 Amendment 8 | Inside a case, a strip whose items could not be read is never the floor (reserved by the conductor, 6 Dec 11:48) | v075 b1 (group 4 graph) | 2026-12-05 | written |
 | ADR-115 Amendment 9 | A deployment that sets no marking shows OFFICIAL outside a case (the owner's R104; reserved by the conductor, 6 Dec 11:48) | v075 b1 | 2026-12-06 | written |
 | ADR-052 Amendment 14 | Admin › Dashboards chooses each dashboard's cases; an undeclared unit opens nothing (the owner's answers to Q2 and Q5) | v075 g4 access (number written by the lane; the conductor to confirm) | 2026-12-05 | written |
+| ADR-112 Amendment 10 | A case's reads ask investigate again; a Reports viewer reads published reports (R100, the G4 fixes) | v075 g4 fixes (B3; reserved by the conductor, 6 Dec 09:41) | 2026-12-06 | written |

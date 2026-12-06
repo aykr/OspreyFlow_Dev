@@ -16,4 +16,7 @@ export const VIEWS_LIST_WORDS = {
   toGraph: "Open the case's live graph",
   toCase: "Back to the case",
   unreadable: "The case's saved views could not be read just now. Try again in a few minutes.",
+  // R103: the saved views ask the right to investigate; a reader without it is told so (REQ-044), with the way Home.
+  rightDoing: "open the case's saved views",
+  back: "Back to Home",
 } as const;

@@ -31,15 +31,16 @@ from typing import Any
 import httpx
 import pytest
 import services.api.recipe_run as run_module
+from services.api.app import app
+from services.api.dataset_scope import scope_to_case
+from services.api.org_units import InMemoryOrgUnitStore
+from services.api.studio_publish import run_published_recipe
+from starlette.datastructures import State
+
 from adapters.graph_arcadedb.testing import arcadedb_adapter
 from adapters.media_objectstore.testing import InMemoryMediaStore
 from conduit_common.identity import new_id
 from schemas.domain import Principal
-from services.api.app import app
-from services.api.dataset_scope import scope_to_case
-from services.api.studio_publish import run_published_recipe
-from starlette.datastructures import State
-
 from tests.ingest.recipe_test_support import local_staging  # noqa: F401 (the autouse fixture)
 from tests.ingest.test_row_keys import ONTOLOGY, SCHEME
 from tests.services.api.test_snapshot_withdrawal_tells_nothing_live import (
@@ -185,6 +186,9 @@ async def _told(
         state.media = InMemoryMediaStore()
         state.audit = _Nothing()
         state.run_quotas = None  # no quota set (ADR-141 decision 6): the run is not judged
+        # R89: the loaders' unit is on the organisation's list; the store holding nothing would declare no unit, and a
+        # person of an undeclared unit opens nothing (the G4 fixes).
+        state.org_units = InMemoryOrgUnitStore(["unit-1"])
         app.state = state
         # No lifespan: the state above is the app's.
         transport = httpx.ASGITransport(app=app)

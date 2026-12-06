@@ -29,6 +29,8 @@ from adapters.analytics_clickhouse.schema import create_tables
 from ontology.handling import load_uk_le_scheme
 from schemas.analytics import EventRecord
 from schemas.domain import Handling
+from tests.conftest import default_claims, sign_token
+from tests.services.api.case_dataset import declare_test_units
 from tests.services.api.test_statelessness import _bearer, _ConduitInstance
 
 
@@ -123,11 +125,22 @@ def test_two_conduits_on_one_clickhouse_answer_alike_and_the_second_survives_the
     assert os.environ.get("CLICKHOUSE_HTTP_PORT"), "needs the live ClickHouse"
     instance_a, instance_b = two_clickhouse_instances
     headers = _bearer(keypair[0])
-    # ADR-099 Amendment 12: a case reads exactly one dataset, named or made with it.
+    # R86 (ADR-099 Amendment 17): New case names an existing dataset of the unit, made first through Load data by a
+    # Data engineer of the unit (C2, `edit_pipelines`); R89: the unit is on the organisation's list first.
+    declare_test_units()
+    engineer = {"Authorization": "Bearer " + sign_token(
+        keypair[0], default_claims(sub="engineer-1", roles=["data_engineer"])
+    )}  # fmt: skip
+    made = httpx.post(
+        f"{instance_a.base_url}/v1/datasets",
+        headers=engineer,
+        json={"name": f"Statelessness {ULID()}"},
+    )
+    assert made.status_code == 201, made.text
     created = httpx.post(
         f"{instance_a.base_url}/v1/investigations",
         headers=headers,
-        json={"new_dataset_name": f"Statelessness {ULID()}"},
+        json={"dataset_ids": [made.json()["id"]]},
     )
     assert created.status_code == 201, created.text
     case = created.json()["id"]

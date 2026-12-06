@@ -851,12 +851,17 @@ def test_a_private_board_is_invisible_to_another_member(world: SimpleNamespace) 
 def test_drawing_needs_the_right_and_a_reports_viewer_only_reads(
     world: SimpleNamespace,
 ) -> None:
-    """R90: a Reports viewer reads the case's shared boards (`read_cases`) and draws nothing."""
+    """R100 (ADR-112 Amendment 10): a Reports viewer, a Viewer of the case by R90, neither reads its
+    boards, even one shared with the case, nor draws: each is refused for the right."""
     board = _board()
     _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share")
     answer = _as("rita").post(f"/v1/investigations/{K}/boards", json={"name": "x"})
     assert answer.status_code == 403
-    assert _as("rita").get(f"/v1/investigations/{K}/boards").status_code == 200
+    for read in (f"/v1/investigations/{K}/boards", f"/v1/investigations/{K}/boards/{board}"):
+        refused = _as("rita").get(read)
+        assert (refused.status_code, refused.json()["detail"]) == (
+            403, {"error": "right_required", "right": "investigate"}
+        )  # fmt: skip
 
 
 def test_a_type_outside_the_model_and_a_link_off_the_board_are_refused(

@@ -51,7 +51,11 @@ async def test_the_named_case_exists_and_the_demo_accounts_hold_their_levels(
     )
 
     admin = Principal(id=ADMIN_SUB, clearance="OFFICIAL", org_unit="verify")
-    analyst = Principal(id=ANALYST_SUB, clearance="OFFICIAL", org_unit="verify")
+    # R90 (ADR-052 Amendment 13): a level comes from the role in the case's unit and the one Author grant; an Editor
+    # grant is no longer read. The demo analyst holds the Analyst role the realm gives them (`_DEMO_ANALYST_ATTRIBUTES`),
+    # so they are an Editor of their unit's case; their unit, `verify`, is declared at a fresh install's first start
+    # (`harness.realm.STARTING_UNITS`, rendered as `OSPREY_INITIAL_UNITS` for every profile).
+    analyst = Principal(id=ANALYST_SUB, clearance="OFFICIAL", org_unit="verify", roles=["analyst"])
     assert case.name == "PaySim mobile money (internal)"
     assert await store.effective_level(case.id, admin) is AccessLevel.AUTHOR
     assert await store.effective_level(case.id, analyst) is AccessLevel.EDITOR

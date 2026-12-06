@@ -185,7 +185,8 @@
           "R"
         ],
         "roles": [
-          "analyst"
+          "analyst",
+          "right:edit_pipelines"
         ]
       },
       "enabled": true,
@@ -203,7 +204,8 @@
           "R"
         ],
         "roles": [
-          "analyst"
+          "analyst",
+          "right:edit_pipelines"
         ]
       },
       "enabled": false,

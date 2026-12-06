@@ -56,6 +56,9 @@ ALICE = Principal(id="alice", clearance="OFFICIAL", org_unit="unit-1", roles=["a
 BOB = Principal(id="bob", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 ADMIN = Principal(id="root", clearance="OFFICIAL", org_unit="unit-1", roles=["osprey-admin"])
 NO_ROLE = Principal(id="newcomer", clearance="OFFICIAL", org_unit="unit-1", roles=[])
+#: R86 and C2 (R101): a dataset, a composite included, is made through Load data alone, `edit_pipelines`, a Data
+#: engineer's right.
+ENGINEER = Principal(id="eng", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"])
 #: Every kind of reader a list could be read by (ADR-099 Amendment 11 includes the role-less).
 READERS = [ALICE, ADMIN, NO_ROLE]
 
@@ -437,13 +440,22 @@ def test_a_principal_outside_the_case_is_refused_as_for_a_missing_case(client) -
 
 
 def test_a_composite_is_made_of_the_units_sources_only(client, store) -> None:  # type: ignore[no-untyped-def]
-    """ADR-099 Amendment 12 item 2: another unit's, a missing one and a layer are refused alike."""
-    http, _ = client
+    """ADR-099 Amendment 12 item 2: another unit's, a missing one and a layer are refused alike. Made by a Data engineer
+    of the unit, through Load data's right (R86; C2, R101: an analyst is refused it, `edit_pipelines`)."""
+    http, who = client
+    refused = http.post(
+        "/v1/datasets/composites", json={"name": "Both", "member_ids": ["enron", "fixture"]}
+    )
+    assert refused.status_code == 403
+    assert refused.json()["detail"] == {"error": "right_required", "right": "edit_pipelines"}
+    who["principal"] = ENGINEER
     made = http.post(
         "/v1/datasets/composites", json={"name": "Both", "member_ids": ["enron", "fixture"]}
     )
     assert made.status_code == 201 and made.json()["members"] == ["enron", "fixture"]
+    who["principal"] = ALICE
     http.post("/v1/investigations", json={"name": "A", "dataset_ids": ["enron"]})
+    who["principal"] = ENGINEER
     layer = next(i for i, d in store.datasets.items() if d.kind == ANALYST_LAYER)
     answers = {
         member: http.post(
