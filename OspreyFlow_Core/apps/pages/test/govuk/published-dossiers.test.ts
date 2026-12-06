@@ -36,7 +36,7 @@ import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { withoutCaseBar } from "../support/caseBar.js";
-import { CASE, dossiersConduit, dossiersWorld, publishedWorld } from "./dossiersConduit.js";
+import { CASE, PEOPLE, dossiersConduit, dossiersWorld, publishedWorld } from "./dossiersConduit.js";
 import type { DossiersConduit, World } from "./dossiersConduit.js";
 
 const LIST = `/reports/published?case=${CASE}`;
@@ -116,6 +116,19 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(page.text).not.toContain("Withdraw");
     expect(page.text).not.toContain("Source 41");
     await checkPage(page);
+    // R131 (S2): a version reopened after the publication that cites what they may not see takes nothing from them: the list
+    // and the read are decided by the published version and those before it. The working dossier is still not theirs (R120).
+    const world = publishedWorld();
+    const callum = world.dossiers.find((d) => d.id === "d-callum")!;
+    const last = callum.versions[callum.versions.length - 1]!;
+    callum.versions.push({ version: 3, made_by: PEOPLE.priya!.id, made_at: "2026-12-05T12:00:00Z", restored_from: null, changes: ["Reopened the dossier"],
+      content: { ...last.content, status: "working", entries: [...last.content.entries, { id: "e-s2", kind: "item", side: "for", ref: "n-source", comment: "" }] } });
+    const later = await signedIn("reports", world);
+    expect(rows(mainOf((await open(later, LIST)).html)).map((r) => r[0])).toEqual(["Callum Vance throws the packages himself Dossier · Version 2 · Marking OFFICIAL"]);
+    const read = await open(later, `${LIST}&dossier=d-callum`);
+    expect(read.status).toBe(200);
+    expect(read.text).toContain("Dossier · Version 2 · Published, so frozen");
+    expect(read.text).not.toContain("Source 41");
   });
 
   it("PB3: a cleared reader is shown the publication the others are not", async () => {
