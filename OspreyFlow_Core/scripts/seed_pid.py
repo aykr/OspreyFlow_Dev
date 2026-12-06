@@ -105,6 +105,7 @@ from scripts.revert_load import build_revert_deps
 from services.api.audit import AuditWriter
 from services.api.case_brief import CaseBriefService, CaseBriefStore
 from services.api.config import ApiConfig, PostgresConfig
+from services.api.connections import find_connections
 from services.api.dataset_scope import scope_to_case
 from services.api.datasets import DatasetRefusedError, PostgresDatasetStore
 from services.api.document_content import UploadRefusedError
@@ -123,6 +124,8 @@ from services.api.jobs import JobQueue
 from services.api.recipe_run import RecipeRunDeps, run_recipe_as
 from services.api.recipe_runs import RecipeRunStore
 from services.api.run_resources import build_run_resources
+from services.api.saved_result_service import SavedResultService
+from services.api.saved_results import SavedResultStore
 from services.api.search import SearchRequest, search
 from services.api.studio_map import HandlingLoosenedError
 from services.api.studio_publish import (
@@ -168,7 +171,14 @@ from demo_fixtures.pid_files import SEED_ORDER, SeedStage, seed_stages
 from ontology.handling import HandlingScheme, load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
 from ontology.yardstick import load_phia_yardstick
-from schemas.domain import ExpandRequest, Node, PatternQuery, Principal, Subgraph
+from schemas.domain import (
+    ConnectionsRequest,
+    ExpandRequest,
+    Node,
+    PatternQuery,
+    Principal,
+    Subgraph,
+)
 from schemas.ingest import (
     LoadRecord,
     LoadReport,
@@ -1347,6 +1357,8 @@ class DossierSummary:
     missing: list[str] = field(default_factory=list)
     #: The case already held a dossier, so nothing was written.
     left_alone: bool = False
+    #: Saved results written and cited (FS3).
+    results: int = 0
 
     @property
     def ok(self) -> bool:
@@ -1359,8 +1371,11 @@ async def seed_dossiers(
     author: Principal,
     *,
     find: Callable[[str], Awaitable[Any]],
+    results: Any = None,
 ) -> DossierSummary:
-    """Writes the prototype's dossiers when the case holds none (`DossierService`)."""
+    """Writes the prototype's dossiers when the case holds none (`DossierService`); given the saved
+    results' service, also saves a "How are these connected?" answer between Ryan Vance and Dominic
+    Fairlop as the Author and cites it in the first dossier (FS3: Analysis cited)."""
     if await service.list_dossiers(case_id, author):
         return DossierSummary(left_alone=True)
     keys = sorted({key for _, items in DOSSIER_SEED for key, _, _ in items})
@@ -1379,9 +1394,15 @@ async def seed_dossiers(
     text, confidence = DOSSIER_CONCLUSION
     await service.conclude(case_id, callum, author, text, confidence)
     await service.close(case_id, callum, author, "not_supported")
+    saved_results = 0
+    if results is not None:
+        request = ConnectionsRequest(source=found["brother"].id, target=found["relay_2"].id)
+        saved = await results.save_connections(case_id, author, request)
+        await service.cite_result(case_id, handset, author, saved.id, "for", "")
+        saved_results = 1
     latest = await service.read(case_id, handset, author)
     await service.cite(case_id, family, author, handset, latest.version, "for", "")
-    return DossierSummary(written=len(made))
+    return DossierSummary(written=len(made), results=saved_results)
 
 
 def dossier_lines(summary: DossierSummary, author_id: str) -> list[str]:
@@ -1391,8 +1412,8 @@ def dossier_lines(summary: DossierSummary, author_id: str) -> list[str]:
         said = f"dossiers: none written, since no reference found {', '.join(summary.missing)}"
     else:
         said = (
-            f"dossiers: {summary.written} written as {author_id}, one citing another, one closed; "
-            "no question marked"
+            f"dossiers: {summary.written} written as {author_id}, one citing another, one closed, "
+            f"{summary.results} saved result cited; no question marked"
         )
     return [said, f"check {'ok' if summary.ok else 'FAILED'}: the case's dossiers are there"]
 
@@ -2521,6 +2542,13 @@ async def _seed_dossiers_into(
     async def find(key: str) -> Any:
         return await resources.graph.find_node(*identity_of(plan, key), author)
 
+    async def connections(case: str, request: ConnectionsRequest, who: Principal) -> Any:
+        return await find_connections(resources.graph, request, who)
+
+    results_store = await SavedResultStore.connect(PostgresConfig.from_env().dsn)
+    results = SavedResultService(
+        results_store, resources.graph, resources.handling_scheme, connections=connections
+    )
     try:
         service = DossierService(
             store,
@@ -2528,10 +2556,12 @@ async def _seed_dossiers_into(
             resources.handling_scheme,
             load_phia_yardstick().labels(),
             questions=no_questions,
+            results=results.readable,
         )
-        summary = await seed_dossiers(service, case_id, author, find=find)
+        summary = await seed_dossiers(service, case_id, author, find=find, results=results)
     finally:
         await store.close()
+        await results_store.close()
     if summary.written:
         await resources.audit.record(
             principal=author,

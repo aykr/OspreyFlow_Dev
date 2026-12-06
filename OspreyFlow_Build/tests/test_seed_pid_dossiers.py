@@ -13,7 +13,10 @@ Each invariant and the case that fails without it:
   (`test_a_case_with_dossiers_is_left_alone`);
 - an item no reference finds fails the step by name, and nothing half-written is reported as done
   (`test_an_item_not_found_fails_the_step_by_name`);
-- the seed marks no question answered and sets no question at all (rule 5) (`test_the_seed_marks_no_question`).
+- the seed marks no question answered and sets no question at all (rule 5) (`test_the_seed_marks_no_question`);
+- with a saved-results service, a "How are these connected?" result between Ryan Vance and Dominic Fairlop is saved as the Author
+  and cited in the first dossier, so the page's Analysis cited and Saved results are populated (FS3)
+  (`test_a_saved_result_is_saved_and_cited`).
 
 Pure: the in-memory dossier store and the service test's graph. The same step against Postgres is the owner's run of the seed.
 """
@@ -97,3 +100,35 @@ async def test_the_seed_marks_no_question() -> None:
     await seed_pid.seed_dossiers(service, CASE, AUTHOR, find=_finder())
     for row in await service.list_dossiers(CASE, AUTHOR):
         assert row.question_id is None
+
+
+async def test_a_saved_result_is_saved_and_cited() -> None:
+    from schemas.domain import Connections, Path
+    from services.api.saved_result_service import SavedResultService
+    from services.api.saved_results import InMemorySavedResults
+
+    graph = _Graph(RYAN, CALLUM, DOMINIC)
+    asked: list[tuple[str, str]] = []
+
+    async def connections(case: str, req, who):  # noqa: ANN001, ANN202
+        asked.append((req.source, req.target))
+        return Connections(degree=1, paths=[Path(nodes=[RYAN, DOMINIC], edges=[], length=1)], more=False, searched_to=1)
+
+    results = SavedResultService(InMemorySavedResults(), graph, load_uk_le_scheme(), connections=connections)
+
+    async def no_questions(_case: str) -> set[str]:
+        return set()
+
+    service = DossierService(
+        InMemoryDossiers(), graph, load_uk_le_scheme(), load_phia_yardstick().labels(), questions=no_questions,
+        results=results.readable,
+    )  # fmt: skip
+    summary = await seed_pid.seed_dossiers(service, CASE, AUTHOR, find=_finder(), results=results)
+    assert summary.ok and summary.results == 1
+    assert asked == [("n-ryan", "n-dominic")]
+    (saved,) = await results.list_results(CASE, AUTHOR)
+    assert saved.title == "How are these connected? Ryan Vance to Dominic Fairlop"
+    rows = {d.hypothesis: d for d in await service.list_dossiers(CASE, AUTHOR)}
+    handset = await service.read(CASE, rows["Ryan Vance runs the handset supply on Wing F"].id, AUTHOR)
+    assert [e.kind for e in handset.entries] == ["item", "item", "result"]
+
