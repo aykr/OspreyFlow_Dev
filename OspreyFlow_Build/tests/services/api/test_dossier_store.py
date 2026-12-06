@@ -505,3 +505,20 @@ async def test_a_restore_cannot_close_a_citation_loop(store: DossierStorage) -> 
     await store.change(case, c, PRIYA, NOW, _plain(lambda x: without_entry(x, pinned.content.entries[0].id)))
     back = await store.restore(case, c, 2, PRIYA, LATER)
     assert [(e.ref, e.version) for e in back.content.entries] == [(b, 1)]
+
+
+async def test_what_the_dossiers_own_words_rest_on_counts_in_the_query(store: DossierStorage) -> None:
+    """A migrated pack's notes (FS4; the conductor's 14:16 direction) join the dossier's words, each keeping its marking: the
+    handlings the words rest on (`rests_on`) count in the store's query as an item's do, in any version."""
+    from services.api.packs import item_visible
+
+    case = new_id()
+    expected: dict[str, list[Handling]] = {}
+    for combo in [(h,) for h in HANDLINGS]:
+        dossier = new_id()
+        await store.create(case, dossier, PRIYA, NOW, started("Notes kept as words").model_copy(update={"rests_on": list(combo)}))
+        await store.change(case, dossier, PRIYA, NOW, _plain(lambda c: c.model_copy(update={"rests_on": []})))
+        expected[dossier] = list(combo)
+    for reader in READERS:
+        want = {d for d, hs in expected.items() if item_visible(hs, reader, SCHEME)}
+        assert await store.readable_ids(case, reader, SCHEME) == want, reader.id
