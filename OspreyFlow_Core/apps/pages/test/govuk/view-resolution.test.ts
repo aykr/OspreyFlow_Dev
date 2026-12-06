@@ -213,7 +213,7 @@ describe("a saved view's Not the same, scripts off (GG2h3; Link as the same move
   it("GV47: the manual fixture refuses as the routes do: 401, 403 without the right, 403 below Editor, 404 another case, 422 past 1,000 characters, the same item 422, a hidden end 404; an unknown key dropped", async () => {
     const t = "t-editor";
     const calls = (reader: { level?: "viewer" | "editor"; rights: string[]; hidden?: string[] }) =>
-      manualFixture({ caseId: CASE, readers: [{ token: t, ...reader }], items: () => ["a", "b", "s"] });
+      manualFixture({ caseId: CASE, readers: [{ token: t, ...reader }], items: () => ["a", "b", "s"], joined: () => [["a", "b"], ["a", "s"]] });
     const ask = async (fixture: ReturnType<typeof calls>, path: string, body: unknown, auth: string | null = `Bearer ${t}`): Promise<[number, unknown]> => {
       const server = createServer((req, res) => {
         const chunks: Buffer[] = [];
@@ -228,8 +228,9 @@ describe("a saved view's Not the same, scripts off (GG2h3; Link as the same move
         await new Promise<void>((resolve) => server.close(() => resolve()));
       }
     };
-    // The split route, which stays; the link route went with Link as the same (FC8 part 2) and is the router's 404.
+    // The split route's refusals; the link route (C-2309: Confirm on a SAME_AS the reader sees, alone) after them.
     const link = `/v1/investigations/${CASE}/resolution/split`;
+    const confirm = `/v1/investigations/${CASE}/resolution/link`;
     const pair = { node_a: "a", node_b: "b", reason: "r" };
     const editor = calls({ level: "editor", rights: ["investigate", "resolve_entities"], hidden: ["s"] });
     expect((await ask(editor, link, pair, null))[0]).toBe(401);
@@ -237,7 +238,12 @@ describe("a saved view's Not the same, scripts off (GG2h3; Link as the same move
     expect(await ask(calls({ level: "viewer", rights: ["resolve_entities"] }), link, pair)).toEqual([403, { detail: "editor needed" }]);
     expect(await ask(calls({ rights: ["resolve_entities"] }), link, pair)).toEqual([404, { error: "investigation_not_found" }]);
     expect(await ask(editor, `/v1/investigations/c-other/resolution/split`, pair)).toEqual([404, { error: "investigation_not_found" }]);
-    expect(await ask(editor, `/v1/investigations/${CASE}/resolution/link`, pair)).toEqual([404, { detail: "Not Found" }]);
+    // C-2309: a joined pair is confirmed; a pair with no link, and one whose end the reader may not see, answer alike.
+    expect((await ask(editor, confirm, pair))[0]).toBe(200);
+    const noLink = await ask(calls({ level: "editor", rights: ["investigate", "resolve_entities"] }), confirm, { ...pair, node_a: "b", node_b: "s" });
+    const hiddenLink = await ask(editor, confirm, { ...pair, node_b: "s" });
+    expect(noLink[0]).toBe(422);
+    expect(hiddenLink).toEqual(noLink);
     const long = await ask(editor, link, { ...pair, reason: "y".repeat(1001) });
     expect(long[0]).toBe(422);
     expect((long[1] as { detail: { input: string; type: string }[] }).detail[0]).toMatchObject({ type: "string_too_long", input: "y".repeat(1001) });
@@ -246,7 +252,7 @@ describe("a saved view's Not the same, scripts off (GG2h3; Link as the same move
     expect(await ask(editor, link, { ...pair, node_b: "nowhere" })).toEqual([404, { error: "node_not_in_working_set" }]);
     expect((await ask(editor, link, { ...pair, extra: 1 }))[0]).toBe(200);
     // Every call recorded with its body, in order.
-    expect(editor.calls.map((c) => c.status)).toEqual([401, 404, 404, 422, 422, 404, 404, 200]);
+    expect(editor.calls.map((c) => c.status)).toEqual([401, 404, 200, 422, 422, 422, 404, 404, 200]);
     expect(editor.calls.at(-1)?.body).toEqual({ ...pair, extra: 1 });
   });
 });

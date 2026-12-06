@@ -44,6 +44,15 @@ class _WritableGraph(h._Graph):
         node = self.nodes.get(node_id)
         return node if node is not None and self.readable(principal, node) else None
 
+    async def edges_among(self, node_ids: list[str], principal: Any, edge_types: list[str] | None = None) -> list[Any]:
+        """C-2309: the link route's one read before it writes, as the adapters answer it: a link only with it and both its ends
+        readable to the reader (rule 3)."""
+        wanted = set(node_ids)
+        return [
+            e for e in self.links
+            if {e.source, e.target} <= wanted and (not edge_types or e.type in edge_types) and self._link_seen(principal, e)
+        ]
+
     async def begin_transaction(self) -> object:
         return object()
 
@@ -123,7 +132,7 @@ def runs() -> dict[str, tuple[int, Any, list[Any]]]:
 
 def test_the_world_names_every_kind_the_fixture_answers() -> None:
     names = set(world()["calls"])
-    for name in ("link", "split", "viewer", "no_right", "unshared", "elsewhere", "other_case", "hidden_end", "not_in_case", "same_node", "too_long", "unknown_key"):
+    for name in ("link", "split", "viewer", "no_right", "unshared", "elsewhere", "other_case", "hidden_end", "no_link", "not_in_case", "same_node", "too_long", "unknown_key"):
         assert name in names, name
 
 
@@ -149,9 +158,13 @@ def test_an_answer_is_the_real_route_s_shape(runs: dict[str, tuple[int, Any, lis
 
 
 def test_a_hidden_end_is_refused_and_nothing_is_written(runs: dict[str, tuple[int, Any, list[Any]]]) -> None:
-    # The pier office's SECRET contact, p-dana-s, is not the analyst's to see (OFFICIAL): the same answer as an item not in the case.
-    assert runs["hidden_end"][:2] == runs["not_in_case"][:2] == (404, {"error": "node_not_in_working_set"})
-    assert runs["hidden_end"][2] == []
+    # The pier office's SECRET contact, p-dana-s, and its SECRET suggested link to Dana, are not the analyst's to see (OFFICIAL).
+    # Since C-2309 the link route confirms only a SAME_AS the reader sees: the same answer, byte for byte, as a pair with no link.
+    assert runs["hidden_end"][:2] == runs["no_link"][:2]
+    assert runs["hidden_end"][0] == 422 and runs["hidden_end"][1]["error"] == "no_link_to_confirm"
+    assert runs["hidden_end"][2] == runs["no_link"][2] == []
+    # Split, which needs no link, still refuses a hidden end as an item not in the case.
+    assert runs["not_in_case"][:2] == (404, {"error": "node_not_in_working_set"})
     assert runs["not_in_case"][2] == []
     # The same pair asked by the cleared reader is written: the refusal is the reader's clearance, not the pair.
     data = h.world()

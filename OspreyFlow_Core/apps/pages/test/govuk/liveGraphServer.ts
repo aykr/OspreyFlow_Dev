@@ -240,6 +240,8 @@ export async function withLive(
     caseId: CASE,
     readers: tokens.map((token, i) => ({ token, level: options.levelsByReader?.[i] ?? options.routeLevel ?? options.level ?? "viewer", rights: options.rightsByReader?.[i] ?? options.rights ?? ["investigate"], hidden: options.manual?.hidden ?? [] })),
     items: () => caseItems,
+    // C-2309: the pairs a scored SAME_AS joins in the snapshots, which *Confirm* acts on.
+    joined: () => snapshots.flatMap((s) => ((s as { edges?: { type?: string; source?: string; target?: string }[] }).edges ?? []).filter((e) => e.type === "SAME_AS" && typeof e.source === "string" && typeof e.target === "string").map((e) => [e.source as string, e.target as string] as [string, string])),
     push: (frame) => {
       written = true;
       push(frame);
