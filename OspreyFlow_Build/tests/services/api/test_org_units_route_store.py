@@ -61,6 +61,14 @@ pytestmark = pytest.mark.store
 NORTH = "Intelligence unit, North"
 SOUTH = "Intelligence unit, South"
 ADMIN = Principal(id="admin-1", clearance="SECRET", org_unit=NORTH, roles=["osprey-admin"])
+#: C3 (the owner's ruling R101): an administrator holding Manage the organisation, which no built-in
+#: role holds; given here as a single grant, as a custom role gives it.
+ORG = Principal(
+    id="org-1",
+    clearance="SECRET",
+    org_unit=NORTH,
+    roles=["osprey-admin", "right:manage_organisation"],
+)
 #: Every other built-in role together: none holds Manage people.
 OTHERS = Principal(
     id="analyst-1",
@@ -214,15 +222,15 @@ async def test_a_unit_is_removed_only_when_empty(world: SimpleNamespace) -> None
         Principal(id="an-1", clearance="SECRET", org_unit="Case's unit"), name="Wing F phones"
     )
     for unit in ("Person's unit", "Dataset's unit", "Case's unit"):
-        answer = await call(world, ADMIN, "DELETE", at(unit))
+        answer = await call(world, ORG, "DELETE", at(unit))
         assert answer.status_code == 409, (unit, answer.text)
         assert answer.json()["detail"] == {
             "error": "unit_not_empty",
             "message": f"{unit} can be removed only when no person, dataset or case belongs to it",
         }
-    gone = await call(world, ADMIN, "DELETE", at("Empty unit"))
+    gone = await call(world, ORG, "DELETE", at("Empty unit"))
     assert gone.status_code == 204, gone.text
-    missing = await call(world, ADMIN, "DELETE", at("Empty unit"))
+    missing = await call(world, ORG, "DELETE", at("Empty unit"))
     assert missing.status_code == 404
     assert missing.json()["detail"]["error"] == "unit_not_found"
     assert await listed(world) == ["Case's unit", "Dataset's unit", "Person's unit"]
@@ -322,3 +330,43 @@ def test_the_starting_units_setting_is_a_list_of_names() -> None:
     for wrong in ("verify", '{"unit": "verify"}', '["verify", 3]', '["  "]', '["verify", "unassigned"]'):
         with pytest.raises(ValueError, match="OSPREY_INITIAL_UNITS"):
             starting_units_from({"OSPREY_INITIAL_UNITS": wrong})
+
+
+async def test_only_manage_the_organisation_removes_a_unit(world: SimpleNamespace) -> None:
+    """C3 (the owner's ruling R101: "unit removal only for Manage the organisation holders"). An
+    administrator without it is refused 403 naming the right, and nothing is removed or audited;
+    one holding it removes the same unit. Adding a unit stays any administrator's (Manage people)."""
+    await open_units(world)
+    assert (await call(world, ADMIN, "POST", body={"name": SOUTH})).status_code == 201
+    refused = await call(world, ADMIN, "DELETE", at(SOUTH))
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"] == {"error": "right_required", "right": "manage_organisation"}
+    assert await listed(world) == [SOUTH]
+    assert [a for a in await audited(world) if a[0] == "unit_removed"] == []
+    assert (await call(world, ORG, "DELETE", at(SOUTH))).status_code == 204
+    assert await audited(world) == [("unit_added", SOUTH), ("unit_removed", SOUTH)]
+
+
+async def test_manage_the_organisation_sees_every_units_counts(world: SimpleNamespace) -> None:
+    """C3 (R101: "S1 counts across units ... for Manage the organisation holders"). A holder sees
+    each unit's people, datasets and live cases counted; any other administrator still sees their
+    own unit's alone, another unit named and uncounted (review S1, rule 3)."""
+    await open_units(world)
+    for unit in (NORTH, SOUTH):
+        assert (await call(world, ADMIN, "POST", body={"name": unit})).status_code == 201
+    world.people.people = [_person("p1", NORTH), _person("p2", SOUTH), _person("p3", SOUTH)]
+    south = Principal(id="de-2", clearance="SECRET", org_unit=SOUTH)
+    await world.datasets.create(south, "Custody suites (synthetic demo)")
+    await world.cases.create(south, name="South yard")
+    held = await call(world, ORG, "GET")
+    assert held.status_code == 200, held.text
+    assert held.json()["units"] == [
+        {"name": NORTH, "people": 1, "datasets": 0, "cases": 0},
+        {"name": SOUTH, "people": 2, "datasets": 1, "cases": 1},
+    ]
+    other = (await call(world, ADMIN, "GET")).json()["units"]
+    assert other == [
+        {"name": NORTH, "people": 1, "datasets": 0, "cases": 0},
+        {"name": SOUTH, "people": None, "datasets": None, "cases": None},
+    ]
+
