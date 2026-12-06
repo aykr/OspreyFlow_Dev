@@ -51,6 +51,8 @@ export const LEAF_STOPS: readonly string[] = [
   "a: Releases",
   "a: Reference lists",
   "a: Screening lists",
+  // R125: the prototype's This dataset group.
+  "a: Who can work on it",
   "a: Promotions from cases",
   "a: Drawn merges",
 ];

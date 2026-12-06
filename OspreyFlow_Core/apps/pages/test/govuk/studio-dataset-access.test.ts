@@ -38,7 +38,9 @@ describe("Who can work on this dataset (R125)", () => {
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);
     const place = placeOf(res.text);
-    expect(place).toMatch(/<h2[^>]*>Who can work on this dataset<\/h2>/);
+    // The page's own name is its heading, the frame's (SF14), said once.
+    expect(res.text).toMatch(/<h1[^>]*>\s*Who can work on this dataset\s*<\/h1>/);
+    expect(res.text.match(/>\s*Who can work on this dataset\s*</g)).toHaveLength(1);
     expect(textOf(place)).toContain("Access is by unit and role, never one person at a time.");
     expect(recordOf(place)).toEqual([
       ["Unit", "unit-1"],

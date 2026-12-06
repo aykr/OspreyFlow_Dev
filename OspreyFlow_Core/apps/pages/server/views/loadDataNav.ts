@@ -65,6 +65,8 @@ export const GROUPS: readonly LeafGroup[] = [
     heading: "Lists",
     leaves: [{ id: "studio-model-text", text: "Reference lists", view: "lists" }, { id: "studio-screening-lists", text: "Screening lists" }],
   },
+  // R125 (B4): the prototype's This dataset group, after Lists: Who can work on it, a view of Load data's own page.
+  { heading: "This dataset", leaves: [{ id: "studio-frame", text: "Who can work on it", view: "access" }] },
   { heading: "From analysts' cases", leaves: [{ id: "studio-runs-promotions", text: "Promotions from cases" }, { id: "studio-runs-drawn-merge", text: "Drawn merges" }] },
 ];
 

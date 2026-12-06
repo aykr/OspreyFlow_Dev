@@ -288,7 +288,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     // The service's own pages: the base list and every batch's (`allPages.ts`), as `start.ts` serves them.
     const w = await make(person(), { pages: ALL_PAGES });
     const leaves = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text);
-    expect(leaves.map((g) => g.heading)).toEqual(["Domain model", "Sources", "Pipelines", "Runs", "Releases", "Lists", "From analysts' cases"]);
+    expect(leaves.map((g) => g.heading)).toEqual(["Domain model", "Sources", "Pipelines", "Runs", "Releases", "Lists", "This dataset", "From analysts' cases"]);
     expect(leaves.flatMap((g) => g.items.map((i) => i.text))).toEqual([
       "The model: draft and make live", "Proposals and versions",
       "Sources", "The dataset map", "Connect a source", "Cloud storage and other services",
@@ -298,12 +298,14 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
       "Runs", "Held rows",
       "Releases",
       "Reference lists", "Screening lists",
+      // R125: the prototype's This dataset group.
+      "Who can work on it",
       "Promotions from cases", "Drawn merges",
     ]);
     const all = leaves.flatMap((g) => g.items);
     expect(all.filter((i) => i.current).map((i) => i.text)).toEqual(["Runs"]);
     // Each on the same dataset; Reference lists the Model page's lists view (SF18).
-    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}(&view=(lists|settings|profile|markings))?$`));
+    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}(&view=(lists|settings|profile|markings|access))?$`));
     // A page this tree does not serve has no leaf.
     const fewer = await make(person(), { pages: ALL_PAGES.filter((p) => p.id !== "studio-checks") });
     const names = leavesOf((await fewer.get(`/studio/runs?dataset=${DATASET}`)).text).flatMap((g) => g.items.map((i) => i.text));
@@ -324,6 +326,16 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const pipelines = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text).find((g) => g.heading === "Pipelines");
     expect(pipelines?.items.map((i) => i.text)).toEqual(["Pipeline editor", "Test before loading", "Load rules", "Markings and handling codes", "Deploy and run now"]);
     expect(pipelines?.items.find((i) => i.text === "Markings and handling codes")?.href).toBe(`/studio/sources?dataset=${DATASET}&view=markings`);
+  });
+
+  it("SF21: This dataset, after Lists, holds Who can work on it, a view of Load data's page on the same dataset, marked open there (R125)", async () => {
+    const w = await make(person(), { pages: ALL_PAGES });
+    const groups = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text);
+    const at = groups.findIndex((g) => g.heading === "This dataset");
+    expect(groups[at - 1]?.heading).toBe("Lists");
+    expect(groups[at]?.items.map((i) => [i.text, i.href])).toEqual([["Who can work on it", `/studio?dataset=${DATASET}&view=access`]]);
+    const open = leavesOf((await w.get(`/studio?dataset=${DATASET}&view=access`)).text).flatMap((g) => g.items).filter((i) => i.current);
+    expect(open.map((i) => i.text)).toEqual(["Who can work on it"]);
   });
 
   it("SF18: Reference lists is Lists' first leaf, the Model page's lists view on the same dataset, and is the open leaf there, the model's leaf not (the conductor's FE9 list)", async () => {

@@ -156,4 +156,18 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       { sources: LEAF_SOURCES },
     );
   });
+
+  test("GF8 (R125): by Tab and Enter, Who can work on it opens the unit and the roles, the leaf then open", async ({ page }) => {
+    await withStudio(assets, async (base) => {
+      await openStudio(page, base);
+      const nav = page.getByRole("navigation", { name: "Load data's pages" });
+      await page.locator("body").focus();
+      await tabTo(page, nav.getByRole("link", { name: "Who can work on it" }));
+      await page.keyboard.press("Enter");
+      await page.waitForURL(`${base}/studio?dataset=${DATASET}&view=access`);
+      await expect(page.getByRole("heading", { name: "Who can work on this dataset", level: 1 })).toBeVisible();
+      await expect(page.locator("#dataset-access")).toContainText("Every Data engineer in the unit");
+      await expect(nav.locator('[aria-current="page"]')).toHaveText("Who can work on it");
+    });
+  });
 });

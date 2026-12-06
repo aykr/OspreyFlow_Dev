@@ -115,4 +115,13 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       { sources: LEAF_SOURCES },
     );
   });
+
+  test("GO7 (R125): Who can work on it by a plain link: the unit and the roles, with no script", async ({ page }) => {
+    await withStudio(assets, async (base) => {
+      await openStudio(page, base);
+      await page.getByRole("navigation", { name: "Load data's pages" }).getByRole("link", { name: "Who can work on it" }).click();
+      await expect(page.getByRole("heading", { name: "Who can work on this dataset", level: 1 })).toBeVisible();
+      await expect(page.locator("#dataset-access")).toContainText("Every Analyst, Data engineer or Reports viewer in the unit");
+    });
+  });
 });

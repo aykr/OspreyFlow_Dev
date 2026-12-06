@@ -1,0 +1,13 @@
+{#- R125's **Who can work on this dataset** (the prototype's `loaddata`, its `rights` screen: the record pattern, read-only), drawn by
+    `server/datasetAccess.ts` with the words of `server/views/datasetAccessWords.ts`. The pack's named components alone. -#}
+{% extends "studio/frame.njk" %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% block place %}
+{#- The page's own name is the frame's heading (SF14, from the title), so it is not repeated here. -#}
+{% if av.kind == "access" %}<p>{{ aw.lede }}</p>
+{{ summaryList({ id: "dataset-access", rows: av.rows }) }}
+<p>{{ aw.customRoles }}</p>
+<p>{{ aw.admin }}</p>
+{% elif av.problem %}<p role="alert">{{ av.problem }}</p>
+{% endif %}
+{% endblock %}
