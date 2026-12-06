@@ -271,3 +271,81 @@ async def test_a_write_holds_to_the_state_it_read(dsn: str) -> None:
         ].count("rejected") == 1
     finally:
         await store.close()
+
+
+@pytest.mark.store
+async def test_the_table_refuses_what_the_two_person_rule_refuses(dsn: str) -> None:
+    """S1 (the FS1 review): the table's own checks, planted by SQL that bypasses the store, so a
+    write from anywhere is refused: verified by its adder or with no comment, merged by its adder
+    or by its verifier. Each check is shown red by its removal (`b3fs1/check_plants.sh`)."""
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        await _added(store)
+        await store.verify("i-1", by=VERIFIER, comment="Checked")
+    finally:
+        await store.close()
+    conn = await asyncpg.connect(dsn)
+    try:
+        for planted in (
+            "UPDATE submission_states SET verified_by = added_by WHERE item_id = 'i-1'",
+            "UPDATE submission_states SET verified_comment = NULL WHERE item_id = 'i-1'",
+            "UPDATE submission_states SET state = 'merged', merged_by = added_by, "
+            "merged_at = now() WHERE item_id = 'i-1'",
+            "UPDATE submission_states SET state = 'merged', merged_by = verified_by, "
+            "merged_at = now() WHERE item_id = 'i-1'",
+        ):
+            with pytest.raises(asyncpg.CheckViolationError):
+                await conn.execute(planted)
+    finally:
+        await conn.close()
+
+
+@pytest.mark.store
+async def test_a_write_holds_to_the_verification_it_read(dsn: str) -> None:
+    """S2 (the FS1 review): the merger reads the item *Verified* by one person; before they write,
+    it is rejected and verified again by another. Its state is *Verified* as read, but not by the
+    verification they read: the merge is refused in words, never applied over it."""
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        await _added(store)
+        await store.verify("i-1", by=VERIFIER, comment="Checked")
+        original = store._held
+        meanwhile = True
+
+        async def changed_after_the_read(conn: asyncpg.Connection, item_id: str):  # type: ignore[no-untyped-def]
+            nonlocal meanwhile
+            got = await original(conn, item_id)
+            if meanwhile:
+                meanwhile = False
+                await store.reject("i-1", by="acct-other", reason="The date is wrong")
+                await store.verify("i-1", by="acct-third", comment="Date fixed")
+            return got
+
+        store._held = changed_after_the_read  # type: ignore[method-assign]
+        refused = await _refused("wrong_state", store.merge("i-1", by=MERGER))
+        assert str(refused)
+        store._held = original  # type: ignore[method-assign]
+        held = await store.get("i-1")
+        assert held is not None and (held.state, held.verified_by) == ("verified", "acct-third")
+        assert "merged" not in [e.action for e in await store.history("i-1")]
+    finally:
+        await store.close()
+
+
+@pytest.mark.store
+async def test_a_refusal_by_the_table_is_said_in_words(
+    dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """S2 (the FS1 review): should a check of the store's ever miss, the table's refusal reaches
+    the caller as a refusal in words (`wrong_state`), never as a database error."""
+    from services.api import submissions as submissions_module
+
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        await _added(store)
+        await store.verify("i-1", by=VERIFIER, comment="Checked")
+        monkeypatch.setattr(submissions_module, "_check_merge", lambda held, by: None)
+        refused = await _refused("wrong_state", store.merge("i-1", by=VERIFIER))
+        assert str(refused)
+    finally:
+        await store.close()
