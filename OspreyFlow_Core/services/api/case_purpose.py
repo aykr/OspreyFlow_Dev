@@ -43,6 +43,9 @@ from typing import Literal, Protocol
 import asyncpg
 from pydantic import BaseModel, ConfigDict, Field
 
+from conduit_common.identity import new_id
+from schemas.domain import Principal
+
 from .case_brief import AttachmentKind, StoredBrief
 
 #: R97: "at most 20" questions, each "at most 2,000 characters"; the purpose the same.
@@ -414,3 +417,223 @@ async def _migrate_briefs(conn: asyncpg.Connection) -> None:
             made.model_dump_json(),
             datetime.now(UTC),
         )
+
+
+# --- the wire form --------------------------------------------------------------------------
+
+
+class CaseQuestionDossier(BaseModel):
+    id: str
+    title: str
+
+
+class CaseQuestion(BaseModel):
+    """No who: the person who answered is kept, not sent, as the brief's was."""
+
+    id: str
+    text: str
+    status: QuestionStatus
+    answered_at: datetime | None = None
+    dossiers: list[CaseQuestionDossier] = Field(default_factory=list)
+
+
+class CasePurpose(BaseModel):
+    """What the Glass reads. No count and no last-changed time: each would let a reader notice a
+    dossier they may not read (rule 3)."""
+
+    purpose: str = ""
+    questions: list[CaseQuestion] = Field(default_factory=list)
+
+
+class PurposeTextBody(BaseModel):
+    """The purpose, or a question's words. `extra="forbid"`: a status sent with words is refused
+    (rule 5), not ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
+
+class QuestionStatusBody(BaseModel):
+    """Rule 5's one body: *answered* names its dossiers; *open* names none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: QuestionStatus
+    dossiers: list[str] = Field(default_factory=list, max_length=MAX_DOSSIERS)
+
+
+# --- the service ----------------------------------------------------------------------------
+
+#: `(case id, dossier id, the reader) -> its title, or None when it does not exist, is not this
+#: case's, or this reader may not read it`. Built in `app.py` over the dossiers' own store and its
+#: own access rule; nothing here judges who may read a dossier.
+DossierTitle = Callable[[str, str, Principal], Awaitable[str | None]]
+
+
+def check_new(purpose: str, questions: list[str]) -> None:
+    """New case's two optional fields, checked whole before the case is made: the refusal a write
+    would give, raised with nothing written."""
+    held = with_purpose(StoredPurpose(investigation_id=""), purpose, "", _EPOCH)
+    for n, text in enumerate(questions):
+        held = with_question_added(held, str(n), text, "", _EPOCH)
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+class CasePurposeService:
+    def __init__(
+        self,
+        store: CasePurposeStorage,
+        dossier_title: DossierTitle,
+        *,
+        new_id: Callable[[], str] = new_id,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._store = store
+        self._dossier_title = dossier_title
+        self._new_id = new_id
+        self._now = now
+
+    async def _view(self, held: StoredPurpose, reader: Principal) -> CasePurpose:
+        """The purpose as `reader` may read it: a dossier with no title for them is not there. One
+        look-up per distinct dossier, however often it is named."""
+        titles: dict[str, str | None] = {}
+        questions: list[CaseQuestion] = []
+        for question in held.questions:
+            shown: list[CaseQuestionDossier] = []
+            for dossier in question.dossiers:
+                if dossier not in titles:
+                    titles[dossier] = await self._dossier_title(
+                        held.investigation_id, dossier, reader
+                    )
+                title = titles[dossier]
+                if title is not None:
+                    shown.append(CaseQuestionDossier(id=dossier, title=title))
+            questions.append(
+                CaseQuestion(
+                    id=question.id,
+                    text=question.text,
+                    status=question.status,
+                    answered_at=question.answered_at,
+                    dossiers=shown,
+                )
+            )
+        return CasePurpose(purpose=held.purpose, questions=questions)
+
+    async def _change(
+        self, investigation_id: str, reader: Principal, change: Change
+    ) -> CasePurpose:
+        return await self._view(await self._store.update(investigation_id, change), reader)
+
+    async def read(self, investigation_id: str, reader: Principal) -> CasePurpose:
+        return await self._view(await self._store.get(investigation_id), reader)
+
+    async def set_purpose(
+        self, investigation_id: str, principal: Principal, text: str
+    ) -> CasePurpose:
+        now = self._now()
+        return await self._change(
+            investigation_id, principal, lambda p: with_purpose(p, text, principal.id, now)
+        )
+
+    async def add_question(
+        self, investigation_id: str, principal: Principal, text: str
+    ) -> CasePurpose:
+        question_id, now = self._new_id(), self._now()
+        return await self._change(
+            investigation_id,
+            principal,
+            lambda p: with_question_added(p, question_id, text, principal.id, now),
+        )
+
+    async def edit_question(
+        self, investigation_id: str, question_id: str, principal: Principal, text: str
+    ) -> CasePurpose:
+        now = self._now()
+        return await self._change(
+            investigation_id,
+            principal,
+            lambda p: with_question_edited(p, question_id, text, principal.id, now),
+        )
+
+    async def remove_question(
+        self, investigation_id: str, question_id: str, principal: Principal
+    ) -> CasePurpose:
+        now = self._now()
+        return await self._change(
+            investigation_id,
+            principal,
+            lambda p: without_question(p, question_id, principal.id, now),
+        )
+
+    async def answer(
+        self, investigation_id: str, question_id: str, principal: Principal, dossiers: list[str]
+    ) -> CasePurpose:
+        """Rule 5: a person's, and only a person's, request to the status route reaches here
+        (`test_case_purpose_status.py`). Each dossier named must be one this person may read in
+        this case; one they may not is refused as one that does not exist (rule 3)."""
+        _one(await self._store.get(investigation_id), question_id)
+        for dossier in {d.strip() for d in dossiers if d.strip()}:
+            if await self._dossier_title(investigation_id, dossier, principal) is None:
+                raise DossierNotFoundError
+        now = self._now()
+
+        async def change(locked: StoredPurpose) -> StoredPurpose:
+            # Which named dossiers this person may not read is decided against the row the lock
+            # holds, so one named by another person meanwhile is kept, not dropped.
+            hidden: set[str] = set()
+            for dossier in _one(locked, question_id).dossiers:
+                if await self._dossier_title(investigation_id, dossier, principal) is None:
+                    hidden.add(dossier)
+            return with_answer(locked, question_id, dossiers, principal.id, now, frozenset(hidden))
+
+        held = await self._store.update_async(investigation_id, change)
+        return await self._view(held, principal)
+
+    async def reopen(
+        self, investigation_id: str, question_id: str, principal: Principal
+    ) -> CasePurpose:
+        now = self._now()
+        return await self._change(
+            investigation_id,
+            principal,
+            lambda p: with_reopened(p, question_id, principal.id, now),
+        )
+
+    def _whole(
+        self, held: StoredPurpose, by: str, purpose: str, questions: list[str]
+    ) -> StoredPurpose:
+        now = self._now()
+        written = with_purpose(held, purpose, by, now)
+        for text in questions:
+            written = with_question_added(written, self._new_id(), text, by, now)
+        return written
+
+    async def start(
+        self, investigation_id: str, principal: Principal, purpose: str, questions: list[str]
+    ) -> CasePurpose:
+        """New case's write, in one step: the purpose and every question, all open, or nothing."""
+        return await self._change(
+            investigation_id, principal, lambda p: self._whole(p, principal.id, purpose, questions)
+        )
+
+    async def seed_if_empty(
+        self, investigation_id: str, principal: Principal, purpose: str, questions: list[str]
+    ) -> bool:
+        """The demo seed's write (R97 Decision 4), as the account its own grant makes Author: the
+        whole purpose in one step when the case holds none, and nothing when it holds any (an
+        Author's own words are never overwritten; a second seed writes nothing). Every question is
+        written open: this sets no status (rule 5). No route reaches it."""
+        written = False
+
+        def change(held: StoredPurpose) -> StoredPurpose:
+            nonlocal written
+            if held.purpose or held.questions:
+                return held
+            written = True
+            return self._whole(held, principal.id, purpose, questions)
+
+        await self._store.update(investigation_id, change)
+        return written
