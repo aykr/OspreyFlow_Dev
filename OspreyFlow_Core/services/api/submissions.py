@@ -36,6 +36,9 @@ COMMENT_MAX = 2000
 #: Who a migrated item that was already promoted was merged by: the promotion that wrote it, before
 #: R94 kept a merger.
 MIGRATED = "migration"
+#: Who an item the old promotion flow loaded is merged by: that promotion (the FS1 review, M2). Its
+#: reviewer is the one in the item's history.
+PROMOTED = "promotion"
 
 
 @dataclass(frozen=True)
@@ -133,6 +136,7 @@ class SubmissionStore(Protocol):
     async def verify(self, item_id: str, *, by: str, comment: str) -> Submission: ...
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
+    async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int: ...
     async def verified_for(self, dataset_ids: Sequence[str]) -> list[Submission]: ...
     async def of_case(self, case_id: str) -> list[Submission]: ...
     async def history(self, item_id: str) -> list[SubmissionEvent]: ...
@@ -222,6 +226,20 @@ class InMemorySubmissionStore:
         self.items[item_id] = done
         self._record(item_id, "merged", by, now)
         return done
+
+    async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int:
+        """The old flow's load (`promotions.py`): each item it wrote, not merged yet, is *Merged* by
+        the promotion, so it leaves the merge queue; the reviewer is in its history. Returns how
+        many moved."""
+        now, moved = datetime.now(UTC), 0
+        for item_id in dict.fromkeys(item_ids):
+            held = self.items.get(item_id)
+            if held is None or held.state == "merged":
+                continue
+            self.items[item_id] = replace(held, state="merged", merged_by=PROMOTED, merged_at=now)
+            self._record(item_id, "merged", by, now, f"Loaded by promotion {promotion_id}")
+            moved += 1
+        return moved
 
     async def verified_for(self, dataset_ids: Sequence[str]) -> list[Submission]:
         wanted = set(dataset_ids)
@@ -464,6 +482,23 @@ class PostgresSubmissionStore:
             "merged",
             None,
         )
+
+    async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int:
+        """As the in-memory store's, in one transaction."""
+        now = datetime.now(UTC)
+        async with self._pool.acquire() as conn, conn.transaction():
+            rows = await conn.fetch(
+                "UPDATE submission_states SET state = 'merged', merged_by = $2, merged_at = $3 "
+                "WHERE item_id = ANY($1::text[]) AND state <> 'merged' RETURNING item_id",
+                list(dict.fromkeys(item_ids)),
+                PROMOTED,
+                now,
+            )
+            for row in rows:
+                await self._record(
+                    conn, row["item_id"], "merged", by, now, f"Loaded by promotion {promotion_id}"
+                )
+        return len(rows)
 
     async def verified_for(self, dataset_ids: Sequence[str]) -> list[Submission]:
         if not dataset_ids:

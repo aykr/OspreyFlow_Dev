@@ -836,6 +836,12 @@ class Promotions:
                 )  # fmt: skip
             raise
         await self.boards.items.mark_promoted(record.case_id, list(record.item_ids), now)
+        if self.boards.submissions is not None:
+            # R94 (the FS1 review, M2): what this load wrote is *Merged* by it, out of the merge
+            # queue, so FC11's merge cannot load it twice. A drawn dataset's merge commits here too.
+            await self.boards.submissions.promoted(
+                list(record.item_ids), by=by or record.proposed_by, promotion_id=record.id
+            )
         if record.grant_id is not None:
             await self.store.close_grant(record.grant_id, now)
         if drawn_merge:
