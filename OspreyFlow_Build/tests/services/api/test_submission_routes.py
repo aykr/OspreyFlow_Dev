@@ -264,8 +264,8 @@ def test_verify_holds_to_a_links_ends_and_an_items_properties_as_read(
     assert status == 409, body
     assert body["detail"]["error"] == "changed_since_read"
     assert _verify(link, "bob", content=_content(link, "bob"))[0] == 200
-    # S-I: the properties alone.
-    item = two["item_id"]
+    # S-I: the properties alone, on an item no verified link rests on.
+    item = _drawn()
     read = _content(item, "bob")
     changed = _as("alice").patch(
         f"/v1/investigations/{K}/board-items/{item}", json={"properties": {"family_name": "Short"}}

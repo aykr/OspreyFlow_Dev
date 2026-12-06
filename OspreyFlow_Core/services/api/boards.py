@@ -114,6 +114,10 @@ class BoardNotFound(Exception):
     another case's, or a view that is not a board), alike."""
 
 
+#: An end of a link the reader may not read, in the link's token: the same for every such end.
+UNREAD_END = "unread"
+
+
 def content_token(element: Node | Edge) -> str:
     """A token of what a drawn element says (the FS1 recheck 2, M-4): its type, properties, drawn
     assertion (label, grading, source note and document), marking and, for a link, its ends. Any
@@ -231,9 +235,30 @@ class Boards:
             n.id: n for n in (await self.graph.get_nodes(nodes, principal) if nodes else [])
         }
         seen |= {e.id: e for e in (await self.graph.get_edges(edges, principal) if edges else [])}
-        return {
-            i.item_id: (i, content_token(seen[i.element_id])) for i in live if i.element_id in seen
+        # A link's, "same as"'s or picture's verifier verifies what it joins (the FS1 recheck 3,
+        # M-5): each end's token, as this reader reads it, folds into the edge's. An end they may
+        # not read is a fixed marker, so the token tells them nothing of it.
+        ends = {
+            end
+            for e in seen.values()
+            if isinstance(e, Edge)
+            for end in (e.source, e.target)
+            if end not in seen
         }
+        if ends:
+            seen |= {n.id: n for n in await self.graph.get_nodes(sorted(ends), principal)}
+
+        def token(element: Node | Edge) -> str:
+            own = content_token(element)
+            if not isinstance(element, Edge):
+                return own
+            held = [
+                content_token(seen[end]) if end in seen else UNREAD_END
+                for end in (element.source, element.target)
+            ]
+            return sha256("|".join([own, *held]).encode()).hexdigest()[:32]
+
+        return {i.item_id: (i, token(seen[i.element_id])) for i in live if i.element_id in seen}
 
     # --- where drawing goes ---------------------------------------------------------------
 
