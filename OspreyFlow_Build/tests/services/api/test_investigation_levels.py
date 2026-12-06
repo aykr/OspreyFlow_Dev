@@ -155,6 +155,12 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/dossiers/{dossier_id}/close"): E,
     ("PUT", P + "/dossiers/{dossier_id}/question"): E,
     ("POST", P + "/dossiers/{dossier_id}/restore"): E,
+    # Saved results (R96, R97, FS3): read at Viewer (with `investigate`); saved, and cited in a
+    # dossier, at Editor (with `record_assessment`).
+    ("GET", P + "/results"): V,
+    ("POST", P + "/results"): E,
+    ("GET", P + "/results/{result_id}"): V,
+    ("POST", P + "/dossiers/{dossier_id}/results"): E,
     # Changing a link (ADR-080) changes the case; reading a link's history is a read of it.
     ("POST", P + "/links/{edge_id}/change"): E,
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change

@@ -272,6 +272,11 @@ ROUTE_RIGHTS = {
     "close_dossier_route": "record_assessment",
     "set_dossier_question_route": "record_assessment",
     "restore_dossier_route": "record_assessment",
+    # FS3: saved results, read with `investigate`, saved and cited with `record_assessment`.
+    "list_results_route": "investigate",
+    "read_result_route": "investigate",
+    "save_result_route": "record_assessment",
+    "cite_result_route": "record_assessment",
     "set_brief_priority_route": "work_cases",
     "add_brief_requirement_route": "work_cases",
     "edit_brief_requirement_route": "work_cases",
