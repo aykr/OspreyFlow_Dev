@@ -181,7 +181,7 @@ export async function editPost(req: Request, res: Response, frame: Frame, source
   const form = governanceFormFrom(fields);
   let reply: Reply | undefined;
   if (what === "governance") {
-    const missing = missingOf(form);
+    const missing = missingOf(form, { codeRequired: false });
     if (missing.length > 0) {
       await showEdit(req, res, frame, sourceId, what, { problem: [GOVERNANCE_WORDS.stillToGive(missing)], status: 400, form });
       return;
