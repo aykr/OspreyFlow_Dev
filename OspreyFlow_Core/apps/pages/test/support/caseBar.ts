@@ -78,8 +78,10 @@ export const CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE = CASE_BAR_STOPS_LEVEL_ALONE;
  * ask investigate, Reports read_reports: R54), then More tools' summary.
  */
 export function caseNavStops(current: "Graph" | "Map" | "Timeline" | "Board" | null, rights: { investigate?: boolean; reports?: boolean; analyse?: boolean } = {}): string[] {
-  // `analyse`: FC2's Analyse (`caseTabs.ts`, `needs: "investigate"`), drawn only for a reader whose rights are read and hold it.
-  const { investigate = true, reports = false, analyse = false } = rights;
+  // `analyse`: FC2's Analyse (`caseTabs.ts`, `needs: "investigate"`), drawn wherever the graph is served to a reader whose rights are
+  // read and hold investigate: so, as Where to start, with investigate unless a page's app serves no graph.
+  const { investigate = true, reports = false } = rights;
+  const analyse = rights.analyse ?? investigate;
   return [
     ...["Graph", "Map", "Timeline", "Board"].filter((v) => v !== current).map((v) => `a: ${v}`),
     ...(investigate ? ["a: Where to start"] : []),

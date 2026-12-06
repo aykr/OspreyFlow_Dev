@@ -1,7 +1,7 @@
 /**
  * The walk of a case's history page by keyboard alone (slice GR1e2; `CLAUDE.md` rule 13; scenario CS121), for the keyboard's spec and the
  * scripts-off one, against GR1a's keyboard world (`casesServer.ts`): the reader is the Author of "Harbour watch", whose history holds a
- * step that can be restored ("Seeded") and one that changed the brief. From the case's live graph page: Enter on *History and restore*,
+ * step that can be restored ("Seeded") and one that changed the brief. From the case's live graph page: Enter on *The case's history* (More tools),
  * Enter on *Restore*, Enter on *Cancel* (back to the history), Enter on *Restore* again and Enter on *Restore the graph*, which ends on
  * the live graph page. Each stop is reached by Tab (each page's tab order proved whole) and activated by Enter: no `page.mouse`, no
  * `.click()`, no `.focus()`.
@@ -48,11 +48,12 @@ async function tabTo(page: Page, name: string, times = 1): Promise<void> {
 export async function walkHistory(page: Page, assets: Assets): Promise<void> {
   await withCases(assets, async (base) => {
     await openCases(page, base, `/cases/graph?case=${CASE}`);
-    // The graph's tools since the G4 graph layout (G4 GRAPH d): History and restore is under the title row's More tools, a native
-    // disclosure, the second of that name after the case bar's own (FE2). Enter opens it, with or without a script.
-    await tabTo(page, "summary: More tools", 2);
+    // FC2 (R96, R97; the final prototype's one row): the graph has no title row of its own, so History and restore is under the case
+    // row's More tools, a native disclosure, the one of that name. Enter opens it, with or without a script. The graph's History and
+    // restore and the case's history are one address, held once under the case's own name (`withMoreTools`).
+    await tabTo(page, "summary: More tools");
     await page.keyboard.press("Enter");
-    await tabTo(page, "a: History and restore");
+    await tabTo(page, "a: The case's history");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("History of Harbour watch");
