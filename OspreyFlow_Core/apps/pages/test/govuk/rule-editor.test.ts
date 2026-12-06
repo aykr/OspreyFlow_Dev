@@ -15,6 +15,9 @@
  *  - another holder's Deploy not sent, or not said                                                               -> RE7
  *  - a draft said on the list or its page as anything but never running                                          -> RE8
  *  - a draft no one else can reach from the rule's own page, so no one can deploy it                              -> RE9
+ *  - a link not chosen from the subject's own link types, or sent with its blanks missing                         -> RL1, RL2
+ *  - a screening list offered that the dataset may not read, or for a subject that is not screened               -> RL3
+ *  - a link's removal taking anything else with it                                                               -> RL4
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -180,5 +183,61 @@ describe("Preview, Test and Deploy on a draft (R113, parts 6, 7 and 8)", () => {
       recording: with_({ [`GET /v1/investigations/${CASE}/alert-sources`]: { sources: [{ id: "rule-ed-1", rule_id: "rule-ed-1", name: "Okafor's calls", source: "rule", kind: "rule", maker: "sub-writer", owner: "sub-writer", state: "draft", severity: "high", suppressed: [], alerts_30_days: 0 }] } }),
     });
     expect(list.text).toContain("Draft: never runs");
+  });
+});
+
+describe("the rule's one link, on its own pages (R113, part 2)", () => {
+  const LINK = `${DRAFT}&link=1`;
+  /** The draft with `sentence` changed. */
+  const drafted = (sentence: Record<string, unknown>): Recording =>
+    with_({ [`GET ${R}/rule-ed-1/draft`]: { ...DRAFT_BODY, params: { typology: "sentence", sentence: { ...SAVED_SENTENCE, ...sentence } } } });
+
+  it("RL1: a draft with no link offers one; its kind is chosen first, then a link type the subject has; the draft saved with it", async () => {
+    const page = await openPage(DRAFT, { recording: REC });
+    expect(page.text).toContain("No link: the item alone is enough.");
+    const kinds = await follow(page, "Add a link");
+    expect(kinds.url).toBe(LINK);
+    expect(Array.from(doc(kinds.html).querySelectorAll("input[name=kind]")).map((i) => i.getAttribute("value"))).toEqual(["linked", "within_steps", "on_hotlist", "on_screening_list"]);
+    await checkPage(kinds);
+    const linked = await submit(kinds, { button: "Continue" }, { kind: "linked" });
+    expect(linked.url).toBe(`${DRAFT}&link=linked`);
+    expect(Array.from(doc(linked.html).querySelectorAll("input[name=link_type]")).map((i) => i.getAttribute("value"))).toEqual(["called", "owns"]);
+    await checkPage(linked);
+    const set = await submit(linked, { button: "Set the link" }, { link_type: "owns" });
+    expect(set.url).toBe(`${DRAFT}&done=saved`);
+    const [body] = puts(set);
+    expect(body?.sentence["relationship"]).toEqual({ kind: "linked", link_type: "owns" });
+    expect(body?.sentence["conditions"]).toEqual(SAVED_SENTENCE["conditions"]);
+  }, 20_000);
+
+  it("RL2: within a number of steps of a kind of item: both said at their fields when missing, and sent when chosen", async () => {
+    const steps = await openPage(`${DRAFT}&link=within_steps`, { recording: REC });
+    const wrong = await submit(steps, { button: "Set the link" }, {});
+    expect(wrong.status).toBe(400);
+    for (const field of ["other_type", "steps"]) expect(doc(wrong.html).getElementById(`${field}-error`), field).not.toBeNull();
+    expect(puts(wrong)).toEqual([]);
+    const set = await submit(steps, { button: "Set the link" }, { other_type: "Phone", steps: "2" });
+    expect(puts(set)[0]?.sentence["relationship"]).toEqual({ kind: "within_steps", steps: 2, other_type: "Phone" });
+  });
+
+  it("RL3: a screening list is chosen from the dataset's own screening lists only, and offered only for a person or an organisation", async () => {
+    const screening = await openPage(`${DRAFT}&link=on_screening_list`, { recording: REC });
+    expect(Array.from(doc(screening.html).querySelectorAll("input[name=list_id]")).map((i) => i.getAttribute("value"))).toEqual(["list-watch"]);
+    const set = await submit(screening, { button: "Set the link" }, { list_id: "list-watch" });
+    expect(puts(set)[0]?.sentence["relationship"]).toEqual({ kind: "on_screening_list", list_id: "list-watch" });
+    const phone = await openPage(LINK, { recording: drafted({ subject: "Phone", conditions: [], frequency: null }) });
+    expect(Array.from(doc(phone.html).querySelectorAll("input[name=kind]")).map((i) => i.getAttribute("value"))).not.toContain("on_screening_list");
+    expect((await openPage(`${DRAFT}&link=on_screening_list`, { recording: drafted({ subject: "Phone", conditions: [], frequency: null }) })).status).toBe(404);
+  });
+
+  it("RL4: a hotlist link is set with nothing more to choose; a draft's link is said in words and removed by its own button", async () => {
+    const hotlist = await openPage(`${DRAFT}&link=on_hotlist`, { recording: REC });
+    const set = await submit(hotlist, { button: "Set the link" }, {});
+    expect(puts(set)[0]?.sentence["relationship"]).toEqual({ kind: "on_hotlist" });
+    const page = await openPage(DRAFT, { recording: drafted({ relationship: { kind: "linked", link_type: "owns" } }) });
+    expect(page.text).toContain("Owns a Phone");
+    const removed = await submit(page, { button: "Remove the link" }, {});
+    expect(puts(removed)[0]?.sentence["relationship"]).toBeNull();
+    expect(puts(removed)[0]?.sentence["conditions"]).toEqual(SAVED_SENTENCE["conditions"]);
   });
 });

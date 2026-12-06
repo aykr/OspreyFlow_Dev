@@ -124,7 +124,22 @@
               }
             ]
           },
-          "lists": []
+          "lists": [
+            {
+              "id": "list-watch",
+              "name": "Harbour watch list",
+              "kind": "screening",
+              "version": 3,
+              "deployment_wide": false
+            },
+            {
+              "id": "list-ports",
+              "name": "Port codes",
+              "kind": "reference",
+              "version": 1,
+              "deployment_wide": true
+            }
+          ]
         }
       ]
     },
