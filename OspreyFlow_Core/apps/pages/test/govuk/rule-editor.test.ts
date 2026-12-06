@@ -6,10 +6,10 @@
  * `scripts-off/rule-editor.spec.ts`.
  *
  * Which test fails if the invariant is broken (rules 12 and 15):
- *  - a condition or a count not sent as the sentence the route takes, or sent with a blank left empty           -> RE1
- *  - a property of another type, a test that does not fit its property, or a count out of range, sent at all    -> RE2
- *  - the route's refusal of a blank not said at that blank                                                       -> RE3
- *  - a draft reopened without its conditions and count                                                           -> RE4
+ *  - a condition not offered from the subject's own properties, or not saved with the rest of the draft as it was -> RE1
+ *  - a test that does not fit its property, a value missing or malformed, or a count out of range, sent at all  -> RE2
+ *  - the route's refusal of a condition not said at its field                                                    -> RE3
+ *  - a removal taking more than its own condition or the count, or a sixth condition offered                    -> RE4
  *  - the preview over the case's data, not the rule's one dataset, or a count drawn as a bare number           -> RE5
  *  - the writer offered Deploy, or Deploy offered before Test                                                    -> RE6
  *  - another holder's Deploy not sent, or not said                                                               -> RE7
@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { OpenedPage, Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
-import { submit } from "../kit/scriptsOff.js";
+import { follow, submit } from "../kit/scriptsOff.js";
 
 afterEach(closeAll);
 
@@ -43,73 +43,86 @@ const DRAFT_BODY = recording(REC).answers.find((a) => a.request === `GET ${R}/ru
 const DEPLOYER = { "GET /v1/me": { id: "sub-deployer", clearance: "OFFICIAL", org_unit: "unit-1", roles: ["rule_author"], receivable_handling_codes: [] } };
 const TESTED = { [`GET ${R}/rule-ed-1/draft`]: { ...DRAFT_BODY, tested_at: "2026-12-06T10:00:00Z", tested_by: "sub-writer", tested_days: 30 } };
 
-const FRAME = { name: "Okafor's calls", subject: "Person", severity: "high" };
-const CONDITIONS = {
-  "condition-1-property": "Person.family_name", "condition-1-test": "equals", "condition-1-value": "Okafor",
-  "condition-2-property": "Person.date_of_birth", "condition-2-test": "within_time", "condition-2-value": "1980-01-01 to 1990-12-31",
-  "count-link": "called", "count-at-least": "3", "count-days": "14",
-};
+const CONDITION = `${DRAFT}&condition=new`;
+const COUNT = `${DRAFT}&count=1`;
+const SAVED_SENTENCE = (DRAFT_BODY["params"] as { sentence: Record<string, unknown> }).sentence;
+/** The body of each draft save the page sent. */
+const puts = (page: OpenedPage): { name: string; sentence: Record<string, unknown> }[] => sent(page, `PUT ${R}/rule-ed-1/draft`) as { name: string; sentence: Record<string, unknown> }[];
+const words = (html: string, selector: string): string[] => Array.from(doc(html).querySelectorAll(selector)).map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim());
 
-describe("the rule editor's conditions and count (R113, part 1 and 3)", () => {
-  it("RE1: up to five conditions and a count are sent as the sentence the route takes, empty rows left out", async () => {
-    const page = await openPage(NEW, { recording: REC });
+describe("the rule editor's conditions and count, one at a time on a draft (R113, parts 1 and 3)", () => {
+  it("RE1: the draft lists its conditions and count in words; Add a condition offers the subject's own properties and saves the draft with it", async () => {
+    const page = await openPage(DRAFT, { recording: REC });
     expect(page.status).toBe(200);
-    const d = doc(page.html);
-    for (let i = 1; i <= 5; i += 1) expect(d.querySelector(`select[name=condition-${i}-property]`), `row ${i}`).not.toBeNull();
-    // Only the properties the dataset's model declares, each under its type.
-    expect(Array.from(d.querySelectorAll("select[name=condition-1-property] optgroup")).map((g) => g.getAttribute("label"))).toEqual(["Person", "Phone"]);
-    // Only dated links can be counted.
-    expect(Array.from(d.querySelectorAll("select[name=count-link] option")).map((o) => o.getAttribute("value"))).toEqual(["", "called"]);
+    expect(words(page.html, "#conditions .govuk-summary-list__value")).toEqual(["family name is Okafor", "date of birth is between 1 January 1980 and 31 December 1990"]);
+    expect(page.text).toContain("Called a Phone 3 or more times in 14 days");
     await checkPage(page);
-    const saved = await submit(page, { button: "Save as a draft" }, { ...FRAME, ...CONDITIONS });
-    expect(saved.url).toBe(`${DRAFT}&done=saved`);
-    const [body] = sent(saved, `POST ${R}/drafts`) as { dataset_id: string; sentence: Record<string, unknown> }[];
-    expect(body?.dataset_id).toBe("ds-b4");
-    expect(body?.sentence["conditions"]).toEqual([
-      { op: "equals", property: "family_name", value: "Okafor" },
-      { op: "within_time", property: "date_of_birth", start: "1980-01-01T00:00:00Z", end: "1990-12-31T23:59:59Z" },
-    ]);
-    expect(body?.sentence["frequency"]).toEqual({ kind: "count", link_type: "called", at_least: 3, within_days: 14 });
+    const adding = await follow(page, "Add a condition");
+    expect(adding.url).toBe(CONDITION);
+    // Only the properties the dataset's model declares for the rule's subject (a Person), as radios.
+    expect(Array.from(doc(adding.html).querySelectorAll("input[name=property]")).map((i) => i.getAttribute("value"))).toEqual(["family_name", "date_of_birth", "height_cm", "wing"]);
+    await checkPage(adding);
+    const added = await submit(adding, { button: "Add the condition" }, { property: "wing", test: "one_of", value: "A, F" });
+    expect(added.url).toBe(`${DRAFT}&done=saved`);
+    const [body] = puts(added);
+    expect(body?.sentence["conditions"]).toEqual([...(SAVED_SENTENCE["conditions"] as unknown[]), { op: "one_of", property: "wing", values: ["A", "F"] }]);
+    // Everything else as saved: the frame, the count.
+    expect(body?.sentence["frequency"]).toEqual(SAVED_SENTENCE["frequency"]);
+    expect([body?.name, body?.sentence["subject"], body?.sentence["severity"]]).toEqual(["Okafor's calls", "Person", "high"]);
   });
 
-  it("RE2: a property of another type, a test that does not fit, a value missing or a count out of range is said at its field and nothing is sent", async () => {
-    const page = await openPage(NEW, { recording: REC });
+  it("RE2: a test that does not fit, a value missing or malformed, or a count out of range is said at its field and nothing is sent", async () => {
+    const adding = await openPage(CONDITION, { recording: REC });
     for (const [fields, field] of [
-      [{ "condition-1-property": "Phone.number", "condition-1-test": "equals", "condition-1-value": "07700" }, "condition-1-property"],
-      [{ "condition-1-property": "Person.family_name", "condition-1-test": "above", "condition-1-value": "3" }, "condition-1-test"],
-      [{ "condition-1-property": "Person.height_cm", "condition-1-test": "above", "condition-1-value": "tall" }, "condition-1-value"],
-      [{ "condition-1-property": "Person.family_name", "condition-1-test": "equals", "condition-1-value": "" }, "condition-1-value"],
-      [{ "condition-1-property": "Person.wing", "condition-1-test": "one_of", "condition-1-value": "A" }, "condition-1-value"],
-      [{ "count-link": "called", "count-at-least": "1", "count-days": "14" }, "count-at-least"],
-      [{ "count-link": "called", "count-at-least": "3", "count-days": "400" }, "count-days"],
+      [{ property: "family_name", test: "above", value: "3" }, "test"],
+      [{ property: "height_cm", test: "above", value: "tall" }, "value"],
+      [{ property: "family_name", test: "equals", value: "" }, "value"],
+      [{ property: "wing", test: "one_of", value: "A" }, "value"],
+      [{ property: "date_of_birth", test: "within_time", value: "1980 to 1990" }, "value"],
+      [{ test: "equals", value: "Okafor" }, "property"],
     ] as [Record<string, string>, string][]) {
-      const wrong = await submit(page, { button: "Save as a draft" }, { ...FRAME, ...fields });
+      const wrong = await submit(adding, { button: "Add the condition" }, fields);
+      expect(wrong.status, JSON.stringify(fields)).toBe(400);
+      expect(doc(wrong.html).querySelector(`.govuk-error-summary a[href="#${field}"]`), JSON.stringify(fields)).not.toBeNull();
+      expect(doc(wrong.html).getElementById(`${field}-error`), JSON.stringify(fields)).not.toBeNull();
+      expect(puts(wrong), JSON.stringify(fields)).toEqual([]);
+    }
+    const counting = await openPage(COUNT, { recording: REC });
+    // Only the dated links that touch the subject can be counted.
+    expect(Array.from(doc(counting.html).querySelectorAll("input[name=link]")).map((i) => i.getAttribute("value"))).toEqual(["called"]);
+    for (const [fields, field] of [
+      [{ link: "called", at_least: "1", days: "14" }, "at_least"],
+      [{ link: "called", at_least: "3", days: "400" }, "days"],
+    ] as [Record<string, string>, string][]) {
+      const wrong = await submit(counting, { button: "Set the count" }, fields);
       expect(wrong.status, field).toBe(400);
-      const d = doc(wrong.html);
-      expect(d.querySelector(`.govuk-error-summary a[href="#${field}"]`), field).not.toBeNull();
-      expect(d.getElementById(`${field}-error`), field).not.toBeNull();
-      expect(sent(wrong, `POST ${R}/drafts`), field).toEqual([]);
+      expect(doc(wrong.html).getElementById(`${field}-error`), field).not.toBeNull();
+      expect(puts(wrong), field).toEqual([]);
     }
   });
 
-  it("RE3: the route's refusal of one blank is said at that blank, in its words, and the form keeps what was typed", async () => {
-    const refusal = { error: "sentence_refused", blank: "conditions[0]", reason: "sensitive", detail: "Person.family_name is marked sensitivity: high, so a rule cannot test it" };
-    const rec: Recording = { answers: [{ request: `POST ${R}/drafts`, status: 422, body: refusal }, ...recording(REC).answers.filter((a) => a.request !== `POST ${R}/drafts`)] };
-    const page = await openPage(NEW, { recording: rec });
-    const refused = await submit(page, { button: "Save as a draft" }, { ...FRAME, ...CONDITIONS });
+  it("RE3: the route's refusal of the condition is said at its field, in its words, the condition page keeping what was typed", async () => {
+    const refusal = { error: "sentence_refused", blank: "conditions[2]", reason: "sensitive", detail: "Person.wing is marked sensitivity: high, so a rule cannot test it" };
+    const rec: Recording = { answers: [{ request: `PUT ${R}/rule-ed-1/draft`, status: 422, body: refusal }, ...recording(REC).answers.filter((a) => a.request !== `PUT ${R}/rule-ed-1/draft`)] };
+    const adding = await openPage(CONDITION, { recording: rec });
+    const refused = await submit(adding, { button: "Add the condition" }, { property: "wing", test: "equals", value: "A" });
     expect(refused.status).toBe(400);
-    expect(doc(refused.html).getElementById("condition-1-property-error")?.textContent).toContain("so a rule cannot test it");
-    expect((doc(refused.html).querySelector("input[name=condition-1-value]") as HTMLInputElement | null)?.value).toBe("Okafor");
+    expect(doc(refused.html).getElementById("property-error")?.textContent).toContain("so a rule cannot test it");
+    expect((doc(refused.html).querySelector("input[name=value]") as HTMLInputElement | null)?.value).toBe("A");
   });
 
-  it("RE4: a draft reopened draws its conditions and its count as saved", async () => {
+  it("RE4: a condition and the count are removed by their own buttons, the rest saved as it was; five conditions offer no sixth", async () => {
     const page = await openPage(DRAFT, { recording: REC });
-    expect(page.status).toBe(200);
-    const d = doc(page.html);
-    expect((d.querySelector("select[name=condition-1-property] option[selected]") as HTMLOptionElement | null)?.value).toBe("Person.family_name");
-    expect((d.querySelector("input[name=condition-2-value]") as HTMLInputElement | null)?.value).toBe("1980-01-01 to 1990-12-31");
-    expect((d.querySelector("select[name=count-link] option[selected]") as HTMLOptionElement | null)?.value).toBe("called");
-    expect((d.querySelector("input[name=count-at-least]") as HTMLInputElement | null)?.value).toBe("3");
+    const removed = await submit(page, { button: "Remove the condition: family name is Okafor" }, {});
+    expect(puts(removed)[0]?.sentence["conditions"]).toEqual([(SAVED_SENTENCE["conditions"] as unknown[])[1]]);
+    expect(puts(removed)[0]?.sentence["frequency"]).toEqual(SAVED_SENTENCE["frequency"]);
+    const again = await openPage(DRAFT, { recording: REC });
+    const uncounted = await submit(again, { button: "Remove the count" }, {});
+    expect(puts(uncounted)[0]?.sentence["frequency"]).toBeNull();
+    const five = Array.from({ length: 5 }, (_, i) => ({ op: "equals", property: "family_name", value: `Name ${i}` }));
+    const full = await openPage(DRAFT, { recording: with_({ [`GET ${R}/rule-ed-1/draft`]: { ...DRAFT_BODY, params: { typology: "sentence", sentence: { ...SAVED_SENTENCE, conditions: five } } } }) });
+    expect(words(full.html, "main a")).not.toContain("Add a condition");
+    expect(full.text).toContain("A rule has at most five conditions.");
   });
 });
 
