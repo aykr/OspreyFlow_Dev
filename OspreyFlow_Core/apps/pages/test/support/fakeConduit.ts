@@ -121,6 +121,8 @@ export interface Person {
    * read): its dataset routes answer 404 for these, exactly as for a dataset that does not exist.
    */
   datasetsDenied?: string[];
+  /** What `GET /v1/datasets/{id}/provenance` answers this person (FC15), by period (`7d`, `30d`, `all`); an empty report when left out. */
+  provenance?: Record<string, unknown>;
   /**
    * Each dataset's own types (backlog B1; ADR-140 Amendment 24, draft): what `GET /v1/datasets/{id}/ontology` adds to the
    * deployment's ontology for that dataset, as the Conduit composes it from the live model. None when left out.
@@ -1149,6 +1151,17 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         },
       });
       return json(res, 202, { load_id: loadId, status: "running" });
+    }
+    // FC15: a dataset's provenance report, as `dataset_provenance_route` answers: `edit_pipelines` first (its dependency), then the
+    // dataset's gate (404 for another unit's, one denied, or one that does not exist), then the period (FastAPI's 422).
+    found = /^\/v1\/datasets\/([^/]+)\/provenance$/.exec(path);
+    if (found && method === "GET") {
+      if (!has("edit_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } });
+      const dataset = decodeURIComponent(found[1] as string);
+      if (!visibleDataset(dataset)) return json(res, 404, { detail: "not_found" });
+      const period = target.searchParams.get("period") ?? "30d";
+      if (!["7d", "30d", "all"].includes(period)) return json(res, 422, { detail: [{ type: "literal_error", loc: ["query", "period"] }] });
+      return json(res, 200, person.provenance?.[period] ?? { period, since: null, sources: [], total_items: 0, runs: [] });
     }
     found = /^\/v1\/datasets\/([^/]+)\/loads(?:\/([^/]+))?$/.exec(path);
     if (found && method === "GET") {
