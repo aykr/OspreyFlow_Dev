@@ -49,6 +49,15 @@ def test_the_rows_are_the_prototypes_in_its_order() -> None:
     ]
 
 
+def test_held_rows_sit_in_the_load_data_row() -> None:
+    """ADR-112 Amendment 13 decision 2 (R128): held rows are a dataset's, so their two rights are
+    Load data's work, not Rules and alerts'."""
+    held = {Right.READ_HELD_ROWS, Right.DECIDE_HELD_ROWS}
+    by_name = {r.name: r for r in MENU_ROWS}
+    assert held <= by_name["Load data"].work
+    assert not held & (by_name["Rules and alerts"].read | by_name["Rules and alerts"].work)
+
+
 def test_a_roles_level_is_read_from_its_rights() -> None:
     cases, reports, admin = _row("cases"), _row("reports"), _row("admin")
     assert level_of(frozenset(), cases) == "hidden"

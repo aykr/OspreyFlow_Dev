@@ -33,7 +33,7 @@ TABLE: dict[str, set[str]] = {
     # ADR-112 Amendment 5 decisions 1 and 2: the Rule author's right; the drawn-dataset merge.
     "author_rules": {U}, "merge_datasets": {D},
     "read_alert_queue": {A, D, R, U}, "triage_alerts": {A, U}, "deploy_rules": {A, D},
-    "read_rule_audit": {A, D, M}, "read_held_rows": {A, D}, "decide_held_rows": {A, D},
+    "read_rule_audit": {A, D, M}, "read_held_rows": {D}, "decide_held_rows": {D},
     "trace_ownership": {A}, "keep_watches": {A}, "load_screening_lists": {D, M},
     # ADR-139 decision 3: analysts propose and approve; the administrator too (Amendment 1).
     "manage_strength_influencers": {A, M},
@@ -80,6 +80,17 @@ def test_each_role_holds_exactly_its_column_of_the_table() -> None:
     for role in (A, D, M, R, U):
         expected = {right for right, holders in TABLE.items() if role in holders}
         assert {r.value for r in ROLE_RIGHTS[role]} == expected, role
+
+
+def test_held_rows_are_the_data_engineers_alone() -> None:
+    """ADR-112 Amendment 13 (the owner's ruling R128): held rows are dataset work, so of the built-in
+    roles the Data engineer alone holds `read_held_rows` and `decide_held_rows`; the Analyst holds
+    neither."""
+    held = {Right.READ_HELD_ROWS, Right.DECIDE_HELD_ROWS}
+    assert held <= rights_for(["data_engineer"])
+    for role in ROLE_RIGHTS:
+        if role != "data_engineer":
+            assert not held & rights_for([role]), role
 
 
 def test_a_reports_viewer_can_change_nothing() -> None:
