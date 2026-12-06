@@ -9462,11 +9462,16 @@ async def _purpose_changed(
         await _record_purpose_edit(history, case_id, principal)
 
 
-@app.get("/v1/investigations/{investigation_id}/purpose")
+@app.get(
+    "/v1/investigations/{investigation_id}/purpose",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
 async def get_case_purpose_route(
     investigation: InvestigationViewerDep, principal: PrincipalDep, case_purpose: CasePurposeDep
 ) -> CasePurpose:
-    """The purpose and questions as this reader may read them. Not audited, as the brief's read."""
+    """The purpose and questions as this reader may read them. Not audited, as the brief's read. A
+    case read, so it asks `investigate` before the case is looked for, as the brief's does (R100,
+    R103; ADR-112 Amendment 10): a Reports viewer is refused it by the right."""
     return await case_purpose.read(investigation.id, principal)
 
 
