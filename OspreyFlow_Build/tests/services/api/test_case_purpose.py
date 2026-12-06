@@ -12,7 +12,10 @@ Each invariant and the case that fails without it:
   (`test_an_answer_again_keeps_what_its_person_cannot_read`);
 - what is read is decided on every read: a dossier no longer readable drops out at once
   (`test_a_dossier_no_longer_readable_drops_out_at_once`);
-- the wire form carries no count, no who and no last-changed time
+- a re-answer that adds a dossier a reader may not read changes nothing that reader reads, its
+  time included (the FS5 recheck, S-R1)
+  (`test_a_re_answer_naming_a_hidden_dossier_changes_nothing_another_reader_reads`);
+- the wire form carries no count, no who, no last-changed time and no time of answer
   (`test_the_wire_form_says_nothing_more`);
 - a new case's purpose and questions are checked whole before the case is made, then written whole
   (`test_a_new_cases_purpose_is_checked_whole_then_written_whole`);
@@ -125,10 +128,36 @@ async def test_a_question_answered_only_by_hidden_dossiers_reads_as_open(
     assert for_ben.questions[0].model_dump(exclude={"id", "text"}) == for_ben.questions[
         1
     ].model_dump(exclude={"id", "text"})
-    assert (for_ben.questions[0].status, for_ben.questions[0].answered_at) == ("open", None)
-    # Anna, who may read it, reads it answered, with its time.
-    for_anna = (await service.read(CASE, ANNA)).questions[0]
-    assert for_anna.status == "answered" and for_anna.answered_at is not None
+    assert for_ben.questions[0].status == "open"
+    # Anna, who may read it, reads it answered.
+    assert (await service.read(CASE, ANNA)).questions[0].status == "answered"
+
+
+async def test_a_re_answer_naming_a_hidden_dossier_changes_nothing_another_reader_reads(
+    store: InMemoryCasePurposes, dossiers: Dossiers
+) -> None:
+    """The FS5 recheck, S-R1: a re-answer moves the time it was answered. Were that time on the
+    wire, Ben would see it move when Anna adds a dossier he may not read, his dossier list
+    unchanged. So the time is kept, not sent, and his read before and after is the same, with a
+    clock that moves between the two answers."""
+    ticks = count(0)
+    ids = count(1)
+    service = CasePurposeService(
+        store,
+        dossiers.title,
+        new_id=lambda: f"q-{next(ids)}",
+        now=lambda: NOW.replace(minute=next(ticks)),
+    )
+    dossiers.allow("d-open", "The courier's route", ANNA, BEN)
+    dossiers.allow("d-secret", "The source's account", ANNA)
+    await service.add_question(CASE, ANNA, "Who orchestrates?")
+    await service.answer(CASE, "q-1", ANNA, ["d-open"])
+    before = (await service.read(CASE, BEN)).model_dump(mode="json")
+    first = (await store.get(CASE)).questions[0].answered_at
+    await service.answer(CASE, "q-1", ANNA, ["d-open", "d-secret"])
+    # The time kept moved (the clock is not still), so an equal read below is not by accident.
+    assert (await store.get(CASE)).questions[0].answered_at != first
+    assert (await service.read(CASE, BEN)).model_dump(mode="json") == before
 
 
 async def test_a_reopening_keeps_what_its_person_cannot_read(
@@ -192,7 +221,7 @@ async def test_a_dossier_no_longer_readable_drops_out_at_once(
 
 def test_the_wire_form_says_nothing_more() -> None:
     assert set(CasePurpose.model_fields) == {"purpose", "questions"}
-    assert set(CaseQuestion.model_fields) == {"id", "text", "status", "answered_at", "dossiers"}
+    assert set(CaseQuestion.model_fields) == {"id", "text", "status", "dossiers"}
 
 
 async def test_a_new_cases_purpose_is_checked_whole_then_written_whole(

@@ -145,8 +145,7 @@ def test_a_viewer_reads_the_purpose(rig: _Rig) -> None:
     assert read.json() == {
         "purpose": "Who moves the money?",
         "questions": [
-            {"id": "q-1", "text": "Who orchestrates?", "status": "open", "answered_at": None,
-             "dossiers": []},
+            {"id": "q-1", "text": "Who orchestrates?", "status": "open", "dossiers": []},
         ],
     }  # fmt: skip
     assert rig.as_(EDITOR).client.get(f"{C}/purpose").status_code == 200
