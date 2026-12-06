@@ -357,3 +357,33 @@ async def test_a_withdrawal_needs_its_reason() -> None:
     await service.publish(CASE, dossier, PRIYA)
     with pytest.raises(DossierTextError, match="cannot be empty"):
         await service.withdraw(CASE, dossier, 4, PRIYA, "  ")
+
+
+async def test_a_reopened_version_says_reopened_not_closed_as_working() -> None:
+    """Review M1 (FS4): the version a Reopen makes reads "Reopened the dossier"; the close before it keeps "Closed as …"."""
+    service = _service(_Graph(VANCE))
+    dossier = await _closed_dossier(service, "Vance runs the supply", "node-vance")
+    await service.reopen(CASE, dossier, PRIYA)
+    rows = await service.history(CASE, dossier, OFFICIAL_READER)
+    assert [r.changes for r in rows[-2:]] == [["Closed as Supported"], ["Reopened the dossier"]]
+
+
+async def test_the_published_read_sends_only_what_was_published() -> None:
+    """Review S3 (FS4; R100): a Reports viewer reading a publication learns no later version: the version sent as the latest is
+    the published one, and a cited dossier's entry carries no live latest version."""
+    service = _service(_Graph(VANCE))
+    cited = await _closed_dossier(service, "Vance runs the supply", "node-vance")
+    citing = await service.start(CASE, PRIYA, "The supply runs through the wing")
+    await service.cite(CASE, citing.id, PRIYA, cited, 4, "for", "")
+    await service.conclude(CASE, citing.id, PRIYA, "Yes.", "likely")
+    await service.close(CASE, citing.id, PRIYA, "supported")
+    published = await service.publish(CASE, citing.id, PRIYA)
+    await service.reopen(CASE, citing.id, PRIYA)
+    await service.reopen(CASE, cited, PRIYA)
+    read = await service.read_published(CASE, citing.id, OFFICIAL_READER)
+    assert (read.version, read.latest_version) == (published.version, published.version)
+    (entry,) = read.entries
+    assert (entry.version, entry.latest_version) == (4, None)
+    # The working read still tells an editor of the newer version.
+    live = await service.read(CASE, citing.id, PRIYA)
+    assert live.entries[0].latest_version == 5

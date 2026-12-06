@@ -173,3 +173,22 @@ async def test_publishing_is_in_the_history() -> None:
     assert "Dossier “Callum Vance throws the packages himself”: version 3 (closed as Not supported)" in whats
     opened = next(e for e in (await history.read(CASE, OLU)).entries if e.what.startswith("Published version 3"))
     assert (opened.dossier_id, opened.version) == (made.id, 3)
+
+
+async def test_the_history_works_out_what_the_reader_sees_once() -> None:
+    """Review S5 (FS7): one History read asks the dossier store what this reader may read once, not twice per dossier."""
+    history, dossiers, _, _ = await _world(_Graph(VANCE))
+    for hypothesis in ("One", "Two", "Three"):
+        await dossiers.start(CASE, PRIYA, hypothesis)
+    store = dossiers.store
+    asked: list[str] = []
+    real = store.readable_ids
+
+    async def counted(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+        asked.append("readable_ids")
+        return await real(*args, **kwargs)
+
+    store.readable_ids = counted  # type: ignore[method-assign]
+    shown = await history.read(CASE, OLU)
+    assert shown.counts["dossier"] == 3
+    assert len(asked) == 1
