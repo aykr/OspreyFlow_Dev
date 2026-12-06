@@ -10,8 +10,8 @@ service accounts `400 unauthorized_client`. The Conduit double answers in the ro
 
 from __future__ import annotations
 
-import re
 import json
+import re
 import urllib.parse
 from pathlib import Path
 
