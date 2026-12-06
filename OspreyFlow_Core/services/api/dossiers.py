@@ -298,6 +298,10 @@ def _clean(text: str, what: str, *, limit: int = MAX_TEXT_CHARS, allow_empty: bo
     return cleaned
 
 
+#: The text check every dossier word goes through: empty and over-long refused by name, never cut.
+clean_text = _clean
+
+
 def _open(content: DossierContent) -> DossierContent:
     if content.status != "working":
         raise DossierClosedError
@@ -1051,6 +1055,7 @@ __all__ = [
     "StoredVersion",
     "UnknownConfidenceError",
     "VersionNotFoundError",
+    "clean_text",
     "closed_as",
     "content_from_judgement",
     "entry_viewable",

@@ -43,13 +43,17 @@ from .dossiers import (
     EntryNotFoundError,
     ItemNotFoundError,
     Lookup,
+    NotPublishedError,
+    Publication,
     QuestionNotInCaseError,
     Side,
     StoredEntry,
     StoredVersion,
     VersionNotFoundError,
+    clean_text,
     closed_as,
     content_from_judgement,
+    reopened_content,
     started,
     with_citation,
     with_comment,
@@ -122,6 +126,31 @@ class DossierView(BaseModel):
     made_at: datetime
     restored_from: int | None = None
     folded: bool = False
+    #: Its versions published and not withdrawn (FS4).
+    published: list[int] = Field(default_factory=list)
+
+
+class PublishedDossier(BaseModel):
+    """A published version, as Reports > Published lists it (R98): what it concluded, who published
+    it and when, and its marking as this reader is shown it."""
+
+    dossier_id: str
+    version: int
+    hypothesis: str
+    status: DossierStatus
+    confidence: str | None
+    marking: str
+    published_by: str
+    published_by_name: str | None = None
+    published_at: datetime
+
+
+class PublishedDossierList(BaseModel):
+    published: list[PublishedDossier] = Field(default_factory=list)
+
+
+class WithdrawBody(BaseModel):
+    reason: str
 
 
 class DossierSummary(BaseModel):
@@ -436,6 +465,11 @@ class DossierService:
             made_at=held.made_at,
             restored_from=held.restored_from,
             folded=held.folded,
+            published=sorted(
+                p.version
+                for p in await self.store.publications(case_id)
+                if p.dossier_id == held.dossier_id and p.withdrawn_at is None
+            ),
         )
 
     async def list_dossiers(self, case_id: str, reader: Principal) -> list[DossierSummary]:
@@ -742,6 +776,77 @@ class DossierService:
             case_id, dossier_id, principal, self._plain(lambda c: with_question(c, question_id))
         )
 
+    # --- publishing (FS4; R98) -------------------------------------------------------------
+
+    async def _published_row(
+        self, case_id: str, publication: Publication, seen: _Seen
+    ) -> PublishedDossier:
+        held = await self.store.version(case_id, publication.dossier_id, publication.version)
+        if held is None:
+            raise VersionNotFoundError
+        names = await self._names({publication.published_by})
+        conclusion = held.content.conclusion
+        return PublishedDossier(
+            dossier_id=publication.dossier_id,
+            version=publication.version,
+            hypothesis=held.content.hypothesis,
+            status=held.content.status,
+            confidence=conclusion.confidence if conclusion is not None else None,
+            marking=await self._marking(case_id, held.content, seen),
+            published_by=publication.published_by,
+            published_by_name=names.get(publication.published_by),
+            published_at=publication.published_at,
+        )
+
+    async def publish(
+        self, case_id: str, dossier_id: str, principal: Principal
+    ) -> PublishedDossier:
+        """The current version, which must be closed: frozen, since versions never change."""
+        latest, seen = await self._readable_latest(case_id, dossier_id, principal)
+        made = await self.store.publish(
+            case_id, dossier_id, latest.version, principal.id, self._now()
+        )
+        return await self._published_row(case_id, made, seen)
+
+    async def withdraw(
+        self, case_id: str, dossier_id: str, version: int, principal: Principal, reason: str
+    ) -> PublishedDossier:
+        """Gone from what readers read; the version and its publication stay in the record."""
+        await self._readable_latest(case_id, dossier_id, principal)
+        cleaned = clean_text(reason, "reason")
+        gone = await self.store.withdraw(
+            case_id, dossier_id, version, principal.id, self._now(), cleaned
+        )
+        return await self._published_row(case_id, gone, await self._seen(case_id, principal))
+
+    async def reopen(self, case_id: str, dossier_id: str, principal: Principal) -> DossierView:
+        """The prototype's "Reopen": working again as a new version; what was published stays."""
+        return await self._change(case_id, dossier_id, principal, self._plain(reopened_content))
+
+    async def published(self, case_id: str, reader: Principal) -> list[PublishedDossier]:
+        """Each live publication of a dossier this reader may read, newest first."""
+        seen = await self._seen(case_id, reader)
+        return [
+            await self._published_row(case_id, p, seen)
+            for p in await self.store.publications(case_id)
+            if p.withdrawn_at is None and p.dossier_id in seen.readable
+        ]
+
+    async def read_published(self, case_id: str, dossier_id: str, reader: Principal) -> DossierView:
+        """The newest published version not withdrawn, as this reader is shown it."""
+        latest, seen = await self._readable_latest(case_id, dossier_id, reader)
+        live = [
+            p.version
+            for p in await self.store.publications(case_id)
+            if p.dossier_id == dossier_id and p.withdrawn_at is None
+        ]
+        if not live:
+            raise NotPublishedError
+        held = await self.store.version(case_id, dossier_id, max(live))
+        if held is None:
+            raise NotPublishedError
+        return await self._view(case_id, held, latest.version, seen)
+
     async def restore(
         self, case_id: str, dossier_id: str, principal: Principal, version: int
     ) -> DossierView:
@@ -807,6 +912,9 @@ __all__ = [
     "DossierSummary",
     "DossierVersionRow",
     "DossierView",
+    "PublishedDossier",
+    "PublishedDossierList",
+    "WithdrawBody",
     "GapBody",
     "PinBody",
     "QuestionBody",
