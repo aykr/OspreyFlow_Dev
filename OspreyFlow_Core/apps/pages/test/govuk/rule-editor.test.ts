@@ -23,6 +23,7 @@
  *  - a saved area lost when its page is opened again                                                               -> RA3
  *  - a pattern rule from someone else's pattern, or sent with its blanks missing; a pattern draft deployable by its
  *    writer or offered a sentence's Preview                                                                         -> RP1 to RP3
+ *  - a pattern rule's page not saying it runs After each load is saved, or offering it a schedule (R117)            -> RP5
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -368,6 +369,22 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
       recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, ...DEPLOYER, [`GET ${R}/rule-ed-2/draft`]: { ...PATTERN_DRAFT[`GET ${R}/rule-ed-2/draft`], tested_at: "2026-12-06T10:00:00Z" } }),
     });
     expect(Array.from(doc(deployer.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim())).toContain("Deploy the rule");
+  });
+
+  it("RP5 (R117): a pattern rule's new and draft pages say it runs After each load is saved, and offer no schedule", async () => {
+    for (const [url, recorded] of [
+      [NEW_PATTERN, with_(PATTERNS)],
+      [PATTERN_PAGE, with_({ ...PATTERNS, ...PATTERN_DRAFT })],
+    ] as const) {
+      const page = await openPage(url, { recording: recorded });
+      expect(page.status, url).toBe(200);
+      const rows = Array.from(doc(page.html).querySelectorAll("main .govuk-summary-list__row")).map((r) => [
+        (r.querySelector("dt")?.textContent ?? "").trim(),
+        (r.querySelector("dd")?.textContent ?? "").trim(),
+      ]);
+      expect(rows, url).toContainEqual(["It runs", "After each load is saved"]);
+      for (const field of ["runs", "every", "hour", "weekday"]) expect(doc(page.html).querySelector(`[name=${field}]`), `${url} ${field}`).toBeNull();
+    }
   });
 });
 
