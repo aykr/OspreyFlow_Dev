@@ -395,13 +395,13 @@ functions:
     route: "/reports/canvas"
     status: "planned"
   # The Published place (slice GR6a1: one row is one page). Report packs went with R124 (ADR-113 Amendment 6), and with them the rows
-  # `reports-packs` and `reports-trends-shown-together`; Published lists the case's published dossiers (FC12), and reports built on the
-  # canvas join it with FS6.
+  # `reports-packs` and `reports-trends-shown-together`; Published lists the case's published dossiers (FC12) and, beside them, the reports
+  # built on the canvas (FS6; Amendment 7 decision 5).
   - id: reports-published
-    name: "Reports: published dossiers, read and withdrawn"
+    name: "Reports: published dossiers and reports, read and withdrawn"
     where: "GOV.UK page apps/pages/server/published.ts"
     slice: "FC12"
-    scenario: "PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8"
+    scenario: "PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11"
     route: "/reports/published"
     status: "planned"
   # A row of its own (slice GR6b): one id is one page in a tree (`server/pages.ts`), and the Figures are `reports-figures` above. The page is the

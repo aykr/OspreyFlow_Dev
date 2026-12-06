@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.90** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.91** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.91 | 2026-12-06 | §9.1: *Published* lists published reports beside the dossiers, newest first, as "Report · Version n"; a report opens read as it was published, its figures counted for you, and is withdrawn with a reason as a dossier is (ADR-152 Amendment 7 decision 5). |
 | 1.90 | 2026-12-06 | Dossiers replace report packs (the owner's ruling R124; ADR-113 Amendment 6): §9's tabs are Figures, Trends, Published and Data feeds; §9.1 is *Published*, the case's published dossiers, read frozen and withdrawn with a reason; an alert trend is cited in a dossier; §11 exports no pack. |
 | 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
 | 1.88 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
@@ -1743,15 +1744,19 @@ alerts** to return Home.
 
 ### 9.1 Published
 
-**Published** lists the case's dossiers that have been published: "Dossiers and reports. A published
-version is frozen: what it holds does not change. Reports viewers read these. Publish a closed dossier
-from its page." Each row gives the dossier's hypothesis, its version and marking, its conclusion with
-its confidence, and who published it and when. Open one to read it as it was published, read-only.
+**Published** lists the case's dossiers and reports that have been published, newest first:
+"Dossiers and reports. A published version is frozen: what it holds does not change. Reports viewers
+read these. Publish a closed dossier from its page." A dossier's row gives its hypothesis, its version
+and marking, its conclusion with its confidence, and who published it and when. A report's row says
+"Report · Version n", and who published it and when. Open either to read it as it was published,
+read-only; a report's figures are counted from what you may see, and it says when some are withheld.
+You need only the right to read reports to read them.
 
-A dossier is published from its own page once it is closed (**Publish this version**). An editor of
-the case with the right to record assessments can **Withdraw** a publication, saying why: it leaves
-Published, and the version and its publication stay in the case record and its history. A dossier
-that cites anything you may not see is not listed for you at all.
+A dossier is published from its own page once it is closed, and a report from its own page when you
+edit it (**Publish this version**). An editor of the case with the right to record assessments can
+**Withdraw** a publication, saying why: it leaves Published, and the version and its publication stay
+in the case record and its history. A dossier that cites anything you may not see is not listed for
+you at all.
 
 ### 9.2 Alert trends
 

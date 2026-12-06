@@ -1,7 +1,7 @@
 {#- Reports › Published (FC12; R98, R100, R124; the final prototype's `published` screen), drawn on the server and whole without a
-    script. The list: each live publication this reader may read, newest first, its dossier, version and marking, its conclusion, who
-    published it and when, and Withdraw for a holder of the right to record assessments. One publication: read as published, frozen,
-    with no form. The withdrawal: a reason, asked for and kept in the record, by a POST with this session's anti-forgery token; its
+    script. The list: each live publication this reader may read, a dossier's or a report's (Amendment 7 decision 5), newest first: its
+    title, kind and version (and a dossier's marking), its conclusion, who published it and when, and Withdraw for a holder of the right
+    to record assessments. One publication: read as published, frozen, with no form; a report's blocks in the canvas's words. The withdrawal: a reason, asked for and kept in the record, by a POST with this session's anti-forgery token; its
     problem is in the error summary, linked to the field, and said at the field (REQ-008). Report packs are gone (R124, ADR-113
     Amendment 6). A reader without the right to read reports, or to withdraw, is told the right by name (REQ-044). The words are
     `server/views/publishedWords.ts`'s. -#}
@@ -27,11 +27,11 @@
 {% if view.rows.length > 0 %}
 {% set rows = [] %}
 {% for p in view.rows %}
-{% set dossierHtml %}<a href="{{ p.href }}">{{ p.hypothesis }}</a><br>
+{% set dossierHtml %}<a href="{{ p.href }}">{{ p.title }}</a><br>
 <span>{{ p.detail }}</span>{% endset %}
 {% set byHtml %}{{ p.by }}<br>
 <span>{{ p.day }}</span>{% endset %}
-{% set actionHtml %}{% if p.withdrawHref %}<a href="{{ p.withdrawHref }}">{{ words.withdraw }}<span class="visually-hidden"> {{ p.hypothesis }}</span></a>{% endif %}{% endset %}
+{% set actionHtml %}{% if p.withdrawHref %}<a href="{{ p.withdrawHref }}">{{ words.withdraw }}<span class="visually-hidden"> {{ p.title }}</span></a>{% endif %}{% endset %}
 {% set rows = (rows.push([{ html: dossierHtml }, { text: p.conclusion }, { html: byHtml }, { html: actionHtml }]), rows) %}
 {% endfor %}
 <div id="published-table">{{ table({ head: [{ text: words.dossierHead }, { text: words.conclusionHead }, { text: words.publishedHead }, { text: words.actionHead }], rows: rows, firstCellIsHeader: true }) }}</div>
@@ -64,6 +64,32 @@
 {% if view.gaps.length > 0 %}<ul>{% for g in view.gaps %}<li>{{ g.text }}</li>{% endfor %}</ul>
 {% else %}<p>{{ words.noGaps }}</p>
 {% endif %}
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "report" %}
+<p>{{ view.line }}</p>
+<h1>{{ view.title }}</h1>
+<p>{{ view.marking }}</p>
+{% for b in view.blocks %}
+<section class="report-block" aria-labelledby="block-{{ b.id }}">
+<h2 id="block-{{ b.id }}">{{ b.title }}</h2>
+{% if b.note %}<p>{{ b.note }}</p>
+{% else %}
+{% if b.total %}<p><strong>{{ b.total }}</strong></p>
+{% endif %}
+{% if b.withheld %}<p>{{ canvasWords.withheld }}</p>
+{% endif %}
+{% if b.points.length %}
+{% set rows = [] %}{% for pt in b.points %}{% set rows = (rows.push([{ text: pt.label }, { text: pt.value, numeric: true }]), rows) %}{% endfor %}
+{{ table({ caption: b.title, head: [{ text: canvasWords.periodHead }, { text: canvasWords.countHead, numeric: true }], rows: rows, firstCellIsHeader: true }) }}
+{% endif %}
+{% if b.rows.length %}
+{{ table({ caption: b.title, rows: b.rows, firstCellIsHeader: true }) }}
+{% endif %}
+{% endif %}
+</section>
+{% else %}
+<p>{{ canvasWords.noBlocks }}</p>
+{% endfor %}
 <p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
 {% elif view.kind == "withdraw" %}
 {% if view.problem %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.problem, href: "#reason" }] }) }}

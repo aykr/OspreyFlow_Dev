@@ -43,9 +43,8 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { withoutCaseBar } from "../support/caseBar.js";
 import { CASE, PEOPLE, dossiersWorld, publishedWorld } from "./dossiersConduit.js";
 import type { World } from "./dossiersConduit.js";
-import { publishedConduit } from "./publishedConduit.js";
+import { noReportPublished, publishedConduit, reportPublished } from "./publishedConduit.js";
 import type { PublishedConduit } from "./publishedConduit.js";
-import { canvasWorld } from "./reportCanvasConduit.js";
 import type { CanvasWorld } from "./reportCanvasConduit.js";
 
 const LIST = `/reports/published?case=${CASE}`;
@@ -60,24 +59,6 @@ interface Signed {
   app: Express;
   cookie: string;
   conduit: PublishedConduit;
-}
-
-/** The canvas's world with nothing published: the dossiers' cases (PB1 to PB8) read as they did before reports joined the list. */
-function noReportPublished(): CanvasWorld {
-  const world = canvasWorld();
-  for (const r of world.reports) r.published = [];
-  return world;
-}
-
-/** The canvas's world with "Calls around the throw-overs" published at version 2, after the dossiers (newest first), and a draft
- * never published. */
-function reportPublished(): CanvasWorld {
-  const world = canvasWorld();
-  world.reports[0]!.publishedAt = { 2: "2026-12-05T12:00:00Z" };
-  world.reports.push({ id: "r-draft", started_by: PEOPLE.alex!.id, published: [], versions: [
-    { version: 1, made_by: PEOPLE.alex!.id, made_at: "2026-12-05T09:00:00Z", title: "Visits by week, a draft", blocks: [] },
-  ] });
-  return world;
 }
 
 async function signedIn(as: string, world: World = publishedWorld(), canvas: CanvasWorld = noReportPublished()): Promise<Signed> {
@@ -310,6 +291,6 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(done.text).toContain("Withdrawn. Reports viewers no longer see it; the case record keeps it.");
     expect(done.text).toContain("No dossier has been published in this case yet.");
     expect(writes(w)).toEqual([`POST /v1/investigations/${CASE}/canvas-reports/r-calls/publications/2/withdraw`]);
-    expect(w.conduit.calls.find((c) => c.method === "POST")?.body).toEqual({ reason: "The weeks were counted again." });
+    expect(w.conduit.calls.find((c) => c.url.endsWith("/withdraw"))?.body).toEqual({ reason: "The weeks were counted again." });
   });
 });

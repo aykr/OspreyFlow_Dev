@@ -1,11 +1,17 @@
 /**
  * Reports › Published, a page of the GOV.UK tree (FC12; the owner's rulings R98, R100 and R124; the final prototype's `published`
- * screen). Report packs are gone (R124, ADR-113 Amendment 6): what is published is a closed dossier's version (FS4).
+ * screen). Report packs are gone (R124, ADR-113 Amendment 6): what is published is a closed dossier's version (FS4) or a report's (FS6,
+ * R99), listed together, newest first (Amendment 7 decision 5).
  *
  *   GET  /reports/published?case={case}                              the case's live publications this reader may read, newest first
  *   GET  /reports/published?case={case}&dossier={d}                   one, read as published: its newest live version, frozen, read-only
- *   GET  /reports/published?case={case}&dossier={d}&withdraw={v}      the withdrawal's form: a reason, kept in the record
- *   POST /reports/published?case={case}&dossier={d}&withdraw={v}      the withdrawal, then a `303` back to the list, said once
+ *   GET  /reports/published?case={case}&report={r}                    the same for a report, its figures as this reader is shown them
+ *   GET  /reports/published?case={case}&dossier={d}&withdraw={v}      the withdrawal's form: a reason, kept in the record (or &report=)
+ *   POST /reports/published?case={case}&dossier={d}&withdraw={v}      the withdrawal, then a `303` back to the list, said once (or &report=)
+ *
+ * A report is read here, through `GET …/published/reports/{r}` (`read_reports`), and not on the canvas page: the canvas reads drafts,
+ * which ask `investigate` (R100), so a Reports viewer sent there would be refused, and an investigator would be shown the draft, not
+ * what was published.
  *
  * It reads through the same door a script's call takes (`conduit.ts`), as the person, and adds no access rule (decision 5): the list
  * and the read ask `read_reports` and a Viewer's level, the withdrawal `record_assessment` and an Editor's. A dossier the reader may not
@@ -25,8 +31,12 @@ import type { Place } from "./views/alertMonitoringWords.js";
 import { offers } from "./dossiers.js";
 import { SIDE_WORDS, dossierOf, dossiersHref } from "./views/dossiersWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { PUBLISHED_PATH, PUBLISHED_WORDS, conclusionWords, publicationHref, publicationsOf, publishedHref, withdrawHref } from "./views/publishedWords.js";
-import type { Publication } from "./views/publishedWords.js";
+import {
+  PUBLISHED_WORDS, conclusionWords, publicationHref, publicationsOf, publishedHref, reportPublicationHref, reportPublicationsOf, reportWithdrawHref,
+  withdrawHref,
+} from "./views/publishedWords.js";
+import type { Publication, ReportPublication } from "./views/publishedWords.js";
+import { CANVAS_WORDS, reportOf } from "./views/reportCanvasWords.js";
 import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
@@ -104,53 +114,96 @@ async function read(res: Response, conduit: Conduit, path: string): Promise<unkn
   return reply.json ?? null;
 }
 
+/** What is published: a dossier or a report, by id. */
+interface Target {
+  kind: "dossier" | "report";
+  id: string;
+}
+
 interface Where {
   caseId: string;
-  dossierId: string | undefined;
+  target: Target | undefined;
   withdraw: number | undefined;
 }
 
-/** A withdrawal's address: the case, the dossier and the version. */
+/** A withdrawal's address: the case, the dossier or report, and the version. */
 interface Full {
   caseId: string;
-  dossierId: string;
+  target: Target;
   withdraw: number;
 }
 
-/** The case, and the dossier and version where the address names them; `undefined` for an address that is not the page's. */
+/** The case, and the dossier or report and version where the address names them; `undefined` for an address that is not the page's
+ * (both a dossier and a report named is one). */
 function whereOf(req: Request): Where | undefined {
   const caseId = identifier(req.query["case"]);
   if (caseId === undefined) return undefined;
-  const dossierId = req.query["dossier"] === undefined ? undefined : identifier(req.query["dossier"]);
-  if (req.query["dossier"] !== undefined && dossierId === undefined) return undefined;
+  const named = (["dossier", "report"] as const).filter((k) => req.query[k] !== undefined);
+  if (named.length > 1) return undefined;
+  const kind = named[0];
+  const id = kind === undefined ? undefined : identifier(req.query[kind]);
+  if (kind !== undefined && id === undefined) return undefined;
+  const target = kind === undefined || id === undefined ? undefined : { kind, id };
   const raw = req.query["withdraw"];
-  if (raw === undefined) return { caseId, dossierId, withdraw: undefined };
-  if (dossierId === undefined || typeof raw !== "string" || !/^[1-9][0-9]{0,5}$/.test(raw)) return undefined;
-  return { caseId, dossierId, withdraw: Number(raw) };
+  if (raw === undefined) return { caseId, target, withdraw: undefined };
+  if (target === undefined || typeof raw !== "string" || !/^[1-9][0-9]{0,5}$/.test(raw)) return undefined;
+  return { caseId, target, withdraw: Number(raw) };
 }
 
-const listPath = (caseId: string): string => v1("investigations", caseId, "published", "dossiers");
+const listPath = (caseId: string, kind: Target["kind"]): string => v1("investigations", caseId, "published", kind === "dossier" ? "dossiers" : "reports");
 
-/** The list's rows, as the template draws them. */
-const rowsOf = (caseId: string, list: Publication[], mayWithdraw: boolean): Record<string, unknown>[] =>
-  list.map((p) => ({
-    ...p,
-    href: publicationHref(caseId, p.dossierId),
-    detail: W.detail(p.version, p.marking),
-    withdrawHref: mayWithdraw ? withdrawHref(caseId, p.dossierId, p.version) : undefined,
-  }));
+/** One row of the list, a dossier's or a report's, as the template draws it. */
+interface Row {
+  kind: Target["kind"];
+  id: string;
+  version: number;
+  title: string;
+  href: string;
+  detail: string;
+  conclusion: string;
+  by: string;
+  day: string;
+  at: string;
+  withdrawHref: string | undefined;
+}
+
+const dossierRow = (caseId: string, p: Publication, mayWithdraw: boolean): Row => ({
+  kind: "dossier", id: p.dossierId, version: p.version, title: p.hypothesis, href: publicationHref(caseId, p.dossierId),
+  detail: W.detail(p.version, p.marking), conclusion: p.conclusion, by: p.by, day: p.day, at: p.at,
+  withdrawHref: mayWithdraw ? withdrawHref(caseId, p.dossierId, p.version) : undefined,
+});
+
+const reportRow = (caseId: string, p: ReportPublication, mayWithdraw: boolean): Row => ({
+  kind: "report", id: p.reportId, version: p.version, title: p.title, href: reportPublicationHref(caseId, p.reportId),
+  detail: W.reportDetail(p.version), conclusion: W.reportConclusion, by: p.by, day: p.day, at: p.at,
+  withdrawHref: mayWithdraw ? reportWithdrawHref(caseId, p.reportId, p.version) : undefined,
+});
+
+/** Both lists, each read strictly, as rows, newest first (each is sent newest first; a tie keeps the dossier first). `undefined` when the
+ * page has answered in their place: a refusal, or either list unreadable, which is the whole page's "could not be read", never half a
+ * list (rule 2). */
+async function rowsOf(res: Response, conduit: Conduit, caseId: string, mayWithdraw: boolean): Promise<Row[] | undefined> {
+  const dossierBody = await read(res, conduit, listPath(caseId, "dossier"));
+  if (dossierBody === undefined) return undefined;
+  const dossiers = publicationsOf(dossierBody);
+  if (dossiers === undefined) return void unreadable(res);
+  const reportBody = await read(res, conduit, listPath(caseId, "report"));
+  if (reportBody === undefined) return undefined;
+  const reports = reportPublicationsOf(reportBody);
+  if (reports === undefined) return void unreadable(res);
+  const rows = [...dossiers.map((p) => dossierRow(caseId, p, mayWithdraw)), ...reports.map((p) => reportRow(caseId, p, mayWithdraw))];
+  return rows.map((r, i) => ({ r, i, t: new Date(r.at).getTime() })).sort((a, z) => z.t - a.t || a.i - z.i).map(({ r }) => r);
+}
 
 async function listPage(req: Request, res: Response, conduit: Conduit, caseId: string): Promise<void> {
-  const body = await read(res, conduit, listPath(caseId));
-  if (body === undefined) return;
-  const list = publicationsOf(body);
-  if (list === undefined) return unreadable(res);
+  const rows = await rowsOf(res, conduit, caseId, (await offers(conduit, caseId)).change);
+  if (rows === undefined) return;
   const rights = await rightsOf_(conduit);
   const places: Place = placesFor(servedPaths(req), rights, caseId, "published");
   const done = req.session.publishedDone;
   delete req.session.publishedDone;
   const said = done !== undefined && done.caseId === caseId ? W.withdrawn : undefined;
-  draw(res, 200, { kind: "list", places, rows: rowsOf(caseId, list, (await offers(conduit, caseId)).change), dossiersHref: dossiersHref(caseId) }, W.title, { said });
+  draw(res, 200, { kind: "list", places, rows, dossiersHref: dossiersHref(caseId) }, W.title, { said });
 }
 
 async function publicationPage(res: Response, conduit: Conduit, caseId: string, dossierId: string): Promise<void> {
@@ -174,23 +227,40 @@ async function publicationPage(res: Response, conduit: Conduit, caseId: string, 
   }, dossier.hypothesis);
 }
 
+/** One report read as published: its newest live version, frozen, each block's figures as the route computed them for this reader, and no
+ * form. Drawn with the canvas's words for a block, so a block reads here as it does on the canvas. */
+async function reportPage(res: Response, conduit: Conduit, caseId: string, reportId: string): Promise<void> {
+  const body = await read(res, conduit, v1("investigations", caseId, "published", "reports", reportId));
+  if (body === undefined) return;
+  const report = reportOf(body);
+  if (report === undefined) return unreadable(res);
+  const marking = typeof (body as Record<string, unknown>)["marking"] === "string" ? String((body as Record<string, unknown>)["marking"]) : "";
+  draw(res, 200, {
+    kind: "report",
+    title: report.title,
+    line: W.reportFrozenLine(report.version),
+    marking: W.marking(marking),
+    blocks: report.blocks,
+    toList: publishedHref(caseId),
+  }, report.title, { canvasWords: CANVAS_WORDS });
+}
+
 /** The withdrawal's form, for a publication in the list this reader is sent; anything else is the unknown path's page. */
 async function withdrawForm(res: Response, conduit: Conduit, where: Full, status = 200, typed = "", problem?: string): Promise<void> {
-  const body = await read(res, conduit, listPath(where.caseId));
-  if (body === undefined) return;
-  const list = publicationsOf(body);
-  if (list === undefined) return unreadable(res);
-  const shown = list.find((p) => p.dossierId === where.dossierId && p.version === where.withdraw);
+  const rows = await rowsOf(res, conduit, where.caseId, false);
+  if (rows === undefined) return;
+  const shown = rows.find((r) => r.kind === where.target.kind && r.id === where.target.id && r.version === where.withdraw);
   if (shown === undefined) return notFound(res);
+  const action = where.target.kind === "dossier" ? withdrawHref(where.caseId, shown.id, shown.version) : reportWithdrawHref(where.caseId, shown.id, shown.version);
   draw(res, status, {
     kind: "withdraw",
-    heading: W.withdrawTitle(shown.version, shown.hypothesis),
-    action: withdrawHref(where.caseId, where.dossierId, where.withdraw),
+    heading: W.withdrawTitle(shown.version, shown.title),
+    action,
     cancel: publishedHref(where.caseId),
     version: shown.version,
     typed,
     problem,
-  }, W.withdrawTitle(shown.version, shown.hypothesis));
+  }, W.withdrawTitle(shown.version, shown.title));
 }
 
 async function publishedGet(req: Request, res: Response): Promise<void> {
@@ -198,23 +268,26 @@ async function publishedGet(req: Request, res: Response): Promise<void> {
   if (where === undefined) return notFound(res);
   const conduit = await conduitAs(req, res);
   if (conduit === undefined) return;
-  if (where.dossierId === undefined) return listPage(req, res, conduit, where.caseId);
-  if (where.withdraw === undefined) return publicationPage(res, conduit, where.caseId, where.dossierId);
-  return withdrawForm(res, conduit, { caseId: where.caseId, dossierId: where.dossierId, withdraw: where.withdraw });
+  if (where.target === undefined) return listPage(req, res, conduit, where.caseId);
+  if (where.withdraw === undefined) {
+    return where.target.kind === "dossier" ? publicationPage(res, conduit, where.caseId, where.target.id) : reportPage(res, conduit, where.caseId, where.target.id);
+  }
+  return withdrawForm(res, conduit, { caseId: where.caseId, target: where.target, withdraw: where.withdraw });
 }
 
 async function publishedPost(req: Request, res: Response): Promise<void> {
   const where = whereOf(req);
   const body = (req.body ?? {}) as Record<string, unknown>;
-  if (where === undefined || where.dossierId === undefined || where.withdraw === undefined || body["action"] !== "withdraw") return notFound(res);
-  const full: Full = { caseId: where.caseId, dossierId: where.dossierId, withdraw: where.withdraw };
+  if (where === undefined || where.target === undefined || where.withdraw === undefined || body["action"] !== "withdraw") return notFound(res);
+  const full: Full = { caseId: where.caseId, target: where.target, withdraw: where.withdraw };
   const reason = typeof body["reason"] === "string" ? body["reason"] : "";
   const conduit = await conduitAs(req, res);
   if (conduit === undefined) return;
   // REQ-008: the problem said in the summary, linked to the field, and at the field; nothing is sent.
   if (reason.trim() === "") return withdrawForm(res, conduit, full, 400, reason, W.reasonMissing);
   if (reason.length > MAX_REASON) return withdrawForm(res, conduit, full, 400, reason, W.reasonLong);
-  const sent = await ask(conduit, v1("investigations", full.caseId, "dossiers", full.dossierId, "publications", String(full.withdraw), "withdraw"), { reason: reason.trim() });
+  const family = full.target.kind === "dossier" ? "dossiers" : "canvas-reports";
+  const sent = await ask(conduit, v1("investigations", full.caseId, family, full.target.id, "publications", String(full.withdraw), "withdraw"), { reason: reason.trim() });
   if (sent === undefined || sent.status >= 500) return draw(res, 502, { kind: "write-failed" });
   if (sent.status === 401) return ended(res);
   if (sent.status >= 200 && sent.status < 300) {

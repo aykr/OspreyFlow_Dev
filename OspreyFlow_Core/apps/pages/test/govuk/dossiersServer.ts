@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 import { CASE, PEOPLE, dossiersConduit } from "./dossiersConduit.js";
 import type { World } from "./dossiersConduit.js";
 import type { Assets } from "./helpServer.js";
+import { noReportPublished, publishedConduit } from "./publishedConduit.js";
 import { reportCanvasConduit } from "./reportCanvasConduit.js";
 import type { CanvasWorld } from "./reportCanvasConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -23,6 +24,15 @@ export const DOSSIERS_PAGE = `/cases/dossiers?case=${CASE}`;
 export async function withDossiers(assets: Assets, run: (base: string) => Promise<void>, as = "priya", world?: World): Promise<void> {
   const token = bearer();
   await withPages(assets, await dossiersConduit([{ token, key: as }], world), token, as, run);
+}
+
+/** The same server for Reports › Published, over `publishedConduit.ts`: the dossiers' and the canvas's doubles behind one address,
+ * since Published lists reports beside dossiers (Amendment 7 decision 5). `canvas` has nothing published unless a walk says so. */
+export async function withPublished(
+  assets: Assets, run: (base: string) => Promise<void>, as: string, world?: World, canvas: CanvasWorld = noReportPublished(),
+): Promise<void> {
+  const token = bearer();
+  await withPages(assets, await publishedConduit([{ token, key: as }], world, canvas), token, as, run);
 }
 
 export const REPORT_CANVAS_PAGE = `/reports/canvas?case=${CASE}`;

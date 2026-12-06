@@ -4,9 +4,10 @@
  * and `checkForms`, every link taken with scripts off.
  *
  * Which test fails if a row is broken:
- *  - a state that breaks an every-page or a review rule, or the template not on the design system's components        -> RPB1
+ *  - a state that breaks an every-page or a review rule (a published report's read and withdrawal among them), or the
+ *    template not on the design system's components                                                                   -> RPB1
  *  - a refusal for want of `read_reports` said as not found, or the right not named (REQ-044)                           -> RPB2
- *  - a case not there, or a dossier never published, said as anything but not found (rule 3)                            -> RPB3
+ *  - a case not there, or a dossier or report never published, said as anything but not found (rule 3)                  -> RPB3
  *  - no publication said with no next step and its link (REQ-040)                                                       -> RPB4
  *  - the withdrawal's problem not in a summary linked to the field, or the field without its own message (REQ-008)      -> RPB5
  *  - the places missing, Packs drawn (R124), or a link that does not work with scripts off                              -> RPB6
@@ -29,6 +30,7 @@ const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REC = "reports-published";
 const list = (c = "case-estuary"): string => `/reports/published?case=${c}`;
 const one = (dossier: string, c = "case-estuary"): string => `/reports/published?case=${c}&dossier=${dossier}`;
+const report = (r: string, c = "case-estuary"): string => `/reports/published?case=${c}&report=${r}`;
 
 afterEach(closeAll);
 
@@ -55,7 +57,7 @@ function summaryLinks(html: string): { href: string; fieldSays: boolean }[] {
 
 describe("Reports › Published against the UX rows (batch 4, R2; FC12, R124)", () => {
   it("RPB1: every state keeps the every-page and review rules, on the design system's components in views/", async () => {
-    for (const path of [list(), list("case-quiet"), list("case-locked"), one("d-estuary"), `${one("d-estuary")}&withdraw=2`]) {
+    for (const path of [list(), list("case-quiet"), list("case-locked"), one("d-estuary"), `${one("d-estuary")}&withdraw=2`, report("r-estuary"), `${report("r-estuary")}&withdraw=3`]) {
       await keeps(await openPage(path, { recording: REC }));
     }
     const form = await openPage(`${one("d-estuary")}&withdraw=2`, { recording: REC });
@@ -72,8 +74,8 @@ describe("Reports › Published against the UX rows (batch 4, R2; FC12, R124)", 
     expect(rightRefusal(page.html, "Read reports")).toBe(true);
   });
 
-  it("RPB3: a case that is not there, and a dossier never published, stay the one not-found page", async () => {
-    for (const path of [list("case-gone"), one("d-never")]) {
+  it("RPB3: a case that is not there, and a dossier or a report never published, stay the one not-found page", async () => {
+    for (const path of [list("case-gone"), one("d-never"), report("r-estuary-draft")]) {
       const page = await openPage(path, { recording: REC });
       expect(page.status, path).toBe(404);
       expect(isNotFound(page.html), path).toBe(true);

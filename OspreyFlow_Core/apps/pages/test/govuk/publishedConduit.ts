@@ -8,13 +8,31 @@ import { createServer, request as send } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { dossiersConduit } from "./dossiersConduit.js";
+import { PEOPLE, dossiersConduit } from "./dossiersConduit.js";
 import type { Call, DossiersConduit, World } from "./dossiersConduit.js";
-import { reportCanvasConduit } from "./reportCanvasConduit.js";
+import { canvasWorld, reportCanvasConduit } from "./reportCanvasConduit.js";
 import type { CanvasConduit, CanvasWorld } from "./reportCanvasConduit.js";
 
 export interface PublishedConduit extends DossiersConduit {
   canvas: CanvasWorld;
+}
+
+/** The canvas's world with nothing published: Published reads as it did before reports joined the list. */
+export function noReportPublished(): CanvasWorld {
+  const world = canvasWorld();
+  for (const r of world.reports) r.published = [];
+  return world;
+}
+
+/** The canvas's world with "Calls around the throw-overs" published at version 2, after the dossiers (newest first), and a draft
+ * never published. */
+export function reportPublished(): CanvasWorld {
+  const world = canvasWorld();
+  world.reports[0]!.publishedAt = { 2: "2026-12-05T12:00:00Z" };
+  world.reports.push({ id: "r-draft", started_by: PEOPLE.alex!.id, published: [], versions: [
+    { version: 1, made_by: PEOPLE.alex!.id, made_at: "2026-12-05T09:00:00Z", title: "Visits by week, a draft", blocks: [] },
+  ] });
+  return world;
 }
 
 const toCanvas = (path: string): boolean => /^\/v1\/investigations\/[^/]+\/(published\/reports|canvas-reports)(\/|$)/.test(path);

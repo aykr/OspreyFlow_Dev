@@ -1,6 +1,7 @@
 """Scenario PB: Reports › Published as a page of the GOV.UK tree (FC12; the owner's rulings R98, R100 and R124; ADR-152 decisions 5, 6,
 7, 10 and 12). It was the published packs (slice GR6a1) until R124 took report packs away (ADR-113 Amendment 6); it is now the case's
-published dossiers, one read as published, and a publication withdrawn.
+published dossiers and, beside them, its published reports (FS6; Amendment 7 decision 5), one read as published, and a publication
+withdrawn.
 
 This file holds the document, the page test (`apps/pages/test/govuk/published-dossiers.test.ts`), the page's own function row
 (`reports-published`), the route list and the page module in step.
@@ -23,8 +24,8 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md` and the files its rows cite, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
 `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/published-dossiers.test.ts`, `apps/pages/test/govuk/keyboard/published.spec.ts`,
-`apps/pages/test/govuk/scripts-off/published.spec.ts`, `apps/pages/server/{published,pageList}.ts` and `services/api/dossier_service.py`
-(`PublishedDossier`, a model of the Conduit's own with no generated type).
+`apps/pages/test/govuk/scripts-off/published.spec.ts`, `apps/pages/server/{published,pageList}.ts`, `services/api/dossier_service.py` (`PublishedDossier`) and
+`services/api/report_canvas_service.py` (`PublishedReport`), models of the Conduit's own with no generated type.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same checks the real inputs pass.
 """
@@ -56,7 +57,11 @@ KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "published.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "published.spec.ts"
 PAGE_MODULE = PAGES / "server" / "published.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
-MODELS = CORE / "services" / "api" / "dossier_service.py"
+#: Each model the census walks, and the file that declares it.
+MODELS = {
+    "PublishedDossier": CORE / "services" / "api" / "dossier_service.py",
+    "PublishedReport": CORE / "services" / "api" / "report_canvas_service.py",
+}
 
 SECTION = "## Scenario PB "
 ID = re.compile(r"^PB\d+$")
@@ -65,11 +70,11 @@ PAGE_TEST_NAME = "published-dossiers.test.ts"
 PATH = "/reports/published"
 ROW = "reports-published"
 #: The rows, in order (FC12).
-EXPECTED_IDS = [f"PB{n}" for n in range(1, 9)]
-ROW_NAME = "Reports: published dossiers, read and withdrawn"
+EXPECTED_IDS = [f"PB{n}" for n in range(1, 12)]
+ROW_NAME = "Reports: published dossiers and reports, read and withdrawn"
 ROW_SLICE = "FC12"
-#: The models the census walks: the Conduit's own, in `dossier_service.py`.
-CENSUS_TYPES = ("PublishedDossier",)
+#: The models the census walks: the Conduit's own, in `dossier_service.py` and `report_canvas_service.py`.
+CENSUS_TYPES = ("PublishedDossier", "PublishedReport")
 
 
 def read(path: Path) -> str:
@@ -131,7 +136,7 @@ def inputs() -> dict[str, Any]:
         "part_tests": {path.name: (first, read(path)) for first, path in PART_TESTS},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
-        "generated": {name: read(MODELS) for name in CENSUS_TYPES},
+        "generated": {name: read(MODELS[name]) for name in CENSUS_TYPES},
     }
 
 

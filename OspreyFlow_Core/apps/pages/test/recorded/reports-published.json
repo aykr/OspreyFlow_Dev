@@ -1,5 +1,5 @@
 {
-  "about": "Reports › Published for a reader who may read reports and record assessments (R124: published dossiers, in place of the published packs): case-estuary has one published dossier, case-quiet none, case-locked is refused for read_reports, case-gone is not there, and d-never was never published. The reader is an editor of case-estuary and case-quiet, so Withdraw is offered (review S1).",
+  "about": "Reports › Published for a reader who may read reports and record assessments (R124: published dossiers, in place of the published packs): case-estuary has one published dossier and one published report (Amendment 7 decision 5: reports are listed beside dossiers), and r-estuary-draft was never published; case-quiet has none of either, case-locked is refused for read_reports, case-gone is not there, and d-never was never published. The reader is an editor of case-estuary and case-quiet, so Withdraw is offered (review S1).",
   "answers": [
     {
       "request": "GET /v1/me/rights",
@@ -148,6 +148,114 @@
     },
     {
       "request": "GET /v1/investigations/case-estuary/published/dossiers/d-never",
+      "status": 404,
+      "body": {
+        "error": "publication_not_found",
+        "detail": "That version is not published, or was withdrawn already."
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-estuary/published/reports",
+      "status": 200,
+      "body": {
+        "published": [
+          {
+            "id": "r-estuary",
+            "version": 3,
+            "title": "Crossings by week",
+            "published_by": "someone-synthetic",
+            "published_by_name": "Sam Synthetic",
+            "published_at": "2026-11-12T10:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-quiet/published/reports",
+      "status": 200,
+      "body": {
+        "published": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-estuary/published/reports/r-estuary",
+      "status": 200,
+      "body": {
+        "id": "r-estuary",
+        "version": 3,
+        "latest_version": 3,
+        "title": "Crossings by week",
+        "marking": "OFFICIAL",
+        "blocks": [
+          {
+            "block": {
+              "id": "b-count",
+              "source": "event",
+              "kind": "CALLED",
+              "view": "count",
+              "property": null,
+              "date_from": "2026-03-01",
+              "date_to": "2026-04-30",
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "title": "CALLED: a count",
+            "total": 12,
+            "points": [],
+            "rows": [],
+            "withheld": false,
+            "marking": "OFFICIAL",
+            "note": null,
+            "status": null,
+            "confidence": null
+          },
+          {
+            "block": {
+              "id": "b-week",
+              "source": "event",
+              "kind": "CALLED",
+              "view": "over_time",
+              "property": null,
+              "date_from": "2026-03-01",
+              "date_to": "2026-04-30",
+              "x": 0,
+              "y": 4,
+              "w": 6,
+              "h": 4
+            },
+            "title": "CALLED: over time, by week",
+            "total": 12,
+            "points": [
+              {
+                "label": "2 Mar",
+                "value": 5
+              },
+              {
+                "label": "9 Mar",
+                "value": 7
+              }
+            ],
+            "rows": [],
+            "withheld": true,
+            "marking": "OFFICIAL",
+            "note": null,
+            "status": null,
+            "confidence": null
+          }
+        ],
+        "published": [
+          3
+        ],
+        "started_by": "someone-synthetic",
+        "made_by": "someone-synthetic",
+        "made_by_name": "Sam Synthetic",
+        "made_at": "2026-11-11T09:00:00Z"
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-estuary/published/reports/r-estuary-draft",
       "status": 404,
       "body": {
         "error": "publication_not_found",
