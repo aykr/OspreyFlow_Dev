@@ -50,7 +50,7 @@ import { partHrefs } from "../support/caseParts.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
-import { HISTOGRAM, INTERVAL_REQUIRED, NOT_FOUND_CASE, RIGHT_REFUSAL, UNKNOWN_BEARER, histogramOf, timelineConduit } from "./timelineConduit.js";
+import { EVENTS, HISTOGRAM, INTERVAL_REQUIRED, NOT_FOUND_CASE, RIGHT_REFUSAL, UNKNOWN_BEARER, eventOf, eventPageOf, histogramOf, timelineConduit } from "./timelineConduit.js";
 import type { Reader, TimelineCase, TimelineConduit, TimelineConduitOptions } from "./timelineConduit.js";
 import { closedAddress } from "./pageChecks.js";
 import { withoutCaseBar } from "../support/caseBar.js";
@@ -109,7 +109,7 @@ const harbour = (events: TimelineCase["events"], over: Partial<TimelineCase> = {
 });
 const CASES_OF = (events: TimelineCase["events"]): TimelineCase[] => [
   harbour(events),
-  { id: "c-ferry", name: "Ferry crossings", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-05T10:00:00Z" }] },
+  { id: "c-ferry", name: "Ferry crossings", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-05T10:00:00Z", id: "ev-ferry" }] },
   { id: "c-pier", name: null, owning_unit: UNIT, datasets: ["ds-harbour", "ds-pier"], events: [{ at: "2026-01-06T10:00:00Z" }] },
   { id: "c-quiet", name: "Quiet reader", owning_unit: UNIT, datasets: ["ds-harbour"], events: [] },
   { id: "c-hidden-holder", name: "A case not shared", owning_unit: UNIT, datasets: ["ds-harbour"], events: [{ at: "2026-01-07T10:00:00Z" }] },
@@ -1033,5 +1033,210 @@ describe("a window of dates on the timeline (slice GG3h)", () => {
     // The event of the 3rd, marked 5, is counted for the reader cleared to see it alone.
     expect(mainText(theirs.text)).toContain("6 events in all.");
     expect(mainText((await getAs(w, windowed(CASE))).text)).toContain("5 events in all.");
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ FC6 part 2: the list, the week, an event
+
+describe("the list, this week and choosing an event (FC6 part 2; R100; the final prototype's timeline screen)", () => {
+  /** The events a reader of `clearance` is listed, as the route sends them: the event and both its ends readable (rule 3). */
+  const listedOf = (events: TimelineCase["events"], clearance = CLEARANCE) =>
+    events.map(eventOf).filter((e) => e.marking <= clearance && (e.source.marking ?? 0) <= clearance && (e.target.marking ?? 0) <= clearance);
+  type Sent = { total: number; events: { event_id: string; edge_type: string; occurred_at: string; source: { id: string; label: string }; target: { id: string; label: string } }[] };
+  const page = (events: TimelineCase["events"], offset = 0, limit = 50, clearance = CLEARANCE): Sent => eventPageOf(listedOf(events, clearance), offset, limit) as unknown as Sent;
+  /** When an event happened, as the page says it, written here from the calendar: "Monday 2 March 2026, 08:00". */
+  const whenWords = (iso: string): string => `${dayWords(iso)}, ${iso.slice(11, 16)}`;
+  const listAsk = (filter: Record<string, unknown>, offset = 0, limit = 50): string => `POST ${EVENTS} ${JSON.stringify({ filter: { investigation_scope: CASE, ...filter }, offset, limit })}`;
+  const eventCalls = (c: TimelineConduit): string[] => calls(c).filter((call) => call.startsWith(`POST ${EVENTS} `));
+  /** The rows of the main landmark's table captioned `caption`, each its cells' words. */
+  const rowsOf = (html: string, caption: string): string[][] => {
+    const table = [...mainOf(html).matchAll(/<table\b[\s\S]*?<\/table>/g)].map((m) => m[0]).find((t) => textOf(t).includes(caption));
+    if (table === undefined) return [];
+    return [...table.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((r) => [...r[0].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)));
+  };
+  /** The address of the main landmark's link whose words are `text`, unescaped; `undefined` when there is none. */
+  const linkTo = (html: string, text: string): string | undefined => {
+    for (const m of mainOf(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) if (textOf(m[2] as string) === text) return unescape(attr(m[1] as string, "href") ?? "");
+    return undefined;
+  };
+  const week = (from: string, to: string, view = "time"): string => `${pageOf(CASE, view)}&from=${from}&to=${to}`;
+  // An event of the case whose far end is above the reader (rule 3): never listed, counted or chosen for them.
+  const HIDDEN_END: TimelineCase["events"] = [
+    { at: "2026-03-04T09:00:00Z", id: "ev-seen", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-number", label: "07700 900418" } },
+    { at: "2026-03-05T21:10:00Z", id: "ev-hidden-end", source: { id: "n-vance", label: "Vance, Ryan" }, target: { id: "n-secret", label: "A secret item", marking: 5 } },
+  ];
+  const withHiddenEnd = (): TimelineCase[] => CASES_OF(FORTY).map((c) => (c.id === CASE ? harbour([...FORTY, ...HIDDEN_END]) : c));
+
+  it("TL22: the List view: one read of the case's events, 50 to a page, newest first as sent, the total always said, Previous and Next", async () => {
+    const w = await world();
+    const first = await getAs(w, pageOf(CASE, "list"));
+    expect(first.status).toBe(200);
+    expect(calls(w.conduit)).toEqual([listAsk({})]);
+    const sent = page(FORTY);
+    expect(sent.total).toBe(100);
+    const rows = rowsOf(first.text, "Events, newest first");
+    expect(rows[0]).toEqual(["When (UTC)", "Kind", "What happened"]);
+    expect(rows.slice(1)).toEqual(sent.events.map((e) => [whenWords(e.occurred_at), "Called", `${e.source.label} to ${e.target.label}`]));
+    expect(mainText(first.text)).toContain("Showing 1 to 50 of 100 events.");
+    expect(linkTo(first.text, "Next page")).toBe(`/cases/timeline?case=${CASE}&view=list&page=2`);
+    expect(linkTo(first.text, "Previous page")).toBeUndefined();
+    // Each event's words choose it, on the same page.
+    const newest = sent.events[0] as Sent["events"][number];
+    expect(linkTo(first.text, `${newest.source.label} to ${newest.target.label}`)).toBe(`/cases/timeline?case=${CASE}&view=list&event=${newest.event_id}`);
+    // The three views, the current one not a link.
+    expect(linkTo(first.text, "Over time")).toBe(`/cases/timeline?case=${CASE}&view=time`);
+    expect(linkTo(first.text, "By weekday and hour")).toBe(`/cases/timeline?case=${CASE}&view=week`);
+    expect(mainOf(first.text)).toContain('<strong aria-current="page">List</strong>');
+    expect(structureProblems(first.text)).toEqual([]);
+    w.conduit.calls.splice(0);
+    const second = await getAs(w, `${pageOf(CASE, "list")}&page=2`);
+    expect(calls(w.conduit)).toEqual([listAsk({}, 50)]);
+    expect(rowsOf(second.text, "Events, newest first").slice(1)).toEqual(page(FORTY, 50).events.map((e) => [whenWords(e.occurred_at), "Called", `${e.source.label} to ${e.target.label}`]));
+    expect(mainText(second.text)).toContain("Showing 51 to 100 of 100 events.");
+    expect(linkTo(second.text, "Previous page")).toBe(`/cases/timeline?case=${CASE}&view=list&page=1`);
+    expect(linkTo(second.text, "Next page")).toBeUndefined();
+    // With a window, the read's filter carries it and every link keeps it.
+    w.conduit.calls.splice(0);
+    const windowed = await getAs(w, `${pageOf(CASE, "list")}&from=2026-03-03&to=2026-03-09`);
+    expect(calls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } })]);
+    expect(mainText(windowed.text)).toContain("Showing 1 to 5 of 5 events.");
+    expect(linkTo(windowed.text, "Over time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-03&to=2026-03-09`);
+    expect(linkTo((await getAs(w, pageOf(CASE))).text, "List")).toBe(`/cases/timeline?case=${CASE}&view=list`);
+    // No events: said, with no table.
+    const none = await world({ events: [] });
+    const empty = await getAs(none, pageOf(CASE, "list"));
+    expect(mainText(empty.text)).toContain(TIMELINE_WORDS.noEvents);
+    expect(mainOf(empty.text)).not.toContain("<table");
+  });
+
+  it("TL23: a week: N events this week or Nothing happened this week, listed; Previous week and Next week step the window by 7 days", async () => {
+    const w = await world();
+    const res = await getAs(w, week("2026-03-02", "2026-03-08"));
+    expect(res.status).toBe(200);
+    expect(eventCalls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-02T00:00:00Z", valid_to: "2026-03-09T00:00:00Z" } })]);
+    const inWeek = page(FORTY.filter((e) => e.at >= "2026-03-02" && e.at < "2026-03-09"));
+    expect(inWeek.total).toBe(6);
+    expect(mainText(res.text)).toContain("6 events this week");
+    for (const e of inWeek.events) expect(mainText(res.text)).toContain(`${whenWords(e.occurred_at)} · Called: ${e.source.label} to ${e.target.label}`);
+    expect(linkTo(res.text, "Previous week")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-02-23&to=2026-03-01`);
+    expect(linkTo(res.text, "Next week")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-09&to=2026-03-15`);
+    // Every view steps the same way, keeping its own view.
+    expect(linkTo((await getAs(w, week("2026-03-02", "2026-03-08", "list"))).text, "Next week")).toBe(`/cases/timeline?case=${CASE}&view=list&from=2026-03-09&to=2026-03-15`);
+    // A week with nothing in it.
+    const quiet = await getAs(w, week("2026-01-05", "2026-01-11"));
+    expect(mainText(quiet.text)).toContain("Nothing happened this week");
+    expect(mainText(quiet.text)).not.toMatch(/\d+ events? this week/);
+    // A window that is not a week is not said as one; its first day starts the week by week.
+    const longer = await getAs(w, week("2026-03-02", "2026-03-20"));
+    expect(mainText(longer.text)).not.toMatch(/this week/);
+    expect(linkTo(longer.text, "Show one week at a time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-08`);
+    // With no window, the count over time starts the week by week at its first period's day.
+    expect(linkTo((await getAs(w, pageOf(CASE))).text, "Show one week at a time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-02&to=2026-03-08`);
+    // More than a page in a week: the total said, the first 50 listed, and the list view named for the rest (rule 2).
+    const BUSY: TimelineCase["events"] = Array.from({ length: 60 }, (_, i) => ({ at: plusDays("2026-03-02T00:00:00Z", i % 7, i % 24) }));
+    const busy = await world({ events: BUSY });
+    const full = await getAs(busy, week("2026-03-02", "2026-03-08"));
+    expect(mainText(full.text)).toContain("60 events this week");
+    expect(mainText(full.text)).toContain("Showing 1 to 50 of 60 events.");
+    expect(linkTo(full.text, "Next page")).toBe(`/cases/timeline?case=${CASE}&view=list&from=2026-03-02&to=2026-03-08&page=2`);
+  });
+
+  it("TL24: choosing an event: one read of it by its id; its kind, when, items each a link to the graph, and Show on the graph with both", async () => {
+    const w = await world();
+    const chosen = page(FORTY).events[3] as Sent["events"][number];
+    const res = await getAs(w, `${pageOf(CASE, "list")}&event=${chosen.event_id}`);
+    expect(res.status).toBe(200);
+    expect(eventCalls(w.conduit)).toContain(listAsk({ event_ids: [chosen.event_id] }, 0, 1));
+    const panel = /<section\b[^>]*aria-labelledby="event-heading"[^>]*>([\s\S]*?)<\/section>/.exec(mainOf(res.text))?.[1] ?? "";
+    expect(textOf(panel)).toContain(`${chosen.source.label} to ${chosen.target.label}`);
+    expect(textOf(panel)).toContain(`Called · ${whenWords(chosen.occurred_at)}`);
+    expect(linkTo(res.text, chosen.source.label)).toBe(`/cases/graph?case=${CASE}&node=${chosen.source.id}`);
+    expect(linkTo(res.text, chosen.target.label)).toBe(`/cases/graph?case=${CASE}&node=${chosen.target.id}`);
+    expect(linkTo(res.text, "Show on the graph")).toBe(`/cases/graph?case=${CASE}&choose=${chosen.source.id}&choose=${chosen.target.id}`);
+    expect(structureProblems(res.text)).toEqual([]);
+    // Named as the reader reads them.
+    const named = await world({ events: HIDDEN_END });
+    const seen = await getAs(named, `${pageOf(CASE, "list")}&event=ev-seen`);
+    expect(linkTo(seen.text, "Vance, Ryan")).toBe(`/cases/graph?case=${CASE}&node=n-vance`);
+    expect(linkTo(seen.text, "07700 900418")).toBe(`/cases/graph?case=${CASE}&node=n-number`);
+  });
+
+  it("TL25: an event not shown to the reader is the one 404, after its one read; a bad event or page asks nothing", async () => {
+    const w = await world({ cases: withHiddenEnd() });
+    const unknown = await getAs(w, NOWHERE);
+    // No such event; one above the reader (FORTY's 101st, marked 5); one with an end above them; another case's.
+    for (const id of ["ev-9999", "ev-0100", "ev-hidden-end", "ev-ferry"]) {
+      w.conduit.calls.splice(0);
+      const res = await getAs(w, `${pageOf(CASE, "list")}&event=${id}`);
+      expect(refusalProblems(res, unknown), id).toEqual([]);
+      expect(eventCalls(w.conduit), id).toEqual([listAsk({ event_ids: [id] }, 0, 1)]);
+      expect(res.text).not.toContain("A secret item");
+    }
+    // A page past the last is the same page, after the list's one read.
+    w.conduit.calls.splice(0);
+    expect(refusalProblems(await getAs(w, `${pageOf(CASE, "list")}&page=4`), unknown)).toEqual([]);
+    expect(calls(w.conduit)).toEqual([listAsk({}, 150)]);
+    const queries = ["&event=", "&event=a&event=b", "&event=.", "&page=0", "&page=x", "&page=1.5", "&page=", "&page=1&page=2", "&view=time"];
+    for (const query of queries) {
+      w.conduit.calls.splice(0);
+      const res = await getAs(w, `${pageOf(CASE, "list")}${query}`);
+      expect(refusalProblems(res, unknown), query).toEqual([]);
+      expect(calls(w.conduit), query).toEqual([]);
+    }
+  });
+
+  it("TL26: the strict reader of CaseEventPage: a body missing a field, of the wrong shape or mis-totalled, or a failed read, is could not be read", async () => {
+    const good = page(FORTY);
+    const one = good.events[0] as unknown as Record<string, unknown>;
+    const without = (o: object, field: string): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([k]) => k !== field));
+    const bodies: unknown[] = [
+      ...REQUIRED.CaseEventPage.map((field) => without(good, field)),
+      ...REQUIRED.CaseEventRow.map((field) => ({ ...good, events: [without(one, field)] })),
+      ...REQUIRED.CaseEventEnd.map((field) => ({ ...good, events: [{ ...one, source: without(one["source"] as object, field) }] })),
+      { ...good, total: 3 },
+      { ...good, events: [...good.events, one] },
+      { ...good, events: [{ ...one, occurred_at: "not a time" }] },
+      { ...good, events: [{ ...one, target: "Number 1" }] },
+      { ...good, events: [{ ...one, edge_type: 7 }] },
+    ];
+    expect(bodies.length).toBeGreaterThan(10);
+    for (const body of bodies) {
+      const w = await world({ events_answer: () => ({ status: 200, body }) });
+      const res = await getAs(w, pageOf(CASE, "list"));
+      expect(res.status, JSON.stringify(body).slice(0, 160)).toBe(502);
+      expect(failedProblems(res.text)).toEqual([]);
+    }
+    // The route's own fail-closed 500 (an end the graph did not give), any other failure, and no answer: on the list, an event and a week.
+    const failures: WorldOptions[] = [
+      { events_answer: () => ({ status: 500, body: { detail: "The case's events could not be read just now." } }) },
+      { events_answer: () => ({ status: 422, body: { detail: [] } }) },
+      { no_answer: "events" },
+    ];
+    for (const options of failures) {
+      const w = await world(options);
+      for (const path of [pageOf(CASE, "list"), `${pageOf(CASE, "list")}&event=ev-0003`, week("2026-03-02", "2026-03-08")]) {
+        const res = await getAs(w, path);
+        expect(res.status, path).toBe(502);
+        expect(failedProblems(res.text), path).toEqual([]);
+      }
+    }
+    const ended = await world({ events_answer: () => ({ status: 401, body: { detail: "Not authenticated" } }) });
+    expect((await getAs(ended, pageOf(CASE, "list"))).status).toBe(401);
+  });
+
+  it("TL27: access control (rule 4): each reader is listed their own events; an event with an end above them is neither listed nor counted", async () => {
+    const low = await world({ cases: withHiddenEnd() });
+    const high = await world({ clearance: 5, cases: withHiddenEnd() });
+    expect(mainText((await getAs(low, pageOf(CASE, "list"))).text)).toContain("Showing 1 to 50 of 101 events.");
+    expect(mainText((await getAs(high, pageOf(CASE, "list"))).text)).toContain("Showing 1 to 50 of 103 events.");
+    const lowWeek = await getAs(low, week("2026-03-02", "2026-03-08"));
+    expect(mainText(lowWeek.text)).toContain("7 events this week");
+    expect(mainText(lowWeek.text)).not.toContain("A secret item");
+    expect(mainText((await getAs(high, week("2026-03-02", "2026-03-08"))).text)).toContain("9 events this week");
+    // A case the reader may not open: the list, an event and a week are the one 404.
+    const unknown = await getAs(low, NOWHERE);
+    for (const path of [pageOf("c-unshared", "list"), `${pageOf("c-away", "list")}&event=ev-0003`, `${pageOf("c-no-such-case")}&from=2026-03-02&to=2026-03-08`]) {
+      expect(refusalProblems(await getAs(low, path), unknown), path).toEqual([]);
+    }
   });
 });

@@ -2,10 +2,11 @@
  * A fixture Conduit for the timeline page (slice GG3c): a real HTTP server on a free port that RECORDS every call and REFUSES what the
  * real routes refuse (rule 15: a fixture that only grants proves the page agrees with our hopes). Synthetic throughout (rule 9).
  *
- * The two routes it models (`services/api/app.py`, `histogram_route` and `case_event_holders_route`), in the real order:
+ * The three routes it models (`services/api/app.py`, `histogram_route`, `case_events_list_route` and `case_event_holders_route`), in the
+ * real order:
  *  - the router first, for anyone: a path it has not is 404 `{"detail": "Not Found"}`; a method the path does not serve is 405
- *    `{"detail": "Method Not Allowed"}` (the histogram is POST alone, the holders GET alone). Every other path under `/v1/analytics` or a
- *    case is NOT modelled: 500, recorded, never a 404 the real router would not give;
+ *    `{"detail": "Method Not Allowed"}` (the histogram and the events are POST alone, the holders GET alone). Every other path under
+ *    `/v1/analytics` or a case is NOT modelled: 500, recorded, never a 404 the real router would not give;
  *  - then who the bearer is (FastAPI's `HTTPBearer`, a dependency): none is 401 `{"detail": "Not authenticated"}`; one it does not know
  *    is 401 with the resolver's own reason;
  *  - then the route-level right (`require_right(Right.INVESTIGATE)`, solved before the body is validated and before the case's gate):
@@ -14,13 +15,17 @@
  *    `fixed_interval` without a positive `interval_seconds` is 422 with FastAPI's `detail` list (the model's validator);
  *  - then the case's gate at Viewer (`_case_event_filter` in the histogram's handler, `InvestigationViewerDep` for the holders): a case
  *    that does not exist, one of another unit and one the reader holds no level on are the same 404 `{"error": "investigation_not_found"}`;
- *  - then the count, **as the reader, of the case's own events alone** (`own_events_only`: an `inherited` sent is discarded, and so are
- *    `node_ids` and every other narrowing the page must not send, which the fixture records and the page test refuses): an event marked
- *    above the reader's clearance is not counted (rule 3). Only periods that hold an event are sent, in order (`GROUP BY bucket ORDER BY
- *    bucket`), a fixed interval counted from the Unix epoch, the weekday-hour grid with Monday as weekday 0, and `total` their sum;
+ *  - then the count, **as the reader, of the case's own events alone** (`own_events_only` discards an `inherited` sent and nothing
+ *    else: `node_ids`, `edge_types` and `event_ids` narrow as the adapter's `WHERE` does, and the fixture records each, so a page test can
+ *    refuse one the page must not send): an event marked above the reader's clearance, or with an end above it, is neither counted nor
+ *    listed (rule 3, in the adapter's query). Only periods that hold an event are sent, in order (`GROUP BY bucket ORDER BY bucket`), a
+ *    fixed interval counted from the Unix epoch, the weekday-hour grid with Monday as weekday 0, and `total` their sum;
+ *  - the events (FC6, `CaseEventPage`): the body as `EventListRequest` reads it (`offset` at least 0, `limit` 1 to 200, default 0 and 50),
+ *    else 422; then the case's gate; then the events the count above would count, newest first (`ORDER BY occurred_at DESC, event_id
+ *    DESC`), `limit` of them from `offset`, each with its two ends as `{id, label}`, and `total` all of them;
  *  - the holders: `has_events` true when the case has an event the reader may count; otherwise each other case the reader holds a level
  *    on, of their unit, that reads one of this case's datasets and has such an event, in the fixture's order of cases, with its name.
- * A test can make the histogram or the holders fail (`histogram_answer`, `holders_answer`, `no_answer`).
+ * A test can make a read fail (`histogram_answer`, `events_answer`, `holders_answer`, `no_answer`).
  */
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
@@ -42,8 +47,35 @@ export interface TimelineCase {
   owning_unit: string;
   datasets: string[];
   /** The case's own events: when each happened (UTC), and its marking (absent, every reader may count it). */
-  events: { at: string; marking?: number }[];
+  events: TimelineEvent[];
 }
+
+/** One end of an event: an item, its name, and its marking (absent, every reader may read it). */
+export interface EventEnd {
+  id: string;
+  label: string;
+  marking?: number;
+}
+
+/** An event. Its id, kind and ends, when not given, are made from its place in the case's list (`eventOf`). */
+export interface TimelineEvent {
+  at: string;
+  marking?: number;
+  id?: string;
+  edge_type?: string;
+  source?: EventEnd;
+  target?: EventEnd;
+}
+
+/** An event whole: what is not given, made from its place `i` in its case's list. */
+export const eventOf = (e: TimelineEvent, i: number): Required<Omit<TimelineEvent, "marking">> & { marking: number } => ({
+  at: e.at,
+  marking: e.marking ?? 0,
+  id: e.id ?? `ev-${String(i).padStart(4, "0")}`,
+  edge_type: e.edge_type ?? "CALLED",
+  source: e.source ?? { id: `n-from-${i}`, label: `Caller ${i}` },
+  target: e.target ?? { id: `n-to-${i}`, label: `Number ${i}` },
+});
 
 export interface Call {
   method: string;
@@ -62,9 +94,11 @@ export interface TimelineConduitOptions {
   cases: TimelineCase[];
   /** Answers the nth histogram call (from 0) with this, in place of the count. */
   histogram_answer?: (n: number) => Canned | undefined;
+  /** Answers the nth events call (from 0) with this, in place of the page of events. */
+  events_answer?: (n: number) => Canned | undefined;
   holders_answer?: Canned;
-  /** The histogram's (or, with `"holders"`, the holders') call is never answered. */
-  no_answer?: "histogram" | "holders";
+  /** That read's call is never answered. */
+  no_answer?: "histogram" | "holders" | "events";
 }
 
 export interface TimelineConduit {
@@ -80,6 +114,7 @@ export const RIGHT_REFUSAL = { detail: { error: "right_required", right: "invest
 export const INTERVAL_REQUIRED = "Value error, interval_seconds is required for fixed_interval bucketing";
 
 export const HISTOGRAM = "/v1/analytics/histogram";
+export const EVENTS = "/v1/analytics/events";
 const HOLDERS = /^\/v1\/investigations\/([^/]+)\/events\/holders$/;
 
 const BUCKETINGS = ["fixed_interval", "weekday_hour", "categorical"];
@@ -111,11 +146,23 @@ export function histogramOf(events: readonly { at: string }[], body: { bucketing
   return { bucketing: body.bucketing, buckets, total: buckets.reduce((sum, b) => sum + b.count, 0) };
 }
 
+/** The page the events route sends for these events: newest first, then by id, `limit` from `offset`, the total all of them. Each end is
+ * `{id, label}` alone, as `CaseEventEnd` sends it: the fixture's marking stays here. */
+export function eventPageOf(events: readonly ReturnType<typeof eventOf>[], offset = 0, limit = 50): Record<string, unknown> {
+  const ordered = [...events].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  const end = (e: EventEnd): Record<string, unknown> => ({ id: e.id, label: e.label });
+  return {
+    total: ordered.length,
+    events: ordered.slice(offset, offset + limit).map((e) => ({ event_id: e.id, edge_type: e.edge_type, occurred_at: iso(Date.parse(e.at)), source: end(e.source), target: end(e.target) })),
+  };
+}
+
 const unprocessable = (msg: string, loc: (string | number)[]): Canned => ({ status: 422, body: { detail: [{ type: "value_error", loc, msg, input: null }] } });
 
 export async function timelineConduit(options: TimelineConduitOptions): Promise<TimelineConduit> {
   const calls: Call[] = [];
   let histograms = 0;
+  let eventReads = 0;
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
     const parts: Buffer[] = [];
@@ -135,11 +182,11 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
     const path = url.split("?")[0] ?? "";
     const method = req.method ?? "";
     const holders = HOLDERS.exec(path);
-    if (path !== HISTOGRAM && !holders) {
+    if (path !== HISTOGRAM && path !== EVENTS && !holders) {
       if (/^\/v1\/(?:analytics|investigations)(?:\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
       return send(404, { detail: "Not Found" });
     }
-    if (path === HISTOGRAM && method !== "POST") return send(405, { detail: "Method Not Allowed" });
+    if ((path === HISTOGRAM || path === EVENTS) && method !== "POST") return send(405, { detail: "Method Not Allowed" });
     if (holders && method !== "GET") return send(405, { detail: "Method Not Allowed" });
     const header = req.headers["authorization"];
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -148,7 +195,10 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
     if (!reader) return send(401, { detail: UNKNOWN_BEARER });
     if (!reader.rights.includes("investigate")) return send(403, RIGHT_REFUSAL);
     const visible = (c: TimelineCase): boolean => c.owning_unit === reader.unit && reader.levels[c.id] !== undefined;
-    const counted = (c: TimelineCase): { at: string }[] => c.events.filter((e) => (e.marking ?? 0) <= reader.clearance);
+    // Rule 3, as the adapter's query: an event the reader may not read, or with an end they may not read, is neither counted nor listed.
+    const readable = (e: ReturnType<typeof eventOf>): boolean =>
+      e.marking <= reader.clearance && (e.source.marking ?? 0) <= reader.clearance && (e.target.marking ?? 0) <= reader.clearance;
+    const counted = (c: TimelineCase): ReturnType<typeof eventOf>[] => c.events.map(eventOf).filter(readable);
 
     if (holders) {
       if (options.no_answer === "holders") return void req.socket.destroy();
@@ -162,32 +212,63 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
       return send(200, { has_events: false, held_by });
     }
 
-    // The body, as `HistogramRequest` reads it.
+    // The body, as `HistogramRequest` or `EventListRequest` reads it.
     let body: unknown;
     try {
       body = JSON.parse(raw);
     } catch {
       return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0], msg: "JSON decode error", input: {} }] });
     }
-    const b = body as { filter?: { investigation_scope?: unknown; window?: unknown }; bucketing?: unknown; interval_seconds?: unknown };
+    type Filter = { investigation_scope?: unknown; window?: unknown; node_ids?: unknown; edge_types?: unknown; event_ids?: unknown };
+    const b = body as { filter?: Filter; bucketing?: unknown; interval_seconds?: unknown; offset?: unknown; limit?: unknown };
     if (typeof b !== "object" || b === null || typeof b.filter !== "object" || b.filter === null || typeof b.filter.investigation_scope !== "string") {
       const refused = unprocessable("Field required", ["body", "filter", "investigation_scope"]);
       return send(refused.status, refused.body);
     }
+    const isEvents = path === EVENTS;
     const bucketing = b.bucketing ?? "fixed_interval";
-    if (typeof bucketing !== "string" || !BUCKETINGS.includes(bucketing)) {
-      const refused = unprocessable("Input should be 'fixed_interval', 'weekday_hour' or 'categorical'", ["body", "bucketing"]);
-      return send(refused.status, refused.body);
-    }
     const interval = b.interval_seconds ?? null;
-    if (interval !== null && (typeof interval !== "number" || !Number.isInteger(interval) || interval <= 0)) {
-      const refused = unprocessable("Input should be greater than 0", ["body", "interval_seconds"]);
-      return send(refused.status, refused.body);
+    let offset = 0;
+    let limit = 50;
+    if (isEvents) {
+      // `EventListRequest`: `offset` an integer at least 0, `limit` one from 1 to 200.
+      const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+      if (b.offset !== undefined && (!whole(b.offset) || b.offset < 0)) {
+        const refused = unprocessable("Input should be greater than or equal to 0", ["body", "offset"]);
+        return send(refused.status, refused.body);
+      }
+      if (b.limit !== undefined && (!whole(b.limit) || b.limit < 1 || b.limit > 200)) {
+        const refused = unprocessable("Input should be greater than or equal to 1 and less than or equal to 200", ["body", "limit"]);
+        return send(refused.status, refused.body);
+      }
+      offset = (b.offset as number | undefined) ?? 0;
+      limit = (b.limit as number | undefined) ?? 50;
+    } else {
+      if (typeof bucketing !== "string" || !BUCKETINGS.includes(bucketing)) {
+        const refused = unprocessable("Input should be 'fixed_interval', 'weekday_hour' or 'categorical'", ["body", "bucketing"]);
+        return send(refused.status, refused.body);
+      }
+      if (interval !== null && (typeof interval !== "number" || !Number.isInteger(interval) || interval <= 0)) {
+        const refused = unprocessable("Input should be greater than 0", ["body", "interval_seconds"]);
+        return send(refused.status, refused.body);
+      }
+      if (bucketing === "fixed_interval" && interval === null) {
+        const refused = unprocessable(INTERVAL_REQUIRED, ["body"]);
+        return send(refused.status, refused.body);
+      }
     }
-    if (bucketing === "fixed_interval" && interval === null) {
-      const refused = unprocessable(INTERVAL_REQUIRED, ["body"]);
-      return send(refused.status, refused.body);
-    }
+    // The narrowings `EventFilter` has as lists of text: absent is none; anything but a list of text is refused.
+    const listOf = (name: "node_ids" | "edge_types" | "event_ids"): string[] | Canned => {
+      const v = (b.filter as Filter)[name];
+      if (v === undefined) return [];
+      if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) return unprocessable("Input should be a valid list", ["body", "filter", name]);
+      return v as string[];
+    };
+    const nodeIds = listOf("node_ids");
+    const edgeTypes = listOf("edge_types");
+    const eventIds = listOf("event_ids");
+    for (const one of [nodeIds, edgeTypes, eventIds]) if (!Array.isArray(one)) return send(one.status, one.body);
+    const [nodes, kinds, ids] = [nodeIds, edgeTypes, eventIds] as string[][];
     // The window (slice GG3h), as `Interval` reads it: absent or null is no window; else `valid_from` a date-time and `valid_to` one or
     // null. The model checks no order, so a reversed window is not refused here either: it counts nothing.
     const win = b.filter.window;
@@ -203,15 +284,29 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
       const to = typeof w.valid_to === "string" ? Date.parse(w.valid_to) : Number.POSITIVE_INFINITY;
       inWindow = (at) => Date.parse(at) >= from && Date.parse(at) < to;
     }
+    // Each narrowing in the adapter's `WHERE`: an empty list does not restrict.
+    const kept = (e: ReturnType<typeof eventOf>): boolean =>
+      inWindow(e.at) &&
+      (nodes.length === 0 || nodes.includes(e.source.id) || nodes.includes(e.target.id)) &&
+      (kinds.length === 0 || kinds.includes(e.edge_type)) &&
+      (ids.length === 0 || ids.includes(e.id));
     // The case's gate, in the handler.
     const found = options.cases.find((c) => c.id === b.filter?.investigation_scope);
     if (!found || !visible(found)) return send(404, NOT_FOUND_CASE);
+    if (isEvents) {
+      const n = eventReads;
+      eventReads += 1;
+      if (options.no_answer === "events") return void req.socket.destroy();
+      const canned = options.events_answer?.(n);
+      if (canned) return send(canned.status, canned.body);
+      return send(200, eventPageOf(counted(found).filter(kept), offset, limit));
+    }
     const n = histograms;
     histograms += 1;
     if (options.no_answer === "histogram") return void req.socket.destroy();
     const canned = options.histogram_answer?.(n);
     if (canned) return send(canned.status, canned.body);
-    send(200, histogramOf(counted(found).filter((e) => inWindow(e.at)), { bucketing, interval_seconds: interval as number | null }));
+    send(200, histogramOf(counted(found).filter(kept), { bucketing: bucketing as string, interval_seconds: interval as number | null }));
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
