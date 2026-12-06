@@ -183,11 +183,26 @@ def handling_code_problems(
 ) -> list[str]:
     """ADR-140 Amendment 28: a governance edit never gives a source's rows a handling code the
     person declaring it may not receive (they would mark rows they could not read, the clearance
-    check's own reason). Only a code the edit changes is judged: one it keeps as the source has it
-    is not newly refused, as a marking left as it is is not."""
+    check's own reason), and never removes the source's code (a loosening, as a lowered marking
+    is: the conductor's ruling S-R1). Only a code the edit changes is judged: one it keeps as the
+    source has it is not newly refused, as a marking left as it is is not."""
     code = handling.get("handling_code")
-    if code is None or code == "" or code == source.handling.get("handling_code"):
+    kept = source.handling.get("handling_code")
+    if code is None or code == "":
+        if kept is None or kept == "":
+            return []
+        return [
+            f"the handling code is left out, which would remove the source's code {kept}: an edit "
+            "never removes a handling code"
+        ]
+    if code == kept:
         return []
+    return received_code_problems(code, principal)
+
+
+def received_code_problems(code: object, principal: Principal) -> list[str]:
+    """A handling code the person may not receive, in words (ADR-140 Amendment 28): the edit's
+    check, and the registration's (the conductor's ruling Q2)."""
     if str(code) in (principal.receivable_handling_codes or []):
         return []
     return [

@@ -1187,6 +1187,7 @@ from .sources import (
     default_marking_problems,
     governance_marking_problems,
     marking_problems,
+    received_code_problems,
 )
 from .store_commands import describe_load_of
 from .strength_influencers import (
@@ -14821,6 +14822,7 @@ async def register_dataset_source(
     clearance or above the deployment's highest marking (batch 1 of 0.7.5: until then only a later
     edit was judged)."""
     marking = body.handling.get("classification")
+    problems: list[str] = []
     if marking is not None:
         problems = (
             marking_problems(
@@ -14839,10 +14841,14 @@ async def register_dataset_source(
                 "classifications"
             ]  # fmt: skip
         )
-        if problems:
-            return JSONResponse(  # type: ignore[return-value]
-                status_code=422, content={"error": "source_marking_refused", "problems": problems}
-            )
+    # ADR-140 Amendment 28 (the conductor's ruling Q2): a code the registrant may not receive.
+    code = body.handling.get("handling_code")
+    if code is not None and code != "":
+        problems = problems + received_code_problems(code, principal)
+    if problems:
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=422, content={"error": "source_marking_refused", "problems": problems}
+        )
     try:
         connection = await sources.connection(body.connection_id)
     except UnknownConnectionError as exc:

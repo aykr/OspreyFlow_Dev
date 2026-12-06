@@ -43440,17 +43440,26 @@ codes", so the code had to be judged as well.
    "the handling code {code} is not one you may receive: a source's rows are never given a code the person declaring it could not
    read". Every problem is told at once, with the marking's (`governance_marking_problems`).
 2. **Only a code the edit changes is judged**, as only a marking the edit changes is. A code kept as the source has it is not newly
-   refused, so a source given a code before this amendment stays editable in its other declarations.
+   refused, so a source given a code before this amendment stays editable in its other declarations. **An edit never removes a
+   source's code** (the conductor's ruling S-R1, 6 December 2026): removing it is a loosening, refused as a lowered marking is
+   ("an edit never lowers a marking") and as `HandlingLoosenedError` refuses a pipeline's: "the handling code is left out, which would
+   remove the source's code {code}: an edit never removes a handling code".
 3. **The page offers only the reader's own codes**, as it offers only markings at or below their clearance (IS5b3's question 1 (a)):
-   this narrows what is offered, never what is allowed, and a code sent by hand is refused by the route and said.
+   this narrows what is offered, never what is allowed, and a code sent by hand is refused by the route and said. **For a source with
+   no code, the form allows "no code"** (the conductor's ruling Q1), so a reader who may receive no code can still save a codeless
+   source; it is never a way to drop a code (decision 2).
+4. **Registration takes the same check** (the conductor's ruling Q2): `POST …/sources` refuses a code the registrant may not receive,
+   in the same words, `source_marking_refused`, before anything is read or kept.
 
-**Not changed.** The marking's three checks; the default-marking route; a source's registration (`POST …/sources`), whose handling
-is judged as before (a follow-up for the owner, if registration should take the same check).
+**Not changed.** The marking's three checks; the default-marking route. A code changed for another the person may receive is not
+judged for being less restrictive: the scheme orders classifications, not handling codes.
 
 **Tests that would fail** (rules 4, 12 and 15):
 - `tests/services/api/test_governance_edit_marking.py`:
   `test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written` (red before the check),
-  `test_a_handling_code_the_editor_may_receive_is_accepted`, `test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`;
+  `test_a_handling_code_the_editor_may_receive_is_accepted`, `test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`,
+  `test_an_edit_that_removes_the_handling_code_is_refused_as_a_loosening`,
+  `test_a_registration_with_a_code_the_registrant_may_not_receive_is_refused`;
 - the page: `apps/pages/test/govuk/studio-source-governance.test.ts`, the form offering the reader's own codes alone, and a code
   outside them sent by hand refused in the route's words.
 

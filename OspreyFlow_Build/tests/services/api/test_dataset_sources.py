@@ -51,8 +51,10 @@ HANDLING = {
     "originator": "unit-1",
     "owning_unit": "unit-1",
 }
+#: Each may receive the handling code P that every source here is registered with: ADR-140
+#: Amendment 28 judges a registration's code as an edit's (the conductor's ruling Q2).
 PEOPLE = {
-    name: Principal(id=pid, clearance="SECRET", org_unit=unit, roles=[role])
+    name: Principal(id=pid, clearance="SECRET", org_unit=unit, roles=[role], receivable_handling_codes=["P"])
     for name, pid, unit, role in (
         ("engineer", "eng-1", "unit-1", "data_engineer"),
         ("reader", "read-1", "unit-1", "data_engineer"),
@@ -64,7 +66,7 @@ PEOPLE = {
 } | {
     # Below the SECRET a source may be marked: the profile is masked for this reader alone.
     "junior": Principal(
-        id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"]
+        id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"], receivable_handling_codes=["P"]
     )
 }
 #: The cases each person holds a level in, by the datasets each reads (its first loads into it).
