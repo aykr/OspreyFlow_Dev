@@ -264,7 +264,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
     const d = world.dossiers.find((x) => x.id === id);
     return d !== undefined && readable(world, who, d) ? d : undefined;
   };
-  const entryView = (who: Person, e: Entry): Record<string, unknown> | undefined => {
+  const entryView = (who: Person, e: Entry, frozen = false): Record<string, unknown> | undefined => {
     if (e.kind === "item") {
       const item = ITEMS.find((i) => i.id === e.ref)!;
       return { id: e.id, kind: "item", side: e.side, ref: e.ref, comment: e.comment, title: item.name, detail: item.type, marking: item.marking, version: null, latest_version: null };
@@ -274,7 +274,9 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       if (r === undefined || !resultReadable(who, r)) return undefined;
       return { id: e.id, kind: "result", side: e.side, ref: e.ref, comment: e.comment, title: r.title, detail: r.summary, marking: resultMarking(r), version: null, latest_version: null };
     }
-    const cited = find(who, e.ref);
+    // R131 re-check M-R2: inside a publication, a cited dossier is shown by the version it pins, as the service decides.
+    const whole = world.dossiers.find((x) => x.id === e.ref);
+    const cited = frozen ? (whole !== undefined && readable(world, who, whole, e.version ?? 1) ? whole : undefined) : find(who, e.ref);
     if (cited === undefined) return undefined;
     const pinned = cited.versions[(e.version ?? 1) - 1]!;
     return { id: e.id, kind: "dossier", side: e.side, ref: e.ref, comment: e.comment, title: pinned.content.hypothesis, detail: pinned.content.status === "working" ? "Working" : pinned.content.status === "supported" ? "Supported" : "Not supported", marking: markingOf(who, pinned.content), version: e.version, latest_version: latest(cited).version };
@@ -286,9 +288,11 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
   const view = (who: Person, d: Dossier, v: Version = latest(d), frozen = false): Record<string, unknown> => ({
     id: d.id, version: v.version, latest_version: frozen ? v.version : latest(d).version, hypothesis: v.content.hypothesis, status: v.content.status,
     question_id: v.content.question_id, marking: markingOf(who, v.content),
-    entries: v.content.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined).map((e) => (frozen ? { ...e, latest_version: null } : e)), gaps: v.content.gaps, conclusion: v.content.conclusion,
+    entries: v.content.entries.map((e) => entryView(who, e, frozen)).filter((e) => e !== undefined).map((e) => (frozen ? { ...e, latest_version: null } : e)), gaps: v.content.gaps, conclusion: v.content.conclusion,
     started_by: d.started_by, started_by_name: nameOf(d.started_by), started_at: d.started_at, made_by: v.made_by, made_by_name: nameOf(v.made_by),
-    made_at: v.made_at, restored_from: v.restored_from, folded: false, published: d.published ?? [],
+    made_at: v.made_at, restored_from: v.restored_from, folded: false,
+    // R131 re-check M-R1: a frozen read lists only the publications this reader may read, up to the version sent.
+    published: (d.published ?? []).filter((p) => !frozen || (p <= v.version && readable(world, who, d, p))),
   });
   /** `PublishedDossier`: one live publication as Reports › Published lists it. */
   const publication = (who: Person, d: Dossier, version: number): Record<string, unknown> => {

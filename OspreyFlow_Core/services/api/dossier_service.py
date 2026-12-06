@@ -421,7 +421,14 @@ class DossierService:
                 marking=node.handling.classification,
             )  # fmt: skip
         if entry.kind == "dossier":
-            if entry.ref not in seen.readable or entry.version is None:
+            # Re-check M-R2 (R131): inside a publication, a cited dossier is shown when the version
+            # it pins is within what this reader may read of it; a later one never hides it.
+            if entry.version is None:
+                return None
+            if frozen:
+                if entry.version > seen.through.get(entry.ref, 0):
+                    return None
+            elif entry.ref not in seen.readable:
                 return None
             pinned = await self.store.version(case_id, entry.ref, entry.version)
             latest = await self.store.latest(case_id, entry.ref)
@@ -492,10 +499,17 @@ class DossierService:
             made_at=held.made_at,
             restored_from=held.restored_from,
             folded=held.folded,
+            # Re-check M-R1 (rules 3 and 7): a frozen read lists the publications this reader may
+            # read, up to the version it sends; a working read, every live one.
             published=sorted(
                 p.version
                 for p in await self.store.publications(case_id)
-                if p.dossier_id == held.dossier_id and p.withdrawn_at is None
+                if p.dossier_id == held.dossier_id
+                and p.withdrawn_at is None
+                and (
+                    not frozen
+                    or p.version <= min(held.version, seen.through.get(held.dossier_id, 0))
+                )
             ),
         )
 
