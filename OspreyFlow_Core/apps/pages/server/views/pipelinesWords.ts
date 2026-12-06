@@ -56,11 +56,10 @@ export const PIPELINES_WORDS = {
   oneRefused: "This pipeline is not available to you: it needs rights you do not hold, or it is not one of this dataset's pipelines.",
   ended: refusalWords(401, undefined, ""),
   // The GOV.UK tree's page, which stands on its own (that tree has no Studio frame yet): the case is chosen on it.
-  casesLede: "Choose a case to see the pipelines that load its dataset.",
-  noCases: "You do not hold any case yet.",
-  casesUnreadable: "The list of your cases could not be read. Try again in a few minutes.",
-  noDataset: "This case loads into no dataset, so it has no pipelines.",
-  allCases: "All cases",
+  datasetsLede: "Choose a dataset to see the pipelines that load it.",
+  noDatasets: "Your unit has no dataset to load data into yet.",
+  datasetsUnreadable: "Your unit's datasets could not be read. Try again in a few minutes.",
+  allDatasets: "All datasets",
   back: "Back to Home",
   unavailable: {
     title: "The pipelines are not available",
@@ -78,8 +77,8 @@ export interface PipelineLink {
 }
 
 /** The address of one pipeline's page, or of the list when no pipeline is named. */
-export function pipelineHref(caseId: string, pipelineId?: string): string {
-  const query = new URLSearchParams(pipelineId === undefined ? { case: caseId } : { case: caseId, pipeline: pipelineId });
+export function pipelineHref(datasetId: string, pipelineId?: string): string {
+  const query = new URLSearchParams(pipelineId === undefined ? { dataset: datasetId } : { dataset: datasetId, pipeline: pipelineId });
   return `${PIPELINES_PATH}?${query.toString()}`;
 }
 
@@ -92,12 +91,12 @@ export function readRegistry(body: unknown): Pipeline[] | undefined {
  * The list's rows for `datasetId`: the dataset map's own rule (`mapRows`: this dataset's, no previous version, sorted by name), each
  * a link to its page.
  */
-export function pipelineLinks(registry: readonly Pipeline[], datasetId: string, caseId: string): PipelineLink[] {
+export function pipelineLinks(registry: readonly Pipeline[], datasetId: string): PipelineLink[] {
   return mapRows(registry, datasetId).map((row) => ({
     name: row.name,
     status: row.status,
     version: row.version,
-    href: pipelineHref(caseId, row.id),
+    href: pipelineHref(datasetId, row.id),
   }));
 }
 
@@ -225,7 +224,7 @@ export interface DrawnPipeline {
 }
 
 /**
- * One pipeline as the Conduit's own read of it answers (`GET /v1/investigations/{id}/ingest/recipes/{recipe_id}`, which reads a
+ * One pipeline as the Conduit's own read of it answers (`GET /v1/datasets/{id}/ingest/recipes/{recipe_id}`, which reads a
  * pipeline kept without a graph as its chain of stages). `"refused"` for one that is not this dataset's, or is a previous version;
  * `"unreadable"` for an answer that is not the pipeline that was asked for.
  */

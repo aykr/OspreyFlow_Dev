@@ -65,7 +65,7 @@ async function withConnections(run: (base: string) => Promise<void>): Promise<vo
 async function openConnections(page: import("@playwright/test").Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/admin?section=connections`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Connections");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connections");
 }
 
 test.describe("Admin › Connections with scripts", () => {
@@ -95,13 +95,13 @@ test.describe("Admin › Connections with scripts", () => {
       await openConnections(page, base);
       await page.getByRole("link", { name: "Name a connection" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Name a connection");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name a connection");
       await page.getByRole("radio", { name: "Files", exact: true }).focus();
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("radio", { name: "SQL database" })).toBeChecked();
       await page.getByRole("button", { name: "Continue" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Name a connection: SQL database");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name a connection: SQL database");
       for (const [label, typed] of [["Connection name", "Orders database"], ["Host", "orders.example.org"], ["Database", "orders"], ["Read-only login", "reader"], ["Secret's name (the login's password)", "ORDERS_PASSWORD"]] as const) {
         await page.getByRole("textbox", { name: label, exact: true }).focus();
         await page.keyboard.type(typed);
@@ -112,7 +112,7 @@ test.describe("Admin › Connections with scripts", () => {
       await expect(box).toBeChecked();
       await page.getByRole("button", { name: "Name the connection" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Connections");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Connections");
       await expect(page.getByRole("alert").filter({ hasText: "Named Orders database." })).toHaveCount(1);
     });
   });

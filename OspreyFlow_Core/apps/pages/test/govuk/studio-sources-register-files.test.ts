@@ -33,8 +33,8 @@ const FILES = [
   { name: "subscribers.csv", source_location: "ingest/subscribers.csv" },
   { name: "visits.csv", source_location: "ingest/visits.csv" },
 ];
-const LIST = `/studio/sources?case=${CASE_ID}`;
-const MANY = `/studio/sources?case=${CASE_ID}&register=files`;
+const LIST = `/studio/sources?dataset=${DATASET}`;
+const MANY = `/studio/sources?dataset=${DATASET}&register=files`;
 const BUTTON = "Register the files";
 
 const open: World[] = [];
@@ -58,7 +58,7 @@ const summaryOf = (html: string): string[] =>
 /** Both files' answers as the form posts them: file 1 is calls_2026.csv, file 2 visits.csv. */
 function answers(over: Record<string, string> = {}): Record<string, string> {
   return {
-    case: CASE_ID,
+    dataset: DATASET,
     action: "register-files",
     "location-1": "ingest/calls_2026.csv",
     "take-1": "yes",
@@ -243,7 +243,7 @@ describe("the files loaded but not registered, registered in one step (batch 1, 
     ]);
     expect((w.me.sources ?? []).map((s) => s["id"])).toEqual(["src-subscribers"]);
     // One registration, step by step, says the same problem rather than a general failure.
-    const one = await w.post("/studio/sources", { case: CASE_ID, action: "register", connection: "files", location: "ingest/calls_2026.csv", name: "Calls", classification: "SECRET", handling_code: "HC-1", originator: "o", owning_unit: "u", units: "", legal_basis: "b", refresh_trigger: "manual", refresh_pattern: "", refresh_mode: "snapshot", refresh_dropped: "keep", refresh_watermark: "" });
+    const one = await w.post("/studio/sources", { dataset: DATASET, action: "register", connection: "files", location: "ingest/calls_2026.csv", name: "Calls", classification: "SECRET", handling_code: "HC-1", originator: "o", owning_unit: "u", units: "", legal_basis: "b", refresh_trigger: "manual", refresh_pattern: "", refresh_mode: "snapshot", refresh_dropped: "keep", refresh_watermark: "" });
     expect(one.status).toBe(422);
     expect(textOf(one.text)).toContain("the marking is above your clearance");
   });

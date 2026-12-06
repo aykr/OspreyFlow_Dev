@@ -60,7 +60,7 @@ from schemas.appearance import (
     SignInSentence,
 )
 from schemas.domain import BUILT_IN_GRADING_SCHEMES, GradingSchemeAnswer
-from schemas.mapconfig import MapConfig
+from schemas.mapconfig import MapConfig, MapProvider
 from schemas.sources import (
     ATHENA_NAME,
     AWS_REGION,
@@ -851,12 +851,12 @@ class OrganisationProvider(BaseModel):
     )
     client_id: str = Field(
         min_length=1,
-        description="The application (client) id the organisation registered for OspreyFlow.",
+        description="The application (client) id the organisation registered for the service.",
     )
     trust_email: bool = Field(
         default=False,
         description="ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the "
-        "organisation to the OspreyFlow account holding the same email address, automatically, "
+        "organisation to the service's account holding the same email address, automatically, "
         "with its roles and clearance. Off by default: a person whose email an account holds is "
         "refused in words, and an administrator joins them in Admin, People and roles. Turn it on "
         "only with the organisation's security officer's written sign-off that every address its "
@@ -911,7 +911,7 @@ class GovernanceConfig(BaseModel):
             "The alias of an organisation's own identity provider brokered by Keycloak. When set, "
             "the welcome page offers *Continue with organisation sign-in* (*Continue with "
             "<label>* when `organisation_provider` names one), which goes straight to it (ADR-115 "
-            "decision 3, Amendment 5). Default: none — one *Sign in* to the OspreyFlow form."
+            "decision 3, Amendment 5). Default: none — one *Sign in* to the service's own form."
         ),
     )
     organisation_provider: OrganisationProvider | None = Field(
@@ -2148,6 +2148,11 @@ class OspreyConfig(BaseModel):
     )
     network: NetworkConfig = Field(default_factory=NetworkConfig)
     map: MapConfig | None = Field(default=None, description="Default: none declared")
+    #: R105 (ADR-147 Amendment 7): the tile servers *Admin › Maps* may add, kept by the owner here
+    #: and never under `map:` (which the maps file replaces). Empty in 0.7.5: the map is the tile pack.
+    map_approved_servers: list[MapProvider] = Field(
+        default_factory=list, description="Default: none (the map is the deployment's tile pack)"
+    )
     reporting: ReportingConfig = Field(default_factory=ReportingConfig)
     monitoring: MonitoringConfig = Field(default_factory=MonitoringConfig)
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)
@@ -2432,7 +2437,7 @@ class OspreyConfig(BaseModel):
             return self
         raise ValueError(
             f"resources.postgres_max_connections is not for {where}: this profile's database is "
-            "not rendered by OspreyFlow: set max_connections where the database is run"
+            "not rendered by the service: set max_connections where the database is run"
         )
 
     @model_validator(mode="after")

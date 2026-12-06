@@ -30,13 +30,13 @@
 <p class="govuk-body">{{ rw.checkIntro }}</p>
 <form method="post" action="/studio/sources" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 {{ carry(rv.carried) }}<div class="govuk-button-group">{{ gated(rw.registerButton, rv.why, "register", "action", "register") }}
 <a class="govuk-link" href="{{ rv.back }}">{{ rw.back }}</a></div>
 </form>
 {% else %}
 <form method="get" action="/studio/sources" novalidate>
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="register" value="1">
 <input type="hidden" name="step" value="{{ rv.next or rv.step }}">
 {{ carry(rv.carried) }}

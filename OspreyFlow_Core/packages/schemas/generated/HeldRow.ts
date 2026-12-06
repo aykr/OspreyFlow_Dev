@@ -1,7 +1,7 @@
 // AUTO-GENERATED — do not edit by hand.
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
 export type Id = string;
-export type InvestigationId = string;
+export type DatasetId = string;
 export type RecipeId = string;
 export type RecipeVersion = number;
 export type LoadId = string;
@@ -21,17 +21,18 @@ export type HeldAt = string;
 export type DecidedBy = string | null;
 export type DecidedAt = string | null;
 export type DecisionReason = string | null;
-export type DatasetId = string | null;
 
 /**
  * A source row a pre-commit rule could not judge — it errored or overran its budget — held
  * out of the graph for a reviewer (ADR-109 ruling 1, fail closed). Carries the row as read and its
  * original row number, so a release loads it with its provenance unchanged; `handling` is the
- * marking the recipe would have given it, and a reader is filtered by it (rule 3).
+ * marking the recipe would have given it, and a reader is filtered by it (rule 3). It is the
+ * dataset's (WP-DS item 3 and Q1; ADR-140 Amendment 25): `dataset_id` is the run's, and it names
+ * no case; it is released or rejected in Load data > the dataset > Runs.
  */
 export interface HeldRow {
   id: Id;
-  investigation_id: InvestigationId;
+  dataset_id: DatasetId;
   recipe_id: RecipeId;
   recipe_version: RecipeVersion;
   load_id: LoadId;
@@ -46,7 +47,6 @@ export interface HeldRow {
   decided_by?: DecidedBy;
   decided_at?: DecidedAt;
   decision_reason?: DecisionReason;
-  dataset_id?: DatasetId;
   [k: string]: unknown;
 }
 export interface Row {

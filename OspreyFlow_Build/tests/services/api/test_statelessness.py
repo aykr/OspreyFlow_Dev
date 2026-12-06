@@ -55,6 +55,7 @@ from ontology.handling import load_uk_le_scheme
 from ontology.loader import load_default_ontology
 from schemas.domain import Handling, NodeWrite, Provenance, ProvenanceState, SourceRef
 from tests.conftest import default_claims, sign_token
+from tests.services.api.case_dataset import declare_test_units
 
 
 def _free_port() -> int:
@@ -246,11 +247,22 @@ def test_a_second_process_continues_an_investigation_the_first_was_killed_mid(
     private_key, _ = keypair
     headers = _bearer(private_key)
 
-    # ADR-099 Amendment 12: a case reads exactly one dataset, named or made with it.
+    # R86 (ADR-099 Amendment 17): New case names an existing dataset of the unit, made first through Load data by a
+    # Data engineer of the unit (C2, `edit_pipelines`); R89: the unit is on the organisation's list first.
+    declare_test_units()
+    engineer = {"Authorization": "Bearer " + sign_token(
+        private_key, default_claims(sub="engineer-1", roles=["data_engineer"])
+    )}  # fmt: skip
+    made = httpx.post(
+        f"{instance_a.base_url}/v1/datasets",
+        headers=engineer,
+        json={"name": f"Statelessness {new_id()}"},
+    )
+    assert made.status_code == 201, made.text
     created = httpx.post(
         f"{instance_a.base_url}/v1/investigations",
         headers=headers,
-        json={"new_dataset_name": f"Statelessness {new_id()}"},
+        json={"dataset_ids": [made.json()["id"]]},
     )
     assert created.status_code == 201, created.text
     investigation_id = created.json()["id"]

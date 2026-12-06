@@ -4,6 +4,7 @@
  * (`packages/glass-shared/src/admin/gradingWords.ts`), the React section's, imported and never written again. Each part's grades are
  * drawn in the order the scheme gives them. A body that is not a scheme of its three parts is not a view (rule 2).
  */
+import { SERVICE } from "../serviceName.js";
 import { GRADING_COMMAND, GRADING_PARTS } from "@ospreyflow/glass-shared";
 
 export const ADMIN_GRADING_WORDS = {
@@ -14,7 +15,7 @@ export const ADMIN_GRADING_WORDS = {
   columns: ["Part", "Grades, in order"],
   changing: "Changing the grading scheme",
   changeNote:
-    "The scheme is changed on the machine OspreyFlow runs on, never from this page. Run the dry run first: it reports how many items each line of your mapping moves and gives the token the change needs. The change itself is made with the Conduit stopped.",
+    `The scheme is changed on the machine ${SERVICE} runs on, never from this page. Run the dry run first: it reports how many items each line of your mapping moves and gives the token the change needs. The change itself is made with the Conduit stopped.`,
   command: GRADING_COMMAND,
   selectNote: "Select the command and copy it.",
   unreadable: "The grading scheme could not be read. Nothing is shown. Try again in a few minutes.",

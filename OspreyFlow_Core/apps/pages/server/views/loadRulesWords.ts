@@ -40,8 +40,8 @@ export const LOAD_RULES_WORDS = {
   heading: "Load rules",
   intro:
     "Choose which rules judge this pipeline's loads and what a hit does here. Rules are written by analysts in Monitoring; here you attach them. A rule for the whole deployment applies to every pipeline.",
-  notChosen: " Nothing has been chosen yet, so every rule of the case judges these loads.",
-  noRules: "No rule of this case or the deployment judges loads yet.",
+  notChosen: " Nothing has been chosen yet, so every rule offered here judges these loads.",
+  noRules: "No rule of the deployment judges loads yet.",
   caption: "Rules this pipeline may be checked by",
   columns: ["Apply", "Rule", "Runs", "A hit here"],
   apply: (name: string) => `Apply ${name}`,
@@ -67,7 +67,7 @@ export const LOAD_RULES_WORDS = {
   refusedWhat: "Reading the load rules",
   failedWhat: "Saving the load rules",
   back: "Back to the pipelines",
-  noDataset: "This case loads into no dataset, so it has no pipelines.",
+  noDataset: "No dataset is open, so there are no pipelines to show.",
 } as const;
 
 const RUNS_WORDS: Record<string, string> = { pre_commit: "before each load commits", post_commit: "after each load commits" };

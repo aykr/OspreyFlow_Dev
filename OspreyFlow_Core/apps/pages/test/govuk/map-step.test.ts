@@ -2,7 +2,7 @@
  * The Map step's bindings by form, in the GOV.UK pipeline editor (slice IS4m1a; ADR-140 Amendment 23; `spec/09_INGEST_STUDIO.md`
  * §4 and §1.5; Scenario MF):
  *
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&view=map&item=<ref>   the editor, its Map step open on that item
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>&view=map&item=<ref>   the editor, its Map step open on that item
  *   POST /studio/pipelines   the editor's working copy and template, `map` (the item or link open), `row` (the sample row), `action`
  *
  * The Map step reads the pipeline's profile (`GET …/profile`), one sample row at a time (`GET …/map/sample-rows/{i}`) and the
@@ -31,7 +31,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { COLUMNS, PROFILE, TEMPLATE, mapper, row } from "../support/mapStepFixture.js";
 import { CASE_ID, PIPELINE_ID, TRANSFORMS, editorCase, editorConduit } from "../support/pipelineEditorConduit.js";
-import { textOf, world } from "../support/studioWorld.js";
+import { DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -45,9 +45,9 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const MAP_ITEM = (ref: string): string => `${PIPELINE}&view=map&item=${ref}`;
-const RECIPE = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`;
+const RECIPE = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}`;
 
 // ------------------------------------------------------------------------------------------------ pressing the page's own buttons
 
@@ -265,8 +265,9 @@ describe("the Map step's bindings by form (Scenario MF)", () => {
     expect(await optionsOf(opened.text, "m_adapter")).toEqual([]);
   });
 
-  it("MF15: a save at viewer level, in a composite case, or forged for another pipeline is refused by the Conduit; nothing saved", async () => {
-    for (const person of [{ cases: [editorCase({ level: "viewer" })] }, { datasetKind: "composite" as const }]) {
+  it("MF15: a save in a composite dataset, or forged for another pipeline, is refused by the Conduit; nothing saved", async () => {
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
+    for (const person of [{ datasetKind: "composite" as const }]) {
       const editorView = await make(mapper());
       const page = (await editorView.get(MAP_ITEM("delivery"))).text;
       const bound = await bind(editorView, page, "delivered_at", "datetime", { m_col1: "delivered_at" });

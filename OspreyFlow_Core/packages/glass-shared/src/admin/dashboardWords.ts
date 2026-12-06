@@ -24,5 +24,8 @@ export function feedFreshness(d: DashboardIdentity): { text: string; failing: bo
   if (d.last_pulled) {
     return { text: `Pulled ${utc(d.last_pulled)} · ${cases} ${cases === 1 ? "case" : "cases"}`, failing: false };
   }
-  return { text: "Never pulled: no case has given it Viewer yet", failing: false };
+  // The cases chosen for it, where the reader may know them (FE10): chosen and not yet pulled, or none chosen; another unit's
+  // dashboard (`cases_read` null) says nothing of its cases.
+  const read = d.cases_read ?? null;
+  return { text: read !== null && read.length === 0 ? "Never pulled: no case is chosen for it yet" : "Never pulled yet", failing: false };
 }

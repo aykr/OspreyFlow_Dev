@@ -1,5 +1,5 @@
 {
-  "about": "Admin › dashboards, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=dashboards /admin?section=dashboards&remove=osprey-dashboard-orders /admin?section=dashboards&new=1",
+  "about": "Admin › dashboards, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=dashboards /admin?section=dashboards&cases=osprey-dashboard-orders /admin?section=dashboards&remove=osprey-dashboard-orders /admin?section=dashboards&new=1",
   "answers": [
     {
       "request": "GET /v1/admin/dashboards",
@@ -18,9 +18,35 @@
           "last_failure": null,
           "failed_at": null,
           "cases_pulled": 2,
-          "removal_pending": false
+          "removal_pending": false,
+          "cases_read": []
         }
       ]
+    },
+    {
+      "request": "GET /v1/admin/dashboards/osprey-dashboard-orders",
+      "status": 200,
+      "body": {
+        "client_id": "osprey-dashboard-orders",
+        "account_id": "svc-orders-0001",
+        "name": "orders",
+        "clearance": "OFFICIAL",
+        "org_unit": "North unit",
+        "receivable_handling_codes": [
+          "P"
+        ],
+        "last_pulled": "2026-11-28T09:15:00Z",
+        "last_failure": null,
+        "failed_at": null,
+        "cases_pulled": 2,
+        "removal_pending": false,
+        "cases_read": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/dashboards/osprey-dashboard-orders/cases",
+      "status": 200,
+      "body": []
     },
     {
       "request": "GET /v1/admin/dashboards/sign-in",

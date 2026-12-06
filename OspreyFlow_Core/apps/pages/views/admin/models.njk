@@ -53,9 +53,8 @@
 {% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error, href: "#key" if view.engine.takesKey else none }] }) }}
 {% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
 {% endif %}{% if view.tested %}{% set testedHtml %}<p>{{ tag({ text: words.connected if view.tested.ok else words.notConnected, kind: "good" if view.tested.ok else "bad" }) }} {{ view.tested.words }}</p>{% endset %}<div role="status">{{ notification({ html: testedHtml }) }}</div>
-{% endif %}<h2>{{ view.engine.label }} ({{ view.engine.name }})</h2>
-{% if view.engine.address %}<p>{{ view.engine.address }}</p>
-{% endif %}<h3>{{ words.keyHeading }}</h3>
+{% endif %}{% if view.engine.address %}<p>{{ view.engine.address }}</p>
+{% endif %}<h2>{{ words.keyHeading }}</h2>
 <p>{{ view.engine.stateWords }}{% if view.engine.keyNote %} {{ view.engine.keyNote }}{% endif %}</p>
 {% if view.engine.notMade %}<p role="note">{{ view.engine.notMade }}</p>
 {% endif %}{% if view.engine.takesKey %}<form method="post" action="{{ view.keyAction }}" autocomplete="off">
@@ -75,8 +74,7 @@
 <p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
 {% elif view.kind == "edit" %}
 {% set e = view.engine %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
-{% endif %}<h2>{{ words.editTitle(e.label) }}</h2>
-<p>{{ words.nameLabel(e.kind) }}: {{ e.name }}</p>
+{% endif %}<p>{{ words.nameLabel(e.kind) }}: {{ e.name }}</p>
 {% if e.kind != "provider" %}<p>{{ words.kindLabel }}: {{ words.kinds[e.kind] }}</p>
 {% endif %}<form method="post" action="{{ view.editAction }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -91,7 +89,6 @@
 </form>
 <p><a href="{{ view.engineHref }}">{{ words.backToEngine }}</a></p>
 {% elif view.kind == "new" %}
-<h2>{{ words.newTitle }}</h2>
 {% if view.localOnly %}<p>{{ words.localOnly }}</p>
 {% elif view.providers | length == 0 %}<p>{{ words.noProviders }}</p>
 {% else %}<p>{{ words.newLede }}</p>
@@ -99,8 +96,7 @@
 {% endif %}<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
 {% elif view.kind == "new-form" %}
 {% set p = view.entry %}{% if view.error %}{% set list = [{ text: view.error }] %}{% for m in view.models %}{% set list = (list.push({ text: m }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}
-{% endif %}<h2>{{ words.newFormTitle(p.label) }}</h2>
-{% if p.note %}<p>{{ p.note }}</p>
+{% endif %}{% if p.note %}<p>{{ p.note }}</p>
 {% endif %}<form method="post" action="{{ view.action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 {{ textField({ name: "label", label: words.labelLabel, value: p.label }) }}
@@ -116,7 +112,6 @@
 </form>
 <p><a href="{{ view.newHref }}">{{ words.newTitle }}</a></p>
 {% elif view.kind == "checked" %}
-<h2>{{ words.checkPassedTitle }}</h2>
 {% set checkedHtml %}<p>{{ view.words }}</p>{% if view.models | length > 1 %}<ul>{% for m in view.models %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}{% endset %}
 {{ notification({ html: checkedHtml, kind: "success" }) }}
 <form method="post" action="{{ view.addAction }}">
@@ -131,8 +126,7 @@
 </form>
 {% elif view.kind == "defaults" %}
 {% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
-{% endif %}<h2>{{ words.defaults }}</h2>
-<p>{{ words.defaultsLede }}</p>
+{% endif %}<p>{{ words.defaultsLede }}</p>
 <form method="post" action="{{ view.action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 {% for job in view.jobs %}{% set items = [] %}{% for c in job.choices %}{% set items = (items.push({ value: c.value, text: c.label, checked: c.chosen }), items) %}{% endfor %}
@@ -142,8 +136,7 @@
 <p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
 {% elif view.kind == "limits" %}
 {% set e = view.engine %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
-{% endif %}<h2>{{ words.limitsTitle(e.label) }}</h2>
-<p>{{ words.limitsLede(e.label) }}</p>
+{% endif %}<p>{{ words.limitsLede(e.label) }}</p>
 <form method="post" action="{{ view.action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 {{ textField({ name: "requests_per_minute", label: words.rpmLabel, value: e.limits.requests_per_minute, numeric: true, width: "short" }) }}
@@ -155,7 +148,6 @@
 </form>
 <p><a href="{{ view.engineHref }}">{{ words.backToEngine }}</a></p>
 {% elif view.kind == "remove-engine" %}
-<h2>{{ words.removeEngineTitle(view.engine.label) }}</h2>
 {{ warning({ text: words.removeEngineLede(view.engine.label) }) }}
 <form method="post" action="{{ view.removeAction }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -167,7 +159,6 @@
 <p role="alert">{{ view.words }}</p>
 <p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
 {% elif view.kind == "remove" %}
-<h2>{{ words.removeTitle(view.engine.label) }}</h2>
 {{ warning({ text: words.removeLede(view.engine.label) }) }}
 <form method="post" action="{{ view.removeAction }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

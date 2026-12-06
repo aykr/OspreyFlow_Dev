@@ -12,7 +12,6 @@ import type {
   AlertSuppressInput,
   AlertTeam,
   CompiledSentence,
-  HeldRow,
   ListSchedule,
   OntologySchema,
   PatternQuery,
@@ -203,19 +202,8 @@ export const retireRule = (a: AlertsApi, ruleId: string) =>
 export const readRuleAudit = (a: AlertsApi, offset: number, limit = 50) =>
   call<RuleAuditPage>(caseUrl(a.apiBaseUrl, a.investigationId, `rules/audit?offset=${offset}&limit=${limit}`), a.bearerToken, "Reading the rule audit");
 
-export const listHeldRows = (a: AlertsApi) =>
-  call<HeldRow[]>(caseUrl(a.apiBaseUrl, a.investigationId, "held-rows"), a.bearerToken, "Reading the held rows");
-
-export const rejectHeldRows = (a: AlertsApi, ids: string[], reason: string) =>
-  call<HeldRow[]>(caseUrl(a.apiBaseUrl, a.investigationId, "held-rows/reject"), a.bearerToken, "Rejecting the rows", { method: "POST", body: { ids, reason } });
-
-export const releaseHeldRows = (a: AlertsApi, recipeId: string, ids: string[], reason: string | null) =>
-  call<{ edges_created: number; nodes_created: number; rule_notes: string[]; withheld?: boolean }>(
-    caseUrl(a.apiBaseUrl, a.investigationId, `ingest/recipes/${encodeURIComponent(recipeId)}/held-rows/release`),
-    a.bearerToken,
-    "Releasing the rows",
-    { method: "POST", body: { ids, reason } },
-  );
+// Held rows are the dataset's (WP-DS item 3, Q1): read and decided in Load data, through `/v1/datasets/{dataset}/held-rows…`,
+// never through a case, so this client has none of them.
 
 // --- rules written as sentences (ADR-133 decisions 1 and 3, stage (b)) ---------------------------
 

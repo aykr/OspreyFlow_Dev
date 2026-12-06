@@ -113,12 +113,16 @@ export type Built = boolean;
 export type SizeBytes = number | null;
 export type BuiltAt = string | null;
 export type Basemaps = LocalBasemap[];
+export type Name = string;
+export type Source1 = string;
+export type UsedBy = string | null;
+export type Files = MapFolderFile[];
 export type GlyphsInstalled = boolean;
 export type GlyphFonts = string[];
 export type BuilderReady = boolean;
 export type BuilderState = string;
 export type Regions = string[];
-export type Name = string;
+export type Name1 = string;
 export type ProviderId1 = string;
 export type West = number;
 export type South = number;
@@ -136,6 +140,11 @@ export type Failed = string | null;
 export type Areas = PrefetchAreaView[];
 export type EveryHours = (6 | 24 | 168) | null;
 export type NextRunAt = string | null;
+export type Id2 = string;
+export type Label1 = string;
+export type Attribution1 = string;
+export type LicenceId = string;
+export type Approved = ApprovedServer[];
 
 /**
  * `GET /v1/admin/maps`.
@@ -148,6 +157,7 @@ export interface MapsAdminView {
   areas: Areas;
   schedule: PrefetchSchedule;
   next_run_at?: NextRunAt;
+  approved?: Approved;
   [k: string]: unknown;
 }
 /**
@@ -219,6 +229,7 @@ export interface PrefetchCache {
 }
 export interface BasemapState {
   basemaps: Basemaps;
+  files?: Files;
   glyphs_installed: GlyphsInstalled;
   glyph_fonts: GlyphFonts;
   builder_ready: BuilderReady;
@@ -237,6 +248,17 @@ export interface LocalBasemap {
   built_at?: BuiltAt;
   [k: string]: unknown;
 }
+/**
+ * A tile file in the service's map folder (WP part A, M1b: "Add a base map" from a tile
+ * file on this server): its name, the source a base map from it names, and the base map that
+ * uses it, if one does.
+ */
+export interface MapFolderFile {
+  name: Name;
+  source: Source1;
+  used_by?: UsedBy;
+  [k: string]: unknown;
+}
 export interface PrefetchAreaView {
   area: PrefetchArea;
   tiles: Tiles;
@@ -248,7 +270,7 @@ export interface PrefetchAreaView {
  * (ADR-147 decision 5). Degrees, WGS84; zooms inclusive.
  */
 export interface PrefetchArea {
-  name: Name;
+  name: Name1;
   provider_id: ProviderId1;
   west: West;
   south: South;
@@ -274,4 +296,15 @@ export interface PrefetchRun {
  */
 export interface PrefetchSchedule {
   every_hours?: EveryHours;
+}
+/**
+ * A tile server on the deployment's approved list (R105; ADR-147 Amendment 7), as *Admin ›
+ * Maps* offers it: its name, credit and licence; never its address or a key.
+ */
+export interface ApprovedServer {
+  id: Id2;
+  label: Label1;
+  attribution: Attribution1;
+  licence_id: LicenceId;
+  [k: string]: unknown;
 }

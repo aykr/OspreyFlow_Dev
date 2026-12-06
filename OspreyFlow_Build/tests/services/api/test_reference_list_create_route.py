@@ -13,8 +13,9 @@ The real app and the real `get_principal` run; the token resolver, the cases and
 - the import's `named` left as the live model's alone, so a list created without Make live cannot be given rows:
   `test_a_list_created_without_make_live_can_be_imported_into`;
 - a Lookup reading only the live model's lists: `test_a_lookup_reads_a_list_created_without_make_live`;
-- a list created, read or given rows through another dataset's id, or one that does not exist, told apart from a dataset
-  that does not exist: `test_another_datasets_list_is_never_readable`;
+- a list created, read or given rows through another dataset's id, or another unit's dataset, told apart from a dataset
+  that does not exist, or refused to a person of the dataset's unit none of whose cases loads into it (R90, R102):
+  `test_another_datasets_list_is_never_readable`;
 - a name the dataset already has made twice: `test_a_name_the_dataset_already_has_is_refused_in_words`;
 - the creation or the read unaudited: every case reads the audit.
 
@@ -107,11 +108,14 @@ def test_another_datasets_list_is_never_readable(world: SimpleNamespace) -> None
     assert through_c.status_code == 422 and "names no list" in through_c.text
     assert world.client.get("/v1/datasets/ds-c/reference-lists", headers=_as("engineer")).json() == []
     # A dataset not theirs, and one that does not exist: alike, and nothing created.
-    for person, dataset in (("stranger", "ds-a"), ("reader", "ds-a"), ("engineer", "no-such")):
+    for person, dataset in (("stranger", "ds-a"), ("engineer", "no-such")):
         for answer in (_create(world, person, dataset), world.client.get(f"/v1/datasets/{dataset}/reference-lists", headers=_as(person))):
             assert answer.status_code == 404, (person, dataset, answer.text)
             assert answer.content == b'{"detail":"not_found"}'
     assert [r["name"] for r in world.client.get(LISTS, headers=_as("engineer")).json()] == ["Depots"]
+    # The reader is of ds-a's unit, with no case loading into it: theirs all the same (R90, R102), so the list is read.
+    theirs_too = world.client.get(LISTS, headers=_as("reader"))
+    assert theirs_too.status_code == 200 and [r["name"] for r in theirs_too.json()] == ["Depots"], theirs_too.text
 
 
 def test_a_name_the_dataset_already_has_is_refused_in_words(world: SimpleNamespace) -> None:  # noqa: F811

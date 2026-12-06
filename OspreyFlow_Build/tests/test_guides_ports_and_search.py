@@ -156,7 +156,7 @@ def test_section_6a11_asks_about_opensearch_without_fine_grained_access_and_says
     q13 = text[text.index("13. **OpenSearch without fine-grained access control.**") :]
     q13 = q13[: q13.index("## ")]
     assert "admits one IAM role, the namespace's, with no fine-grained access control and no OpenSearch users?" in q13
-    assert ("OspreyFlow applies each reader's access in its own query to the index: the Conduit adds to every "
+    assert ("the service applies each reader's access in its own query to the index: the Conduit adds to every "
             "search, before it is sent, a filter that keeps only what the reader's clearance, handling codes and "
             "the case's datasets allow, and a document's text only for the unit that holds it") in q13  # fmt: skip
     assert "(`opensearch_signing: none`, section 6a.1)" in q13 and "two private subnets, in two availability zones" in q13

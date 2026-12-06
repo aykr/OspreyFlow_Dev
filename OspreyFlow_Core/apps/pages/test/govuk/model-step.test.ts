@@ -26,7 +26,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PATH = `/studio/model?case=${CASE_ID}`;
+const PATH = `/studio/model?dataset=${DATASET}`;
 const ME = "alice-1";
 const ELSE = "bob-2";
 const OPENED = "2026-11-20T09:30:00Z";
@@ -310,7 +310,7 @@ describe("the Model step (Scenario MS)", () => {
     expect(open?.method).toBe("post");
     expect(open?.action).toBe("/studio/model");
     expect(open?.buttons).toEqual(["Open a draft"]);
-    expect(open?.hidden["case"]).toBe(CASE_ID);
+    expect(open?.hidden["dataset"]).toBe(DATASET);
     expect(open?.hidden["_csrf"]).toBe(noDraft.signed.csrf);
     expect(open?.hidden["expected_version"]).toBeUndefined();
   });
@@ -323,7 +323,7 @@ describe("the Model step (Scenario MS)", () => {
     expect(save?.buttons).toEqual(["Save draft"]);
     // The person's copy was read at version 2; meanwhile their draft was made live and a later one opened (version 3).
     w.conduit.models.set(DATASET, { live: model({ state: "live", made_live_at: OPENED, made_live_by: ME }), draft: model({ version: 3, packs: { fibo: 1 }, extensions: [VESSEL, FLAG_STATE] }) });
-    const stale = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "7", pack_stix: "" });
+    const stale = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "7", pack_stix: "" });
     expect(stale.status).toBe(409);
     // The Conduit was sent the version of the copy, not one the page read for itself, and refused it in the store's words.
     const put = w.conduit.calls.filter((c) => c.method === "PUT");
@@ -341,7 +341,7 @@ describe("the Model step (Scenario MS)", () => {
     // Nothing was changed in the Conduit.
     expect(w.conduit.models.get(DATASET)?.draft?.packs).toEqual({ fibo: 1 });
     // The same form sent again with the version it now carries saves, and the typed pins are the draft's.
-    const again = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "3", expected_revision: REV, pack_fibo: "", pack_niem: "7", pack_stix: "" });
+    const again = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "3", expected_revision: REV, pack_fibo: "", pack_niem: "7", pack_stix: "" });
     expect(again.status).toBe(200);
     expect(w.conduit.models.get(DATASET)?.draft?.packs).toEqual({ niem: 7 });
     expect(textOf(placeOf(again.text))).toContain("Draft saved as version 3. Nothing that runs has changed.");
@@ -352,20 +352,20 @@ describe("the Model step (Scenario MS)", () => {
 
   it("MS9: a pin that is not a whole number is refused in words with nothing sent, and what was typed is kept; a draft that is gone says so", async () => {
     const w = await mine();
-    const bad = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "two", pack_niem: "3", pack_stix: "" });
+    const bad = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "two", pack_niem: "3", pack_stix: "" });
     expect(bad.status).toBe(422);
     expect(alertOf(bad.text)).toContain("The version of the Financial fraud and AML (FIBO) pack must be a whole number of 1 or more, or blank.");
     expect(typed(bad.text, "pack_fibo")).toBe("two");
     expect(w.conduit.calls.filter((c) => c.method === "PUT")).toEqual([]);
     for (const version of ["", "0", "-3", "two", "1.5"]) {
-      const res = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: version, pack_niem: "3" });
+      const res = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: version, pack_niem: "3" });
       expect(res.status, version).toBe(400);
       expect(textOf(placeOf(res.text))).toContain("That request was not understood.");
     }
     expect(w.conduit.calls.filter((c) => c.method === "PUT")).toEqual([]);
     // A form that is not the page's own, with a revision missing or not one the Conduit makes, is sent nowhere.
     for (const revision of [undefined, "", "has space", "x".repeat(65), "<b>"]) {
-      const fields: Record<string, string> = { case: CASE_ID, action: "save", expected_version: "2", pack_niem: "3" };
+      const fields: Record<string, string> = { dataset: DATASET, action: "save", expected_version: "2", pack_niem: "3" };
       if (revision !== undefined) fields["expected_revision"] = revision;
       const res = await w.post("/studio/model", fields);
       expect(res.status, String(revision)).toBe(400);
@@ -377,7 +377,7 @@ describe("the Model step (Scenario MS)", () => {
   it("MS9: a save after the draft was discarded elsewhere, the most out-of-date copy there is, is sent, refused by the Conduit, and says the copy is out of date and keeps what was typed", async () => {
     const w = await mine();
     w.conduit.models.set(DATASET, { live: live(), draft: null });
-    const gone = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "4", pack_stix: "5" });
+    const gone = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "4", pack_stix: "5" });
     expect(gone.status).toBe(409);
     // The page did not decide for the Conduit: the save was sent, with the copy's own version and revision, and refused there.
     const put = w.conduit.calls.filter((c) => c.method === "PUT");
@@ -405,12 +405,12 @@ describe("the Model step (Scenario MS)", () => {
     expect(first?.hidden["expected_version"]).toBe("2");
     expect(first?.hidden["expected_revision"]).toBe(REV);
     // The same copy in two tabs: the first saves, and the draft is still version 2.
-    const one = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "5", pack_stix: "" });
+    const one = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "5", pack_stix: "" });
     expect(one.status).toBe(200);
     const after = w.conduit.models.get(DATASET)?.draft;
     expect(after?.version).toBe(2);
     expect(after?.revision).not.toBe(REV);
-    const second = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "8", pack_stix: "" });
+    const second = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_fibo: "", pack_niem: "8", pack_stix: "" });
     expect(second.status).toBe(409);
     const puts = w.conduit.calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}") as Record<string, unknown>);
     expect(puts.map((p) => p["expected_revision"])).toEqual([REV, REV]);
@@ -428,7 +428,7 @@ describe("the Model step (Scenario MS)", () => {
     expect(form?.hidden["expected_revision"]).toBe(REV);
     // Discarded and opened again elsewhere: the same version number (the live version did not move), another draft.
     w.conduit.models.set(DATASET, { live: live(), draft: model({ revision: "rev-opened-again" }) });
-    const stale = await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV });
+    const stale = await w.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV });
     expect(stale.status).toBe(409);
     expect(w.conduit.calls.filter((c) => c.method === "DELETE").map((c) => [c.query.get("expected_version"), c.query.get("expected_revision")])).toEqual([["2", REV]]);
     expect(alertOf(stale.text)).toContain("Your copy of the draft was out of date: it was saved again, or discarded and opened again, after you read it (it is still version 2). Nothing was discarded.");
@@ -439,7 +439,7 @@ describe("the Model step (Scenario MS)", () => {
   it("MS9: a save refused because the draft is now another person's still says the copy is out of date, tells nothing of the draft's content, and keeps what was typed", async () => {
     const w = await mine();
     w.conduit.models.set(DATASET, { live: live(), draft: model({ created_by: ELSE, revision: "rev-bobs", extensions: [ext({ name: SECRET, pole_class: "person", identifiers: ["secret_id"] })] }) });
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "6" });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "6" });
     expect(res.status).toBe(409);
     expect(alertOf(res.text)).toContain("Your copy of the draft was out of date");
     expect(alertOf(res.text)).toContain(`only ${ELSE} can save into, replace or discard it`);
@@ -455,7 +455,7 @@ describe("the Model step (Scenario MS)", () => {
     expect(discard?.hidden["expected_version"]).toBe("2");
     expect(discard?.buttons).toEqual(["Discard draft"]);
     w.conduit.models.set(DATASET, { live: live(), draft: model({ version: 3 }) });
-    const stale = await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV });
+    const stale = await w.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV });
     expect(stale.status).toBe(409);
     const deleted = w.conduit.calls.filter((c) => c.method === "DELETE");
     expect(deleted.map((c) => c.query.get("expected_version"))).toEqual(["2"]);
@@ -463,7 +463,7 @@ describe("the Model step (Scenario MS)", () => {
     expect(alertOf(stale.text)).toContain("read it again before changing it");
     expect(w.conduit.models.get(DATASET)?.draft?.version).toBe(3);
     expect(formFor(stale.text, "discard")?.hidden["expected_version"]).toBe("3");
-    const current = await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "3", expected_revision: REV });
+    const current = await w.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "3", expected_revision: REV });
     expect(current.status).toBe(200);
     expect(w.conduit.models.get(DATASET)?.draft).toBeNull();
     expect(textOf(placeOf(current.text))).toContain("Draft discarded. Nothing that runs has changed.");
@@ -473,13 +473,13 @@ describe("the Model step (Scenario MS)", () => {
 
   it("MS10: a draft is opened by a form, and a second is refused in the store's words", async () => {
     const w = await mine(null, live());
-    const opened = await w.post("/studio/model", { case: CASE_ID, action: "open" });
+    const opened = await w.post("/studio/model", { dataset: DATASET, action: "open" });
     expect(opened.status).toBe(200);
     expect(w.conduit.models.get(DATASET)?.draft?.version).toBe(2);
     expect(w.conduit.models.get(DATASET)?.draft?.created_by).toBe(ME);
     expect(textOf(placeOf(opened.text))).toContain("Draft opened as version 2.");
     expect(formFor(opened.text, "save")?.hidden["expected_version"]).toBe("2");
-    const second = await w.post("/studio/model", { case: CASE_ID, action: "open" });
+    const second = await w.post("/studio/model", { dataset: DATASET, action: "open" });
     expect(second.status).toBe(409);
     expect(alertOf(second.text)).toContain("this dataset already has a draft, version 2: save or discard it first");
     expect(w.conduit.models.get(DATASET)?.draft?.version).toBe(2);
@@ -496,9 +496,9 @@ describe("the Model step (Scenario MS)", () => {
     expect(formFor(page.text, "discard")).toBeUndefined();
     // The forms are only words about who may act: the Conduit refuses a forged request all the same (rules 3 and 4).
     for (const fields of [
-      { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "9" } as Record<string, string>,
-      { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV },
-      { case: CASE_ID, action: "open" },
+      { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "9" } as Record<string, string>,
+      { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV },
+      { dataset: DATASET, action: "open" },
     ]) {
       const res = await w.post("/studio/model", fields);
       expect(res.status, fields.action).toBe(409);
@@ -519,13 +519,15 @@ describe("the Model step (Scenario MS)", () => {
     const w = await make(person({ id: ME }), [stranger]);
     w.conduit.models.set(DATASET, { live: live(), draft: model() });
     w.conduit.models.set("secret-ds", { live: live({ dataset_id: "secret-ds" }), draft: model({ dataset_id: "secret-ds", extensions: [ext({ name: SECRET })] }) });
-    const unknown = await w.get(`${PATH}&dataset=no-such-dataset`);
-    const forbidden = await w.get(`${PATH}&dataset=secret-ds`);
+    const unknown = await w.get("/studio/model?dataset=no-such-dataset");
+    const forbidden = await w.get("/studio/model?dataset=secret-ds");
     expect(forbidden.status).toBe(unknown.status);
     expect(unnonced(forbidden.text)).toBe(unnonced(unknown.text));
+    // A dataset not of the unit's is the frame's one refusal (R102, FC14): no place is drawn, and nothing of it is read.
+    expect(unknown.status).toBe(404);
+    expect(w.conduit.calls.filter((c) => c.path.includes("secret-ds") || c.path.includes("no-such-dataset"))).toEqual([]);
     for (const page of [unknown, forbidden]) {
-      expect(textOf(placeOf(page.text))).toContain(REFUSED);
-      expect(textOf(page.text)).toContain("None of your cases loads into that dataset, so the Studio cannot open on it.");
+      expect(textOf(page.text)).toContain("You can't open that dataset, or it does not exist.");
       expect(page.text).not.toContain("<table");
       expect(echoProblems(page.text, ["Secret", "secret-ds", "no-such-dataset", SECRET, "Berth", "Vessel"])).toEqual([]);
     }
@@ -548,9 +550,9 @@ describe("the Model step (Scenario MS)", () => {
     }
     // A save, a discard and an open by a person without the right, or for a dataset not theirs, are refused in the same words and write nothing.
     for (const fields of [
-      { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "9" } as Record<string, string>,
-      { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV },
-      { case: CASE_ID, action: "open" },
+      { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "9" } as Record<string, string>,
+      { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV },
+      { dataset: DATASET, action: "open" },
     ]) {
       for (const who of [noRight, gone]) {
         const res = await who.post("/studio/model", fields);
@@ -561,12 +563,12 @@ describe("the Model step (Scenario MS)", () => {
         expect(who.conduit.models.get(DATASET)?.draft).toEqual(model());
       }
     }
-    // A request that names a case the person does not hold is the same sentence as for any other reason, and asks for nothing written.
-    const elsewhere = await w.post("/studio/model", { case: "case-not-mine", action: "discard", expected_version: "2", expected_revision: REV });
-    expect(textOf(placeOf(elsewhere.text))).toContain(REFUSED);
+    // A request that names a dataset not of the unit's is the frame's one refusal (R102, FC14), and asks for nothing written.
+    const elsewhere = await w.post("/studio/model", { dataset: "dataset-not-mine", action: "discard", expected_version: "2", expected_revision: REV });
+    expect(elsewhere.status).toBe(404);
+    expect(textOf(elsewhere.text)).toContain("You can't open that dataset, or it does not exist.");
     expect(w.conduit.calls.filter((c) => c.method === "DELETE")).toEqual([]);
-    // (The frame's own switch form carries the case id the person's request named, as it does for every Studio page; no dataset's id is echoed.)
-    expect(echoProblems(elsewhere.text, [DATASET, "Vessel", "Berth"].filter((word) => word !== DATASET))).toEqual([]);
+    expect(echoProblems(elsewhere.text, ["dataset-not-mine", "Vessel", "Berth"])).toEqual([]);
   });
 
   it("MS13: a model that could not be read, or a save that failed, is said in an alert and never drawn as an empty model", async () => {
@@ -587,18 +589,18 @@ describe("the Model step (Scenario MS)", () => {
     // A save that failed says so, changes nothing and keeps what was typed; so does a discard and an open.
     const saving = await mine();
     saving.conduit.failing.add("/model/draft");
-    const failedSave = await saving.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "5" });
+    const failedSave = await saving.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "5" });
     expect(failedSave.status).toBe(502);
     expect(alertOf(failedSave.text)).toContain(SAVE_FAILED);
     expect(typed(failedSave.text, "pack_niem")).toBe("5");
     expect(saving.conduit.models.get(DATASET)?.draft?.packs).toEqual({ niem: 3 });
-    const failedDiscard = await saving.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV });
+    const failedDiscard = await saving.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV });
     expect(failedDiscard.status).toBe(502);
     expect(alertOf(failedDiscard.text)).toContain("The draft could not be discarded just now. Nothing was changed. Try again in a few minutes.");
     expect(saving.conduit.models.get(DATASET)?.draft?.version).toBe(2);
     const opener = await mine(null, live());
     opener.conduit.failing.add("/model/draft");
-    const failedOpen = await opener.post("/studio/model", { case: CASE_ID, action: "open" });
+    const failedOpen = await opener.post("/studio/model", { dataset: DATASET, action: "open" });
     expect(failedOpen.status).toBe(502);
     expect(alertOf(failedOpen.text)).toContain("The draft could not be opened just now. Nothing was changed. Try again in a few minutes.");
     // A Conduit that is not there at all is the same as one that fails.
@@ -615,14 +617,14 @@ describe("the Model step (Scenario MS)", () => {
   it("MS13: the store's words are shown as text and only when the Conduit says they are a model refusal; any other 409 says nothing of its own", async () => {
     const w = await mine();
     w.conduit.nextModelRefusal = "<b>bold</b> <script>run()</script> words";
-    const escaped = await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV });
+    const escaped = await w.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV });
     expect(escaped.status).toBe(409);
     expect(alertOf(escaped.text)).toContain("<b>bold</b> <script>run()</script> words");
     expect(placeOf(escaped.text)).not.toContain("<b>bold</b>");
     expect(escaped.text).not.toMatch(/<script>run\(\)/);
     // A 409 that is not the store's (another code) says nothing of its own: the page's sentence, with the Conduit's words nowhere.
     w.conduit.nextOtherConflict = "Internal words about owners and keys";
-    const other = await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV });
+    const other = await w.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV });
     expect(other.status).toBe(409);
     expect(alertOf(other.text)).toContain("The draft was refused (409).");
     expect(echoProblems(other.text, ["Internal words", "owner_needed"])).toEqual([]);
@@ -639,7 +641,7 @@ describe("the Model step (Scenario MS)", () => {
       expect(form.method).toBe("post");
       expect(form.action).toBe("/studio/model");
       expect(form.hidden["_csrf"]).toBe(w.signed.csrf);
-      expect(form.hidden["case"]).toBe(CASE_ID);
+      expect(form.hidden["dataset"]).toBe(DATASET);
       expect(form.hidden["expected_version"]).toBe("2");
       expect(form.buttons).toHaveLength(1);
     }
@@ -657,8 +659,8 @@ describe("the Model step (Scenario MS)", () => {
 
   it("MS15: the word is Pipeline, never recipe, anywhere a person reads, whatever the page is saying", async () => {
     const w = await mine();
-    const stale = (): Promise<{ text: string }> => w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "1", expected_revision: REV, pack_niem: "3" });
-    const pages = [await w.get(PATH), await stale(), await w.get(`${PATH}&dataset=no-such-dataset`), await w.post("/studio/model", { case: CASE_ID, action: "nonsense" })];
+    const stale = (): Promise<{ text: string }> => w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "1", expected_revision: REV, pack_niem: "3" });
+    const pages = [await w.get(PATH), await stale(), await w.get("/studio/model?dataset=no-such-dataset"), await w.post("/studio/model", { dataset: DATASET, action: "nonsense" })];
     w.conduit.failing.add("/model");
     pages.push(await w.get(PATH));
     for (const page of pages) expect(wordsProblems(page.text)).toEqual([]);
@@ -669,7 +671,7 @@ describe("the Model step (Scenario MS)", () => {
   it("MS16: the Conduit is asked as the person, with their bearer and nothing of the browser's; a post needs its token; signed out is sent to sign-in; the Model place is a link to this page", async () => {
     const w = await mine();
     await w.get(PATH).set("X-CSRF-Token", w.signed.csrf).set("Origin", "https://evil.test");
-    await w.post("/studio/model", { case: CASE_ID, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "3" });
+    await w.post("/studio/model", { dataset: DATASET, action: "save", expected_version: "2", expected_revision: REV, pack_niem: "3" });
     const asked = w.conduit.calls.map((c) => `${c.method} ${c.path}`);
     expect(asked).toContain(`GET /v1/datasets/${DATASET}/model`);
     expect(asked).toContain(`PUT /v1/datasets/${DATASET}/model/draft`);
@@ -684,7 +686,7 @@ describe("the Model step (Scenario MS)", () => {
     // A post with no token, or a wrong one, is refused and asks the Conduit nothing; it changes nothing.
     const before = w.conduit.calls.length;
     for (const csrf of [false, "not-the-token"] as const) {
-      const res = await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "2", expected_revision: REV }, csrf);
+      const res = await w.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "2", expected_revision: REV }, csrf);
       expect(res.status, String(csrf)).toBe(403);
       expect(res.text).not.toContain("<table");
     }
@@ -697,43 +699,46 @@ describe("the Model step (Scenario MS)", () => {
       expect(res.status, path).toBe(302);
       expect(res.headers["location"]).toBe("/session/sign-in");
     }
-    const post = await request(anon.app).post("/studio/model").type("form").send({ _csrf: "x", case: CASE_ID, action: "open" });
+    const post = await request(anon.app).post("/studio/model").type("form").send({ _csrf: "x", dataset: DATASET, action: "open" });
     expect([302, 403]).toContain(post.status);
     expect(anon.conduit.calls).toEqual([]);
-    // No case: the frame says to open one, and nothing of the model is asked.
-    const bare = await mine();
+    // No dataset of the unit's: the frame says so, and nothing of the model is asked.
+    const bare = await make(person({ id: ME, cases: [], unitDatasets: [] }));
     const none = await bare.get("/studio/model");
-    expect(textOf(none.text)).toContain("Open a case to load data");
+    expect(textOf(none.text)).toContain("Your unit has no dataset to load data into yet.");
     expect(bare.conduit.calls.filter((c) => c.path.includes("/model"))).toEqual([]);
     // The place is a link to the page (no longer to the workspace), the open one marked, and no other method is answered.
-    const frame = await w.get(`/studio/releases?case=${CASE_ID}`);
-    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
-    const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "1 Model");
-    expect(model?.[1]).toContain(`href="/studio/model?case=${CASE_ID}"`);
+    const frame = await w.get(`/studio/releases?dataset=${DATASET}`);
+    // FE9: the model's leaf in Load data's side navigation, and its step in the strip, open this page.
+    const nav = /<nav\b[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
+    // A leaf's link, its words then (FE9) the ↗ some carry, hidden from a screen reader.
+    const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)(?:<span aria-hidden="true">[^<]*<\/span>)?<\/a>/g)].find((m) => m[2] === "The model: draft and make live");
+    expect(model?.[1]).toContain(`href="/studio/model?dataset=${DATASET}"`);
     expect(model?.[1]).not.toContain("data-opens-model");
-    const here = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec((await w.get(PATH)).text)?.[1] ?? "";
-    expect(here).toMatch(/<a [^>]*href="\/studio\/model\?case=[^"]*"[^>]*aria-current="page"[^>]*>1 Model/);
-    expect((await w.post("/studio/model", { case: CASE_ID, action: "nonsense" })).status).toBe(400);
+    const here = (await w.get(PATH)).text;
+    expect(here).toContain('<strong class="app-side-nav__current" aria-current="page">The model: draft and make live<span aria-hidden="true"> ↗</span></strong>');
+    expect(here).toMatch(/<a href="\/studio\/model\?dataset=[^"]*" aria-current="step">Domain model<\/a>/);
+    expect((await w.post("/studio/model", { dataset: DATASET, action: "nonsense" })).status).toBe(400);
     const put = await request(w.app).put("/studio/model").set("Cookie", w.signed.cookie).type("form").send({ _csrf: w.signed.csrf });
     expect(put.status).toBe(404);
   });
 
   it("MS17: every control is a native tab stop with a label: no handler, no tab stop above 0, no inline script or style, and no control but the frame's, a label's input and a form's button", async () => {
     const w = await mine();
-    for (const path of [PATH, `${PATH}&dataset=no-such-dataset`, "/studio/model"]) {
+    for (const path of [PATH, "/studio/model?dataset=no-such-dataset", "/studio/model"]) {
       expect(controlProblems((await w.get(path)).text), path).toEqual([]);
     }
     const res = await w.get(PATH);
     // Beyond the frame's own controls the place adds only forms, their labelled inputs and their buttons, the one link to make the
     // draft live (slice IS2b), the one to the version history (slice IS2c1) and the one to the reference lists (slice IS2c2): no
     // other link, no select or script.
-    const makeLive = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=make-live">Make this draft live<\/a>/;
-    const history = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=versions">See the version history<\/a>/;
+    const makeLive = /<a class="govuk-link" href="\/studio\/model\?dataset=[^"&]*&amp;view=make-live">Make this draft live<\/a>/;
+    const history = /<a class="govuk-link" href="\/studio\/model\?dataset=[^"&]*&amp;view=versions">See the version history<\/a>/;
     expect(placeOf(res.text)).toMatch(makeLive);
     // The three panels (batch 1, slice 15): the reference lists' page, See the impact and Make live, and the versions.
-    const lists = /<a href="\/studio\/model\?case=[^"&]*&amp;view=lists">Reference lists, and adding one from a file<\/a>/;
-    const impact = /<a href="\/studio\/model\?case=[^"&]*&amp;view=make-live">See the impact and make it live<\/a>/;
-    const versions = /<a href="\/studio\/model\?case=[^"&]*&amp;view=versions">Versions, newest first<\/a>/;
+    const lists = /<a href="\/studio\/model\?dataset=[^"&]*&amp;view=lists">Reference lists, and adding one from a file<\/a>/;
+    const impact = /<a href="\/studio\/model\?dataset=[^"&]*&amp;view=make-live">See the impact and make it live<\/a>/;
+    const versions = /<a href="\/studio\/model\?dataset=[^"&]*&amp;view=versions">Versions, newest first<\/a>/;
     expect(placeOf(res.text)).toMatch(history);
     for (const link of [lists, impact, versions]) expect(placeOf(res.text)).toMatch(link);
     expect([makeLive, history, lists, impact, versions].reduce((html, link) => html.replace(link, ""), placeOf(res.text))).not.toMatch(/<(?:select|textarea|a)\b/i);
@@ -741,7 +746,7 @@ describe("the Model step (Scenario MS)", () => {
     // no switch (slice 14).
     expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="(?:text|radio|checkbox)")/i);
     expect(res.text).not.toMatch(/Content-Security-Policy[^>]*unsafe-inline/i);
-    for (const refused of [await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "9", expected_revision: REV }), await w.get(`${PATH}&dataset=no-such-dataset`)]) {
+    for (const refused of [await w.post("/studio/model", { dataset: DATASET, action: "discard", expected_version: "9", expected_revision: REV }), await w.get("/studio/model?dataset=no-such-dataset")]) {
       expect(controlProblems(refused.text)).toEqual([]);
     }
   });
@@ -834,7 +839,7 @@ describe("the Model step (Scenario MS)", () => {
     // The words and the echo checks.
     expect(wordsProblems(real.replace("Draft", "Recipe draft")).join("; ")).toMatch(/recipe/);
     expect(wordsProblems(real.replace(/<caption\b/, '<caption aria-label="recipe"')).join("; ")).toMatch(/recipe/);
-    const refused = (await w.get(`${PATH}&dataset=no-such-dataset`)).text;
+    const refused = (await w.get("/studio/model?dataset=no-such-dataset")).text;
     expect(echoProblems(refused, ["no-such-dataset", "Vessel"])).toEqual([]);
     expect(echoProblems(refused.replace("</main>", "<p>no-such-dataset</p></main>"), ["no-such-dataset"]).join("; ")).toContain("no-such-dataset");
     // An unusable bearer, so the person's own token is no part of any page.
@@ -846,15 +851,15 @@ describe("the Model step (Scenario MS)", () => {
 describe("the Model step on the GOV.UK tree: what that tree adds", () => {
   it("MS16: on the GOV.UK tree the Model tab is this page, marked here, and asks the workspace for nothing; the dataset map's model words are a link to it", async () => {
     const w = await mine();
-    const map = await w.get(`/studio/dataset-map?case=${CASE_ID}`);
-    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
-    const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith("1 Model"));
-    expect(tab?.[1]).toContain(`href="/studio/model?case=${CASE_ID}"`);
+    const map = await w.get(`/studio/dataset-map?dataset=${DATASET}`);
+    const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
+    const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith("Domain model"));
+    expect(tab?.[1]).toContain(`href="/studio/model?dataset=${DATASET}"`);
     expect(tab?.[1]).not.toContain("data-opens-model");
-    expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
+    expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?dataset=${DATASET}">The model: draft and make live</a>.`);
     const here = await w.get(PATH);
     expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
-    expect(here.text).toMatch(/<a href="\/studio\/model\?case=[^"]*" aria-current="page">1 Model<\/a>/);
+    expect(here.text).toMatch(/<a href="\/studio\/model\?dataset=[^"]*" aria-current="step">Domain model<\/a>/);
   });
 
   it("MS1: the tables and forms are the GOV.UK tree's: govuk-table, labelled govuk-input fields in a fieldset, govuk-button; no Default class in the page", async () => {

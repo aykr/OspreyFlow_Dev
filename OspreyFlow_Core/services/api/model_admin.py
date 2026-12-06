@@ -1004,7 +1004,7 @@ KIND_WORDS: dict[tuple[str, str], str] = {
         "or ask the gateway's owners about its limits."
     ),
     ("gateway", "request_refused"): (
-        "Your organisation's AI gateway refused the request in a form OspreyFlow does not read "
+        "Your organisation's AI gateway refused the request in a form the service does not read "
         "(not an OpenAI-compatible answer): something in front of it may have refused it. Check "
         "the address and the model name with the gateway's owners."
     ),

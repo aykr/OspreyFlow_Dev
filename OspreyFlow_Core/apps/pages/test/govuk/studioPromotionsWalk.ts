@@ -9,13 +9,13 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type { FakeConduit, Person } from "../support/fakeConduit.js";
-import { ALL_RIGHTS, CASE_ID, caseRow } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, caseRow, DATASET } from "../support/studioWorld.js";
 import { OWN_WORDS, promotion, seedPromotions } from "./promotionsConduit.js";
 import { DELETED_WORDS, seedRemovedLayers } from "./removedLayersConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-export const PATH = `/studio/runs/promotions?case=${CASE_ID}`;
+export const PATH = `/studio/runs/promotions?dataset=${DATASET}`;
 
 export const PROMOTIONS_PERSON: Partial<Person> = { cases: [caseRow({ domains: [] })], proposals: [], rights: [...ALL_RIGHTS, "review_promotions", "investigate"] };
 

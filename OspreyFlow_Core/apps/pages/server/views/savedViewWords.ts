@@ -64,6 +64,8 @@ export const SAVED_VIEW_WORDS = {
   unnamed: (type: string): string => `${/^[AEIOU]/i.test(type) ? "An" : "A"} ${type} with no name`,
   toCase: "Back to this case",
   back: "Back to Home",
+  /** R103: what a reader without the right to investigate was doing, in the right page's sentence (REQ-044). */
+  rightDoing: "open the case's saved view",
 } as const;
 
 /** The words the graph module reads from the page's data block (decision 1: a module's words come from the page). */

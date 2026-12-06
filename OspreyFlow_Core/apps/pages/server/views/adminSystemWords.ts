@@ -6,6 +6,7 @@
  * "not answering", or its notice. An engine's key is said as present, Yes or No, from the route's yes or no alone; nothing else of an
  * engine is read. A body that is not the shape the page draws from is not a view (rule 2). Plain words, British English.
  */
+import { SERVICE } from "../serviceName.js";
 import { OWNERS_MAY_BE, contractWords, convertedWords, formatNumber, updateWords } from "@ospreyflow/glass-shared";
 
 export const ADMIN_SYSTEM_WORDS = {
@@ -23,7 +24,7 @@ export const ADMIN_SYSTEM_WORDS = {
   no: "No",
   enginesNote: "Engines, each job's default and their keys are changed in Admin › Models, or with ospreyflow models on the deployment's host.",
   version: "Version",
-  versionLine: (version: string): string => `OspreyFlow ${version}`,
+  versionLine: (version: string): string => `${SERVICE} ${version}`,
   release: (latest: string): string => `The ${latest} release`,
   whatIsNew: (latest: string): string => `What is new in ${latest}`,
   highestMarking: "Highest marking",

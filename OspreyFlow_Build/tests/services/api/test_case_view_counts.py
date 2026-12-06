@@ -28,7 +28,7 @@ What a mistake here would do, and the case that fails for it (each also shown re
 - `missing` handing anyone, creator or reader, the hidden number (chosen less shown):
   `test_no_number_includes_what_the_asker_may_not_see` (a node re-marked above them after the save,
   one in a dataset the case does not read, one gone from the store, their own clearance lowered;
-  each for the creator, a reader and a viewer), red with `missing_for` returning the difference
+  each for the creator and a reader), red with `missing_for` returning the difference
   (`test_the_missing_check_fails_with_the_difference_put_back`);
 - `missing` telling an id that does not exist from one that exists and is hidden, which lets the
   creator probe for hidden nodes: `test_a_missing_id_and_a_hidden_one_answer_alike`, red with
@@ -36,7 +36,9 @@ What a mistake here would do, and the case that fails for it (each also shown re
   (`test_the_probe_check_fails_with_an_existence_count`);
 - a batch expansion's view counting what its requester could read when it was saved:
   `test_a_batch_view_counts_what_its_requester_may_see_now`, red with `visible_chosen` returning
-  the stored length (`test_the_batch_check_fails_with_the_stored_length`).
+  the stored length (`test_the_batch_check_fails_with_the_stored_length`);
+- a Reports viewer opening a saved view at all, or learning a count from the refusal (R103):
+  `test_a_reports_viewer_opens_no_view_and_learns_no_count`.
 """
 
 from __future__ import annotations
@@ -251,8 +253,9 @@ CHANGES = {
     "deleted": _deleted,
     "their_own_clearance_lowered": _lowered,
 }
-#: The creator, a reader (Editor) and a Viewer who may read what the creator may.
-ASKERS = ("alice", "bob", "rita")
+#: The creator and a reader (Editor). A Reports viewer opens no view since R103 (her refusal is
+#: `test_a_reports_viewer_opens_no_view_and_learns_no_count`).
+ASKERS = ("alice", "bob")
 
 
 def _after_a_change(
@@ -332,6 +335,18 @@ def test_the_probe_check_fails_with_an_existence_count(
     absent = _saved(shared=True, node_ids=["open", "never-held"], name="Absent")
     hidden = _saved(shared=True, node_ids=["open", "elsewhere"], name="Hidden")
     assert _opened("alice", absent)["missing"] != _opened("alice", hidden)["missing"]
+
+
+def test_a_reports_viewer_opens_no_view_and_learns_no_count(world: _World) -> None:
+    """R103 (ADR-112 Amendment 10): a case's saved views ask `investigate`, which a Reports viewer
+    does not hold. Rita (SECRET, a Viewer of the case by R90) is refused the list and the view
+    alike, by the right, and no answer of hers carries a count of any kind."""
+    view_id = _saved(shared=True)
+    for path in (VIEWS, f"{VIEWS}/{view_id}"):
+        answer = _as("rita").get(path)
+        assert answer.status_code == 403, (path, answer.text)
+        assert answer.json() == {"detail": {"error": "right_required", "right": "investigate"}}
+        assert "chosen" not in answer.text and "missing" not in answer.text
 
 
 # --- a batch expansion's view -----------------------------------------------------------------

@@ -100,7 +100,7 @@ function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/c
 
 /** Where each page's Ask goes: the Ask page, but on the graph page, which opens Ask beside the graph (R50 B; `graph-ask.test.ts`). */
 const askHrefOf = (path: string, caseId: string): string =>
-  path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open#graph-ask` : `/cases/ask?case=${caseId}`;
+  path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open` : `/cases/ask?case=${caseId}`;
 
 /** `described`: the page is whole, so the Ask link's description (said by the frame or the Ask panel, not the bar) is on it. */
 function expectAsk(bar: Element, href: string, name: string, described = true): void {
@@ -131,7 +131,8 @@ describe("the case bar on every case page (R50 B)", () => {
   it("B8B2: Home, Admin, Help, the case list and a page outside /cases naming a case have no bar", async () => {
     const pages: [string, Recording | string][] = [
       ["/", "home"],
-      ["/admin", "batch8-admin"],
+      // The index's cards each read their section's own route for their line (AX20): the index recording answers those.
+      ["/admin", joined("batch8-admin", "admin-index")],
       ["/help?case=c-quay", "batch8-admin"],
       ["/cases", "batch8-cases-list"],
     ];

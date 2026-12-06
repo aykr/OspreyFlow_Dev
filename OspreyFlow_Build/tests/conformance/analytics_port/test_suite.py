@@ -1030,6 +1030,80 @@ async def test_unauthorised_inherited_event_matches_a_corpus_without_it(
         assert (await adapter.histogram(req, CLEARED)).total == 2
 
 
+# --- a case's datasets' loads (WP-DS item 4; ADR-140 Amendment 25, approved) ---------------------
+#
+# A load carries no case: its events are written under its dataset's scope. A case reads its own
+# events and those of the datasets it reads, named server-side in `dataset_scopes`.
+
+
+async def test_a_case_reads_the_load_events_of_the_datasets_it_names(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    events = [
+        _event(occurred_at=now, investigation_scope=INVESTIGATION),
+        _event(occurred_at=now, investigation_scope="ds-read"),
+        _event(occurred_at=now, investigation_scope="ds-read"),
+        _event(occurred_at=now, investigation_scope="ds-other"),
+    ]
+    async with factory.context(events) as adapter:
+        own = HistogramRequest(filter=_filter(), interval_seconds=3600)
+        assert (await adapter.histogram(own, CLEARED)).total == 1
+        with_data = HistogramRequest(filter=_filter(dataset_scopes=["ds-read"]), interval_seconds=3600)
+        assert (await adapter.histogram(with_data, CLEARED)).total == 3
+        listed = await adapter.list_events(
+            EventListRequest(filter=_filter(dataset_scopes=["ds-read"]), offset=0, limit=50),
+            CLEARED,
+        )
+        assert listed.total == 3
+
+
+async def test_a_datasets_load_events_obey_every_other_predicate(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    early = datetime(2026, 1, 1, 9, tzinfo=UTC)
+    late = datetime(2026, 1, 1, 15, tzinfo=UTC)
+    events = [
+        _event(occurred_at=late, edge_id="ab", investigation_scope="ds-read"),
+        _event(occurred_at=early, edge_id="ab", investigation_scope="ds-read"),
+        _event(occurred_at=late, edge_id="cd", investigation_scope="ds-read"),
+    ]
+    async with factory.context(events) as adapter:
+        on_ab = await adapter.list_events(
+            EventListRequest(
+                filter=_filter(edge_ids=["ab"], dataset_scopes=["ds-read"]), offset=0, limit=50
+            ),
+            CLEARED,
+        )
+        assert on_ab.total == 2
+        windowed = HistogramRequest(
+            filter=_filter(
+                dataset_scopes=["ds-read"],
+                window=Interval(valid_from=datetime(2026, 1, 1, 12, tzinfo=UTC)),
+            ),
+            interval_seconds=3600,
+        )
+        assert (await adapter.histogram(windowed, CLEARED)).total == 2
+
+
+async def test_unauthorised_dataset_event_matches_a_corpus_without_it(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """Rule 3: an event of a read dataset the reader may not see shifts no bucket."""
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    req = HistogramRequest(filter=_filter(dataset_scopes=["ds-read"]), interval_seconds=3600)
+    visible = [_event(occurred_at=now, investigation_scope="ds-read")]
+    async with factory.context(visible) as adapter:
+        before = await adapter.histogram(req, OFFICIAL)
+        assert before.total == 1
+    hidden = _event(occurred_at=now, investigation_scope="ds-read", classification="SECRET")
+    async with factory.context([*visible, hidden]) as adapter:
+        after = await adapter.histogram(req, OFFICIAL)
+        assert after.total == before.total
+        assert after.buckets == before.buckets
+        assert (await adapter.histogram(req, CLEARED)).total == 2
+
+
 # --- first_seen (ADR-087): when each node and link first appears in a window ----------------
 
 

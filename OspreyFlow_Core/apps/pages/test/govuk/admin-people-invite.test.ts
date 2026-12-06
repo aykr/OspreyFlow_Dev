@@ -117,12 +117,13 @@ function choicesOf(html: string, name: string): Choice[] {
 const VALID = { username: "blake.sample", first_name: "Blake", last_name: "Sample", email: "", clearance: "OFFICIAL", org_unit: "unit-north", receivable_handling_codes: "OPEN", roles: "analyst" };
 
 describe("inviting a person (the govuk tree)", () => {
-  it("AP12: the list offers Invite a person on Keycloak only; on Entra ID no link, and the form is the 404 page", async () => {
+  it("AP12: the list offers Invite people on Keycloak only; on Entra ID no link, and the form is the 404 page", async () => {
     const k = await world();
     const list = await getAs(k, PEOPLE_PAGE);
-    expect(mainOf(list.text)).toMatch(/<a href="\/admin\?section=people&amp;invite=1">Invite a person<\/a>/);
+    // The 6 December prototype's green button.
+    expect(mainOf(list.text)).toMatch(/<a\b(?=[^>]*class="govuk-button")[^>]*href="\/admin\?section=people&amp;invite=1"[^>]*>\s*Invite people\s*<\/a>/);
     const e = await world({ sign_in_kind: "entra" });
-    expect(mainOf((await getAs(e, PEOPLE_PAGE)).text)).not.toContain("Invite a person");
+    expect(mainOf((await getAs(e, PEOPLE_PAGE)).text)).not.toContain("Invite people");
     expect(notFoundProblems(await getAs(e, FORM), await getAs(e, NOWHERE))).toEqual([]);
     // Planted: the form drawn whatever the kind is caught by the same comparison.
     expect(notFoundProblems({ status: 200, text: (await getAs(k, FORM)).text }, await getAs(e, NOWHERE))).not.toEqual([]);

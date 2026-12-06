@@ -9,7 +9,8 @@
         "roles": [
           "analyst",
           "role:team-desk"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",
@@ -18,8 +19,15 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "add_ingest_files",
+          "add_site_plans",
           "ask_model",
           "confirm_inferred",
           "create_case",
@@ -45,8 +53,10 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
+          "submit_data",
           "trace_ownership",
           "triage_alerts",
+          "verify_submitted",
           "work_cases"
         ]
       },

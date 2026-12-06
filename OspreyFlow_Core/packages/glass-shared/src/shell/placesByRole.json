@@ -3,10 +3,10 @@
   "analyst": {
    "rights": [
     "add_ingest_files",
+    "add_site_plans",
     "ask_model",
     "confirm_inferred",
     "create_case",
-    "decide_held_rows",
     "deploy_rules",
     "draw_on_boards",
     "edit_graph",
@@ -21,15 +21,16 @@
     "propose_types",
     "read_alert_queue",
     "read_data_feeds",
-    "read_held_rows",
     "read_reports",
     "read_rule_audit",
     "record_assessment",
     "remove_case",
     "resolve_entities",
     "run_analysis",
+    "submit_data",
     "trace_ownership",
     "triage_alerts",
+    "verify_submitted",
     "work_cases"
    ],
    "places": [
@@ -55,6 +56,7 @@
    "rights": [
     "accept_types",
     "add_ingest_files",
+    "add_site_plans",
     "create_case",
     "decide_held_rows",
     "deploy_rules",
@@ -63,6 +65,7 @@
     "investigate",
     "load_screening_lists",
     "merge_datasets",
+    "merge_submitted",
     "operate_schedules",
     "propose_link_type",
     "publish_pipelines",
@@ -167,6 +170,15 @@
    "places": [],
    "answered_hidden": []
   },
+  "right:add_site_plans": {
+   "rights": [
+    "add_site_plans"
+   ],
+   "places": [
+    "glass"
+   ],
+   "answered_hidden": []
+  },
   "right:administer_system": {
    "rights": [
     "administer_system"
@@ -215,7 +227,9 @@
     "decide_held_rows"
    ],
    "places": [],
-   "answered_hidden": []
+   "answered_hidden": [
+    "reject_held_rows"
+   ]
   },
   "right:deploy_rules": {
    "rights": [
@@ -342,6 +356,9 @@
    ],
    "places": [],
    "answered_hidden": [
+    "admin_remove_site_plan_route",
+    "admin_site_plans_route",
+    "maps_admin_add_approved_route",
     "maps_admin_add_provider_route",
     "maps_admin_areas_route",
     "maps_admin_default_route",
@@ -383,6 +400,13 @@
    "places": [],
    "answered_hidden": []
   },
+  "right:manage_organisation": {
+   "rights": [
+    "manage_organisation"
+   ],
+   "places": [],
+   "answered_hidden": []
+  },
   "right:manage_people": {
    "rights": [
     "manage_people"
@@ -411,6 +435,16 @@
     "drawn_merge_sheet",
     "drawn_merge_targets",
     "merge_drawn_dataset"
+   ]
+  },
+  "right:merge_submitted": {
+   "rights": [
+    "merge_submitted"
+   ],
+   "places": [],
+   "answered_hidden": [
+    "reject_queued_submission_route",
+    "submissions_queue_route"
    ]
   },
   "right:operate_schedules": {
@@ -500,7 +534,9 @@
     "read_held_rows"
    ],
    "places": [],
-   "answered_hidden": []
+   "answered_hidden": [
+    "list_held_rows"
+   ]
   },
   "right:read_report_feed": {
    "rights": [
@@ -611,6 +647,13 @@
     "read_pipeline_owned_externally"
    ]
   },
+  "right:submit_data": {
+   "rights": [
+    "submit_data"
+   ],
+   "places": [],
+   "answered_hidden": []
+  },
   "right:trace_ownership": {
    "rights": [
     "trace_ownership"
@@ -636,6 +679,13 @@
     "preview_studio_recipe_graph",
     "verify_studio_recipe"
    ]
+  },
+  "right:verify_submitted": {
+   "rights": [
+    "verify_submitted"
+   ],
+   "places": [],
+   "answered_hidden": []
   },
   "right:work_cases": {
    "rights": [
@@ -698,6 +748,7 @@
    "rights": [
     "accept_types",
     "add_ingest_files",
+    "add_site_plans",
     "ask_model",
     "author_rules",
     "confirm_inferred",
@@ -716,6 +767,7 @@
     "load_screening_lists",
     "manage_strength_influencers",
     "merge_datasets",
+    "merge_submitted",
     "operate_schedules",
     "promote_to_dataset",
     "propose_link_type",
@@ -734,9 +786,11 @@
     "run_analysis",
     "run_pipelines",
     "schedule_pipelines",
+    "submit_data",
     "trace_ownership",
     "triage_alerts",
     "verify_pipelines",
+    "verify_submitted",
     "work_cases"
    ],
    "places": [

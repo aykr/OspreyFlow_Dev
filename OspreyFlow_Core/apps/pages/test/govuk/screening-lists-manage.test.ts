@@ -34,7 +34,7 @@ beforeAll(() => {
   reactText = readFileSync(REACT_SOURCE, "utf8");
 });
 
-const PAGE = `/studio/screening-lists?case=${CASE_ID}`;
+const PAGE = `/studio/screening-lists?dataset=${DATASET}`;
 const MANAGER = [...ALL_RIGHTS, "load_screening_lists"];
 const FILES = [{ name: "own_establishments.csv", source_location: "ingest/own_establishments.csv" }];
 const OFFERED = [
@@ -58,7 +58,7 @@ const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const sent = (w: World, method: string, fragment: string) => w.conduit.calls.filter((c) => c.method === method && c.path.includes(fragment));
-const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/screening-lists", { case: CASE_ID, ...fields }, csrf);
+const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/screening-lists", { dataset: DATASET, ...fields }, csrf);
 const TEMPLATE_IMPORT = { action: "import", template: "ofac_sdn", name: "Sanctions sample C", location: "lists/sample_sanctions.csv" };
 const BLANK = {
   action: "import",
@@ -81,7 +81,7 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
   it("SL13: importing a template list is one POST of exactly name, template and location (and mapping), then its first import; the banner names it", async () => {
     const w = await make();
     const list = placeOf((await w.get(PAGE)).text);
-    expect(list).toContain(`<a class="govuk-link" href="/studio/screening-lists?case=${CASE_ID}&amp;import=1">Import a list</a>`);
+    expect(list).toContain(`<a class="govuk-link" href="/studio/screening-lists?dataset=${DATASET}&amp;import=1">Import a list</a>`);
     const first = placeOf((await w.get(`${PAGE}&import=1`)).text);
     expect([...first.matchAll(/name="template" type="radio" value="([^"]+)"/g)].map((m) => m[1])).toEqual(["ofac_sdn", "uk_sanctions_list", "ofsi_consolidated", "un_consolidated", "eu_consolidated", "opensanctions", "blank"]);
     expect(first).not.toContain('name="location"');
@@ -183,7 +183,7 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
   it("SL17: a weekly schedule on Monday at 06:00 is one PUT with the schedule; by hand only is the schedule left out", async () => {
     const w = await make();
     const place = placeOf((await w.get(PAGE)).text);
-    expect(place).toContain(`href="/studio/screening-lists?case=${CASE_ID}&amp;schedule=list-sanctions-a">Schedule<span class="govuk-visually-hidden"> Sanctions sample A</span></a>`);
+    expect(place).toContain(`href="/studio/screening-lists?dataset=${DATASET}&amp;schedule=list-sanctions-a">Schedule<span class="govuk-visually-hidden"> Sanctions sample A</span></a>`);
     const form = placeOf((await w.get(`${PAGE}&schedule=list-sanctions-a`)).text);
     expect(form).toContain('<h2 class="govuk-heading-l">Schedule Sanctions sample A</h2>');
     expect(form).toMatch(/<label class="govuk-label" for="schedule-hour">At \(UK time\)<\/label>/);
@@ -210,7 +210,7 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
 
   it("SL19: an own list's first import is one POST of exactly location, name and key_column; the lists it reads are React's lines", async () => {
     const w = await make();
-    expect(placeOf((await w.get(PAGE)).text)).toContain(`<a class="govuk-link" href="/studio/screening-lists?case=${CASE_ID}&amp;own=1">Import rows for one of this dataset&#39;s lists</a>`);
+    expect(placeOf((await w.get(PAGE)).text)).toContain(`<a class="govuk-link" href="/studio/screening-lists?dataset=${DATASET}&amp;own=1">Import rows for one of this dataset&#39;s lists</a>`);
     const form = placeOf((await w.get(`${PAGE}&own=1`)).text);
     expect(textOf(form)).toContain("Establishments, version 2 (this dataset's own)");
     expect(textOf(form)).toContain("Sanctions sample A, version 3 (deployment-wide, subscribed)");
@@ -258,7 +258,8 @@ describe("Managing the screening lists on the GOV.UK tree (Scenario SL)", () => 
     const denied = await make({ datasetsDenied: [DATASET] });
     const gone = await make({ cases: [caseRow({ dataset_ids: ["ds-gone"], datasets: ["Gone"] })], datasetsDenied: ["ds-gone"] });
     const a = await denied.get(`${PAGE}&own=1`);
-    const b = await gone.get(`${PAGE}&own=1`);
+    // (Each asks for a dataset its unit's list holds, which the Conduit refuses: one not in the list is the frame's, R102.)
+    const b = await gone.get(`${PAGE.replace(DATASET, "ds-gone")}&own=1`);
     expect([a.status, placeOf(a.text)]).toEqual([b.status, placeOf(b.text)]);
     expect(a.status).toBe(404);
     // A forged own import without the right is sent, refused and said.

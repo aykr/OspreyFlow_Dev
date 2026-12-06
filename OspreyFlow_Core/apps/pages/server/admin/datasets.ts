@@ -462,7 +462,7 @@ export const datasets: AdminSection = {
   id: "datasets",
   label: "Datasets",
   group: "Data",
-  order: 1,
+  order: 0,
   right: "administer_system",
   get: datasetsGet,
   post: datasetsPost,

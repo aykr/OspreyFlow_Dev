@@ -19,6 +19,11 @@ import type { Signed } from "./http.js";
 export const DATASET = "harbour-extract";
 export const DATASET_NAME = "Harbour prison extract (synthetic)";
 export const CASE_ID = "case-harbour";
+/**
+ * What every Load data page answers, with status 404, for a dataset that is not one of the person's unit's (`GET /v1/datasets`):
+ * the same words for another unit's dataset and one that does not exist, and nothing of it read (R102, FC14; rule 3).
+ */
+export const NOT_THE_UNITS = "You can't open that dataset, or it does not exist.";
 
 export function caseRow(over: Partial<CaseRow> = {}): CaseRow {
   return {

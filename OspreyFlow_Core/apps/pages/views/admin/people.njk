@@ -50,17 +50,30 @@
 {{ button({ text: signInWords.add }) }}
 </form>
 </section>
-{% endif %}{% if view.kind == "table" %}
+{% endif %}{% if view.kind == "table" or view.kind == "empty" %}
 <p>{{ words.lede }}</p>
-{% if invite %}<p><a href="{{ invite.href }}">{{ invite.words }}</a></p>
-{% endif %}{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
-{% set rows = [] %}{% for person in view.rows %}{% set nameCell %}{% if person.id %}<a href="/admin?section=people&amp;person={{ person.id | urlencode }}">{{ person.name }}</a>{% else %}{{ person.name }}{% endif %}{% endset %}{% set rolesCell %}<ul>{% for role in person.roles %}<li>{{ role }}</li>{% endfor %}</ul>{% endset %}{% set stateCell %}<ul>{% for state in person.state %}<li>{{ state }}</li>{% endfor %}</ul>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { html: rolesCell }, { html: stateCell }]), rows) %}{% endfor %}
+{% if invite %}{{ button({ text: invite.words, href: invite.href }) }}
+{% endif %}<div class="app-people">
+{#- The Filter (the 6 December prototype): its values go to the Conduit, which narrows and orders (decision 5). A GET form, so it carries
+    no anti-forgery token and writes nothing. -#}
+<form method="get" action="/admin" class="app-people__filter" novalidate>
+<input type="hidden" name="section" value="people">
+<h2>{{ words.filter }}</h2>
+{{ textField({ name: "name", label: words.nameFilter, value: filters.name }) }}
+{% if filters.units %}{{ choose({ name: "unit", id: "filter-unit", label: words.unitFilter, items: filters.units }) }}
+{% endif %}{{ choose({ name: "role", id: "filter-role", label: words.roleFilter, items: filters.roles }) }}
+{{ choose({ name: "status", id: "filter-status", label: words.statusFilter, items: filters.statuses }) }}
+{{ button({ text: words.show }) }}
+</form>
+<div class="app-people__list">
+{% if view.kind == "table" %}<p>{{ words.sorted }}</p>
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for person in view.rows %}{% set nameCell %}{% if person.id %}<a href="/admin?section=people&amp;person={{ person.id | urlencode }}">{{ person.name }}</a>{% else %}{{ person.name }}{% endif %}{% endset %}{% set rolesCell %}<ul>{% for role in person.roles %}<li>{{ role }}</li>{% endfor %}</ul>{% endset %}{% set stateCell %}<ul>{% for state in person.state %}<li>{{ state }}</li>{% endfor %}</ul>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: person.username }, { text: person.unit }, { html: rolesCell }, { text: person.clearance }, { html: stateCell }]), rows) %}{% endfor %}
 {{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
-{% elif view.kind == "empty" %}
-<p>{{ words.lede }}</p>
-{% if invite %}<p><a href="{{ invite.href }}">{{ invite.words }}</a></p>
-{% endif %}
-<p>{{ words.empty }}</p>
+{% elif filters.asked %}<p>{{ words.noneMatch }}</p>
+{% else %}<p>{{ words.empty }}</p>
+{% endif %}</div>
+</div>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
 {% else %}

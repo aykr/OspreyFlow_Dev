@@ -584,20 +584,22 @@ def _stylesheet(out: Path) -> str:
 def test_the_pages_build_drops_the_govuk_brand_and_the_plant_that_stops_it_is_red(
     tmp_path: Path,
 ) -> None:
-    """The real script, run in the scratch folder, writes a stylesheet with no GDS Transport and no GOV.UK brand rule (green
-    first, so the red below is the plant's). With `withoutGovukBrand` made to keep every rule, the build is refused in words
-    by its own second check (a stylesheet that names the face is never written as the Default tree's)."""
+    """The real script, run in the scratch folder, writes a stylesheet with none of the GOV.UK identity's marks: no GDS
+    Transport, no typeface rule, no crown, no logotype (green first, so the red below is the plant's). The brand's palette
+    rules stay, on purpose: the frame resolves every token to GOV.UK's light palette and Arial (R79, the design-gap table's
+    row 1; `cba0cf296`), which is not the identity. With `withoutIdentityFace` made to keep every rule, the build is refused
+    in words by its own second check (a stylesheet that names the face is never written)."""
     real = PAGES_SCRIPT.read_text("utf-8")
     ok, out = _pages_build(tmp_path / "real", real)
     assert ok.returncode == 0, ok.stdout + ok.stderr
     css = _stylesheet(out)
-    assert (
-        "GDS Transport" not in css
-        and 'data-brand="govuk"' not in css
-        and "data-govuk-typeface" not in css
-    )
+    assert "GDS Transport" not in css and not re.search(r"GDS[ -]?Transport", css, re.I)
+    assert "data-govuk-typeface" not in css
+    assert not re.search(r"crown|logotype", css, re.I)
+    # The frame's palette rules, kept on purpose (R79 row 1): the palette, never the identity.
+    assert re.search(r"\[data-brand=\"?govuk\"?\]", css)
 
-    keeps = _plant(real, "return dropGovuk(blankComments(css));", "return css;")
+    keeps = _plant(real, "return dropFaceRule(blankComments(css));", "return css;")
     bad, _ = _pages_build(tmp_path / "keeps", keeps)
     assert bad.returncode != 0, "a build that keeps the GOV.UK brand's rules was accepted"
     assert "GDS Transport" in bad.stderr and "carries" in bad.stderr, bad.stdout + bad.stderr
@@ -610,7 +612,7 @@ def test_the_plant_that_stops_the_drop_and_the_check_ships_the_face_in_the_style
     written with the typeface rule in it. That is what `test_default_tree_carries_no_govuk_assets.py`'s scan of the built
     tree reads, so the proof does not rest on the build's check alone (that file plants the same text into its copy)."""
     real = PAGES_SCRIPT.read_text("utf-8")
-    both = _plant(real, "return dropGovuk(blankComments(css));", "return css;")
+    both = _plant(real, "return dropFaceRule(blankComments(css));", "return css;")
     both = _plant(both, "const found = GOVUK_IDENTITY.exec(text);", "const found = null;")
     done, out = _pages_build(tmp_path / "both", both)
     assert done.returncode == 0, done.stdout + done.stderr

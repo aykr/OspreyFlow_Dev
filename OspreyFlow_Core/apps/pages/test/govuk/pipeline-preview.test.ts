@@ -2,7 +2,7 @@
  * A step's preview on the GOV.UK tree (slice PV1; ADR-140 decision 14 and Amendment 23; `spec/09_INGEST_STUDIO.md` §1.5, item 9;
  * Scenario PD, rows PD15 to PD26):
  *
- *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>&step=<step id>&view=preview   (or &item=<n> / &link=<n>)
+ *   GET  /studio/pipelines?dataset=<dataset>&pipeline=<pipeline>&step=<step id>&view=preview   (or &item=<n> / &link=<n>)
  *
  * The drawer's Preview: the pipeline's own source as up to ten rows of its sample (`GET …/map/sample-rows/{i}`, one row a read,
  * stopping at the sample's last row), a staging step as the staging preview of that step (`POST …/staging-preview`), and a target
@@ -27,7 +27,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, ORDERS_GRAPH, PIPELINE_ID, deliveryRow, editor, editorCase, editorConduit, seedPreview, supplierOrders } from "../support/pipelineEditorConduit.js";
 import type { PreviewSeed } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -41,7 +41,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const preview = (id: string): string => `${PIPELINE}&step=${encodeURIComponent(id)}&view=preview`;
 const ROWS = (n: number): Record<string, string>[] => Array.from({ length: n }, (_, i) => deliveryRow(i));
 const NOT_TEST = "A preview is not Test: nothing is marked tested and nothing is written.";
@@ -218,20 +218,15 @@ describe("a step's preview on the GOV.UK tree (Scenario PD, PV1)", () => {
     expect(previewCalls(without)).toEqual([]);
     const elsewhere = await make({ rows: ROWS(40) }, editor({ pipelines: [supplierOrders({ dataset_id: "another-dataset" })] }));
     const a = await elsewhere.get(preview("orders"));
-    const b = await elsewhere.get(`/studio/pipelines?case=${CASE_ID}&pipeline=r-none&step=orders&view=preview`);
+    const b = await elsewhere.get(`/studio/pipelines?dataset=${DATASET}&pipeline=r-none&step=orders&view=preview`);
     expect([a.status, b.status]).toEqual([404, 404]);
     expect(a.text.replace(/nonce="[^"]*"/g, "")).toBe(b.text.replace(/nonce="[^"]*"/g, ""));
     expect(previewCalls(elsewhere)).toEqual([]);
-    // A viewer of the case may read the table previews, but the dry run needs the editor's level: one sentence.
-    const viewer = await make({ graph: REPORT, rows: ROWS(2) }, editor({ cases: [editorCase({ level: "viewer" })] }));
-    const graph = await viewer.get(`${PIPELINE}&item=1&view=preview`);
-    expect(textOf(asideOf(graph.text))).toContain(REFUSED);
-    expect(tablesOf(graph.text)).toEqual([]);
-    expect(sampleProblems((await viewer.get(preview("orders"))).text, 2, "All 2 rows of the sample")).toEqual([]);
+    // (A viewer's level is not asked through the dataset's own route, R102 and FC14; the dry run's own right is the case above.)
     // A pipeline gone from the reader between the page's read and the preview's: the same sentence for each route, no row.
     const raced = await make({ rows: ROWS(40), graph: REPORT });
     for (const route of ["staging-preview", "preview-graph", "map/sample-rows/0"]) {
-      raced.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/${route}`, { status: 404, body: { error: "studio_recipe_not_found" } });
+      raced.conduit.planted.set(`/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/${route}`, { status: 404, body: { error: "studio_recipe_not_found" } });
     }
     const said = await Promise.all([preview("orders"), preview("filter_open"), `${PIPELINE}&item=1&view=preview`].map(async (url) => textOf(asideOf((await raced.get(url)).text))));
     for (const text of said) {
@@ -271,7 +266,7 @@ describe("a step's preview on the GOV.UK tree (Scenario PD, PV1)", () => {
   it("PD24: a preview is not Test: it says so, offers no Test or Deploy, and sends only the preview's routes", async () => {
     const w = await make({ rows: ROWS(40), graph: REPORT });
     for (const url of [preview("orders"), preview("filter_open"), preview("load")]) expect(notTestProblems((await w.get(url)).text), url).toEqual([]);
-    const sent = w.conduit.calls.map((c) => `${c.method} ${c.path}`).filter((c) => !c.startsWith("GET /v1/investigations") || /\/(verify|publish|run)$/.test(c));
+    const sent = w.conduit.calls.map((c) => `${c.method} ${c.path}`).filter((c) => !(c.startsWith("GET /v1/investigations") || c.startsWith("GET /v1/datasets")) || /\/(verify|publish|run)$/.test(c));
     // The frame's two reads (FRM1: HM2, SB2) are each render's, not the preview's.
     expect(sent.filter((c) => !/^GET \/v1\/(me\/rights|handling-scheme)$/.test(c) && !/^POST .*\/(staging-preview|preview-graph)$/.test(c))).toEqual([]);
     expect(w.conduit.calls.some((c) => /\/(verify|publish|run|pipeline|row-template)$/.test(c.path))).toBe(false);

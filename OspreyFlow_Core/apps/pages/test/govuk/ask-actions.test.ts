@@ -271,7 +271,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(inView.status).toBe(200);
     expect(offered(inView.text)).toEqual([]);
     // The plant: an action drawn under an answer with no item (the first).
-    const first = /<p id="answer-1">[^<]*<\/p>/.exec(editor.text)?.[0] as string;
+    const first = /<p id="answer-1" tabindex="-1">[^<]*<\/p>/.exec(editor.text)?.[0] as string;
     // In the pack's button's own shape (0.7.5 slice A1).
     const onFirst = planted(editor.text, first, `${first}<form method="post"><input type="hidden" name="answer_id" value="q-old"><button type="submit" name="action" value="show" class="govuk-button govuk-button--secondary" data-module="govuk-button">x</button></form>`);
     expect(offered(onFirst)).not.toEqual(offered(editor.text));

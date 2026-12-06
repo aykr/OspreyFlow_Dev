@@ -32,8 +32,8 @@ afterEach(async () => {
 
 const ME = "alice-1";
 const ELSE = "bob-2";
-const MODEL = `/studio/model?case=${CASE_ID}`;
-const VIEW = `/studio/model?case=${CASE_ID}&view=make-live`;
+const MODEL = `/studio/model?dataset=${DATASET}`;
+const VIEW = `/studio/model?dataset=${DATASET}&view=make-live`;
 const REFUSED = "The domain model is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const NEVER = "Loaded data is never rewritten: what is already in the graph stays as it was loaded.";
 const NO_OWNER = "Name who answers for this dataset: tick yourself, or give a team.";
@@ -103,7 +103,7 @@ const impactReads = (w: World) => w.conduit.calls.filter((c) => c.method === "GE
 const makes = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/model/make-live"));
 const formOf = (html: string): string => /<form method="post" action="\/studio\/model" id="make-live"[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";
 const makeLive = (w: World, fields: Record<string, string> = {}, csrf?: string | false) =>
-  w.post("/studio/model", { case: CASE_ID, action: "make-live", version: "4", ...fields }, csrf);
+  w.post("/studio/model", { dataset: DATASET, action: "make-live", version: "4", ...fields }, csrf);
 
 /** The summary list's rows, as key and value. */
 function listOf(html: string): Record<string, string> {
@@ -280,7 +280,8 @@ describe("Make live on the GOV.UK Model page (Scenario ML)", () => {
     const denied = await make({}, { datasetsDenied: [DATASET] });
     const theirs = await denied.get(VIEW);
     const ghost = await make({}, { cases: [caseRow({ dataset_ids: ["no-such-ds"], datasets: [DATASET_NAME] })], datasetsDenied: ["no-such-ds"] });
-    const nowhere = await ghost.get(VIEW);
+    // (It asks for a dataset its unit's list holds, which the Conduit refuses: one not in the list is the frame's own refusal, R102.)
+    const nowhere = await ghost.get(VIEW.replace(DATASET, "no-such-ds"));
     for (const page of [theirs, nowhere]) {
       expect(textOf(placeOf(page.text))).toContain(REFUSED);
       expect(placeOf(page.text)).not.toMatch(/SUPPLIES|Make version/);

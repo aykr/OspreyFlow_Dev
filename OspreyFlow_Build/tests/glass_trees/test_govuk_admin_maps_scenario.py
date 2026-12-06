@@ -42,6 +42,8 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-maps.test.ts"
 PROVIDERS_TEST = PAGES / "test" / "govuk" / "admin-maps-providers.test.ts"
 AREAS_TEST = PAGES / "test" / "govuk" / "admin-maps-areas.test.ts"
+#: WP part A, M1a (the 6 December prototype): the base maps and a map's page, MG33 to MG36.
+BASE_TEST = PAGES / "test" / "govuk" / "admin-maps-base.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-maps.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 MODULE = PAGES / "server" / "admin" / "maps.ts"
@@ -56,9 +58,11 @@ READ_IDS = [f"MG{n}" for n in range(1, 9)]
 PROVIDER_IDS = [f"MG{n}" for n in range(9, 21)]
 AREAS_TEST_NAME = "admin-maps-areas.test.ts"
 AREA_IDS = [f"MG{n}" for n in range(21, 33)]
-EXPECTED_IDS = READ_IDS + PROVIDER_IDS + AREA_IDS
+BASE_TEST_NAME = "admin-maps-base.test.ts"
+BASE_IDS = [f"MG{n}" for n in range(33, 43)]
+EXPECTED_IDS = READ_IDS + PROVIDER_IDS + AREA_IDS + BASE_IDS
 #: The ids before MG's in the `admin` row: AP's, AX's, OP's, SY's and MO's.
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)]
+BEFORE = [f"AP{n}" for n in range(1, 69)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)]
 
 
 def read(path: Path) -> str:
@@ -98,6 +102,7 @@ def inputs() -> dict[str, Any]:
         "page_test": read(PAGE_TEST),
         "providers_test": read(PROVIDERS_TEST),
         "areas_test": read(AREAS_TEST),
+        "base_test": read(BASE_TEST),
         "sections": read(SECTIONS),
         "module": read(MODULE),
         "words": read(WORDS),
@@ -114,10 +119,12 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
         if tree != "GOV.UK":
             found.append(f"{row_id} runs on {tree!r}: the section is the GOV.UK tree's")
-        expected = PROVIDERS_TEST_NAME if row_id in PROVIDER_IDS else AREAS_TEST_NAME if row_id in AREA_IDS else PAGE_TEST_NAME
+        expected = (
+            PROVIDERS_TEST_NAME if row_id in PROVIDER_IDS else AREAS_TEST_NAME if row_id in AREA_IDS else BASE_TEST_NAME if row_id in BASE_IDS else PAGE_TEST_NAME
+        )
         if row_id in EXPECTED_IDS and f"`{expected}`" not in page_test:
             found.append(f"{row_id} names no page test, or not {expected}")
-    for name, key, ids in ((PAGE_TEST_NAME, "page_test", READ_IDS), (PROVIDERS_TEST_NAME, "providers_test", PROVIDER_IDS), (AREAS_TEST_NAME, "areas_test", AREA_IDS)):
+    for name, key, ids in ((PAGE_TEST_NAME, "page_test", READ_IDS), (PROVIDERS_TEST_NAME, "providers_test", PROVIDER_IDS), (AREAS_TEST_NAME, "areas_test", AREA_IDS), (BASE_TEST_NAME, "base_test", BASE_IDS)):
         named = set(TITLE.findall(data[key]))
         found += [f"{r} names {name} but no case of it is titled {r}" for r in sorted(set(ids) - named)]
         found += [f"{name} has a case titled {r}, which is no scenario of its own" for r in sorted(named - set(ids))]
@@ -188,7 +195,7 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if not re.search(r"^  maps,$", data["sections"], flags=re.MULTILINE) or 'import { maps } from "./maps.js";' not in data["sections"]:
         found.append("the Admin section list (sections.ts) does not hold Maps")
-    for label, needle in (("its id", 'id: "maps"'), ("its label", 'label: "Maps"'), ("its group", 'group: "Running"'), ("its order", "order: 4"), ("its right", 'right: "manage_geospatial"')):
+    for label, needle in (("its id", 'id: "maps"'), ("its label", 'label: "Maps"'), ("its group", 'group: "Data"'), ("its order", "order: 4"), ("its right", 'right: "manage_geospatial"')):
         if needle not in data["module"]:
             found.append(f"the Maps section does not name {label}: {needle!r}")
     # The key rules: no field that could hold a key, nor a provider's address or credential, is read; no provider walked.
@@ -205,15 +212,18 @@ def section_problems(data: dict[str, Any]) -> list[str]:
 
 
 def key_path_problems(data: dict[str, Any]) -> list[str]:
-    """The map key's path (AD3s, O-A7 (a)), read in the module that carries it: the key field read in one place, sent once as
-    `{"key": key}` and in no other body, the session given fixed words only, nothing logged, and a redirect made from an id alone."""
+    """The map key's path (AD3s, O-A7 (a)), closed by the owner's R105 (ADR-147 Amendment 7: no key is entered here; the owner
+    enters it on the server): no key read from a form and none sent in any body, the form never passed on, the session given fixed
+    words only, nothing logged, and a redirect made from an id alone."""
     code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["module"])
     found: list[str] = []
-    if len(re.findall(r"""field\(\s*req\.body\s*,\s*"key"\s*\)""", code)) != 1 or re.search(r"""req\.body\s*(?:\?\.)?\s*\[\s*["']key["']\s*\]|req\.body\.key\b""", code):
-        found.append("the key is not read from the form in exactly one place")
+    if re.search(r"""field\(\s*req\.body\s*,\s*"key"\s*\)|req\.body\s*(?:\?\.)?\s*\[\s*["']key["']\s*\]|req\.body\.key\b""", code):
+        found.append("a key is read from a form (R105: no key is entered here)")
     sends = re.findall(r"\bjson:\s*(.*?)\s*\}\);?\s*$", code, flags=re.MULTILINE)
-    if [s for s in sends if re.search(r"\bkey\b", s)] != ["{ key }"] or re.search(r"\bjson:\s*(?:req\.body|body)\b", code):
-        found.append('the key is not sent exactly once, as {"key": key}, or the form is passed on')
+    if [s for s in sends if re.search(r"\bkey\b", s)]:
+        found.append("a key is sent in a body (R105: no key is entered here)")
+    if re.search(r"\bjson:\s*(?:req\.body|body)\b", code):
+        found.append("the form is passed on")
     for assignment in re.findall(r"req\.session\.\w+\s*=\s*([^;]+);", code):
         if not assignment.strip().startswith("ADMIN_MAPS_WORDS."):
             found.append(f"the session is given something other than fixed words: {assignment.strip()!r}")
@@ -288,12 +298,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("Maps given another right", _replace("module", 'right: "manage_geospatial"', 'right: "administer_system"'), section_problems, "its right"),
     ("a key field read", _replace("words", 'const p = row["provider"];', 'const p = row["provider"];\n    const held = p["credential"];'), section_problems, "do not name"),
     ("a credential read for the form", _replace("words", 'credential_param: text(p["credential_param"]),', 'credential_param: text(p["credential"]),'), section_problems, "reads a key or a credential"),
-    ("the map key read twice",_replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key") ?? field(req.body, "key");'), key_path_problems, "exactly one place"),
-    ("the map form passed on", _replace("module", "json: { key }", "json: req.body"), key_path_problems, "form is passed on"),
-    ("a map key sent with an edit", _replace("module", "json: { provider } });", "json: { provider, key } });"), key_path_problems, "sent exactly once"),
-    ("the map key in the session", _replace("module", "req.session.mapsSaid = ADMIN_MAPS_WORDS.keySaid(", "req.session.mapsSaid = key + ADMIN_MAPS_WORDS.keySaid("), key_path_problems, "other than fixed words"),
-    ("the map key logged", _replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key");\n  console.info(key);'), key_path_problems, "logs"),
-    ("the map key in a redirect", _replace("module", "location: providerHref(", "location: `/admin?k=${key}` + providerHref("), key_path_problems, "other than the provider's id"),
+    ("a map key read again (R105)", _replace("module", "  return { kind: \"not-found\" };\n}\n\nexport const maps", "  const key = field(req.body, \"key\");\n  return { kind: \"not-found\" };\n}\n\nexport const maps"), key_path_problems, "read from a form"),
+    ("the map form passed on", _replace("module", "json: { provider } });", "json: req.body });"), key_path_problems, "form is passed on"),
+    ("a map key sent with an edit", _replace("module", "json: { provider } });", "json: { provider, key } });"), key_path_problems, "sent in a body"),
+    ("the form in the session", _replace("module", "req.session.mapsSaid = ADMIN_MAPS_WORDS.checkedAndAdded(", "req.session.mapsSaid = String(req.body) + ADMIN_MAPS_WORDS.checkedAndAdded("), key_path_problems, "other than fixed words"),
+    ("the form logged", _replace("module", "  const draft: AddDraft = {", "  console.info(req.body);\n  const draft: AddDraft = {"), key_path_problems, "logs"),
+    ("the form in a redirect", _replace("module", "location: providerHref(", "location: `/admin?k=${String(req.body)}` + providerHref("), key_path_problems, "other than the provider's id"),
     ("a provider walked", _replace("words", 'const p = row["provider"];', 'const p = row["provider"];\n    const all = Object.entries(p);'), section_problems, "walk of its properties"),
 ]
 

@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, PIPELINE_ID, deliveryRow, editor, editorConduit, seedPreview } from "../support/pipelineEditorConduit.js";
 import type { PreviewSeed } from "../support/pipelineEditorConduit.js";
-import { textOf, world } from "../support/studioWorld.js";
+import { DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 
 const open: World[] = [];
@@ -27,7 +27,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const preview = (step: string): string => `${PIPELINE}&step=${step}&view=preview`;
 const staged = (step: string, columns: string[], rows: Record<string, string>[], counts: { step: string; kind: string; rows_in: number; rows_out: number }[] = []) => ({
   step,
@@ -84,7 +84,7 @@ describe("a transformation's preview (batch 1, slice 11; the design's §5.5)", (
     const page = (await w.get(`${PIPELINE}&view=edit`)).text;
     const hidden = (name: string): string =>
       (new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`).exec(page)?.[1] ?? "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-    const opened = (await w.post("/studio/pipelines", { case: CASE_ID, pipeline: PIPELINE_ID, working: hidden("working"), base: hidden("base"), changes: hidden("changes"), action: "open:filter_open" })).text;
+    const opened = (await w.post("/studio/pipelines", { dataset: DATASET, pipeline: PIPELINE_ID, working: hidden("working"), base: hidden("base"), changes: hidden("changes"), action: "open:filter_open" })).text;
     expect(textOf(new JSDOM(opened).window.document.querySelector("aside.pipeline-drawer#drawer")?.innerHTML ?? "")).toContain("Kept 3 of the 10 rows it read.");
   });
 });

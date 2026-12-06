@@ -273,7 +273,7 @@ describe("data feeds (the govuk tree)", () => {
 // ------------------------------------------------------------------------------------------------ the census (DF7)
 
 /** The fields the page leaves out, each named in spec/08's scenario DF (the scenario test holds the two lists in step). */
-const LEFT_OUT = ["recipe_id", "run_id", "trigger", "slot", "started_at", "run_as", "edges_created", "load_id", "file", "metering"];
+const LEFT_OUT = ["recipe_id", "run_id", "trigger", "slot", "started_at", "run_as", "edges_created", "load_id", "file", "links_merged", "rows_withdrawn", "metering"];
 
 function fieldsOf(iface: string): string[] {
   const text = readFileSync(join(CORE, "packages", "schemas", "generated", "DataFeed.ts"), "utf8");

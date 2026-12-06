@@ -1,0 +1,71 @@
+{#- Load data › Runs › Held rows, on the GOV.UK tree (slice RM6, moved by WP-DS item 3 and Q1: held rows are the dataset's; scenario RU
+    from RU27): each load's held rows as a section, its heading, why it was held and its rows in React's words; for a holder of the
+    decision right, a reason and the decisions as a POST form per load, each asked first on a page of its own naming the load and its
+    rows, whose ids it carries in hidden fields alone. What the route said after a decision, or why it refused, is a sentence above the
+    list. A rejection with no reason is said in an error summary. No id is drawn as text. The words are `server/views/heldRowsWords.ts`'s.
+    No script, no handler, no inline style. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if hv.kind == "list" %}
+{% if hv.error %}<div class="govuk-error-summary" role="alert" tabindex="-1">
+<h2 class="govuk-error-summary__title">{{ hw.errorTitle }}</h2>
+<ul class="govuk-error-summary__list"><li><a href="#reason-{{ hv.error.load }}">{{ hw.reasonNeeded }}</a></li></ul>
+</div>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ hv.runs }}">{{ hw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ hw.title }}</h2>
+{% if hv.said %}<p class="govuk-body" role="status">{{ hv.said }}</p>
+{% endif %}{% if hv.problem %}<p class="govuk-body" role="alert">{{ hv.problem }}</p>
+{% endif %}
+<p class="govuk-body">{{ hw.lede }}</p>
+{% if hv.loads.length == 0 %}<p class="govuk-body">{{ hw.nothing }}</p>
+{% endif %}
+{% for l in hv.loads %}<section class="held__load">
+<h2>{{ l.heading }}</h2>
+<p class="held__why">{{ l.why }}</p>
+<ul class="held__rows">
+{% for row in l.rows %}<li>{{ row }}</li>
+{% endfor %}</ul>
+{% if hv.may.reject %}<form method="post" action="{{ hv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="dataset" value="{{ hv.datasetId }}">
+<input type="hidden" name="load" value="{{ l.load }}">
+<div class="govuk-form-group{% if hv.error and hv.error.load == l.load %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="reason-{{ l.load }}">{{ hw.reasonLabel }}<span class="visually-hidden">: {{ l.heading }}</span></label>
+{% if hv.error and hv.error.load == l.load %}<p class="govuk-error-message">{{ hw.reasonNeeded }}</p>
+{% endif %}<textarea class="govuk-textarea" id="reason-{{ l.load }}" name="reason" rows="2" maxlength="2000"></textarea>
+</div>
+{% if hv.may.release %}<button type="submit" class="govuk-button" name="action" value="release">{{ hw.release }}<span class="visually-hidden">: {{ l.heading }}</span></button>
+{% endif %}<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="reject">{{ hw.reject }}<span class="visually-hidden">: {{ l.heading }}</span></button>
+</form>
+{% endif %}
+</section>
+{% endfor %}
+{% elif hv.kind == "confirm" %}
+<h2 class="govuk-heading-l">{% if hv.decision == "release" %}{{ hw.confirmRelease(hv.load.heading) }}{% else %}{{ hw.confirmReject(hv.load.count, hv.load.source, hv.load.when) }}{% endif %}</h2>
+{% if hv.decision == "release" %}<p class="govuk-body">{{ hw.confirmReleaseHint }}</p>
+{% endif %}<ul class="held__rows">
+{% for row in hv.load.rows %}<li>{{ row }}</li>
+{% endfor %}</ul>
+{% if hv.reason %}<p class="govuk-body">{{ hw.reasonGiven(hv.reason) }}</p>
+{% endif %}<form method="post" action="{{ hv.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="dataset" value="{{ hv.datasetId }}">
+<input type="hidden" name="action" value="{{ hv.decision }}">
+<input type="hidden" name="load" value="{{ hv.load.load }}">
+<input type="hidden" name="confirm" value="1">
+{% if hv.reason %}<input type="hidden" name="reason" value="{{ hv.reason }}">
+{% endif %}{% for id in hv.load.ids %}<input type="hidden" name="id" value="{{ id }}">
+{% endfor %}<button type="submit" class="govuk-button">{% if hv.decision == "release" %}{{ hw.yesRelease }}{% else %}{{ hw.yesReject }}{% endif %}</button>
+</form>
+<p class="govuk-body"><a class="govuk-link" href="{{ hv.cancel }}">{{ hw.cancel }}</a></p>
+{% elif hv.kind == "ended" %}
+<p class="govuk-body" role="alert">{{ hv.ended }}</p>
+{% elif hv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ hv.message }}</p>
+{% elif hv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ hv.message }}</p></div></div>
+{% else %}
+<p class="govuk-body">{{ hw.noDataset }}</p>
+{% endif %}
+{% endblock %}

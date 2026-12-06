@@ -136,7 +136,7 @@ def admin_sections_misnamed(texts: dict[str, str]) -> list[str]:
 
 
 def test_the_sections_are_read() -> None:
-    assert "Operations" in ADMIN_SECTIONS and "People and roles" in ADMIN_SECTIONS
+    assert "Operations" in ADMIN_SECTIONS and "Roles and rights" in ADMIN_SECTIONS
 
 
 def test_the_questions_panel_is_called_by_its_label() -> None:
@@ -252,12 +252,12 @@ def test_an_admin_section_under_an_old_name_is_flagged() -> None:
 
 
 def test_a_short_name_for_a_section_is_flagged_and_a_quotation_is_not() -> None:
-    """The administration guide's own shapes before this sweep: the section is *People and roles*; a refusal quoted in
-    the code's words is the code's to change."""
-    planted = {"administration": "Roles are assigned in *Admin › People*, which keeps them.\n\n"
-               'An owner is refused ("is not a person Admin › People holds"). In *Admin › Dashboards* by its id.'}  # fmt: skip
+    """The administration guide's own shapes before the 6 December frame (ADM-FR): the section is *Roles and rights*,
+    *Dashboard identities* is *Dashboards*; a refusal quoted in the code's words is the code's to change."""
+    planted = {"administration": "Roles are made in *Admin › Roles*, which keeps them.\n\n"
+               'An owner is refused ("is not a role Admin › Roles holds"). In *Admin › Dashboard identities* by its id.'}  # fmt: skip
     assert admin_sections_misnamed(planted) == [
-        "administration: Admin → People*, which keeps", "administration: Admin → Dashboards* by its"]  # fmt: skip
+        "administration: Admin → Roles*, which keeps", "administration: Admin → Dashboard identities* by"]  # fmt: skip
 
 
 def test_the_document_control_table_is_not_read() -> None:

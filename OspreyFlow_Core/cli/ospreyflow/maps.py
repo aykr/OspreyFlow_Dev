@@ -29,6 +29,9 @@ from .home import CommandRefused
 
 #: The Conduit's *Maps* code, run inside its container.
 MAP_PATH = ("python", "-m", "services.api.map_admin")
+#: The environment variable `ospreyflow map key` hands a tile server's key over in, by name
+#: (`services/api/map_admin.py`'s `KEY_GIVEN`).
+KEY_GIVEN = "OSPREY_MAP_KEY_GIVEN"
 #: Where the Conduit's build reads the jar, and writes what it builds (`services/api/map_admin.py`'s
 #: `PLANETILER_JAR` and `BUILT_FOLDER`).
 PLANETILER_JAR = Path("planetiler") / "planetiler.jar"

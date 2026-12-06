@@ -498,7 +498,7 @@ async function askPost(req: Request, res: Response): Promise<void> {
 
   const { caseId, viewId } = at;
   if (action === "check") {
-    const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "questions", "will-read"), json: askBody(question, viewId) });
+    const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "questions", "will-read"), json: askBody(question, viewId, back) });
     if (reply === undefined) return checkFailed(res, at);
     if (reply.status === 200) {
       const will = willReadLines(reply.json);
@@ -512,7 +512,7 @@ async function askPost(req: Request, res: Response): Promise<void> {
   const deadline = (req.app.locals["askDeadline"] as Deadline | undefined) ?? realDeadline;
   let reply: Reply;
   try {
-    reply = await conduit({ method: "POST", path: v1("investigations", caseId, "questions"), json: askBody(question, viewId), deadline: deadline(ASK_DEADLINE_MS) });
+    reply = await conduit({ method: "POST", path: v1("investigations", caseId, "questions"), json: askBody(question, viewId, back), deadline: deadline(ASK_DEADLINE_MS) });
   } catch (error) {
     if (error instanceof ConduitDeadline) return deadlineReached(res, at);
     if (error instanceof ConduitUnreachable) return notAsked(res, at);
@@ -520,7 +520,8 @@ async function askPost(req: Request, res: Response): Promise<void> {
   }
   // Asked: the conversation has it (the view's, in a view). Nothing is read back on the post; the page it returns to reads it.
   // Batch 8 (R50 B): asked beside the graph, the page it returns to is the graph, with Ask open there (the case's own conversation only).
-  if (reply.status === 200) return void res.redirect(303, back === "graph" && viewId === undefined ? `/cases/graph?case=${encodeURIComponent(caseId)}&ask=open#graph-ask` : askHref(at));
+  // PV-ASK: no `#graph-ask`: a page opened at a fragment runs no `autofocus`, and the question takes focus there (`graph-ask.njk`).
+  if (reply.status === 200) return void res.redirect(303, back === "graph" && viewId === undefined ? `/cases/graph?case=${encodeURIComponent(caseId)}&ask=open` : askHref(at));
   if (!(await saidRefusal(res, reply, at, again, question))) notAsked(res, at);
 }
 

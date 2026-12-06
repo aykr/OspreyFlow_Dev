@@ -113,7 +113,8 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
 // 0.7.5 batch 5: the table is read as facts from the pack's markup (`test/batch5/support/read.ts`).
 const rowsOf = (html: string): string[][] => rowsIn(html);
 const headsOf = (html: string): string[] => headsIn(html);
-const navLabels = (html: string): string[] => [...(/<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "").matchAll(/<a href="[^"]*"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1] as string);
+// The sections offered: the Admin index's cards (the 6 December prototype), since a section page lists none.
+const navLabels = (html: string): string[] => [...html.matchAll(/<h3 class="app-card__title"><a href="[^"]*"[^>]*>([^<]+)<\/a><\/h3>/g)].map((m) => m[1] as string);
 const test = (w: World, connection: string) => post(w, { action: "test", connection });
 
 describe("Admin › Connections (the govuk tree)", () => {
@@ -121,7 +122,8 @@ describe("Admin › Connections (the govuk tree)", () => {
     const w = await world();
     const res = await getAs(w, CONNECTIONS);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Connections");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Connections");
     expect(headsOf(res.text)).toEqual(["Name", "Kind", "Reads", "Secret's name", "Datasets", "Test"]);
     expect(rowsOf(res.text)).toEqual([
       ["Files", "Files", "the ingest root", "—", "—", ""],
@@ -131,7 +133,7 @@ describe("Admin › Connections (the govuk tree)", () => {
     ]);
     for (const hidden of ["conn-files", "conn-sql", "conn-api", "conn-s3", "ds-gone", NAMED_BY]) expect(textOf(mainOf(res.text)), hidden).not.toContain(hidden);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/connections", "GET /v1/admin/datasets", "GET /v1/me/rights", ...FRAME_READS]);
-    expect(navLabels(res.text)).toContain("Connections");
+    expect(navLabels((await getAs(w, "/admin")).text)).toContain("Connections");
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.

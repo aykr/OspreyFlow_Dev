@@ -41,6 +41,10 @@ import type { PointRecord, SiteRead } from "./views/sitePlansWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { SITE_ADD_WORDS, SITE_LIST_WORDS } from "./views/batch6SitesWords.js";
 import { rightName } from "./views/helpWords.js";
+import { chooseMap, cornersPlaced, drawCheck, drawChoose, drawNaming, drawPin, drawSites, namingProblem, pairsOf, picked, pinHref, refusalProblem, sendCorners, siteLinesOf, sitesHref, typedPointsOf } from "./mapsAndSites.js";
+import type { MapRefs } from "./mapsAndSites.js";
+import { fitOf } from "./siteFit.js";
+import { ADD_WORDS, MAPS_WORDS } from "./views/mapsAndSitesWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -92,10 +96,16 @@ async function ask(conduit: Conduit, call: Call): Promise<Reply> {
   }
 }
 
-async function mayEdit(conduit: Conduit): Promise<boolean> {
+/** The person's rights, as the Conduit says them; none when they cannot be read. */
+async function rightsHeld(conduit: Conduit): Promise<string[]> {
   const reply = await ask(conduit, { path: v1("me", "rights") });
   const rights = reply.status === 200 ? (reply.json as Record<string, unknown> | undefined)?.["rights"] : undefined;
-  return Array.isArray(rights) && rights.includes("edit_graph");
+  return Array.isArray(rights) ? rights.filter((r): r is string => typeof r === "string") : [];
+}
+
+/** ADR-112 Amendment 11: a site plan is added and pinned with Add site plans; its grid, which writes the graph, with Edit graph. */
+async function mayEdit(conduit: Conduit): Promise<boolean> {
+  return (await rightsHeld(conduit)).includes("add_site_plans");
 }
 
 /** The deployment's classifications, lowest first, for the upload's marking (ADR-010 Amendment 2); `undefined` if they cannot be read. */
@@ -128,54 +138,17 @@ function endedPage(res: Response): void {
  * says so, with what the person can do. A refusal for want of a right names the right (REQ-044); one for the case (403 for its level,
  * 404) stays the page of a path nothing serves.
  */
-async function drawList(res: Response, conduit: Conduit, caseId: string): Promise<void> {
+async function drawList(req: Request, res: Response, conduit: Conduit, caseId: string): Promise<void> {
   const edit = await mayEdit(conduit);
   const reply = await ask(conduit, { path: v1("investigations", caseId, "sites") });
   const right = rightRequiredOf(reply);
-  const base = { kind: "list", caseId, listWords: SITE_LIST_WORDS, toCase: caseGraphHref(caseId), toMap: `/cases/map?case=${encodeURIComponent(caseId)}`, addHref: edit ? `${listHref(caseId)}&add=1` : undefined };
-  if (right !== undefined) {
-    res.status(403).render("site-plans", context(SITE_WORDS.listTitle, { ...base, refused: { happened: SITE_LIST_WORDS.rightNeeded(rightName(right)), todo: SITE_LIST_WORDS.askAdmin } }));
-    return;
-  }
+  if (right !== undefined) return drawSites(req, res, caseId, { mayAdd: false, refused: { happened: SITE_LIST_WORDS.rightNeeded(rightName(right)), todo: SITE_LIST_WORDS.askAdmin } }, 403);
   if (reply.status === 404 || reply.status === 403) return notFound(res);
-  let sites: SiteRow[] | undefined;
-  let says: string | undefined;
-  if (reply.status === 405) says = SITE_LIST_WORDS.unavailable;
-  else {
-    sites = reply.status === 200 ? siteRowsOf(reply.json, caseId) : undefined;
-    if (sites === undefined) says = SITE_LIST_WORDS.failed;
-    else if (sites.length === 0) says = SITE_WORDS.noSites;
-  }
-  // The plans' markings, which the list draws, raise the marking strip (`markingStrip.ts`: `view.markings`): it never says less than a
-  // plan on the page (FRAME_SKETCH_v3, check 6; it said OFFICIAL beside an OFFICIAL-SENSITIVE plan).
-  res.render("site-plans", context(SITE_WORDS.listTitle, { ...base, sites, says, markings: (sites ?? []).map((site) => site.marking), needsEdit: edit ? undefined : SITE_LIST_WORDS.needsEdit }));
-}
-
-interface SiteRow {
-  label: string;
-  href: string;
-  marking: string;
-  onMap: string;
-  grid: string;
-}
-
-/** The A11 route's answer, read strictly; `undefined` when any row is not of its shape. */
-function siteRowsOf(body: unknown, caseId: string): SiteRow[] | undefined {
-  if (!Array.isArray(body)) return undefined;
-  const rows: SiteRow[] = [];
-  for (const row of body as unknown[]) {
-    if (typeof row !== "object" || row === null || Array.isArray(row)) return undefined;
-    const r = row as Record<string, unknown>;
-    if (!plain(r["id"]) || typeof r["label"] !== "string" || r["label"] === "" || typeof r["marking"] !== "string" || r["marking"] === "" || typeof r["calibrated"] !== "boolean" || typeof r["grid_drawn"] !== "boolean") return undefined;
-    rows.push({
-      label: r["label"],
-      href: siteHref(caseId, r["id"]),
-      marking: r["marking"],
-      onMap: r["calibrated"] ? SITE_LIST_WORDS.onMap : SITE_LIST_WORDS.notOnMap,
-      grid: r["grid_drawn"] ? SITE_LIST_WORDS.gridDrawn : SITE_LIST_WORDS.noGrid,
-    });
-  }
-  return rows;
+  if (reply.status === 405) return drawSites(req, res, caseId, { mayAdd: edit, says: SITE_LIST_WORDS.unavailable });
+  // B2 FE8: the Sites tab. The sites' markings, which the list draws, raise the marking strip (`markingStrip.ts`: `view.markings`): it
+  // never says less than a site on the page (FRAME_SKETCH_v3, check 6).
+  const sites = reply.status === 200 ? siteLinesOf(reply.json, caseId, siteHref) : undefined;
+  return drawSites(req, res, caseId, { mayAdd: edit, sites, says: sites === undefined ? SITE_LIST_WORDS.failed : sites.length === 0 ? MAPS_WORDS.noSites : undefined });
 }
 
 /** The right a Conduit answer refuses for, when it is a `403` whose detail is `right_required` naming one. */
@@ -195,19 +168,19 @@ function rightRequiredOf(reply: Reply): string | undefined {
  * right is told which (REQ-044), with no form; the Conduit refuses the upload all the same. A problem with what was sent comes back
  * here, at its field and in the summary.
  */
-async function drawAdd(res: Response, conduit: Conduit, caseId: string, over: { status?: number; typed?: { label: string; marking: string }; field?: "label" | "marking" | "image"; problem?: string } = {}): Promise<void> {
-  const base = { caseId, toList: listHref(caseId), toCase: caseGraphHref(caseId) };
-  const render = (status: number, view: Record<string, unknown>): void => void res.status(status).render("site-add", { title: SITE_ADD_WORDS.title, page: "site-plans", words: SITE_WORDS, addWords: SITE_ADD_WORDS, view: { ...base, ...view } });
-  if (!(await mayEdit(conduit))) return render(403, { refused: { happened: SITE_ADD_WORDS.needsEdit, todo: SITE_LIST_WORDS.askAdmin } });
+async function drawAdd(res: Response, conduit: Conduit, caseId: string, over: { status?: number; step?: 1 | 2; typed?: { label: string; marking: string }; field?: "label" | "marking" | "image"; problem?: string } = {}): Promise<void> {
+  const step = over.step ?? 1;
+  if (!(await mayEdit(conduit))) return drawNaming(res, caseId, step, { refused: { happened: SITE_ADD_WORDS.needsEdit, todo: SITE_LIST_WORDS.askAdmin } }, 403);
   // The upload route also needs the case's Editor level (batch 6's review W3): read from the person's own case list, as
   // `viewResolution.ts` does, so a Viewer is told before the form, not after the upload. The Conduit refuses the upload all the same.
-  if (!(await isEditorOf(conduit, caseId))) return render(403, { refused: { happened: SITE_ADD_WORDS.needsEditor, todo: SITE_ADD_WORDS.needsEditorTodo } });
+  if (!(await isEditorOf(conduit, caseId))) return drawNaming(res, caseId, step, { refused: { happened: SITE_ADD_WORDS.needsEditor, todo: SITE_ADD_WORDS.needsEditorTodo } }, 403);
   const markings = await markingsOf(conduit);
-  if (markings === undefined) return render(over.status ?? 200, { markingsFailed: true });
-  const anchor = over.field === "marking" ? "#site-marking" : over.field === "image" ? "#site-image" : "#site-label";
-  const errors = over.problem === undefined ? [] : [{ text: over.problem, href: anchor }];
-  const fieldErrors = over.field === undefined ? {} : { [over.field]: over.problem };
-  render(over.status ?? 200, { markings, typed: over.typed ?? { label: "", marking: "" }, errors, fieldErrors });
+  if (markings === undefined) return drawNaming(res, caseId, step, { markingsFailed: true }, over.status ?? 200);
+  // B2 FE8: steps 1 and 2 of Add a site. A name or marking that is not right goes back to step 1, whichever step sent it.
+  const typed = over.typed;
+  const problem = typed === undefined ? undefined : namingProblem(typed, markings);
+  if (step === 2 && problem !== undefined) return drawNaming(res, caseId, 1, { markings, typed, ...problem }, 422);
+  drawNaming(res, caseId, step, { markings, typed, field: over.field, problem: over.problem }, over.status ?? 200);
 }
 
 // ------------------------------------------------------------------------------------------------ one site
@@ -229,8 +202,17 @@ async function readOne(conduit: Conduit, caseId: string, siteId: string): Promis
   return site;
 }
 
+/** Steps 3 and 4's map (B2 FE8): the basemap the site page reads (none when the providers cannot be read) and the map's worker. */
+async function mapRefsOf(res: Response, conduit: Conduit): Promise<MapRefs> {
+  const providers = await ask(conduit, { path: v1("map", "providers") });
+  const basemap = providers.status === 200 ? basemapOf(providers.json) : null;
+  return { basemap, worker: (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js") };
+}
+
 async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: string, site: SiteRead, over: { status?: number; steps?: StepState; gridProblem?: string } = {}): Promise<void> {
-  const edit = await mayEdit(conduit);
+  const held = await rightsHeld(conduit);
+  const edit = held.includes("add_site_plans");
+  const grid = held.includes("edit_graph");
   const providers = await ask(conduit, { path: v1("map", "providers") });
   const basemap = providers.status === 200 ? basemapOf(providers.json) : null;
   const flash = req.session.siteSaid;
@@ -253,9 +235,12 @@ async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: s
     lines: site.points && site.rows && site.cols ? gridLines(site.width, site.height, site.rows, site.cols) : [],
     mayEdit: edit,
     offerPoints: edit && site.points === null,
-    offerGrid: edit && site.points !== null,
+    // B2 FE8: a site is pinned by three matching points on its own page, step 3 of Add a site.
+    pinHref: edit ? pinHref(caseId, site.id) : undefined,
+    pinText: site.points === null ? MAPS_WORDS.pinIt : MAPS_WORDS.pinAgain,
+    offerGrid: grid && site.points !== null,
     // The upload-and-calibrate steps (0.7.5 batch 6, slice S2): which comes next, for a reader who may take it.
-    nextStep: !edit ? undefined : site.points === null ? SITE_ADD_WORDS.nextStep(2) : site.rows === null ? SITE_ADD_WORDS.nextStep(3) : undefined,
+    nextStep: !edit ? undefined : site.points === null ? MAPS_WORDS.notPinned : undefined,
     step: steps.step,
     stepTitle: SITE_WORDS.pointStep(steps.step, corner),
     carried: steps.carried.map((p, i) => ({ name: `p${i + 1}`, value: `${p.px};${p.py};${p.lat};${p.lon}` })),
@@ -298,17 +283,30 @@ async function sitesGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const siteId = req.query["site"];
   const add = req.query["add"];
+  const tab = req.query["tab"];
+  const pin = req.query["pin"];
   if (!plain(caseId) || (siteId !== undefined && !plain(siteId))) return notFound(res);
   if (add !== undefined && (add !== "1" || siteId !== undefined)) return notFound(res);
+  // B2 FE8: Choose a map (`tab=map`), and step 3 of Add a site for a site already uploaded (`pin=1`).
+  if (tab !== undefined && (tab !== "map" || siteId !== undefined || add !== undefined)) return notFound(res);
+  if (pin !== undefined && (pin !== "1" || siteId === undefined)) return notFound(res);
   for (const field of ["bearing", "pitch"]) if (req.query[field] !== undefined && typeof req.query[field] !== "string") return notFound(res);
   const conduit = await conduitOf(req);
   if (conduit === undefined) return failedPage(res, caseId, 503, SITE_WORDS.listFailed);
   try {
+    if (tab === "map") {
+      // The case is read first, as the person: a case they cannot open is the page of a path nothing serves, here as on every tab.
+      const opened = await ask(conduit, { path: v1("investigations", caseId) });
+      if (opened.status === 403 || opened.status === 404) return notFound(res);
+      if (opened.status !== 200) throw new Unreadable();
+      return drawChoose(req, res, caseId);
+    }
     if (add === "1") return await drawAdd(res, conduit, caseId);
-    if (siteId === undefined) return await drawList(res, conduit, caseId);
+    if (siteId === undefined) return await drawList(req, res, conduit, caseId);
     const site = await readOne(conduit, caseId, siteId);
     if (site === "refused") return notFound(res);
     if ("right" in site) return failedPage(res, caseId, 403, SITE_WORDS.siteNeedsRight(rightName(site.right)));
+    if (pin === "1") return await drawPinFor(res, conduit, caseId, site);
     return await drawSite(req, res, conduit, caseId, site);
   } catch (error) {
     if (error instanceof Ended) return endedPage(res);
@@ -364,18 +362,19 @@ async function uploadPost(req: Request, res: Response): Promise<void> {
   try {
     // A problem with what was sent is said on the add page (0.7.5 batch 6, slice S2), at its field and in the summary (REQ-008).
     const typed = { label, marking };
-    if (label === "") return await drawAdd(res, conduit, at, { status: 422, typed, field: "label", problem: SITE_WORDS.noLabel });
-    if (marking === "") return await drawAdd(res, conduit, at, { status: 422, typed, field: "marking", problem: SITE_WORDS.noMarking });
-    if (file === undefined || file.data.length === 0) return await drawAdd(res, conduit, at, { status: 422, typed, field: "image", problem: SITE_WORDS.noFile });
+    if (label === "") return await drawAdd(res, conduit, at, { status: 422, typed, field: "label", problem: ADD_WORDS.noName });
+    if (marking === "") return await drawAdd(res, conduit, at, { status: 422, typed, field: "marking", problem: ADD_WORDS.noMarking });
+    if (file === undefined || file.data.length === 0) return await drawAdd(res, conduit, at, { status: 422, step: 2, typed, field: "image", problem: ADD_WORDS.noPlan });
     const reply = await ask(conduit, { method: "POST", path: v1("investigations", at, "sites"), multipart: { fields: { label, marking }, file: { name: "image", filename: "site-plan", data: file.data } } });
     if (reply.status === 201) {
       const made = (reply.json as Record<string, unknown> | undefined)?.["id"];
       if (!plain(made)) return failedPage(res, at, 502, SITE_WORDS.uploadFailed);
-      res.redirect(303, siteHref(at, made));
+      // B2 FE8: the plan is kept; step 3 pins it to the map.
+      res.redirect(303, pinHref(at, made));
       return;
     }
     const refused = (reply.json as Record<string, unknown> | undefined)?.["error"];
-    if (reply.status === 422 && refused === "not_a_marking") return await drawAdd(res, conduit, at, { status: 422, typed, field: "marking", problem: SITE_WORDS.noMarking });
+    if (reply.status === 422 && refused === "not_a_marking") return await drawAdd(res, conduit, at, { status: 422, typed, field: "marking", problem: ADD_WORDS.noMarking });
     if (reply.status === 409 && typeof refused === "string" && refused.startsWith("above_")) return failedPage(res, at, 409, SITE_WORDS.markingTooHigh);
     if (reply.status === 422 && refused === "above_the_deployments_highest_marking") return failedPage(res, at, 422, SITE_WORDS.markingAboveDeployment);
     if (reply.status === 422) return failedPage(res, at, 422, SITE_WORDS.onlyPicture);
@@ -405,8 +404,13 @@ async function changePost(req: Request, res: Response): Promise<void> {
   const fields = fieldsOf(req);
   const caseId = fields?.["case"];
   const siteId = fields?.["site"];
-  const action = fields?.["action"];
-  if (fields === undefined || !plain(caseId) || !plain(siteId) || (action !== "point" && action !== "grid")) return notFound(res);
+  // A form sent by Enter in one of step 3's fields is sent by its first button, the plan's picture, with no action (B2 FE8): Check the fit.
+  const action = fields?.["action"] ?? (fields?.["pick.x"] !== undefined ? "pin" : undefined);
+  if (fields === undefined || !plain(caseId)) return notFound(res);
+  // B2 FE8: the map's choice, and step 1 of Add a site, name no site.
+  if (action === "map") return chooseMap(req, res, caseId, fields["map"]);
+  if (action === "named") return await namedPost(res, caseId, fields);
+  if (!plain(siteId) || !["grid", "pin", "corners", "again", "save"].includes(action ?? "")) return notFound(res);
   const conduit = await conduitOf(req);
   if (conduit === undefined) return failedPage(res, caseId, 503);
   try {
@@ -426,34 +430,54 @@ async function changePost(req: Request, res: Response): Promise<void> {
       res.redirect(303, siteHref(caseId, siteId));
       return;
     }
-    // A point's step: the earlier steps' points carried in the form, this step's read, the next step drawn or the four sent.
-    const step = Number(fields["step"]);
-    if (!Number.isInteger(step) || step < 1 || step > 4) return notFound(res);
-    const carried: PointRecord[] = [];
-    for (let i = 1; i < step; i += 1) {
-      const point = carriedOf(fields[`p${i}`], site.width, site.height);
-      if (point === undefined) return notFound(res);
-      carried.push(point);
-    }
-    const pixel = pixelOf(fields);
-    const where = whereOf(fields["where"]);
-    const again = (problem: string): Promise<void> => drawSite(req, res, conduit, caseId, site, { status: 422, steps: { step, carried, problem } });
-    if (pixel === undefined || pixel.px > site.width || pixel.py > site.height) return await again(SITE_WORDS.badPixel(site.width, site.height));
-    if (where === undefined) return await again(SITE_WORDS.badWhere);
-    const points = [...carried, { px: pixel.px, py: pixel.py, lon: where.lon, lat: where.lat }];
-    if (step < 4) return await drawSite(req, res, conduit, caseId, site, { steps: { step: step + 1, carried: points } });
-    if (!simplePlan(points)) return await drawSite(req, res, conduit, caseId, site, { status: 422, steps: { step: 1, carried: [], problem: SITE_WORDS.crossed } });
-    const reply = await ask(conduit, { method: "PATCH", path: v1("investigations", caseId, "sites", siteId, "control-points"), json: { control_points: points } });
-    if (reply.status === 403) return failedPage(res, caseId, 403, SITE_WORDS.notEditor);
-    if (reply.status === 404) return notFound(res);
-    if (reply.status !== 200) return failedPage(res, caseId, reply.status === 422 ? 422 : 502, reply.status === 422 ? SITE_WORDS.pointsRefused : SITE_WORDS.changeFailed);
-    req.session.siteSaid = { caseId, siteId, said: SITE_WORDS.pointsSaved };
-    res.redirect(303, siteHref(caseId, siteId));
+    // B2 FE8: steps 3 and 4 of Add a site. The three points travel in the form's own fields between the steps; nothing is kept.
+    const image = imageHref(caseId, site.id);
+    let points = typedPointsOf(fields);
+    // The steps' maps (scripts on); Save draws no step, so it reads none.
+    const map = action === "save" ? undefined : await mapRefsOf(res, conduit);
+    if (action === "again") return drawPin(res, caseId, { site, image, points, map });
+    if (action === "corners") return drawPin(res, caseId, { site, image, points: cornersPlaced(points, site), said: ADD_WORDS.cornersPlaced, map });
+    // A press on the plan's picture places the next point there (the scripts-off mouse's way), and the step is drawn again.
+    const pressed = picked(points, fields, site);
+    if (action === "pin" && pressed !== undefined) return drawPin(res, caseId, { site, image, points: pressed, map });
+    points = pressed ?? points;
+    const read = pairsOf(points, site);
+    if ("problem" in read) return drawPin(res, caseId, { site, image, points, problem: read, map }, 422);
+    const fit = fitOf(read.pairs, site.width, site.height);
+    if ("refused" in fit) return drawPin(res, caseId, { site, image, points, problem: refusalProblem(fit.refused), map }, 422);
+    if (action === "pin") return drawCheck(res, caseId, site, image, points, fit, {}, map);
+    // Save: the fit worked out again from the points sent, never read from the page; the four corners to the Conduit's own route.
+    const status = await sendCorners(ask, conduit, caseId, siteId, fit.corners);
+    if (status === 403) return failedPage(res, caseId, 403, SITE_WORDS.notEditor);
+    if (status === 404) return notFound(res);
+    if (status !== 200) return failedPage(res, caseId, status === 422 ? 422 : 502, status === 422 ? SITE_WORDS.pointsRefused : SITE_WORDS.changeFailed);
+    req.session.caseMapsSaid = { caseId, said: MAPS_WORDS.added(site.label) };
+    res.redirect(303, sitesHref(caseId));
   } catch (error) {
     if (error instanceof Ended) return endedPage(res);
     if (error instanceof Unreadable) return failedPage(res, caseId, 502);
     throw error;
   }
+}
+
+/** Step 1 of Add a site (B2 FE8): the name and the marking checked, then step 2, the plan's upload, carrying both. */
+async function namedPost(res: Response, caseId: string, fields: Record<string, string>): Promise<void> {
+  const conduit = await conduitOf(res.req);
+  if (conduit === undefined) return failedPage(res, caseId, 503);
+  try {
+    return await drawAdd(res, conduit, caseId, { step: 2, typed: { label: (fields["label"] ?? "").trim(), marking: fields["marking"] ?? "" } });
+  } catch (error) {
+    if (error instanceof Ended) return endedPage(res);
+    if (error instanceof Unreadable) return failedPage(res, caseId, 502);
+    throw error;
+  }
+}
+
+/** Step 3 of Add a site for a site already uploaded, offered to a reader who may change it (the Conduit refuses anyone else all the same). */
+async function drawPinFor(res: Response, conduit: Conduit, caseId: string, site: SiteRead): Promise<void> {
+  if (!(await mayEdit(conduit))) return drawNaming(res, caseId, 1, { refused: { happened: SITE_ADD_WORDS.needsEdit, todo: SITE_LIST_WORDS.askAdmin } }, 403);
+  if (!(await isEditorOf(conduit, caseId))) return drawNaming(res, caseId, 1, { refused: { happened: SITE_ADD_WORDS.needsEditor, todo: SITE_ADD_WORDS.needsEditorTodo } }, 403);
+  drawPin(res, caseId, { site, image: imageHref(caseId, site.id), map: await mapRefsOf(res, conduit) });
 }
 
 async function sitesRoute(req: Request, res: Response): Promise<void> {

@@ -8,7 +8,10 @@ What a mistake would do, and the case that catches it (rule 12):
 - a refusal inside the Conduit reported as success — `test_a_refusal_in_the_conduit_fails_the_verb`;
 - the jar not where the Conduit's build reads it, or the build not said to run in the Conduit —
   `test_build_places_the_jar_and_says_where_the_build_runs`;
-- a map extract taken for the jar — `test_build_refuses_a_jar_that_is_not_one`.
+- a map extract taken for the jar — `test_build_refuses_a_jar_that_is_not_one`;
+- WP part A, M1c: a tile server's key put on a command line (where `ps` and the shell's history keep it), or not handed to the Conduit
+  by name in the environment — `test_map_key_hands_the_key_in_the_environment_never_an_argument`; a key's removal or a base map's
+  addition not run in the Conduit — `test_map_remove_key_and_add_run_in_the_conduit`.
 """
 
 from __future__ import annotations
@@ -104,3 +107,38 @@ def test_build_needs_the_unit_the_gazetteer_is_held_by(
     assert rig("map", "build", "rutland") == 2
     assert "required: --unit" in capsys.readouterr().err
     assert rig.runner.calls == []
+
+
+PLANTED_KEY = "sk-test-0000-synthetic-map"
+
+
+def test_map_key_hands_the_key_in_the_environment_never_an_argument(
+    rig: Rig, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _installed(rig, tmp_path / "tiles")
+    rig.env["OSPREY_MAP_KEY"] = PLANTED_KEY
+    assert rig("map", "key", "hosted-tiles") == 0
+    call = rig.runner.calls[-1]
+    assert PLANTED_KEY not in " ".join(call.argv)
+    assert call.argv[: len(_compose(rig)) + 4] == [*_compose(rig), "exec", "-T", "-e", "OSPREY_MAP_KEY_GIVEN"]
+    assert call.argv[call.argv.index("services.api.map_admin") + 1 :][:2] == ["key", "hosted-tiles"]
+    assert (call.env or {}).get("OSPREY_MAP_KEY_GIVEN") == PLANTED_KEY
+    out = capsys.readouterr()
+    assert PLANTED_KEY not in out.out + out.err
+    # With none in the terminal it is asked for, never echoed.
+    del rig.env["OSPREY_MAP_KEY"]
+    rig.secret_replies.append(PLANTED_KEY)
+    assert rig("map", "key", "hosted-tiles") == 0
+    assert rig.secret_prompts and "hosted-tiles" in rig.secret_prompts[-1]
+    assert (rig.runner.calls[-1].env or {}).get("OSPREY_MAP_KEY_GIVEN") == PLANTED_KEY
+
+
+def test_map_remove_key_and_add_run_in_the_conduit(rig: Rig, tmp_path: Path) -> None:
+    _installed(rig, tmp_path / "tiles")
+    assert rig("map", "remove-key", "hosted-tiles") == 0
+    assert rig("map", "add", "detail.pmtiles", "--name", "Local map, detailed", "--credit", "© OpenStreetMap contributors", "--licence", "ODbL-1.0") == 0
+    argvs = [c.argv for c in rig.runner.calls[-2:]]
+    tails = [a[a.index("services.api.map_admin") + 1 :] for a in argvs]
+    assert tails[0][:2] == ["remove-key", "hosted-tiles"] and tails[0][2] == "--by"
+    assert tails[1][:8] == ["add", "detail.pmtiles", "--label", "Local map, detailed", "--credit", "© OpenStreetMap contributors", "--licence", "ODbL-1.0"]
+    assert all(a[: len(_compose(rig)) + 3] == [*_compose(rig), "exec", "-T", "api"] for a in argvs)

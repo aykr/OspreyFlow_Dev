@@ -6,6 +6,8 @@
  * own id for the person) is read and never drawn: it goes back only as a hidden field of the join's own forms (rule 7).
  */
 
+import { SERVICE } from "../serviceName.js";
+
 export const ADMIN_SIGN_IN_WORDS = {
   resetLink: "Reset sign-in…",
   resetTitle: (name: string): string => `Reset ${name}'s sign-in?`,
@@ -15,10 +17,10 @@ export const ADMIN_SIGN_IN_WORDS = {
   resetEmailed: (who: string): string => `${who} is sent an email to choose a new password.`,
   codeTitle: "Give them this one-time code",
   giveCode: (who: string): string =>
-    `Give ${who} this one-time code, by a way you trust. It is shown once, here: it is not kept by OspreyFlow, and they change it at their first sign-in.`,
+    `Give ${who} this one-time code, by a way you trust. It is shown once, here: it is not kept by ${SERVICE}, and they change it at their first sign-in.`,
   arrivals: "Refused organisation sign-ins",
   arrivalsSays:
-    "These people signed in through the organisation and were refused, because an OspreyFlow account already holds their email address. Join one to the account that is theirs, or remove that account so they arrive afresh. The identity provider keeps this list for seven days.",
+    `These people signed in through the organisation and were refused, because an ${SERVICE} account already holds their email address. Join one to the account that is theirs, or remove that account so they arrive afresh. The identity provider keeps this list for seven days.`,
   arrivalColumns: ["Organisation account", "Last refused", "Times refused", "Join to"],
   noName: "No name given",
   joinTo: "Join to",

@@ -2,12 +2,12 @@
  * Connect, as a page of the GOV.UK tree (slice IS5f1; `spec/09_INGEST_STUDIO.md` §2, Connect; ADR-067, ADR-068, ADR-127 decision 3;
  * FUNCTIONS row `studio-connect`; scenario CN). The route, and what it draws:
  *
- *   GET  /studio/connect?case=<case>                       a new pipeline draft's Connect form
- *   GET  /studio/connect?case=<case>&pipeline=<id>         that draft's own settings, as stored
+ *   GET  /studio/connect?dataset=<dataset>                       a new pipeline draft's Connect form
+ *   GET  /studio/connect?dataset=<dataset>&pipeline=<id>         that draft's own settings, as stored
  *   GET  …&pipeline=<id>&step=profile                       its source profiled (slice IS5f2, `connectProfile.ts`)
  *   POST /studio/connect                                   `op` save (`POST` a draft, or `PATCH` it), or add-unit, add-key or clear-key
  *                                                          (each redrawn, nothing sent)
- *   POST /studio/connect?case=…[&pipeline=…]  multipart    a file from the person's computer (round 2, `connectUpload.ts`)
+ *   POST /studio/connect?dataset=…[&pipeline=…]  multipart    a file from the person's computer (round 2, `connectUpload.ts`)
  *
  * In the Studio's frame, with Pipelines as the open place. React's `ConnectScreen` as one GOV.UK form, in React's order and words: the
  * label; the connector as radios (one not yet available is a disabled radio, with React's words); where the data is (a file already on
@@ -59,7 +59,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 declare module "express-session" {
   interface SessionData {
     /** A draft just created or saved: its Connect page says so once (slice IS5f1). */
-    connectSaved?: { caseId: string; recipeId: string; words: string };
+    connectSaved?: { datasetId: string; recipeId: string; words: string };
   }
 }
 
@@ -101,8 +101,8 @@ interface View {
 
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
-const pageHref = (caseId: string, recipeId?: string): string =>
-  `${PATH}?${new URLSearchParams(recipeId === undefined ? { case: caseId } : { case: caseId, pipeline: recipeId }).toString()}`;
+const pageHref = (datasetId: string, recipeId?: string): string =>
+  `${PATH}?${new URLSearchParams(recipeId === undefined ? { dataset: datasetId } : { dataset: datasetId, pipeline: recipeId }).toString()}`;
 
 async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Reply | undefined> {
   try {
@@ -182,13 +182,13 @@ async function show(
   over: { problem?: string[]; status?: number; form?: ConnectForm; sourceKind?: "file" | "typed"; units?: string[]; keyRows?: KeyRow[]; source?: string } = {},
 ): Promise<void> {
   const conduit = frame.conduit as Conduit;
-  const caseId = frame.caseId as string;
+  const datasetId = frame.datasetId as string;
   const [catalogueReply, schemeReply, meReply, filesReply, draftReply, transformsReply] = await Promise.all([
     ask(conduit, { path: "/v1/ingest/connectors" }),
     ask(conduit, { path: "/v1/handling-scheme" }),
     ask(conduit, { path: "/v1/me" }),
-    ask(conduit, { path: v1("investigations", caseId, "ingest", "source-files") }),
-    recipeId === null ? Promise.resolve(undefined) : ask(conduit, { path: v1("investigations", caseId, "ingest", "recipes", recipeId) }),
+    ask(conduit, { path: v1("datasets", datasetId, "ingest", "source-files") }),
+    recipeId === null ? Promise.resolve(undefined) : ask(conduit, { path: v1("datasets", datasetId, "ingest", "recipes", recipeId) }),
     ask(conduit, { path: "/v1/ingest/transforms" }),
   ]);
   // The draft (another unit's, or none, alike), a case not theirs, or a session ended: one sentence, and nothing of the form.
@@ -215,7 +215,7 @@ async function show(
   // A file just uploaded is chosen as the source, once (round 2); a form as posted keeps its own choice.
   const chosen = req.session.connectChosen;
   if (chosen !== undefined) delete req.session.connectChosen;
-  const picked = chosen !== undefined && chosen.caseId === caseId && over.form === undefined ? chosen : undefined;
+  const picked = chosen !== undefined && chosen.datasetId === datasetId && over.form === undefined ? chosen : undefined;
   // A new pipeline started from one of the map's sources (batch 1, slice 3): that file chosen, nothing else filled in.
   const stored = over.form ?? (draft === null ? (over.source === undefined ? EMPTY_FORM : { ...EMPTY_FORM, sourceLocation: over.source }) : draftToForm(draft));
   const form = picked === undefined ? stored : { ...stored, sourceLocation: picked.location };
@@ -259,8 +259,8 @@ async function show(
     frame,
     {
       ...bare("form", over.problem ?? null),
-      banner: picked !== undefined ? CONNECT_WORDS.uploaded_(picked.name) : held !== undefined && held.caseId === caseId && held.recipeId === recipeId ? held.words : null,
-      uploadAction: recipeId === null ? pageHref(caseId) : pageHref(caseId, recipeId),
+      banner: picked !== undefined ? CONNECT_WORDS.uploaded_(picked.name) : held !== undefined && held.datasetId === datasetId && held.recipeId === recipeId ? held.words : null,
+      uploadAction: recipeId === null ? pageHref(datasetId) : pageHref(datasetId, recipeId),
       pipelineId: recipeId,
       form,
       sourceKind,
@@ -274,7 +274,7 @@ async function show(
       units,
       columns: HANDLING_BINDABLE.map((part) => ({ part, label: CONNECT_WORDS.columnOf(HANDLING_PART_LABELS[part] as string), value: form.handlingColumns[part] ?? "", id: `connect-column-${part.replace(/_/g, "-")}` })),
       notReady: draft !== null && draft["ready_for_profile"] !== true,
-      profileHref: draft !== null && draft["ready_for_profile"] === true && recipeId !== null ? `${pageHref(caseId, recipeId)}&step=profile` : null,
+      profileHref: draft !== null && draft["ready_for_profile"] === true && recipeId !== null ? `${pageHref(datasetId, recipeId)}&step=profile` : null,
       whySave: whyNot(frame.rights, SAVE_NEEDS),
       whyFile: whyNot(frame.rights, FILE_NEEDS),
       keyRows: drawn.map((r, i) =>
@@ -315,9 +315,9 @@ function fieldsOf(req: Request): { fields: Record<string, string>; units: string
 }
 
 async function connectGet(req: Request, res: Response): Promise<void> {
-  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: one(req.query["case"]) });
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", dataset: one(req.query["dataset"]) });
   if (frame === "sent") return;
-  if (frame.caseId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
     return;
   }
@@ -329,7 +329,7 @@ async function connectGet(req: Request, res: Response): Promise<void> {
     return;
   }
   if (recipeId !== null && one(req.query["step"]) === "profile") {
-    await showProfile(req, res, frame, recipeId, pageHref(frame.caseId, recipeId));
+    await showProfile(req, res, frame, recipeId, pageHref(frame.datasetId, recipeId));
     return;
   }
   const source = recipeId === null ? one(req.query["source"]) : undefined;
@@ -338,20 +338,20 @@ async function connectGet(req: Request, res: Response): Promise<void> {
 
 /** A file from the person's computer (round 2): streamed through the shared form translation, its answer said here. */
 async function connectUpload(req: Request, res: Response): Promise<void> {
-  const caseId = one(req.query["case"]);
+  const datasetId = one(req.query["dataset"]);
   const asked = one(req.query["pipeline"]);
   const recipeId = asked === undefined ? null : plainId(asked);
-  if (caseId === undefined || plainId(caseId) === null || (asked !== undefined && recipeId === null)) {
+  if (datasetId === undefined || plainId(datasetId) === null || (asked !== undefined && recipeId === null)) {
     res.status(404).render("error", { ...NOT_FOUND });
     req.resume();
     return;
   }
   // The upload first: nothing of the page is read before the form's token is checked as its first part.
-  const outcome = await uploadPost(req, res, caseId, recipeId === null ? pageHref(caseId) : pageHref(caseId, recipeId));
+  const outcome = await uploadPost(req, res, datasetId, recipeId === null ? pageHref(datasetId) : pageHref(datasetId, recipeId));
   if (outcome.kind === "done") return;
-  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId });
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", dataset: datasetId });
   if (frame === "sent") return;
-  if (outcome.kind === "refused" || frame.caseId === null || frame.conduit === undefined) {
+  if (outcome.kind === "refused" || frame.datasetId === null || frame.conduit === undefined) {
     const status = outcome.kind === "refused" ? outcome.status : 404;
     render(req, res, frame, bare("refused", [refusalWords(status, undefined, CONNECT_WORDS.uploadWhat)]), status);
     return;
@@ -361,13 +361,13 @@ async function connectUpload(req: Request, res: Response): Promise<void> {
 
 async function connectPost(req: Request, res: Response): Promise<void> {
   const { fields, units } = fieldsOf(req);
-  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", dataset: fields["dataset"] });
   if (frame === "sent") return;
-  if (frame.caseId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   const recipeId = fields["pipeline"] === undefined || fields["pipeline"] === "" ? null : plainId(fields["pipeline"]);
   if (fields["pipeline"] !== undefined && fields["pipeline"] !== "" && recipeId === null) {
     render(req, res, frame, bare("refused", [refusalWords(404, undefined, CONNECT_WORDS.refusedWhat)]), 404);
@@ -403,7 +403,7 @@ async function connectPost(req: Request, res: Response): Promise<void> {
   let previous: Record<string, unknown> | null = null;
   if (recipeId !== null) {
     // The draft as stored, so a declaration emptied is sent empty (React's `formToInput`); a refusal of it is the save's.
-    const stored = await ask(conduit, { path: v1("investigations", caseId, "ingest", "recipes", recipeId) });
+    const stored = await ask(conduit, { path: v1("datasets", datasetId, "ingest", "recipes", recipeId) });
     previous = stored?.status === 200 ? ((stored.json as Record<string, unknown> | undefined) ?? null) : null;
   }
   // The key only when it differs from the draft's own: set, or cleared to `{"key": []}`; left as stored, it is not sent.
@@ -412,18 +412,18 @@ async function connectPost(req: Request, res: Response): Promise<void> {
   const reply = await ask(
     conduit,
     recipeId === null
-      ? { method: "POST", path: v1("investigations", caseId, "ingest", "recipes"), json: body }
-      : { method: "PATCH", path: v1("investigations", caseId, "ingest", "recipes", recipeId), json: body },
+      ? { method: "POST", path: v1("datasets", datasetId, "ingest", "recipes"), json: body }
+      : { method: "PATCH", path: v1("datasets", datasetId, "ingest", "recipes", recipeId), json: body },
   );
   const saved = reply?.status === 201 || reply?.status === 200 ? (reply.json as { recipe_id?: unknown; version?: unknown; label?: unknown } | undefined) : undefined;
   if (saved !== undefined && typeof saved.recipe_id === "string") {
     const label = typeof saved.label === "string" ? saved.label : form.label;
     req.session.connectSaved = {
-      caseId,
+      datasetId,
       recipeId: saved.recipe_id,
       words: recipeId === null ? CONNECT_WORDS.created(label) : CONNECT_WORDS.saved(label, typeof saved.version === "number" ? saved.version : 1),
     };
-    res.redirect(303, pageHref(caseId, saved.recipe_id));
+    res.redirect(303, pageHref(datasetId, saved.recipe_id));
     return;
   }
   const said = reply?.json as { error?: unknown; detail?: unknown } | undefined;

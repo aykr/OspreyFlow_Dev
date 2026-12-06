@@ -68,7 +68,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const test = (w: World, pipeline = "r1") => w.post("/studio/verify", { case: CASE_ID, pipeline, action: "test" });
+const test = (w: World, pipeline = "r1") => w.post("/studio/verify", { dataset: DATASET, pipeline, action: "test" });
 
 interface Block {
   page: string;
@@ -170,7 +170,7 @@ describe("Verify's graph on the GOV.UK tree (Scenario VF, IS5g2)", () => {
     expect(blockOf(elsewhere.text)).toBeUndefined();
     expect(regionOf(elsewhere.text)).toBeUndefined();
     // The page itself, after a Test that answered: the GET draws no graph (nothing is held).
-    const again = await w.get(`/studio/verify?case=${CASE_ID}&pipeline=r1`);
+    const again = await w.get(`/studio/verify?dataset=${DATASET}&pipeline=r1`);
     expect(blockOf(again.text)).toBeUndefined();
     expect(regionOf(again.text)).toBeUndefined();
     // Planted: the earlier report's block left on the refused page.

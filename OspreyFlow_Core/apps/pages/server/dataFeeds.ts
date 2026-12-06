@@ -83,7 +83,7 @@ async function dataFeedsGet(req: Request, res: Response): Promise<void> {
   }
   const served = (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
   const places = placesFor(served, await rightsFor(conduit), asked, "feeds");
-  res.status(200).render("data-feeds", { title: DATA_FEEDS_WORDS.title, page: "data-feeds", words: DATA_FEEDS_WORDS, view: { rows: feedRows(feeds), places, loadHref: `/studio?case=${encodeURIComponent(asked)}` } });
+  res.status(200).render("data-feeds", { title: DATA_FEEDS_WORDS.title, page: "data-feeds", words: DATA_FEEDS_WORDS, view: { rows: feedRows(feeds), places, loadHref: "/studio" } });
 }
 
 export const dataFeeds: PageModule = {

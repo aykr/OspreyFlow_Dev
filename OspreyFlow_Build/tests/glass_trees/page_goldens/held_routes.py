@@ -1,24 +1,27 @@
-"""*Held rows*' goldens (slice RM6): the case's held rows, `GET /v1/investigations/{id}/held-rows` (`services/api/app.py`,
-`list_held_rows`), a release of one load's rows, `POST …/ingest/recipes/{recipe_id}/held-rows/release` (`release_held_rows_route`), and a
-rejection, `POST …/held-rows/reject` (`reject_held_rows`), with the reader's rights and the case list, run in process for the GOV.UK rules
-page (`apps/pages/server/heldRows.ts`; `apps/pages/test/govuk/held-rows.test.ts`).
+"""*Held rows*' goldens (slice RM6; WP-DS item 3 and Q1, ADR-140 Amendment 25: held rows are the dataset's): the dataset's held
+rows, `GET /v1/datasets/{dataset_id}/held-rows` (`services/api/app.py`, `list_held_rows`), a release of one load's rows,
+`POST …/ingest/recipes/{recipe_id}/held-rows/release` (`release_held_rows_route`), and a rejection, `POST …/held-rows/reject`
+(`reject_held_rows`), with the reader's rights, run in process for the GOV.UK Load data page (`apps/pages/server/heldRows.ts`;
+`apps/pages/test/govuk/held-rows.test.ts`).
 
-**What runs for real:** the app and the three routes, their rights (`read_held_rows`, `decide_held_rows`), the case's Editor and Author
-checks, the composite and drawn case refusal (`refuse_deciding_held_rows_in_a_composite_case`), the recipe read and its loader role and
-source clearance (`get_runnable_studio_recipe`, `require_studio_role(LOADER)`), the release's own steps (the rows named read one by one as
-the reader, refused if any was already decided, `released_from_of`, the run ledger started and finished, the decision written for the
-reader, the audit row), the rejection's reason check, and **`report_view`**, which withholds every count from a releaser who may not view
-every marking the load wrote (rule 3).
+**What runs for real:** the app and the three routes, their rights (`read_held_rows`, `decide_held_rows`), the dataset's own gate
+(`require_studio_dataset`: a reader it does not reach is answered 404, as for a dataset that does not exist), the composite and drawn
+dataset refusal (`refuse_loading_a_composite`), the recipe read and its loader role and source clearance (`get_runnable_studio_recipe`,
+`require_studio_role(LOADER)`), the release's own steps (the rows named read one by one as the reader, refused if any was already
+decided, `released_from_of`, the run ledger started and finished, the decision written for the reader, the audit row), the rejection's
+reason check, and **`report_view`**, which withholds every count from a releaser who may not view every marking the load wrote (rule 3).
 
-**What stands in, at the narrowest seam:** the alert queue's stand-ins for the cases, people and audit (`alert_queue_route.py`), with this
-page's case and readers added only while it runs; **the held row store** (`list_authorized` and `get_authorized` filtered by the row's
-marking against the reader, as the real store's `WHERE` is; `decide_for_reader` writing the decision, so a read after it answers what it
-left); the studio recipe store's `get_authorized` (each load's published recipe, by the reader's unit); the load itself
-(`release_held_rows`, the engine: a report of the rows it was given, its markings the recipe's source marking), the rule gate
-(`_rule_gate`) and the published recipe's file (`load_published_recipe`), none of which this page reaches; the drawn watches run after a
-release (`run_drawn_watches_best_effort`, best effort and its own concern: none raised); and the run ledger (`test_load_records.Ledger`).
-Every other dependency the release asks for and never uses here is answered by an object that fails on any use, so a golden cannot be
-computed over a stand-in it reaches without saying so.
+**What stands in, at the narrowest seam:** `get_principal`, as the reader scoped to the dataset where Load data's reach finds it (their
+unit's) and to nothing otherwise; the alert queue's stand-ins for the people and audit (`alert_queue_route.py`); **the held row store**
+(`list_authorized` and `get_authorized` filtered by the row's dataset and marking against the reader, as the real store's `WHERE` is;
+`decide_for_reader` refusing the whole decision when any row is not there for the reader, and otherwise writing it, so a read after it
+answers what it left); the dataset store's composite and kind reads (none is a composite or drawn here); the studio recipe store's
+`get_authorized` (each load's published recipe, by the reader's unit); the load itself (`release_held_rows`, the engine: a report of the
+rows it was given, its markings the recipe's source marking), the rule gate (`_rule_gate`) and the published recipe's file
+(`load_published_recipe`), none of which this page reaches; the drawn watches run after a release (`run_drawn_watches_best_effort`, best
+effort and its own concern: none raised); and the run ledger (`test_load_records.Ledger`). Every other dependency the release asks for and
+never uses here is answered by an object that fails on any use, so a golden cannot be computed over a stand-in it reaches without saying
+so.
 """
 
 from __future__ import annotations
@@ -35,7 +38,10 @@ from .shapes import Ask, Golden
 ROUTE_ID = "held-routes"
 CLOCK_MODULES: tuple[str, ...] = queue.CLOCK_MODULES
 
-CASE = "case-held"
+#: The dataset the rows were held in, and another of the same unit whose row is never this dataset's.
+DATASET = "harbour-extract"
+ELSEWHERE = "moorland-extract"
+ELSEWHERE_ROW = "held-elsewhere-1"
 #: The loads that held rows, each by its recipe: two of the harbour extract's, and one whose recipe writes at SECRET.
 LOAD_A, LOAD_B, LOAD_C, LOAD_D = "load-held-a", "load-held-b", "load-held-c", "load-held-d"
 RECIPE_A, RECIPE_B, RECIPE_C, RECIPE_D = "recipe-held-a", "recipe-held-b", "recipe-held-c", "recipe-held-d"
@@ -47,53 +53,51 @@ C_IDS = ["held-c-1"]
 D_IDS = ["held-d-1"]
 REASON = "Checked with the bank: the payments are a payroll run"
 
-_LOADER = ["analyst", "data_engineer"]
-#: This page's readers. Each holds the level named on the case.
-_READERS: dict[str, tuple[str, str, list[str], str | None]] = {
-    # An Author who may load data: releases and rejects.
-    "held-author": ("analyst-held-author", "OFFICIAL", _LOADER, "author"),
+_ENGINEER = ["data_engineer"]
+#: This page's readers: id, clearance, roles, and whether Load data's reach finds the dataset for them (their unit's).
+_READERS: dict[str, tuple[str, str, list[str], bool]] = {
+    # A data engineer: reads, releases (the loader's role) and rejects.
+    "held-engineer": ("engineer-held", "OFFICIAL", _ENGINEER, True),
     # The same again, for the withheld world (one reader per world that writes, so each golden file's sequence is its own).
-    "held-author-2": ("analyst-held-author-2", "OFFICIAL", _LOADER, "author"),
+    "held-engineer-2": ("engineer-held-2", "OFFICIAL", _ENGINEER, True),
     # The same, cleared for SECRET: reads the SECRET row too.
-    "held-author-secret": ("analyst-held-secret", "SECRET", _LOADER, "author"),
-    # An Author without the loader role (an analyst alone): reads, rejects, and may not release.
-    "held-author-no-loader": ("analyst-held-no-loader", "OFFICIAL", ["analyst"], "author"),
-    # An Editor: reads; neither releases nor rejects (the routes need an Author).
-    "held-editor": ("analyst-held-editor", "OFFICIAL", _LOADER, "editor"),
-    # A Viewer: the read needs an Editor.
-    "held-viewer": ("analyst-held-viewer", "OFFICIAL", _LOADER, "viewer"),
-    # An Author without `read_held_rows` (a Rule author).
-    "held-no-right": ("writer-held", "OFFICIAL", ["rule_author"], "author"),
+    "held-engineer-secret": ("engineer-held-secret", "SECRET", _ENGINEER, True),
+    # An analyst: reads and rejects (`decide_held_rows`), and may not release (no loader's role).
+    "held-no-loader": ("analyst-held-no-loader", "OFFICIAL", ["analyst"], True),
+    # A data engineer of another unit: the dataset's gate does not reach them, so every route is a dataset that does not exist.
+    "held-other-unit": ("engineer-held-other-unit", "OFFICIAL", _ENGINEER, False),
+    # A Rule author, of the unit: no `read_held_rows`.
+    "held-no-right": ("writer-held", "OFFICIAL", ["rule_author"], True),
 }
 
 ME = Ask(path="/v1/me/rights")
-CASES = Ask(path="/v1/investigations")
-HELD = Ask(path=f"/v1/investigations/{CASE}/held-rows")
+HELD = Ask(path=f"/v1/datasets/{DATASET}/held-rows")
 
 
 def release(recipe: str, ids: list[str], reason: str | None = None) -> Ask:
-    return Ask(path=f"/v1/investigations/{CASE}/ingest/recipes/{recipe}/held-rows/release", method="POST",
+    return Ask(path=f"/v1/datasets/{DATASET}/ingest/recipes/{recipe}/held-rows/release", method="POST",
                json={"ids": ids, "reason": reason})  # fmt: skip
 
 
 def reject(ids: list[str], reason: str | None) -> Ask:
-    return Ask(path=f"/v1/investigations/{CASE}/held-rows/reject", method="POST", json={"ids": ids, "reason": reason})
+    return Ask(path=f"/v1/datasets/{DATASET}/held-rows/reject", method="POST", json={"ids": ids, "reason": reason})
 
 
 def goldens() -> list[Golden]:
-    page = [ME, CASES, HELD]
+    page = [ME, HELD]
     return [
         # The page, a release of load A, the page, a rejection of load B, the page: each read after a write answers what the write left.
-        Golden("held", "held-author", [*page, release(RECIPE_A, A_IDS), *page, reject(B_IDS, REASON), *page]),
-        Golden("held", "held-author-secret", page),
-        # A release whose load wrote at SECRET, by an OFFICIAL Author: the counts are withheld; then one whose source is SECRET: refused.
-        Golden("withheld", "held-author-2", [*page, release(RECIPE_C, C_IDS), *page, release(RECIPE_D, D_IDS), *page]),
+        Golden("held", "held-engineer", [*page, release(RECIPE_A, A_IDS), *page, reject(B_IDS, REASON), *page]),
+        Golden("held", "held-engineer-secret", page),
+        # A release whose load wrote at SECRET, by an OFFICIAL engineer: the counts are withheld; then one whose source is SECRET: refused.
+        Golden("withheld", "held-engineer-2", [*page, release(RECIPE_C, C_IDS), *page, release(RECIPE_D, D_IDS), *page]),
         # A rejection with no reason: the route's own refusal (the page never sends one; this golden proves the route refuses it too).
-        Golden("noreason", "held-author", [reject(B_IDS, None), reject(B_IDS, "  ")]),
-        Golden("held", "held-editor", [*page, release(RECIPE_A, A_IDS), *page, reject(B_IDS, REASON), *page]),
-        Golden("held", "held-author-no-loader", [*page, release(RECIPE_A, A_IDS), *page]),
-        Golden("refused", "held-viewer", page),
-        Golden("refused", "held-no-right", page),
+        Golden("noreason", "held-engineer", [reject(B_IDS, None), reject(B_IDS, "  ")]),
+        # Another dataset's row, through this one: answered as a row that does not exist, nothing decided, with the row beside it too.
+        Golden("elsewhere", "held-engineer", [reject([ELSEWHERE_ROW], REASON), reject([*B_IDS, ELSEWHERE_ROW], REASON), *page]),
+        Golden("held", "held-no-loader", [*page, release(RECIPE_A, A_IDS), *page, reject(B_IDS, REASON), *page]),
+        Golden("refused", "held-other-unit", [*page, release(RECIPE_A, A_IDS), reject(B_IDS, REASON)]),
+        Golden("refused", "held-no-right", [*page, release(RECIPE_A, A_IDS), reject(B_IDS, REASON)]),
     ]
 
 
@@ -116,10 +120,10 @@ def _rows() -> list[Any]:
 
     def held(id_: str, load: str, recipe: str, index: int, row: dict[str, str], marking: str = "OFFICIAL", **more: Any) -> Any:
         source, minutes = _LOAD_SOURCES[load]
-        return HeldRow(id=id_, investigation_id=CASE, recipe_id=recipe, recipe_version=3, load_id=load,
+        return HeldRow(id=id_, recipe_id=recipe, recipe_version=3, load_id=load,
                        source=f"/var/lib/osprey/ingest/uploaded/{source}", row_index=index, row=row,
                        rule_id="rule-held-structuring", handling=_handling(marking), held_at=_HELD_AT + timedelta(minutes=minutes),
-                       dataset_id="harbour-extract", **{"reason": "the rule overran its budget", **more})  # fmt: skip
+                       **{"reason": "the rule overran its budget", "dataset_id": DATASET, **more})  # fmt: skip
 
     return [
         held("held-a-1", LOAD_A, RECIPE_A, 11, {"payer": "Jordan Reed", "amount": "9500"}),
@@ -129,6 +133,7 @@ def _rows() -> list[Any]:
              reason="the rule could not read the amount"),
         held("held-c-1", LOAD_C, RECIPE_C, 7, {"payer": "Avery Lane", "amount": "9000"}),
         held("held-d-1", LOAD_D, RECIPE_D, 2, {"payer": "Jordan Reed", "amount": "9100"}),
+        held(ELSEWHERE_ROW, LOAD_A, RECIPE_A, 13, {"payer": "Another dataset's payer", "amount": "9700"}, dataset_id=ELSEWHERE),
     ]  # fmt: skip
 
 
@@ -138,32 +143,50 @@ def _may_read(row: Any, principal: Any) -> bool:
 
 
 class HeldRows:
-    """`HeldRowStore`'s reads and its decision, each as the reader: a row whose marking they may not read is not there for them."""
+    """`HeldRowStore`'s reads and its decision, each as the reader: a row of another dataset, or whose marking they may not read, is not
+    there for them; a decision naming any such row is refused whole, nothing decided, as the store's one `UPDATE … RETURNING` is."""
 
     def __init__(self) -> None:
         self.rows = {r.id: r for r in _rows()}
 
-    async def list_authorized(self, investigation_id: str, principal: Any) -> list[Any]:
-        return [r for r in self.rows.values() if r.investigation_id == investigation_id and r.status == "held" and _may_read(r, principal)]
+    def _there(self, row: Any, dataset_ids: Sequence[str], principal: Any) -> bool:
+        return row is not None and row.dataset_id in dataset_ids and _may_read(row, principal)
 
-    async def get_authorized(self, held_id: str, investigation_id: str, principal: Any) -> Any:
+    async def list_authorized(self, dataset_ids: Sequence[str], principal: Any, *, status: str = "held") -> list[Any]:
+        return [r for r in self.rows.values() if r.status == status and self._there(r, dataset_ids, principal)]
+
+    async def get_authorized(self, held_id: str, dataset_id: str, principal: Any) -> Any:
         from services.api.held_rows import HeldRowNotFoundError
 
         row = self.rows.get(held_id)
-        if row is None or row.investigation_id != investigation_id or not _may_read(row, principal):
+        if not self._there(row, [dataset_id], principal):
             raise HeldRowNotFoundError(held_id)
         return row
 
-    async def decide_for_reader(self, ids: Sequence[str], investigation_id: str, principal: Any, *, status: str, reason: Any) -> list[Any]:
+    async def decide_for_reader(self, ids: Sequence[str], dataset_id: str, principal: Any, *, status: str, reason: Any) -> list[Any]:
+        from services.api.held_rows import HeldRowNotFoundError
+
+        named = list(dict.fromkeys(ids))
+        rows = [self.rows.get(i) for i in named]
+        if any(not self._there(r, [dataset_id], principal) or r.status != "held" for r in rows):
+            raise HeldRowNotFoundError(", ".join(named))
         decided = []
-        for held_id in dict.fromkeys(ids):
-            row = self.rows.get(held_id)
-            if row is None or row.investigation_id != investigation_id or row.status != "held" or not _may_read(row, principal):
-                continue
+        for row in rows:
             row = row.model_copy(update={"status": status, "decided_by": principal.id, "decided_at": _HELD_AT, "decision_reason": reason})
-            self.rows[held_id] = row
+            self.rows[row.id] = row
             decided.append(row)
         return decided
+
+
+class Datasets(queue.CaseDatasets):
+    """The dataset store's reads the loading refusal asks (`refuse_loading_a_composite`): no dataset here is a composite, and none is
+    drawn."""
+
+    async def composites_among(self, dataset_ids: Sequence[str]) -> set[str]:
+        return set()
+
+    async def egress_of(self, dataset_ids: Sequence[str]) -> dict[str, Any]:
+        return {}
 
 
 #: Each recipe's source marking: D's source is SECRET, so an OFFICIAL loader may not run it.
@@ -245,10 +268,12 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
 
     from tests.services.api.test_load_records import Ledger
 
-    monkeypatch.setitem(queue.CASES, "held", (CASE, "Held rows review"))
-    for name, (id_, clearance, roles, level) in _READERS.items():
-        principal = Principal(id=id_, clearance=clearance, org_unit="unit-1", roles=roles)
-        monkeypatch.setitem(queue.READERS, name, queue.Reader(principal, {} if level is None else {CASE: level}))
+    for name, (id_, clearance, roles, reaches) in _READERS.items():
+        # As `get_principal` leaves the reader on a dataset route: scoped to the dataset where Load data's reach finds it (their unit's),
+        # and to nothing otherwise, which the dataset's gate answers as a dataset that does not exist.
+        unit = "unit-1" if reaches else "unit-2"
+        principal = Principal(id=id_, clearance=clearance, org_unit=unit, roles=roles, datasets=[DATASET] if reaches else None)
+        monkeypatch.setitem(queue.READERS, name, queue.Reader(principal, {}))
 
     async def no_rule_gate(*args: Any, **kwargs: Any) -> Any:
         return object()
@@ -267,10 +292,11 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
     for golden in chosen:
         held = HeldRows()
         provided = {get_held_rows: queue._the(held), get_studio_recipes: Recipes, get_recipe_runs: queue._the(Ledger()),
-                    get_handling_scheme: load_uk_le_scheme, get_datasets: queue.CaseDatasets}  # fmt: skip
+                    get_handling_scheme: load_uk_le_scheme, get_datasets: Datasets}  # fmt: skip
         unused = _overrides(release_route, {**provided, get_principal: None, **_QUEUE_PROVIDED()})
         app.dependency_overrides.update({**unused, **provided})
-        out.update(queue.answer([golden], monkeypatch, ROUTE_ID))
+        # The dataset store last, over the queue's own (which reads a case's datasets and asks nothing of a composite).
+        out.update(queue.answer([golden], monkeypatch, ROUTE_ID, extra={get_datasets: Datasets}))
     return out
 
 

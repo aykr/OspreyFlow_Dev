@@ -42,7 +42,8 @@ export function pageRuleProblems(html: string): RuleProblem[] {
 
     for (const select of Array.from(doc.querySelectorAll("select"))) {
       const choices = select.querySelectorAll("option").length;
-      if (choices < SHORT_SELECT) problems.push({ rule: "REQ-006", detail: `the select "${select.getAttribute("name") ?? ""}" has ${choices} choices: use radios` });
+      // A choice in a grid's cell is the one short select allowed (B2 FC13, Admin › Menu's grid of levels): its row and column say it.
+      if (choices < SHORT_SELECT && select.closest("td") === null) problems.push({ rule: "REQ-006", detail: `the select "${select.getAttribute("name") ?? ""}" has ${choices} choices: use radios` });
     }
 
     for (const el of Array.from(doc.querySelectorAll("code, pre, kbd, samp, tt, [style*='monospace']"))) {

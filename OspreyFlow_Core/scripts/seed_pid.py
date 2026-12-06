@@ -21,8 +21,10 @@ the last two write only files, or only Postgres and the recipe repository, and l
 **The seed.** The case is made as the other seeds make theirs (`scripts.case_seed`). The loads are
 made as the demo data engineer, `osprey-demo-engineer` (OFFICIAL, the demo unit, the role's rights;
 Amendment 31 withdrew the SECRET-cleared worker, the dataset being OFFICIAL throughout), **scoped to
-the case before any write**, so every node, link and picture is stamped with the dataset and a
-reference finds only that dataset's nodes. The role holds no `EDIT_GRAPH`, which the picture path
+the dataset before any write** as Load data scopes a data engineer, by the unit and never through
+the case (WP-DS, ADR-140 Amendment 25): every node, link and picture is stamped with the dataset, a
+reference finds only that dataset's nodes, and each run is the dataset's, so the reset and `--check`
+ask the run ledger for the dataset's loads. The role holds no `EDIT_GRAPH`, which the picture path
 needs, so that one right is granted to the persona within the pictures step alone and to nothing
 else. The files are written into `<ingest root>/uploaded/<dataset>/`, the one folder the Conduit's
 image may write, with chapter 9's files (batch 2 of the seized-phone file, and the visit bookings
@@ -85,7 +87,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import copy
+import csv
 import dataclasses
+import io
 import os
 import re
 import resource
@@ -107,7 +111,7 @@ from scripts.revert_load import build_revert_deps
 from services.api.audit import AuditWriter
 from services.api.case_brief import CaseBriefService, CaseBriefStore
 from services.api.config import ApiConfig, PostgresConfig
-from services.api.dataset_scope import scope_to_case
+from services.api.dataset_scope import scope_to_case, scope_to_dataset
 from services.api.datasets import DatasetRefusedError, PostgresDatasetStore
 from services.api.document_content import UploadRefusedError
 from services.api.entity_pictures import EntityPictureService
@@ -159,13 +163,14 @@ from services.ingest.load_revert import (
 from services.ingest.pipeline import pipeline_run_violations
 from services.ingest.recipe_loader import load_recipe
 from services.ingest.recipe_rules import RecipeRuleError
+from services.ingest.watermark import RefreshRead
 from valkey.asyncio import Valkey
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
 from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan, pid_writes
 from demo_fixtures.datasets import PID
-from demo_fixtures.pid_files import SEED_ORDER, SeedStage, seed_stages
+from demo_fixtures.pid_files import SEED_ORDER, SEED_REFRESHES, SeedRefresh, SeedStage, seed_stages
 from ontology.handling import HandlingScheme, load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
 from schemas.domain import ExpandRequest, Node, PatternQuery, Principal, Subgraph
@@ -368,9 +373,10 @@ def agree_on_repository(committed_to: Path, read_by_runs: Path) -> None:
         )
 
 
-def stages_to_run() -> tuple[SeedStage, ...]:
-    """The seed's own part of the one load order: before the analyst begins."""
-    return seed_stages("seed")
+def stages_to_run() -> tuple[SeedStage | SeedRefresh, ...]:
+    """The seed's own part of the one load order, before the analyst begins, then its withdrawal
+    stage (`pid_files.SEED_REFRESHES`), each run by `run_stages`."""
+    return (*seed_stages("seed"), *SEED_REFRESHES)
 
 
 def engineer(unit: str = WORKER_UNIT, run_as: str | None = None) -> Principal:
@@ -496,7 +502,24 @@ def write_listed_files(
         for record in report.files:
             _place(Path(scratch) / record.name, listed / record.name)
             written[record.name] = record.rows
+        for refresh in SEED_REFRESHES:
+            part = Path(scratch) / refresh.file
+            written[refresh.file] = without_last_record(Path(scratch) / refresh.of, part)
+            _place(part, incoming_folder(root) / refresh.file)
     return written
+
+
+def without_last_record(source: Path, into: Path) -> int:
+    """`source` less its last record, written to `into`: the header and every other record as
+    they were, a quoted field holding a new line kept whole. Answers the records written beneath
+    the header."""
+    with source.open(encoding="utf-8", newline="") as f:
+        records = list(csv.reader(f))
+    kept = records[:-1] if len(records) > 1 else records
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(kept)
+    into.write_text(out.getvalue(), encoding="utf-8", newline="")
+    return max(len(kept) - 1, 0)
 
 
 def rewrite_reports_file(
@@ -572,22 +595,22 @@ class _Schedules(Protocol):
         schedule_watch: str | None,
         schedule_timezone: str | None = None,
         now: datetime | None = None,
-        schedule_case: str | None = None,
     ) -> Any: ...
 
     async def set_paused(self, recipe_id: str, *, paused: bool, reason: str | None) -> None: ...
 
 
 async def set_chapter_9_watches(
-    store: _Schedules, principal: Principal, *, case_id: str, now: datetime
+    store: _Schedules, principal: Principal, *, now: datetime
 ) -> list[str]:
     """Chapter 9 loads by folder watch (ADR-140 Amendment 3, the owner's ruling "Folder watch"):
     since build-order step 30 a run reads only the file Test checked, so no run can name a released
     file. Each pipeline watches the dataset's listed folder for its own file, owned by `principal`
-    (the demo engineer, who runs it), in the case; and each starts **paused**, so nothing loads
-    until the engineer resumes it at its step on the Runs tab: the seized batch after the analyst's
-    hotlist, the first contacts after the Author's rule. A watch takes only a file that arrived
-    after it was set, so setting it here, before any release, leaves every release to it."""
+    (the demo engineer, who runs it), in the pipeline's dataset; and each starts **paused**, so
+    nothing loads until the engineer resumes it at its step on the Runs tab: the seized batch after
+    the analyst's hotlist, the first contacts after the Author's rule. A watch takes only a file
+    that arrived after it was set, so setting it here, before any release, leaves every release to
+    it."""
     said: list[str] = []
     for recipe_id, file in chapter_9_watches():
         await store.update_schedule(
@@ -596,7 +619,6 @@ async def set_chapter_9_watches(
             schedule_cron=None,
             schedule_watch=file,
             now=now,
-            schedule_case=case_id,
         )
         await store.set_paused(recipe_id, paused=True, reason=CHAPTER_9_PAUSED)
         said.append(f"watch set on {file}, paused until its chapter 9 step")
@@ -618,10 +640,10 @@ def chapter_12_watches() -> list[tuple[str, str]]:
 
 
 async def set_chapter_12_watches(
-    store: _Schedules, principal: Principal, *, case_id: str, now: datetime
+    store: _Schedules, principal: Principal, *, now: datetime
 ) -> list[str]:
     """Chapter 12 loads as chapter 9 does (R38; ADR-140 Amendment 3): each pipeline watches the
-    listed folder for its own file, owned by `principal` (the demo engineer), in the case, and
+    listed folder for its own file, owned by `principal` (the demo engineer), in its dataset, and
     starts paused, so nothing loads before chapter 12, after every figure chapters 10 and 11 quote.
     Set before any release, so every release is the watch's."""
     said: list[str] = []
@@ -632,7 +654,6 @@ async def set_chapter_12_watches(
             schedule_cron=None,
             schedule_watch=file,
             now=now,
-            schedule_case=case_id,
         )
         await store.set_paused(recipe_id, paused=True, reason=CHAPTER_12_PAUSED)
         said.append(f"watch set on {file}, paused until its chapter 12 step")
@@ -764,15 +785,32 @@ def without_post_ingest_resolution(deps: RecipeRunDeps) -> RecipeRunDeps:
 class Resolved:
     """A stage with what a run needs of it: its recipe's id and version, and its source."""
 
-    stage: SeedStage
+    stage: SeedStage | SeedRefresh
     recipe_id: str
     version: int
     source: str
 
 
-def resolve(stage: SeedStage, root: Path) -> Resolved:
+def resolve(stage: SeedStage | SeedRefresh, root: Path) -> Resolved:
+    """A refresh's file waits beneath the listed folder, where the Studio's listing does not
+    look."""
     recipe = _recipe(stage.recipe)
+    if isinstance(stage, SeedRefresh):
+        return Resolved(stage, recipe.id, recipe.version, str(incoming_folder(root) / stage.file))
     return Resolved(stage, recipe.id, recipe.version, source_of(root, stage.file))
+
+
+def run_arguments(item: Resolved) -> dict[str, Any]:
+    """How a stage is run: the withdrawal stage as a source refresh read as a full snapshot that
+    withdraws dropped rows (ADR-110 Amendment 15, keyed by its recipe), every other a manual run."""
+    if isinstance(item.stage, SeedRefresh):
+        return {
+            "trigger": "source_refresh",
+            "refresh": RefreshRead(
+                source_id=item.recipe_id, mode="snapshot", dropped_rows="withdraw"
+            ),
+        }
+    return {"trigger": "manual", "refresh": None}
 
 
 @dataclass(frozen=True)
@@ -851,15 +889,34 @@ class _Ledger(Protocol):
     async def unreverted_loads(self, case: str, recipe_ids: Sequence[str]) -> list[LoadRecord]: ...
 
 
+class _NoCases:
+    """The seed's loader reaches the dataset by its unit, as Load data's data engineer does, and
+    through no case (WP-DS): `scope_to_dataset` is given no case to reach it by."""
+
+    async def list_for(self, principal: Principal) -> list[tuple[Any, Any]]:
+        return []
+
+
+async def scope_to_the_dataset(principal: Principal, store: Any) -> Principal:
+    """`principal`, reading and writing the seed's dataset alone; refused when the unit does not
+    hold it (another unit's dataset of that id is never borrowed)."""
+    scoped = await scope_to_dataset(principal, FOLDER, _NoCases(), store)
+    if scoped is None:
+        raise SeedRefusal(
+            f"{principal.id}'s unit does not hold the dataset {FOLDER!r}: nothing loaded"
+        )
+    return scoped
+
+
 async def loaded_so_far(
-    ledger: _Ledger, case: str, resolved: Sequence[Resolved]
+    ledger: _Ledger, scope: str, resolved: Sequence[Resolved]
 ) -> list[LoadRecord]:
-    """The case's unreverted loads of the recipes the stages name (and of the reports recipe, when
-    a stage is the incident-to-report recipe, for its guard)."""
+    """The unreverted loads in `scope` (the dataset: WP-DS) of the recipes the stages name (and of
+    the reports recipe, when a stage is the incident-to-report recipe, for its guard)."""
     ids = {r.recipe_id for r in resolved}
     if incidents_recipe_id() in ids:
         ids.add(reports_recipe_id())
-    return await ledger.unreverted_loads(case, sorted(ids))
+    return await ledger.unreverted_loads(scope, sorted(ids))
 
 
 async def run_stages(
@@ -2066,7 +2123,6 @@ async def _say_resting_links(
 
 async def reset_live(
     *,
-    case_id: str,
     root: Path,
     ledger: _LedgerWithRecords,
     graph: _Graph,
@@ -2087,7 +2143,7 @@ async def reset_live(
     revert stopped part way (run it again). Only a complete run restores R9's draft and the
     files."""
     found = await ledger.unreverted_loads(
-        case_id,
+        FOLDER,
         [
             incidents_recipe_id(),
             reports_recipe_id(),
@@ -2538,7 +2594,7 @@ async def _seed_into(
     deps = without_post_ingest_resolution(resources.run_deps())
 
     async def scope(principal: Principal) -> Principal:
-        return await scope_to_case(principal, case_id, resources.datasets_store)
+        return await scope_to_the_dataset(principal, resources.datasets_store)
 
     async def recipes(principal: Principal) -> None:
         entered.update(
@@ -2564,7 +2620,7 @@ async def _seed_into(
         return pick_standing_run(runs, record)
 
     async def run(principal: Principal) -> list[StageResult]:
-        loaded = await loaded_so_far(resources.recipe_runs, case_id, stages)
+        loaded = await loaded_so_far(resources.recipe_runs, FOLDER, stages)
 
         async def one(item: Resolved) -> LoadReport | PipelineRunReport:
             if item.stage.file == pid_files.CALLS:
@@ -2573,9 +2629,9 @@ async def _seed_into(
                 deps,
                 principal=principal,
                 recipe=entered[item.recipe_id],
-                investigation_id=case_id,
+                investigation_id=FOLDER,
                 source_location=item.source,
-                trigger="manual",
+                **run_arguments(item),
             )
             if item.stage.file == pid_files.CALLS:
                 peaks["after"] = peak_now()
@@ -2635,7 +2691,7 @@ async def _seed_into(
 
     async def checks(principal: Principal) -> tuple[pid_plan.Moment, list[CheckResult]]:
         standing = await resources.recipe_runs.unreverted_loads(
-            case_id, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
+            FOLDER, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
         )
         moment = moment_of(standing)
         return moment, await run_demo_checks(resources.graph, principal, plan, moment)
@@ -2643,8 +2699,8 @@ async def _seed_into(
     async def watches(principal: Principal) -> None:
         now = datetime.now(UTC)
         for line in [
-            *await set_chapter_9_watches(store, principal, case_id=case_id, now=now),
-            *await set_chapter_12_watches(store, principal, case_id=case_id, now=now),
+            *await set_chapter_9_watches(store, principal, now=now),
+            *await set_chapter_12_watches(store, principal, now=now),
         ]:
             print(f"  {line}")
 
@@ -2713,14 +2769,14 @@ async def check_case(
     ledger: _Ledger,
     principal: Principal,
     plan: pid_plan.Plan,
-    case_id: str,
     say: Callable[[str], None],
     resolution_on: bool = False,
 ) -> int:
-    """Every demo number for the moment the case's stored loads reach (`moment_of`), as `principal`,
-    loading nothing. 0 when every number held (one not run is not a failure), 1 when one failed."""
+    """Every demo number for the moment the dataset's stored loads reach (`moment_of`), as
+    `principal`, loading nothing. 0 when every number held (one not run is not a failure), 1 when
+    one failed."""
     standing = await ledger.unreverted_loads(
-        case_id, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
+        FOLDER, [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id()]
     )
     moment = moment_of(standing)
     if resolution_on:
@@ -2756,7 +2812,6 @@ async def _check(args: argparse.Namespace) -> int:
             ledger=ledger,
             principal=scoped,
             plan=pid_plan.build_plan("demo"),
-            case_id=case_id,
             say=print,
             resolution_on=resolution_is_on(),
         )
@@ -2770,16 +2825,13 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
     require_resolution_off()
     config = ApiConfig.from_env()
     base = engineer(args.org_unit, args.run_as)
-    case_id = await _find_case(config.postgres.dsn, args, base)
-    if case_id is None:
-        print("There is no such case, so there is nothing to reset.")
-        return 0
+    # WP-DS: the loads are the dataset's, so the reset reverts them whatever case reads it.
     plan = pid_plan.build_plan("demo")
     resources = await build_run_resources(config)
     store = await StudioRecipeStore.connect(config.postgres.dsn)
     history = await InvestigationHistoryStore.connect(config.postgres.dsn)
     try:
-        scoped = await scope_to_case(base, case_id, resources.datasets_store)
+        scoped = await scope_to_the_dataset(base, resources.datasets_store)
         graph = GraphArcadeDBAdapter(resources.arcadedb_client, resources.handling_scheme)
         deps = build_revert_deps(
             scheme=resources.handling_scheme,
@@ -2811,7 +2863,6 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
             )
 
         code = await reset_live(
-            case_id=case_id,
             root=root,
             ledger=resources.recipe_runs,
             graph=graph,
@@ -2824,11 +2875,17 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
             rewrite_reports=lambda: rewrite_reports_file(plan, root),
             say=print,
             show_ids=args.show_ids,
-            set_watches=lambda: _set_watches_quietly(store, scoped, case_id),
+            set_watches=lambda: _set_watches_quietly(store, scoped),
         )
         # WP-DEMO: the reset puts the demo case's starting graph back (STARTING_GRAPH), so the graph
-        # opens drawn after it too.
-        starting = await seed_starting_graph(plan, **_starting_parts(resources, case_id, scoped))
+        # opens drawn after it too. The loads are the dataset's (WP-DS), the graph the case's: the
+        # items go on the case named, through its working set, as a reader scoped to that case.
+        case_id = await _find_case(config.postgres.dsn, args, base)
+        if case_id is None:
+            print("There is no such case, so no graph was drawn.")
+            return code
+        on_case = await scope_to_case(base, case_id, resources.datasets_store)
+        starting = await seed_starting_graph(plan, **_starting_parts(resources, case_id, on_case))
         for line in starting_graph_lines(starting):
             print(line)
         return code if starting.ok else 1
@@ -2890,10 +2947,10 @@ async def _starting(args: argparse.Namespace) -> int:
     return 0 if starting.ok else 1
 
 
-async def _set_watches_quietly(store: _Schedules, principal: Principal, case_id: str) -> None:
+async def _set_watches_quietly(store: _Schedules, principal: Principal) -> None:
     now = datetime.now(UTC)
-    await set_chapter_9_watches(store, principal, case_id=case_id, now=now)
-    await set_chapter_12_watches(store, principal, case_id=case_id, now=now)
+    await set_chapter_9_watches(store, principal, now=now)
+    await set_chapter_12_watches(store, principal, now=now)
 
 
 async def _fallback(args: argparse.Namespace, root: Path) -> int:

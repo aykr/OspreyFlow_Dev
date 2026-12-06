@@ -3,7 +3,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { CASE_ID, PIPELINE_ID, editor, seedPreview } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, DATASET, PIPELINE_ID, editor, seedPreview } from "../support/pipelineEditorConduit.js";
 import type { Person } from "../support/fakeConduit.js";
 
 const node = (id: string, type: string) => ({ id, type, properties: {}, provenance: {}, handling: {}, audit: {} });
@@ -23,7 +23,7 @@ export const GRAPH_REPORT = {
   checks_judged: 0,
 };
 export const previewPerson = (): Person => seedPreview(editor(), { graph: GRAPH_REPORT });
-const ITEM_PREVIEW = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&item=1&view=preview`;
+const ITEM_PREVIEW = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&item=1&view=preview`;
 
 /** PD45: Tab reaches the graph; the arrow keys reach every node and link, each said by its label and type. */
 export async function previewGraphWalk(page: Page, base: string): Promise<void> {

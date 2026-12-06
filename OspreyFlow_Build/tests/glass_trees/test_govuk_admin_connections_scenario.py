@@ -55,8 +55,8 @@ SECTION = "## Scenario CX —"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(CX\d+): """)
 #: CX1 to CX9 (slice AD3k1), then CX10 to CX21 (slice AD3k2, naming a connection).
 EXPECTED_IDS = [f"CX{n}" for n in range(1, 22)]
-#: The `admin` row's ids before CX's: AP1 to AP65, AX1 to AX16, AR1 to AR22, then DS1 to DS33.
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)]
+#: The `admin` row's ids before CX's: AP1 to AP68, AX1 to AX21, AR1 to AR22, then DS1 to DS33.
+BEFORE = [f"AP{n}" for n in range(1, 69)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)]
 #: The keyboard and scripts-off cases each form needs (rule 13): words in a CX9 case's title.
 WALKED = ("Connected said", "Not connected said", "Name a connection by keyboard")
 #: A keyboard case's title: CX9 for the list's tests, CX21 for naming a connection.

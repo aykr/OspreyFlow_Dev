@@ -34,7 +34,14 @@ from schemas.deployment import MailConfig, OspreyConfig
 
 ISSUER = "http://kc.test"
 ADMIN_PASSWORD = "the-keycloak-admin-password"
-DEMO_ADMIN_ROLES = [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"]
+# ADR-145 Amendment 25 (R126): and Manage the organisation, as a single grant.
+DEMO_ADMIN_ROLES = [
+    ADMIN_ROLE,
+    "analyst",
+    "data_engineer",
+    "rule_author",
+    "right:manage_organisation",
+]
 SECRET_SHAPED = "s3cret-value-that-must-never-be-printed"
 
 
@@ -1013,3 +1020,17 @@ def test_turning_off_the_glass_refresh_token_is_safe_to_repeat_and_reaches_a_sma
     lines = identity()
     assert puts() == before
     assert "sign-in client osprey-glass: already registered" in lines
+
+
+def test_repair_names_the_realm_by_the_service_name(tmp_path: Path, keycloak: FakeKeycloak) -> None:
+    """FC17 part 3 (R102): `repair-sign-in` writes the realm's display name from the setting in
+    force, so Keycloak's emails and the sign-in page's title say the service's name. Red with the
+    product's name written whatever the setting."""
+    named = OspreyConfig.model_validate(
+        yaml.safe_load(
+            "network:\n  public_origin: http://localhost:9999\n"
+            "appearance:\n  service_name: Prison Intelligence App\n"
+        )
+    )
+    _register(_env(tmp_path), named)
+    assert keycloak.realm["displayName"] == "Prison Intelligence App"

@@ -60,7 +60,7 @@ test.describe("Admin › System with scripts", () => {
     await withSystem(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=system`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: System");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("System");
       await page.getByRole("link", { name: "Ask again" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=system$`));

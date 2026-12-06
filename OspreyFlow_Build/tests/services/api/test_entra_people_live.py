@@ -38,6 +38,8 @@ API = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
 GLASS = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
 ISSUER = f"https://login.microsoftonline.com/{TENANT}/v2.0"
 OID = "50000000-0000-4000-8000-000000000001"
+#: ADR-145 Amendment 25 decision 3: a first administrator's single grant of Manage the organisation.
+ORGANISATION = "right:manage_organisation"
 NEW = "50000000-0000-4000-8000-000000000002"
 
 MAPPING = ClaimMapping(
@@ -130,7 +132,7 @@ async def test_another_tenants_row_for_the_same_oid_grants_nothing(
     assert principal.roles == []
     assert [p.roles for p in await world.store.rows()] == [[]]
     await world.store.update(OID, "roles", ["analyst"])
-    assert [p.roles for p in await world.other.rows()] == [[ADMIN_ROLE]]
+    assert [p.roles for p in await world.other.rows()] == [[ADMIN_ROLE, ORGANISATION]]
 
 
 async def test_the_resolver_reads_the_stored_roles_with_a_real_token(
@@ -139,7 +141,10 @@ async def test_the_resolver_reads_the_stored_roles_with_a_real_token(
     await world.store.seed_first_administrators([OID])
     resolver = _resolver(jwks_url, world.store)
     try:
-        assert (await resolver.resolve_principal(_token(keypair, roles=[]))).roles == [ADMIN_ROLE]
+        assert (await resolver.resolve_principal(_token(keypair, roles=[]))).roles == [
+            ADMIN_ROLE,
+            ORGANISATION,
+        ]
         await EntraPeopleAdmin(world.store).set_roles(OID, ["analyst"])
         # Taken away: the very next request, never a cached set.
         assert (await resolver.resolve_principal(_token(keypair))).roles == ["analyst"]
@@ -209,7 +214,10 @@ async def test_the_sockets_read_is_this_tenants_and_records_nobody(world) -> Non
     await world.store.seed_first_administrators([OID])
     await EntraPeopleAdmin(world.store).set_enabled(OID, False)
     stored = await world.store.standing(OID)
-    assert stored is not None and (stored.roles, stored.disabled) == ((ADMIN_ROLE,), True)
+    assert stored is not None and (stored.roles, stored.disabled) == (
+        (ADMIN_ROLE, ORGANISATION),
+        True,
+    )
 
 
 async def test_when_nobody_can_manage_people_the_named_first_administrators_get_admin_again(
@@ -226,8 +234,42 @@ async def test_when_nobody_can_manage_people_the_named_first_administrators_get_
     await world.store.update(OTHER_ADMIN, "roles", ["analyst"])  # now nobody can
     await world.store.update(OID, "roles", ["analyst"])
     assert await world.store.seed_first_administrators([OID]) == [OID]
-    assert (await world.store.one(OID)).roles == ["analyst", ADMIN_ROLE]
+    # ADR-145 Amendment 25 decision 3: nobody holds Manage the organisation either, so it too.
+    assert (await world.store.one(OID)).roles == ["analyst", ADMIN_ROLE, ORGANISATION]
     assert await world.store.seed_first_administrators([OID]) == []
+
+
+async def test_a_first_administrator_holds_manage_the_organisation_from_the_install(world) -> None:
+    """ADR-145 Amendment 25 decision 3 (R126's E1, option (a)): a named first administrator is
+    recorded with Admin and the single grant Manage the organisation, as Keycloak's first
+    administrator is, so an Entra deployment starts with a holder."""
+    from schemas.rights import Right, rights_for
+
+    assert await world.store.seed_first_administrators([OID]) == [OID]
+    roles = (await world.store.one(OID)).roles
+    assert roles == [ADMIN_ROLE, ORGANISATION]
+    assert Right.MANAGE_ORGANISATION in rights_for(roles)
+
+
+async def test_the_way_back_in_gives_manage_the_organisation_again_when_nobody_holds_it(
+    world,
+) -> None:
+    """ADR-145 Amendment 25 decision 3: when nobody can manage people, a start gives each named
+    first administrator Admin again and, when nobody holds Manage the organisation either, that
+    too; while someone holds it, Admin alone. While someone can manage people, nothing is given."""
+    await world.store.seed_first_administrators([OID])
+    await _a_signed_in_administrator(world)
+    await world.store.update(OID, "roles", ["analyst"])
+    assert await world.store.seed_first_administrators([OID]) == []
+    assert (await world.store.one(OID)).roles == ["analyst"]
+    await world.store.update(OTHER_ADMIN, "roles", ["analyst"])  # now nobody can, nobody holds it
+    assert await world.store.seed_first_administrators([OID]) == [OID]
+    assert (await world.store.one(OID)).roles == ["analyst", ADMIN_ROLE, ORGANISATION]
+    # Someone (signed in) holds Manage the organisation, nobody manages people: Admin alone.
+    await world.store.update(OID, "roles", ["analyst"])
+    await world.store.update(OTHER_ADMIN, "roles", ["analyst", ORGANISATION])
+    assert await world.store.seed_first_administrators([OID]) == [OID]
+    assert (await world.store.one(OID)).roles == ["analyst", ADMIN_ROLE]
 
 
 async def test_each_admin_role_a_start_gives_is_audited(world, monkeypatch) -> None:

@@ -1,0 +1,32 @@
+{#- The Welcome page after a first sign-in (0.7.5 group 4, task FC16; R100; the final prototype's `welcome`), at `/start`, drawn on the
+    server and complete without a script (`server/welcome.ts`): the heading naming the service; who the person is; each of their roles'
+    three starting points, numbered, each a link where it begins; the way home; and that Help opens it again. The words are
+    `server/views/welcomeWords.ts`'s. (`welcome.njk` is the signed-out front door's.) -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% block content %}
+<h1>{{ words.title }}</h1>
+{% if view.failed %}
+<div role="alert"><p>{{ words.readFailed }}</p></div>
+<p><a href="/">{{ words.home }}</a></p>
+{% else %}
+<div class="welcome-intro">
+<p class="welcome-intro__purpose">{{ words.purpose }} <b>{{ words.purposeBold }}</b>.</p>
+<p>{% if view.name %}{{ words.hello(view.name) }} {% endif %}{% if view.who.length %}{{ words.signedInAs }} {% for w in view.who %}{{ w.article }} <b>{{ w.name }}</b>{% if not loop.last %} and {% endif %}{% endfor %} {{ words.inUnit(view.unit, view.clearance) }}{% else %}{{ words.noRole }}{% endif %}</p>
+</div>
+<div class="welcome-start">
+{% if view.who.length %}<h2 class="welcome-start__heading">{{ words.startHeading }}</h2>{% endif %}
+<div class="welcome-start__home">{{ button({ text: words.home, href: "/", attributes: { "data-welcome": "home" } }) }}</div>
+</div>
+{% for r in view.roles %}<section class="welcome-role"{% if view.several %} aria-labelledby="welcome-role-{{ loop.index }}"{% endif %}>
+{% if view.several %}<h3 class="welcome-role__heading" id="welcome-role-{{ loop.index }}">{{ r.heading }}</h3>{% endif %}
+<ol class="welcome-steps">
+{% for s in r.steps %}<li class="welcome-step"><h3 class="welcome-step__title"><span class="welcome-step__number" aria-hidden="true">{{ loop.index }}</span> {{ s.title }}</h3>
+<p>{{ s.says }}</p>
+<a href="{{ s.href }}">{{ s.link }}</a></li>
+{% endfor %}</ol>
+</section>
+{% endfor %}
+<p class="welcome-reopen">{{ words.reopen }}</p>
+{% endif %}
+{% endblock %}

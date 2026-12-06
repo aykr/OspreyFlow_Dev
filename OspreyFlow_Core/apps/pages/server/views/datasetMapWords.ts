@@ -53,10 +53,10 @@ export const STATUS_WORDS: Record<string, string> = {
 export const DATASET_MAP_WORDS = {
   title: "Load data · Dataset map",
   heading: "Dataset map",
-  intro: "Every pipeline that loads this dataset maps into its domain model, which is on 1 Model.",
+  intro: "Every pipeline that loads this dataset maps into its domain model, which is on The model: draft and make live.",
   /** The same sentence in two, for a tree where Model is a page (the GOV.UK tree after slice GS1): the place's label is the link. */
   introBeforeModel: "Every pipeline that loads this dataset maps into its domain model, which is on ",
-  modelPlace: "1 Model",
+  modelPlace: "The model: draft and make live",
   caption: (datasetName: string) => `Pipelines loading ${datasetName}`,
   columns: ["Pipeline", "Status", "Version", "Stages"] as const,
   /** The same columns and one more: drawn only when an order is stored. */

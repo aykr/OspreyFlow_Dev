@@ -56,7 +56,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { NOT_FOUND_CASE, SHOWN_LABELS, UNKNOWN_BEARER, briefOf, byRole, casesConduit, historyOf, investigationOf, listingOf, rightRefusal } from "./casesConduit.js";
+import { NOT_FOUND_CASE, NOT_RESTORABLE, SHOWN_LABELS, UNKNOWN_BEARER, briefOf, byRole, casesConduit, historyOf, investigationOf, listingOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { closedAddress } from "./pageChecks.js";
@@ -1110,7 +1110,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     const rows = historyTable((await getAs(w, pageOf("c-harbour"))).text)?.rows ?? [];
     expect(rows[3]?.head).toBe("Changed");
     // Every label the route can send, drawn as sent.
-    const every = SHOWN_LABELS.map((label, i) => ({ id: `h-${i}`, label, created_at: `2026-08-0${(i % 9) + 1}T10:00:00Z`, restorable: label !== "Edited the brief" }));
+    const every = SHOWN_LABELS.map((label, i) => ({ id: `h-${i}`, label, created_at: `2026-08-0${(i % 9) + 1}T10:00:00Z`, restorable: !NOT_RESTORABLE.includes(label) }));
     const w2 = await world({ history_answer: { status: 200, body: every } });
     const all = await getAs(w2, pageOf("c-harbour"));
     expect(historyProblems(all.text, every)).toEqual([]);

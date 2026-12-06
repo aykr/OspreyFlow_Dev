@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import shutil
+import struct
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -48,10 +49,12 @@ from schemas.deployment import TILES_CONTAINER_PATH
 from schemas.map_admin import (
     MAX_AREA_TILES,
     AdminMapProvider,
+    ApprovedServer,
     BasemapState,
     LocalBasemap,
     MapAdminAction,
     MapAdminEntry,
+    MapFolderFile,
     MapKeyState,
     MapsAdminView,
     MapTier,
@@ -511,6 +514,39 @@ def admissible(provider: MapProvider, before: MapProvider | None) -> None:
         )
 
 
+#: A PMTiles v3 header (github.com/protomaps/PMTiles, spec/v3): 127 bytes, little-endian.
+_PMTILES_HEADER = 127
+
+
+def check_tile_file(path: Path, shown: str) -> tuple[int, int]:
+    """WP part A, M1b ("Check it and add it", for a tile file on this server): the file reads
+    as tiles, or the words why not. Its PMTiles v3 header is read: the magic and version, tiles
+    addressed, a level range the right way round, and the tile data the header says is there
+    present in the file. Answers the file's lowest and highest levels."""
+    try:
+        with path.open("rb") as f:
+            header = f.read(_PMTILES_HEADER)
+        size = path.stat().st_size
+    except OSError as error:
+        why = error.strerror or "it is not there"
+        raise _refused(f"The tile file {shown} could not be read: {why}.") from None
+    unreadable = f"The file {shown} is not a tile file this service can read"
+    if len(header) < _PMTILES_HEADER or header[:7] != b"PMTiles" or header[7] != 3:
+        raise _refused(f"{unreadable} (a PMTiles file, version 3).")
+    data_offset, data_length = struct.unpack_from("<QQ", header, 56)
+    (addressed,) = struct.unpack_from("<Q", header, 72)
+    low, high = header[100], header[101]
+    if low > high or high > 24:
+        raise _refused(f"{unreadable}: its levels run from {low} to {high}.")
+    if addressed == 0:
+        raise _refused(f"The tile file {shown} holds no tiles.")
+    if data_offset + data_length > size:
+        raise _refused(
+            f"The tile file {shown} is cut short: it has less tile data than it says it holds."
+        )
+    return low, high
+
+
 def _container_file(source: str | None) -> Path | None:
     if source is None or not source.startswith("file://"):
         return None
@@ -529,6 +565,7 @@ class MapAdmin:
         self,
         *,
         installed: MapConfig,
+        approved: Sequence[MapProvider] = (),
         settings_file: MapSettingsFile,
         key_file: MapKeyFile,
         audit: MapAdminAudit,
@@ -540,6 +577,8 @@ class MapAdmin:
         tiles_per_second: float = 10.0,
     ) -> None:
         self._installed = installed
+        #: R105 (ADR-147 Amendment 7): the only hosted addresses *Admin › Maps* may add.
+        self._approved = list(approved)
         self._file = settings_file
         self._keys = key_file
         self._audit = audit
@@ -604,6 +643,11 @@ class MapAdmin:
             if theirs is not None and theirs == provider:
                 kept.append(provider)
                 continue
+            if not self.listed(provider):
+                log.warning(
+                    "maps file: provider %s left out, its address not approved", provider.id
+                )
+                continue
             if provider.credential is not None and not (
                 theirs is not None
                 and theirs.credential == provider.credential
@@ -625,6 +669,24 @@ class MapAdmin:
         ids = {p.id for p in kept}
         default = held.default if held.default in ids else kept[0].id
         return MapConfig(default=default, providers=kept)
+
+    def listed(self, provider: MapProvider) -> bool:
+        """R105 (ADR-147 Amendment 7): whether a provider's address may be served from what *Admin
+        › Maps* holds: a tile file on this server, or exactly an approved entry's address. Never an
+        address typed in."""
+        hosted = [
+            a
+            for a in (provider.source, provider.endpoint)
+            if a is not None and not a.startswith("file://")
+        ]
+        return not hosted or any(address_of(p) == address_of(provider) for p in self._approved)
+
+    def _refuse_unlisted(self, provider: MapProvider) -> None:
+        if not self.listed(provider) and not self.installers(provider):
+            raise _refused(
+                "A tile server is added only from this deployment's approved list, never by its "
+                "address; the list is kept in osprey.yaml by the deployment's owner."
+            )
 
     def installers(self, provider: MapProvider) -> bool:
         """Whether a provider is exactly as `osprey.yaml` gives it: the installer's choice, which
@@ -697,6 +759,37 @@ class MapAdmin:
             return f"Ready: fetched through the Conduit{cached}.", True
         return "Ready: fetched by the browser.", True
 
+    def _folder(self) -> Path:
+        return self._tiles_root / BUILT_FOLDER
+
+    def _checked_file(self, provider: MapProvider) -> MapProvider:
+        """A base map from a tile file (WP part A, M1b): its file is one of the map folder's and
+        reads as tiles, and its levels are the file's own. Any other source is as it was."""
+        local = _container_file(provider.source)
+        if local is None:
+            return provider
+        name = local.name
+        in_folder = str(local).startswith(f"{TILES_CONTAINER_PATH}/{BUILT_FOLDER}/")
+        if not in_folder or not name.endswith(".pmtiles") or not (self._folder() / name).is_file():
+            raise _refused(f"The tile file {_shown(name)} is not in the service's map folder.")
+        low, high = check_tile_file(self._folder() / name, _shown(name))
+        return provider.model_copy(update={"zoom_min": low, "zoom_max": high})
+
+    def map_files(self) -> list[MapFolderFile]:
+        """The map folder's tile files, by name, each with the base map whose source it is."""
+        users: dict[str, str] = {}
+        for p in self.config().providers:
+            local = _container_file(p.source)
+            if local is not None:
+                users[local.name] = p.id
+        try:
+            found = self._folder().iterdir()
+            names = sorted(f.name for f in found if f.is_file() and f.suffix == ".pmtiles")
+        except OSError:
+            return []
+        prefix = f"file://{TILES_CONTAINER_PATH}/{BUILT_FOLDER}/"
+        return [MapFolderFile(name=n, source=prefix + n, used_by=users.get(n)) for n in names]
+
     def basemap(self) -> BasemapState:
         from scripts.build_local_basemap import GEOFABRIK_REGIONS
 
@@ -717,6 +810,7 @@ class MapAdmin:
         fonts = [f for f in GLYPH_FONTS if (self._tiles_root / "fonts" / f / "0-255.pbf").is_file()]
         builder, ready = builder_state(self._tiles_root, self._java)
         return BasemapState(
+            files=self.map_files(),
             basemaps=basemaps, glyphs_installed=len(fonts) == len(GLYPH_FONTS),
             glyph_fonts=list(GLYPH_FONTS), builder_ready=ready, builder_state=builder,
             regions=sorted(GEOFABRIK_REGIONS),
@@ -756,6 +850,12 @@ class MapAdmin:
             default=config.default,
             providers=providers,
             changed_in_admin=settings.map is not None,
+            approved=[
+                ApprovedServer(
+                    id=p.id, label=p.label, attribution=p.attribution, licence_id=p.licence.id
+                )
+                for p in self._approved
+            ],
             basemap=self.basemap(),
             areas=[
                 PrefetchAreaView(area=a, tiles=area_tiles(a), last_run=runs.get(a.name))
@@ -802,6 +902,8 @@ class MapAdmin:
             if any(p.id == provider.id for p in config.providers):
                 raise MapAdminRefused(f"There is already a map provider {_shown(provider.id)}.")
             await asyncio.to_thread(admissible, provider, None)  # looks hosts up: off the loop
+            self._refuse_unlisted(provider)
+            provider = await asyncio.to_thread(self._checked_file, provider)
             self._save_map(self._validated(config.default, [*config.providers, provider]))
             fields = provider.model_dump(mode="json", exclude_none=True)
             await self._record(by, "provider_added", provider.id, {
@@ -809,6 +911,16 @@ class MapAdmin:
                 **{k: {"old": None, "new": v} for k, v in sorted(fields.items())},
             })  # fmt: skip
         return self.view()
+
+    async def add_approved(self, by: str, server_id: str) -> MapsAdminView:
+        """R105: a tile server added from the approved list by its entry's id, exactly as the list
+        gives it; an id the list does not hold is a 404."""
+        entry = next((p for p in self._approved if p.id == server_id), None)
+        if entry is None:
+            raise MapAdminRefused(
+                f"There is no approved tile server {_shown(server_id)}.", status=404
+            )
+        return await self.add_provider(by, entry)
 
     async def edit_provider(
         self, by: str, provider_id: str, provider: MapProvider
@@ -820,6 +932,7 @@ class MapAdmin:
             if provider.id != provider_id:
                 raise MapAdminRefused("A provider's id cannot be changed; add a new provider.")
             await asyncio.to_thread(admissible, provider, old)  # looks hosts up: off the loop
+            self._refuse_unlisted(provider)
             providers = [provider if p.id == provider_id else p for p in config.providers]
             self._save_map(self._validated(config.default, providers))
             before, after = old.model_dump(mode="json"), provider.model_dump(mode="json")
@@ -1257,12 +1370,14 @@ async def open_admin(
     """The admin as the Conduit makes it, for the command line: `osprey.yaml`'s map, the maps and
     key files, the Postgres audit."""
     from .config import PostgresConfig
-    from .mapconfig_loader import load_map_config
+    from .mapconfig_loader import load_approved_servers, load_map_config
 
-    installed = load_map_config(environ.get("OSPREY_CONFIG_PATH", "/app/osprey.yaml"))
+    path = environ.get("OSPREY_CONFIG_PATH", "/app/osprey.yaml")
+    installed = load_map_config(path)
     audit = await PostgresMapAdminAudit.connect(PostgresConfig.from_env().dsn)
     admin = MapAdmin(
-        installed=installed, settings_file=MapSettingsFile.from_env(environ),
+        installed=installed, approved=load_approved_servers(path),
+        settings_file=MapSettingsFile.from_env(environ),
         key_file=MapKeyFile.from_env(environ), audit=audit,
     )  # fmt: skip
     return admin, audit.close
@@ -1307,7 +1422,23 @@ def command_parser() -> argparse.ArgumentParser:
         "not by --stage tiles, which registers nothing and reaches no database",
     )  # fmt: skip
     build.add_argument("--stage", choices=STAGES, default=None)
+    # WP part A, M1c: Admin › Maps' second routes. A key comes from `KEY_GIVEN` in the environment,
+    # never an argument (where `ps` and a shell's history would keep it).
+    key = sub.add_parser("key")
+    key.add_argument("provider")
+    key.add_argument("--by", required=True)
+    remove_key = sub.add_parser("remove-key")
+    remove_key.add_argument("provider")
+    remove_key.add_argument("--by", required=True)
+    add = sub.add_parser("add")
+    add.add_argument("file", help="a tile file in the service's map folder")
+    for flag in ("--label", "--credit", "--licence", "--by"):
+        add.add_argument(flag, required=True)
     return parser
+
+
+#: The environment variable a tile server's key is handed over in (`ospreyflow map key`).
+KEY_GIVEN = "OSPREY_MAP_KEY_GIVEN"
 
 
 async def _main(argv: Sequence[str]) -> int:
@@ -1337,6 +1468,31 @@ async def _main(argv: Sequence[str]) -> int:
             return 0 if report.passed else 1
         if args.verb == "build":
             return await _build_here(admin, args.by, args.region, args.unit, args.stage)
+        if args.verb == "key":
+            given = os.environ.get(KEY_GIVEN, "")
+            if not given:
+                print(f"No key was given ({KEY_GIVEN} is empty); nothing was set.", file=sys.stderr)
+                return 1
+            await admin.set_key(args.by, args.provider, SecretStr(given))
+            print(f"The key for {args.provider} is set. It is never shown again.")
+            return 0
+        if args.verb == "remove-key":
+            await admin.remove_key(args.by, args.provider)
+            print(f"The key for {args.provider} is removed.")
+            return 0
+        if args.verb == "add":
+            name = Path(args.file).name
+            ident = re.sub(r"[^a-z0-9]+", "-", args.label.lower()).strip("-")[:100] or "map"
+            provider = MapProvider.model_validate({
+                "id": ident, "label": args.label, "kind": "vector", "style": "bundled:osprey-dark",
+                "source": f"file://{TILES_CONTAINER_PATH}/{BUILT_FOLDER}/{name}",
+                "attribution": args.credit, "proxy": "none",
+                "licence": {"id": args.licence, "redistributable": False,
+                            "client_scope": "per-deployment"},
+            })  # fmt: skip
+            await admin.add_provider(args.by, provider)
+            print(f"{args.label} is checked and added, from {name}.")
+            return 0
     except MapAdminRefused as refused:
         print(refused.words, file=sys.stderr)
         return 1

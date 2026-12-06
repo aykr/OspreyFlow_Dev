@@ -14,7 +14,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { ERROR_MESSAGES, percent } from "../../server/views/profileWords.js";
-import { ALL_RIGHTS, CASE_ID, caseRow, person, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, caseRow, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { connectWorldOf, draft, seedConnect, sourceProfile } from "./connectConduit.js";
 
@@ -29,8 +29,8 @@ beforeAll(async () => {
   reactText = readFileSync(REACT_PROFILE, "utf8");
 });
 
-const PROFILE = `/studio/connect?case=${CASE_ID}&pipeline=rcp-calls&step=profile`;
-const CONNECT = `/studio/connect?case=${CASE_ID}&pipeline=rcp-calls`;
+const PROFILE = `/studio/connect?dataset=${DATASET}&pipeline=rcp-calls&step=profile`;
+const CONNECT = `/studio/connect?dataset=${DATASET}&pipeline=rcp-calls`;
 const open: World[] = [];
 async function make(over: Parameters<typeof person>[0] = {}, drafts: Record<string, Record<string, unknown>> = { "rcp-calls": draft() }, profiles: Record<string, { status: number; body: unknown }> = {}): Promise<World> {
   const w = await world(person({ rights: [...ALL_RIGHTS], ...over }), [], { tree: "govuk" });
@@ -60,7 +60,7 @@ describe("Connect's Profile step on the GOV.UK tree (Scenario CN)", () => {
     }
     const w = await make();
     const connect = placeOf((await w.get(CONNECT)).text);
-    expect(connect).toContain(`<a class="govuk-link" href="/studio/connect?case=${CASE_ID}&amp;pipeline=rcp-calls&amp;step=profile">Continue to Profile</a>`);
+    expect(connect).toContain(`<a class="govuk-link" href="/studio/connect?dataset=${DATASET}&amp;pipeline=rcp-calls&amp;step=profile">Continue to Profile</a>`);
     const res = await w.get(PROFILE);
     expect(res.status).toBe(200);
     const place = placeOf(res.text);
@@ -73,7 +73,7 @@ describe("Connect's Profile step on the GOV.UK tree (Scenario CN)", () => {
     ]);
     expect(textOf(place)).toContain("240 row(s) sampled — the whole source.");
     expect(textOf(place)).toContain("What will hurt later Mixed timestamp formats — column called_at — 4 row(s) 04/01/2026 10:00 Apparent duplicate record — 2 row(s)");
-    expect(place).toContain(`<a class="govuk-link" href="/studio/connect?case=${CASE_ID}&amp;pipeline=rcp-calls">Back to Connect</a>`);
+    expect(place).toContain(`<a class="govuk-link" href="/studio/connect?dataset=${DATASET}&amp;pipeline=rcp-calls">Back to Connect</a>`);
   });
 
   it("CN16: masked values are said in React's words, and the values drawn are exactly the route's", async () => {
@@ -110,15 +110,15 @@ describe("Connect's Profile step on the GOV.UK tree (Scenario CN)", () => {
   it("CN19: the profile is the person's: no right, a case not theirs, another unit's draft and none are one sentence, naming nothing", async () => {
     const sentence = "Profile is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
     const noRight = await make({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") });
-    const notTheirs = await make({ cases: [caseRow({ id: "case-other" })] });
+    const notTheirs = await make({ datasetsDenied: [DATASET] });
     const w = await make({}, { "rcp-calls": draft(), "rcp-other": draft({ recipe_id: "rcp-other", label: "Other unit's calls", owning_unit: "unit-9" }) });
     for (const x of [noRight, notTheirs]) {
       const res = await x.get(PROFILE);
       expect([403, 404]).toContain(res.status);
       expect(textOf(placeOf(res.text))).toBe(sentence);
     }
-    const other = await w.get(`/studio/connect?case=${CASE_ID}&pipeline=rcp-other&step=profile`);
-    const none = await w.get(`/studio/connect?case=${CASE_ID}&pipeline=rcp-none&step=profile`);
+    const other = await w.get(`/studio/connect?dataset=${DATASET}&pipeline=rcp-other&step=profile`);
+    const none = await w.get(`/studio/connect?dataset=${DATASET}&pipeline=rcp-none&step=profile`);
     expect([other.status, placeOf(other.text)]).toEqual([none.status, placeOf(none.text)]);
     expect(other.status).toBe(404);
     expect(textOf(placeOf(other.text))).toBe(sentence);

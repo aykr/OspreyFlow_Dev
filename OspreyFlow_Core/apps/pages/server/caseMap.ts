@@ -70,7 +70,10 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } from "./views/savedViewWords.js";
 import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { saveOffer } from "./viewsList.js";
+import { basemapFor } from "./basemapChoice.js";
+import { MAPS_WORDS } from "./views/mapsAndSitesWords.js";
 import { markingsDrawn } from "./markingStrip.js";
 
 interface Settings {
@@ -224,6 +227,11 @@ async function chooseView(req: Request, res: Response, caseId: string, play?: st
   try {
     const views = await conduit({ path: v1("investigations", caseId, "views") });
     if (views.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
+    // R103 (REQ-044): the views ask the right to investigate; a reader without it is told the right, with the way Home.
+    const right = rightRequired(views.status, views.json);
+    if (right !== undefined) {
+      return void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
+    }
     if (refused(views)) return notFound(res);
     const me = await conduit({ path: v1("me") });
     if (me.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
@@ -273,6 +281,10 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   // A failed read: what the map draws is unread, and its strip is never the floor (the owner, 5 December 2026; `markingInFrame`).
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase, markingsUnread: true }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
+  // R103 (REQ-044): the view and the working set's members ask the right to investigate; a reader without it is told the right, with
+  // the way Home, as the choice of a view tells them (`chooseView`), never Page not found.
+  const rightPage = (right: string): void =>
+    void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(503);
@@ -321,6 +333,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase, markingsUnread: true }));
         return;
       }
+      const membersRight = rightRequired(members.status, members.json);
+      if (membersRight !== undefined) return rightPage(membersRight);
       if (refused(members)) return notFound(res);
       const read = members.status === 200 ? readMembers(members.json) : undefined;
       if (read === undefined) throw new Unreadable();
@@ -335,6 +349,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         res.status(409).render("case-map", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, markingsUnread: true }));
         return;
       }
+      const viewRight = rightRequired(reply.status, reply.json);
+      if (viewRight !== undefined) return rightPage(viewRight);
       if (refused(reply)) return notFound(res);
       const read = reply.status === 200 ? readOpened(caseId, viewId as string, reply.json) : undefined;
       if (read === undefined) throw new Unreadable();
@@ -436,6 +452,9 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       name: opened.name,
       heading: opened.heading,
       lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
+      // B2 FE8: the map the person chose (Maps and sites), drawn from the map region's own tokens, and the link there.
+      basemapChoice: basemapFor(req),
+      maps: { text: MAPS_WORDS.link, href: `/cases/sites?case=${encodeURIComponent(caseId)}&tab=map` },
       dates: dates === undefined ? undefined : { ...dates, rows: drawnBoundary.places.map((_, i) => dates.lit.includes(i)) },
       datesRefused,
       graphWords: GRAPH_MAP_WORDS,

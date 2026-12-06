@@ -21,7 +21,7 @@ import { PageRegistrationError, placesOf } from "../../server/pages.js";
 import type { PageModule } from "../../server/pages.js";
 import { PLACES } from "../../server/views/studioWords.js";
 import { build } from "../support/build.js";
-import { CASE_ID, caseRow, person, textOf, world } from "../support/studioWorld.js";
+import { CASE_ID, caseRow, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World, WorldOptions } from "../support/studioWorld.js";
 
 const open: World[] = [];
@@ -35,7 +35,7 @@ afterEach(async () => {
 });
 
 /** Where a place with no page of its own opens (0.7.5, slice D5): the GOV.UK Studio's own page for the case. */
-const STUDIO_HOME = `/studio?case=${CASE_ID}`;
+const STUDIO_HOME = `/studio?dataset=${DATASET}`;
 
 const answers: RequestHandler = (_req, res) => {
   res.status(200).type("text/plain").send("a throw-away place");
@@ -49,13 +49,16 @@ function placePage(over: Partial<PageModule> & Pick<PageModule, "place">): PageM
   return { id: "studio-sources", path: "/_fixture/place", methods: ["GET"], handler: answers, ...over };
 }
 
-/** The places nav's links, in order: each one's label, `href` and whether it asks the workspace to open Model. */
+/** The strip's steps, in order (FE9: the five steps replaced the five place tabs): each one's label, `href` ("" while its page is not
+ * served), and whether it asks the workspace to open Model. */
 function tabsOf(html: string): { label: string; href: string; opensModel: boolean; current: boolean }[] {
-  const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
-  return [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map((m) => {
-    const attrs = m[1] as string;
+  const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  return [...nav.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => {
+    const li = m[1] as string;
+    const link = /<a ([^>]*)>([^<]*)<\/a>/.exec(li);
+    const attrs = link?.[1] ?? "";
     return {
-      label: m[2] as string,
+      label: link ? (link[2] as string) : (/<span class="app-steps__label">([^<]*)<\/span>/.exec(li)?.[1] ?? ""),
       href: /href="([^"]*)"/.exec(attrs)?.[1] ?? "",
       opensModel: attrs.includes("data-opens-model"),
       current: attrs.includes("aria-current"),
@@ -63,16 +66,18 @@ function tabsOf(html: string): { label: string; href: string; opensModel: boolea
   });
 }
 
+const STEPS = ["Domain model", "Sources and pipelines", "Runs, releases and lists", "Review submitted data", "Provenance report"];
+
 describe("the frame's places, from the pages its tree serves (F1)", () => {
-  it("P1: the frame has the five tabs, each a page of the GOV.UK tree, the one tree since slice D4", async () => {
+  it("P1: the frame has the five steps, each a page of the GOV.UK tree, the one tree since slice D4; step 5 waits for its page (FE9)", async () => {
     const w = await make();
-    const tabs = tabsOf((await w.get(`/studio?case=${CASE_ID}`)).text);
+    const tabs = tabsOf((await w.get(`/studio?dataset=${DATASET}`)).text);
     expect(tabs.map((t) => [t.label, t.href])).toEqual([
-      ["1 Model", `/studio/model?case=${CASE_ID}`],
-      ["2 Sources", `/studio/sources?case=${CASE_ID}`],
-      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`],
-      ["4 Runs", `/studio/runs?case=${CASE_ID}`],
-      ["5 Releases", `/studio/releases?case=${CASE_ID}`],
+      ["Domain model", `/studio/model?dataset=${DATASET}`],
+      ["Sources and pipelines", `/studio/sources?dataset=${DATASET}`],
+      ["Runs, releases and lists", `/studio/runs?dataset=${DATASET}`],
+      ["Review submitted data", `/studio/runs/promotions?dataset=${DATASET}`],
+      ["Provenance report", ""],
     ]);
     expect(tabs.some((t) => t.opensModel)).toBe(false);
     // The real pages say the places themselves.
@@ -91,38 +96,38 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(placesOf(PAGES, "govuk", "studio").has("people")).toBe(false);
   });
 
-  it("P2: a page naming the Sources place takes the Sources tab to its own path", async () => {
+  it("P2: the Sources page at another path takes step 2 to its own path (FE9: by its FUNCTIONS id)", async () => {
     const pages = [...PAGES.filter((p) => p.id !== "studio-sources"), placePage({ place: { area: "studio", id: "sources" } })];
     const w = await make(person(), { pages });
-    const tabs = tabsOf((await w.get(`/studio?case=${CASE_ID}`)).text);
+    const tabs = tabsOf((await w.get(`/studio?dataset=${DATASET}`)).text);
     expect(tabs.map((t) => t.href)).toEqual([
-      `/studio/model?case=${CASE_ID}`,
-      `/_fixture/place?case=${CASE_ID}`,
-      `/studio/pipelines?case=${CASE_ID}`,
-      `/studio/runs?case=${CASE_ID}`,
-      `/studio/releases?case=${CASE_ID}`,
+      `/studio/model?dataset=${DATASET}`,
+      `/_fixture/place?dataset=${DATASET}`,
+      `/studio/runs?dataset=${DATASET}`,
+      `/studio/runs/promotions?dataset=${DATASET}`,
+      "",
     ]);
   });
 
-  it("P3: a page naming Model is the Model tab; with no Model page the tab opens the Studio's own page, and no tab asks a workspace for anything", async () => {
+  it("P3: the Model page is step 1; with no Model page the step opens the next of its pages served, and no step asks a workspace for anything (FE9)", async () => {
     const govukModel = placePage({ id: "studio-model-text", path: "/_fixture/govuk-model", trees: ["govuk"], place: { area: "studio", id: "model" } });
     const realModel = PAGES.find((p) => p.id === "studio-model-text") as PageModule;
     const pages = [...PAGES.filter((p) => p !== realModel), govukModel];
 
     const govuk = await make(person(), { pages });
-    const onGovuk = tabsOf((await govuk.get(`/studio?case=${CASE_ID}`)).text);
+    const onGovuk = tabsOf((await govuk.get(`/studio?dataset=${DATASET}`)).text);
     expect(onGovuk.map((t) => [t.label, t.href, t.opensModel])).toEqual([
-      ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
-      ["2 Sources", `/studio/sources?case=${CASE_ID}`, false],
-      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`, false],
-      ["4 Runs", `/studio/runs?case=${CASE_ID}`, false],
-      ["5 Releases", `/studio/releases?case=${CASE_ID}`, false],
+      ["Domain model", `/_fixture/govuk-model?dataset=${DATASET}`, false],
+      ["Sources and pipelines", `/studio/sources?dataset=${DATASET}`, false],
+      ["Runs, releases and lists", `/studio/runs?dataset=${DATASET}`, false],
+      ["Review submitted data", `/studio/runs/promotions?dataset=${DATASET}`, false],
+      ["Provenance report", "", false],
     ]);
 
-    // With no Model page, the tab opens the Studio's own page, and no tab asks anything of a workspace (slice D5).
+    // With no Model page, step 1 opens the next of its pages this tree serves, and no step asks anything of a workspace (slice D5).
     const bare = await make(person(), { pages: PAGES.filter((p) => p !== realModel) });
-    const noModel = tabsOf((await bare.get(`/studio?case=${CASE_ID}`)).text);
-    expect(noModel[0]).toMatchObject({ href: STUDIO_HOME, opensModel: false });
+    const noModel = tabsOf((await bare.get(`/studio?dataset=${DATASET}`)).text);
+    expect(noModel[0]).toMatchObject({ href: `/studio/model/proposals?dataset=${DATASET}`, opensModel: false });
     expect(noModel.some((t) => t.opensModel)).toBe(false);
   });
 
@@ -151,9 +156,11 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(() => build({ pages: [...PAGES_BUT_RUNS, area] })).toThrow(/names the area "settings"/);
   });
 
-  it("P7: access control (rule 4): deriving the places asks the Conduit nothing and changes no refusal, for a person without Edit pipelines and for a case that loads into no dataset", async () => {
+  it("P7: access control (rule 4): deriving the places asks the Conduit nothing and changes no refusal, for a person without Edit pipelines and for a unit with no dataset", async () => {
     const FRAME_READS = [
-      "/v1/investigations",
+      "/v1/datasets",
+      // The live model's packs, for the state line (Edit domain model is held; R102, FC14).
+      `/v1/datasets/${DATASET}/model`,
       "/v1/me/rights",
       "/v1/me",
       "/v1/me/needs-you",
@@ -163,31 +170,26 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
       // what the Conduit would refuse (batch 1, the F1 look's finding 4; `studioStripRights.test.ts`).
     ].sort();
     const noEdit = await make(person({ rights: ["edit_target_model"] }));
-    const page = await noEdit.get(`/studio/releases?case=${CASE_ID}`);
+    const page = await noEdit.get(`/studio/releases?dataset=${DATASET}`);
     expect(page.status).toBe(200);
-    expect(tabsOf(page.text).map((t) => t.label)).toEqual(PLACES.map((p) => p.label));
+    expect(tabsOf(page.text).map((t) => t.label)).toEqual(STEPS);
     // The refusal words are main's (SF7): Import needs Edit pipelines.
     expect(textOf(page.text)).toContain("You need Edit pipelines. Ask an administrator to give it to you.");
     const asked = [...new Set(noEdit.conduit.calls.map((c) => c.path))].filter((p) => !p.includes("/runs") && !p.includes("release"));
     expect(asked.sort()).toEqual(FRAME_READS);
 
+    // A unit with no dataset: the words, no place (there is no dataset to work on), and nothing of a dataset read.
     const bare = await make(person({ cases: [caseRow({ datasets: [], dataset_ids: [] })] }));
-    const none = await bare.get(`/studio?case=${CASE_ID}`);
-    expect(textOf(none.text)).toContain("This case loads into no dataset");
-    expect(tabsOf(none.text).map((t) => t.href)).toEqual([
-      `/studio/model?case=${CASE_ID}`,
-      `/studio/sources?case=${CASE_ID}`,
-      `/studio/pipelines?case=${CASE_ID}`,
-      `/studio/runs?case=${CASE_ID}`,
-      `/studio/releases?case=${CASE_ID}`,
-    ]);
-    expect([...new Set(bare.conduit.calls.map((c) => c.path))].sort()).toEqual(["/v1/handling-scheme", "/v1/investigations", "/v1/me", "/v1/me/needs-you", "/v1/me/rights"]);
+    const none = await bare.get("/studio");
+    expect(textOf(none.text)).toContain("Your unit has no dataset to load data into yet.");
+    expect(tabsOf(none.text)).toEqual([]);
+    expect([...new Set(bare.conduit.calls.map((c) => c.path))].sort()).toEqual(["/v1/datasets", "/v1/handling-scheme", "/v1/me", "/v1/me/needs-you", "/v1/me/rights"]);
 
-    // A case the person may not open reads exactly as one that does not exist, tabs and all (SF11).
+    // Another unit's dataset reads exactly as one that does not exist, tabs and all (SF11).
     const w = await make();
-    const missing = await w.get("/studio?case=case-does-not-exist");
-    const hidden = await w.get("/studio?case=case-hidden");
-    const strip = (html: string): string => textOf(html).replace(/case-(?:does-not-exist|hidden)/g, "case-x");
+    const missing = await w.get("/studio?dataset=ds-does-not-exist");
+    const hidden = await w.get("/studio?dataset=ds-hidden");
+    const strip = (html: string): string => textOf(html).replace(/ds-(?:does-not-exist|hidden)/g, "ds-x");
     expect(strip(hidden.text)).toBe(strip(missing.text));
   });
 });

@@ -61,7 +61,7 @@ test.describe("Admin › Audit with scripts switched off", () => {
     await withAudit(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=audit`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Audit");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Audit");
       await expect(page.getByRole("status")).toContainText("Entries 1–50 of 120, newest first.");
       await page.getByRole("link", { name: "Older entries", exact: true }).focus();
       await page.keyboard.press("Enter");

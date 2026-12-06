@@ -8,7 +8,7 @@
     rule): `options` [{ value, label }], `noneWords` the words of an empty first choice, or none. -#}
 {% macro choice(id, name, label, options, value, hint, noneWords) %}{% set count = options.length + (1 if noneWords else 0) %}{% if count < 7 %}{%- set items = [] -%}{%- if noneWords -%}{%- set items = (items.push({ value: "", text: noneWords, checked: not value }), items) -%}{%- endif -%}{%- for opt in options -%}{%- set items = (items.push({ value: opt.value, text: opt.label, checked: value and opt.value == value }), items) -%}{%- endfor -%}{{ editorRadios({ name: name, id: id, legend: label, hint: hint, items: items }) }}{% else %}<div class="govuk-form-group"><label class="govuk-label" for="{{ id }}">{{ label }}</label>{% if hint %}<div class="govuk-hint" id="{{ id }}-hint">{{ hint }}</div>{% endif %}<select class="govuk-select" id="{{ id }}" name="{{ name }}"{% if hint %} aria-describedby="{{ id }}-hint"{% endif %}>{% if noneWords %}<option value="">{{ noneWords }}</option>{% endif %}{% for opt in options %}<option value="{{ opt.value }}"{% if value and opt.value == value %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}</select></div>{% endif %}{% endmacro %}
 {% macro carried(ed) %}<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ caseId }}">
+<input type="hidden" name="dataset" value="{{ datasetId }}">
 <input type="hidden" name="pipeline" value="{{ pipelineId }}">
 <input type="hidden" name="working" value="{{ ed.working }}">
 <input type="hidden" name="base" value="{{ ed.base }}">
@@ -25,7 +25,7 @@
 <p class="govuk-body">{{ aw.lede }}</p>
 {% if ed.actions.blocked %}<p class="govuk-body">{{ ed.actions.blocked }}</p>
 {% else %}{% for w in ed.actions.words %}<p class="govuk-body">{{ w }}</p>
-{% endfor %}{% if ed.actions.offered.length > 0 %}<div class="govuk-button-group">{% for a in ed.actions.offered %}<form method="post" action="/studio/pipelines" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="pipeline" value="{{ pipelineId }}"><button type="submit" class="govuk-button{% if not loop.first %} govuk-button--secondary{% endif %}" data-module="govuk-button" name="action" value="{{ a.action }}">{{ a.label }}</button></form>{% endfor %}</div>
+{% endfor %}{% if ed.actions.offered.length > 0 %}<div class="govuk-button-group">{% for a in ed.actions.offered %}<form method="post" action="/studio/pipelines" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="dataset" value="{{ datasetId }}"><input type="hidden" name="pipeline" value="{{ pipelineId }}"><button type="submit" class="govuk-button{% if not loop.first %} govuk-button--secondary{% endif %}" data-module="govuk-button" name="action" value="{{ a.action }}">{{ a.label }}</button></form>{% endfor %}</div>
 {% endif %}{% endif %}</div>
 <!-- actions -->
 <p class="govuk-body">{{ ew.lede }}</p>

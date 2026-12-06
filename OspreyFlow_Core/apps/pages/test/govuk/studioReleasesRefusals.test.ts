@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { COMPOSITE_WORDS, DRAWN_WORDS } from "../support/fakeConduit.js";
-import { CASE_ID, caseRow, person, textOf, world } from "../support/studioWorld.js";
+import { CASE_ID, caseRow, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 
@@ -33,14 +33,14 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PAGE = `/studio/releases?case=${CASE_ID}`;
+const PAGE = `/studio/releases?dataset=${DATASET}`;
 const TRY_AGAIN = /Try again in a few minutes/;
 
 async function uploaded(w: World): Promise<string> {
   const boundary = `----OspreyRefusals${generateSecret(16)}`;
   const part = (name: string, value: string): string => `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`;
   const file = `--${boundary}\r\nContent-Disposition: form-data; name="folder"; filename="bundle/release.yaml"\r\nContent-Type: application/octet-stream\r\n\r\napiVersion: ospreyflow.io/v1\r\n`;
-  const body = `${part("_csrf", w.signed.csrf)}${part("case", CASE_ID)}${part("action", "upload")}${file}--${boundary}--\r\n`;
+  const body = `${part("_csrf", w.signed.csrf)}${part("dataset", DATASET)}${part("action", "upload")}${file}--${boundary}--\r\n`;
   const res = await request(w.app)
     .post("/studio/releases")
     .set("Cookie", w.signed.cookie)
@@ -57,7 +57,7 @@ describe("Releases: the Conduit's own words for a refusal that will not pass", (
     const w = await make(person({ datasetKind: kind, cases: [caseRow()] }));
     const token = await uploaded(w);
     expect(token).not.toBe("");
-    const res = await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "check" });
+    const res = await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "check" });
     expect(res.text).toMatch(/<div class="govuk-error-summary" role="alert">[\s\S]*?<p class="govuk-body">[^<]+<\/p>/);
     expect(textOf(res.text)).toContain(words);
     expect(textOf(res.text)).not.toMatch(TRY_AGAIN);
@@ -67,9 +67,9 @@ describe("Releases: the Conduit's own words for a refusal that will not pass", (
   it("RR3: a write refused for a composite (made one since the check) says the same words, and nothing is marked written", async () => {
     const w = await make();
     const token = await uploaded(w);
-    expect((await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "check" })).status).toBe(200);
+    expect((await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "check" })).status).toBe(200);
     w.me.datasetKind = "composite";
-    const res = await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "import" });
+    const res = await w.post("/studio/releases", { dataset: DATASET, staged: token, action: "import" });
     expect(textOf(res.text)).toContain(COMPOSITE_WORDS);
     expect(textOf(res.text)).not.toMatch(TRY_AGAIN);
     expect(w.conduit.written).toEqual([]);

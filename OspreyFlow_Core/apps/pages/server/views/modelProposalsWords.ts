@@ -56,7 +56,7 @@ export const PROPOSAL_WORDS = {
   bannerTitle: "Success",
   added: (title: string) => `${title} added to the draft model: its links can be promoted once that version is made live.`,
   declined: (title: string) => `${title} declined: its links stay in their case and are never promoted.`,
-  back: "Back to 1 Model",
+  back: "Back to the model",
 } as const;
 
 /** The status tag, in the screen's words: an accepted proposal says where its type stands in the model (`in_model`). */

@@ -71,9 +71,12 @@ const hostedForm = (over: Record<string, string> = {}): Record<string, string> =
   licence_note: "",
   ...over,
 });
+// Add a base map (the 6 December prototype; M1b): a tile file from the map folder, its name, credit and licence.
 const newForm = (over: Record<string, string> = {}): Record<string, string> => ({
-  id: "supplier-tiles",
-  ...hostedForm({ label: "Supplier tiles (synthetic)", address: "https://supplier.example.test/{z}/{x}/{y}.png", attribution: "Supplier Maps Synthetic", licence_id: "Synthetic-Terms-2", style: "", redistributable: "" }),
+  label: "Supplier tiles (synthetic)",
+  file: "file:///tiles/built/basemap-demo-region.pmtiles",
+  attribution: "Supplier Maps Synthetic",
+  licence_id: "Synthetic-Terms-2",
   ...over,
 });
 
@@ -85,14 +88,16 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     const page = await getAs(w, HOSTED);
     expect(page.status).toBe(200);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/me/rights", ...FRAME_READS]);
-    expect(textOf(mainOf(page.text))).toContain("Hosted tiles (synthetic) (hosted-synthetic)");
+    // A map's own page has its name as its heading (the 6 December prototype).
+    expect(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(mainOf(page.text))?.[1]?.trim()).toBe("Hosted tiles (synthetic)");
     const section = await getAs(w, SECTION);
     expect(mainOf(section.text)).toContain('href="/admin?section=maps&amp;provider=hosted-synthetic"');
     expect(mainOf(section.text)).toContain('href="/admin?section=maps&amp;add=1"');
     const edit = await getAs(w, EDIT_HOSTED);
     expect(inputNamed(edit.text, "label")).toContain('value="Hosted tiles (synthetic)"');
     expect(formsOf(edit.text).find((f) => f.action === EDIT_HOSTED)?.fields).not.toContain("id");
-    expect(formsOf((await getAs(w, ADD)).text).find((f) => f.action === ADD)?.fields[1]).toBe("id");
+    // Add a base map asks the name first; its id comes from the name (M1b).
+    expect(formsOf((await getAs(w, ADD)).text).find((f) => f.action === ADD)?.fields[1]).toBe("label");
     const refused = await world({ rights: ["administer_system"] });
     for (const path of [HOSTED, EDIT_HOSTED, ADD, REMOVE_KEY_HOSTED, REMOVE_OGC]) {
       refused.conduit.calls.splice(0);
@@ -104,7 +109,7 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     }
   });
 
-  it("MG10: adding a provider is one POST of exactly {\"provider\": …}, then a 303 to the section and its banner", async () => {
+  it("MG10: adding a base map is one POST of exactly {\"provider\": …} from its file, then a 303 to the section and its banner", async () => {
     const w = await world();
     const sent = await postAs(w, ADD, newForm());
     expect(sent.status).toBe(303);
@@ -112,26 +117,17 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     expect(writes(w.conduit).length).toBe(1);
     expect(bodyOf(w, "POST", "/v1/admin/maps/providers")).toEqual({
       provider: {
-        id: "supplier-tiles",
+        id: "supplier-tiles-synthetic",
         label: "Supplier tiles (synthetic)",
-        kind: "raster",
-        source: "https://supplier.example.test/{z}/{x}/{y}.png",
-        service: null,
-        endpoint: null,
-        layer: null,
-        tile_matrix_set: null,
-        format: null,
-        wmts_style: null,
-        credential_param: null,
-        profile: null,
-        proxy: "required",
-        cache: null,
-        style: null,
+        kind: "vector",
+        source: "file:///tiles/built/basemap-demo-region.pmtiles",
+        style: "bundled:osprey-dark",
         attribution: "Supplier Maps Synthetic",
-        licence: { id: "Synthetic-Terms-2", redistributable: false, client_scope: "per-deployment", note: null },
+        proxy: "none",
+        licence: { id: "Synthetic-Terms-2", redistributable: false, client_scope: "per-deployment" },
       },
     });
-    expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain(ADMIN_MAPS_WORDS.providerAdded("Supplier tiles (synthetic)"));
+    expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain(ADMIN_MAPS_WORDS.checkedAndAdded("Supplier tiles (synthetic)"));
   });
 
   it("MG11: an edit says first that a new address removes the key, and sends no key; the banner says the key went", async () => {
@@ -197,51 +193,45 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     expect(writes(w.conduit)).toEqual([]);
   });
 
-  it("MG14: setting a key is one PUT of exactly {\"key\": …}; the key is in no answer, session record, log line or other call", async () => {
+  it("MG14: no key is entered here (R105): a provider's page names the owner's command on the server and draws no key field; a key posted to it is the 404 page, nothing sent, the key nowhere", async () => {
     const w = await world();
     const page = await getAs(w, HOSTED);
-    const input = inputNamed(page.text, "key") ?? "";
-    expect(input).toMatch(/\btype="password"/);
-    expect(input).toMatch(/\bautocomplete="new-password"/);
-    for (const optOut of ['data-1p-ignore="true"', 'data-lpignore="true"', 'data-bwignore="true"', 'data-form-type="other"']) expect(input).toContain(optOut);
-    expect(input).not.toMatch(/\bvalue=/);
-    expect(formsOf(page.text).find((f) => f.action === KEY_HOSTED)?.fields).toEqual(["_csrf", "key"]);
+    expect(inputNamed(page.text, "key")).toBeUndefined();
+    expect(formsOf(page.text).some((f) => f.action === KEY_HOSTED)).toBe(false);
+    expect(textOf(mainOf(page.text))).toContain(ADMIN_MAPS_WORDS.keyCommand("hosted-synthetic"));
     const sent = await postAs(w, KEY_HOSTED, { key: KEY });
-    expect(sent.status).toBe(303);
-    expect(sent.headers["location"]).toBe(HOSTED);
-    expect(writes(w.conduit)).toEqual([`PUT /v1/admin/maps/providers/hosted-synthetic/key ${JSON.stringify({ key: KEY })}`]);
-    const after = await getAs(w, HOSTED);
-    expect(textOf(mainOf(after.text))).toContain(ADMIN_MAPS_WORDS.keySaid("Hosted tiles (synthetic)"));
-    await getAs(w, SECTION);
+    expect(sent.status).toBe(404);
+    expect(writes(w.conduit)).toEqual([]);
     expect(keyFoundIn(w, carriesKey)).toEqual([]);
-    // Over 4,096 characters, or empty: refused on the page, nothing sent.
-    const l = await world();
-    const long = `sk-test-${"0".repeat(4089)}`;
-    expect((await postAs(l, KEY_HOSTED, { key: long })).status).toBe(422);
-    expect((await postAs(l, KEY_HOSTED, { key: "" })).status).toBe(422);
-    expect(writes(l.conduit)).toEqual([]);
-    expect(keyFoundIn(l, carriesKey, long)).toEqual([]);
+    // The fixture refuses the route as the Conduit does (rule 15): every caller, before any body is read.
+    const direct = await fetch(`${w.conduit.url}/v1/admin/maps/providers/hosted-synthetic/key`, { method: "PUT", headers: { authorization: `Bearer ${w.token}` }, body: JSON.stringify({ key: KEY }) });
+    expect(direct.status).toBe(403);
+    expect(await direct.text()).not.toContain(KEY);
   });
 
-  it("MG15: a refused key is said in words, the field empty and the key nowhere; a provider that takes no key is sent none", async () => {
-    const w = await world({ writeAnswer: mapRefused(409, BROWSER_FETCHED_KEY) });
-    const res = await postAs(w, KEY_HOSTED, { key: KEY });
-    expect(res.status).toBe(409);
-    expect(textOf(mainOf(res.text))).toContain(BROWSER_FETCHED_KEY);
-    expect(inputNamed(res.text, "key")).not.toMatch(/\bvalue=/);
-    expect(keyFoundIn(w, carriesKey)).toEqual([]);
-    // Words that would hold the key are a fixed sentence.
-    const e = await world({ writeAnswer: mapRefused(409, `refused ${KEY}`) });
-    const echoed = await postAs(e, KEY_HOSTED, { key: KEY });
-    expect(echoed.text).not.toContain(KEY);
-    expect(textOf(mainOf(echoed.text))).toContain(ADMIN_MAPS_WORDS.keyRefused);
-    // The local basemap takes no key: no field, and a key posted to it is refused on the page and never sent.
-    const n = await world();
-    expect(inputNamed((await getAs(n, LOCAL)).text, "key")).toBeUndefined();
-    const none = await postAs(n, `${LOCAL}&action=key`, { key: KEY });
-    expect(none.status).toBe(409);
-    expect(writes(n.conduit)).toEqual([]);
-    expect(keyFoundIn(n, carriesKey)).toEqual([]);
+  it("MG15: a tile server is added only from the approved list (R105): each by its name and credit, one POST of its id and no body; with the list empty, the page says the map is the tile pack and offers no server", async () => {
+    const listed = { id: "listed-synthetic", label: "Listed tiles (synthetic)", kind: "raster", source: "https://tiles.listed.test/{z}/{x}/{y}.png", proxy: "required", attribution: "Listed Synthetic Ltd", licence: { id: "Listed-Terms-1", redistributable: false, client_scope: "per-deployment" } };
+    const w = await world({ approvedServers: [listed] });
+    const page = await getAs(w, ADD);
+    expect(page.status).toBe(200);
+    const form = formsOf(page.text).find((f) => f.fields.includes("server"));
+    expect(form?.fields).toEqual(["_csrf", "way", "server"]);
+    expect(textOf(mainOf(page.text))).toContain("Listed tiles (synthetic)");
+    expect(textOf(mainOf(page.text))).toContain("Listed Synthetic Ltd");
+    expect(page.text).not.toContain("tiles.listed.test");
+    const sent = await postAs(w, ADD, { way: "approved", server: "listed-synthetic" });
+    expect(sent.status).toBe(303);
+    expect(writes(w.conduit)).toEqual(["POST /v1/admin/maps/approved/listed-synthetic "]);
+    expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain(ADMIN_MAPS_WORDS.checkedAndAdded("Listed tiles (synthetic)"));
+    // A server the list does not offer is refused on the page, and nothing is sent.
+    const other = await world({ approvedServers: [listed] });
+    expect((await postAs(other, ADD, { way: "approved", server: "free-synthetic" })).status).toBe(400);
+    expect(writes(other.conduit)).toEqual([]);
+    // The list empty (0.7.5): the sentence, and no server to choose.
+    const none = await world();
+    const empty = await getAs(none, ADD);
+    expect(textOf(mainOf(empty.text))).toContain(ADMIN_MAPS_WORDS.noApproved);
+    expect(formsOf(empty.text).some((f) => f.fields.includes("server"))).toBe(false);
   });
 
   it("MG16: removing a key asks first; the confirmed form is one DELETE with no body, then a 303", async () => {
@@ -262,13 +252,14 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     }
   });
 
-  it("MG17: a field the Conduit refuses is said in its fixed words, never as a failure; the form drawn again empty", async () => {
+  // M1b: a refused add keeps what was typed (MG38), where the old form came back empty.
+  it("MG17: a field the Conduit refuses is said in its fixed words, never as a failure; the form drawn again with what was typed", async () => {
     const w = await world();
-    const res = await postAs(w, ADD, newForm({ licence_id: "", attribution: "Typed attribution synthetic" }));
+    const res = await postAs(w, ADD, newForm({ file: "ftp://elsewhere.example.test/map.pmtiles", attribution: "Typed attribution synthetic" }));
     expect(res.status).toBe(422);
-    expect(textOf(mainOf(res.text))).toContain("provider.licence: Field required");
+    expect(textOf(mainOf(res.text))).toContain("provider.source: the address must be https:// or file://");
     expect(textOf(mainOf(res.text))).not.toContain(ADMIN_MAPS_WORDS.unreadable);
-    expect(res.text).not.toContain("Typed attribution synthetic");
+    expect(res.text).toContain('value="Typed attribution synthetic"');
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this

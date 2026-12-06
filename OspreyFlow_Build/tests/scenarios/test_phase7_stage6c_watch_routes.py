@@ -736,9 +736,16 @@ def test_a_hotlist_owned_by_one_analyst_fires_from_a_different_analysts_own_inge
             inv_response = post_new_case(client, {"Authorization": f"Bearer {token_b}"})
             assert inv_response.status_code == 201, inv_response.text
             investigation_id = inv_response.json()["id"]
+            # ADR-140 Amendment 25: the run is the dataset's, through the one the new case loads into.
+            (dataset,) = [
+                d["id"] for d in client.get(
+                    f"/v1/investigations/{investigation_id}/datasets",
+                    headers={"Authorization": f"Bearer {token_b}"},
+                ).json() if d["kind"] != "analyst_layer"
+            ]  # fmt: skip
 
             run_response = client.post(
-                f"/v1/investigations/{investigation_id}/ingest/recipes/{recipe_id}/run",
+                f"/v1/datasets/{dataset}/ingest/recipes/{recipe_id}/run",
                 headers={"Authorization": f"Bearer {token_b}"},
                 json={},
             )
@@ -842,8 +849,9 @@ def _run_through_the_route(
             assert created.status_code == 201, created.text
             case = str(created.json()["id"])
             asyncio.run(give_case_its_dataset(case, loader))
+            # ADR-140 Amendment 25: the run is the dataset's, through the one the case loads into.
             response = client.post(
-                f"/v1/investigations/{case}/ingest/recipes/{recipe_id}/run",
+                f"/v1/datasets/{dataset_for(loader)}/ingest/recipes/{recipe_id}/run",
                 headers=headers,
                 json={},
             )

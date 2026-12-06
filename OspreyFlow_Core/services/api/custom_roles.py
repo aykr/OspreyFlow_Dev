@@ -195,6 +195,43 @@ def leaves_no_people_manager(
         )
 
 
+def organisation_managers(
+    people: Iterable[PersonAccount], custom: Mapping[str, Iterable[Right]]
+) -> list[str]:
+    """The enabled people (never a system account) who have signed in and hold
+    `manage_organisation`, by their roles and the custom roles' rights as given: counted as the
+    people managers are."""
+    return [
+        p.id
+        for p in people
+        if p.enabled
+        and p.signed_in
+        and not p.system_account
+        and Right.MANAGE_ORGANISATION in rights_for(p.roles, custom)
+    ]
+
+
+def leaves_no_organisation_manager(
+    people_before: Iterable[PersonAccount],
+    custom_before: Mapping[str, Iterable[Right]],
+    people_after: Iterable[PersonAccount],
+    custom_after: Mapping[str, Iterable[Right]],
+) -> None:
+    """The C3 review's M2(a): refused when somebody holds `manage_organisation` before the change
+    and nobody would after it. An administration right is given only by its holder
+    (`giver_may_give`), so with no holder left nobody could ever give it again. A deployment where
+    nobody holds it yet (Lite, where the installer makes no first administrator) is refused
+    nothing."""
+    if organisation_managers(people_before, custom_before) and not organisation_managers(
+        people_after, custom_after
+    ):
+        raise RoleRefused(
+            "locks_out_organisation",
+            "this would leave nobody able to manage the organisation: keep manage_organisation "
+            "with at least one enabled person who has signed in",
+        )
+
+
 def custom_role_ids(roles: Iterable[str]) -> list[str]:
     return [r[len(CUSTOM_ROLE_PREFIX) :] for r in roles if r.startswith(CUSTOM_ROLE_PREFIX)]
 
@@ -491,6 +528,7 @@ __all__ = [
     "custom_role_ids",
     "expand",
     "giver_may_give",
+    "leaves_no_organisation_manager",
     "leaves_no_people_manager",
     "name_key",
     "parse_rights",

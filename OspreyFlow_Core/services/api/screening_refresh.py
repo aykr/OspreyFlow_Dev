@@ -149,8 +149,8 @@ def admit(
         return True
     if not status.dataset:
         raise ListRefused(
-            "this is not one of OspreyFlow's synthetic lists, so it is real data and must name its "
-            "dataset; nothing was loaded (rule 9)"
+            "this is not one of the synthetic lists the service ships, so it is real data and must "
+            "name its dataset; nothing was loaded (rule 9)"
         )
     from scripts.real_data_exceptions import is_permitted
 
@@ -169,8 +169,8 @@ def admit(
     unconfirmed = LICENCE_NOT_CONFIRMED.get(status.source)
     if unconfirmed is not None:
         raise ListRefused(
-            f"a real copy of this list is not read: {unconfirmed}. Only OspreyFlow's synthetic "
-            "list may be read through this connector; nothing was loaded"
+            f"a real copy of this list is not read: {unconfirmed}. Only the synthetic "
+            "list the service ships may be read through this connector; nothing was loaded"
         )
     return False
 

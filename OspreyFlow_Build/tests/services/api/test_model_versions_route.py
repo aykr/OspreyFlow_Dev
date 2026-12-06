@@ -5,8 +5,9 @@ the model's versions"), behind `edit_target_model` and the dataset's own gate as
 
 What a mistake would do, and the case that catches it:
 
-- the versions read by someone without the right, or for a dataset not theirs, or told apart from one that does not exist
-  (rule 3): `test_versions_are_listed_only_to_a_reader_of_the_dataset` (X6's own test, written first);
+- the versions read by someone without the right, or for a dataset not theirs (another unit's, or a case's layer), or told
+  apart from one that does not exist (rule 3), or refused for a dataset of the reader's unit none of their cases loads into
+  (R90, R102): `test_versions_are_listed_only_to_a_reader_of_the_dataset` (X6's own test, written first);
 - the store's list returned unfiltered, so the open draft is listed as a version, or a discarded one is:
   `test_a_discarded_draft_is_not_a_version`, `test_the_open_draft_is_not_a_version`;
 - the versions oldest first: `test_versions_are_listed_newest_first`;
@@ -63,14 +64,18 @@ def test_versions_are_listed_only_to_a_reader_of_the_dataset(world: SimpleNamesp
     refused = _call(world, "GET", PATH, None, "analyst")
     assert refused.status_code == 403
     assert refused.json() == {"detail": {"error": "right_required", "right": "edit_target_model"}}
-    # Another unit's dataset, one that does not exist, and one the engineer reads only through a composite: alike, byte
-    # for byte.
+    # Another unit's dataset, one that does not exist, and a case's own layer (of the unit, never Load data's): alike,
+    # byte for byte.
     answers = [
         _call(world, "GET", f"/v1/datasets/{d}/model/versions", None, "engineer")
-        for d in ("ds-s", "no-such", "ds-x")
+        for d in ("ds-s", "no-such", "ds-layer")
     ]
     assert {a.status_code for a in answers} == {404}
     assert {a.content for a in answers} == {b'{"detail":"not_found"}'}
+    # A dataset of the engineer's unit their cases read only through a composite is reached all the same: Load data opens
+    # on a dataset of the person's unit, never through a case (R90, R102).
+    unit_own = _call(world, "GET", "/v1/datasets/ds-x/model/versions", None, "engineer")
+    assert unit_own.status_code == 200 and unit_own.json()["versions"] == [], unit_own.text
     stranger = _call(world, "GET", PATH, None, "stranger")
     assert stranger.status_code == 404 and stranger.content == b'{"detail":"not_found"}'
 

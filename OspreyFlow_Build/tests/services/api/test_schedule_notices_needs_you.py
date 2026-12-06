@@ -52,7 +52,7 @@ def _recipe(owner: str) -> StudioRecipeDraft:
     return StudioRecipeDraft(
         recipe_id=new_id(), version=1, status=StudioRecipeStatus.PUBLISHED, label="Daily export",
         handling={}, owning_unit="unit-1", created_by=owner, created_at=NOW, ready_for_profile=True,
-        schedule_cron="0 6 * * *", schedule_owner=owner, schedule_case=new_id(),
+        schedule_cron="0 6 * * *", schedule_owner=owner, dataset_id=new_id(),
     )  # fmt: skip
 
 

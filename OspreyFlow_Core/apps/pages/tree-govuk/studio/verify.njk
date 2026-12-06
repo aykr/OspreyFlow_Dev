@@ -24,7 +24,7 @@
 {% endif %}
 <form method="post" action="{{ vv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="pipeline" value="{{ vv.pipelineId }}">
 {{ gated(vw.run, vv.why, "test", "action", "test") }}
 </form>

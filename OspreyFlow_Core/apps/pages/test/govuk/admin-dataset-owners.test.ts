@@ -116,7 +116,8 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     const w = await world({ rights: [ADMINISTER_SYSTEM] });
     const res = await getAs(w, OWNERS);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Change owner of Suppliers");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Change owner of Suppliers");
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights", ...FRAME_READS]);
     const main = mainOf(res.text);
     // 0.7.5 batch 5: the field and its legend read as facts from the pack's markup.

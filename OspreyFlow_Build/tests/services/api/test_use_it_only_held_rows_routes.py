@@ -91,21 +91,21 @@ class Held:
     def __init__(self, rows: list[HeldRow]) -> None:
         self.rows = {r.id: r for r in rows}
 
-    async def get_authorized(self, held_id: str, case: str, principal: Principal) -> HeldRow:
+    async def get_authorized(self, held_id: str, dataset: str, principal: Principal) -> HeldRow:
         row = self.rows.get(held_id)
         if (
             row is None
-            or row.investigation_id != case
+            or row.dataset_id != dataset
             or not principal_may_view(row.handling, principal, SCHEME)
         ):
             raise HeldRowNotFoundError(held_id)
         return row
 
-    async def decide_for_reader(self, ids: Any, case: str, principal: Principal, *,
+    async def decide_for_reader(self, ids: Any, dataset: str, principal: Principal, *,
                                 status: str, reason: str | None) -> list[HeldRow]:  # fmt: skip
         decided = []
         for held_id in ids:
-            row = await self.get_authorized(held_id, case, principal)
+            row = await self.get_authorized(held_id, dataset, principal)
             if row.status != "held":
                 raise HeldRowNotFoundError(held_id)
             self.rows[held_id] = row.model_copy(
@@ -176,7 +176,8 @@ async def _release(
     monkeypatch.setattr(app_module, "run_drawn_watches_best_effort", no_watches)
     monkeypatch.setattr(app_module, "load_published_recipe", lambda *a, **k: _recipe())
     return await app_module.release_held_rows_route(
-        investigation=SimpleNamespace(id=CASE),  # type: ignore[arg-type]
+        # The run's scope, which the held rows record as their dataset (WP-DS items 3 and 4).
+        dataset_id=CASE,
         recipe=_draft(),
         principal=releaser,
         body=SimpleNamespace(ids=list(held.rows), reason="try again"),  # type: ignore[arg-type]

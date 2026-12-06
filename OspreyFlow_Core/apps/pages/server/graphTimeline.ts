@@ -107,7 +107,7 @@ export async function readGraphTimeline(conduit: Conduit, caseId: string, ask: T
     if (holders === "ended") return "ended";
     const parts = failed(holders) ? null : eventsElsewhereParts(holdersOf(holders.body) ?? { has_events: false, held_by: [] });
     const elsewhere = parts === null ? undefined : { lead: parts.lead, cases: parts.cases.map((c) => ({ name: c.name, href: caseGraphHref(c.investigation_id), after: c.after })) };
-    return { ...base, state: "none", summary: W.summaryNone, elsewhere, loadHref: `/studio?case=${encodeURIComponent(caseId)}`, pageData: {} };
+    return { ...base, state: "none", summary: W.summaryNone, elsewhere, loadHref: "/studio", pageData: {} };
   }
   // The person's cases: what may be compared. A case not among them is refused before anything of it is read.
   const listed = await readOne(conduit, { path: v1("investigations") });

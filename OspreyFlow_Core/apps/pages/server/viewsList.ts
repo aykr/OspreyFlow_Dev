@@ -20,6 +20,7 @@ import { viewsPart } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { VIEWS_LIST_WORDS } from "./views/viewsListWords.js";
 
 interface Settings {
@@ -73,6 +74,11 @@ export async function viewsListGet(req: Request, res: Response, caseId: string):
   const [views, me, rights] = await Promise.all([readAs(conduit, v1("investigations", caseId, "views")), readAs(conduit, v1("me")), readAs(conduit, v1("me", "rights"))]);
   if (views === "unreachable" || me === "unreachable") return unreadable();
   if (views.status === 401 || me.status === 401 || (rights !== "unreachable" && rights.status === 401)) return ended();
+  // R103 (REQ-044): the views ask the right to investigate; a reader without it is told the right, with the way Home.
+  const right = rightRequired(views.status, views.json);
+  if (right !== undefined) {
+    return page(403, RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, VIEWS_LIST_WORDS.rightDoing, { text: VIEWS_LIST_WORDS.back, href: "/" }) });
+  }
   if (views.status === 403 || views.status === 404) return void res.status(404).render("error", { ...NOT_FOUND });
   const part = views.status === 200 && me.status === 200 ? viewsPart(caseId, views.json, me.json) : undefined;
   if (part === undefined) return unreadable();

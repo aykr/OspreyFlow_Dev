@@ -65,7 +65,7 @@ describe("Data feeds against the UX rows (batch 4, R1)", () => {
     const engineer = { answers: [{ request: "GET /v1/me/rights", status: 200, body: { rights: [...rights, "edit_pipelines"] } }, ...base.answers.filter((a) => a.request !== "GET /v1/me/rights")] };
     const page = await openPage(at("case-quiet"), { recording: engineer });
     expect(page.status).toBe(200);
-    expect(emptyNext(page.html, "No pipeline loads into this case's data yet.")).toBe("/studio?case=case-quiet");
+    expect(emptyNext(page.html, "No pipeline loads into this case's data yet.")).toBe("/studio"); // Load data carries no case (R102, FC14)
     const analyst = await openPage(at("case-quiet"), { recording: REC });
     expect(emptyNext(analyst.html, "No pipeline loads into this case's data yet.")).toBeNull();
     expect(analyst.text).toContain("A data engineer loads data for this case in Load data.");

@@ -172,7 +172,8 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     const res = await dry(w, "ds-suppliers", "c-gone", "delete");
     expect(res.status).toBe(200);
     expect(writes(w.conduit)).toEqual([`POST ${DRY_PATH("ds-suppliers", "c-gone", "delete")}`]);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Delete Old orders review's layer (dry run)");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Delete Old orders review's layer (dry run)");
     const main = mainOf(res.text);
     expect(textOf(main)).toContain(
       "Old orders review's layer holds 5 items and 2 links (700 bytes). Deleting it withdraws those not promoted; promoted items are never touched. Nothing has been written. You may delete it below; one of the dataset's Authors may also delete it in Load data, under 4 Runs.",

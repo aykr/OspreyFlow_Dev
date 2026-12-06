@@ -127,7 +127,17 @@ UNMANAGED_ATTRIBUTE_POLICY = "ADMIN_EDIT"
 #: The sign-in page's look (`harness/keycloak_theme.py` renders the theme these name). Held here,
 #: not imported from there: that module imports the renderer, and this one must not.
 LOGIN_THEME_NAME = "osprey"
+#: The product's own name: the realm's display name when the deployment names no service.
 REALM_DISPLAY_NAME = "OspreyFlow"
+
+
+def realm_display_name(config: OspreyConfig, themes_name: str | None = None) -> str:
+    """The realm's display name (FC17 part 3; R102: the service name is "used for every name a
+    person sees", and Keycloak names the realm's display name in its emails and the sign-in page's
+    title): the name *Admin › Themes* keeps, when given, else the deployment's
+    `appearance.service_name`, else the product's own."""
+    return themes_name or config.appearance.service_name or REALM_DISPLAY_NAME
+
 
 #: The claims `services/api/auth.py` builds a `Principal` from. A mapper is rendered for each:
 #: without one, an exchanged token verifies as a token and then fails as a principal, and the error
@@ -220,7 +230,10 @@ _DEMO_ADMIN_ATTRIBUTES = {
     # 0.7.5 batch 4 (the owner's brief of 2 December 2026; ADR-051 Amendment 6): and Rule
     # author, so the demo has someone who may write a rule. The admin is already every demo case's
     # Author, the rules editor's case level; the analyst stays Analyst only (ADR-113 decision 8).
-    "roles": [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"],
+    # ADR-145 Amendment 25 (the owner's ruling R126, M2(b)): and Manage the organisation, as a
+    # single grant, as the installer's first administrator holds it, so the demo can add and remove
+    # a unit.
+    "roles": [ADMIN_ROLE, "analyst", "data_engineer", "rule_author", "right:manage_organisation"],
 }
 
 
@@ -786,7 +799,7 @@ def render_realm(
         )
     return {
         "realm": realm_name,
-        "displayName": REALM_DISPLAY_NAME,
+        "displayName": realm_display_name(config),
         "loginTheme": LOGIN_THEME_NAME,
         "enabled": True,
         **sign_in_rules(config),

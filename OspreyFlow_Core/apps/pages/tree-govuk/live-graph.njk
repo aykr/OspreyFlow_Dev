@@ -17,6 +17,7 @@
 {% from "graph-timeline.njk" import graphTimeline %}
 {% from "graph-ask.njk" import graphAsk %}
 {% from "inspector.njk" import inspector as drawInspector %}
+{% from "ui/problem.njk" import problem %}
 {#- G4 GRAPH (d; the design-gap table's row 4): a working page, at the window's width less the gutters (`frame.njk`). -#}
 {% set frameWidth = "full" %}
 {% block content %}
@@ -354,6 +355,9 @@
 {#- About this case, offered to a holder of the right to investigate alone (the R54 review's M1); the case bar says why not. -#}
 {% if view.toCase %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 {% endif %}<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>
 <div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>

@@ -4,11 +4,11 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { CASE_ID, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, DATASET, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
 
 export async function editingWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
   await page.getByRole("link", { name: "Edit the pipeline" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/&view=edit#editor$/);
@@ -61,7 +61,7 @@ export async function editingWalk(page: Page, base: string): Promise<void> {
 /** PE29 and PE30: a Join added and both sides set; a line added with Join two boxes; a line removed; each result read. */
 export async function joiningWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit#editor`);
   await expect(page.locator(":target")).toBeFocused();
 
   // Add a Join (after the two sources and the four one-input steps) of Orders and Suppliers.
@@ -115,7 +115,7 @@ export async function joiningWalk(page: Page, base: string): Promise<void> {
 /** PE44 and PE45: an item added and its choice set; a link added between two items; each result read. */
 export async function targetsWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit#editor`);
   await expect(page.locator(":target")).toBeFocused();
 
   // An Organisation item: past the two sources, the six transformations, and the Object (Parcel, Document), Location and Event types.
@@ -163,7 +163,7 @@ export async function targetsWalk(page: Page, base: string): Promise<void> {
 /** PE55 and PE56: a holder of write_sql_transforms edits an SQL step by Edit as SQL, checks it and applies it, each result read. */
 export async function sqlWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit#editor`);
   await expect(page.locator(":target")).toBeFocused();
   await page.getByRole("button", { name: /^Step \d+ Filter Open orders$/ }).focus();
   await page.keyboard.press("Enter");
@@ -188,7 +188,7 @@ export async function sqlWalk(page: Page, base: string): Promise<void> {
 /** PE65 and PE66: Test, Enter, the report read; Deploy as v2, Enter, the outcome read. */
 export async function actionsWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit#editor`);
   await expect(page.locator(":target")).toBeFocused();
   // Back to the dataset map first (batch 1, slice 8), then the actions, before the editor's changes: the second Tab is Test.
   await page.keyboard.press("Tab");
@@ -198,7 +198,7 @@ export async function actionsWalk(page: Page, base: string): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Test's report" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Entities" })).toBeVisible();
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit#editor`);
   await page.getByRole("button", { name: "Deploy as v2" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Deployed as v2.")).toBeVisible();

@@ -7,12 +7,12 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type { FakeConduit, Person } from "../support/fakeConduit.js";
-import { ALL_RIGHTS, CASE_ID, caseRow } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, caseRow, DATASET } from "../support/studioWorld.js";
 import { draft, seedConnect } from "./connectConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-export const PATH = `/studio/connect?case=${CASE_ID}`;
+export const PATH = `/studio/connect?dataset=${DATASET}`;
 
 /** One case, the rights to add files and edit pipelines, and a clearance of SECRET. */
 export function connectPerson(): Partial<Person> {

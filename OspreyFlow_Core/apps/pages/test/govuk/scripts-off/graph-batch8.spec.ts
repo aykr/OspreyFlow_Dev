@@ -5,8 +5,10 @@
 //  - "Draw your graph" hidden with scripts off, or not opening the case's whiteboards                               -> B8S1
 //  - "Hide this section" needing a script                                                                           -> B8S2
 //  - the timeline's fold or its forms needing a script, or what is chosen not said                                  -> B8S3
+//  - Ask beside the graph not taking focus on its question with scripts off, or the question not reading the graph -> B8S-ASK
 import { expect, test } from "@playwright/test";
 
+import { askWorld } from "../askConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, openLive, withLive } from "../liveGraphServer.js";
@@ -97,6 +99,27 @@ test("B8S4: with scripts off, About this case in the graph's case bar opens the 
       expect(streams).toHaveLength(0);
     },
     { histogram: HISTOGRAM },
+  );
+});
+
+// PV-ASK (the owner, 6 December ~12:05; the conductor, 12:13): with scripts off, the bar's Ask opens Ask beside the graph with focus on
+// the question (`autofocus`), and the question is sent as Everything on the graph.
+test("B8S-ASK: with scripts off, the bar's Ask opens Ask with focus on the question, and a question is sent as Everything on the graph", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, GRAPH);
+      await page.locator(".app-context-bar a", { hasText: "Ask AI about this case" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/ask=open/);
+      await expect(page.getByLabel("Your question")).toBeFocused();
+      await page.keyboard.type("Who is connected to Northgate Supplies?");
+      await page.locator("#graph-ask").getByRole("button", { name: "Ask", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&ask=open`));
+      const asked = server.askCalls.filter((c) => c.method === "POST" && c.url.split("?")[0] === `/v1/investigations/${CASE}/questions`);
+      expect(asked.map((c) => JSON.parse(c.body))).toEqual([{ question: "Who is connected to Northgate Supplies?", read_from: "graph" }]);
+    },
+    { histogram: HISTOGRAM, level: "editor", routeLevel: "editor", rights: ["investigate", "ask_model", "extract_files"], ask: askWorld() },
   );
 });
 

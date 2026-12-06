@@ -123,7 +123,7 @@ export function panelOf(
     drawsOrder: boolean;
     runs: Record<string, { status: number; list: unknown[] | undefined }> | null;
     rights: ReadonlySet<string> | null;
-    caseId: string;
+    datasetId: string;
     here: string;
   },
 ): PanelView | "notOnMap" | null {
@@ -165,12 +165,12 @@ export function panelOf(
         { key: PANEL_WORDS.lastRun, value: lastRun },
       ],
       pipelineId: id,
-      editorHref: `/studio/pipelines?${new URLSearchParams({ case: at.caseId, pipeline: id, view: "edit" }).toString()}#editor`,
+      editorHref: `/studio/pipelines?${new URLSearchParams({ dataset: at.datasetId, pipeline: id, view: "edit" }).toString()}#editor`,
       actions: actionsView([...(at.rights ?? [])], Number.isInteger(version) ? version : 0, { changes: 0, writesNothing: writesSomething ? null : TARGET_WORDS.writesNothing }),
       tabs: {
         ...templateWords(template),
-        loadRulesHref: `/studio/load-rules?${new URLSearchParams({ case: at.caseId, pipeline: id }).toString()}`,
-        definitionHref: `/studio/pipelines?${new URLSearchParams({ case: at.caseId, pipeline: id, view: "definition" }).toString()}`,
+        loadRulesHref: `/studio/load-rules?${new URLSearchParams({ dataset: at.datasetId, pipeline: id }).toString()}`,
+        definitionHref: `/studio/pipelines?${new URLSearchParams({ dataset: at.datasetId, pipeline: id, view: "definition" }).toString()}`,
       },
     };
   }

@@ -9,8 +9,8 @@ proposed*. It names no right of its own, because each half is gated by what it l
   of its recipients now: still enabled, still an Author holding `review_promotions` or the dataset's
   unit's administrator, and still cleared to its marking. The notice carries no other recipient.
 - **Proposed link types to decide**: only to a holder of `accept_types`, and only for the datasets
-  the reader's own cases load into. That is exactly the Studio's reach (`scope_to_dataset`, ADR-140
-  Amendment 2), so a dataset reached by no case of theirs, or held by another unit, is not asked.
+  of the reader's unit, and the first of each of their cases. That is exactly Load data's reach
+  (`scope_to_dataset`, ADR-140 Amendment 25 draft), so a dataset of another unit is not asked.
   A dataset whose proposals the reader is not cleared to read (`may_read_proposal_words`) is not
   asked of, so nothing of it is said, not even that one is open (ADR-143 Amendment 4 (b), the
   strict reading, ruled at L2.7's review); for one they may read, the service answers a count
@@ -71,10 +71,13 @@ async def reached_datasets(
     principal: Principal,
     cases_of: Callable[[Principal], Awaitable[Sequence[tuple[object, object]]]],
     ids_of_case: Callable[[str], Awaitable[list[str]]],
+    of_unit: Sequence[str] = (),
 ) -> list[str]:
-    """The datasets the Studio may open for this reader: the first dataset of each case they hold a
-    level in (`dataset_scope.scope_to_dataset`'s reach, the Studio's switcher's)."""
-    reached: list[str] = []
+    """The datasets Load data may open for this reader (`dataset_scope.scope_to_dataset`'s reach,
+    ADR-140 Amendment 25 draft, decision 1): every dataset of their unit (`of_unit`, as
+    `dataset_scope.unit_datasets` lists them), then the first dataset of each case they hold a
+    level in."""
+    reached: list[str] = list(dict.fromkeys(of_unit))
     for case, _level in await cases_of(principal):
         ids = await ids_of_case(str(getattr(case, "id")))
         if ids and ids[0] not in reached:

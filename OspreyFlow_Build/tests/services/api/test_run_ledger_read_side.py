@@ -106,7 +106,7 @@ def client() -> Any:
 
 
 ROUTES = [
-    "/v1/investigations/inv-1/ingest/recipes/recipe-1/runs",
+    "/v1/datasets/ds-case/ingest/recipes/recipe-1/runs",
     "/v1/admin/schedules/recipe-1/runs",
     "/v1/investigations/inv-1/data-feeds",
 ]

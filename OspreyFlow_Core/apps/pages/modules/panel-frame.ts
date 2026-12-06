@@ -226,6 +226,20 @@ function draw(root: HTMLElement, state: PanelFrameState): void {
   }
 }
 
+/**
+ * PV-ASK (the owner, 6 December): a panel the page's address asked for (the server marks it `data-open-asked`: Ask beside the graph on
+ * `&ask=open`) is shown on load: the side column if hidden, its slot if folded, then focus on what it marks `autofocus` (the question),
+ * which the browser could not focus while the column was hidden. Once, on load; the reader's own hide and folds otherwise stand.
+ */
+function openAsked(root: HTMLElement, store: ReturnType<typeof createPanelFrameStore>): void {
+  const asked = root.querySelector<HTMLElement>("[data-open-asked]");
+  if (!asked || !root.querySelector(SIDE)?.contains(asked)) return;
+  if (store.getState().sideMode === "collapsed") store.actions.showSidePanel();
+  const id = asked.closest("[data-panel-slot]")?.getAttribute("data-panel-slot") as SidePanelId | null;
+  if (id && store.getState().folded.includes(id)) store.actions.toggleFold(id);
+  asked.querySelector<HTMLElement>("[autofocus]")?.focus();
+}
+
 function mount(): void {
   // `attachPanelFrame` draws on what is inside the element it is given, so it is given the wrapper round the frames.
   const roots = new Set<HTMLElement>();
@@ -241,6 +255,7 @@ function mount(): void {
     // After the attach's own listener, so each draw here is on the attributes and the order it has just written.
     store.subscribe((state) => draw(root, state));
     draw(root, store.getState());
+    openAsked(root, store);
     containInnerScroll(root);
     // A panel's height may have changed with no change of the store's (a window made narrower): measured again as a sash
     // takes focus, before any key reaches it.

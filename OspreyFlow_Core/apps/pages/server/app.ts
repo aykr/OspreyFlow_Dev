@@ -57,6 +57,7 @@ import { LOGO_PATH, settingsInForce } from "./appearance.js";
 import type { AppearanceAnswer, AppearanceSource } from "./appearance.js";
 import { SIGNIN_ASSETS_PREFIX, signinAssetsHandler } from "./signinAssets.js";
 import { markingInFrame } from "./markingStrip.js";
+import { serviceNameInPages } from "./serviceName.js";
 import { homeHandler } from "./home.js";
 import { placesInFrame, servedRoutes } from "./places.js";
 import { requestReads } from "./requestReads.js";
@@ -277,7 +278,12 @@ export function createApp(deps: AppDeps): Express {
   // 0.7.5 (F4): on the GOV.UK tree the pack-neutral pages (`views/`) come first, then the design-system pack's own templates (its
   // frame and its components), then the tree's pages not yet moved to `views/`.
   const packed = tree === "govuk" ? [VIEWS_FOLDER, ...packTemplateFolders(DEFAULT_PACK)] : [];
-  nunjucks.configure([...packed, deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  const templates = nunjucks.configure([...packed, deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  // A template that must not render (a panel frame given an id outside the workspace's four) fails in words: `refuse` throws its sentence,
+  // which the render's error carries, never a call to a name nothing defines.
+  templates.addGlobal("refuse", (sentence: string): never => {
+    throw new Error(sentence);
+  });
   app.set("view engine", "njk");
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.
@@ -312,6 +318,8 @@ export function createApp(deps: AppDeps): Express {
   // The frame's settings (slice GF1), worked out once and the same for every request and every reader: the GOV.UK layout draws
   // them, so no page module does.
   const frame = frameView(deps.frame, identity?.stylesheet);
+  // B2 FC17 (R102): the service's name in each page's words, from the frame the page is drawn with (`serviceName.ts`).
+  app.use(serviceNameInPages());
   app.use((_req, res, next) => {
     res.locals["frame"] = frame;
     res.locals["stylesheet"] = manifest?.["pages.css"] === undefined ? undefined : assetUrl(manifest, "pages.css");

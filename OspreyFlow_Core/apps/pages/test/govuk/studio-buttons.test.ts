@@ -11,7 +11,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { reader } from "../support/datasetMapFixture.js";
-import { CASE_ID, person, world } from "../support/studioWorld.js";
+import { CASE_ID, DATASET, person, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { editorConduit, editor, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
 
@@ -64,7 +64,7 @@ describe("REQ-002 on the Studio's pages (batch 1)", () => {
       const w = await make();
       open.push(w);
       const [base, rest] = path.split("&", 2) as [string, string | undefined];
-      const res = await w.get(`${base}?case=${CASE_ID}${rest === undefined ? "" : `&${path.slice(base.length + 1)}`}`);
+      const res = await w.get(`${base}?dataset=${DATASET}${rest === undefined ? "" : `&${path.slice(base.length + 1)}`}`);
       expect(res.status).toBeLessThan(500);
       // Not vacuous (rule 15): the page as opened has forms with buttons in its main landmark.
       expect(new JSDOM(res.text).window.document.querySelectorAll("main form button").length).toBeGreaterThan(0);

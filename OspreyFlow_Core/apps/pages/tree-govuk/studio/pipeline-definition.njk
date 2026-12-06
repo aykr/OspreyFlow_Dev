@@ -12,7 +12,7 @@
 {% if df.alert %}<p class="govuk-body" role="alert">{{ df.alert }}</p>
 {% elif df.editable %}<form method="post" action="/studio/pipelines" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ caseId }}">
+<input type="hidden" name="dataset" value="{{ datasetId }}">
 <input type="hidden" name="pipeline" value="{{ pipelineId }}">
 <input type="hidden" name="base" value="{{ df.base }}">
 <div class="govuk-form-group{% if df.problems.length > 0 %} govuk-form-group--error{% endif %}">

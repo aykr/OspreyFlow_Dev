@@ -3,15 +3,15 @@
  *
  *   GET   /v1/ingest/connectors                                   `list_connectors` (any signed-in person)
  *   GET   /v1/ingest/transforms                                   `list_transforms` (any signed-in person; IS5f3)
- *   GET   /v1/investigations/{c}/ingest/source-files              `list_ingest_source_files`
- *   POST  /v1/investigations/{c}/ingest/recipes                   `create_studio_recipe_draft`
- *   GET   /v1/investigations/{c}/ingest/recipes/{r}               `get_studio_recipe_draft`
- *   PATCH /v1/investigations/{c}/ingest/recipes/{r}               `update_studio_recipe_draft`
- *   GET   /v1/investigations/{c}/ingest/recipes/{r}/profile       `get_studio_recipe_profile` (IS5f2): the right, the case's gate, the
+ *   GET   /v1/datasets/{d}/ingest/source-files              `list_ingest_source_files`
+ *   POST  /v1/datasets/{d}/ingest/recipes                   `create_studio_recipe_draft`
+ *   GET   /v1/datasets/{d}/ingest/recipes/{r}               `get_studio_recipe_draft`
+ *   PATCH /v1/datasets/{d}/ingest/recipes/{r}               `update_studio_recipe_draft`
+ *   GET   /v1/datasets/{d}/ingest/recipes/{r}/profile       `get_studio_recipe_profile` (IS5f2): the right, the case's gate, the
  *         draft (alike for another unit's and none), then 409 `recipe_not_ready_for_profile`, then the profiler's own refusals as their
  *         handlers answer them (422 `connector_not_available` and `source_unreadable`, 409 `source_handling_incomplete`, each with
  *         `detail`); else the seeded `SourceProfile`, its values already masked as the route masks them
- *   POST  /v1/investigations/{c}/ingest/source-files?name=        `upload_ingest_source_file` (round 2): the right, the case's gate and
+ *   POST  /v1/datasets/{d}/ingest/source-files?name=        `upload_ingest_source_file` (round 2): the right, the case's gate and
  *         the composite, the role, then the file in `save_upload`'s order: its name (400) and type (415), a name already there (409),
  *         its size as it streams (413), then empty (400), each a `detail` sentence with no `error` code (`_UPLOAD_REFUSAL_STATUS`), in
  *         `services/api/ingest_sources.py`'s words; kept, it is offered in the listing as uploaded
@@ -168,7 +168,7 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
   const world = connectWorldOf(person);
   if (path === "/v1/ingest/connectors" && method === "GET") return json(res, 200, CATALOGUE);
   if (path === "/v1/ingest/transforms" && method === "GET") return json(res, 200, TRANSFORMS);
-  let found = /^\/v1\/investigations\/([^/]+)\/ingest\/source-files$/.exec(path);
+  let found = /^\/v1\/datasets\/([^/]+)\/ingest\/source-files$/.exec(path);
   if (found && method === "POST") {
     if (!asked.has("add_ingest_files")) return json(res, 403, rightRequired("add_ingest_files"));
     if (!asked.visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
@@ -195,7 +195,7 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
     if (!asked.has("edit_pipelines")) return json(res, 403, { detail: ROLE_WORDS });
     return json(res, 200, { root: "/var/lib/osprey/ingest", files: world.files.map((f) => ({ uploaded: false, modified_at: 1_764_000_000, dataset_id: null, ...f })) });
   }
-  found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/profile$/.exec(path);
+  found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes\/([^/]+)\/profile$/.exec(path);
   if (found && method === "GET") {
     if (!asked.has("edit_pipelines")) return json(res, 403, rightRequired("edit_pipelines"));
     if (!asked.visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
@@ -205,7 +205,7 @@ export function answerConnect(res: ServerResponse, asked: ConnectAsked): boolean
     const seeded = world.profiles?.[held["recipe_id"] as string];
     return json(res, seeded?.status ?? 200, seeded?.body ?? sourceProfile());
   }
-  found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes(?:\/([^/]+))?$/.exec(path);
+  found = /^\/v1\/datasets\/([^/]+)\/ingest\/recipes(?:\/([^/]+))?$/.exec(path);
   if (!found) return false;
   const recipeId = found[2] === undefined ? null : decodeURIComponent(found[2]);
   const route = recipeId === null ? (method === "POST" ? "create" : null) : method === "GET" ? "get" : method === "PATCH" ? "update" : null;

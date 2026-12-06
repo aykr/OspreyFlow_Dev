@@ -28,8 +28,8 @@ afterEach(async () => {
 });
 
 const ME = "alice-1";
-const MODEL = `/studio/model?case=${CASE_ID}`;
-const VIEW = `/studio/model?case=${CASE_ID}&view=lists`;
+const MODEL = `/studio/model?dataset=${DATASET}`;
+const VIEW = `/studio/model?dataset=${DATASET}&view=lists`;
 const REFUSED = "The domain model is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const DEPOTS_FILE = `/ingest/uploaded/${DATASET}/depots.csv`;
 
@@ -63,9 +63,9 @@ const bannerOf = (html: string): string => textOf(/<div class="govuk-notificatio
 const creates = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && /\/reference-lists$/.test(c.path));
 const imports = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && /\/reference-lists\/[^/]+\/import$/.test(c.path));
 const addList = (w: World, fields: Record<string, string> = {}, csrf?: string | false) =>
-  w.post("/studio/model", { case: CASE_ID, action: "add-list", name: "Vehicles", key_column: "vehicle_ref", ...fields }, csrf);
+  w.post("/studio/model", { dataset: DATASET, action: "add-list", name: "Vehicles", key_column: "vehicle_ref", ...fields }, csrf);
 const giveRows = (w: World, fields: Record<string, string> = {}, csrf?: string | false) =>
-  w.post("/studio/model", { case: CASE_ID, action: "list-rows", list: "rl-depots", file: "depots.csv", ...fields }, csrf);
+  w.post("/studio/model", { dataset: DATASET, action: "list-rows", list: "rl-depots", file: "depots.csv", ...fields }, csrf);
 const addFormOf = (html: string): string => /<form method="post" action="\/studio\/model" id="add-list"[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";
 const rowFormsOf = (html: string): string[] => [...html.matchAll(/<form method="post" action="\/studio\/model" class="list-rows"[\s\S]*?<\/form>/g)].map((m) => m[0]);
 
@@ -199,7 +199,8 @@ describe("a dataset's reference lists on the GOV.UK Model page (Scenario ML)", (
     const denied = await make({ datasetsDenied: [DATASET] });
     const theirs = await denied.get(VIEW);
     const ghost = await make({ cases: [caseRow({ dataset_ids: ["no-such-ds"], datasets: [DATASET_NAME] })], datasetsDenied: ["no-such-ds"] });
-    const nowhere = await ghost.get(VIEW);
+    // (It asks for a dataset its unit's list holds, which the Conduit refuses: one not in the list is the frame's own refusal, R102.)
+    const nowhere = await ghost.get(VIEW.replace(DATASET, "no-such-ds"));
     for (const one of [theirs, nowhere]) {
       expect(textOf(placeOf(one.text))).toContain(REFUSED);
       expect(placeOf(one.text)).not.toMatch(/Depots|<table/);

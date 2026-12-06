@@ -959,6 +959,15 @@ a column of its own, and no existing scan reads those licences. This section's a
 `OFL-1.1` and `Python-2.0` (the spellings the Node half already read), in the Python gate and in the
 copies the `ner` and Laurium images carry.
 
+**Approved for Admin › Maps' site plans (R106; the owner's ruling of 6 December 2026, about
+11:40):** `pypdfium2`, which renders a plan's PDF page on the server, and `tifffile`, which reads a
+GeoTIFF's placement. Both are permissive: `pypdfium2` declares Apache-2.0 OR BSD-3-Clause, and
+`tifffile` BSD-3-Clause. Neither GDAL nor poppler is admitted. SITE-STEP2 adds them (Add a site's
+step 2, landing C3), and the gate above reads their declared licences then, at the pinned versions;
+this approval does not stand in for that reading. `pypdfium2`'s wheel bundles the PDFium binary and
+the native libraries PDFium carries. SITE-STEP2 lists each of them, with its licence, from the
+pinned wheel, for the release's NOTICE, as the Java runtime's bundled libraries are listed below.
+
 **Requires review:** LGPL-3.0, LGPL-2.1. Not on the allowlist, because the condition that makes
 them acceptable here — dynamic linking only — is not something `pip-licenses` or
 `license-checker` can see. Both tools read declared metadata; neither inspects linkage. So an

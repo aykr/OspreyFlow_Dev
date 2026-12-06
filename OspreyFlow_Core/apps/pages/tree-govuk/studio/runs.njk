@@ -25,7 +25,8 @@
 {% if rv.chosen %}<section class="studio-runs-day" aria-labelledby="runs-day-heading">
 <h3 class="govuk-heading-m" id="runs-day-heading">{{ rv.chosen.heading }}</h3>
 {% if rv.chosen.empty %}<p class="govuk-body">{{ rv.chosen.empty }}</p>
-{% else %}<ul class="govuk-list">{% for line in rv.chosen.lines %}<li>{{ line.text }}{% if line.command %}
+{% else %}<ul class="govuk-list">{% for line in rv.chosen.lines %}<li>{{ line.text }}{% if line.held %}
+<a class="govuk-link" href="{{ line.held }}">{{ rw.heldRows }}</a>{% endif %}{% if line.command %}
 <p class="govuk-body govuk-!-margin-bottom-1 govuk-!-margin-top-2">{{ rw.revertLabel }}</p><pre class="studio-command"><code>{{ line.command }}</code></pre>{% endif %}</li>{% endfor %}</ul>
 {% endif %}{% if rv.chosen.revert.sentence %}<p class="govuk-body">{{ rv.chosen.revert.sentence }}</p>
 {% endif %}{% if rv.chosen.revert.why %}<p class="govuk-body" data-why-not>{{ rv.chosen.revert.why }}</p>

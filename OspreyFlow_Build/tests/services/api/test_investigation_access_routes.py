@@ -365,8 +365,12 @@ def test_the_administrator_of_the_cases_own_unit_can_remove_a_stranded_case(
 
     assert response.status_code == 204
     assert store.history[-1].changed_by == "root"
-    # R90: the history is the case's, read with a level the administrator does not hold.
-    assert _as(ROOT, store).get("/v1/investigations/inv-1/access/history").status_code == 404
+    # The history is a case read (`investigate`, ADR-112 Amendment 10), a right the administrator
+    # does not hold: refused for it before the case is looked for.
+    history = _as(ROOT, store).get("/v1/investigations/inv-1/access/history")
+    assert (history.status_code, history.json()["detail"]) == (
+        403, {"error": "right_required", "right": "investigate"}
+    )  # fmt: skip
 
 
 def test_the_administrator_of_another_unit_cannot_remove_it(store: _Store) -> None:
