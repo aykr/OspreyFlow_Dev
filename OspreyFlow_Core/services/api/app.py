@@ -18742,20 +18742,22 @@ async def test_rule_draft(
     dependencies=[
         Depends(require_right(Right.DEPLOY_RULES)),
         Depends(require_rules_place),
-        Depends(refuse_rules_in_a_drawn_case_as_author),
+        Depends(refuse_rules_in_a_drawn_case_as_editor),
     ],
 )
 async def make_rule_live(
     rule_id: str,
-    investigation: InvestigationAuthorDep,
+    # R113 meeting R90 (ADR-146 Amendment 9): a case has one Author, who writes and never deploys;
+    # any analyst of its unit at Editor holding `deploy_rules` deploys.
+    investigation: InvestigationEditorDep,
     principal: PrincipalDep,
     typology_rules: TypologyRulesDep,
     datasets: DatasetsDep,
     audit: AuditDep,
 ) -> TypologyRule:
     """ADR-146 decision 3: the tested draft goes live (409 `rule_untested` before its test).
-    R113 (Amendment 9): deployed by a holder of `deploy_rules` at the case's Author level, never by
-    the draft's writer (409 `rule_writer_cannot_deploy`, whatever they hold), and at once: the
+    R113 (Amendment 9): deployed by a holder of `deploy_rules` at the case's Editor level (R90: one
+    Author, who writes), never by the draft's writer (409 `rule_writer_cannot_deploy`, whatever they hold), and at once: the
     deployer is the second person, so a dataset's second-person policy (ADR-145 A3) is met by them,
     with no third."""
     rule = await typology_rules.get_listed(rule_id, investigation.id, principal)

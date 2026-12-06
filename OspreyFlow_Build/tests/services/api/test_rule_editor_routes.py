@@ -115,7 +115,9 @@ class _World:
                              roles=list(roles), datasets=["ds-1"])  # fmt: skip
 
         self.author = who("author", "analyst", "rule_author")
+        # R90 (ADR-052 Amendment 13): one Author; every other analyst of the unit holds the case at Editor.
         self.checker = who("checker", "analyst", "rule_author")
+        self.no_deploy = who("no-deploy", "rule_author")  # an Editor without Deploy alert rules
         self.viewer = who("viewer", "analyst", "rule_author")
         self.no_right = who("no-right", "analyst")
         self.outsider = who("outsider", "analyst", "rule_author")
@@ -123,7 +125,8 @@ class _World:
         # An Author of another case reading the same dataset: never this case's rules.
         self.elsewhere = who("elsewhere", "analyst", "rule_author")
         self.investigations = _Cases(self.case, {
-            self.author.id: AccessLevel.AUTHOR, self.checker.id: AccessLevel.AUTHOR,
+            self.author.id: AccessLevel.AUTHOR, self.checker.id: AccessLevel.EDITOR,
+            self.no_deploy.id: AccessLevel.EDITOR,
             self.viewer.id: AccessLevel.VIEWER, self.no_right.id: AccessLevel.AUTHOR,
         }, self.other_case, {self.elsewhere.id: AccessLevel.AUTHOR})  # fmt: skip
         self.datasets = InMemoryDatasetStore()
@@ -345,6 +348,30 @@ def test_another_holders_deploy_goes_live_at_once_under_either_policy(policy: st
         assert (live.status_code, live.json()["status"], live.json()["pending_action"]) == (200, "active", None), live.text
         (entry,) = [e for e in w.audit.entries if e["action"] == "rule_made_live"]
         assert entry["principal"].id == w.checker.id
+
+
+@pytest.mark.parametrize("policy", ["author_promotes", "second_person_reviews"])
+def test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule(policy: str) -> None:
+    """R113 meeting R90 (ADR-146 Amendment 9; the conductor's ruling of 13:24): a case has one Author, who
+    writes the rule and never deploys it; any analyst of the case's unit, at Editor, who holds
+    `deploy_rules`, deploys it at once; an Editor without the right is refused for it. Red with
+    make-live asking the Author's level, when no one but the writer could deploy."""
+    for w, client in _world(policy):
+        levels = {**w.investigations.levels}
+        # One Author who may write rules (the world's `no_right` is an Author holding no rule right at all, for rule 4's test).
+        authors = [who for who, level in levels.items() if level == AccessLevel.AUTHOR and who != w.no_right.id]
+        assert authors == [w.author.id]
+        rule_id = _made(w, client)
+        assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
+        w.as_ = w.no_deploy
+        refused = client.post(f"{_base(w)}/{rule_id}/make-live")
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["detail"]["right"] == "deploy_rules"
+        w.as_ = w.author
+        assert client.post(f"{_base(w)}/{rule_id}/make-live").json()["error"] == "rule_writer_cannot_deploy"
+        w.as_ = w.checker
+        live = client.post(f"{_base(w)}/{rule_id}/make-live")
+        assert (live.status_code, live.json()["status"]) == (200, "active"), live.text
 
 
 def test_a_preview_counts_only_the_rules_one_dataset(world: tuple[_World, TestClient]) -> None:

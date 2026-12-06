@@ -34597,11 +34597,17 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
 1. **Deploy by a holder of Deploy alert rules, never the writer** (R113's words; the conductor's reading (a), 12:57). *Make
    live* (`POST …/rules/{id}/make-live`) is refused to the draft's writer (the version's `proposed_by`) with 409
    `rule_writer_cannot_deploy`, in words, whatever rights they hold, checked under the draft's own lock so a save racing a
-   Deploy cannot make the deployer its writer. Another holder of `deploy_rules` at the case's Author level deploys, and the
+   Deploy cannot make the deployer its writer. Another holder of `deploy_rules` (at Editor: see below) deploys, and the
    rule goes live **at once**: that deployer is the second person, so a dataset's second-person policy (Amendment 6 decision
    4, ADR-145 A3) is met by them, with no third. The audit row is `rule_made_live` by the deployer. *Test* before Deploy (409
    `rule_untested`) is unchanged. A make-live waiting for a second person is therefore no longer reached from the editor;
    approve and reject keep their own-change checks for a whole-deployment change (ADR-133 decision 7).
+   **R113 meeting R90** (the conductor's ruling of 13:24, option 1): since R90 (ADR-052 Amendment 13) a case has one Author,
+   who writes the rule, so *Make live* asks the case's **Editor** level with `deploy_rules`: any analyst of the case's unit
+   who holds Deploy alert rules, and did not write the draft, deploys it. Writing, saving and *Test* stay at Author. Writing
+   at Editor too was put to the adviser (it would widen who writes rules) and is not built.
+   (`test_an_editor_holding_deploy_rules_deploys_the_one_authors_rule`, one Author as under R90: red with make-live at
+   Author, when only the writer held the level.)
 2. **Preview within the rule's one dataset** (the conductor, 12:57). `POST …/rules/preview` takes `dataset_id`, one of the
    case's own sources or composites (any other is refused exactly as one that does not exist, 404, rule 3), and then runs as
    *Test* does: the reader narrowed to the dataset's reach (`rule_reach`) and the sentence checked against the dataset's live

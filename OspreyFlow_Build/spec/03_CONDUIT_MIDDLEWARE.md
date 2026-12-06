@@ -1094,7 +1094,7 @@ POST   /v1/investigations/{id}/held-rows/reject   reject named held rows, with a
 POST   /v1/investigations/{id}/ingest/recipes/{recipe_id}/held-rows/release   load named held rows of one load (a "use it only" row run again as its held run's principal), Author and Loader
 POST   /v1/investigations/{id}/rules/sentence/compile   a rule sentence checked against the ontology and compiled to its drawn pattern, Viewer
 POST   /v1/investigations/{id}/rules/sentence/read   a drawn pattern read back as the sentence, its other blanks kept, Viewer
-POST   /v1/investigations/{id}/rules/preview   "Preview on the last 90 days": run as the caller, raises and writes nothing, Viewer
+POST   /v1/investigations/{id}/rules/preview   "Preview on the last 90 days": run as the caller, raises and writes nothing, Viewer; with `dataset_id` (the case's own, else 404) within that dataset alone, as Test (ADR-146 Amendment 9)
 POST   /v1/investigations/{id}/rules/sentence   deploy a sentence: Editor for "just me", Author for this case, Author and administrator for the deployment
 GET    /v1/screening-lists   each screening list's version, entries, last update and failure, read_alert_queue (no refresh counts: its model, ScreeningListsOverview, has no field for them)
 GET    /v1/admin/screening-lists   the same, with the latest refreshes and what each changed, re-screened and raised (entries added, changed and delisted — never `removed`, the removal record's name, ADR-124 decision 4), load_screening_lists
@@ -1113,7 +1113,7 @@ POST   /v1/investigations/{id}/rules/drafts   a new rule saved as a draft on its
 PUT    /v1/investigations/{id}/rules/{rule_id}/draft   the rule's one draft saved again; 409 `rule_dataset_fixed` for another dataset, author_rules and Author
 GET    /v1/investigations/{id}/rules/{rule_id}/draft   the rule's draft, if any; Test's count to its tester alone (rule 7), Viewer
 POST   /v1/investigations/{id}/rules/{rule_id}/test   Test: the draft over its dataset's last 30 days as the person testing, kept on the version tested, author_rules and Author
-POST   /v1/investigations/{id}/rules/{rule_id}/make-live   the tested draft live, or waiting for another Author's approval under its dataset's second-person policy; 409 `rule_untested`, deploy_rules and Author
+POST   /v1/investigations/{id}/rules/{rule_id}/make-live   the tested draft live at once, deployed by a holder of deploy_rules at Editor who did not write it (ADR-146 Amendment 9: R113 and R90); 409 `rule_writer_cannot_deploy` to its writer, 409 `rule_untested`
 POST   /v1/investigations/{id}/alert-queue/{alert_id}/approve-close   a second member approves a proposed close of a high-severity alert (never its proposer), Editor; the same 409 `composite_read_only` as the disposition
 POST   /v1/investigations/{id}/alert-queue/{alert_id}/send-back   send a proposed close back to its proposer, with a reason, Editor
 GET    /v1/investigations/{id}/ingest/recipes/{recipe_id}/checks   the pipeline's "Checks on load" step: the rules it may attach and what was chosen, edit_pipelines, Editor

@@ -260,7 +260,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/rules/{rule_id}/draft"): A,
     ("GET", P + "/rules/{rule_id}/draft"): V,
     ("POST", P + "/rules/{rule_id}/test"): A,
-    ("POST", P + "/rules/{rule_id}/make-live"): A,
+    # R113 meeting R90 (ADR-146 Amendment 9): Deploy at Editor, never by the draft's writer.
+    ("POST", P + "/rules/{rule_id}/make-live"): E,
     ("POST", P + "/rules/{rule_id}/reject"): A,
     ("POST", P + "/rules/{rule_id}/change"): E,
     ("GET", P + "/rules/{rule_id}/versions"): V,
