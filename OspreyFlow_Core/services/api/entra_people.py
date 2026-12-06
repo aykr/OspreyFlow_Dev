@@ -69,7 +69,7 @@ from schemas.domain import Principal
 from schemas.rights import Right
 
 from .audit import AuditWriter
-from .custom_roles import PEOPLE_LOCK, people_managers, rights_on
+from .custom_roles import PEOPLE_LOCK, organisation_managers, people_managers, rights_on
 from .identity_admin import (
     CredentialCheck,
     DashboardExistsError,
@@ -85,6 +85,9 @@ from .identity_admin import (
 
 #: The role the first administrators are given (`schemas.rights.ROLE_RIGHTS`).
 ADMIN_ROLE = "osprey-admin"
+#: ADR-145 Amendment 25 decision 3 (R126's E1): a first administrator's single grant of Manage the
+#: organisation, as Keycloak's first administrator holds it (`harness/first_admin.py`).
+ORGANISATION_GRANT = "right:manage_organisation"
 
 #: `ACCESS_FRESH` (imported above, `principal_auth`'s): how long a clearance, unit and handling
 #: codes read from a token are trusted for anything sent to the person (a transfer, a promotion's
@@ -709,11 +712,14 @@ class EntraPeopleStore:
     ) -> list[str]:
         """The named object ids given the Admin role at this start, which the caller audits:
 
-        - one **not yet recorded**, with Admin (the install);
+        - one **not yet recorded**, with Admin and Manage the organisation (the install; ADR-145
+          Amendment 25 decision 3);
         - one already recorded, **only when nobody can manage people** (`people_managers` empty:
           no enabled person who has signed in holds `manage_people`, by their roles and the custom
-          roles' rights, both read inside the lock), Admin added to what they hold. Otherwise what
-          an administrator set stands, a named person's roles cleared on purpose included.
+          roles' rights, both read inside the lock), Admin added to what they hold, and Manage the
+          organisation too when nobody who has signed in holds it (`organisation_managers`).
+          Otherwise what an administrator set stands, a named person's roles cleared on purpose
+          included.
 
         Under `PEOPLE_LOCK`, the lock every change that could leave nobody able to manage people
         takes, so a start and such a change are never interleaved (the orchestrator's ruling,
@@ -733,30 +739,42 @@ class EntraPeopleStore:
             # sign in, so cannot manage anyone (`_person`'s `signed_in`).
             people = [_person(r, self.by_administrator) for r in rows]
             nobody_administers = not people_managers(people, custom)
+            # ADR-145 Amendment 25 decision 3: the install gives Manage the organisation with Admin;
+            # the way back in gives it again only when nobody (signed in) holds it either.
+            nobody_organises = not organisation_managers(people, custom)
             for oid in oids:
+                granted = [ADMIN_ROLE, ORGANISATION_GRANT]
                 added = await conn.fetchval(
                     "INSERT INTO entra_people (tenant_id, oid, roles, added_by) "
                     "VALUES ($1, $2, $3, 'install') ON CONFLICT (tenant_id, oid) DO NOTHING "
                     "RETURNING oid",
                     self.tenant_id,
                     oid,
-                    [ADMIN_ROLE],
+                    granted,
                 )
                 if added is None and nobody_administers:
-                    added = await conn.fetchval(
-                        "UPDATE entra_people SET roles = array_append(roles, $3) "
-                        "WHERE tenant_id = $1 AND oid = $2 AND NOT ($3 = ANY(roles)) RETURNING oid",
+                    granted = [ADMIN_ROLE, ORGANISATION_GRANT] if nobody_organises else [ADMIN_ROLE]
+                    held = await conn.fetchval(
+                        "SELECT roles FROM entra_people WHERE tenant_id = $1 AND oid = $2",
                         self.tenant_id,
                         oid,
-                        ADMIN_ROLE,
                     )
+                    granted = [r for r in granted if r not in (held or [])]
+                    if granted:
+                        added = await conn.fetchval(
+                            "UPDATE entra_people SET roles = roles || $3::text[] "
+                            "WHERE tenant_id = $1 AND oid = $2 RETURNING oid",
+                            self.tenant_id,
+                            oid,
+                            granted,
+                        )
                 if added is not None:
                     given.append(oid)
                     if audit is not None:
                         await audit.record(
                             principal=FIRST_ADMINISTRATORS_PRINCIPAL,
                             action=GRANT_ACTION,
-                            resolved_query={"user_id": oid, "roles": [ADMIN_ROLE]},
+                            resolved_query={"user_id": oid, "roles": granted},
                             result_cardinality=1,
                             conn=conn,
                         )

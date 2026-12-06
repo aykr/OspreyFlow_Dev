@@ -13,7 +13,7 @@
 {% from "ui/warning.njk" import warning %}
 {% block section %}
 {% if view.kind == "list" %}
-{% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem, href: "#unit-name" }] }) }}
+{% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem, href: "#unit-name" } if view.mayAdd else { text: view.problem }] }) }}
 {% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
 {% endif %}<h2 id="organisation">{{ words.organisationHeading }}</h2>
 {{ summaryList({ rows: [{ key: words.organisationHeading, value: view.organisation or words.noOrganisation, action: { href: themesHref, text: words.change, hidden: words.changeHidden } }] }) }}
@@ -29,13 +29,16 @@
 {% endif %}
 {% if view.notOnTheList.length %}{{ warning({ text: words.notOnTheList(view.notOnTheList.length) }) }}
 <ul>{% for p in view.notOnTheList %}<li>{{ p }}</li>{% endfor %}</ul>
-{% endif %}<h2 id="add">{{ words.addHeading }}</h2>
+{% endif %}{#- ADR-145 Amendment 25 (R126): Add a unit for a holder of Manage the organisation alone; anyone else is told who can. -#}
+{% if view.mayAdd %}<h2 id="add">{{ words.addHeading }}</h2>
 <form method="post" action="{{ sectionHref }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="add">
 {{ textField({ name: "name", id: "unit-name", label: words.unitName, hint: words.unitNameHint, value: view.typed, error: view.problem, width: "medium" }) }}
 {{ button({ text: words.add }) }}
 </form>
+{% else %}<p>{{ words.onlyOrganisationAdds }}</p>
+{% endif %}
 {% elif view.kind == "unit" %}
 {% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem }] }) }}
 {% endif %}<h2 id="unit">{{ view.unit.name }}</h2>

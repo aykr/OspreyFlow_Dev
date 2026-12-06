@@ -330,7 +330,7 @@ ROUTE_RIGHTS = {
     "menu_order_route": "administer_system",
     # R89 (ADR-145 Amendment 21): Admin › Organisation and units.
     "list_units_route": "manage_people",
-    "add_unit_route": "manage_people",
+    "add_unit_route": "manage_organisation",  # ADR-145 Amendment 25 (R126)
     "remove_unit_route": "manage_organisation",  # C3 (R101)
     # R90: Admin › Cases, and a person's "What <name> can reach".
     "admin_cases_route": "administer_system",

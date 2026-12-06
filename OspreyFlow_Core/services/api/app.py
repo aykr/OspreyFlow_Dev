@@ -12492,7 +12492,12 @@ async def list_units_route(
 @app.post(
     "/v1/admin/units",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+    # ADR-145 Amendment 25 (R126): a unit is added only by a holder of Manage the organisation, as
+    # one is removed, among the administrators who manage people.
+    dependencies=[
+        Depends(require_right(Right.MANAGE_ORGANISATION)),
+        Depends(require_right(Right.MANAGE_PEOPLE)),
+    ],
 )
 async def add_unit_route(
     body: UnitInput, principal: PrincipalDep, units: OrgUnitsDep, audit: AuditDep

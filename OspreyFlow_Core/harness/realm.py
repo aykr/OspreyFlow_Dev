@@ -230,7 +230,10 @@ _DEMO_ADMIN_ATTRIBUTES = {
     # 0.7.5 batch 4 (the owner's brief of 2 December 2026; ADR-051 Amendment 6): and Rule
     # author, so the demo has someone who may write a rule. The admin is already every demo case's
     # Author, the rules editor's case level; the analyst stays Analyst only (ADR-113 decision 8).
-    "roles": [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"],
+    # ADR-145 Amendment 25 (the owner's ruling R126, M2(b)): and Manage the organisation, as a
+    # single grant, as the installer's first administrator holds it, so the demo can add and remove
+    # a unit.
+    "roles": [ADMIN_ROLE, "analyst", "data_engineer", "rule_author", "right:manage_organisation"],
 }
 
 

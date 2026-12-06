@@ -1554,11 +1554,15 @@ assigned in *Admin › People and roles*, which keeps them in the deployment's o
   *Admin › People and roles* sends you to the Entra admin centre for them. *Disable* is the deployment's own,
   and a disabled person is refused at their next request, an open live connection included.
 - **The first administrators** are named by object id in `cloud_platform.claims.first_administrators`
-  (at least one; a render with none is refused). The Conduit gives each the Admin role when it first
-  records them. Taking it from them later stands, with one exception: at a start when **nobody can
-  manage people** (no enabled person who has signed in holds the right), each one named is given
-  Admin again, added to what they hold, and the audit log records it
-  (`grant_first_administrator`). That is the way back in: name a person who is not disabled here,
+  (at least one; a render with none is refused). The Conduit gives each the Admin role and the
+  right *Manage the organisation* (`right:manage_organisation`) when it first records them, so the
+  deployment starts with someone who can add and remove units, as the first administrator of a Lite
+  or Small install does. From then on a holder gives *Manage the organisation* in *Admin › People and
+  roles*, like any administration right: here no Entra group gives a role or a right. Taking either
+  from them later stands, with one exception: at a start when **nobody can manage people** (no
+  enabled person who has signed in holds the right), each one named is given Admin again, added to
+  what they hold, and *Manage the organisation* too when nobody who has signed in holds it, and the
+  audit log records it (`grant_first_administrator`). That is the way back in: name a person who is not disabled here,
   render again, pinned (section 6a.4), install the new values (the list is in the ConfigMap, so a
   restart alone reads the old one) and restart the Conduit. With the settings `INSTALL.md`'s step 1
   exports (the poc shape's), the values are installed by
@@ -2194,7 +2198,7 @@ person's other actions on a line beneath their name.
 
 | Group | Section | Right | What it does |
 | --- | --- | --- | --- |
-| People and access | **Organisation and units** | `manage_people` | The organisation's units, and the people, datasets and cases of each; a unit added, or removed when nothing belongs to it |
+| People and access | **Organisation and units** | `manage_people` | The organisation's units, and the people, datasets and cases of each; a unit added, or removed when nothing belongs to it, by a holder of `manage_organisation` alone |
 | People and access | **People** | `manage_people` | Invite people; set their roles, clearance, unit and handling codes; the Super user preset; **Disable…** with its transfers (section 9.9), re-enable; reset a sign-in; remove an account; join someone the organisation's sign-in refused to their account (section 9.7); name an Author for a case that has none |
 | People and access | **Roles and rights** | `manage_people` | The built-in roles and their rights; custom roles; teams, their leads and cover (sections 9.2 and 9.8) |
 | People and access | **Grading scheme** | `administer_system` | The deployment's grading scheme, read-only, with **Copy the grading change command** (section 8) |
@@ -2271,6 +2275,8 @@ Each right, in plain words:
 | `propose_link_type` | Propose a new type of link. |
 | `draw_on_boards` | Draw on a case's boards. |
 | `promote_to_dataset` | Propose a drawn item for the dataset. |
+| `submit_data` | Submit what they add on a board, for others to check. |
+| `verify_submitted` | Check another person's submitted data, with a comment, or send it back with a reason. |
 | `propose_types` | Propose a new entity type. |
 | `read_alert_queue` | See the alerts in a case's queue. |
 | `triage_alerts` | Claim, close and hand back alerts. |
@@ -2294,12 +2300,13 @@ Each right, in plain words:
 | `review_promotions` | Review items proposed for a dataset. |
 | `accept_types` | Accept a proposed type into a domain model. |
 | `merge_datasets` | Merge a drawn dataset into another. |
+| `merge_submitted` | Merge checked data into its dataset, or send it back with a reason. |
 | `read_reports` | Read a case's figures and the dashboards. |
 | `read_report_feed` | Download a case's figures for a dashboard. |
 | `read_data_feeds` | See the data feeds a case's pipelines send. |
 | `administer_system` | Change how the deployment runs. |
 | `manage_people` | Add people and give them roles. |
-| `manage_organisation` | Remove units from the organisation's list, and see every unit's people, datasets and cases counted. |
+| `manage_organisation` | Add units to the organisation's list and remove them, and see every unit's people, datasets and cases counted. |
 | `manage_dashboards` | Register dashboards. |
 | `operate_schedules` | Pause and resume schedules. |
 | `manage_ontology` | Change the deployment's ontology. |
