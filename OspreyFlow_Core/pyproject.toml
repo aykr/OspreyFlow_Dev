@@ -119,6 +119,11 @@ ignore_missing_imports = true
 module = ["re2", "re2.*"]
 ignore_missing_imports = true
 
+# SITE-STEP2 (R106): pypdfium2 ships no py.typed marker (`packages/geo/site_plan_file.py` renders a page).
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
+
 # The Athena connector (L1.9): botocore ships no type stubs or py.typed marker.
 [[tool.mypy.overrides]]
 module = ["botocore", "botocore.*"]

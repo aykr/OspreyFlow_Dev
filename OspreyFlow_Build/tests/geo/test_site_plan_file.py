@@ -211,8 +211,13 @@ def test_a_pdf_that_cannot_be_opened_is_refused() -> None:
 
 
 def test_a_tiff_compressed_in_a_way_this_service_cannot_read_is_refused() -> None:
-    data = _tiff(np.zeros((8, 8), dtype=np.uint8), compression="lzw")
-    refused = _refused(data)
+    """LZW, as many GIS exports write it, needs the `imagecodecs` this build does not ship: the file is
+    written uncompressed and its Compression tag (259) then says LZW (5), the shape such a file has."""
+    data = bytearray(_tiff(np.zeros((8, 8), dtype=np.uint8)))
+    with tifffile.TiffFile(io.BytesIO(bytes(data))) as tif:
+        at = tif.pages.first.tags[259].valueoffset
+    data[at : at + 2] = (5).to_bytes(2, "little")
+    refused = _refused(bytes(data))
     assert refused.code == "tiff_not_drawable" and "Deflate" in refused.words
 
 
