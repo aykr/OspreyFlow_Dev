@@ -960,7 +960,8 @@ class DossierStore:
             _publishable(await self._lookup_on(conn, case_id)(dossier_id, version))
             made = await conn.fetchval(
                 "INSERT INTO dossier_publications "
-                "(dossier_id, version, published_by, published_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING dossier_id",
+                "(dossier_id, version, published_by, published_at) VALUES ($1, $2, $3, $4) "
+                "ON CONFLICT DO NOTHING RETURNING dossier_id",
                 dossier_id,
                 version,
                 by,
