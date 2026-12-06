@@ -57,8 +57,18 @@ export const LIVE_WORDS = {
   listsIntro:
     "The lists this dataset's pipelines look values up in. A list is added here without making the domain model live, and given its rows from one of the dataset's own files in the ingest folder.",
   listsCaption: "The dataset's own lists",
-  listsColumns: ["Name", "Key column", "Version"],
+  // R125: the prototype's Reference lists, its four columns.
+  listsColumns: ["List", "Rows", "Used by", "Changed"],
   noRows: "No rows yet",
+  usedBy: (names: readonly string[]) =>
+    names.length === 0 ? "No pipeline" : `${names.length} ${names.length === 1 ? "pipeline" : "pipelines"}: ${names.join(", ")}`,
+  usedByWithheld: "Not shown: reading pipelines needs the right to edit pipelines",
+  notChanged: "Not yet",
+  changedOn: (iso: string) => {
+    const at = new Date(iso);
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    return Number.isNaN(at.getTime()) ? iso : `${at.getUTCDate()} ${months[at.getUTCMonth()] as string} ${at.getUTCFullYear()}`;
+  },
   noLists: "This dataset has no lists of its own yet.",
   subscribed: (names: readonly string[]) =>
     names.length === 0 ? "It subscribes to no deployment-wide list." : `It also reads the deployment-wide lists it subscribes to: ${names.join(", ")}.`,
