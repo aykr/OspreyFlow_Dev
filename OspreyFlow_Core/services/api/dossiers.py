@@ -80,6 +80,16 @@ CREATE TABLE IF NOT EXISTS dossier_versions (
     content JSONB NOT NULL,
     PRIMARY KEY (dossier_id, version)
 );
+CREATE TABLE IF NOT EXISTS dossier_publications (
+    dossier_id TEXT NOT NULL REFERENCES dossiers (id),
+    version INTEGER NOT NULL,
+    published_by TEXT NOT NULL,
+    published_at TIMESTAMPTZ NOT NULL,
+    withdrawn_by TEXT,
+    withdrawn_at TIMESTAMPTZ,
+    withdrawal_reason TEXT,
+    PRIMARY KEY (dossier_id, version)
+);
 """
 
 
@@ -180,6 +190,30 @@ class DossierClosedError(DossierError):
 
     def __init__(self) -> None:
         super().__init__("This dossier is closed, so it cannot be changed.")
+
+
+class NotClosedError(DossierError):
+    status_code = 409
+    error = "dossier_not_closed"
+
+    def __init__(self) -> None:
+        super().__init__("Only a closed dossier's version can be published or reopened.")
+
+
+class AlreadyPublishedError(DossierError):
+    status_code = 409
+    error = "already_published"
+
+    def __init__(self) -> None:
+        super().__init__("That version is already published.")
+
+
+class NotPublishedError(DossierError, LookupError):
+    status_code = 404
+    error = "publication_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("That version is not published, or was withdrawn already.")
 
 
 class ConclusionNeededError(DossierError):
@@ -353,6 +387,28 @@ def closed_as(content: DossierContent, status: ClosedStatus) -> DossierContent:
     return content.model_copy(update={"status": status})
 
 
+def reopened_content(content: DossierContent) -> DossierContent:
+    """The prototype's "Reopen": a closed dossier working again, as a new version. The closed
+    version, and any publication of it, stay as they were."""
+    if content.status == "working":
+        raise NotClosedError
+    return content.model_copy(update={"status": "working"})
+
+
+class Publication(BaseModel):
+    """A closed version published (R98): frozen, since versions never change; withdrawable once,
+    with who, when and why, and kept in the case record after."""
+
+    dossier_id: str
+    investigation_id: str
+    version: int
+    published_by: str
+    published_at: datetime
+    withdrawn_by: str | None = None
+    withdrawn_at: datetime | None = None
+    withdrawal_reason: str | None = None
+
+
 #: `(dossier id, version or None for the latest) -> that version in this case, or None`, read under
 #: the change's own lock.
 Lookup = Callable[[str, int | None], Awaitable[StoredVersion | None]]
@@ -488,6 +544,23 @@ class DossierStorage(Protocol):
 
     async def list_latest(self, case_id: str) -> list[StoredVersion]: ...
 
+    async def publish(
+        self, case_id: str, dossier_id: str, version: int, by: str, at: datetime
+    ) -> Publication:
+        """A closed version of this case's dossier, once (`NotClosedError`, `AlreadyPublishedError`,
+        `VersionNotFoundError`)."""
+        ...
+
+    async def withdraw(
+        self, case_id: str, dossier_id: str, version: int, by: str, at: datetime, reason: str
+    ) -> Publication:
+        """Once, with who, when and why (`NotPublishedError`)."""
+        ...
+
+    async def publications(self, case_id: str) -> list[Publication]:
+        """Every publication of the case, withdrawn ones included, newest first."""
+        ...
+
     async def readable_ids(
         self, case_id: str, reader: Principal, scheme: HandlingScheme
     ) -> set[str]:
@@ -509,6 +582,7 @@ class InMemoryDossiers:
 
     def __init__(self) -> None:
         self.versions: dict[str, list[StoredVersion]] = {}
+        self.published: dict[tuple[str, int], Publication] = {}
         self._locks: dict[str, asyncio.Lock] = {}
 
     def _lock(self, case_id: str) -> asyncio.Lock:
@@ -592,6 +666,38 @@ class InMemoryDossiers:
         found = [v[-1] for v in self.versions.values() if v[0].investigation_id == case_id]
         return sorted(found, key=lambda v: (v.started_at, v.dossier_id))
 
+    async def publish(
+        self, case_id: str, dossier_id: str, version: int, by: str, at: datetime
+    ) -> Publication:
+        async with self._lock(case_id):
+            held = await (await self._lookup_in(case_id))(dossier_id, version)
+            _publishable(held)
+            if (dossier_id, version) in self.published:
+                raise AlreadyPublishedError
+            made = Publication(
+                dossier_id=dossier_id, investigation_id=case_id, version=version, published_by=by,
+                published_at=at,
+            )  # fmt: skip
+            self.published[(dossier_id, version)] = made
+            return made
+
+    async def withdraw(
+        self, case_id: str, dossier_id: str, version: int, by: str, at: datetime, reason: str
+    ) -> Publication:
+        async with self._lock(case_id):
+            held = self.published.get((dossier_id, version))
+            if held is None or held.investigation_id != case_id or held.withdrawn_at is not None:
+                raise NotPublishedError
+            gone = held.model_copy(
+                update={"withdrawn_by": by, "withdrawn_at": at, "withdrawal_reason": reason}
+            )
+            self.published[(dossier_id, version)] = gone
+            return gone
+
+    async def publications(self, case_id: str) -> list[Publication]:
+        mine = [p for p in self.published.values() if p.investigation_id == case_id]
+        return sorted(mine, key=lambda p: (p.published_at, p.dossier_id, p.version), reverse=True)
+
     async def readable_ids(
         self, case_id: str, reader: Principal, scheme: HandlingScheme
     ) -> set[str]:
@@ -601,6 +707,14 @@ class InMemoryDossiers:
             if held[0].investigation_id == case_id
             and all(entry_viewable(e, reader, scheme) for v in held for e in v.content.entries)
         }
+
+
+def _publishable(held: StoredVersion | None) -> StoredVersion:
+    if held is None:
+        raise VersionNotFoundError
+    if held.content.status == "working":
+        raise NotClosedError
+    return held
 
 
 def _first(
@@ -652,6 +766,19 @@ def _row(row: asyncpg.Record) -> StoredVersion:
         started_by=row["started_by"],
         started_at=row["started_at"],
         folded=row["folded"],
+    )
+
+
+def _publication(row: asyncpg.Record, case_id: str) -> Publication:
+    return Publication(
+        dossier_id=row["dossier_id"],
+        investigation_id=case_id,
+        version=row["version"],
+        published_by=row["published_by"],
+        published_at=row["published_at"],
+        withdrawn_by=row["withdrawn_by"],
+        withdrawn_at=row["withdrawn_at"],
+        withdrawal_reason=row["withdrawal_reason"],
     )
 
 
@@ -825,6 +952,58 @@ class DossierStore:
             )
         return [_row(r) for r in rows]
 
+    async def publish(
+        self, case_id: str, dossier_id: str, version: int, by: str, at: datetime
+    ) -> Publication:
+        async with self._pool.acquire() as conn, conn.transaction():
+            await self._case_lock(conn, case_id)
+            _publishable(await self._lookup_on(conn, case_id)(dossier_id, version))
+            made = await conn.fetchval(
+                "INSERT INTO dossier_publications "
+                "(dossier_id, version, published_by, published_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING dossier_id",
+                dossier_id,
+                version,
+                by,
+                at,
+            )
+            if made is None:
+                raise AlreadyPublishedError
+        return Publication(
+            dossier_id=dossier_id, investigation_id=case_id, version=version, published_by=by,
+            published_at=at,
+        )  # fmt: skip
+
+    async def withdraw(
+        self, case_id: str, dossier_id: str, version: int, by: str, at: datetime, reason: str
+    ) -> Publication:
+        async with self._pool.acquire() as conn, conn.transaction():
+            await self._case_lock(conn, case_id)
+            row = await conn.fetchrow(
+                "UPDATE dossier_publications p SET withdrawn_by = $4, withdrawn_at = $5, "
+                "withdrawal_reason = $6 FROM dossiers d WHERE p.dossier_id = d.id "
+                "AND d.investigation_id = $1 AND p.dossier_id = $2 AND p.version = $3 "
+                "AND p.withdrawn_at IS NULL RETURNING p.*",
+                case_id,
+                dossier_id,
+                version,
+                by,
+                at,
+                reason,
+            )
+        if row is None:
+            raise NotPublishedError
+        return _publication(row, case_id)
+
+    async def publications(self, case_id: str) -> list[Publication]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT p.* FROM dossier_publications p JOIN dossiers d ON d.id = p.dossier_id "
+                "WHERE d.investigation_id = $1 "
+                "ORDER BY p.published_at DESC, p.dossier_id DESC, p.version DESC",
+                case_id,
+            )
+        return [_publication(r, case_id) for r in rows]
+
     async def readable_ids(
         self, case_id: str, reader: Principal, scheme: HandlingScheme
     ) -> set[str]:
@@ -845,6 +1024,11 @@ __all__ = [
     "MAX_CONCLUSION_CHARS",
     "MAX_TEXT_CHARS",
     "AlreadyCitedError",
+    "AlreadyPublishedError",
+    "NotClosedError",
+    "NotPublishedError",
+    "Publication",
+    "reopened_content",
     "CitationLoopError",
     "CitedDossierNotFoundError",
     "Conclusion",
