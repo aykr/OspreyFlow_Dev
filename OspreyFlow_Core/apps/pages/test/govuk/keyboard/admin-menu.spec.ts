@@ -74,6 +74,9 @@ test("AMK1: Menu from the Admin index's card by Enter; Board for Lead analyst se
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${service.base}/admin?section=menu`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Menu");
+    // The index's cards read each section's figures (the 6 December prototype's summaries), which `admin-index.spec.ts` walks;
+    // what is held to the record from here is the Menu's own.
+    conduit.unrecorded.splice(0);
     // The custom role's choices, in the table's order; the built-in role has none.
     const before = await tabTo(page, "select: Board for Lead analyst");
     expect(before.filter((s) => s.startsWith("select: "))).toEqual(["select: Cases: graph, map, timeline for Lead analyst"]);
