@@ -43424,3 +43424,33 @@ as R109); Analysts lose both".*
 4. **What follows.** An Analyst's home no longer counts held rows, their Menu and roles help no
    longer list them, and `placesByRole.json` is written again from the routes. The guides' role
    sentences already give held rows to the Data Engineer alone.
+
+### ADR-140, Amendment 28 (6 December 2026) — a governance edit's fourth check: a handling code the person may receive — the conductor's reservation of 6 December 2026 (R125's leaves review, M1)
+
+**Context.** Amendment 19's checks on a source's governance edit (`PATCH /v1/datasets/{id}/sources/{source}/governance`,
+`services/api/sources.py`) judge the marking alone: one of the scheme's classifications, never above the person's own clearance,
+never above the deployment's highest marking, never below the source's own. Nothing judged the handling code. A person could give
+a source's rows a code they may not receive, and so mark rows they could not then read: the very reason the clearance check exists.
+R125's Markings and handling codes leaf draws the prototype's own words, "You can only set what is within your own clearance and
+codes", so the code had to be judged as well.
+
+**Decision.**
+1. **A fourth check.** A governance edit that gives a source a handling code is refused unless the code is one of the person's own
+   `receivable_handling_codes`. The refusal is the route's existing 422 `governance_marking_refused`, its `problems` in words:
+   "the handling code {code} is not one you may receive: a source's rows are never given a code the person declaring it could not
+   read". Every problem is told at once, with the marking's (`governance_marking_problems`).
+2. **Only a code the edit changes is judged**, as only a marking the edit changes is. A code kept as the source has it is not newly
+   refused, so a source given a code before this amendment stays editable in its other declarations.
+3. **The page offers only the reader's own codes**, as it offers only markings at or below their clearance (IS5b3's question 1 (a)):
+   this narrows what is offered, never what is allowed, and a code sent by hand is refused by the route and said.
+
+**Not changed.** The marking's three checks; the default-marking route; a source's registration (`POST …/sources`), whose handling
+is judged as before (a follow-up for the owner, if registration should take the same check).
+
+**Tests that would fail** (rules 4, 12 and 15):
+- `tests/services/api/test_governance_edit_marking.py`:
+  `test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written` (red before the check),
+  `test_a_handling_code_the_editor_may_receive_is_accepted`, `test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`;
+- the page: `apps/pages/test/govuk/studio-source-governance.test.ts`, the form offering the reader's own codes alone, and a code
+  outside them sent by hand refused in the route's words.
+

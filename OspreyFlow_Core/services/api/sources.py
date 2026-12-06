@@ -170,6 +170,39 @@ def governance_marking_problems(
     scheme: HandlingScheme,
     ceiling: DeploymentCeiling,
 ) -> list[str]:
+    """Why a governance edit may not give `source` the handling its `handling` carries, in words;
+    none when it may: the marking's checks (ADR-140 Amendment 19), then the handling code's
+    (Amendment 28), every problem told at once."""
+    return _classification_problems(source, handling, principal, scheme, ceiling) + (
+        handling_code_problems(source, handling, principal)
+    )
+
+
+def handling_code_problems(
+    source: SourceTable, handling: dict[str, Any], principal: Principal
+) -> list[str]:
+    """ADR-140 Amendment 28: a governance edit never gives a source's rows a handling code the
+    person declaring it may not receive (they would mark rows they could not read, the clearance
+    check's own reason). Only a code the edit changes is judged: one it keeps as the source has it
+    is not newly refused, as a marking left as it is is not."""
+    code = handling.get("handling_code")
+    if code is None or code == "" or code == source.handling.get("handling_code"):
+        return []
+    if str(code) in (principal.receivable_handling_codes or []):
+        return []
+    return [
+        f"the handling code {code} is not one you may receive: a source's rows are never given a "
+        "code the person declaring it could not read"
+    ]
+
+
+def _classification_problems(
+    source: SourceTable,
+    handling: dict[str, Any],
+    principal: Principal,
+    scheme: HandlingScheme,
+    ceiling: DeploymentCeiling,
+) -> list[str]:
     """Why a governance edit may not give `source` the marking its `handling` carries (SE2, C187;
     ADR-140 Amendment 19's three checks, judged by `marking_problems`), in words; none when it may.
     Only a marking the edit changes is judged: one it leaves as it is is not newly refused (a

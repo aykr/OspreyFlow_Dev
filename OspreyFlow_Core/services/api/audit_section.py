@@ -235,6 +235,8 @@ _CLASSIFIED: tuple[str, ...] = tuple(a for actions in KIND_ACTIONS.values() for 
 READS_AND_OTHER: tuple[str, ...] = (
     # Case's L3.4: a promotion's Details, the removed cases' list, a merge sheet read again.
     "read_promotion", "list_removed_case_layers", "read_layer_merge",
+    # R125: Load data's Who can work on this dataset, its unit and roles (no person in it).
+    "read_dataset_access",
     # Case's L3.9: a drawn merge's sheet and its dry run, each reading the drawing for a merge.
     "read_drawn_merge_sheet", "dry_run_drawn_merge",
     # Written by scripts, not routes: a seed's case brief, a sweep closing synthetic instants.

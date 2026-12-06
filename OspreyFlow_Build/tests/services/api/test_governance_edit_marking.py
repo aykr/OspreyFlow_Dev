@@ -49,9 +49,17 @@ HANDLING = {
     "owning_unit": "unit-1",
 }
 PEOPLE = {
-    "engineer": Principal(id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
+    # Each may receive the handling code C, which the cases below set as an "other declaration"
+    # (ADR-140 Amendment 28 judges a code the edit changes); neither may receive R.
+    "engineer": Principal(
+        id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"],
+        receivable_handling_codes=["C"],
+    ),
     # Below the SECRET a source may be marked: they may not mark one above their own clearance.
-    "junior": Principal(id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"]),
+    "junior": Principal(
+        id="jun-1", clearance="OFFICIAL", org_unit="unit-1", roles=["data_engineer"],
+        receivable_handling_codes=["C"],
+    ),
     # ADR-140 Amendment 28: an engineer who may receive the handling code R, and no other.
     "coded": Principal(
         id="cod-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"],
