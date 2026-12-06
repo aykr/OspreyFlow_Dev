@@ -4978,7 +4978,10 @@ def _grantee(account_id: str) -> str:
     return name
 
 
-@app.get("/v1/investigations/{investigation_id}/access/history")
+@app.get(
+    "/v1/investigations/{investigation_id}/access/history",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
 async def get_investigation_access_history(
     investigation: InvestigationViewerDep, investigations: InvestigationsDep
 ) -> list[AccessHistoryEntry]:
@@ -5355,9 +5358,6 @@ async def delete_case_view(
 #: board it could not open (the orchestrator's review of L3.3, finding 6).
 _DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]
 _READS_BOARDS = [Depends(require_right(Right.INVESTIGATE))]
-#: R90: a board read a Reports viewer opens too (`require_case_read`); a drawing aid (the matches)
-#: and the board's promotions keep `investigate` alone.
-_READ_BOARDS_CASE_READ = [Depends(require_case_read())]
 
 
 def get_boards(
@@ -5401,7 +5401,7 @@ async def _audit_board(
     )
 
 
-@app.get("/v1/investigations/{investigation_id}/boards", dependencies=_READ_BOARDS_CASE_READ)
+@app.get("/v1/investigations/{investigation_id}/boards", dependencies=_READS_BOARDS)
 async def list_boards(
     investigation: InvestigationViewerDep, principal: PrincipalDep, boards: BoardsDep
 ) -> list[Board]:
@@ -5432,7 +5432,7 @@ async def make_board(
 
 @app.get(
     "/v1/investigations/{investigation_id}/boards/{board_id}",
-    dependencies=_READ_BOARDS_CASE_READ,
+    dependencies=_READS_BOARDS,
 )
 async def open_board(
     investigation: InvestigationViewerDep,
@@ -5766,7 +5766,7 @@ async def choose_drawn_picture(
 
 @app.get(
     "/v1/investigations/{investigation_id}/boards/{board_id}/pictures",
-    dependencies=_READ_BOARDS_CASE_READ,
+    dependencies=_READS_BOARDS,
 )
 async def board_pictures(
     investigation: InvestigationViewerDep,
@@ -5781,7 +5781,7 @@ async def board_pictures(
 
 @app.get(
     "/v1/investigations/{investigation_id}/boards/{board_id}/nodes/{node_id}/picture",
-    dependencies=_READ_BOARDS_CASE_READ,
+    dependencies=_READS_BOARDS,
 )
 async def board_picture_file(
     investigation: InvestigationViewerDep,
@@ -5796,7 +5796,7 @@ async def board_picture_file(
     return Response(content=data, media_type=content_type)
 
 
-@app.get("/v1/investigations/{investigation_id}/drawn-watches", dependencies=_READ_BOARDS_CASE_READ)
+@app.get("/v1/investigations/{investigation_id}/drawn-watches", dependencies=_READS_BOARDS)
 async def list_drawn_watches(
     investigation: InvestigationViewerDep, principal: PrincipalDep, boards: BoardsDep
 ) -> list[DrawnWatch]:
@@ -6206,7 +6206,7 @@ async def links_among_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/expand/preview",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def expand_preview(
     investigation: InvestigationViewerDep,
@@ -6333,7 +6333,7 @@ async def remove_nodes(
 
 @app.get(
     "/v1/investigations/{investigation_id}/resolution/threshold",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def get_resolution_threshold_route(
     investigation: InvestigationViewerDep,
@@ -6469,7 +6469,7 @@ async def split_resolution_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/resolution/explain/{cluster_id}",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explain_resolution_route(
     investigation: InvestigationViewerDep,
@@ -6714,7 +6714,7 @@ async def reject_extraction_candidate_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/dossier/documents/{document_id}",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def get_dossier_document_route(
     investigation: InvestigationViewerDep,
@@ -6742,7 +6742,7 @@ async def get_dossier_document_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/documents",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def item_documents_route(
     investigation: InvestigationViewerDep,
@@ -6836,7 +6836,7 @@ class SuppressionMarkInput(BaseModel):
     # canvas reads it, which only a holder of `investigate` is offered (`offeredViews`). So it
     # names `investigate`, and the Reports Viewer is refused 403 `right_required` with the rest
     # (`test_reports_viewer_journey.py`'s sweep).
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_suppression_marks(
     investigation: InvestigationViewerDep,
@@ -6973,7 +6973,7 @@ async def retract_node_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/history",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def get_investigation_history(
     investigation: InvestigationViewerDep,
@@ -7171,7 +7171,7 @@ def _case_search(
 
 @app.post(
     "/v1/investigations/{investigation_id}/search",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def search_route(
     investigation: InvestigationViewerDep,
@@ -7230,7 +7230,7 @@ async def search_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/suggest",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def suggest_route(
     investigation: InvestigationViewerDep,
@@ -7297,7 +7297,7 @@ ExploreDep = Annotated[ExploreService, Depends(get_explore)]
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/counts",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explore_counts_route(
     investigation: InvestigationViewerDep,
@@ -7318,7 +7318,7 @@ async def explore_counts_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/most-connected",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explore_most_connected_route(
     investigation: InvestigationViewerDep,
@@ -7344,7 +7344,7 @@ async def explore_most_connected_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/busiest-links",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explore_busiest_links_route(
     investigation: InvestigationViewerDep,
@@ -7379,7 +7379,7 @@ async def explore_busiest_links_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/busiest-days",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explore_busiest_days_route(
     investigation: InvestigationViewerDep,
@@ -7414,7 +7414,7 @@ async def explore_busiest_days_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/groups",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explore_groups_route(
     investigation: InvestigationViewerDep,
@@ -7438,7 +7438,7 @@ async def explore_groups_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/whats-new",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explore_whats_new_route(
     investigation: InvestigationViewerDep,
@@ -7463,7 +7463,7 @@ async def explore_whats_new_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/starter-questions",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def explore_starter_questions_route(
     investigation: InvestigationViewerDep,
@@ -7549,7 +7549,7 @@ def _shared_link_type(ontology: OntologySchema, edge_type: str) -> str:
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/shared-contacts",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def shared_contacts_route(
     investigation: InvestigationViewerDep,
@@ -7644,7 +7644,7 @@ async def _too_many_matches_handler(request: Request, exc: TooManyMatches) -> JS
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/preview",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def patterns_preview_route(
     investigation: InvestigationViewerDep,
@@ -7667,7 +7667,7 @@ async def patterns_preview_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/run",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def patterns_run_route(
     investigation: InvestigationViewerDep,
@@ -7774,7 +7774,7 @@ async def patterns_save_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/patterns",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def patterns_list_route(
     investigation: InvestigationViewerDep,
@@ -7788,7 +7788,7 @@ async def patterns_list_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/patterns/{pattern_id}",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def patterns_load_route(
     investigation: InvestigationViewerDep,
@@ -8015,7 +8015,7 @@ async def save_judgement_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/judgements",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_judgements_route(
     investigation: InvestigationViewerDep,
@@ -8085,7 +8085,7 @@ async def change_link_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/link-types",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def case_link_types_route(
     investigation: InvestigationViewerDep, principal: PrincipalDep, link_types: LinkTypesDep
@@ -8279,7 +8279,7 @@ async def retire_link_type_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/history",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def link_history_route(
     investigation: InvestigationViewerDep,
@@ -8295,7 +8295,7 @@ async def link_history_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/ends",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def link_ends_route(
     investigation: InvestigationViewerDep,
@@ -8315,7 +8315,7 @@ async def link_ends_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_link_events_route(
     investigation: InvestigationViewerDep,
@@ -8373,7 +8373,7 @@ async def extract_email_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/documents/{document_id}/reader",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def read_document_route(
     investigation: InvestigationViewerDep,
@@ -8504,7 +8504,7 @@ PDF_DISPOSITION = 'attachment; filename="document.pdf"'
 
 @app.get(
     "/v1/investigations/{investigation_id}/documents/{document_id}/file",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def document_file_route(
     investigation: InvestigationViewerDep,
@@ -8624,7 +8624,7 @@ async def remove_entity_picture_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/pictures",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def entity_pictures_route(
     investigation: InvestigationViewerDep,
@@ -8647,7 +8647,7 @@ async def entity_pictures_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/picture",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def entity_picture_file_route(
     investigation: InvestigationViewerDep,
@@ -8921,7 +8921,7 @@ async def _view_node_ids(
 
 @app.get(
     "/v1/investigations/{investigation_id}/questions",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_questions_route(
     investigation: InvestigationViewerDep,
@@ -9107,7 +9107,7 @@ async def reject_email_candidate_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/brief",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def get_case_brief_route(
     investigation: InvestigationViewerDep,
@@ -9298,7 +9298,7 @@ async def detach_from_brief_requirement_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_link_notes_route(
     investigation: InvestigationViewerDep,
@@ -9423,7 +9423,7 @@ async def save_gap_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/gaps",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_gaps_route(
     investigation: InvestigationViewerDep,
@@ -9478,7 +9478,7 @@ async def save_assumption_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/assumptions",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_assumptions_route(
     investigation: InvestigationViewerDep,
@@ -9743,7 +9743,7 @@ async def _alert_at_address(
 
 @app.post(
     "/v1/investigations/{investigation_id}/paths",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def paths_route(
     investigation: InvestigationViewerDep,
@@ -9772,7 +9772,7 @@ async def paths_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/connections",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def connections_route(
     investigation: InvestigationViewerDep,
@@ -9938,7 +9938,7 @@ async def get_map_providers_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/map/places",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def map_place_search_route(
     investigation: InvestigationViewerDep,
@@ -10009,7 +10009,7 @@ async def _gazetteers_view(
 
 @app.get(
     "/v1/investigations/{investigation_id}/map/gazetteers",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def case_gazetteers_route(
     investigation: InvestigationViewerDep,
@@ -11028,7 +11028,7 @@ async def _site_upload_marking(
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def list_sites(
     investigation: InvestigationViewerDep,
@@ -11112,7 +11112,7 @@ async def create_site(
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites/{site_id}",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def get_site(site: SiteViewerDep, principal: PrincipalDep, audit: AuditDep) -> Site:
     await audit.record(
@@ -11127,7 +11127,7 @@ async def get_site(site: SiteViewerDep, principal: PrincipalDep, audit: AuditDep
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites/{site_id}/image",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> Response:
     """The browser never talks to the object store directly — the same
@@ -17747,7 +17747,7 @@ async def send_back_strength_influencers_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/strength-influencers",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def case_strength_influencers_route(
     investigation: InvestigationViewerDep,
@@ -17819,7 +17819,7 @@ async def set_case_strength_influencers_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/connection-strength",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def connection_strength_route(
     body: ConnectionStrengthRequest,
@@ -17841,7 +17841,7 @@ async def connection_strength_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/rarity",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def rarity_route(
     body: RarityRequest,
@@ -21528,7 +21528,7 @@ async def system_status_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/events/holders",
-    dependencies=[Depends(require_case_read())],
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
 )
 async def case_event_holders_route(
     investigation: InvestigationViewerDep,

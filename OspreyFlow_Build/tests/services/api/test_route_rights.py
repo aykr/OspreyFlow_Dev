@@ -81,7 +81,8 @@ ROUTE_RIGHTS = {
     "rename_investigation": "work_cases",
     "remove_investigation": "remove_case",
     "get_investigation_access": None,
-    "get_investigation_access_history": None,
+    # The G4 fixes (R100): the case's access history is a case read, `investigate`'s.
+    "get_investigation_access_history": "investigate",
     "get_investigation": None,
     # ADR-144: case views, behind the case's level; saving, sharing and deleting work the case.
     "list_case_views": None,

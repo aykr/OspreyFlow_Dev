@@ -401,7 +401,7 @@ requires at node/edge level up to the investigation id itself.
 (the case's unit among the person's units, ADR-145 Amendment 21's one helper, in the query). On top
 of it a principal must hold a level on the case, which comes from their role: a holder of
 `work_cases` (Analyst, Data engineer) is an Editor of every case of their unit, a holder of
-`read_cases` (Reports viewer) a Viewer, and the case's Author grant gives Author. Person and team
+`read_cases` (Reports viewer) a Viewer, and the case's Author grant gives Author. A Viewer's level opens only the routes whose right the person also holds: the case's graph, documents, links, boards, sites, events and Explore ask `investigate`, which a Reports viewer does not hold (R100: viewers see published reports only; the G4 fixes of 6 December 2026, held by `tests/services/api/test_case_route_rights_sweep.py`). Person and team
 grants at Editor or Viewer and the unit-wide level are no longer read; a dashboard identity takes no
 level from its role, only the cases Admin › Dashboards chose for it (ADR-052 Amendment 14). A person
 whose unit is not on the declared list opens nothing. Each route declares the level it needs

@@ -333,7 +333,7 @@ OPEN_TO_ANY_SIGNED_IN = {
     # R90 (ADR-052 Amendment 13), weighed at FS8's build on 5 December 2026: a case's unit and Author, and the history of
     # who made, renamed, handed over and removed it, to anyone who can open the case. Each asks the case's Viewer level
     # (`InvestigationViewerDep`) and no right; another unit's reader gets the missing case's answer.
-    "get_investigation_access", "get_investigation_access_history",
+    "get_investigation_access",
 }  # fmt: skip
 
 #: L1.7 (ADR-141 decision 10), weighed at its rebase on 10 November: the run API names no right
