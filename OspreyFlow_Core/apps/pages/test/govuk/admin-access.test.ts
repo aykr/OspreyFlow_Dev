@@ -366,6 +366,37 @@ describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendmen
     return { app, conduit, cookie, csrf: csrfFromPage(home.text) };
   }
 
+  it("DC5: a reader of two units has each unit's dashboards as their own, and a third unit's as another's (the fake's unit_among)", async () => {
+    const EAST = "Intelligence unit, East";
+    const token = bearer();
+    const conduit = await dashboardsConduit({
+      readers: [{ token, rights: [MANAGE_DASHBOARDS], clearance: "SECRET", units: [NORTH, EAST] }],
+      dashboards: [
+        { client_id: "osprey-dashboard-orders", account_id: "svc-1", name: "orders", clearance: "OFFICIAL", org_unit: NORTH, chosen: ["c-fm"] },
+        { client_id: "osprey-dashboard-east", account_id: "svc-2", name: "east", clearance: "OFFICIAL", org_unit: EAST, chosen: [] },
+        { client_id: "osprey-dashboard-south", account_id: "svc-3", name: "south", clearance: "OFFICIAL", org_unit: SOUTH, chosen: ["c-fm"] },
+      ],
+      cases: [{ id: "c-fm", name: "Fenwick Moor throw-overs" }],
+    });
+    stops.push(conduit);
+    const app = createApp({
+      store: new MemorySessionStore({ clock: testClock() }),
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const w = { app, conduit, cookie, csrf: "" };
+    const list = mainOf((await getAs(w, DASHBOARDS)).text);
+    expect(list).toContain("cases=osprey-dashboard-orders");
+    expect(list).toContain("cases=osprey-dashboard-east");
+    expect(list).not.toContain("cases=osprey-dashboard-south");
+    expect((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-east`)).status).toBe(200);
+    expect((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-south`)).status).toBe(404);
+  });
+
   it("DC4: another unit's dashboard is offered no action the Conduit refuses; Figures follows the chosen cases; the last column is Actions (the conductor's FE10 review)", async () => {
     const w = await twoUnits();
     const list = mainOf((await getAs(w, DASHBOARDS)).text);
