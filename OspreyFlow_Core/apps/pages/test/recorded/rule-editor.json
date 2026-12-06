@@ -287,7 +287,8 @@
             "runs": "post_commit",
             "on_hit": "load",
             "scope": "this_case"
-          }
+          },
+          "pattern_id": "pat-ed-1"
         },
         "trigger": "post_commit",
         "budget_ms": 5000,
@@ -416,6 +417,25 @@
             "source": "/v1/map/local-source/local"
           }
         ]
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/rules/sentence/compile",
+      "status": 200,
+      "body": {
+        "pattern": {
+          "nodes": [
+            {
+              "var": "subject",
+              "entity_type": "Person",
+              "where": {
+                "family_name": "Okafor"
+              }
+            }
+          ],
+          "edges": []
+        },
+        "words": "When a Person whose family name is Okafor, born between 1 January 1980 and 31 December 1990, called a Phone 3 or more times in 14 days, raise a high-severity alert for the case team, after each load commits."
       }
     }
   ]

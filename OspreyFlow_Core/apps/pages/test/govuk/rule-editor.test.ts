@@ -428,3 +428,24 @@ describe("the pages review of 14:16 (ADR-146 Amendment 9)", () => {
     expect(said?.classList.contains("govuk-body")).toBe(true);
   });
 });
+
+describe("the rule, as a sentence (the pages review's S4; the prototype's steps 2 and 3)", () => {
+  it("RS1: the draft says the whole rule as one sentence, the route's own words, and offers its drawn pattern in the query builder", async () => {
+    const page = await openPage(DRAFT, { recording: REC });
+    expect(page.status).toBe(200);
+    const d = doc(page.html);
+    expect(Array.from(d.querySelectorAll("main h2")).map((h) => (h.textContent ?? "").trim())).toContain("The rule, as a sentence");
+    expect(page.text).toContain("When a Person whose family name is Okafor, born between 1 January 1980 and 31 December 1990, called a Phone 3 or more times in 14 days, raise a high-severity alert for the case team, after each load commits.");
+    const [body] = sent(page, `POST ${R}/sentence/compile`) as { subject: string }[];
+    expect(body?.subject).toBe("Person");
+    const show = Array.from(d.querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Show the drawn pattern");
+    expect(show?.getAttribute("href")).toBe(`/cases/patterns?case=${CASE}&pattern=pat-ed-1`);
+  });
+
+  it("RS2: a sentence the route cannot say is left unsaid, in words, and the rest of the page is whole", async () => {
+    const page = await openPage(DRAFT, { recording: with_({ [`POST ${R}/sentence/compile`]: undefined }) });
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("The rule could not be put into one sentence just now.");
+    expect(page.text).toContain("Conditions on the item");
+  });
+});
