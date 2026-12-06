@@ -90,7 +90,8 @@
 {{ button({ text: words.keyButton(p.keyState == "set") }) }}
 </form>
 {% endif %}{% if p.keyState == "set" %}<p><a href="{{ view.removeKeyHref }}" aria-label="{{ words.removeKeyLabel(p.label) }}">{{ words.removeKeyWords }}</a></p>
-{% endif %}{% endif %}<p><a href="{{ view.editHref }}" aria-label="{{ words.editLabel(p.label) }}">{{ words.editProvider }}</a></p>
+{% endif %}<p>{{ words.keyCommand(p.id) }}</p>
+{% endif %}<p><a href="{{ view.editHref }}" aria-label="{{ words.editLabel(p.label) }}">{{ words.editProvider }}</a></p>
 {% if p.isDefault %}<p>{{ words.defaultKept }}</p>
 {% else %}<h2>{{ words.removePart }}</h2>
 <p>{{ words.removeSaid }}</p>

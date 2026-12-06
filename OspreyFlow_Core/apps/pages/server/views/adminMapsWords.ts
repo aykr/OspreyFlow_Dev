@@ -37,6 +37,8 @@ export const ADMIN_MAPS_WORDS = {
   keyFieldHint: "Paste the key from the map provider. It takes effect straight away.",
   keyButton: (set: boolean): string => (set ? "Replace the key" : "Save the key"),
   removeKeyWords: "Remove the key",
+  // The second route (M1c): the command line, through the same code and audit.
+  keyCommand: (id: string): string => `A server administrator can also set it with the command ospreyflow map key ${id}.`,
   removePart: "Remove this map",
   removeSaid: "People who chose it see the default map instead. Site plans are pinned by their own points, so they stay on whichever map is open.",
   removeMap: (label: string): string => `Remove ${label}`,
@@ -46,7 +48,7 @@ export const ADMIN_MAPS_WORDS = {
   addMapTitle: "Add a base map",
   nameField: "Name people see",
   fileField: "Tile file",
-  fileHint: "Files in the service's map folder. A server administrator puts a file there.",
+  fileHint: "Files in the service's map folder. A server administrator puts a file there, or runs ospreyflow map add with it.",
   fileUsed: (name: string, label: string): string => `${name} (used by ${label})`,
   noFiles: "There is no tile file in the service's map folder yet. A server administrator puts one there.",
   creditHint: "As the licence requires. For example “© OpenStreetMap contributors”.",
