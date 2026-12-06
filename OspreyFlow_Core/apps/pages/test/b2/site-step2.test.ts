@@ -16,6 +16,7 @@ import type { OpenedPage, Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { submit } from "../kit/scriptsOff.js";
 import { submitUpload } from "../batch6/support/upload.js";
+import { request } from "../support/http.js";
 
 afterEach(closeAll);
 
@@ -97,6 +98,28 @@ describe("Add a site, step 2 (SITE-STEP2)", () => {
     expect(text(doc(pin.html).querySelector("main"))).toContain(ADD_WORDS.notPlaced);
   }, 30_000);
 
+  it("SS3b: step 3 says the Conduit's own reason the plan was not placed, once, and never in the address (the review's S4)", async () => {
+    // A GeoTIFF in a system this service does not know: the file does hold coordinates, so step 3 must not say it holds none.
+    const why = "The file names a coordinate system this service does not know (EPSG:9999).";
+    const rec = withAnswers([{ request: CREATE, status: 201, body: created({ not_placed_why: why }) }]);
+    const named = await stepTwo(rec);
+    const sent = await submitUpload(named, ADD_WORDS.continue, {}, { field: "image", name: "plan.tif", data: PDF });
+    expect(sent.location).toBe(`${PIN}&unplaced=1`);
+    expect(sent.location).not.toContain("9999");
+    // Followed as the browser follows it, with the same session.
+    const pin = await request(named.app).get(sent.location as string).set("Cookie", named.cookie);
+    expect(pin.status).toBe(200);
+    const main = text(doc(pin.text).querySelector("main"));
+    expect(main).toContain(why);
+    expect(main).toContain(ADD_WORDS.pinByThree);
+    expect(main).not.toContain(ADD_WORDS.notPlaced);
+    await checkPage({ html: pin.text, url: sent.location as string });
+    // Said once: the same address again says the general words, as a reload by anyone would.
+    const again = await request(named.app).get(sent.location as string).set("Cookie", named.cookie);
+    expect(text(doc(again.text).querySelector("main"))).not.toContain(why);
+    expect(text(doc(again.text).querySelector("main"))).toContain(ADD_WORDS.notPlaced);
+  }, 30_000);
+
   it("SS4: a page that is not a whole number from 1 is said at its field, and the Conduit is not asked", async () => {
     for (const given of ["0", "two", "1.5", "-3"]) {
       const named = await stepTwo(recording("b2-maps-sites"));
@@ -125,6 +148,8 @@ describe("Add a site, step 2 (SITE-STEP2)", () => {
       ["unreadable_pdf", "The PDF could not be opened. It may be damaged, or protected by a password."],
       ["tiff_not_drawable", "The TIFF is compressed in a way this service cannot read."],
       ["plan_too_large", "The plan is larger than 50 MB."],
+      // The review's S1: a PNG or JPEG over the pixel cap, refused from its header.
+      ["image_too_large", "The image has 10,000,000,000 pixels, more than the 100,000,000 this service draws."],
     ] as const) {
       const rec = withAnswers([{ request: CREATE, status: error === "plan_too_large" ? 413 : 422, body: { error, detail: words } }]);
       const named = await stepTwo(rec);

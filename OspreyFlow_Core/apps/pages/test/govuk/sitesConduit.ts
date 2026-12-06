@@ -9,8 +9,10 @@
  *    Amendment 2) of the scheme's classifications, else 422 `not_a_marking`, and within the reader's clearance, else 409
  *    `above_your_clearance`, both before the picture is judged; then (SITE-STEP2, ADR-010 Amendment 3) `page` an integer, else
  *    FastAPI's 422; the plan read by its own bytes as `read_plan` does, refused in its words with nothing stored: over 50 MB 413
- *    `plan_too_large`, neither PNG, JPEG nor PDF 422 `not_a_plan`, a page past a PDF's end 422 `no_such_page`; 201 with the `Site`,
- *    `placed_from_file` and `not_placed_why` (a PDF's page with a GEO measure placed, any other PDF not, saying why);
+ *    `plan_too_large`, neither PNG, JPEG, TIFF nor PDF 422 `not_a_plan`, a page past a PDF's end 422 `no_such_page`, a PNG or JPEG
+ *    over 100 million pixels 422 `image_too_large` (the SITE-STEP2 review's S1); 201 with the `Site`, `placed_from_file` and
+ *    `not_placed_why` (a PDF's page with a GEO measure placed, any other PDF not, saying why; a TIFF placed when it carries a
+ *    GeoKeyDirectory, the stand-in for `geo.geotiff`, any other TIFF not, saying why: the review's S5);
  *  - `GET .../sites` — **the amendment's route** (`GG5E1_SITES_ROUTE.diff`, not applied; backlog A11, the security batch's), in the shape
  *    0.7.5 batch 6 wrote first (`[{id, label, marking, calibrated, grid_drawn}]`): modelled only when `listRoute` is set; without
  *    it the path answers GET with 405, as today's Conduit does (the path has a POST and no GET);
@@ -92,6 +94,8 @@ export const NOT_A_PLAN =
   "The file is not a plan this service reads. Send a PDF, a PNG or JPEG image, or a GeoTIFF. A CAD drawing (DWG or DXF) is exported to PDF first.";
 export const NO_COORDINATES = "The file holds no map coordinates.";
 const PLAN_MAX_BYTES = 50 * 1024 * 1024;
+/** `geo.site_plan_file.MAX_PLAN_PIXELS`: a PNG or JPEG past it is refused from its header. */
+const PLAN_MAX_PIXELS = 100_000_000;
 /** Where a GeoPDF's 800 by 600 page is placed: TL, TR, BR, BL (synthetic, rule 9; inside the walks' basemap box). */
 export const PLACED_CORNERS = [
   { px: 0, py: 0, lon: -1.16, lat: 51.44 },
@@ -108,6 +112,71 @@ export function pdfOf(pages: number, geo: readonly number[] = []): Buffer {
     parts.push(`${n + 2} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 384 288]${vp} >> endobj`);
   }
   return Buffer.from(`${parts.join("\n")}\n%%EOF\n`, "latin1");
+}
+
+/**
+ * A synthetic little-endian TIFF of `width` by `height` 8-bit grey pixels, uncompressed in one strip, with a GeoKeyDirectory (34735)
+ * naming EPSG:4326 when `geo` (the fixture's stand-in for a GeoTIFF; the real reading is `geo.geotiff`'s, proved in Python).
+ */
+export function tiffOf(width: number, height: number, geo: boolean): Buffer {
+  const entries: [number, number, number, number][] = [
+    [256, 4, 1, width],
+    [257, 4, 1, height],
+    [258, 3, 1, 8],
+    [259, 3, 1, 1],
+    [262, 3, 1, 1],
+    [273, 4, 1, 0],
+    [277, 3, 1, 1],
+    [278, 4, 1, height],
+    [279, 4, 1, width * height],
+  ];
+  const keys = [1, 1, 0, 2, 1024, 0, 1, 2, 2048, 0, 1, 4326];
+  if (geo) entries.push([34735, 3, keys.length, 0]);
+  const ifdAt = 8;
+  const ifdSize = 2 + entries.length * 12 + 4;
+  const keysAt = ifdAt + ifdSize;
+  const stripAt = keysAt + (geo ? keys.length * 2 : 0);
+  const out = Buffer.alloc(stripAt + width * height);
+  out.write("II", 0, "latin1");
+  out.writeUInt16LE(42, 2);
+  out.writeUInt32LE(ifdAt, 4);
+  out.writeUInt16LE(entries.length, ifdAt);
+  entries.forEach(([tag, kind, count, value], i) => {
+    const at = ifdAt + 2 + i * 12;
+    out.writeUInt16LE(tag, at);
+    out.writeUInt16LE(kind, at + 2);
+    out.writeUInt32LE(count, at + 4);
+    const v = tag === 273 ? stripAt : tag === 34735 ? keysAt : value;
+    if (kind === 3 && count === 1) out.writeUInt16LE(v, at + 8);
+    else out.writeUInt32LE(v, at + 8);
+  });
+  if (geo) keys.forEach((k, i) => out.writeUInt16LE(k, keysAt + i * 2));
+  return out;
+}
+
+/** A TIFF's size and whether it carries a GeoKeyDirectory, read from its first IFD in either byte order; undefined if it is no TIFF. */
+function tiffRead(bytes: Buffer): { width: number; height: number; geo: boolean } | undefined {
+  const order = bytes.subarray(0, 2).toString("latin1");
+  if (bytes.length < 8 || (order !== "II" && order !== "MM")) return undefined;
+  const le = order === "II";
+  const u16 = (at: number): number => (le ? bytes.readUInt16LE(at) : bytes.readUInt16BE(at));
+  const u32 = (at: number): number => (le ? bytes.readUInt32LE(at) : bytes.readUInt32BE(at));
+  if (u16(2) !== 42) return undefined;
+  const ifd = u32(4);
+  if (ifd + 2 > bytes.length) return undefined;
+  let width = 0;
+  let height = 0;
+  let geo = false;
+  for (let i = 0; i < u16(ifd); i += 1) {
+    const at = ifd + 2 + i * 12;
+    if (at + 12 > bytes.length) return undefined;
+    const tag = u16(at);
+    const value = u16(at + 2) === 3 ? u16(at + 8) : u32(at + 8);
+    if (tag === 256) width = value;
+    if (tag === 257) height = value;
+    if (tag === 34735) geo = true;
+  }
+  return width > 0 && height > 0 ? { width, height, geo } : undefined;
 }
 
 /** A synthetic PNG's first bytes with its size (the IHDR chunk `image_dimensions` reads), then filler. */
@@ -286,9 +355,20 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
             if (page < 1 || page > pages.length) return send(res, 422, { error: "no_such_page", detail: `This PDF has ${pages.length === 1 ? "1 page" : `${pages.length} pages`}: give a page from 1 to ${pages.length}.` });
             const geo = /\/Subtype\s*\/GEO\b/.test(pages[page - 1] ?? "");
             plan = { width: 800, height: 600, image: pngOf(800, 600), corners: geo ? PLACED_CORNERS.map((c) => ({ ...c })) : null, why: geo ? null : NO_COORDINATES };
+          } else if (tiffRead(image) !== undefined) {
+            // The review's S5: a TIFF drawn as a PNG of its size, placed when it carries a GeoKeyDirectory (as at `PLACED_CORNERS`, scaled
+            // to its own pixels), any other not placed, saying why in `geo.geotiff`'s words.
+            const tiff = tiffRead(image) as { width: number; height: number; geo: boolean };
+            const corners = tiff.geo ? PLACED_CORNERS.map((c) => ({ ...c, px: (c.px * tiff.width) / 800, py: (c.py * tiff.height) / 600 })) : null;
+            plan = { width: tiff.width, height: tiff.height, image: pngOf(tiff.width, tiff.height), corners, why: tiff.geo ? null : NO_COORDINATES };
           } else {
             const size = dimensions(image);
             if (size === undefined) return send(res, 422, { error: "not_a_plan", detail: NOT_A_PLAN });
+            const pixels = size.width * size.height;
+            if (pixels > PLAN_MAX_PIXELS) {
+              const words = `The image has ${pixels.toLocaleString("en-GB")} pixels, more than the ${PLAN_MAX_PIXELS.toLocaleString("en-GB")} this service draws. Send a smaller image of the plan.`;
+              return send(res, 422, { error: "image_too_large", detail: words });
+            }
             plan = { ...size, image, corners: null, why: null };
           }
           made += 1;
