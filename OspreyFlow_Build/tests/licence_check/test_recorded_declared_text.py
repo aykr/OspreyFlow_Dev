@@ -64,7 +64,9 @@ def test_the_package_declaring_anything_but_the_recorded_text_fails(
     declared: str,
 ) -> None:
     """The entry stands for the text it was read for; a release declaring something else is judged
-    afresh, and a GPL or LGPL term is never admitted by it."""
+    afresh. A GPL or LGPL term planted here fails by the exact match alone (the text is not the
+    recorded one), not by the GPL clauses: those are proved by
+    `test_an_entry_recorded_with_a_gpl_term_admits_nothing`."""
     planted = _row("pypdfium2", "5.15.2", declared)
     offenders = licence_check.find_offenders([planted])
     if licence_check.is_allowed(declared, package="pypdfium2"):
@@ -77,3 +79,21 @@ def test_the_package_declaring_anything_but_the_recorded_text_fails(
 
 def test_the_name_is_matched_as_pip_licenses_writes_it() -> None:
     assert licence_check.find_offenders([_row("PyPDFium2", "5.15.2", DECLARED)]) == []
+
+
+
+@pytest.mark.parametrize("term", ["GPL-3.0-or-later", "LGPL-2.1-only", "AGPL-3.0"])
+def test_an_entry_recorded_with_a_gpl_term_admits_nothing(
+    term: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The GPL and LGPL clauses' own case (the SITE-STEP2 review's S7, rule 15): an entry whose
+    recorded text itself carries a GPL term, as a mistaken reading would record it, admits nothing,
+    even for a package declaring exactly that text. The exact match passes here, so only those
+    clauses can refuse it; shown red on 6 December 2026 with both clauses taken out of
+    `declared_as_recorded` (the package admitted)."""
+    text = f"BSD-3-Clause, {term}"
+    entry = (text, "planted")
+    monkeypatch.setitem(licence_check.RECORDED_DECLARED_TEXTS, ("pypdfium2", "5.15.2"), entry)
+    planted = _row("pypdfium2", "5.15.2", text)
+    assert not licence_check.declared_as_recorded(planted)
+    assert licence_check.find_offenders([planted]) == [planted]

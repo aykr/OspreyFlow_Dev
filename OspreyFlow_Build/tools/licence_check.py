@@ -137,7 +137,9 @@ RECORDED_DECLARED_TEXTS: dict[tuple[str, str], tuple[str, str]] = {
 
 def declared_as_recorded(package: dict[str, str]) -> bool:
     """A package admitted by its recorded declared text: its name and version an entry's, and what
-    it declares exactly the text the entry was read for, with no GPL or LGPL term in it."""
+    it declares exactly the text the entry was read for, with no GPL or LGPL term in it. A package
+    declaring any other text fails the exact match first; the GPL and LGPL clauses refuse the one
+    case the match cannot, an entry whose own recorded text carries such a term."""
     key = (_normalised(package.get("Name", "")), package.get("Version", ""))
     entry = RECORDED_DECLARED_TEXTS.get(key)
     declared = package.get("License", "").strip()
