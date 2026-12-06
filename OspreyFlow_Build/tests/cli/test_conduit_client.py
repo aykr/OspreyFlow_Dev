@@ -10,6 +10,7 @@ service accounts `400 unauthorized_client`. The Conduit double answers in the ro
 
 from __future__ import annotations
 
+import re
 import json
 import urllib.parse
 from pathlib import Path
@@ -62,6 +63,10 @@ def test_export_writes_the_bundle_and_says_the_same_words_whatever_was_left_out(
     assert seen[0].headers["Authorization"] == "Bearer tok"
     assert said[-1] == _ALWAYS
     assert not any("3" in s for s in said[1:])
+    # C1 (the owner, 5 December 2026, wording (a)): the export prints no number at all, not even of
+    # the files written. Its two lines are these; beyond the folder's own name, no digit in either.
+    assert said == [f"Exported the release to {out}.", _ALWAYS]
+    assert not any(re.search(r"\d", line.replace(str(out), "")) for line in said)
 
 
 def test_export_never_writes_into_a_folder_holding_files(tmp_path: Path) -> None:
