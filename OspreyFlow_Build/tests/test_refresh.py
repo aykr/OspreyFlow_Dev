@@ -219,8 +219,13 @@ def _rendered(repo: Path, extraction: str = "qwen2.5:7b-instruct") -> Path:
     (out / "litellm.yaml").write_text("model_list: []\n", encoding="utf-8")
     # Every rendered deployment has its routing table; it is not what these cases are about.
     (out / "Caddyfile").write_text(artefacts["Caddyfile"], encoding="utf-8")
+    # A file written before Ask had a model of its own (R129) holds no `models.ask`; dumped whole it
+    # would name today's default, which an old file never did.
     (out / "osprey.yaml").write_text(
-        yaml.safe_dump(config.model_dump(mode="json"), sort_keys=False), encoding="utf-8"
+        yaml.safe_dump(
+            config.model_dump(mode="json", exclude={"models": {"ask"}}), sort_keys=False
+        ),
+        encoding="utf-8",
     )
     return out
 

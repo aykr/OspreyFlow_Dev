@@ -216,3 +216,98 @@ def test_the_vision_and_embedding_settings_are_pulled_and_routed(
     assert routes["vision-two:1b"] == "ollama_chat/vision-two:1b"
     assert routes["embed-two:1b"] == "ollama/embed-two:1b"
     assert not {"moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"} & set(routes)
+# --- Ask's own model (landing M step 2; R129), point 1: the setting, the render, the Conduit's config ---------
+
+
+def _catalogue_with_an_ask_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A catalogue with a second model that may do `ask` alone, as R129's micro will be."""
+    from harness import render as rendering
+
+    from schemas import deployment
+    from schemas.model_catalogue import ModelCatalogue, load_catalogue
+
+    document = load_catalogue().model_dump()
+    document["models"] = [
+        *document["models"],
+        {
+            "name": "ask-two:1b",
+            "source": "ollama",
+            "digest": "c" * 12,
+            "download_bytes": 1,
+            "publisher": "x",
+            "origin": "x",
+            "licence": "MIT",
+            "context_tokens": 8192,
+            "jobs": ["ask"],
+        },
+    ]
+    catalogue = ModelCatalogue.model_validate(document)
+    monkeypatch.setattr(deployment, "_CATALOGUE", catalogue)
+    monkeypatch.setattr(rendering, "_CATALOGUE", catalogue)
+
+
+def test_ask_has_its_own_setting_and_its_own_gpu_default() -> None:
+    from schemas.model_catalogue import load_catalogue
+
+    catalogue = load_catalogue()
+    assert ModelsConfig().ask == catalogue.defaults["ask"]
+    assert OspreyConfig().ask_model == catalogue.defaults["ask"]
+    gpu = OspreyConfig.model_validate({"resources": {"gpu": "nvidia"}})
+    assert gpu.ask_model == catalogue.gpu_defaults["ask"]
+    named = OspreyConfig.model_validate(
+        {"resources": {"gpu": "nvidia"}, "models": {"ask": catalogue.defaults["ask"]}}
+    )
+    assert named.ask_model == catalogue.defaults["ask"]
+    # An `osprey.yaml` naming its extraction model and not Ask's routes Ask as before: on it.
+    extraction = OspreyConfig(models=ModelsConfig(extraction="qwen2.5:14b-instruct"))
+    assert extraction.ask_model == "qwen2.5:14b-instruct"
+    with pytest.raises(ValidationError, match="cannot do ask"):
+        ModelsConfig(ask="moondream:1.8b-v2-q4_K_M")
+
+
+def test_the_conduit_is_told_the_ask_model() -> None:
+    env = render(OspreyConfig(), allow_unpinned=True).artefacts["deployment.env"]
+    assert f"OSPREY_ASK_MODEL={OspreyConfig().ask_model}" in env.splitlines()
+
+
+def test_an_ask_model_of_its_own_is_pulled_and_routed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _catalogue_with_an_ask_model(monkeypatch)
+    config = OspreyConfig(models=ModelsConfig(ask="ask-two:1b"))
+    assert "pull_and_verify ask-two:1b cccccccccccc" in render_ollama_pull_script(
+        config
+    )
+    routes = {
+        e["model_name"]: e["litellm_params"]
+        for e in yaml.safe_load(render_litellm_config(config))["model_list"]
+    }
+    assert routes["ask-two:1b"]["model"] == "ollama_chat/ask-two:1b"
+    assert routes["ask-two:1b"]["num_ctx"] == 8192
+
+
+def test_an_ask_model_that_is_the_extraction_model_is_pulled_and_routed_once() -> None:
+    config = OspreyConfig()
+    assert config.ask_model == config.extraction_model
+    script = render_ollama_pull_script(config)
+    assert script.count(f"pull_and_verify {config.ask_model} ") == 1
+    names = [
+        e["model_name"]
+        for e in yaml.safe_load(render_litellm_config(config))["model_list"]
+    ]
+    assert names.count(config.ask_model) == 1
+
+
+def test_the_conduit_reads_the_ask_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    from services.api.config import DeploymentModels
+
+    monkeypatch.delenv("OSPREY_ASK_MODEL", raising=False)
+    assert DeploymentModels.from_env().ask == ModelsConfig().ask
+    monkeypatch.setenv("OSPREY_ASK_MODEL", "ask-two:1b")
+    assert DeploymentModels.from_env().ask == "ask-two:1b"
+
+
+def test_a_refresh_rewrites_the_ask_models_line() -> None:
+    from scripts import refresh
+
+    assert "OSPREY_ASK_MODEL" in refresh._MODEL_LINES
