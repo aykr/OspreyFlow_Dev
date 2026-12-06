@@ -40,11 +40,11 @@
 {% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem }] }) }}
 {% endif %}<h2 id="unit">{{ view.unit.name }}</h2>
 {{ summaryList({ rows: [{ key: words.people, value: view.unit.people if view.counted else words.notCounted }, { key: words.datasets, value: view.unit.datasets if view.counted else words.notCounted }, { key: words.cases, value: view.unit.cases if view.counted else words.notCounted }] }) }}
-<h2 id="remove">{{ words.removeHeading }}</h2>
 {% if not view.mayRemove %}
 <p>{{ words.onlyOrganisation }}</p>
-{% elif view.empty or not view.counted %}
-<p>{{ words.removable if view.counted else words.uncounted }}</p>
+{% else %}<h2 id="remove">{{ words.removeHeading }}</h2>
+{% if view.empty %}
+<p>{{ words.removable }}</p>
 <form method="post" action="{{ sectionHref }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="remove">
@@ -53,7 +53,7 @@
 </form>
 {% else %}
 <p>{{ words.notRemovable }}</p>
-{% endif %}
+{% endif %}{% endif %}
 <p><a href="{{ sectionHref }}">{{ words.toUnits }}</a></p>
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
