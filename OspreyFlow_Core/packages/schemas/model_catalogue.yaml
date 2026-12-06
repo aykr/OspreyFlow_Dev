@@ -22,8 +22,8 @@ models:
     source: ollama
     digest: 845dbda0ea48
     download_bytes: 4683086845
-    publisher: Alibaba Cloud (Qwen team)
-    origin: China
+    publisher: not yet confirmed
+    origin: not yet confirmed
     licence: Apache-2.0
     context_tokens: 32768
     jobs: [ask, extraction]
@@ -32,8 +32,8 @@ models:
     source: ollama
     digest: 7cdf5a0187d5
     download_bytes: 8988123581
-    publisher: Alibaba Cloud (Qwen team)
-    origin: China
+    publisher: not yet confirmed
+    origin: not yet confirmed
     licence: Apache-2.0
     context_tokens: 32768
     needs_gpu_gb: 14
@@ -70,8 +70,8 @@ models:
     source: ollama
     digest: a8b0c5157701
     download_bytes: 397820829
-    publisher: Alibaba Cloud (Qwen team)
-    origin: China
+    publisher: not yet confirmed
+    origin: not yet confirmed
     licence: Apache-2.0
     jobs: [conformance]
 
