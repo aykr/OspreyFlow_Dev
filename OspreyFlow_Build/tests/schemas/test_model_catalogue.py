@@ -19,7 +19,6 @@ from pathlib import Path
 import pytest
 import yaml
 from pydantic import ValidationError
-
 from schemas.deployment import (
     EMBEDDING_MODELS,
     EXTRACTION_MODELS,
@@ -29,9 +28,18 @@ from schemas.deployment import (
     ModelsConfig,
 )
 from schemas.model_catalogue import CATALOGUE_PATH, ModelCatalogue, load_catalogue
+
 from tools.layout import BUILD
 
-JOBS = {"ask", "extraction", "vision", "embedding", "transcription", "conformance", "ci_pipeline"}
+JOBS = {
+    "ask",
+    "extraction",
+    "vision",
+    "embedding",
+    "transcription",
+    "conformance",
+    "ci_pipeline",
+}
 
 
 def _shipped() -> dict:
@@ -48,10 +56,18 @@ def test_the_shipped_catalogue_reads_and_names_every_job() -> None:
     assert {job for model in catalogue.models for job in model.jobs} == JOBS
     # One file, beside its reader, inside the package every image copies whole.
     assert CATALOGUE_PATH.name == "model_catalogue.yaml"
-    assert CATALOGUE_PATH.parent == Path(__file__).resolve().parents[3] / "OspreyFlow_Core" / "packages" / "schemas"
+    assert (
+        CATALOGUE_PATH.parent
+        == Path(__file__).resolve().parents[3]
+        / "OspreyFlow_Core"
+        / "packages"
+        / "schemas"
+    )
 
 
-@pytest.mark.parametrize("missing", ["digest", "download_bytes", "publisher", "origin", "licence", "jobs"])
+@pytest.mark.parametrize(
+    "missing", ["digest", "download_bytes", "publisher", "origin", "licence", "jobs"]
+)
 def test_the_reader_refuses_an_entry_without_a_field(missing: str) -> None:
     document = _shipped()
     del document["models"][0][missing]
@@ -87,7 +103,9 @@ def test_the_reader_refuses_a_job_with_no_model() -> None:
         ("extraction", "moondream:1.8b-v2-q4_K_M", "cannot do extraction"),
     ],
 )
-def test_the_reader_refuses_a_default_it_cannot_honour(job: str, model: str, says: str) -> None:
+def test_the_reader_refuses_a_default_it_cannot_honour(
+    job: str, model: str, says: str
+) -> None:
     document = _shipped()
     document["defaults"][job] = model
     with pytest.raises(ValidationError, match=says):
@@ -103,8 +121,14 @@ def test_the_reader_refuses_a_gpu_default_that_cannot_extract() -> None:
 
 def test_every_model_is_in_the_register_at_its_pin() -> None:
     """The licence register (`spec/LICENCE_REGISTER.yaml`, the owner's) and the catalogue name each model once, at one pin."""
-    register = yaml.safe_load((BUILD / "spec" / "LICENCE_REGISTER.yaml").read_text(encoding="utf-8"))
-    pins = {row["name"]: (row["pin"], row["licence"]) for row in register["rows"] if row.get("kind") == "weight"}
+    register = yaml.safe_load(
+        (BUILD / "spec" / "LICENCE_REGISTER.yaml").read_text(encoding="utf-8")
+    )
+    pins = {
+        row["name"]: (row["pin"], row["licence"])
+        for row in register["rows"]
+        if row.get("kind") == "weight"
+    }
     for model in load_catalogue().models:
         assert model.name in pins, f"{model.name} has no row in the licence register"
         assert pins[model.name] == (model.digest, model.licence), model.name
@@ -124,7 +148,9 @@ def test_the_shipped_defaults_are_the_catalogues() -> None:
     assert GPU_EXTRACTION_MODEL == catalogue.gpu_defaults["extraction"]
 
 
-@pytest.mark.parametrize("field", ["extraction", "vision", "embedding", "transcription"])
+@pytest.mark.parametrize(
+    "field", ["extraction", "vision", "embedding", "transcription"]
+)
 def test_a_setting_off_the_catalogue_is_refused(field: str) -> None:
     with pytest.raises(ValidationError, match="not in the model catalogue"):
         ModelsConfig(**{field: "llama3.1:8b"})
@@ -156,3 +182,30 @@ def test_the_old_tables_are_the_catalogues() -> None:
     assert VISION_MODELS == pins("vision")
     assert EMBEDDING_MODELS == pins("embedding")
     assert TRANSCRIPTION_MODEL_REVISIONS == pins("transcription")
+
+
+def test_doctor_reads_the_gpu_model_its_memory_and_the_smaller_model_from_the_catalogue() -> (
+    None
+):
+    """The host CLI imports no `schemas` (ADR-114 decision 3): doctor reads the same file with
+    PyYAML, beside its own editable checkout, and names no model of its own."""
+    import ast
+
+    from ospreyflow import doctor
+
+    catalogue = load_catalogue()
+    gpu = catalogue.gpu_defaults["extraction"]
+    assert doctor.CATALOGUE_FILE.resolve() == CATALOGUE_PATH
+    assert doctor.GPU_EXTRACTION_MODEL == gpu
+    assert doctor.SMALLER_EXTRACTION_MODEL == catalogue.defaults["extraction"]
+    entry = catalogue.get(gpu)
+    assert entry is not None and doctor.MIN_GPU_MEMORY_GIB == entry.needs_gpu_gb
+    source = Path(doctor.__file__).read_text(encoding="utf-8")
+    literals = {
+        n.value
+        for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    }
+    assert not literals & {m.name for m in catalogue.models}, (
+        "doctor names a model of its own"
+    )
