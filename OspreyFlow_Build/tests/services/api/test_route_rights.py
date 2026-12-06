@@ -540,6 +540,9 @@ ROUTE_RIGHTS = {
     # ADR-147 (P3): Admin › Maps.
     "maps_admin_view_route": "manage_geospatial",
     "maps_admin_history_route": "manage_geospatial",
+    # Admin › Maps' site plans (WP part A, M2).
+    "admin_site_plans_route": "manage_geospatial",
+    "admin_remove_site_plan_route": "manage_geospatial",
     "maps_admin_add_provider_route": "manage_geospatial",
     "maps_admin_edit_provider_route": "manage_geospatial",
     "maps_admin_remove_provider_route": "manage_geospatial",

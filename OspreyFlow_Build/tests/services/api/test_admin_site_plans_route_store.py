@@ -36,7 +36,7 @@ from schemas.domain import Principal
 
 pytestmark = pytest.mark.store
 
-ADMIN = Principal(id="admin-1", clearance="OFFICIAL-SENSITIVE", org_unit="unit-1", roles=["admin"])
+ADMIN = Principal(id="admin-1", clearance="OFFICIAL-SENSITIVE", org_unit="unit-1", roles=["osprey-admin"])
 MAKER = Principal(id="analyst-1", clearance="SECRET", org_unit="unit-1", roles=["analyst"])
 OTHER = Principal(id="analyst-5", clearance="SECRET", org_unit="unit-2", roles=["analyst"])
 NO_RIGHT = ADMIN.model_copy(update={"id": "analyst-2", "roles": ["analyst"]})

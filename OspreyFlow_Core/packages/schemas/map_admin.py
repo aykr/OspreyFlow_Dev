@@ -143,6 +143,26 @@ class PrefetchAreaView(BaseModel):
     last_run: PrefetchRun | None = None
 
 
+class AdminSitePlan(BaseModel):
+    """A site plan as Admin › Maps lists it (WP part A, M2): its label, unit, who added it (by
+    name, `None` when the directory has none: never an id, rule 7) and when, whether it is pinned,
+    and its case by name only where the reader's own case list holds it."""
+
+    id: str
+    label: str
+    unit: str
+    added_by: str | None = None
+    added_at: datetime
+    pinned: bool
+    case: str | None = None
+
+
+class AdminSitePlans(BaseModel):
+    """`GET /v1/admin/maps/site-plans`: every plan of the reader's units at their clearance."""
+
+    plans: list[AdminSitePlan]
+
+
 class MapsAdminView(BaseModel):
     """`GET /v1/admin/maps`."""
 

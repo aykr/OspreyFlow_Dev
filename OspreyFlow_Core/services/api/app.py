@@ -271,7 +271,6 @@ from schemas.boards import (
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
 from schemas.compute import OwnershipTooComplex, OwnershipView
-from schemas.provenance import DatasetProvenance, ItemsFromSource, ProvenanceRun
 from schemas.dataset_load import (
     MAX_LOADS_A_PAGE,
     DatasetLoadList,
@@ -411,6 +410,8 @@ from schemas.list_connector import (
     SubscribableList,
 )
 from schemas.map_admin import (
+    AdminSitePlan,
+    AdminSitePlans,
     BuildBasemapInput,
     MapAdminHistory,
     MapDefaultInput,
@@ -501,6 +502,7 @@ from schemas.promotions import (
     TypeChoice,
 )
 from schemas.promotions import Promotions as PromotionsList
+from schemas.provenance import DatasetProvenance, ItemsFromSource, ProvenanceRun
 from schemas.release import (
     ReleaseBundleInput,
     ReleaseExport,
@@ -5025,9 +5027,7 @@ async def _may_be_the_author(
 ) -> PersonAccount:
     """`account_id` is one of `_author_candidates`; anyone else is refused in words (409
     `cannot_be_the_author`), naming the account only by the id the caller gave."""
-    person = next(
-        (p for p in await _author_candidates(request, case) if p.id == account_id), None
-    )
+    person = next((p for p in await _author_candidates(request, case) if p.id == account_id), None)
     if person is None:
         # The account id as given, never a directory name: another unit's person and an account no
         # directory holds get the same words (rule 3; review S2).
@@ -10565,6 +10565,56 @@ def _map_admin_refused(refused: map_admin_module.MapAdminRefused) -> HTTPExcepti
 @app.get("/v1/admin/maps", dependencies=_MANAGE_GEOSPATIAL)
 async def maps_admin_view_route(admin: MapAdminDep) -> MapsAdminView:
     return admin.view()
+
+
+@app.get("/v1/admin/maps/site-plans", dependencies=_MANAGE_GEOSPATIAL)
+async def admin_site_plans_route(
+    principal: PrincipalDep,
+    sites: SitesDep,
+    investigations: InvestigationsDep,
+    principal_names: PrincipalNamesDep,
+    audit: AuditDep,
+) -> AdminSitePlans:
+    """Admin › Maps' site plans (the 6 December prototype; WP part A, M2): every plan of the
+    reader's units at their clearance, the unit and the marking in the store's own `WHERE`
+    (`SiteStore.list_of_units`, rule 3). Who added each is said by name, ADR-106's directory asked
+    only for the ids this answer holds, never an id itself (rule 7); its case by name only where
+    the reader's own case list holds it."""
+    plans = await sites.list_of_units(principal)
+    names = await principal_names.display_names({p.created_by for p in plans})
+    cases = {case.id: case.name for case, _level in await investigations.list_for(principal)}
+    await audit.record(principal=principal, action="read_site_plans",
+                       resolved_query={}, result_cardinality=len(plans))  # fmt: skip
+    return AdminSitePlans(
+        plans=[
+            AdminSitePlan(
+                id=p.id,
+                label=p.label,
+                unit=p.owning_unit,
+                added_by=names.get(p.created_by),
+                added_at=p.created_at,
+                pinned=p.control_points is not None,
+                case=cases.get(p.investigation_id),
+            )  # fmt: skip
+            for p in plans
+        ]
+    )
+
+
+@app.delete("/v1/admin/maps/site-plans/{site_id}", dependencies=_MANAGE_GEOSPATIAL)
+async def admin_remove_site_plan_route(
+    site_id: str, principal: PrincipalDep, sites: SitesDep, audit: AuditDep
+) -> dict[str, str]:
+    """A site plan removed from Admin › Maps (WP part A, M2): out of every read at once, its file
+    kept 30 days (`SiteStore.purge_removed`). Only a plan the reader may see is removed; another
+    unit's, one marked above them and one that does not exist are one 404 (rule 3)."""
+    try:
+        await sites.remove(site_id, principal, now=datetime.now(UTC))
+    except SiteNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found") from None
+    await audit.record(principal=principal, action="site_plan_removed",
+                       resolved_query={"site_id": site_id}, result_cardinality=1)  # fmt: skip
+    return {"removed": site_id}
 
 
 @app.get("/v1/admin/maps/history", dependencies=_MANAGE_GEOSPATIAL)
@@ -19852,9 +19902,7 @@ async def name_an_author_route(
     grantee = _grantee(account_id)
     await _not_a_home_case(datasets, case)
     await _may_be_the_author(request, case, grantee)
-    before = await investigations.set_author(
-        case.id, grantee, by=principal, action="change_author"
-    )
+    before = await investigations.set_author(case.id, grantee, by=principal, action="change_author")
     await audit.record(
         principal=principal,
         action="name_an_author",
@@ -20567,7 +20615,9 @@ async def list_dashboards_route(
     pulled = await freshness.by_dashboard()
     dashboards = []
     for d in await identity_admin.list_dashboards():
-        fresh = d.model_copy(update=pulled[d.client_id].model_dump()) if d.client_id in pulled else d
+        fresh = (
+            d.model_copy(update=pulled[d.client_id].model_dump()) if d.client_id in pulled else d
+        )
         dashboards.append(fresh.model_copy(
             update={"cases_read": await _cases_read(d, principal, investigations)}
         ))  # fmt: skip
@@ -20831,22 +20881,43 @@ async def dataset_provenance_route(
             other += items
 
     def last_loaded(recipe_id: str) -> datetime | None:
-        done = [r.finished_at for r in every_run if r.recipe_id == recipe_id and r.finished_at is not None and r.outcome == "succeeded"]
+        done = [
+            r.finished_at
+            for r in every_run
+            if r.recipe_id == recipe_id and r.finished_at is not None and r.outcome == "succeeded"
+        ]
         return max(done) if done else None
 
     sources = [
-        ItemsFromSource(kind="pipeline", name=visible[rid].label, items=n, last_loaded=last_loaded(rid))
-        for rid, n in sorted(by_pipeline.items(), key=lambda kv: (-kv[1], visible[kv[0]].label.casefold(), kv[0]))
+        ItemsFromSource(
+            kind="pipeline", name=visible[rid].label, items=n, last_loaded=last_loaded(rid)
+        )
+        for rid, n in sorted(
+            by_pipeline.items(), key=lambda kv: (-kv[1], visible[kv[0]].label.casefold(), kv[0])
+        )
     ]
-    sources += [ItemsFromSource(kind=kind, items=n) for kind, n in (("merged", merged), ("other", other), ("none", unloaded)) if n > 0]
+    sources += [
+        ItemsFromSource(kind=kind, items=n)
+        for kind, n in (("merged", merged), ("other", other), ("none", unloaded))
+        if n > 0
+    ]
     runs = [
-        ProvenanceRun(pipeline=visible[run.recipe_id].label, run=_schedule_run_view(run, principal, handling_scheme))
+        ProvenanceRun(
+            pipeline=visible[run.recipe_id].label,
+            run=_schedule_run_view(run, principal, handling_scheme),
+        )
         for run in every_run
         if run.recipe_id in visible and (since is None or run.started_at >= since)
     ]
     await audit.record(principal=principal, action="read_dataset_provenance",
                        resolved_query={"dataset_id": dataset_id, "period": period}, result_cardinality=len(sources))  # fmt: skip
-    return DatasetProvenance(period=period, since=since, sources=sources, total_items=sum(s.items for s in sources), runs=runs)
+    return DatasetProvenance(
+        period=period,
+        since=since,
+        sources=sources,
+        total_items=sum(s.items for s in sources),
+        runs=runs,
+    )
 
 
 def _schedule_run_view(

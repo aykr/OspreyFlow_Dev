@@ -251,6 +251,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     # `get_site` is. The owner's R68: the case's working set read for the map, as the stream's
     # snapshot reads it; it writes nothing.
     "list_sites", "working_set_members",
+    # Admin › Maps' site plans (WP part A, M2): every plan of the reader's units read, one removed.
+    "read_site_plans", "site_plan_removed",
     # L1.6's refusal and reads: a connector's read refused, a connection tested.
     "connector_read_refused", "test_ingest_connection",
     "dataset_list_subscriptions", "list_deployment_list_imports", "list_deployment_lists",
