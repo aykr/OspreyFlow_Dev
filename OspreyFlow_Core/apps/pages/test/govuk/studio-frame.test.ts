@@ -294,7 +294,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
       "Pipeline editor", "Test before loading", "Load rules", "Deploy and run now",
       "Runs", "Held rows",
       "Releases",
-      "Screening lists",
+      "Reference lists", "Screening lists",
       "Promotions from cases", "Drawn merges",
     ]);
     const all = leaves.flatMap((g) => g.items);
@@ -305,6 +305,19 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const names = leavesOf((await fewer.get(`/studio/runs?dataset=${DATASET}`)).text).flatMap((g) => g.items.map((i) => i.text));
     expect(names).not.toContain("Load rules");
     expect(names).toContain("Test before loading");
+  });
+
+  it("SF18: Reference lists is Lists' first leaf, the Model page's lists view on the same dataset, and is the open leaf there, the model's leaf not (the conductor's FE9 list)", async () => {
+    const w = await make(person(), { pages: ALL_PAGES });
+    const lists = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text).find((g) => g.heading === "Lists");
+    expect(lists?.items.map((i) => [i.text, i.href])).toEqual([
+      ["Reference lists", `/studio/model?dataset=${DATASET}&view=lists`],
+      ["Screening lists", `/studio/screening-lists?dataset=${DATASET}`],
+    ]);
+    const open = leavesOf((await w.get(`/studio/model?dataset=${DATASET}&view=lists`)).text).flatMap((g) => g.items).filter((i) => i.current);
+    expect(open.map((i) => i.text)).toEqual(["Reference lists"]);
+    const model = leavesOf((await w.get(`/studio/model?dataset=${DATASET}`)).text).flatMap((g) => g.items).filter((i) => i.current);
+    expect(model.map((i) => i.text)).toEqual(["The model: draft and make live"]);
   });
 
   it("SF13: the dataset bar says whose datasets they are and that Load data works on a dataset directly, not through a case (FE9)", async () => {
