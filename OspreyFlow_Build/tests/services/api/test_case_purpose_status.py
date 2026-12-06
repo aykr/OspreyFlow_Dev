@@ -79,20 +79,53 @@ def _calls_with_path(tree: ast.AST, attribute: str | None, name: str | None) -> 
     return found
 
 
-def _type_name(annotation: ast.expr | None) -> str:
+def _type_names(annotation: ast.expr | None) -> set[str]:
+    """The type names an annotation can stand for: a name, `module.Name`, a string, and through
+    `Annotated[T, …]` (app.py's inline dependencies), `Optional[T]` and `T | None` (the FS5
+    recheck, M2-R)."""
     if isinstance(annotation, ast.Name):
-        return annotation.id
+        return {annotation.id}
     if isinstance(annotation, ast.Attribute):
-        return annotation.attr
+        return {annotation.attr}
     if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
-        return annotation.value.rsplit(".", 1)[-1]
-    return ""
+        try:
+            return _type_names(ast.parse(annotation.value, mode="eval").body)
+        except SyntaxError:
+            return {annotation.value.rsplit(".", 1)[-1]}
+    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        return _type_names(annotation.left) | _type_names(annotation.right)
+    if isinstance(annotation, ast.Subscript) and _type_names(annotation.value) & {
+        "Annotated",
+        "Optional",
+        "Union",
+    }:
+        inner = annotation.slice
+        if isinstance(inner, ast.Tuple):
+            annotated = "Annotated" in _type_names(annotation.value)
+            elements = inner.elts[:1] if annotated else inner.elts
+            return set().union(*(_type_names(e) for e in elements))
+        return _type_names(inner)
+    return set()
+
+
+def _is_getattr_of_the_service(node: ast.AST) -> bool:
+    """`getattr(<anything>, "case_purpose"[, default])`: the service's own getter's shape."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "getattr"
+        and len(node.args) >= 2
+        and isinstance(node.args[1], ast.Constant)
+        and node.args[1].value in ("case_purpose", "get_case_purpose")
+    )
 
 
 def _reaches_the_service(node: ast.expr, names: set[str]) -> bool:
     """Whether an expression is the purpose service, in any shape the codebase uses (the FS5 review,
-    M2): a name bound to it, an `….case_purpose` attribute (`request.app.state.case_purpose`), or
-    a `get_case_purpose(...)` call."""
+    M2): a name bound to it, an `….case_purpose` attribute (`request.app.state.case_purpose`), a
+    `getattr(…, "case_purpose")` call (the recheck, M2-R), or a `get_case_purpose(...)` call."""
+    if _is_getattr_of_the_service(node):
+        return True
     if isinstance(node, ast.Name):
         return node.id in names
     if isinstance(node, ast.Attribute):
@@ -118,13 +151,13 @@ def answer_callers_in_app(source: str) -> set[str]:
         names = {"case_purpose"}
         args = function.args
         for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
-            if _type_name(arg.annotation) in SERVICE_TYPES:
+            if _type_names(arg.annotation) & SERVICE_TYPES:
                 names.add(arg.arg)
         for node in ast.walk(function):
             if isinstance(node, ast.Assign) and _reaches_the_service(node.value, names):
                 names |= {t.id for t in node.targets if isinstance(t, ast.Name)}
             if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-                if _type_name(node.annotation) in SERVICE_TYPES or (
+                if _type_names(node.annotation) & SERVICE_TYPES or (
                     node.value is not None and _reaches_the_service(node.value, names)
                 ):
                     names.add(node.target.id)
@@ -141,12 +174,15 @@ def answer_callers_in_app(source: str) -> set[str]:
 
 def files_reaching_the_service(files: list[Path]) -> list[Path]:
     """The files that reach the purpose service without importing it: through `….case_purpose`
-    (`app.state`) or `get_case_purpose` (the FS5 review, M2)."""
+    (`app.state`), `getattr(…, "case_purpose")` (the recheck, M2-R) or `get_case_purpose` (the FS5
+    review, M2)."""
     out: list[Path] = []
     for path in files:
         for node in ast.walk(ast.parse(path.read_text())):
-            if (isinstance(node, ast.Attribute) and node.attr in ("case_purpose", "get_case_purpose")) or (
-                isinstance(node, ast.Name) and node.id == "get_case_purpose"
+            if (
+                (isinstance(node, ast.Attribute) and node.attr in ("case_purpose", "get_case_purpose"))
+                or (isinstance(node, ast.Name) and node.id == "get_case_purpose")
+                or _is_getattr_of_the_service(node)
             ):
                 out.append(path)
                 break
