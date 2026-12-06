@@ -1,9 +1,10 @@
 """A PNG writer on the standard library alone (SITE-STEP2, ADR-010 Amendment 3 decision 5).
 
-A site plan drawn on the server (a PDF page rendered by `pypdfium2`, a GeoTIFF's raster read by `tifffile`) is kept
-as a PNG, the one image format the site's proxy route and the map both read (`image_dimensions`). Writing it here,
-with `zlib`, adds no image library: 8-bit grey, RGB or RGBA, every scanline filter type 0, no interlace. Anything
-else is refused by name, never converted on a guess.
+A site plan drawn on the server (a PDF page rendered by `pypdfium2`, a GeoTIFF's raster read by
+`tifffile`) is kept as a PNG, the one image format the site's proxy route and the map both read
+(`image_dimensions`). Writing it here, with `zlib`, adds no image library: 8-bit grey, RGB or RGBA,
+every scanline filter type 0, no interlace. Anything else is refused by name, never converted on a
+guess.
 """
 
 from __future__ import annotations
@@ -27,7 +28,8 @@ def _chunk(kind: bytes, body: bytes) -> bytes:
 
 
 def encode_png(pixels: np.ndarray, *, level: int = 6) -> bytes:
-    """`pixels`, `uint8`, as (height, width) or (height, width, channels) with 1, 3 or 4 channels, as PNG bytes."""
+    """`pixels`, `uint8`, as (height, width) or (height, width, channels) with 1, 3 or 4
+    channels, as PNG bytes."""
     if pixels.dtype != np.uint8:
         raise PngRefused(f"only 8-bit pixels are written, not {pixels.dtype}")
     if pixels.ndim == 2:

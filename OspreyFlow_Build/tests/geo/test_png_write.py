@@ -10,7 +10,6 @@ import zlib
 
 import numpy as np
 import pytest
-
 from geo.image_dimensions import image_content_type, image_dimensions
 from geo.png_write import PngRefused, encode_png
 
@@ -33,8 +32,11 @@ def _chunks(data: bytes) -> list[tuple[bytes, bytes]]:
 def _decoded(data: bytes) -> tuple[int, int, int, int, np.ndarray]:
     """(width, height, bit depth, colour type, pixels) by the specification: filter type 0 on every row."""
     chunks = _chunks(data)
-    assert [k for k, _ in chunks][0] == b"IHDR" and [k for k, _ in chunks][-1] == b"IEND"
-    width, height, depth, colour, compression, filtering, interlace = struct.unpack(">IIBBBBB", chunks[0][1])
+    kinds = [k for k, _ in chunks]
+    assert kinds[0] == b"IHDR" and kinds[-1] == b"IEND"
+    width, height, depth, colour, compression, filtering, interlace = struct.unpack(
+        ">IIBBBBB", chunks[0][1]
+    )
     assert (compression, filtering, interlace) == (0, 0, 0)
     raw = zlib.decompress(b"".join(body for kind, body in chunks if kind == b"IDAT"))
     channels = {0: 1, 2: 3, 6: 4}[colour]
@@ -47,8 +49,12 @@ def _decoded(data: bytes) -> tuple[int, int, int, int, np.ndarray]:
     return width, height, depth, colour, np.stack(rows).reshape(height, width, channels)
 
 
-@pytest.mark.parametrize(("shape", "colour"), [((3, 5), 0), ((3, 5, 3), 2), ((3, 5, 4), 6)])
-def test_each_kind_of_pixels_is_written_as_the_specification_reads_it(shape: tuple[int, ...], colour: int) -> None:
+@pytest.mark.parametrize(
+    ("shape", "colour"), [((3, 5), 0), ((3, 5, 3), 2), ((3, 5, 4), 6)]
+)
+def test_each_kind_of_pixels_is_written_as_the_specification_reads_it(
+    shape: tuple[int, ...], colour: int
+) -> None:
     pixels = (np.arange(int(np.prod(shape))) % 251).astype(np.uint8).reshape(shape)
     data = encode_png(pixels)
     width, height, depth, written_colour, read = _decoded(data)
