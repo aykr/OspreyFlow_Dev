@@ -47,7 +47,10 @@ export function codeProblems(code: string, handling: Record<string, unknown>, pe
   const held = (SCHEME.handling_codes as Record<string, { dissemination: string }>)[code];
   if (held === undefined) return [`the handling code ${code} is not one of the ${SCHEME.name} handling scheme's codes`];
   if (held.dissemination !== "restricted") return [];
-  if ((person.receivableCodes ?? []).includes(code) && [handling["owning_unit"], handling["originator"]].includes("unit-1")) return [];
+  // Where a column names a unit part, every unit a cell may name (`units`) must be the person's too (the M1 re-check's S1).
+  const columns = (handling["handling_columns"] ?? {}) as Record<string, unknown>;
+  const cellUnits = "owning_unit" in columns || "originator" in columns ? (Array.isArray(handling["units"]) ? (handling["units"] as unknown[]) : [null]) : [];
+  if ((person.receivableCodes ?? []).includes(code) && [handling["owning_unit"], handling["originator"]].includes("unit-1") && cellUnits.every((u) => u === "unit-1")) return [];
   return [`the handling code ${code} is restricted to those who receive it, in the rows' own unit, and you may not read rows given it: a source's rows are never given a code the person declaring it could not read`];
 }
 
@@ -149,7 +152,7 @@ export function answerGovernance(res: ServerResponse, asked: GovernanceAsked): b
       problems.push(`the handling code is left out, which would remove the source's code ${currentCode}: an edit never removes a handling code`);
     } else if (typeof code === "string" && code !== "") {
       const kept = found["handling"] as Record<string, unknown>;
-      const moved = ["owning_unit", "originator"].some((u) => handling[u] !== kept[u]);
+      const moved = ["owning_unit", "originator", "units", "handling_columns"].some((u) => JSON.stringify(handling[u]) !== JSON.stringify(kept[u]));
       if (code !== currentCode || moved) problems.push(...codeProblems(code, handling, person));
     }
     if (problems.length > 0) return json(res, 422, { error: "governance_marking_refused", problems });

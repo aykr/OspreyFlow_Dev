@@ -43445,14 +43445,15 @@ could not register a `P` source unless `P` was in their list (the leaves review'
    - a code the scheme does not hold is refused: "the handling code {code} is not one of the {scheme} handling scheme's codes";
    - an open code (any dissemination but `restricted`: in UK-LE, `P` and `C`) passes, whatever the person receives;
    - a restricted code passes only when it is one of the person's `receivable_handling_codes` **and** the rows' own unit (the
-     handling's `owning_unit` or `originator`) is the person's: otherwise "the handling code {code} is restricted to those who
+     handling's `owning_unit` or `originator`) is the person's, **and**, where `handling_columns` names a unit part (so a row's
+     unit is read from a cell, any unit of `units`), every unit in `units` is the person's (the M1 re-check's S1): otherwise "the handling code {code} is restricted to those who
      receive it, in the rows' own unit, and you may not read rows given it: a source's rows are never given a code the person
      declaring it could not read".
 
    The refusal is the route's existing 422 `governance_marking_refused`. Every problem is told at once, with the marking's
    (`governance_marking_problems`).
 2. **Only a code the edit changes is judged**, as only a marking the edit changes is, or a code whose units the edit changes (a
-   restricted code's readers depend on them). A code kept as the source has it, on the same units, is not newly refused, so a
+   restricted code's readers depend on them: `owning_unit`, `originator`, `units` and `handling_columns`). A code kept as the source has it, on the same units, is not newly refused, so a
    source given a code before this amendment stays editable in its other declarations. **An edit never removes a source's code**
    (the conductor's ruling S-R1, 6 December 2026): removing it is a loosening, refused as a lowered marking is ("an edit never
    lowers a marking") and as `HandlingLoosenedError` refuses a pipeline's: "the handling code is left out, which would remove the
@@ -43473,7 +43474,9 @@ judged for being less restrictive: the scheme orders classifications, not handli
 **Tests that would fail** (rules 4, 12 and 15):
 - `tests/services/api/test_governance_edit_marking.py`:
   - refused: `test_a_restricted_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written`,
-    `test_a_restricted_code_for_another_units_rows_is_refused`, `test_a_code_the_scheme_does_not_hold_is_refused`,
+    `test_a_restricted_code_for_another_units_rows_is_refused`,
+    `test_a_restricted_code_on_rows_a_column_may_put_in_another_unit_is_refused`,
+    `test_a_code_the_scheme_does_not_hold_is_refused`,
     `test_a_kept_restricted_code_moved_to_another_units_rows_is_judged`,
     `test_an_edit_that_removes_the_handling_code_is_refused_as_a_loosening`,
     `test_a_registration_with_a_code_the_registrant_may_not_receive_is_refused`;

@@ -195,7 +195,7 @@ def handling_code_problems(
             f"the handling code is left out, which would remove the source's code {kept}: an edit "
             "never removes a handling code"
         ]
-    units = ("owning_unit", "originator")
+    units = ("owning_unit", "originator", "units", "handling_columns")
     if code == kept and all(handling.get(u) == source.handling.get(u) for u in units):
         return []
     return received_code_problems(handling, principal, scheme)
@@ -209,17 +209,25 @@ def received_code_problems(
     (`ontology.handling.principal_may_view`). A code the scheme does not hold is refused; an open
     code (any dissemination but `restricted`: in UK-LE, P and C) is readable by anyone cleared, so
     it passes; a restricted code must be one the person receives, with the rows' own unit (owning
-    unit or originator) theirs. The edit's check, and the registration's (the conductor's ruling
-    Q2)."""
+    unit or originator) theirs; and where `handling_columns` names a unit part, every unit in
+    `units` (those a cell may name) theirs too (the M1 re-check's S1). The edit's check, and the
+    registration's (the conductor's ruling Q2)."""
     code = str(handling.get("handling_code"))
     held = scheme.handling_codes.get(code)
     if held is None:
         return [f"the handling code {code} is not one of the {scheme.name} handling scheme's codes"]
     if held.dissemination != "restricted":
         return []
-    if code in (principal.receivable_handling_codes or []) and principal.org_unit in (
-        handling.get("owning_unit"),
-        handling.get("originator"),
+    columns = handling.get("handling_columns") or {}
+    column_units = (
+        list(handling.get("units") or [None])
+        if isinstance(columns, dict) and {"owning_unit", "originator"} & set(columns)
+        else []
+    )
+    if (
+        code in (principal.receivable_handling_codes or [])
+        and principal.org_unit in (handling.get("owning_unit"), handling.get("originator"))
+        and all(u == principal.org_unit for u in column_units)
     ):
         return []
     return [
