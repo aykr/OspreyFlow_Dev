@@ -152,6 +152,10 @@ def _writes(d: str) -> list[tuple[str, str, Any]]:
         ("POST", f"/dossiers/{d}/close", {"status": "supported"}),
         ("PUT", f"/dossiers/{d}/question", {"question_id": None}),
         ("POST", f"/dossiers/{d}/restore", {"version": 1}),
+        # Review S4 (FS4): the publishing routes, in every sweep that walks the writes.
+        ("POST", f"/dossiers/{d}/publish", None),
+        ("POST", f"/dossiers/{d}/publications/1/withdraw", {"reason": "Superseded."}),
+        ("POST", f"/dossiers/{d}/reopen", None),
     ]
 
 
@@ -190,7 +194,8 @@ def test_a_reports_viewer_is_refused_by_the_right_on_every_route(rig: _Rig) -> N
     for method, path, body in _reads(d) + _writes(d):
         answer = _send(rig.client, method, path, body)
         assert answer.status_code == 403, path
-        assert answer.json()["detail"]["error"] == "right_required", path
+        detail = answer.json()["detail"]
+        assert isinstance(detail, dict) and detail.get("error") == "right_required", (path, detail)
 
 
 def test_a_dossier_you_cannot_read_is_missing_on_every_route(rig: _Rig) -> None:
@@ -315,8 +320,12 @@ def test_publishing_routes_keep_their_levels_rights_and_the_hidden_dossier_missi
         assert (answer.status_code, answer.json()) == (404, absent), path
     assert rig.client.get(f"{C}/published/dossiers").json()["published"] == []
     rig.as_(VIEWER)
-    for path in (f"/dossiers/{hidden}/publish", f"/dossiers/{hidden}/reopen"):
-        assert _send(rig.client, "POST", path, None).status_code == 403, path
+    for path, body in (
+        (f"/dossiers/{hidden}/publish", None),
+        (f"/dossiers/{hidden}/reopen", None),
+        (f"/dossiers/{hidden}/publications/3/withdraw", {"reason": "No"}),  # review S4
+    ):
+        assert _send(rig.client, "POST", path, body).status_code == 403, path
     rig.as_(STRANGER)
     for path in ("/published/dossiers", f"/published/dossiers/{hidden}"):
         assert _send(rig.client, "GET", path, None).status_code == 404, path
