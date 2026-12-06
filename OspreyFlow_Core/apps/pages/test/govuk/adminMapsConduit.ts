@@ -47,6 +47,10 @@ export interface Canned {
 export interface MapsConduitOptions {
   readers: Reader[];
   view?: Record<string, unknown>;
+  /** M2: the site plans the reader's units hold at their clearance, as `GET /v1/admin/maps/site-plans` lists them; a canned answer
+   * for that read instead (a failure). */
+  sitePlans?: Record<string, unknown>[];
+  plansAnswer?: Canned;
   /** M1b: a tile file the Conduit would refuse when its header is read (`check_tile_file`), by name, with its words. */
   untiled?: Record<string, string>;
   answers?: Partial<Record<"view" | "history" | "rights", Canned>>;
@@ -208,7 +212,14 @@ function areaRefusal(a: unknown, i: number): string | null {
 
 export const PREFETCH_RUNNING = "Prefetch is already running.";
 
+/** M2: the world's site plans, both synthetic: one pinned, in a case the reader holds; one not, its maker unnamed, its case not theirs. */
+export const SITE_PLANS: Record<string, unknown>[] = [
+  { id: "site-fenwick", label: "Fenwick Moor: the site plan", unit: "unit-north", added_by: "Priya Shah", added_at: "2026-11-20T10:00:00Z", pinned: true, case: "Fenwick Moor throw-overs" },
+  { id: "site-harwood", label: "Harwood Grange: the site plan", unit: "unit-north", added_by: null, added_at: "2026-11-22T09:00:00Z", pinned: false, case: null },
+];
+
 export async function mapsConduit(options: MapsConduitOptions): Promise<MapsConduit> {
+  const plans: Record<string, unknown>[] = [...(options.sitePlans ?? SITE_PLANS)].map((p) => ({ ...p }));
   const calls: Call[] = [];
   const view = structuredClone(options.view ?? mapsViewBody());
   let writeAnswer = options.writeAnswer;
@@ -384,6 +395,26 @@ export async function mapsConduit(options: MapsConduitOptions): Promise<MapsCond
     const path = new URL(req.url ?? "/", "http://fixture").pathname;
     if (operate(req, send, path, body)) return;
     if (write(req, send, path, body)) return;
+    // M2: Admin › Maps' site plans, as `admin_site_plans_route` and `admin_remove_site_plan_route` answer: the right first; then the
+    // plans the reader's units hold at their clearance (the world's list); a plan not in that list is one 404, whatever the reason.
+    const planPath = /^\/v1\/admin\/maps\/site-plans(?:\/([^/]+))?$/.exec(path);
+    if (planPath) {
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: "Not authenticated" });
+      if (!reader.rights.includes(MANAGE_GEOSPATIAL)) return send(403, { detail: { error: "right_required", right: MANAGE_GEOSPATIAL } });
+      if (planPath[1] === undefined) {
+        if (req.method !== "GET") return send(405, { detail: "Method Not Allowed" });
+        if (options.plansAnswer) return send(options.plansAnswer.status, options.plansAnswer.body);
+        return send(200, { plans: plans });
+      }
+      if (req.method !== "DELETE") return send(405, { detail: "Method Not Allowed" });
+      const at = plans.findIndex((p) => p["id"] === decodeURIComponent(planPath[1] as string));
+      if (at < 0) return send(404, { detail: "not_found" });
+      plans.splice(at, 1);
+      return send(200, { removed: decodeURIComponent(planPath[1] as string) });
+    }
     const reads: Record<string, "view" | "history" | "rights"> = { "/v1/admin/maps": "view", "/v1/admin/maps/history": "history", "/v1/me/rights": "rights" };
     const read = reads[path];
     if (!read) return send(404, { detail: "Not Found" });

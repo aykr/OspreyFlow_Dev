@@ -14,6 +14,9 @@
  *  - Add a base map with a free address, without the map folder's files, or with no Check it and add it          -> MG37
  *  - a file's base map not sent from the file, or the Conduit's refusal of a file that is not tiles lost          -> MG38
  *  - a base map sent without a name, a file, a credit or a licence                                               -> MG39
+ *  - the site plans not listed, an id drawn for who added one, or a case named the reader does not hold           -> MG40
+ *  - a failed site plans read drawn as none                                                                       -> MG41
+ *  - a plan removed without its question, or a plan not in the reader's list offered for removal                  -> MG42
  */
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
@@ -201,5 +204,48 @@ describe("Add a base map as the 6 December prototype (M1b)", () => {
       expect(textOf(mainOf(res.text)), field).toContain(words);
     }
     expect(w.conduit.calls.filter((c) => c.method === "POST")).toEqual([]);
+  });
+});
+
+describe("Admin › Maps' site plans (M2)", () => {
+  const PLANS = "Site plans";
+  it("MG40: the site plans of the reader's units: each its name, unit, who added it and when, whether it is pinned, its case where the reader holds it, and Remove; how plans are added said", async () => {
+    const res = await getAs(await world(), SECTION);
+    expect(res.status).toBe(200);
+    expect(mainOf(res.text)).toContain("<h2>Site plans</h2>");
+    expect(textOf(mainOf(res.text))).toContain("Plans of a site, pinned onto a base map by three points. People add them in a case, in Maps and sites, with the right Add site plans; here you can see them all and remove one.");
+    expect(rowsOf(res.text, PLANS)).toEqual([
+      ["Fenwick Moor: the site plan", "unit-north", "Priya Shah, 20 Nov 2026", "Pinned by three points", "Fenwick Moor throw-overs", "Remove Fenwick Moor: the site plan"],
+      ["Harwood Grange: the site plan", "unit-north", "22 Nov 2026", "Not pinned yet", "A case not in your list", "Remove Harwood Grange: the site plan"],
+    ]);
+    expect(mainOf(res.text)).toContain('href="/admin?section=maps&amp;plan=site-fenwick&amp;action=remove"');
+    expect(mainOf(res.text)).toMatch(/<a href="\/cases"[^>]*>Add a site plan in a case<\/a>/);
+  });
+
+  it("MG41: a site plans read that fails is said in its place, never as none; the base maps are drawn all the same", async () => {
+    const res = await getAs(await world({ plansAnswer: { status: 503, body: {} } }), SECTION);
+    expect(res.status).toBe(200);
+    expect(textOf(mainOf(res.text))).toContain("The site plans could not be read just now. Try again in a few minutes.");
+    expect(rowsOf(res.text, PLANS)).toEqual([]);
+    expect(rowsOf(res.text, "Base maps").length).toBe(3);
+  });
+
+  it("MG42: a plan is removed after its question: the question says what happens to its case and its file; Remove sends one DELETE, then the section and its banner; a plan not in the list is the 404 page", async () => {
+    const w = await world();
+    const ASK = `${SECTION}&plan=site-fenwick&action=remove`;
+    const question = await getAs(w, ASK);
+    expect(question.status).toBe(200);
+    expect(frameOf(question.text)).toEqual({ back: "Maps", caption: "Maps", h1: "Remove Fenwick Moor: the site plan?" });
+    expect(textOf(mainOf(question.text))).toContain("It leaves its case at once. Its file is kept for 30 days, then deleted. The audit log records who removed it.");
+    expect(mainOf(question.text)).toMatch(/<button\b[^>]*>\s*Remove the site plan\s*<\/button>/);
+    const sent = await request(w.app).post(ASK).set("Cookie", w.cookie).type("form").send({ _csrf: csrfOf(question.text), confirm: "yes" });
+    expect(sent.status).toBe(303);
+    expect(sent.headers["location"]).toBe(SECTION);
+    expect(w.conduit.calls.filter((c) => c.method === "DELETE").map((c) => c.url)).toEqual(["/v1/admin/maps/site-plans/site-fenwick"]);
+    const after = await getAs(w, SECTION);
+    expect(textOf(mainOf(after.text))).toContain("Fenwick Moor: the site plan is removed.");
+    expect(rowsOf(after.text, PLANS).map((r) => r[0])).toEqual(["Harwood Grange: the site plan"]);
+    expect((await getAs(w, `${SECTION}&plan=site-nobody&action=remove`)).status).toBe(404);
+    expect((await getAs(w, `${SECTION}&plan=site-fenwick&action=remove`)).status).toBe(404);
   });
 });
