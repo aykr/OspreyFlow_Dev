@@ -459,7 +459,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       heat,
       parts: partViews,
     };
-    res.render("case-map", context(opened.heading, view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring, drawnBoundary.shapes, partData), draws: true }));
+    res.render("case-map", context(opened.heading, view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring, drawnBoundary.shapes, partData), draws: true, caseHeading: true }));
   } catch (error) {
     if (error instanceof Ended) return ended();
     if (error instanceof Unreadable) return unreadable();

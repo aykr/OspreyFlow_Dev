@@ -14,7 +14,7 @@ import type { Assets } from "./helpServer.js";
 import { openCases, withCases } from "./casesServer.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
-import { CASE_BAR_STOPS, caseNavStops } from "../support/caseBar.js";
+import { CASE_BAR_STOPS, NAV_SEARCH_STOPS, caseNavStops } from "../support/caseBar.js";
 
 const CASE = "k-harbour";
 // Batch 2 (REQ-053): "Seeded" is said as what was done.
@@ -22,9 +22,9 @@ const RESTORE = "Restore the step Started the graph from an item, 2 Oct 2026 09:
 
 /** The history page's stops: the skip link, the sign-out, the one step's *Restore*, the ways back. */
 // The frame's stops as every GOV.UK walk lists them since the 0.7.5 foundation (stale here until batch 2).
-export const HISTORY_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const HISTORY_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The asking page's: the button, then *Cancel*. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
+export const ASK_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops(null), "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
 
 /** The focused element as `tabOrder` names it. */
 const focusedStop = (page: Page): Promise<string> =>
@@ -73,6 +73,6 @@ export async function walkHistory(page: Page, assets: Assets): Promise<void> {
     await tabTo(page, "button: Restore the graph");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${base}/cases/graph?case=${CASE}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
+    await expect(page.getByRole("heading", { level: 2, name: "Live graph: Harbour watch", exact: true })).toBeVisible();
   });
 }

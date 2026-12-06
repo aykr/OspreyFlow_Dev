@@ -33,7 +33,8 @@ describe("Whiteboards (R50 C, words only)", () => {
   it("B8W1: the boards' page is titled Whiteboards, its heading and its table's caption", async () => {
     const page = await openPage("/cases/boards?case=c-quay", { recording: "batch8-boards" });
     const d = new JSDOM(page.html).window.document;
-    expect(words(d.querySelector("main h1"))).toBe("Whiteboards in this case");
+    // FE1 (the owner's ruling (b)): the case's name is the view's h1; the page's own name its h2, after the case's header.
+    expect(words(d.querySelector("main .app-case-header ~ h2"))).toBe("Whiteboards in this case");
     expect(d.title.startsWith("Whiteboards in this case")).toBe(true);
     expect(page.text).not.toMatch(/drawing board/i);
     await checkPage(page);

@@ -26,7 +26,7 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("table", { name: "Whiteboards in this case" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
       await openBoards(page, base, QUAY_PATH);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
+      await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
       await expect(page.getByRole("table", { name: "Drawn items on this board" })).toBeVisible();
       await expect(page.getByRole("table", { name: "Loaded items on this board" })).toBeVisible();
       await expect(page.getByRole("table", { name: "Links on this board" })).toBeVisible();
@@ -42,11 +42,11 @@ test.describe("the boards page with scripts switched off", () => {
       await openBoards(page, base);
       await page.getByRole("link", { name: "Empty start" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Empty start");
+      await expect(page.getByRole("heading", { level: 2, name: "Empty start", exact: true })).toBeVisible();
       await expect(page.getByText("No items are shown on this board.")).toBeVisible();
       await page.getByRole("link", { name: "Back to this case's boards" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
+      await expect(page.getByRole("heading", { level: 2, name: "Whiteboards in this case", exact: true })).toBeVisible();
       await page.getByRole("link", { name: "Back to this case" }).focus();
       await page.keyboard.press("Enter");
       // The case's page is About this case, its name the caption above the heading (R54).
@@ -54,7 +54,7 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
+      await expect(page.getByRole("heading", { level: 2, name: "Whiteboards in this case", exact: true })).toBeVisible();
       await page.getByRole("link", { name: "Back to Home" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
@@ -68,7 +68,7 @@ test.describe("the boards page with scripts switched off", () => {
       await page.getByRole("textbox", { name: "Board name" }).focus();
       await page.keyboard.type("Supply routes");
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Supply routes");
+      await expect(page.getByRole("heading", { level: 2, name: "Supply routes", exact: true })).toBeVisible();
       await openBoards(page, base, EMPTY_PATH);
       await page.getByRole("button", { name: "Share with the case" }).focus();
       await page.keyboard.press("Enter");
@@ -92,7 +92,7 @@ test.describe("the boards page with scripts switched off", () => {
         await page.getByRole("textbox", { name: "Board name" }).fill("From the berths");
         await page.getByRole("radio", { name: "The items in the saved view Night berths" }).check();
         await page.getByRole("button", { name: "Make the board" }).click();
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("From the berths");
+        await expect(page.getByRole("heading", { level: 2, name: "From the berths", exact: true })).toBeVisible();
         await expect(page.getByRole("table", { name: "Loaded items on this board" }).getByRole("rowheader")).toHaveText([/^Evening Tide/]);
       },
       DRAWS,

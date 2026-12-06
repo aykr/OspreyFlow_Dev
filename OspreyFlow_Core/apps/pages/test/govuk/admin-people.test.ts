@@ -691,8 +691,8 @@ describe("the People list (the govuk tree)", () => {
     const stops = focusable(res.text);
     // The Admin side navigation's links come after the frame's header (slice AD3c, scenario AX14): People, then Roles (slice AD3f1).
     // Each person's name is a link to their page since slice AD3e1, in the table's order.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "People and roles", "Roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, PATH, "/admin?section=roles", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "", "Search", "Your account", "Sign out", "People and roles", "Roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", undefined, undefined, "/account", undefined, PATH, "/admin?section=roles", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));

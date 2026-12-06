@@ -278,15 +278,15 @@ test.describe("the board module with scripts", () => {
         await page.keyboard.type("ab");
         await page.keyboard.press("Backspace");
         await expect(search).toHaveValue("a");
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
+        await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
         await item(page, "Tall man").focus();
         await page.keyboard.press("Backspace");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Withdraw Tall man?");
         await page.goBack();
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
+        await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
         await item(page, "Evening Tide").focus();
         await page.keyboard.press("Delete");
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
+        await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
         await expect(item(page, "Evening Tide")).toBeFocused();
         await item(page, "Tall man").focus();
         await page.keyboard.press("Delete");

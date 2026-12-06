@@ -20,7 +20,7 @@ import type { Assets } from "../helpServer.js";
 import { ALL_PAGES } from "../../../server/allPages.js";
 import { partTexts } from "../../support/caseParts.js";
 import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
-import { CASE_BAR_STOPS_BY_LABEL, caseNavStops } from "../../support/caseBar.js";
+import { CASE_BAR_STOPS_BY_LABEL, NAV_SEARCH_STOPS_BY_LABEL, caseNavStops } from "../../support/caseBar.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -199,11 +199,11 @@ test.describe("New case by keyboard", () => {
         // The Generic header's home link (FRAME_SKETCH_v3), then the frame's places (slice HM2), named by its task since H1.
         await tabTo(page, "a: Home");
         await tabTo(page, "a: Analyse networks");
-        await tabTo(page, "a: Your account");
-        await tabTo(page, "button: Sign out");
-        // The context bar's search of your cases (the owner's ruling (a)): its labelled box, then Search.
+        // The frame's search of your cases (the owner's ruling (a)), in the service navigation row before the account (FE1, R96).
         await tabTo(page, "input: Search your cases");
         await tabTo(page, "button: Search");
+        await tabTo(page, "a: Your account");
+        await tabTo(page, "button: Sign out");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
         // The data question is one stop, its checked radio; the arrow keys choose within it, and back again.
@@ -267,9 +267,11 @@ test.describe("New case by keyboard", () => {
         // The Generic header's home link (FRAME_SKETCH_v3), then the frame's places (slice HM2), named by its task since H1.
         await tabTo(page, "a: Home");
         await tabTo(page, "a: Analyse networks");
+        // The frame's Search, in the service navigation row before the account (FE1, R96).
+        for (const stop of NAV_SEARCH_STOPS_BY_LABEL) await tabTo(page, stop);
         await tabTo(page, "a: Your account");
         await tabTo(page, "button: Sign out");
-        // The case bar (0.7.5 batch 8): the words box, Search and Ask.
+        // The case bar (0.7.5 batch 8): where you are, Ask and About this case.
         for (const stop of CASE_BAR_STOPS_BY_LABEL) await tabTo(page, stop);
         // The case's own navigation (FE2), About this case being no view of its own.
         for (const stop of caseNavStops(null)) await tabTo(page, stop);
@@ -377,7 +379,7 @@ test.describe("a case's saved views with scripts", () => {
       await page.keyboard.press("Enter");
       // The way back opens the case's graph, which every reader of the case may open (the sweep, B8S1).
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
+      await expect(page.getByRole("heading", { level: 2, name: "Live graph: Harbour watch", exact: true })).toBeVisible();
     });
   });
   test("CK11 (CS84): Tab reaches the checked radio, an arrow key chooses another, and Enter on the button changes what the case reads", async ({ page }) => {

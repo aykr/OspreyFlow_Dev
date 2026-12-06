@@ -56,7 +56,8 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     const row = doc.querySelector("main .live-graph__title-row");
     expect(row).not.toBeNull();
     const parts = Array.from(row?.children ?? []);
-    expect(parts.map((p) => p.tagName.toLowerCase())).toEqual(["h1", "nav"]);
+    // FE1 (the owner's ruling (b)): on a view's own page the case's name is the h1, so the graph's own title is an h2.
+    expect(parts.map((p) => p.tagName.toLowerCase())).toEqual(["h2", "nav"]);
     expect(parts[0]?.textContent).toBe("Live graph: Harbour inquiry");
     expect(parts[1]?.classList.contains("live-graph__tools")).toBe(true);
     // The Graph | Map switch is the case's views' tabs now (FE2), above the title row, with no switch of its own.

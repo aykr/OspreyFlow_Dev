@@ -73,10 +73,11 @@ function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/c
   const bar = d.querySelector(`.app-context-bar ${BAR}`);
   expect(bar, `${name}: no case bar`).not.toBeNull();
   // Above the page's own heading, as in the sketch.
-  const h1 = main.querySelector("h1") as Element;
+  // FE1 (ruling (b)): on a view's own page the h1 is the case's name, at the top of the main landmark; elsewhere the page's own.
+  const h1 = (main.querySelector("h1") ?? d.querySelector("h1")) as Element;
   expect(bar?.compareDocumentPosition(h1) && (bar.compareDocumentPosition(h1) & 4) !== 0, `${name}: the bar is not above the h1`).toBe(true);
-  // The one search landmark, a GET form to the case's search.
-  const form = bar?.closest("form") ?? bar?.querySelector("form");
+  // The one search landmark, a GET form to the case's search: the frame's, in the service navigation row since FE1 (R96).
+  const form = d.querySelector(".govuk-service-navigation form[role='search']");
   expect(form?.getAttribute("role"), name).toBe("search");
   expect(d.querySelectorAll("[role='search'], search")).toHaveLength(1);
   expect(form?.getAttribute("method")?.toLowerCase()).toBe("get");

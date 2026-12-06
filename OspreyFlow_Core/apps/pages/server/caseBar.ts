@@ -125,7 +125,10 @@ export function caseBarInFrame(): RequestHandler {
       // FE2: the case's own navigation (views as tabs, This case's links), on the same pages as the bar, drawn by the frame.
       const served = (req.app?.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
       const tabs = caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined));
-      render(view, { ...opts, caseBar: { ...bar, askHref, askPanelOpen, tabs, ...about } }, cb);
+      // FE1 (the owner's ruling (b) of 6 December 2026): on a view's own page (its render says `caseHeading`) whose tab is current, the
+      // case's name is the page's one h1 and the page's own name an h2; every other case page keeps its own h1. The title is the page's.
+      const caseHeading = opts["caseHeading"] === true && tabs.views.some((v) => v.current);
+      render(view, { ...opts, caseBar: { ...bar, askHref, askPanelOpen, tabs, caseHeading, ...about } }, cb);
     }) as typeof res.render;
     next();
   };

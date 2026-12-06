@@ -19,7 +19,7 @@ test.use({ javaScriptEnabled: false });
 test("GL1: the sentence and the saved views as links; no canvas and no stream; a view's link opens its own page", async ({ page }) => {
   await withLive(assets, async ({ base, streams }) => {
     await openLive(page, base);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
+    await expect(page.getByRole("heading", { level: 2, name: "Live graph: Harbour watch", exact: true })).toBeVisible();
     await expect(page.getByText("The live graph needs scripts switched on.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Quay sketch" })).toHaveAttribute("href", "/cases/views?case=k-harbour&view=k-quay");
     await expect(page.getByRole("application")).toHaveCount(0);

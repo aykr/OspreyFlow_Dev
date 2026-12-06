@@ -240,7 +240,7 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
     // A person without a right a new board needs is told which, and whom to ask (REQ-044), in place of the form.
     const missing = mayMake === false && rights?.status === 200 ? missingMakeRight(rights.json) : undefined;
     const noMake = missing === undefined ? undefined : BOARDS_WORDS.needsRightToMake(missing);
-    res.render("boards", context(BOARDS_WORDS.listTitle, view, { make, rightsUnread: mayMake === undefined, noMake, deleted }));
+    res.render("boards", context(BOARDS_WORDS.listTitle, view, { make, rightsUnread: mayMake === undefined, noMake, deleted, caseHeading: true }));
     return;
   }
 
@@ -281,7 +281,7 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   if (view.module && view.draw && view.draw.mine.length > 0) {
     req.session.dropping = { board: `${caseId}\n${boardId as string}`, labels: Object.fromEntries(view.draw.mine.map((m) => [m.elementId, m.label])) };
   }
-  res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined, pictures, picturesUnread: pictures === undefined, promotions, promotionsUnread: promotions === undefined, ...moduled, saidMore: said?.board === `${caseId}\n${boardId as string}` ? said.more : undefined, saidList: said?.board === `${caseId}\n${boardId as string}` ? said.list : undefined, arranged: req.session.boardArranged?.[`${caseId}\n${boardId as string}`], undo: undoSaid(view, req.session.boardUndo?.[`${caseId}\n${boardId as string}`]) }));
+  res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined, pictures, picturesUnread: pictures === undefined, promotions, promotionsUnread: promotions === undefined, ...moduled, saidMore: said?.board === `${caseId}\n${boardId as string}` ? said.more : undefined, saidList: said?.board === `${caseId}\n${boardId as string}` ? said.list : undefined, arranged: req.session.boardArranged?.[`${caseId}\n${boardId as string}`], undo: undoSaid(view, req.session.boardUndo?.[`${caseId}\n${boardId as string}`]), caseHeading: true }));
 }
 
 /** What the board's Undo says it will take back, offered only to one who may draw on the board and only while there is a step kept. */

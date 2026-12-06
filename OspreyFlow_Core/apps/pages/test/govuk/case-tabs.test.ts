@@ -101,6 +101,45 @@ describe("the case's own navigation (FE2)", () => {
     }
   });
 
+  // FE1, the owner's ruling (b) of 6 December 2026 (`ANSWER_0139_AND_0237_2026-12-06.md`): on the views' tabs the case's name is the
+  // page's one main heading and the page's own name a second-level heading; every other case page keeps its own main heading; the
+  // browser's title is unchanged.
+  const headings = (d: Document): string[] => Array.from(d.querySelectorAll("h1, h2")).map((h) => `${h.tagName.toLowerCase()}: ${words(h)}`);
+  it("CT6: each view's page: the case's name its one h1, in the case's header; the page's own name the h2 after it; the title unchanged", async () => {
+    for (const [path, rec] of [
+      ["/cases/timeline?case=c-quay", "timeline-days"],
+      ["/cases/graph?case=c-harbour", "graph"],
+      ["/cases/map?case=c-quay&view=v-quay", "batch8-case-map"],
+      ["/cases/boards?case=c-quay", "batch8-boards"],
+    ] as const) {
+      const d = doc((await openPage(path, { recording: rec })).html);
+      const h1s = Array.from(d.querySelectorAll("h1"));
+      expect(h1s, path).toHaveLength(1);
+      const h1 = h1s[0] as Element;
+      expect(h1.matches("main .app-case-header > h1.app-case-header__name"), path).toBe(true);
+      expect(words(h1), path).not.toBe("");
+      const own = Array.from(d.querySelectorAll("main h2")).find((h) => (h1.compareDocumentPosition(h) & 4) === 4 && h.closest(".app-case-header") === null);
+      expect(own, path).toBeDefined();
+      // The title is the page's own, as before: its own name, never the case's alone.
+      const title = words(d.querySelector("title"));
+      expect(title.startsWith(words(own)), `${path}: ${title} / ${headings(d).join(" | ")}`).toBe(true);
+    }
+  });
+
+  it("CT7: every other case page keeps its own h1, and the case's name there is no heading", async () => {
+    for (const [path, rec] of [
+      ["/cases/sites?case=c-harbour", "sites-list"],
+      ["/cases/sites?case=c-harbour&site=site-annex", "sites-above-clearance"],
+    ] as const) {
+      const d = doc((await openPage(path, { recording: rec })).html);
+      const h1s = Array.from(d.querySelectorAll("h1"));
+      expect(h1s, path).toHaveLength(1);
+      expect((h1s[0] as Element).closest(".app-case-header"), path).toBeNull();
+      const name = d.querySelector("main .app-case-header__name");
+      if (name) expect(name.tagName.toLowerCase(), path).toBe("div");
+    }
+  });
+
   it("CT5: the graph's page with dates gives them to its Map tab", async () => {
     const graph = await openPage("/cases/graph?case=c-harbour&from=2026-03-01&to=2026-03-31", { recording: "graph-timeline" });
     expect(graph.status).toBe(200);

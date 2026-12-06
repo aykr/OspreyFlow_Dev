@@ -52,7 +52,7 @@
 
 /* A: one title row: the case's title, the Graph | Map switch, and the jumps on one line, More tools opening over the page. */
 .live-graph__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-24); margin: 0 0 var(--sp-8); }
-.live-graph__title-row > h1 { margin: 0; font-size: var(--fs-23); line-height: var(--lh-23); }
+.live-graph__title-row > h1, .live-graph__title-row > h2 { margin: 0; font-size: var(--fs-23); line-height: var(--lh-23); }
 .live-graph__title-row .app-graph-map-switch__list { margin: 0; }
 .live-graph__tools { flex: 1 1 24rem; font-size: var(--fs-16); line-height: var(--lh-16); }
 .live-graph__jumps-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-16); list-style: none; margin: 0; padding: 0; }

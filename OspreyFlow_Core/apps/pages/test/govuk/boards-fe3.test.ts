@@ -535,6 +535,17 @@ describe("one step undone, and Delete (FE3; the owner's ruling of 6 December)", 
     expect(writes(w.conduit.calls)).toEqual([]);
   });
 
+  it("BF15: a board whose case's name is not drawn keeps its own h1, never none; a page asking about one item keeps its own h1 (FE1, ruling (b))", async () => {
+    const w = await world();
+    const board = new JSDOM((await getAs(w, BOARD)).text).window.document;
+    // This fixture serves no case list, so the frame draws no case's name: the board's own name stays the page's one h1, never none.
+    // With the name drawn, the case's name is the h1 and the board's an h2 (`case-tabs.test.ts` CT6; `keyboard/board-module.spec.ts`).
+    expect(board.querySelector(".app-case-header__name")).toBeNull();
+    expect(Array.from(board.querySelectorAll("h1")).map(words)).toEqual(["Quay sketch"]);
+    const asked = new JSDOM((await getAs(w, `${BOARD}&withdraw=i-tall`)).text).window.document;
+    expect(Array.from(asked.querySelectorAll("h1")).map(words)).toEqual(["Withdraw Tall man?"]);
+  });
+
   it("BF13: the module's data names each of the reader's own items' Withdraw page, for the Delete key, and no other's; the hint says Ctrl+Z and Delete", async () => {
     const w = await world();
     const d = mainOf((await getAs(w, BOARD)).text);

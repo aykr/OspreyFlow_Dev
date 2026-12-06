@@ -24,8 +24,8 @@ const LIST_STOPS = [
   // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last. This reader holds the gate.
   "a: Analyse networks",
   "a: Rules and alerts",
-  "a: Your account",
-  "button: Sign out", "input: ", "button: Search",
+  "input: ", "button: Search",
+  "a: Your account", "button: Sign out",
   // Batch 9: Rules and alerts' tree, Packs current, every Reports leaf for this reader (Dashboards merged with the dashboards builder).
   // the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts').
   ...reportTabStops("case-estuary", "packs", ["trends", "published", "feeds", "dashboards"]),

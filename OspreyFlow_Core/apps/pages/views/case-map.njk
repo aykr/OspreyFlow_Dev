@@ -20,7 +20,7 @@
 {% if view.kind == "map" %}
 {% set bw = view.boundaryWords %}
 {% if view.boundary.problem %}<div tabindex="-1" autofocus>{{ errorSummary({ title: bw.problemTitle, errors: [{ text: view.boundary.problem, href: "#case-map-boundary" }] }) }}</div>{% endif %}
-<h1>{{ view.heading }}</h1>
+<{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ view.heading }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 {#- Batch 7 (R68): the Graph | Map switch, under the case's title. -#}
 {#- The Graph | Map switch is the case's views' tabs now (FE2: the frame's `views/case-tabs.njk`). -#}
 {% if view.noPlaces %}<div id="case-map-no-places">{{ inset({ text: view.noPlaces }) }}</div>{% endif %}

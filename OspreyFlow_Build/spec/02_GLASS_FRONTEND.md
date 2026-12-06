@@ -899,6 +899,18 @@ The `pages` service (`apps/pages`) serves two trees of server-rendered pages fro
 
 **The GOV.UK identity** stays off: the crown, the GOV.UK logotype and GDS Transport are shown only with `appearance.govuk_identity` on and on a gov.uk address (ADR-152 decision 14), and the tree has no such switch yet, so it draws none of them. `govuk-frontend` is in the licence register (`spec/LICENCE_REGISTER.yaml`, `00_ARCHITECTURE.md` section 7) and is not a dependency of the service until a page uses its macros or its styles.
 
+**The frame's Search, pinned, and the case's heading** (0.7.5 FE1; the owner's R96, and the ruling (b) of 6 December 2026 on the case's
+name). Search sits at the end of the service navigation row, before Your account and Sign out: a case's search on a case's page (`/cases/search`,
+its box `case-bar-q`; none on the search page itself, whose own box is the one), a search of the person's cases elsewhere (`/cases`). The
+context bar keeps Where you are and Ask. The protective marking strip and the header with the service navigation row stay at the top
+of the window as the page scrolls (`position: sticky`, the stylesheet's alone, so the same with no script), and the page's scroll padding
+keeps a stop the keyboard reaches below them. On a view's own page (Graph, Map, Timeline, Board, and Submitted data when it is served)
+the case's name is the page's one main heading, in the case's header above the views' tabs, and the page's own name a second-level
+heading; every other case page (a board's forms and confirmations included) keeps its own main heading, and the browser's title is the
+page's own throughout. Where the case's name cannot be read, the view's page keeps its own main heading, never none. Tests:
+`test/kit/frame-layers.test.ts` (the frame checks C3, L and P, each shown red by a plant), `case-tabs.test.ts` CT6 and CT7,
+`boards-fe3.test.ts` BF15, and the walks `keyboard/frame-pin.spec.ts` and `scripts-off/frame-pin.spec.ts`.
+
 ### 2.0f Charts on the GOV.UK tree (ADR-152 decisions 8 and 10; the owner's ruling of 24 November 2026; slice GR3a)
 
 **A chart on the GOV.UK tree is plain SVG with classes: no library, no inline style, and each chart is followed by a table of the same figures** (the owner, 24 November 2026). The drawing is an `svg` element, a `rect` for each bar, a `text` for each label and each count, and nothing else that draws: no charting or drawing library (`pages` allows none until a page that needs one names it, ADR-152 decision 9), no script, no `foreignObject` and no outside address. The look is classes (`figure-chart`, `figure-chart__bar`, `figure-chart__label`, `figure-chart__value`), drawn in the design tokens' own colours by the design package's stylesheet; **no `style` attribute is ever sent** (decision 8: no inline style, and a policy with no `unsafe-inline`). A bar's length is the one thing a class cannot say, so it is given by the geometry attributes of its `rect` (`x`, `y`, `width`, `height`), which the policy does not refuse; the largest figure is the widest bar and the others are in proportion. **The chart has a text alternative**: it is `role="img"` and named by its own `title` and `desc`, and **it is never the only carrier of a figure**: the table of the same figures, with a caption, column headers and a row header for each row, follows the chart, and a bar that is not its table's figure is a fault (`apps/pages/test/govuk/alert-monitoring.test.ts` checks every bar against its row, and a planted mismatch is red). The first chart is the alert monitoring page's (`/reports`, scenario AM in `08_ACCEPTANCE_SCENARIOS.md`); the React workspace's own bars, divs with inline styles (`reports/figureParts.tsx`), are not copied.

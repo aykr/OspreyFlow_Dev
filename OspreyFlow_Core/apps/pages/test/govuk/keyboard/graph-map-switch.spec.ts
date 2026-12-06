@@ -76,7 +76,8 @@ test.describe("the Graph | Map switch and Play on the map by keyboard (R68, R62)
     await tabTo(page, switchLink(page, "Map"));
     await page.keyboard.press("Enter");
     await page.waitForURL(`**${MAP_PATH}`);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("the graph now");
+    // FE1 (the owner's ruling (b)): the case's name is the view's h1; the map's own title its h2.
+    await expect(page.locator("main .app-case-header ~ h2").first()).toContainText("the graph now");
     await expect(currentView(page, "Map")).toHaveAttribute("aria-current", "page");
     expect(await itemsOnTheMap(page)).toEqual(NAMES);
     registerCovered(REGISTRY, "graph-to-map-by-keyboard");

@@ -118,10 +118,18 @@ async function drawnExtent(page: Page): Promise<{ left: number; top: number; rig
   return { left: left as number, top: top as number, right: right as number, bottom: bottom as number };
 }
 
+/** The foot of the frame's pinned rows (FE1, R96): the service navigation row's bottom, in the window. */
+async function pinnedFoot(page: Page): Promise<number> {
+  const nav = await page.locator(".govuk-service-navigation").boundingBox();
+  if (nav === null) throw new Error("no service navigation");
+  return nav.y + nav.height;
+}
+
 for (const width of [1280, 1440]) {
   test(`GLB1 at ${width}: one title row; the toolbar one or two rows across the column; the canvas close under the title`, async ({ page }) => {
     await open(page, width, 900, async () => {
-      const h1 = await box(page.locator("main h1"));
+      // FE1 (the owner's ruling (b)): the case's name is the view's h1; the graph's own title, in the title row, its h2.
+      const h1 = await box(page.locator("main .live-graph__title-row > h2"));
       const jumps = await box(page.locator("main .live-graph__jumps-line"));
       // One row: each part's middle lies within the title's own height.
       for (const part of [jumps]) expect(Math.abs(part.y + part.height / 2 - (h1.y + h1.height / 2))).toBeLessThan(h1.height / 2 + 4);
@@ -171,7 +179,8 @@ for (const width of [1280, 1440]) {
       const column = await box(side(page));
       expect(canvas.y + canvas.height).toBeLessThanOrEqual(900);
       expect(canvas.height).toBeGreaterThanOrEqual(380);
-      expect(Math.abs(column.y)).toBeLessThanOrEqual(1);
+      // Held just below the frame's pinned rows (FE1, R96: the strip and the navigation row stay at the top), never under them.
+      expect(Math.abs(column.y - (await pinnedFoot(page)))).toBeLessThanOrEqual(1);
       expect(column.y + column.height).toBeGreaterThanOrEqual(899);
       short = canvas.height;
     });
@@ -275,9 +284,10 @@ for (const width of [1280, 1440]) {
       await page.waitForTimeout(200);
       const column = await box(side(page));
       const canvas = await box(canvasOf(page));
-      // Held at the top of the window, not scrolled away with the page (plant 4: a static column passed "at most 1").
-      expect(Math.abs(column.y)).toBeLessThanOrEqual(1);
-      expect(canvas.y).toBeLessThan(0);
+      // Held just below the frame's pinned rows, not scrolled away with the page (plant 4: a static column passed "at most 1").
+      expect(Math.abs(column.y - (await pinnedFoot(page)))).toBeLessThanOrEqual(1);
+      // The graph's column scrolls on, under the pinned rows (the targets' scroll margin keeps clear of them: FE1).
+      expect(canvas.y).toBeLessThan(await pinnedFoot(page));
       expect(await side(page).evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
     });
   });

@@ -66,7 +66,8 @@ describe("the map's \"the graph now\" mode (R68)", () => {
     expect(page.calls).toContain(`GET /v1/investigations/${CASE}`);
     expect(page.calls.some((c) => c.includes("/views/"))).toBe(false);
     const d = doc(page.html);
-    expect(words(d.querySelector("main h1"))).toContain(CASE_NAME);
+    // FE1 (the owner's ruling (b)): the map's own heading is the h2 after the case's header (the case's name is the h1).
+    expect(words(d.querySelector("main .app-case-header ~ h2"))).toContain(CASE_NAME);
     // The places, as a view's map draws them.
     const places = Array.from(d.querySelectorAll("#case-map-places tbody tr th")).map(words);
     expect(places).toEqual(expect.arrayContaining(DEPOTS));

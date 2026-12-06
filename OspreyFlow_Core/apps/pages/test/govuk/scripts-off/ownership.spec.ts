@@ -54,7 +54,7 @@ test.describe("the Ownership page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       // The way back opens the case's graph, which every reader of the case may open (the R54 fixes' review, N3).
       await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE_ID}$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
+      await expect(page.getByRole("heading", { level: 2, name: "Live graph: Harbour watch", exact: true })).toBeVisible();
     });
   });
 });

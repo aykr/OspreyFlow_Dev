@@ -23,7 +23,7 @@
 {% else %}{{ notification({ kind: "success", title: words.bannerTitle, text: said }) }}
 {% endif %}
 {% endif %}
-<h1>{{ view.name }}</h1>
+<{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ view.name }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 <h2>{{ words.about }}</h2>
 <dl>
 <dt>{{ words.sharedLabel }}</dt><dd>{{ view.shared }}</dd>

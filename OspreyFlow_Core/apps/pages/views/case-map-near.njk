@@ -19,7 +19,7 @@
 {% if f.fromProblem %}{% set errors = (errors.push({ text: f.fromProblem, href: "#near-from" }), errors) %}{% endif %}
 {% if f.toProblem %}{% set errors = (errors.push({ text: f.toProblem, href: "#near-to" }), errors) %}{% endif %}
 {% if errors.length %}<div tabindex="-1" autofocus>{{ errorSummary({ title: words.problemTitle, errors: errors }) }}</div>{% endif %}
-<h1>{{ words.title }}</h1>
+<{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ words.title }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 <p>{{ words.inView(view.viewName) }}</p>
 <p>{{ words.lede }}</p>
 {% if view.noBoundary %}
