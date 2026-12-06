@@ -10,6 +10,9 @@ write refused); the analytics store is the real DuckDB adapter.
 
 What a mistake would do, and the case that catches it:
 - a route reachable without the case or the right — `test_each_sentence_route_needs_the_case_and_its_right`;
+- the sentence refused to a reader of the draft, or said to one the draft refuses —
+  `test_the_compile_read_takes_the_drafts_own_right`;
+- a compile that reads or writes a store — `test_the_compile_read_touches_no_store`;
 - a rule deployed at a scope its author may not deploy at — `test_the_scope_decides_the_level_and_right_needed`;
 - an undeclared name deployed — `test_a_sentence_naming_an_undeclared_property_is_refused_and_nothing_is_saved`;
 - a sentence deployed around its checks through the typology route — `test_the_typology_route_refuses_a_sentence`;
@@ -166,7 +169,6 @@ def _deploy(who: Principal, **sentence: Any) -> Any:
 def test_each_sentence_route_needs_the_case_and_its_right(world: dict[str, Any]) -> None:
     compiled = _as(VIEWER).post(f"{BASE}/sentence/compile", json=LISTED).json()
     calls = [
-        ("sentence/compile", LISTED),
         ("sentence/read", {"pattern": compiled["pattern"], "sentence": LISTED}),
         ("preview", {"sentence": LISTED}),
         ("sentence", {"name": "Okafor", "sentence": {**LISTED, "scope": "just_me"}}),
@@ -175,9 +177,52 @@ def test_each_sentence_route_needs_the_case_and_its_right(world: dict[str, Any])
         assert _as(NO_LEVEL).post(f"{BASE}/{path}", json=body).status_code == 404, path
         refused = _as(READER).post(f"{BASE}/{path}", json=body)
         assert refused.status_code == 403 and refused.json()["detail"]["error"] == "right_required", path
-    for path, body in calls[:3]:
+    for path, body in calls[:2]:
         assert _as(VIEWER).post(f"{BASE}/{path}", json=body).status_code == 200, path
-    assert _as(VIEWER).post(f"{BASE}/sentence", json=calls[3][1]).status_code == 403  # Editor, at least
+    assert _as(VIEWER).post(f"{BASE}/sentence", json=calls[2][1]).status_code == 403  # Editor, at least
+
+
+RULE_AUTHOR = Principal(id="ra", clearance="OFFICIAL", org_unit="unit-1", roles=["rule_author"])
+#: A reader of the case at Viewer with `investigate` and the place's gate passed by none: no
+#: `read_alert_queue`, so the draft itself is refused them.
+NO_QUEUE = Principal(id="nq", clearance="OFFICIAL", org_unit="unit-1", roles=["right:investigate", "right:author_rules"])
+
+
+def test_the_compile_read_takes_the_drafts_own_right(world: dict[str, Any]) -> None:
+    """ADR-146 Amendment 9 (the S4 review's M2, the conductor's Option 1): the sentence is the
+    draft's own parts said in words, so whoever may read the draft may read it: `read_alert_queue`
+    and the place, at Viewer. A Rule author, who holds no `investigate`, gets the words; a reader
+    the draft refuses gets the draft's own refusal, never the words."""
+    _Cases.levels.update({"ra": AccessLevel.VIEWER, "nq": AccessLevel.VIEWER})
+    try:
+        said = _as(RULE_AUTHOR).post(f"{BASE}/sentence/compile", json=LISTED)
+        assert said.status_code == 200, said.text
+        assert "Okafor" in said.json()["words"]
+        refused = _as(NO_QUEUE).post(f"{BASE}/sentence/compile", json=LISTED)
+        draft = _as(NO_QUEUE).get(f"{BASE}/rule-x/draft")
+        assert refused.status_code == draft.status_code == 403
+        assert refused.json() == draft.json()
+        assert "Okafor" not in refused.text
+        assert _as(NO_LEVEL).post(f"{BASE}/sentence/compile", json=LISTED).status_code == 404
+    finally:
+        for who in ("ra", "nq"):
+            _Cases.levels.pop(who)
+
+
+def test_the_compile_read_touches_no_store(world: dict[str, Any]) -> None:
+    """The S4 review's S5 (rule 12): "reads no store" is the route's claim, and the pages' golden
+    fake treats it as a read on that claim (`goldenConduit.ts`'s `PURE_POSTS`). Every store the app
+    holds refuses here, so a compile that read or wrote any of them fails, and it records nothing."""
+    for name in ("graph", "patterns", "rules"):
+        world[name] = _Refuses(f"{name} store")
+    app.dependency_overrides.update({
+        get_graph: lambda: _Refuses("graph"), get_analytics: lambda: _Refuses("analytics store"),
+        get_hotlists_store: lambda: _Refuses("hotlists store"),
+    })  # fmt: skip
+    response = _as(VIEWER).post(f"{BASE}/sentence/compile", json={**LISTED, "severity": "high"})
+    assert response.status_code == 200, response.text
+    assert response.json()["pattern"]["nodes"][0]["where"] == {"family_name": "Okafor"}
+    assert world["audit"].actions == []
 
 
 def test_the_scope_decides_the_level_and_right_needed(world: dict[str, Any]) -> None:

@@ -432,7 +432,8 @@ ROUTE_RIGHTS = {
     # draft is written, by a rule author (ADR-112 Amendment 5).
     "export_rule_standard_file": "read_alert_queue",
     "import_rule_standard_files": "author_rules",
-    "compile_rule_sentence": "investigate",
+    # ADR-146 Amendment 9 (the S4 review's M2): the draft's own parts in words, at the draft's right.
+    "compile_rule_sentence": "read_alert_queue",
     "read_rule_sentence": "investigate",
     "preview_rule_sentence": "investigate",
     "deploy_rule_sentence": "deploy_rules",

@@ -508,4 +508,30 @@ describe("the rule, as a sentence (the pages review's S4; the prototype's steps 
     expect(page.text).toContain("The rule could not be put into one sentence just now.");
     expect(page.text).toContain("Conditions on the item");
   });
+
+  it("RS3 (the S4 review's M2): a refusal of the sentence is said as the right it needs, never as a passing fault", async () => {
+    // The route's own refusal's shape (`require_right`), for a reader it refuses.
+    const refusal = { detail: { error: "right_required", right: "read_alert_queue" } };
+    const rec: Recording = { answers: [{ request: `POST ${R}/sentence/compile`, status: 403, body: refusal }, ...recording(REC).answers.filter((a) => a.request !== `POST ${R}/sentence/compile`)] };
+    const page = await openPage(DRAFT, { recording: rec });
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("You need the right “Read alert queue” to see the rule as one sentence.");
+    expect(page.text).not.toContain("just now");
+    expect(page.text).toContain("Conditions on the item");
+  });
+
+  it("RS4 (the S4 review's M3): Show the drawn pattern is offered only to the draft's writer, and only where they may open the query builder", async () => {
+    // The link's address, or `undefined` where it is not drawn (an address, so a failure prints plainly).
+    const show = (page: OpenedPage): string | null | undefined => Array.from(doc(page.html).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Show the drawn pattern")?.getAttribute("href");
+    // The deployer reads the draft before deploying it; the pattern is the writer's own, which the query builder opens to no one else.
+    const deployer = await openPage(DRAFT, { recording: with_(DEPLOYER) });
+    expect(deployer.status).toBe(200);
+    expect(show(deployer)).toBeUndefined();
+    // The writer without investigate (a Rule author by role alone): the query builder refuses them.
+    const rights = recording(REC).answers.find((a) => a.request === "GET /v1/me/rights")?.body as { rights: string[] };
+    const noInvestigate = await openPage(DRAFT, { recording: with_({ "GET /v1/me/rights": { rights: rights.rights.filter((r) => r !== "investigate") } }) });
+    expect(show(noInvestigate)).toBeUndefined();
+    // The writer who may open it is offered it (RS1).
+    expect(show(await openPage(DRAFT, { recording: REC }))).toBe(`/cases/patterns?case=${CASE}&pattern=pat-ed-1`);
+  });
 });
