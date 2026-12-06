@@ -33,6 +33,7 @@ import { COMING } from "./coming.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, ComingSection, SectionOutcome } from "./section.js";
 import { SECTIONS } from "./sections.js";
+import { summaryOf } from "./summaries.js";
 import { formKind } from "../csrf.js";
 import { drainBody } from "../upload.js";
 
@@ -59,6 +60,10 @@ checkSections(SECTIONS, COMING);
 
 export interface NavItem {
   label: string;
+  /** The section's id, for its card's line on the index (the 6 December prototype). */
+  id?: string;
+  /** The card's one line, a count or a state from the section's own route; none when it could not be read. */
+  line?: string;
   href?: string;
   current?: boolean;
   coming?: string;
@@ -81,7 +86,7 @@ export function navGroups(rights: readonly string[], current: string | undefined
       groups.push(group);
     }
     group.items.push(
-      "coming" in s ? { label: s.label, coming: s.coming } : { label: s.label, href: `/admin?section=${s.id}`, current: s.id === current },
+      "coming" in s ? { label: s.label, coming: s.coming } : { label: s.label, id: s.id, href: `/admin?section=${s.id}`, current: s.id === current },
     );
   }
   return groups;
@@ -217,6 +222,13 @@ async function index(req: Request, res: Response): Promise<void> {
   const groups = navGroups(rights.rights, undefined);
   // 0.7.5 batch 5 (slice A11; REQ-044): a person offered no section is told Admin needs an administration right, never "not found".
   if (groups.length === 0) return refusedIndex(req, res);
+  // Each offered section's one line, asked side by side, as the person (the 6 December prototype's cards).
+  const items = groups.flatMap((g) => g.items).filter((i) => i.id !== undefined);
+  const lines = await Promise.all(items.map((i) => summaryOf(access.conduit, i.id as string).catch(() => undefined)));
+  items.forEach((item, n) => {
+    const line = lines[n];
+    if (line !== undefined) item.line = line;
+  });
   res.render("admin/index", indexContext({ kind: "index" }, { nav: { kind: "sections", groups } }));
 }
 

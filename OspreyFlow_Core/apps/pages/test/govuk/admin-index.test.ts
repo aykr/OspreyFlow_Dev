@@ -143,7 +143,9 @@ function cardsOf(html: string): Cards | undefined {
     const cards = [...part.matchAll(/<div class="app-card">([\s\S]*?)<\/div>/g)].map((c) => {
       const title = /<h3 class="app-card__title">([\s\S]*?)<\/h3>/.exec(c[1] as string)?.[1] ?? "";
       const a = /<a\b([^>]*)>([\s\S]*?)<\/a>/.exec(title);
-      const line = /<p class="app-card__line">([\s\S]*?)<\/p>/.exec(c[1] as string)?.[1];
+      // A coming section's line opens with the word Coming in bold; any other line is the card's summary (AX20), not a coming one.
+      const said = /<p class="app-card__line">([\s\S]*?)<\/p>/.exec(c[1] as string)?.[1];
+      const line = said !== undefined && said.includes("<strong>") ? said : undefined;
       return {
         label: textOf(a ? (a[2] as string) : title),
         href: a ? attr(a[1] as string, "href")?.replace(/&amp;/g, "&") : undefined,
@@ -276,7 +278,11 @@ describe("the Admin index (the govuk tree)", () => {
       { heading: "What people see", cards: [{ label: "Menu", href: "/admin?section=menu", coming: undefined }] },
     ]);
     expect(cards).toEqual(expectedCards([MANAGE_PEOPLE]));
-    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", ...FRAME_READS]);
+    // The rights first; then each offered section's own read for its card's line (AX20), side by side, so in any order; then the frame's.
+    const asked = calls(w.conduit);
+    expect(asked[0]).toBe("GET /v1/me/rights");
+    expect(asked.slice(1, 5).sort()).toEqual(["GET /v1/admin/menu", "GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/units"]);
+    expect(asked.slice(5)).toEqual(FRAME_READS);
     // Planted: every section listed whatever the rights. The same comparison finds it.
     const everything = navGroups(SECTIONS.map((s) => s.right).concat(ADMINISTER_SYSTEM, "read_audit", "manage_models"), undefined);
     expect(everything.length).toBeGreaterThan(2);
@@ -528,7 +534,8 @@ describe("the fixture Conduit refuses what the real routes refuse", () => {
 /** Every Admin section's recorded answers in one world (`test/recorded/admin-*.json`), and the three sections with no recording given here,
  * synthetic: Organisation and units, Cases and Menu. An administrator holding every administration right. */
 function everySection(over: Record<string, { status: number; body: unknown }> = {}): Recording {
-  const names = ["index", "people", "roles", "grading-scheme", "datasets", "connections", "models", "maps", "demo-packs", "dashboards", "themes", "system", "operations", "audit"];
+  // Each section's own recording first: a recording answers the first request that matches, and People's also holds Roles' read.
+  const names = ["roles", "datasets", "grading-scheme", "models", "maps", "demo-packs", "dashboards", "themes", "system", "operations", "audit", "connections", "people", "index"];
   const given = [
     { request: "GET /v1/admin/units", status: 200, body: { units: [{ name: "unit-north", people: 4, datasets: 2, cases: 3 }, { name: "unit-south", people: null, datasets: null, cases: null }], not_on_the_list: [] } },
     { request: "GET /v1/admin/cases", status: 200, body: [

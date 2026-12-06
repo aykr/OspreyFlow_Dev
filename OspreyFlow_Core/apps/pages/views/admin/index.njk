@@ -7,7 +7,7 @@
 {% for group in nav.groups %}<h2>{{ group.label }}</h2>
 <div class="app-cards">{% for item in group.items %}<div class="app-card">
 <h3 class="app-card__title">{% if item.href %}<a href="{{ item.href }}">{{ item.label }}</a>{% else %}{{ item.label }}{% endif %}</h3>
-{% if item.coming %}<p class="app-card__line"><strong>{{ adminWords.coming }}</strong> {{ item.coming }}</p>{% endif %}
+{% if item.coming %}<p class="app-card__line"><strong>{{ adminWords.coming }}</strong> {{ item.coming }}</p>{% elif item.line %}<p class="app-card__line">{{ item.line }}</p>{% endif %}
 </div>{% endfor %}</div>
 {% endfor %}
 {% elif view.kind == "ended" %}<p role="alert">{{ ended }}</p>
