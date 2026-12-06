@@ -8,7 +8,7 @@ realm-import document, plus the client secret that must never be in the reposito
 
 **In:** the Conduit's confidential client; the impersonation grant it exchanges with; a **separate**
 view-users grant for the pre-check; protocol mappers for the four custom claims a `Principal` is
-built from; `unmanagedAttributePolicy: ENABLED`; a disposable verify-only subject; a deliberately
+built from; `unmanagedAttributePolicy: ADMIN_EDIT`; a disposable verify-only subject; a deliberately
 disabled subject; an unprivileged client that holds neither grant; and, since `06_DECISIONS.md`
 ADR-050, the Glass's own **public** client (authorization code with PKCE, no secret) carrying an
 audience mapper that names the Conduit as its token's audience, plus an optional disposable
@@ -110,12 +110,19 @@ REQUIRED_SERVICE_ACCOUNT_ROLES = ("impersonation", "view-users", "manage-users",
 #: succeeds, the attribute is stored nowhere, and the token arrives without it, so a realm that
 #: looks correct produces principals with no clearance (`05_DEPLOYMENT.md` §2.1.1).
 #:
+#: **`ADMIN_EDIT`, never `ENABLED`** (X1, measured 6 December 2026 on Keycloak 26.0.8). Both keep
+#: the attributes; `ENABLED` also lets each person edit their own through the Account Console's REST
+#: API, and a person invited through Admin › People wrote `roles: osprey-admin` and `clearance:
+#: SECRET` for themselves (204) and their next token carried both. `ADMIN_EDIT` keeps them, shows
+#: them to administrators alone, and lets only administrators change them
+#: (`tests/harness/test_account_console_attributes.py`).
+#:
 #: **Set after import, not in the realm document.** It belongs to the *user profile* configuration
 #: (`/admin/realms/{realm}/users/profile`), not to `RealmRepresentation`; putting it in the realm
 #: JSON makes the whole import fail with `Unrecognized field "unmanagedAttributePolicy"` and
 #: Keycloak never becomes healthy. Found running the golden path — twice, once for this field and
 #: once for a note-to-self left in the same document.
-UNMANAGED_ATTRIBUTE_POLICY = "ENABLED"
+UNMANAGED_ATTRIBUTE_POLICY = "ADMIN_EDIT"
 
 #: The sign-in page's look (`harness/keycloak_theme.py` renders the theme these name). Held here,
 #: not imported from there: that module imports the renderer, and this one must not.
