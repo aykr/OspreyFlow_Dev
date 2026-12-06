@@ -12,7 +12,8 @@
  * which keeps only the items on the board the reader may see. Then `303` to the board, which says it once, from the session.
  *
  * **Undo** is one step, kept in the session by case and board (`boardUndo`), never on the page: an Arrange keeps the places the picture
- * had before it; an Add (`boardsDraw.ts`) keeps the item it made. Any other drawing write on the board (a link, a change, a withdrawal) forgets it, so Undo is always the
+ * had before it; an Add (`boardsDraw.ts`) keeps the item it made. Every other write on the board (a link, a change, a withdrawal, a picture, a promotion, a match decided)
+ * forgets it, and a move by the module takes the form off the page, so Undo is always the
  * last thing done. Undo reads the board first, as Arrange does: on a board the reader may not draw on it is the page of a path nothing
  * serves; it puts back only the places of items the picture still shows the reader, through the same layout route (whose own `seen`
  * filter holds as well), and withdraws an added item only while it is still the reader's own, through the item's own withdrawal. No

@@ -713,13 +713,17 @@ page is the way. Drag from an item's handle to another to link them is GG4e2's. 
 address is kept where a box is whole (0.05 to 0.95). The item chosen on the board is Hierarchy's top
 item, and the form keeps the arrangement last used. *Undo* (the owner's ruling of 6 December 2026)
 takes back one step, the last Arrange (the places the picture had before it) or the last Add (the
-item, by its own withdrawal); any other drawing write forgets it, and there is no history. It is a
-plain form, offered while a step is kept in the session, never on the page; Ctrl+Z sends it. It
+item, by its own withdrawal); every other write on the board forgets it (a link, a change, a
+withdrawal, a picture, a promotion, a match decided; a move by the module takes the Undo form off the
+page, as the move is then the last thing done), and there is no history. It is a plain form, offered
+while a step is kept in the session, never on the page; Ctrl+Z sends it, once however long the key is
+held, and never from a text field. It
 reads the board first, puts back only the places of items the picture still shows the reader (the
 layout route's own filter holds too), and withdraws an added item only while it is still the
 reader's own: no Conduit route is added. *Delete* on one of the reader's own items opens its
-Withdraw page, the confirmation its link opens. Their keyboard cases are in
-`keyboard/board-module.spec.ts` (BM5 to BM9: N, Arrange, a picture by its page, Ctrl+Z, Delete),
+Withdraw page, the confirmation its link opens; Backspace does the same (a Mac's delete key, as the
+prototype takes it). Their keyboard cases are in
+`keyboard/board-module.spec.ts` (BM5 to BM10: N, Arrange, a picture by its page, Ctrl+Z, Delete and Backspace, a move after Arrange),
 with the pointer's in `board-drag.spec.ts` (BP3, BP4) and Undo with no script in
 `scripts-off/boards.spec.ts` (BO8).
 

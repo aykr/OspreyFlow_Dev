@@ -88,6 +88,8 @@ function start(): void {
     kept,
     putBack: (id, at) => draw(indexOf(id), { x: at.x * data.surface.width, y: at.y * data.surface.height }),
     refused: (id) => say(MOVE_WORDS.notKept(names[indexOf(id)] ?? "")),
+    // A kept move is the last thing done (the Undo review's S1): the step the page offers is no longer Undo's.
+    done: () => document.getElementById("board-undo")?.remove(),
   });
 
   // The picture becomes a group of buttons: each item a stop, named by its label, with what its keys do.
@@ -114,8 +116,9 @@ function start(): void {
     box.setAttribute("aria-label", `${names[i] ?? ""}. ${MOVE_WORDS.keys}${data.items[i]?.withdraw ? MOVE_WORDS.deleteKey : ""}`);
     box.classList.add("board-picture__item--movable");
     box.addEventListener("keydown", (event) => {
-      // The owner's ruling (b): Delete on one's own item opens its Withdraw page; on any other item it does nothing.
-      if (event.key === "Delete" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // The owner's ruling (b): Delete on one's own item opens its Withdraw page; on any other item it does nothing. Backspace too, as the
+      // prototype has it (a Mac's delete key: the Undo review's S3). Only an item takes it, never a text field.
+      if ((event.key === "Delete" || event.key === "Backspace") && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const withdraw = data.items[i]?.withdraw;
         if (typeof withdraw === "string" && withdraw !== "") {
           event.preventDefault();
@@ -256,14 +259,19 @@ function start(): void {
   });
 
   // The owner's ruling (a): Ctrl+Z undoes one step by the page's own form, never from a text field, where it is the field's own.
+  // Sent once: a key held, or pressed again while Undo is on its way, sends nothing more (the Undo review's S2).
+  let undoSent = false;
   document.addEventListener("keydown", (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || (event.key !== "z" && event.key !== "Z")) return;
     const at = event.target;
     if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement || (at instanceof HTMLElement && at.isContentEditable)) return;
     event.preventDefault();
+    if (event.repeat || undoSent) return;
     const undo = document.getElementById("board-undo");
-    if (undo instanceof HTMLFormElement) undo.requestSubmit();
-    else say(MOVE_WORDS.nothingToUndo);
+    if (undo instanceof HTMLFormElement) {
+      undoSent = true;
+      undo.requestSubmit();
+    } else say(MOVE_WORDS.nothingToUndo);
   });
 
   // What the module adds, said now that it runs.

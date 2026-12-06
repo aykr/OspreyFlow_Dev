@@ -18,6 +18,7 @@
  * chose, unchanged, and says the route's refusal in its own words. A choice is offered from the board's own image Documents, as the React
  * editor offers one; a picture of another board or the case's files waits for GG3e.
  */
+import { keepUndo } from "./boardsArrange.js";
 import type { Request, Response } from "express";
 
 import { v1 } from "./conduit.js";
@@ -149,6 +150,8 @@ async function answered(ctx: DrawContext, call: Call, node: string, kept: Kept, 
   const dropped = ctx.req.session.dropping;
   const label = asked !== undefined && asked.board === key && asked.node === node ? asked.label : dropped !== undefined && dropped.board === key ? (dropped.labels[node] ?? "The item") : "The item";
   ctx.req.session.boardSaid = { board: key, words: BOARDS_WORDS.pictureAdded(label) };
+  // The last thing done on the board: Undo's step is forgotten (the Undo review's S1).
+  keepUndo(ctx, undefined);
   delete ctx.req.session.picturing;
   // Used once, as `picturing` is: the board's next view keeps them again (the FE3 review's S8).
   delete ctx.req.session.dropping;
