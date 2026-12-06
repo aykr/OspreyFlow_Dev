@@ -49,6 +49,9 @@ export const ADMIN_THEMES_WORDS = {
   save: "Save",
   signInNote: "The sign-in page shows this after the deployment is next restarted.",
   saved: "Themes saved.",
+  // The adviser's answer (b), 6 December 2026 (FC17 part 3): the Conduit holds no right over the sign-in realm, so a new name reaches
+  // the sign-in page and the emails when an operator runs the command that writes them from the setting in force.
+  signInLater: "The sign-in page and the emails take the new name when an operator runs ospreyflow repair-sign-in.",
   logo: "Logo",
   logoNone: "No logo is set.",
   logoInUse: (kind: "png" | "svg"): string => `${kind === "png" ? "A PNG" : "An SVG"} logo is in use.`,
