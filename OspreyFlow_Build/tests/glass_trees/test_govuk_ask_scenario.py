@@ -1525,7 +1525,7 @@ TOO_LONG_VIEW = "v" * 65
 VIEW_AS_SENT = "<view as sent>"
 #: Each reader's views whose conversation the real route sends them, and the readers the views' list is held for.
 IN_VIEW = {"senior": (OWN_VIEW, SHARED_VIEW), "junior": (SHARED_VIEW, HIDDEN_VIEW)}
-LISTED = ("senior", "junior", "no-right")
+LISTED = ("senior", "junior")
 #: Each refusal of a view's conversation (`GET .../questions?view_id=`), in the route's order: the reader, the case, the view.
 VIEW_READ_REFUSED: dict[str, tuple[str, str | None, str]] = {
     "no_right": ("no-right", None, HIDDEN_VIEW),
@@ -1535,8 +1535,9 @@ VIEW_READ_REFUSED: dict[str, tuple[str, str | None, str]] = {
     "gone": ("senior", None, GONE_VIEW),
     "too_long": ("senior", None, TOO_LONG_VIEW),
 }
-#: Each refusal of the views' list (`GET .../views`, the Viewer's level alone, no right).
+#: Each refusal of the views' list (`GET .../views`: `investigate`, the owner's R103, then the Viewer's level).
 VIEWS_LIST_REFUSED: dict[str, tuple[str, str | None]] = {
+    "no_right": ("no-right", None),
     "unshared": ("unshared", None),
     "elsewhere": ("elsewhere", None),
     "no_case": ("senior", "c-no-such-case"),
@@ -1702,8 +1703,10 @@ def test_the_view_routes_refuse_in_the_fixtures_order() -> None:
         assert said["viewer_hidden"]["status"] == 403 and said["too_long_view"]["status"] == 422, verb
         assert said["without_view"] == said["other_view"] == {"status": 404, "body": {"error": "extraction_candidate_not_found"}}, verb
     assert real["review_done_in_view"] == {"status": 200, "body": {"status": "rejected"}}
-    # The list needs the level alone: a reader without the right to investigate is listed what they may see.
-    assert [v["id"] for v in real["views_sent"]["no-right"]] == [SHARED_VIEW]
+    # The list asks `investigate` before the case (R103): a reader without it is refused, whatever the case.
+    assert real["views_refusals"]["no_right"] == {
+        "status": 403, "body": {"detail": {"error": "right_required", "right": "investigate"}}
+    }  # fmt: skip
     assert real["views_refusals"]["unshared"] == real["views_refusals"]["elsewhere"] == real["views_refusals"]["no_case"]
 
 

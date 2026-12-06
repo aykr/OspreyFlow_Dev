@@ -86,19 +86,20 @@ async def _case() -> str:
 
 
 def test_the_classes_hold_the_reads_r90_names() -> None:
-    """The reads are the views and reports, as R100 reads them ("viewers see published reports
-    only"; the G4 fixes, 6 December 2026): the case, its views, its reports and what was open at
-    group 3. Never the case's graph, documents, links, boards or Explore (`investigate`), never a
-    write, a drawing aid or a promotion."""
+    """The reads are the reports, as R100 reads them ("viewers see published reports only"; the G4
+    fixes, 6 December 2026): the case, its reports and what was open at group 3. Never the case's
+    graph, documents, links, boards or Explore (`investigate`), nor, by R103, its saved views, its
+    working set or a batch expansion; never a write, a drawing aid or a promotion."""
     opened, refused = _classes()
     names = {r.endpoint.__name__ for _, r in opened}
-    for read in ("get_investigation", "open_case_view", "read_case_report", "read_published_pack",
+    for read in ("get_investigation", "read_case_report", "read_published_pack",
                  "get_investigation_access"):
         assert read in names, read  # fmt: skip
     for kept in ("save_case_view", "share_case_view", "delete_case_view", "board_match_suggestions",
                  "list_board_promotions", "preview_trend", "list_packs", "seed_route", "search_route",
                  "open_board", "get_dossier_document_route", "get_investigation_access_history",
-                 "explore_counts_route", "link_ends_route", "item_documents_route", "list_sites"):
+                 "explore_counts_route", "link_ends_route", "item_documents_route", "list_sites",
+                 "list_case_views", "open_case_view", "working_set_members", "get_batch_expansion"):
         assert kept not in names, kept  # fmt: skip
     assert len(opened) >= 10 and len(refused) >= 150
 

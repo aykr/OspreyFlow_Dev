@@ -36,7 +36,7 @@
  * see (another's private view, another case's, none at all) is the store's one `404 {"error": "view_not_found"}`. A view's
  * conversation is `sent_in_view`'s, never mixed with the case's (`sent`); a question asked in a view is kept there, its proposals kept
  * with the view; and a proposal kept with a view is found only with that view named (`view_clause`), so without it, or through another
- * view, it is the same 404 as one that does not exist. `GET .../views` (the Viewer's level alone, no right) is `views_sent`. Every one of
+ * view, it is the same 404 as one that does not exist. `GET .../views` (`investigate`, R103, then the Viewer's level) is `views_sent`. Every one of
  * these answers and refusals is the world's, and `test_govuk_ask_scenario.py` holds each to the real routes run over the same world.
  *
  * **An answer's two writes** (slice GA1e; `services/api/app.py`'s `add_by_ids_route` and `save_case_view`). `POST .../working-set/add-by-ids`
@@ -110,7 +110,7 @@ export interface World {
   saved_views: SavedView[];
   /** What `GET .../views` sends each reader, and its refusals. */
   views_sent: Record<string, Record<string, unknown>[]>;
-  views_refusals: Record<"unshared" | "elsewhere" | "no_case", Canned>;
+  views_refusals: Record<"no_right" | "unshared" | "elsewhere" | "no_case", Canned>;
   /** Each reader's view conversations, by view (`GET .../questions?view_id=`), and the refusals of one. */
   sent_in_view: Record<string, Record<string, Answer[]>>;
   view_refusals: Record<"no_right" | "unshared" | "no_case" | "hidden" | "gone" | "too_long", Canned>;
@@ -490,8 +490,8 @@ export async function askConduit(options: AskConduitOptions): Promise<AskConduit
     saved += 1;
     send(held.status, { ...(held.body as Record<string, unknown>), id: savedViewId(saved), created_at: SAVED_AT, name });
   };
-  /** `GET .../views` (slice GA1d), in the real route's order: the bearer, then the case's gate at the Viewer's level (no right), then the
-   * reader's views as the route lists them (`views_sent`). */
+  /** `GET .../views` (slice GA1d), in the real route's order: the bearer, then `investigate` (the owner's R103), then the case's gate at
+   * the Viewer's level, then the reader's views as the route lists them (`views_sent`). */
   const answerViews = (req: IncomingMessage, res: ServerResponse, caseId: string, send: (status: number, body: unknown) => void): void => {
     const header = req.headers["authorization"];
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -499,6 +499,7 @@ export async function askConduit(options: AskConduitOptions): Promise<AskConduit
     const key = options.readers.find((r) => r.token === token)?.key;
     const reader = key === undefined ? undefined : world.readers[key];
     if (key === undefined || !reader) return send(401, { detail: UNKNOWN_BEARER });
+    if (!rightsOf(reader).includes("investigate")) return send(world.views_refusals.no_right.status, world.views_refusals.no_right.body);
     if (caseId !== world.case_id || reader.unit !== world.unit || reader.level === null) return send(world.views_refusals.no_case.status, world.views_refusals.no_case.body);
     if (options.views_no_answer === true) return void req.socket.destroy();
     if (options.views_answer) return send(options.views_answer.status, options.views_answer.body);

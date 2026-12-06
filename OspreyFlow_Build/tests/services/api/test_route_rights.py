@@ -85,18 +85,19 @@ ROUTE_RIGHTS = {
     "get_investigation_access_history": "investigate",
     "get_investigation": None,
     # ADR-144: case views, behind the case's level; saving, sharing and deleting work the case.
-    "list_case_views": None,
+    # R103 (the owner, 6 December 2026): reading one asks investigate too, as the case's graph does.
+    "list_case_views": "investigate",
     "save_case_view": "investigate",
-    "open_case_view": None,
+    "open_case_view": "investigate",
     "share_case_view": "investigate",
     "delete_case_view": "investigate",
-    # R68 (the owner, 4 December 2026): the working set as the reader may see it, behind the case's
-    # level alone, as the stream is: every reader of the case's graph reads it.
-    "working_set_members": None,
+    # R68 (the owner, 4 December 2026): the working set as the reader may see it, as the stream is:
+    # every reader of the case's graph reads it. R103 (6 December): that reader holds investigate.
+    "working_set_members": "investigate",
     # ADR-151: the cap's third choice. Starting one works the case (Editor, as `expand`); reading one
-    # back is the case's level alone, as opening a view is.
+    # back asks investigate as opening a view does (R103).
     "start_batch_expansion": "investigate",
-    "get_batch_expansion": None,
+    "get_batch_expansion": "investigate",
     # ADR-143 decisions 4 to 7 (L3.3): boards, behind the case's level; reading needs investigate,
     # drawing needs draw_on_boards at Editor. A drawing with no case also needs create_case, which
     # it names first.
