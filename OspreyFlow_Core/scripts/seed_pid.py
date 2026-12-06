@@ -805,12 +805,19 @@ class Resolved:
 
 
 def resolve(stage: SeedStage | SeedRefresh, root: Path) -> Resolved:
-    """A refresh's file waits beneath the listed folder, where the Studio's listing does not
-    look."""
+    """Every stage is read from the listed folder: a run reads a file only directly in its
+    dataset's folder (`studio_profile._confined`). A refresh's file waits beneath it, where the
+    Studio's listing does not look, until `ready_to_run` releases it as its stage runs."""
     recipe = _recipe(stage.recipe)
-    if isinstance(stage, SeedRefresh):
-        return Resolved(stage, recipe.id, recipe.version, str(incoming_folder(root) / stage.file))
     return Resolved(stage, recipe.id, recipe.version, source_of(root, stage.file))
+
+
+def ready_to_run(item: Resolved, root: Path) -> None:
+    """Releases a refresh's file from `incoming/` into the listed folder, where its run reads it,
+    as chapter 9's files are released; refused by name when the file is not waiting. Every other
+    stage's file was written where it is read, so nothing is moved for it."""
+    if isinstance(item.stage, SeedRefresh):
+        _release_one(root, item.stage.file)
 
 
 def run_arguments(item: Resolved) -> dict[str, Any]:
@@ -2814,6 +2821,7 @@ async def _seed_into(
         async def one(item: Resolved) -> LoadReport | PipelineRunReport:
             if item.stage.file == pid_files.CALLS:
                 peaks["before"] = peak_now()
+            await asyncio.to_thread(ready_to_run, item, root)
             report = await run_recipe_as(
                 deps,
                 principal=principal,
