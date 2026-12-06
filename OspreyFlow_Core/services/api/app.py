@@ -5497,9 +5497,7 @@ async def _readable_submission(
     return held, readable[item_id]
 
 
-@app.get(
-    "/v1/investigations/{investigation_id}/submissions", dependencies=[Depends(require_case_read())]
-)
+@app.get("/v1/investigations/{investigation_id}/submissions", dependencies=_READS_BOARDS)
 async def list_submissions_route(
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
@@ -5507,7 +5505,8 @@ async def list_submissions_route(
     submissions: SubmissionsDep,
 ) -> list[SubmissionView]:
     """The case's submitted items and their states, those whose element the reader may read alone
-    (rule 3)."""
+    (rule 3). `investigate` alone, as the board's promotions list: it is part of how additions
+    reach a dataset, so `read_cases` does not open it (the FS1 review, M3)."""
     readable = await boards.readable_items(investigation.id, principal)
     return [
         _submission_view(s, readable[s.item_id])
