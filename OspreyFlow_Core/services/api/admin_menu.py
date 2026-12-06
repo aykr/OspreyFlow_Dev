@@ -74,7 +74,10 @@ def _row(
 #: Rights the menu's grid never gives: each is a finer right, given on a role's own page by its
 #: holder (R101: "finer rights stay on the role's page"). C3: Manage the organisation, which no
 #: built-in role holds and only its holder gives, so Work on Admin in the grid never hands it out.
-ON_THE_ROLES_PAGE: frozenset[Right] = frozenset({R.MANAGE_ORGANISATION})
+#: FS1 (R94): Verify and Merge, the finer rights the prototype names as the roles page's own.
+ON_THE_ROLES_PAGE: frozenset[Right] = frozenset(
+    {R.MANAGE_ORGANISATION, R.VERIFY_SUBMITTED, R.MERGE_SUBMITTED}
+)
 
 MENU_ROWS: tuple[MenuRow, ...] = (
     _row(
@@ -96,10 +99,13 @@ MENU_ROWS: tuple[MenuRow, ...] = (
             R.PROPOSE_LINK_TYPE,
             R.PROPOSE_TYPES,
             R.MANAGE_STRENGTH_INFLUENCERS,
+            # ADR-112 Amendment 11: a site plan is added in a case's Maps and sites.
+            R.ADD_SITE_PLANS,
         },
     ),
     _row("board", "Board", work={R.DRAW_ON_BOARDS}),
-    _row("submitted", "Submitted data", work={R.PROMOTE_TO_DATASET}),
+    # FS1 (R94): what is added on a board is submitted from here.
+    _row("submitted", "Submitted data", work={R.PROMOTE_TO_DATASET, R.SUBMIT_DATA}),
     _row(
         "reports",
         "Reports",
