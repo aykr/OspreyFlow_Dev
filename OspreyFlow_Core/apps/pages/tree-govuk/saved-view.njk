@@ -101,10 +101,11 @@
 {% endfor %}</tbody>
 </table>{% else %}<p>{{ view.firstSeen.said }}</p>{% endif %}
 </section>{% endif %}
-{#- GG2h3: two of the view's own items linked as the same or marked as not the same, with scripts off, to a reader who may resolve
-    entities here (`server/viewResolution.ts`). Each form posts to the page service with its anti-forgery token and comes back here. -#}
+{#- GG2h3: two of the view's own items marked as not the same, with scripts off, to a reader who may resolve entities here
+    (`server/viewResolution.ts`). It posts to the page service with its anti-forgery token and comes back here. *Link as the same*
+    moved to the board, where it is submitted data (FC8 part 2; R94). -#}
 {% if view.resolve %}{% set r = view.resolve.words %}
-{% for kind, title, send in [["link", r.linkTitle, r.link], ["split", r.splitTitle, r.split]] %}<section aria-labelledby="resolve-{{ kind }}-heading">
+{% for kind, title, send in [["split", r.splitTitle, r.split]] %}<section aria-labelledby="resolve-{{ kind }}-heading">
 <h2 id="resolve-{{ kind }}-heading">{{ title }}</h2>
 <form method="post" action="{{ view.resolveAction }}" aria-labelledby="resolve-{{ kind }}-heading">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

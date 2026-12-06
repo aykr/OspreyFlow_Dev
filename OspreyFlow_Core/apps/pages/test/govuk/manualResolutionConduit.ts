@@ -32,7 +32,7 @@ const row = (name: string): Row => {
   return found;
 };
 
-export const ROUTE = /^\/v1\/investigations\/([^/]+)\/resolution\/(link|split)$/;
+export const ROUTE = /^\/v1\/investigations\/([^/]+)\/resolution\/(split)$/;
 export const isManualPath = (path: string): boolean => ROUTE.test(path);
 
 export interface ManualReader {
@@ -69,6 +69,8 @@ export function manualFixture(options: { caseId: string; readers: ManualReader[]
       res.end(JSON.stringify(body));
     };
     const as = (name: string): void => send(row(name).status, row(name).body);
+    // The link route went with *Link as the same* (FC8 part 2): the router's 404, as the real app answers a path it does not serve.
+    if (route === undefined) return send(404, { detail: "Not Found" });
     if (req.method !== "POST") return send(405, { detail: "Method Not Allowed" });
     const header = String(req.headers["authorization"] ?? "");
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";

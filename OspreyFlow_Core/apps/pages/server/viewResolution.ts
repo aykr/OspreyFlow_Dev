@@ -86,7 +86,7 @@ export function resolveForms(items: readonly { id: string; label: string }[]): {
   return items.length < 2 ? undefined : { items: items.map(({ id, label }) => ({ id, label })), words: VIEW_RESOLVE_WORDS };
 }
 
-/** Whether a post to the saved view page is this form's: its `kind` is `link` or `split`. */
+/** Whether a post to the saved view page is this form's: its `kind` is `split`, or `link`, which it refuses (FC8 part 2). */
 export function isResolutionPost(req: Request): boolean {
   const body: unknown = req.body;
   if (typeof body !== "object" || body === null) return false;
@@ -100,7 +100,8 @@ export async function viewResolutionPost(req: Request, res: Response): Promise<v
   const fields = body as Record<string, unknown>;
   if (Object.keys(fields).some((key) => !FIELDS.has(key)) || Object.values(fields).some((v) => typeof v !== "string")) return notFound(res);
   const { case: caseId, view: viewId, kind, node_a: nodeA, node_b: nodeB } = fields as Record<string, string>;
-  if (!plain(caseId) || !plain(viewId) || (kind !== "link" && kind !== "split") || typeof nodeA !== "string" || typeof nodeB !== "string") return notFound(res);
+  // *Link as the same* moved to the board (FC8 part 2; R94): a `link` posted here is a kind the page no longer offers.
+  if (!plain(caseId) || !plain(viewId) || kind !== "split" || typeof nodeA !== "string" || typeof nodeB !== "string") return notFound(res);
   const back = viewHref(caseId, viewId);
   const said = (says: string, problem: boolean): void => {
     req.session.viewResolutionSaid = { caseId, viewId, says, problem };
