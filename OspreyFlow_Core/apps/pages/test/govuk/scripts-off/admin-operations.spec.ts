@@ -61,7 +61,7 @@ test.describe("Admin › Operations with scripts switched off", () => {
     await withOperations(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=operations`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Operations");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Operations");
       await page.getByRole("radio", { name: "the last 7 days" }).focus();
       await expect(page.getByRole("radio", { name: "the last 7 days" })).toBeChecked();
       await page.keyboard.press("ArrowDown");

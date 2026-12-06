@@ -14,7 +14,7 @@ import { draft, seedPublish } from "./publishConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-const PATH = `/studio/runs/external?case=${CASE_ID}&pipeline=`;
+const PATH = `/studio/runs/external?dataset=${DATASET}&pipeline=`;
 
 export const EXTERNAL_PERSON: Partial<Person> = {
   cases: [caseRow({ domains: [] })],

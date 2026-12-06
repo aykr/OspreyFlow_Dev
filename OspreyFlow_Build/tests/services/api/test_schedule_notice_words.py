@@ -47,7 +47,7 @@ EXPECTED = {
     ),
     # ADR-148 Amendment 16: on Entra ID, an owner not signed in within the last 24 hours.
     "owner_out_of_date": (
-        "did not run: its owner has not signed in to OspreyFlow within the last 24 hours. It runs again "
+        "did not run: its owner has not signed in to the service within the last 24 hours. It runs again "
         "once they sign in."
     ),
 }

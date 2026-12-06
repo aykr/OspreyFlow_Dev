@@ -49,7 +49,6 @@ export interface StagedCheck {
 export interface Staged {
   v: 1;
   subject: string;
-  caseId: string;
   datasetId: string;
   files: Record<string, string>;
   check?: StagedCheck;
@@ -80,7 +79,6 @@ function isStaged(value: unknown): value is Staged {
   return (
     r["v"] === 1 &&
     typeof r["subject"] === "string" &&
-    typeof r["caseId"] === "string" &&
     typeof r["datasetId"] === "string" &&
     typeof r["files"] === "object" &&
     r["files"] !== null

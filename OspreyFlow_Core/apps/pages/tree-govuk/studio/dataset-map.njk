@@ -43,7 +43,6 @@
 <p class="govuk-body">{{ mapWords.orderIntro }}</p>
 <form method="post" action="/studio/dataset-map">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
 <input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="expected_version" value="{{ dm.form.expected }}">
 {% for set in dm.form.fieldsets %}<div class="govuk-form-group">
@@ -67,7 +66,6 @@
 {% if dm.load.form %}<form method="post" action="/studio/dataset-map">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="load">
-<input type="hidden" name="case" value="{{ f.caseId }}">
 <input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="expected_order_version" value="{{ dm.load.form.expected }}">
 <button type="submit" class="govuk-button">{{ loadWords.button }}</button>

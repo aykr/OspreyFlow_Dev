@@ -25,7 +25,7 @@
 {% endif %}
 <div class="govuk-button-group">
 <form method="get" action="/studio/sources" novalidate>
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="source" value="{{ s.id }}">
 <button type="submit" class="govuk-button govuk-button--secondary" name="reprofile" value="1">{{ pw.reprofile }}</button>
 </form>
@@ -38,7 +38,7 @@
 <p class="govuk-body"><a class="govuk-link" href="{{ pv.editGovernance }}">{{ gw.editGovernance }}</a></p>
 {% if s.refresh.trigger == "watch" %}<form method="post" action="/studio/sources" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="source" value="{{ s.id }}">
 {% if s.refresh.paused %}{{ gated(pw.resume, pv.whySchedule, "resume", "action", "resume") }}
 {% else %}<div class="govuk-form-group{% if pv.problemHref == '#pause-reason' %} govuk-form-group--error{% endif %}">
@@ -51,7 +51,7 @@
 {% endif %}
 {% if s.readThroughConnection %}<form method="post" action="/studio/sources" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="source" value="{{ s.id }}">
 {{ gated(pw.readNow, pv.whyRead, "read", "action", "read") }}
 </form>

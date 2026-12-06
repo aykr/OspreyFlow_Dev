@@ -58,6 +58,11 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/boards/{board_id}/pictures"): V,
     ("GET", P + "/boards/{board_id}/nodes/{node_id}/picture"): V,
     ("GET", P + "/drawn-watches"): V,
+    # R94 (FS1): a case's submitted items are read at Viewer; verifying or rejecting one there is
+    # Editor's (the draft ADR-143 Amendment 10, question 1 (a)).
+    ("GET", P + "/submissions"): V,
+    ("POST", P + "/submissions/{item_id}/verify"): E,
+    ("POST", P + "/submissions/{item_id}/reject"): E,
     # ADR-143 decision 8 (L3.4): promoting is the case's Author's (ADR-112 Amendment 4, I12, with
     # promote_to_dataset); the board's own promotions are read at Viewer.
     ("GET", P + "/boards/{board_id}/promotion-sheet"): A,
@@ -92,15 +97,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/nodes/{node_id}/documents"): V,
     ("GET", P + "/history"): V,
     ("GET", P + "/data-feeds"): V,  # ADR-110 decision 9
-    ("GET", P + "/ingest/recipes/{recipe_id}/runs"): V,  # ADR-110 decision 7
-    ("POST", P + "/ingest/recipes/{recipe_id}/schedule/pause"): E,
-    ("POST", P + "/ingest/recipes/{recipe_id}/schedule/resume"): E,
-    # L1.7 (ADR-141 decisions 6 and 11): Owned externally, read by a viewer and set or taken back
-    # by an editor, and the Runs tab's quota bar.
-    ("GET", P + "/ingest/recipes/{recipe_id}/owned-externally"): V,
-    ("PUT", P + "/ingest/recipes/{recipe_id}/owned-externally"): E,
-    ("DELETE", P + "/ingest/recipes/{recipe_id}/owned-externally"): E,
-    ("GET", P + "/ingest/recipes/{recipe_id}/quota"): V,
     ("POST", P + "/history/{step_id}"): E,
     ("POST", P + "/judgements"): E,
     ("GET", P + "/judgements"): V,
@@ -124,6 +120,14 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/brief/requirements/{requirement_id}/status"): A,
     ("POST", P + "/brief/requirements/{requirement_id}/attachments"): A,
     ("DELETE", P + "/brief/requirements/{requirement_id}/attachments/{kind}/{attachment_id}"): A,
+    # The case's purpose and questions (R97, FS5): anyone who may read the case reads them; its
+    # Author changes them.
+    ("GET", P + "/purpose"): V,
+    ("PUT", P + "/purpose"): A,
+    ("POST", P + "/purpose/questions"): A,
+    ("PUT", P + "/purpose/questions/{question_id}"): A,
+    ("DELETE", P + "/purpose/questions/{question_id}"): A,
+    ("PUT", P + "/purpose/questions/{question_id}/status"): A,
     # Changing a link (ADR-080) changes the case; reading a link's history is a read of it.
     ("POST", P + "/links/{edge_id}/change"): E,
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change
@@ -197,24 +201,13 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/monitors"): V,
     # ADR-146 decision 4 (G16): the owner's schedule for their watch, read in a case reading it.
     ("PUT", P + "/monitors/{monitor_id}/schedule"): V,
-    # ADR-099 Amendment 3: the Ingest Studio's recipes and source files are the dataset's.
-    ("GET", P + "/ingest/source-files"): V,
-    ("POST", P + "/ingest/source-files"): E,
-    ("POST", P + "/ingest/recipes"): E,
-    ("GET", P + "/ingest/recipes"): V,
-    ("GET", P + "/ingest/recipes/{recipe_id}"): V,
-    ("PATCH", P + "/ingest/recipes/{recipe_id}"): E,
-    ("GET", P + "/ingest/recipes/{recipe_id}/profile"): V,
-    ("PUT", P + "/ingest/recipes/{recipe_id}/row-template"): E,
-    ("PUT", P + "/ingest/recipes/{recipe_id}/pipeline"): E,
-    # ADR-140 decision 3 (phase 8): Show YAML (Viewer, as the draft is), its save and Check SQL
-    # (Editor, as the pipeline's save is).
-    ("GET", P + "/ingest/recipes/{recipe_id}/pipeline/yaml"): V,
-    ("PUT", P + "/ingest/recipes/{recipe_id}/pipeline/yaml"): E,
-    ("POST", P + "/ingest/recipes/{recipe_id}/sql-check"): E,
+    # ADR-140 Amendment 25 (approved by the owner on 5 December 2026): Load data's pipelines, their
+    # source files, runs and schedules, and a dataset's loads, are the dataset's, under
+    # `/v1/datasets/{dataset_id}/` behind its own gate and no case level
+    # (`test_dataset_studio_routes.py`), so none is here; nor are held rows, the dataset's since
+    # WP-DS item 3 (`test_dataset_held_rows_routes.py`).
     # ADR-109 phase A: an Author deploys and retires a typology rule (ruling 4); the rule list is
-    # the case team's; the rule audit is an Author's (or the admin's safety net, ruling 1); held rows
-    # are listed at Editor and decided at Author (Amendment 1).
+    # the case team's; the rule audit is an Author's (or the admin's safety net, ruling 1).
     # ADR-109 phase C: ownership traced at Viewer, drawn on the canvas at Editor.
     ("GET", P + "/ownership/{node_id}"): V,
     # ADR-109 phase F: a customer's KYC status, computed at read.
@@ -281,22 +274,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/rules/preview"): V,
     ("POST", P + "/rules/sentence"): E,
     ("GET", P + "/rules/audit"): A,
-    ("GET", P + "/held-rows"): E,
-    ("POST", P + "/held-rows/reject"): A,
-    ("POST", P + "/ingest/recipes/{recipe_id}/held-rows/release"): A,
-    ("GET", P + "/ingest/recipes/{recipe_id}/map/sample-rows/{row_index}"): V,
-    ("POST", P + "/ingest/recipes/{recipe_id}/staging-preview"): V,
-    ("POST", P + "/ingest/recipes/{recipe_id}/map/handling-preview"): V,
-    ("POST", P + "/ingest/recipes/{recipe_id}/verify"): E,
-    # Phase 6 (ADR-140 Amendment 8): the graph Preview, Test's dry run marking nothing.
-    ("POST", P + "/ingest/recipes/{recipe_id}/preview-graph"): E,
-    # ADR-133 decision 6, stage (d): the "Checks on load" step, at Editor as the pipeline is.
-    ("GET", P + "/ingest/recipes/{recipe_id}/checks"): E,
-    ("PUT", P + "/ingest/recipes/{recipe_id}/checks"): E,
-    ("GET", P + "/ingest/recipe-registry"): V,
-    ("POST", P + "/ingest/recipes/{recipe_id}/publish"): E,
-    ("PATCH", P + "/ingest/recipes/{recipe_id}/schedule"): E,
-    ("POST", P + "/ingest/recipes/{recipe_id}/versions"): E,
     ("POST", P + "/paths"): V,
     ("POST", P + "/connections"): V,
     ("POST", P + "/nodes/{node_id}/confirm"): E,
@@ -319,9 +296,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/sites/{site_id}/image"): V,
     ("PATCH", P + "/sites/{site_id}/control-points"): E,
     ("POST", P + "/sites/{site_id}/grid"): E,
-    ("POST", P + "/ingest/recipes/{recipe_id}/run"): E,
-    # IS6b1: a whole-dataset load, as Run now (a load needs the case at editor level).
-    ("POST", P + "/datasets/{dataset_id}/loads"): E,
     # Stage 2: naming, and reading and changing who holds what. Reading needs only Viewer because
     # everyone may see their own level; the handler shows the full list to an Author only.
     ("PATCH", P): A,

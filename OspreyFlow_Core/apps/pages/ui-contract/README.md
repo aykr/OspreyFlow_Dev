@@ -13,7 +13,8 @@ show for it (`shows`). Every pack supplies `ui/<name>.njk` with a macro of the s
 
 Every pack supplies `frame.njk`, which `apps/pages/views/layout.njk` extends. From it a page gets:
 
-- the blocks `title`, `content`, `page_data` and `scripts`;
+- the blocks `title`, `band` (the window's width under the context bar and before the main landmark: Load data's strip, FE9),
+  `content`, `page_data` and `scripts`;
 - from the render's context: the skip link to `#main`; the marking strip (`frameMarking`, else `frame.markingFloor`); the header,
   with the service's name, never the product's (REQ-062); the places (`framePlaces.links`, the current one marked); the wider
   list's links; the account link and the sign-out form (a POST with the anti-forgery token, which works with scripts off); the

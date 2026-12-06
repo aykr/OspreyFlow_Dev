@@ -138,8 +138,10 @@ def test_the_card_uses_the_handoffs_words() -> None:
     assert messages["usernameOrEmail"] == "Email or username"
     assert messages["doForgotPassword"] == "Forgot password?"
     assert messages["emailForgotTitle"] == "Reset your password"
+    # FC17 part 3 (R102): no product named. The apostrophe is doubled as MessageFormat needs, and
+    # Keycloak shows one.
     assert messages["emailInstruction"] == (
-        "For OspreyFlow accounts only. If you sign in through your organisation, reset your password there instead."
+        "For this service''s accounts only. If you sign in through your organisation, reset your password there instead."
     )
     assert messages["backToLogin"] == "Back to sign in"
 
@@ -148,19 +150,19 @@ def test_a_refused_sign_in_names_the_lock_and_a_way_back_that_this_deployment_ha
     """ADR-115 decisions 5 and 6: the lock-out the copy names is the realm's (5 failures, 15
     minutes); "reset your password" only where a mail server can send the link."""
     assert _messages(reset_by_email=True)["invalidUserMessage"] == (
-        "That email or username and password do not match an OspreyFlow account. Check for typos, or "
+        "That email or username and password do not match an account. Check for typos, or "
         "reset your password. Five failed attempts lock the account for 15 minutes."
     )
     assert _messages(reset_by_email=False)["invalidUserMessage"] == (
-        "That email or username and password do not match an OspreyFlow account. Check for typos, or "
-        "ask your OspreyFlow administrator to reset your sign-in. Five failed attempts lock the account "
+        "That email or username and password do not match an account. Check for typos, or "
+        "ask your administrator to reset your sign-in. Five failed attempts lock the account "
         "for 15 minutes."
     )
 
 
 def test_check_your_email_never_says_whether_the_account_exists_and_names_the_expiry() -> None:
     sent = _messages(reset_by_email=True)["emailSentMessage"]
-    assert sent.startswith("If an OspreyFlow account matches what you entered, a reset link is on its way")
+    assert sent.startswith("If an account matches what you entered, a reset link is on its way")
     assert "It expires in 30 minutes." in sent
 
 
@@ -347,8 +349,17 @@ def test_the_wordmark_splits_on_weight_alone_and_still_reads_as_the_realm_name()
     assert match is not None
     # One element: the header is a flex row, so a bare `<b>Osprey</b>Flow` made two flex items with
     # the lockup's gap between them — "Osprey  Flow" on the live page (found at ADR-115 E2).
-    assert match.group(1) == '<span class="osprey-wordmark"><b>Osprey</b>Flow</span>'
-    assert re.sub(r"<[^>]+>", "", match.group(1)) == DISPLAY_NAME
+    # FC17 part 3 (R102): the wordmark is the picture, hidden from a screen reader, and what is read
+    # is the realm's display name (`{0}`), the service's name; the hidden name is taken out of the
+    # flex row by its own rule (`position: absolute`), so the lockup is still one item.
+    assert match.group(1) == (
+        '<span class="osprey-wordmark"><span aria-hidden="true"><b>Osprey</b>Flow</span>'
+        '<span class="osprey-visually-hidden">{0}</span></span>'
+    )
+    shown = re.search(r'<span aria-hidden="true">(.*?)</span>', match.group(1))
+    assert shown is not None and re.sub(r"<[^>]+>", "", shown.group(1)) == DISPLAY_NAME
+    hidden = re.search(r"\.osprey-visually-hidden\s*\{([^}]*)\}", _own_rules())
+    assert hidden is not None and "position: absolute" in hidden.group(1)
     own = _own_rules()
     bold = re.search(r"#kc-header-wrapper b\s*\{([^}]*)\}", own)
     assert bold is not None
@@ -418,3 +429,42 @@ def test_a_form_the_card_hides_stays_hidden() -> None:
     """ADR-115 E2, found live: Keycloak's sheet gives the login form `display: grid`, which beats the
     `hidden` attribute, so "Check your email" showed the form it had hidden."""
     assert re.search(r"#kc-form-login\[hidden\]\s*\{\s*display:\s*none\s*!important;", _own_rules())
+
+
+def _named(name: str | None) -> OspreyConfig:
+    text = "network:\n  public_origin: https://localhost:9999\n"
+    if name is not None:
+        text += f"appearance:\n  service_name: {name}\n"
+    return OspreyConfig.model_validate(yaml.safe_load(text))
+
+
+def test_the_realm_is_named_by_the_service_name_else_the_product() -> None:
+    """FC17 part 3 (R102: the service name is "used for every name a person sees", emails
+    included; the adviser's answer of 6 December 2026). Keycloak names the realm's display name in
+    its emails and the sign-in page's title, so the realm is named by the setting: the
+    deployment's service name, else the product's own. Red with the product's name hard-coded."""
+    assert render_realm(_named("Prison Intelligence App"))["displayName"] == "Prison Intelligence App"
+    assert render_realm(_named(None))["displayName"] == "OspreyFlow"
+
+
+def test_the_wordmark_is_the_picture_and_the_realms_name_is_what_is_read() -> None:
+    """FC17 part 3, the OspreyFlow brand: the wordmark stays as the header's picture, hidden from
+    a screen reader, and the header's accessible name is the realm's display name (Keycloak's
+    `{0}` in `loginTitleHtml`), so it follows the service name, a later change included."""
+    messages = _theme()["login/messages/messages_en.properties"]
+    match = re.search(r"^loginTitleHtml=(.*)$", messages, flags=re.MULTILINE)
+    assert match is not None
+    title = match.group(1)
+    assert '<span aria-hidden="true"><b>Osprey</b>Flow</span>' in title
+    assert '<span class="osprey-visually-hidden">{0}</span>' in title
+
+
+def test_the_sign_in_words_name_no_product_under_either_brand() -> None:
+    """FC17 part 3 (R102: no hard-coded product name in what a person reads). The sign-in page's
+    messages say "this service", "an account" and "your administrator" under the OspreyFlow brand
+    as under GOV.UK's; the product's name is only the wordmark's picture, hidden from a screen
+    reader. Red with "For OspreyFlow accounts only." left in."""
+    messages = _theme()["login/messages/messages_en.properties"]
+    picture = '<span aria-hidden="true"><b>Osprey</b>Flow</span>'
+    assert "OspreyFlow" not in messages.replace(picture, "")
+

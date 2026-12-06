@@ -29,6 +29,18 @@ def load_map_config(path: str | Path) -> MapConfig:
     return MapConfig.model_validate(raw["map"])
 
 
+def load_approved_servers(path: str | Path) -> list[MapProvider]:
+    """The tile servers *Admin › Maps* may add (the owner's R105; ADR-147 Amendment 7): the
+    installer's list, under `osprey.yaml`'s own `map_approved_servers:` key, never under `map:`,
+    which the maps file replaces once Admin changes anything. An absent file or key is an empty
+    list: 0.7.5 ships it empty, and the map is the deployment's tile pack."""
+    file = Path(path)
+    if not file.is_file():
+        return []
+    raw = yaml.safe_load(file.read_text()) or {}
+    return [MapProvider.model_validate(p) for p in raw.get("map_approved_servers") or []]
+
+
 #: Rewritten, not passed through raw — see `local_source_route`'s own docstring in
 #: `services/api/app.py` (Stage 3a rehearsal finding, 23 September 2026): a browser cannot
 #: fetch a `file://` URI at all (no network stack reaches it), so the Glass's PMTiles source

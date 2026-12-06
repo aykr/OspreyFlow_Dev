@@ -58,10 +58,10 @@ export interface HandlingScheme {
   sanitisation_codes?: Record<string, SanitisationCode>;
 }
 
-/** ADR-099 Amendment 3: a recipe and a source file are the dataset's, asked of the case. The
- * connector and transform catalogues stay global. */
-function studioCase(apiBaseUrl: string, investigationId: string): string {
-  return `${apiBaseUrl}/v1/investigations/${encodeURIComponent(investigationId)}`;
+/** ADR-099 Amendment 3: a recipe and a source file are the dataset's, and since ADR-140 Amendment 25 they are asked of the
+ * dataset, never a case. The connector and transform catalogues stay global. */
+function studioDataset(apiBaseUrl: string, datasetId: string): string {
+  return `${apiBaseUrl}/v1/datasets/${encodeURIComponent(datasetId)}`;
 }
 
 function authHeaders(bearerToken: string): HeadersInit {
@@ -100,9 +100,9 @@ export interface IngestSourceListing {
 export async function fetchIngestSourceFiles(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
 ): Promise<IngestSourceListing> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/source-files`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/source-files`, {
     headers: authHeaders(bearerToken),
   });
   return parseOrThrow(response, "GET /v1/ingest/source-files");
@@ -126,11 +126,11 @@ export const UPLOAD_ACCEPT = [
 export async function uploadIngestSourceFile(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   file: File,
 ): Promise<IngestSourceFile> {
   const response = await fetch(
-    `${studioCase(apiBaseUrl, investigationId)}/ingest/source-files?name=${encodeURIComponent(file.name)}`,
+    `${studioDataset(apiBaseUrl, datasetId)}/ingest/source-files?name=${encodeURIComponent(file.name)}`,
     {
       method: "POST",
       headers: { ...authHeaders(bearerToken), "Content-Type": "application/octet-stream" },
@@ -209,10 +209,10 @@ async function parseDraftOrThrow(response: Response, action: string): Promise<St
 export async function createDraft(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   input: ConnectDraftInput,
 ): Promise<StudioRecipeDraft> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes`, {
     method: "POST",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -223,11 +223,11 @@ export async function createDraft(
 export async function updateDraft(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   input: ConnectDraftInput,
 ): Promise<StudioRecipeDraft> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}`, {
     method: "PATCH",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -238,10 +238,10 @@ export async function updateDraft(
 export async function fetchDraft(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<StudioRecipeDraft> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}`, {
     headers: authHeaders(bearerToken),
   });
   return parseOrThrow(response, "GET /v1/ingest/recipes/{id}");
@@ -250,9 +250,9 @@ export async function fetchDraft(
 export async function listDrafts(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
 ): Promise<StudioRecipeDraft[]> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes`, {
     headers: authHeaders(bearerToken),
   });
   return parseOrThrow(response, "GET /v1/ingest/recipes");
@@ -302,10 +302,10 @@ async function parseCodedErrorOrThrow<T>(response: Response, action: string): Pr
 export async function fetchProfile(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<SourceProfile> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/profile`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/profile`, {
     headers: authHeaders(bearerToken),
   });
   return parseCodedErrorOrThrow(response, "GET /v1/ingest/recipes/{id}/profile");
@@ -336,12 +336,12 @@ export async function fetchTransforms(
 export async function fetchSampleRow(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   rowIndex: number,
 ): Promise<MapSampleRow> {
   const response = await fetch(
-    `${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/map/sample-rows/${rowIndex}`,
+    `${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/map/sample-rows/${rowIndex}`,
     { headers: authHeaders(bearerToken) },
   );
   return parseCodedErrorOrThrow(response, "GET /v1/ingest/recipes/{id}/map/sample-rows/{row_index}");
@@ -350,11 +350,11 @@ export async function fetchSampleRow(
 export async function previewHandling(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   request: MapHandlingPreviewRequest,
 ): Promise<MapHandlingPreviewResult> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/map/handling-preview`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/map/handling-preview`, {
     method: "POST",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -377,12 +377,12 @@ export class RowTemplateSaveError extends Error {
 export async function updateRowTemplate(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   rowTemplate: RowTemplate,
   unmappedFields: UnmappedField[],
 ): Promise<StudioRecipeDraft> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/row-template`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/row-template`, {
     method: "PUT",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify({ row_template: rowTemplate, unmapped_fields: unmappedFields }),
@@ -422,10 +422,10 @@ export async function updateRowTemplate(
 export async function runVerify(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<VerifyReport> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/verify`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/verify`, {
     method: "POST",
     headers: authHeaders(bearerToken),
   });
@@ -438,10 +438,10 @@ export async function runVerify(
 export async function previewGraph(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<VerifyReport> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/preview-graph`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/preview-graph`, {
     method: "POST",
     headers: authHeaders(bearerToken),
   });
@@ -454,10 +454,10 @@ export async function previewGraph(
 export async function fetchChecks(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<LoadChecksView> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/checks`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/checks`, {
     headers: authHeaders(bearerToken),
   });
   return checksOrThrow(response, "Reading the checks on load");
@@ -467,11 +467,11 @@ export async function fetchChecks(
 export async function saveChecks(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   checks: LoadCheck[],
 ): Promise<LoadChecksView> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/checks`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/checks`, {
     method: "PUT",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify({ checks }),
@@ -483,7 +483,7 @@ async function checksOrThrow(response: Response, what: string): Promise<LoadChec
   if (response.ok) return (await response.json()) as LoadChecksView;
   const body = (await response.json().catch(() => ({}))) as { detail?: { message?: unknown; right?: unknown } };
   if (typeof body.detail?.message === "string") throw new Error(body.detail.message);
-  if (response.status === 403) throw new Error(`${what} needs the right to edit pipelines, and the case's Editor level.`);
+  if (response.status === 403) throw new Error(`${what} needs the right to edit pipelines.`);
   if (response.status === 404) throw new Error(`${what}: not found, or not yours to see.`);
   throw new Error(`${what} failed (${response.status}).`);
 }
@@ -524,9 +524,9 @@ async function parseActionErrorOrThrow<T>(response: Response, action: string): P
 export async function fetchRecipeRegistry(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
 ): Promise<StudioRecipeDraft[]> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipe-registry`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipe-registry`, {
     headers: authHeaders(bearerToken),
   });
   return parseOrThrow(response, "GET /v1/ingest/recipe-registry");
@@ -535,11 +535,11 @@ export async function fetchRecipeRegistry(
 export async function publishRecipe(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   input: PublishRecipeInput,
 ): Promise<StudioRecipeDraft> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/publish`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/publish`, {
     method: "POST",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -550,11 +550,11 @@ export async function publishRecipe(
 export async function updateSchedule(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   input: ScheduleUpdateInput,
 ): Promise<StudioRecipeDraft> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/schedule`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/schedule`, {
     method: "PATCH",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -565,10 +565,10 @@ export async function updateSchedule(
 export async function createNewVersion(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<StudioRecipeDraft> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/versions`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/versions`, {
     method: "POST",
     headers: authHeaders(bearerToken),
   });
@@ -578,14 +578,14 @@ export async function createNewVersion(
 export async function runRecipe(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   /** §8: "run a published recipe against a file" — omit to run on the file Verify checked. A
    * file Verify did not check is refused (spec 09 §5, build order step 30); the Studio sends none. */
   sourceLocation?: string,
 ): Promise<LoadReportView | PipelineRunReportView> {
   const response = await fetch(
-    `${apiBaseUrl}/v1/investigations/${investigationId}/ingest/recipes/${recipeId}/run`,
+    `${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/run`,
     {
       method: "POST",
       headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
@@ -594,7 +594,7 @@ export async function runRecipe(
   );
   return parseActionErrorOrThrow(
     response,
-    "POST /v1/investigations/{id}/ingest/recipes/{id}/run",
+    "POST /v1/datasets/{id}/ingest/recipes/{id}/run",
   );
 }
 
@@ -606,12 +606,12 @@ export type PipelineSaveOutcome =
 export async function savePipeline(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   pipeline: PipelineGraph,
 ): Promise<PipelineSaveOutcome> {
   const response = await fetch(
-    `${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/pipeline`,
+    `${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/pipeline`,
     {
       method: "PUT",
       headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
@@ -638,10 +638,10 @@ async function pipelineSaveOutcome(response: Response, what: string): Promise<Pi
 export async function fetchPipelineYaml(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<string> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/pipeline/yaml`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/pipeline/yaml`, {
     headers: authHeaders(bearerToken),
   });
   const body = await parseOrThrow<{ text: string }>(response, "GET /v1/ingest/recipes/{id}/pipeline/yaml");
@@ -652,11 +652,11 @@ export async function fetchPipelineYaml(
 export async function savePipelineYaml(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   text: string,
 ): Promise<PipelineSaveOutcome> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/pipeline/yaml`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/pipeline/yaml`, {
     method: "PUT",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
@@ -668,12 +668,12 @@ export async function savePipelineYaml(
 export async function checkSql(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   pipeline: PipelineGraph,
   step: string,
 ): Promise<string[]> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/sql-check`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/sql-check`, {
     method: "POST",
     headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
     body: JSON.stringify({ pipeline, step }),
@@ -688,13 +688,13 @@ export async function checkSql(
 export async function previewStaging(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   pipeline: PipelineGraph,
   step: string,
 ): Promise<StagingPreview> {
   const response = await fetch(
-    `${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/staging-preview`,
+    `${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/staging-preview`,
     {
       method: "POST",
       headers: { ...authHeaders(bearerToken), "Content-Type": "application/json" },
@@ -733,12 +733,12 @@ export async function previewSchedule(
 export async function setRecipeSchedulePaused(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
   paused: boolean,
 ): Promise<StudioRecipeDraft> {
   const response = await fetch(
-    `${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/schedule/${paused ? "pause" : "resume"}`,
+    `${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/schedule/${paused ? "pause" : "resume"}`,
     { method: "POST", headers: authHeaders(bearerToken) },
   );
   return parseActionErrorOrThrow(response, `POST …/schedule/${paused ? "pause" : "resume"}`);
@@ -747,10 +747,10 @@ export async function setRecipeSchedulePaused(
 export async function fetchRecipeRuns(
   apiBaseUrl: string,
   bearerToken: string,
-  investigationId: string,
+  datasetId: string,
   recipeId: string,
 ): Promise<ScheduleRunView[]> {
-  const response = await fetch(`${studioCase(apiBaseUrl, investigationId)}/ingest/recipes/${recipeId}/runs`, {
+  const response = await fetch(`${studioDataset(apiBaseUrl, datasetId)}/ingest/recipes/${recipeId}/runs`, {
     headers: authHeaders(bearerToken),
   });
   return parseActionErrorOrThrow(response, "GET …/runs");

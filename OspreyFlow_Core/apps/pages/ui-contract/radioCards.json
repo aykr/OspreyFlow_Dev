@@ -1,0 +1,12 @@
+{
+  "params": {
+    "name": "map",
+    "legend": "Choose a map",
+    "block": "sample-card",
+    "items": [
+      { "value": "site", "id": "map-site", "checked": true, "html": "<span>Site plan</span> <span>Your own drawing of the site</span>" },
+      { "value": "streets", "id": "map-streets", "html": "<span>Streets</span> <span>The street map around it</span>" }
+    ]
+  },
+  "shows": ["Choose a map", "Site plan", "Your own drawing of the site", "Streets", "The street map around it"]
+}

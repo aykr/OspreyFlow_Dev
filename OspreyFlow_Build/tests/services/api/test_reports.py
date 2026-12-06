@@ -129,10 +129,11 @@ async def _report(
     # ADR-126: a case's packs choose its figures; a case of none (POLE) unless the test says so.
     kw.setdefault("domains", [])
     analytics = kw.pop("analytics", NO_TRANSACTIONS)
+    kw.setdefault("reader", READER)
     return await case_report(alerts=stores["alerts"], graph=graph, analytics=analytics,
                              held=stores["held"],  # type: ignore[arg-type]
                              compute=ComputeRustworkxAdapter(), investigation_id=case,
-                             reader=READER, today=TODAY, ontology=ONTOLOGY,
+                             today=TODAY, ontology=ONTOLOGY,
                              explore=ExploreService(graph, None),  # type: ignore[arg-type]
                              **kw)  # type: ignore[arg-type]  # fmt: skip
 
@@ -260,15 +261,26 @@ async def test_an_alert_over_a_transaction_the_reader_cannot_read_changes_no_fig
 
 
 async def test_held_figures_are_for_editors_only(stores: dict[str, object]) -> None:
-    case = f"case-{new_id()}"
-    for classification in ("OFFICIAL", "SECRET"):
+    """Held rows are the dataset's (WP-DS item 3): a case's report counts the held rows of the
+    datasets it reads, as its reader may read them, and none of another dataset's."""
+    case, dataset, elsewhere = (
+        f"case-{new_id()}",
+        f"held-{new_id()}",
+        f"held-{new_id()}",
+    )
+    for classification, into in (
+        ("OFFICIAL", dataset),
+        ("SECRET", dataset),
+        ("OFFICIAL", elsewhere),
+    ):
         await stores["held"].hold([HeldRow(  # type: ignore[attr-defined]
-            id=new_id(), investigation_id=case, recipe_id="r", recipe_version=1, load_id="l", source="s",
+            id=new_id(), recipe_id="r", recipe_version=1, load_id="l", source="s",
             row_index=0, row={"a": "1"}, rule_id="rule", reason="test", handling=_handling(classification),
-            held_at=datetime.now(UTC), dataset_id=DATASET)])  # fmt: skip
+            held_at=datetime.now(UTC), dataset_id=into)])  # fmt: skip
+    reader = READER.model_copy(update={"datasets": [dataset]})
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
-        viewer = await _report(stores, graph, case, show_held=False)
-        editor = await _report(stores, graph, case, show_held=True)
+        viewer = await _report(stores, graph, case, show_held=False, reader=reader)
+        editor = await _report(stores, graph, case, show_held=True, reader=reader)
     assert viewer.held is None
     assert editor.held is not None and (editor.held.held, editor.held.released) == (
         1,
@@ -282,23 +294,23 @@ async def test_the_held_flag_follows_what_the_reader_may_not_read(
     """SE8b, live (owed: the line's live step is off for builders): the report's ledger flag for its
     held figures is the real query's answer. A SECRET row in the case is left out of an OFFICIAL
     editor's count, and `left_out_for` says so; where every row is readable, it says none."""
-    mixed, plain = f"case-{new_id()}", f"case-{new_id()}"
-    for case, classifications in (
+    mixed, plain = f"held-{new_id()}", f"held-{new_id()}"
+    for dataset, classifications in (
         (mixed, ("OFFICIAL", "SECRET")),
         (plain, ("OFFICIAL",)),
     ):
         for classification in classifications:
             await stores["held"].hold([HeldRow(  # type: ignore[attr-defined]
-                id=new_id(), investigation_id=case, recipe_id="r", recipe_version=1, load_id="l", source="s",
+                id=new_id(), recipe_id="r", recipe_version=1, load_id="l", source="s",
                 row_index=0, row={"a": "1"}, rule_id="rule", reason="test", handling=_handling(classification),
-                held_at=datetime.now(UTC), dataset_id=DATASET)])  # fmt: skip
+                held_at=datetime.now(UTC), dataset_id=dataset)])  # fmt: skip
     reader = Principal(
-        id="editor", clearance="OFFICIAL", org_unit="unit-1", datasets=[DATASET]
+        id="editor", clearance="OFFICIAL", org_unit="unit-1", datasets=[mixed, plain]
     )
     held = stores["held"]
-    assert await held.left_out_for(mixed, reader, status="held") is True  # type: ignore[attr-defined]
-    assert await held.left_out_for(plain, reader, status="held") is False  # type: ignore[attr-defined]
-    assert await held.left_out_for(mixed, reader, status="released") is False  # type: ignore[attr-defined]
+    assert await held.left_out_for([mixed], reader, status="held") is True  # type: ignore[attr-defined]
+    assert await held.left_out_for([plain], reader, status="held") is False  # type: ignore[attr-defined]
+    assert await held.left_out_for([mixed], reader, status="released") is False  # type: ignore[attr-defined]
 
 
 async def test_the_kyc_book_is_assessed_as_the_reader(

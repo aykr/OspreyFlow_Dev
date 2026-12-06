@@ -164,9 +164,9 @@ interface RealUpload {
 
 const REAL_UPLOADS: readonly RealUpload[] = [
   { name: "document (the add form, M1)", target: "/cases/document?case=c1", fields: [["classification", "OFFICIAL"], ["legal_basis", "a basis"]] },
-  { name: "studioConnect (a file from the person's computer, M2)", target: "/studio/connect?case=c1", fields: [] },
+  { name: "studioConnect (a file from the person's computer, M2)", target: "/studio/connect?dataset=d1", fields: [] },
   { name: "admin (Themes' logo, M3)", target: "/admin?section=themes", fields: [] },
-  { name: "studio (a release folder)", target: "/studio/releases", fields: [["case", "c1"]] },
+  { name: "studio (a release folder)", target: "/studio/releases", fields: [["dataset", "d1"]] },
   { name: "sitePlans (a site plan)", target: "/cases/sites", fields: [["case", "c1"], ["label", "Ground floor"], ["marking", "OFFICIAL"]] },
   { name: "boards (a drawn item's picture)", target: "/cases/boards?case=c1&board=b1", fields: [["action", "upload-picture"], ["node", "n1"], ["marking", "OFFICIAL"]] },
 ];

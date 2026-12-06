@@ -12,8 +12,8 @@
     },
     {
       "path": "compose.yaml",
-      "sha256": "201674e3c705d3510646e4018ece1dbab2814ae243bcb1b349b61bb5575dbb40",
-      "size": 24763
+      "sha256": "83d0f9b79f35e3eb854a864db964490486360cb0714cc90a6cf43cf8b02a3430",
+      "size": 24821
     },
     {
       "path": "deployment.env",
@@ -62,8 +62,8 @@
     },
     {
       "path": "realm.json",
-      "sha256": "997ab6f151e686d02437d00b0a4c0dac165f15255dabe2374acfe9b640d01c63",
-      "size": 6090
+      "sha256": "1296e46e126f75150029dd3ded70937d31d556d2f06a3248ebe71e27d219e5ba",
+      "size": 6158
     },
     {
       "path": "versions.lock",

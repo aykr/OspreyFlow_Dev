@@ -13,7 +13,7 @@ import { RULES, seedLoadRules } from "./loadRulesConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-export const PATH = `/studio/load-rules?case=${CASE_ID}`;
+export const PATH = `/studio/load-rules?dataset=${DATASET}`;
 
 export const LOAD_RULES_PERSON: Partial<Person> = {
   cases: [caseRow({ domains: [] })],

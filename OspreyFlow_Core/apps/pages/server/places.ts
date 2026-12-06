@@ -104,11 +104,21 @@ export interface PlacesView {
 const CARRIES_THE_CASE: ReadonlySet<PlaceId> = new Set<PlaceId>(["rules"]);
 
 /** The links for these rights (`null`: unread): each section the person can open a page of, linked to the first such page the tree serves
- * (the owner's answer of 5 December 2026, 12:21, point 3; `navSections.ts`), and, with a case chosen (`chosenCase`), Rules and alerts on it
- * (R109). The case is the reader's own address's, so carrying it tells them nothing; the page it opens asks the Conduit as them. */
-export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlySet<string>, current: PlaceId | null, chosenCase: string | null = null): PlaceLink[] {
+ * (the owner's answer of 5 December 2026, 12:21, point 3; `navSections.ts`), in the menu's order (`order`), and, with a case chosen
+ * (`chosenCase`), Rules and alerts on it (R109). The case is the reader's own address's, so carrying it tells them nothing; the page it
+ * opens asks the Conduit as them. */
+export function placeLinks(
+  rights: ReadonlySet<string> | null,
+  served: ReadonlySet<string>,
+  current: PlaceId | null,
+  chosenCase: string | null = null,
+  order: readonly PlaceId[] = [],
+): PlaceLink[] {
   if (rights === null) return [];
-  return sectionsFor(rights, served).map(({ place, href }) => ({
+  // B2 FC13 (R101): in the menu's order, as Admin › Menu keeps it and the rights answer gives it; a place it does not name keeps its own.
+  const rank = (place: PlaceId): number => (order.includes(place) ? order.indexOf(place) : order.length);
+  const sections = [...sectionsFor(rights, served)].sort((a, b) => rank(a.place) - rank(b.place));
+  return sections.map(({ place, href }) => ({
     name: PLACE_NAME[place],
     href: chosenCase !== null && CARRIES_THE_CASE.has(place) ? `${href}?case=${encodeURIComponent(chosenCase)}` : href,
     current: place === current,
@@ -127,8 +137,20 @@ export function chosenCaseOf(query: Record<string, unknown>, locals: Record<stri
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
  * own view names it (`view.name`, the case the page already read). */
-export function whereFor(current: PlaceId | null, served: ReadonlySet<string>, view: unknown, inCase: boolean, caseNameTold: string | null = null): WhereView {
+export function whereFor(
+  current: PlaceId | null,
+  served: ReadonlySet<string>,
+  view: unknown,
+  inCase: boolean,
+  caseNameTold: string | null = null,
+  datasetNameTold: string | null = null,
+): WhereView {
   if (current === null) return { place: null, inCase, caseName: null };
+  // Load data (FE9; the prototype's `loaddata`): "Load data › {dataset}", the place a parent crumb (a link) and the dataset open the
+  // last, from the page's own frame (which read the unit's datasets as the person). The case's crumb carries it: the bar draws one.
+  if (current === "ingest" && datasetNameTold !== null && datasetNameTold !== "") {
+    return { place: { name: PLACE_NAME[current], href: PLACE_PAGES[current].find((path) => served.has(path)) ?? null }, inCase: true, caseName: datasetNameTold };
+  }
   // Only a view that is the case itself names it: About this case (`kind: "case"`) and the live graph (`kind: "live"`). Another page's
   // `view.name` is its own thing's (the map's is the saved view's: "Quay sketch"), so it is never taken for the case's.
   const v = view as { kind?: unknown; name?: unknown } | null | undefined;
@@ -152,8 +174,16 @@ export function caseNameIn(body: unknown, caseId: string): string | null {
   return typeof found?.name === "string" && found.name !== "" ? found.name : null;
 }
 
+/** The menu's order the rights answer gives (B2 FC13; `place_order`), the places it names alone; none for an answer without it. */
+function orderOf(body: unknown): PlaceId[] {
+  const said = (body as { place_order?: unknown } | null)?.place_order;
+  const known: readonly string[] = ["glass", "ingest", "rules", "admin"];
+  return Array.isArray(said) ? (said.filter((p) => typeof p === "string" && known.includes(p)) as PlaceId[]) : [];
+}
+
 function rightsOf(body: unknown): Set<string> | null {
   const rights = (body as { rights?: unknown } | null)?.rights;
+
   return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? new Set(rights as string[]) : null;
 }
 
@@ -184,15 +214,26 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const chosen = chosenCaseOf(req.query as Record<string, unknown>, res.locals);
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
       const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
-      const told = opts as { view?: unknown; caseName?: unknown };
-      const where = whereFor(current, settings.served, told.view, casePath && typeof caseQuery === "string" && caseQuery !== "", typeof told.caseName === "string" ? told.caseName : null);
+      const told = opts as { view?: unknown; caseName?: unknown; datasetName?: unknown; whereHere?: unknown };
+      const where = whereFor(
+        current,
+        settings.served,
+        told.view,
+        casePath && typeof caseQuery === "string" && caseQuery !== "",
+        typeof told.caseName === "string" ? told.caseName : null,
+        typeof told.datasetName === "string" ? told.datasetName : null,
+      );
       void (async () => {
         let rights: Set<string> | null = null;
+        let order: PlaceId[] = [];
         let named = where;
         try {
           const conduit = await conduitFor(forward, auth);
           const reply = await conduit({ path: v1("me", "rights") });
-          if (reply.status === 200) rights = rightsOf(reply.json);
+          if (reply.status === 200) {
+            rights = rightsOf(reply.json);
+            order = orderOf(reply.json);
+          }
           // The case's name, the last crumb on every case's page (S2 (ii)), where neither the page's view nor its render named it: from
           // the person's own case list, read only once the rights are (the crumb is drawn only then). Its own failure names nothing.
           if (rights !== null && where.inCase && where.caseName === null && where.place !== null && typeof caseQuery === "string") {
@@ -211,22 +252,30 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         }
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
         const places: PlacesView | undefined =
-          rights === null ? undefined : { links: placeLinks(rights, settings.served, current, chosen), where: named, loadData: placesFor(rights).includes("ingest") };
+          rights === null ? undefined : { links: placeLinks(rights, settings.served, current, chosen, order), where: named, loadData: placesFor(rights).includes("ingest") };
         // A section's side tree (Rules and alerts'), its leaves drawn only where the reader can open the page (review should-fix 2).
         const tree = res.locals["placeTree"] as (Parameters<typeof treeFor>[0] & { groups: { items: { text?: string; current: boolean }[] }[] }) | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
         // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
-        const leaf = (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text;
+        // A page with no side tree may name its own (`whereHere`): an Admin section, "Admin › People" (the 6 December prototype).
+        const leaf =
+          (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text ??
+          (typeof told.whereHere === "string" && told.whereHere !== "" ? told.whereHere : undefined);
         if (places !== undefined && leaf !== undefined && places.where.place !== null) places.where = { ...places.where, here: leaf };
         // A page of a side tree is drawn the window's width, the tree at its edge (the final prototype's Rules and alerts). Only here, on
         // a page's own render below 400, so a refusal stays the unknown path's page byte for byte.
         const width = tree !== undefined && (tree as { layout?: string }).layout === undefined ? { frameWidth: "full" } : {};
         // FE2: the case's own navigation offers only the pages the reader's rights open (R54), the rights read here.
         const bar = (opts as { caseBar?: { tabs?: CaseTabs } }).caseBar;
-        if (bar?.tabs !== undefined) (opts as { caseBar: { tabs: CaseTabs } }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights) };
+        // R121: Ask and the case's search ask investigate; a reader known not to hold it is offered neither (the navigation then searches
+        // their cases). Rights unread: both stay, and each page says.
+        const lacksInvestigate = rights !== null && !rights.has("investigate");
+        if (bar?.tabs !== undefined) (opts as { caseBar: object }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights), ...(lacksInvestigate ? { askOffered: false, searchOffered: false } : {}) };
         // R109: on a Rules and alerts page with a case chosen, the navigation's search is the case's own (`views/nav-search.njk`), as on the
-        // case's own pages, where the case bar holds it. It reads nothing: the case is the page's.
-        const search = chosen !== null && current === "rules" ? { frameCaseSearch: { caseId: chosen, words: CASE_BAR_WORDS, q: "", searchHere: false } } : {};
+        // case's own pages, where the case bar holds it. It reads nothing: the case is the page's. By R121's same check, a reader whose
+        // rights are known to lack investigate (a Reports viewer) keeps "Search your cases" (CFU10); with the rights unread it is the
+        // case's own, as before, and the route answers for itself.
+        const search = chosen !== null && current === "rules" && !lacksInvestigate ? { frameCaseSearch: { caseId: chosen, words: CASE_BAR_WORDS, q: "", searchHere: false } } : {};
         render(view, places === undefined ? { ...(opts as object), ...width, ...search } : { ...(opts as object), ...width, ...search, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;

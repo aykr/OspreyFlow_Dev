@@ -226,7 +226,7 @@ async def test_an_entry_the_engine_now_refuses_is_stopped_alone_with_its_reason(
     assert [t for t in store.told if t[0] == "h1"] == [("h1", "stopped", "value_refused")]
     assert [t for t in store.told if t[0] == "h2"] == [("h2", "active", None)]
     assert stopped_why("value_refused") == (
-        "Its value is no longer one OspreyFlow can match, so it finds nothing. Keep it again in a form that is taken."
+        "Its value is no longer one the service can match, so it finds nothing. Keep it again in a form that is taken."
     )
     assert "hotlist:h1" in caplog.text
 

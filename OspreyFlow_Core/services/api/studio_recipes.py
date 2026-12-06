@@ -87,7 +87,9 @@ ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS dataset_id TEXT;
 ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_timezone TEXT;
 ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_owner TEXT;
 ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_set_at TIMESTAMPTZ;
-ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_case TEXT;
+-- `schedule_case` (WP-DS item 3) is no longer added, read or written: a schedule keeps no case and
+-- runs in its pipeline's dataset (ADR-140 Amendment 25, decision 3). A store made before keeps the
+-- column, and what is in it, for the migration that reads it and then drops it.
 ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_paused BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_paused_reason TEXT;
 -- ADR-140 Amendment 4: why a deployed recipe needs attention (the ontology, or its source's
@@ -101,14 +103,24 @@ ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS pack_versions JSONB;
 ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS verified_sources JSONB;
 -- ADR-141 decision 11: a pipeline whose schedule is handed to an orchestrator, kept by pipeline
 -- (not by version, so a new deployed version stays owned externally): the one client that may
--- trigger it, and the person who marked it, whom every external run acts as, in their case.
+-- trigger it, and the person who marked it, whom every external run acts as, in its dataset.
 CREATE TABLE IF NOT EXISTS studio_external_owners (
     recipe_id TEXT PRIMARY KEY,
     client_id TEXT NOT NULL,
     owner TEXT NOT NULL,
-    case_id TEXT NOT NULL,
     set_at TIMESTAMPTZ NOT NULL
 );
+-- WP-DS item 3: no case is written. A table made before keeps its `case_id` column, and what is in
+-- it, for the migration; it no longer refuses a row without one.
+DO $$ BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'studio_external_owners' AND column_name = 'case_id'
+          AND table_schema = current_schema()
+    ) THEN
+        ALTER TABLE studio_external_owners ALTER COLUMN case_id DROP NOT NULL;
+    END IF;
+END $$;
 """
 
 #: ADR-120 Amendment 1, decision 4: the versions the packs stood at when pinning began, which is
@@ -408,7 +420,6 @@ def _row_to_draft(row: asyncpg.Record) -> StudioRecipeDraft:
         schedule_timezone=data.get("schedule_timezone"),
         schedule_owner=data.get("schedule_owner"),
         schedule_set_at=data.get("schedule_set_at"),
-        schedule_case=data.get("schedule_case"),
         schedule_paused=bool(data.get("schedule_paused") or False),
         schedule_paused_reason=data.get("schedule_paused_reason"),
         dataset_id=data.get("dataset_id"),
@@ -452,22 +463,18 @@ def carry_source_declarations(
 
 @dataclass(frozen=True)
 class ExternalOwner:
-    """ADR-141 decision 11: who an owned-externally pipeline's runs act as, and its one client."""
+    """ADR-141 decision 11: who an owned-externally pipeline's runs act as, and its one client. No
+    case: its runs are in the pipeline's dataset (ADR-140 Amendment 25, decision 3)."""
 
     recipe_id: str
     client_id: str
     owner: str
-    case_id: str
 
     def applied_to(self, recipe: StudioRecipeDraft) -> StudioRecipeDraft:
-        """The recipe as an external run reads it: its owner and case the marker's, so the
-        scheduler's own owner checks judge the right person (decision 10)."""
+        """The recipe as an external run reads it: its owner the marker, so the scheduler's own
+        owner checks judge the right person (decision 10)."""
         return recipe.model_copy(
-            update={
-                "schedule_owner": self.owner,
-                "schedule_case": self.case_id,
-                "owned_externally_by": self.client_id,
-            }
+            update={"schedule_owner": self.owner, "owned_externally_by": self.client_id}
         )
 
 
@@ -746,7 +753,6 @@ class StudioRecipeStore:
         schedule_watch: str | None,
         now: datetime,
         schedule_timezone: str | None = None,
-        schedule_case: str | None = None,
     ) -> StudioRecipeDraft:
         """§6: draft → published. The caller (`services/api/app.py`'s
         publish route) has already serialised `content` to YAML and
@@ -771,8 +777,8 @@ class StudioRecipeStore:
                 "UPDATE studio_recipes SET status = $1, ontology_version = $2, git_path = $3, "
                 "published_by = $4, published_at = $5, schedule_cron = $6, schedule_watch = $7, "
                 "schedule_timezone = $10, schedule_owner = $11, schedule_set_at = $12, "
-                "schedule_case = $13, schedule_paused = FALSE, schedule_paused_reason = NULL, "
-                "pack_versions = $14::jsonb "
+                "schedule_paused = FALSE, schedule_paused_reason = NULL, "
+                "pack_versions = $13::jsonb "
                 "WHERE recipe_id = $8 AND version = $9",
                 StudioRecipeStatus.PUBLISHED.value,
                 ontology_version,
@@ -786,7 +792,6 @@ class StudioRecipeStore:
                 schedule_timezone,
                 principal.id if (schedule_cron or schedule_watch) else None,
                 now if (schedule_cron or schedule_watch) else None,
-                schedule_case if (schedule_cron or schedule_watch) else None,
                 json.dumps(pack_versions),
             )
         return await self.get(recipe_id)
@@ -800,7 +805,6 @@ class StudioRecipeStore:
         schedule_watch: str | None,
         schedule_timezone: str | None = None,
         now: datetime | None = None,
-        schedule_case: str | None = None,
     ) -> StudioRecipeDraft:
         """§8: "schedule it" — a source approver action distinct from
         `publish`, so pausing or retiming a recipe's own schedule never
@@ -818,7 +822,7 @@ class StudioRecipeStore:
                 # resumes it.
                 "UPDATE studio_recipes SET schedule_cron = $1, schedule_watch = $2, "
                 "schedule_timezone = $5, schedule_owner = $6, schedule_set_at = $7, "
-                "schedule_case = $8, schedule_paused = FALSE, schedule_paused_reason = NULL "
+                "schedule_paused = FALSE, schedule_paused_reason = NULL "
                 "WHERE recipe_id = $3 AND version = $4",
                 schedule_cron,
                 schedule_watch,
@@ -827,25 +831,23 @@ class StudioRecipeStore:
                 schedule_timezone,
                 principal.id if (schedule_cron or schedule_watch) else None,
                 (now or datetime.now(UTC)) if (schedule_cron or schedule_watch) else None,
-                schedule_case if (schedule_cron or schedule_watch) else None,
             )
         return await self.get(recipe_id)
 
     # --- ADR-141 decision 11: owned externally ---------------------------------------------------
 
     async def set_external_owner(
-        self, recipe_id: str, *, client_id: str, owner: str, case: str, now: datetime
+        self, recipe_id: str, *, client_id: str, owner: str, now: datetime
     ) -> None:
         async with self._pool.acquire() as conn:
             await conn.execute(
-                "INSERT INTO studio_external_owners (recipe_id, client_id, owner, case_id, set_at) "
-                "VALUES ($1, $2, $3, $4, $5) ON CONFLICT (recipe_id) DO UPDATE SET "
+                "INSERT INTO studio_external_owners (recipe_id, client_id, owner, set_at) "
+                "VALUES ($1, $2, $3, $4) ON CONFLICT (recipe_id) DO UPDATE SET "
                 "client_id = EXCLUDED.client_id, owner = EXCLUDED.owner, "
-                "case_id = EXCLUDED.case_id, set_at = EXCLUDED.set_at",
+                "set_at = EXCLUDED.set_at",
                 recipe_id,
                 client_id,
                 owner,
-                case,
                 now,
             )
 
@@ -856,7 +858,7 @@ class StudioRecipeStore:
     async def external_owner(self, recipe_id: str) -> ExternalOwner | None:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT recipe_id, client_id, owner, case_id FROM studio_external_owners "
+                "SELECT recipe_id, client_id, owner FROM studio_external_owners "
                 "WHERE recipe_id = $1",
                 recipe_id,
             )
@@ -918,7 +920,7 @@ class StudioRecipeStore:
 
     async def retime(self, recipe_id: str, *, cron: str, timezone: str, now: datetime) -> None:
         """A new time for an existing schedule (ADR-110 Amendment 3, point 2: the Admin area's
-        *Change schedule*): the owner, the case and the paused state are kept; the time it was set
+        *Change schedule*): the owner and the paused state are kept; the time it was set
         moves to now, so slots before the change are not counted as missed."""
         async with self._pool.acquire() as conn:
             await conn.execute(
@@ -934,8 +936,8 @@ class StudioRecipeStore:
 
     async def clear_watch(self, recipe_id: str) -> None:
         """`scripts.migrate_sources` alone (ADR-110 Amendment 6 point 7): the recipe's folder watch,
-        moved onto its source, is cleared at its current version. Its cron schedule, owner, case and
-        pause stay; a recipe left with no schedule keeps them unused."""
+        moved onto its source, is cleared at its current version. Its cron schedule, owner and pause
+        stay; a recipe left with no schedule keeps them unused."""
         async with self._pool.acquire() as conn:
             await conn.execute(
                 "UPDATE studio_recipes SET schedule_watch = NULL "

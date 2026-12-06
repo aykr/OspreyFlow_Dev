@@ -16,6 +16,7 @@
 {% from "ui/textarea.njk" import textarea %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
+{% from "ui/problem.njk" import problem %}
 {% block content %}
 {% if view.kind == "map" %}
 {% set bw = view.boundaryWords %}
@@ -23,6 +24,8 @@
 <{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ view.heading }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 {#- Batch 7 (R68): the Graph | Map switch, under the case's title. -#}
 {#- The Graph | Map switch is the case's views' tabs now (FE2: the frame's `views/case-tabs.njk`). -#}
+{#- B2 FE8: Maps and sites, where the map under the places is chosen and the case's sites are kept. -#}
+{% if view.maps %}<p class="case-map__maps"><a href="{{ view.maps.href }}" id="case-map-maps">{{ view.maps.text }}</a></p>{% endif %}
 {% if view.noPlaces %}<div id="case-map-no-places">{{ inset({ text: view.noPlaces }) }}</div>{% endif %}
 {#- 0.7.5 group 4 (e, D): the dates, shared with the graph: a pair the page could not take is said, and dims nothing; a read that failed is
     said too, and every place is shown in full. -#}
@@ -45,7 +48,7 @@
 <p><a href="{{ view.heat.chosen.allHref }}">{{ heatWords.showAll }}</a></p>{% endif %}
 <p><a href="#places-heading">{{ words.skip }}</a></p>
 <p>{{ view.lede }}</p>
-<div class="case-map" id="case-map" hidden>
+<div class="case-map" id="case-map"{% if view.basemapChoice %} data-basemap="{{ view.basemapChoice }}"{% endif %} hidden>
 <div class="case-map__zoom" role="group" aria-label="Zoom">
 {{ button({ text: words.zoomIn, type: "button", kind: "secondary", attributes: { "data-action": "zoom-in" } }) }}
 {{ button({ text: words.zoomOut, type: "button", kind: "secondary", attributes: { "data-action": "zoom-out" } }) }}
@@ -198,6 +201,9 @@
 <h1>{{ placesWords.changeFailed }}</h1>
 <p><a href="{{ view.toView }}">{{ words.toMap }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>
 <div role="alert"><p>{{ ended }}</p></div>

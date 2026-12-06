@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, PIPELINE_ID, deliveryRow, editor, editorConduit, seedPreview } from "../support/pipelineEditorConduit.js";
 import type { PreviewSeed } from "../support/pipelineEditorConduit.js";
-import { textOf, world } from "../support/studioWorld.js";
+import { DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { worldPage } from "../support/worldPage.js";
 import { checkPage } from "../kit/pageRules.js";
@@ -30,12 +30,12 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const EDIT = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
-const STAGING = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/staging-preview`;
+const EDIT = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
+const STAGING = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/staging-preview`;
 const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const editorOf = (html: string): string => /<section class="pipeline-editor" id="editor"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
 const hidden = (html: string, name: string): string => decode(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`).exec(editorOf(html))?.[1] ?? "");
-const carried = (html: string): Record<string, string> => ({ case: CASE_ID, pipeline: PIPELINE_ID, working: hidden(html, "working"), base: hidden(html, "base"), changes: hidden(html, "changes") });
+const carried = (html: string): Record<string, string> => ({ dataset: DATASET, pipeline: PIPELINE_ID, working: hidden(html, "working"), base: hidden(html, "base"), changes: hidden(html, "changes") });
 async function act(w: World, html: string, fields: Record<string, string>): Promise<string> {
   return (await w.post("/studio/pipelines", { ...carried(html), ...fields })).text;
 }
@@ -61,7 +61,7 @@ describe("the editor's window on the right (batch 1, slice 17; the design's §5.
     const details = box?.querySelector("details");
     expect(details?.hasAttribute("open")).toBe(false);
     expect(textOf(details?.querySelector("summary")?.innerHTML ?? "")).toBe("Definition");
-    expect(details?.querySelector("a")?.getAttribute("href")).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=definition`);
+    expect(details?.querySelector("a")?.getAttribute("href")).toBe(`/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=definition`);
     // Its order: settings, joins, preview, the buttons, then the definition.
     const all = Array.from(box?.querySelectorAll("*") ?? []);
     const at = (el: Element | null | undefined): number => (el ? all.indexOf(el) : -1);

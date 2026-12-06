@@ -1,11 +1,13 @@
 /**
- * *Held rows* on the GOV.UK rules page: rows a failing pre-commit rule held for review, each load's rows released and loaded, or
- * rejected with a reason, by the case's Author (slice RM6; ADR-109 ruling 1; ADR-152 decisions 5, 6, 7 and 12; FUNCTIONS row `alert-rules`;
- * scenario RU's rows from RU27, written first). `tests/glass_trees/test_govuk_rules_scenario.py` holds the scenario and this file in step.
+ * *Held rows*, a page of Load data's Runs on the GOV.UK tree: rows a check held on a run, each load's rows released and loaded, or
+ * rejected with a reason, by a data engineer holding the release right (slice RM6, moved by WP-DS item 3 and Q1: held rows are the
+ * dataset's, never a case's; ADR-109 ruling 1; ADR-152 decisions 5, 6, 7 and 12; FUNCTIONS row `studio-runs-held`; scenario RU's rows from
+ * RU27, written first). `tests/glass_trees/test_govuk_rules_scenario.py` holds the scenario and this file in step.
  *
- * The Conduit is the golden Conduit over the held routes' goldens (`tests/glass_trees/page_goldens/held_routes.py`: the held rows, a
- * release, a rejection, a release whose counts are withheld, and every refusal, run in process; each read after a write answers what the
- * write left) and, for the way in from a rule's page, the rule routes' (`rule_routes.py`).
+ * The Conduit is the golden Conduit over the held routes' goldens (`tests/glass_trees/page_goldens/held_routes.py`: the dataset's held
+ * rows, a release, a rejection, a release whose counts are withheld, another dataset's row, and every refusal, run in process; each read
+ * after a write answers what the write left), with Load data's frame reads beside them (`./heldRowsWorld.ts`), and, for the way that is
+ * gone from a rule's page, the rule routes' (`rule_routes.py`).
  *
  * Which test fails if the invariant is broken (rule 12):
  *  - the rows not grouped by load in React's words, or an id printed                                  -> RU27
@@ -29,27 +31,26 @@ import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app.js";
-import { PAGES } from "../../server/pageList.js";
+import { ALL_PAGES } from "../../server/allPages.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
 import { checkPage } from "../kit/pageRules.js";
-import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { HELD_DATASET, heldBeside } from "./heldRowsWorld.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
 
 const ROUTE = "held-routes";
-const CASE = "case-held";
-const HELD = `/v1/investigations/${CASE}/held-rows`;
-const RELEASE_A = `/v1/investigations/${CASE}/ingest/recipes/recipe-held-a/held-rows/release`;
-const REJECT = `/v1/investigations/${CASE}/held-rows/reject`;
-const PAGE = `/rules?case=${CASE}&held=1`;
+const HELD = `/v1/datasets/${HELD_DATASET}/held-rows`;
+const RELEASE_A = `/v1/datasets/${HELD_DATASET}/ingest/recipes/recipe-held-a/held-rows/release`;
+const REJECT = `/v1/datasets/${HELD_DATASET}/held-rows/reject`;
+const PAGE = `/studio/runs/held?dataset=${HELD_DATASET}`;
 const A_IDS = ["held-a-1", "held-a-2"];
 const REASON = "Checked with the bank: the payments are a payroll run";
 
@@ -58,7 +59,7 @@ function appFor(conduit: { url: string }, token: string): Express {
     store: new MemorySessionStore({ clock: testClock() }),
     identityProvider: providerFor(token),
     sessionSecret: generateSecret(48),
-    pages: PAGES,
+    pages: ALL_PAGES,
     tree: "govuk",
     forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
     log: () => undefined,
@@ -80,8 +81,8 @@ afterEach(async () => {
   expect(misses, "asked of the golden Conduit and answered by no golden").toEqual([]);
 });
 
-async function visit(reader = "held-author", routes: string[] = [ROUTE]): Promise<Visit> {
-  const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r) => [r, bearer()])));
+async function visit(reader = "held-engineer", routes: string[] = [ROUTE]): Promise<Visit> {
+  const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r) => [r, bearer()])), { beside: heldBeside });
   goldens.push(conduit);
   const app = appFor(conduit, conduit.tokens[reader] as string);
   const signed = await signIn(app);
@@ -94,10 +95,10 @@ async function visit(reader = "held-author", routes: string[] = [ROUTE]): Promis
     get: (path) => request(app).get(path).set("Cookie", signed.cookie),
     post: (form, csrf = true) =>
       request(app)
-        .post(`/rules?case=${CASE}&held=1`)
+        .post("/studio/runs/held")
         .set("Cookie", signed.cookie)
         .type("form")
-        .send(new URLSearchParams(Object.entries(csrf ? { _csrf: signed.csrf, ...form } : form).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]))).toString()),
+        .send(new URLSearchParams(Object.entries(csrf ? { _csrf: signed.csrf, dataset: HELD_DATASET, ...form } : { dataset: HELD_DATASET, ...form }).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]))).toString()),
   };
 }
 
@@ -122,11 +123,11 @@ const loadsOf = (html: string): { heading: string; why: string; rows: string[]; 
 const hiddenOf = (html: string, name: string): string[] =>
   [...mainOf(html).matchAll(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`, "g"))].map((m) => unescaped(m[1] as string));
 const writesOf = (v: Visit): { url: string; json: unknown }[] =>
-  v.conduit.calls.filter((c) => c.method === "POST" && c.url.startsWith("/v1/investigations/")).map((c) => ({ url: c.url, json: c.json }));
+  v.conduit.calls.filter((c) => c.method === "POST" && c.url.startsWith("/v1/")).map((c) => ({ url: c.url, json: c.json }));
 
 type Body = Record<string, unknown>;
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const heldBody = (): Body[] => clone(goldenOf(ROUTE, "held", "held-author", "", HELD).body as Body[]);
+const heldBody = (): Body[] => clone(goldenOf(ROUTE, "held", "held-engineer", "", HELD).body as Body[]);
 
 function fieldsOf(file: string, name: string): { field: string; required: boolean }[] {
   const text = read(CORE, "packages", "schemas", "generated", file);
@@ -137,7 +138,7 @@ function fieldsOf(file: string, name: string): { field: string; required: boolea
 
 /** The scenario's "Left out of held rows, by field name" sentence, held here too: `test_govuk_rules_scenario.py` holds them equal. */
 const LEFT_OUT = [
-  "HeldRow.id", "HeldRow.investigation_id", "HeldRow.recipe_id", "HeldRow.recipe_version", "HeldRow.rule_id", "HeldRow.handling", "HeldRow.status",
+  "HeldRow.id", "HeldRow.recipe_id", "HeldRow.recipe_version", "HeldRow.rule_id", "HeldRow.handling", "HeldRow.status",
   "HeldRow.decided_by", "HeldRow.decided_at", "HeldRow.decision_reason", "HeldRow.dataset_id",
 ];
 /** How each drawn field is changed, on the first row. (A row's id is not on the list: it is carried in the question's hidden fields alone,
@@ -151,12 +152,12 @@ const DRAWN: Record<string, (r: Body) => void> = {
   "HeldRow.held_at": (r) => void (r["held_at"] = "2026-01-05T10:00:00Z"),
 };
 
-describe("held rows on the GOV.UK rules page", () => {
+describe("held rows on Load data's Runs, on the GOV.UK tree", () => {
   it("RU27: each load's held rows, grouped as React groups them, in React's words; no id as text", async () => {
     const v = await visit();
     const res = await v.get(PAGE);
     expect(res.status).toBe(200);
-    expect(mainOf(res.text)).toContain("<h1>Held rows</h1>");
+    expect(mainOf(res.text)).toContain('<h2 class="govuk-heading-l">Held rows</h2>');
     // Catch-up, 29 November 2026: a word in the address that names no message of the page's (an object's own key) draws nothing.
     for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
       const junk = mainOf((await (await visit()).get(`${PAGE}&problem=${key}&done=${key}`)).text);
@@ -177,10 +178,13 @@ describe("held rows on the GOV.UK rules page", () => {
     for (const id of ["load-held-a", "recipe-held-a", "rule-held-structuring", "held-a-1", "/var/lib/osprey"]) expect(text, id).not.toContain(id);
     // Rule 15: a load's id as a heading is seen.
     expect(`${text} load-held-a`).toContain("load-held-a");
-    expect(v.conduit.calls.map((c) => c.url)).toEqual(["/v1/me/rights", "/v1/investigations", HELD, ...FRAME_PATHS]);
+    // The dataset's held rows read once, through the dataset; no case is read (WP-DS guard (b)).
+    const urls = v.conduit.calls.map((c) => c.url);
+    expect(urls.filter((u) => u.includes("held-rows"))).toEqual([HELD]);
+    expect(urls.filter((u) => u.startsWith("/v1/investigations"))).toEqual([]);
   });
 
-  it("RU28: a case with nothing held says \"Nothing is held for review.\"", async () => {
+  it("RU28: a dataset with nothing held says \"Nothing is held for review.\"", async () => {
     const v = await visit();
     v.conduit.fault = { path: HELD, status: 200, body: [] };
     const res = await v.get(PAGE);
@@ -213,7 +217,7 @@ describe("held rows on the GOV.UK rules page", () => {
   });
 
   it("RU30: a release whose counts are withheld from the releaser says so, with no count", async () => {
-    const v = await visit("held-author-2");
+    const v = await visit("held-engineer-2");
     await v.get(PAGE);
     const done = await v.post({ action: "release", load: "load-held-c", reason: "", confirm: "1", id: ["held-c-1"] });
     expect(done.headers["location"]).toBe(`${PAGE}&done=releasedWithheld`);
@@ -241,7 +245,7 @@ describe("held rows on the GOV.UK rules page", () => {
     }
     expect(v.conduit.calls.slice(before).filter((c) => c.method === "POST")).toEqual([]);
     // The route refuses one too, in its own words (its golden): the page never sends it.
-    expect(goldenOf(ROUTE, "noreason", "held-author", "", REJECT).status).toBe(422);
+    expect(goldenOf(ROUTE, "noreason", "held-engineer", "", REJECT).status).toBe(422);
   });
 
   it("RU32: Reject asks first, then sends the rows shown and the reason, and a 303 says it", async () => {
@@ -262,57 +266,62 @@ describe("held rows on the GOV.UK rules page", () => {
     expect(loadsOf(after.text).map((l) => l.heading)).toEqual(["1 row of moorland-cash.csv, held 22 November 2026, 09:00 UTC", "1 row of restricted-payments.csv, held 22 November 2026, 09:30 UTC"]);
   });
 
-  it("RU33: access control, the read: a held row whose marking only the SECRET reader may read is not drawn for the OFFICIAL reader", async () => {
+  it("RU33: access control, the read: a held row whose marking only the SECRET reader may read is not drawn for the OFFICIAL reader, nor another dataset's row for anyone", async () => {
     const official = loadsOf((await (await visit()).get(PAGE)).text);
-    const secret = loadsOf((await (await visit("held-author-secret")).get(PAGE)).text);
+    const secret = loadsOf((await (await visit("held-engineer-secret")).get(PAGE)).text);
+    for (const seen of [official, secret]) expect(seen.flatMap((l) => l.rows).join(" ")).not.toContain("Another dataset's payer");
     expect(official[1]?.heading).toBe("1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC");
     expect(secret[1]?.heading).toBe("2 rows of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC");
     expect(official.flatMap((l) => l.rows).join(" ")).not.toContain("A restricted payer");
     expect(secret.flatMap((l) => l.rows).join(" ")).toContain("A restricted payer");
   });
 
-  it("RU34: access control: below an Editor's level, or without read_held_rows, no way in; asked by hand, the unknown path's page", async () => {
-    for (const reader of ["held-viewer", "held-no-right"]) {
-      const v = await visit(reader);
-      const res = await v.get(PAGE);
-      for (const leak of ["editor access is needed", "right_required", "read_held_rows"]) expect(res.text, reader).not.toContain(leak);
-      if (reader === "held-viewer") {
-        // The case's own level: the unknown path's page (rule 3).
-        expect(res.status, reader).toBe(404);
-        expect(sameFor(v.csrf, res.text), reader).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
-      } else {
-        // Batch 4 (0.7.5), REQ-044: the right, refused before the case, is named; before batch 4 it was the unknown path's page.
-        expect(res.status, reader).toBe(403);
-        expect(words(res.text), reader).toContain("to read the held rows.");
-      }
-    }
-    // The way in is a rule's page's link, offered as React offers the tab: to an Editor or Author holding read_held_rows.
-    const rule = (reader: string): Promise<Visit> => visit(reader, ["rule-routes"]);
-    const link = (html: string): boolean => /<a href="\/rules\?case=case-rulebook&amp;held=1">Held rows<\/a>/.test(mainOf(html));
-    expect(link((await (await rule("rule-author")).get("/rules?case=case-rulebook&rule=rulebook-structuring")).text)).toBe(true);
-    for (const reader of ["rule-viewer", "rule-writer"]) {
-      expect(link((await (await rule(reader)).get("/rules?case=case-rulebook&rule=rulebook-structuring")).text), reader).toBe(false);
-    }
+  it("RU34: access control: another unit's dataset is the frame's own refusal, nothing of it read; without read_held_rows, one sentence; no way in from Rules and alerts", async () => {
+    // Another unit's: the frame answers the dataset as one that does not exist, and reads nothing of it (rule 3).
+    const other = await visit("held-other-unit");
+    const theirs = await other.get(PAGE);
+    expect(theirs.status).toBe(404);
+    expect(other.conduit.calls.filter((c) => c.url.includes(HELD_DATASET))).toEqual([]);
+    for (const leak of ["not_found", "Held rows"]) expect(mainOf(theirs.text)).not.toContain(leak);
+    // Without the right: the route's 403, said as one sentence naming what was refused, none of the route's words.
+    const v = await visit("held-no-right");
+    const res = await v.get(PAGE);
+    expect(res.status).toBe(403);
+    for (const leak of ["right_required", "read_held_rows"]) expect(res.text).not.toContain(leak);
+    expect(words(res.text)).toContain("the held rows");
+    expect(loadsOf(res.text)).toEqual([]);
+    // Rules and alerts offers no way in any more: a rule's page has no Held rows link, and the old address is a path nothing serves.
+    const rule = await visit("rule-author", ["rule-routes"]);
+    expect(mainOf((await rule.get("/rules?case=case-rulebook&rule=rulebook-structuring")).text)).not.toMatch(/held=1|>Held rows</);
+    const old = await rule.get("/rules?case=case-rulebook&held=1");
+    expect(old.status).toBe(404);
+    expect(sameFor(rule.csrf, old.text)).toBe(sameFor(rule.csrf, (await rule.get("/nothing-is-served-here")).text));
   });
 
-  it("RU35: access control, the writes: an Editor has no buttons and an Author without the loader role no Release; posted by hand, the page's words, nothing written", async () => {
-    const editor = await visit("held-editor");
-    expect(loadsOf((await editor.get(PAGE)).text).every((l) => l.buttons.length === 0)).toBe(true);
-    for (const action of ["release", "reject"]) {
-      const res = await editor.post({ action, load: action === "release" ? "load-held-a" : "load-held-b", reason: action === "release" ? "" : REASON, confirm: "1", id: action === "release" ? A_IDS : ["held-b-1"] });
-      expect(res.headers["location"], action).toBe(`${PAGE}&problem=${action === "release" ? "releaseLevel" : "rejectLevel"}`);
-    }
-    const page = words((await editor.get(`${PAGE}&problem=releaseLevel`)).text);
-    expect(page).toContain("Only an Author of this case who may load data can release held rows.");
-    expect(page).not.toContain("author access is needed");
-    expect(words((await editor.get(`${PAGE}&problem=rejectLevel`)).text)).toContain("Only an Author of this case can reject held rows.");
-    const noLoader = await visit("held-author-no-loader");
+  it("RU35: access control, the writes: one without the loader role has no Release; posted by hand, the page's words, nothing written", async () => {
+    const noLoader = await visit("held-no-loader");
     const loads = loadsOf((await noLoader.get(PAGE)).text);
     expect(loads[0]?.buttons).toEqual(["Reject"]);
     const res = await noLoader.post({ action: "release", load: "load-held-a", reason: "", confirm: "1", id: A_IDS });
-    expect(res.headers["location"]).toBe(`${PAGE}&problem=releaseLevel`);
-    const author = await visit();
-    expect(loadsOf((await author.get(PAGE)).text)[0]?.buttons).toEqual(["Release and load", "Reject"]);
+    expect(res.headers["location"]).toBe(`${PAGE}&problem=releaseRight`);
+    const page = words((await noLoader.get(`${PAGE}&problem=releaseRight`)).text);
+    expect(page).toContain("Only someone who may decide held rows and load data can release held rows.");
+    expect(page).not.toContain("You may not run pipelines");
+    // A rejection is theirs to make: decide_held_rows.
+    const rejected = await noLoader.post({ action: "reject", load: "load-held-b", reason: REASON, confirm: "1", id: ["held-b-1"] });
+    expect(rejected.headers["location"]).toBe(`${PAGE}&done=rejected&rows=1`);
+    const engineer = await visit();
+    expect(loadsOf((await engineer.get(PAGE)).text)[0]?.buttons).toEqual(["Release and load", "Reject"]);
+  });
+
+  it("another dataset's row (RU35's write, rule 3), sent by hand through this one, is a row no longer there: the list as it stands, nothing decided", async () => {
+    const v = await visit();
+    // The page never draws it, so its question is never asked: the confirmed form names a load the page did not show.
+    const res = await v.post({ action: "reject", load: "load-held-a", reason: REASON, confirm: "1", id: ["held-elsewhere-1"] });
+    expect(res.headers["location"]).toBe(`${PAGE}&problem=moved`);
+    expect(writesOf(v)).toEqual([]);
+    // And the route itself answers it as a row that does not exist, its golden (rule 15).
+    expect(goldenOf(ROUTE, "elsewhere", "held-engineer", "", REJECT).status).toBe(404);
   });
 
   it("RU36: a write without the anti-forgery token is refused, and nothing is asked", async () => {
@@ -353,8 +362,8 @@ describe("held rows on the GOV.UK rules page", () => {
   }, 300_000);
 
   it("RU38: the keyboard's order and scripts off are walked by their own specs", () => {
-    expect(read(PAGES_DIR, "test", "govuk", "keyboard", "rules.spec.ts")).toContain("RUK6");
-    expect(read(PAGES_DIR, "test", "govuk", "scripts-off", "rules.spec.ts")).toContain("RUO3");
+    expect(read(PAGES_DIR, "test", "govuk", "keyboard", "studio-held-rows.spec.ts")).toContain("RUK6");
+    expect(read(PAGES_DIR, "test", "govuk", "scripts-off", "studio-held-rows.spec.ts")).toContain("RUO3");
   });
 
   it("B4P3: batch 4 (0.7.5): the held rows pass every every-page rule (the kit's checkPage)", async () => {

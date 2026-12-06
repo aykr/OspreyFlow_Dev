@@ -29,7 +29,7 @@ _NOTICE_ENDINGS: dict[str, str] = {
     "sign_in_unavailable": "could not run: the sign-in service did not answer.",
     # ADR-148 Amendment 16: on Entra ID, a run acts as its owner's access as at their last sign-in.
     "owner_out_of_date": (
-        "did not run: its owner has not signed in to OspreyFlow within the last 24 hours. It runs "
+        "did not run: its owner has not signed in to the service within the last 24 hours. It runs "
         "again once they sign in."
     ),
     "in_progress": "did not run: an earlier run into its case was still going.",

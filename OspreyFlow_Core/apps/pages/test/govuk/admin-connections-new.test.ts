@@ -147,7 +147,8 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     expect(mainOf((await getAs(w, LIST)).text)).toContain(`<a href="/admin?section=connections&amp;new=1">${N.link}</a>`);
     const res = await getAs(w, NEW);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe(N.title);
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe(N.title.replace(/^Admin: /, ""));
     const main = mainOf(res.text);
     expect(choicesOf(main, "kind").map((c) => `${c.value}: ${c.label}`)).toEqual([
       "files: Files", "sql: SQL database", "api: HTTP API", "json: JSON files", "s3: Amazon S3 bucket", "athena: Amazon Athena",

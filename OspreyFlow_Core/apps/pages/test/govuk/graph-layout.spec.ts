@@ -128,8 +128,8 @@ async function pinnedFoot(page: Page): Promise<number> {
 for (const width of [1280, 1440]) {
   // The conductor's note of 10:44 (the Preview's demo graph, `screens/preview-1044/graph-built.png`, against the prototype's `graph`
   // screen): on first open the items were where their ids scattered them, small and bunched, labels over each other. The first
-  // drawing is laid out (Organic, the layout the page offers first) and fitted: it fills at least half the room the legend leaves,
-  // across or down, and no two items' labels overlap.
+  // drawing is laid out (Organic, the layout the page offers first) and fitted: it fills at least 60% of the room the legend leaves,
+  // across or down; no two items' labels overlap and none is left out; each item is drawn large enough to see and to take.
   test(`GLB8 at ${width}: the first drawing is laid out and fitted: it fills the room, its labels clear of each other`, async ({ page }) => {
     await open(page, width, 900, async () => {
       await expect(canvasOf(page)).toHaveAttribute("data-first-layout", "organic");
@@ -141,9 +141,19 @@ for (const width of [1280, 1440]) {
       const room = canvas.width - legend.width;
       const across = (drawn.right - drawn.left) / room;
       const down = (drawn.bottom - drawn.top) / canvas.height;
-      expect(Math.max(across, down), `the drawing fills ${across.toFixed(2)} across and ${down.toFixed(2)} down`).toBeGreaterThanOrEqual(0.5);
+      expect(Math.max(across, down), `the drawing fills ${across.toFixed(2)} across and ${down.toFixed(2)} down`).toBeGreaterThanOrEqual(0.6);
       const labels = await canvasOf(page).getAttribute("data-label-overlaps");
       expect(labels, "two labels drawn over each other").toBe("0");
+      // No label is left out to keep them clear (Sigma's label grid thins a crowded drawing's labels): on ten items, every one is named.
+      expect(await canvasOf(page).getAttribute("data-labels-hidden"), "items drawn with no label").toBe("0");
+      // Each item is drawn large enough to see and to take with the pointer, as the prototype's are (its shapes are 16 to 20px), not a dot.
+      const smallest = Number((await canvasOf(page).getAttribute("data-smallest-item")) ?? "0");
+      expect(smallest, "the smallest item's width on the screen, in pixels").toBeGreaterThanOrEqual(12);
+      // Nothing is drawn under the zoom buttons, which lie on the canvas in its corner.
+      const zoom = await box(page.locator(".live-graph__zoom"));
+      const under = { left: zoom.x - canvas.x, right: zoom.x - canvas.x + zoom.width, top: zoom.y - canvas.y, bottom: zoom.y - canvas.y + zoom.height };
+      const clear = drawn.right <= under.left || drawn.left >= under.right || drawn.bottom <= under.top || drawn.top >= under.bottom;
+      expect(clear, `the drawing ${JSON.stringify(drawn)} and the zoom buttons ${JSON.stringify(under)}`).toBe(true);
     });
   });
 

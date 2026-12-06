@@ -51,7 +51,7 @@ SECTION = "## Scenario OP"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(OP\d+): """)
 PAGE_TEST_NAME = "admin-operations.test.ts"
 EXPECTED_IDS = [f"OP{n}" for n in range(1, 25)]
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)]
+BEFORE = [f"AP{n}" for n in range(1, 69)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)]
 CAP = "The latest runs are shown, up to 50; older runs are not listed here."
 
 
@@ -169,7 +169,7 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if not re.search(r"^  operations,$", data["sections"], flags=re.MULTILINE):
         found.append("the Admin section list (sections.ts) does not hold Operations")
-    for label, needle in (("its id", 'id: "operations"'), ("its label", 'label: "Operations"'), ("its group", 'group: "Running"'), ("its right", 'right: "operate_schedules"')):
+    for label, needle in (("its id", 'id: "operations"'), ("its label", 'label: "Operations"'), ("its group", 'group: "Running the service"'), ("its right", 'right: "operate_schedules"')):
         if needle not in data["module"]:
             found.append(f"the Operations section does not name {label}: {needle!r}")
     if f'capped: "{CAP}"' not in data["words"]:

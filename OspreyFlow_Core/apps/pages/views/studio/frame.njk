@@ -4,7 +4,8 @@
     section 4). The dataset switch stays (ruling R9): a GET form, radios for fewer than seven datasets and a select for more
     (REQ-006), with a grey button (REQ-002); one dataset is named in the heading and offers no switch. The help opens in the page.
     Written against the pack's named components (the seam check); complete without a script: `modules/studio-frame.ts` only saves
-    the press of the switch's button. Every Studio page extends this and fills `place`. -#}
+    the press of the switch's button. Every Studio page extends this and fills `place`. With no dataset open (the unit has none, or
+    the one asked for is not the unit's) the page offers the switch, or says there is none, and draws no place. -#}
 {% extends "layout.njk" %}
 {% from "ui/radios.njk" import radios as frameRadios %}
 {% from "ui/select.njk" import select as frameSelect %}
@@ -12,30 +13,44 @@
 {% from "ui/details.njk" import details as frameDetails %}
 {% from "ui/inset.njk" import inset as frameInset %}
 {% from "ui/problem.njk" import problem as frameProblem %}
+{% from "ui/sideNav.njk" import sideNav as frameSideNav %}
 {% set page = "studio" %}
+{#- FE9: the five steps, in order, each its page on this dataset (`server/views/loadDataNav.ts`); the open page's step marked. A
+    band the window's width under the bar (the frame's `band` block). -#}
+{% block band %}{% if f.nav %}<nav aria-label="{{ navWords.stepsLabel }}" class="app-steps"><div class="app-steps__inner"><p class="app-steps__title">{{ navWords.stepsTitle }}</p>
+<ol class="app-steps__list">{% for s in f.nav.steps %}<li class="app-steps__step{% if s.current %} app-steps__step--current{% endif %}"><span class="app-steps__caption">{{ s.n }}. {{ s.caption }}</span>
+{% if s.href %}<a href="{{ s.href }}"{% if s.current %} aria-current="step"{% endif %}>{{ s.label }}</a>{% else %}<span class="app-steps__label">{{ s.label }}</span>{% endif %}</li>
+{% endfor %}</ol></div></nav>
+{% endif %}{% endblock %}
 {% block content %}
+{#- FE9 (the prototype's `loaddata`): the side navigation directly under the bar; the heading and everything after it beside it, in
+    the content column. With no dataset open there is no navigation, and the content is drawn alone. -#}
+{% call frameSideNav(f.nav.side if f.nav else none) %}
 <h1>{{ studioHeading }}</h1>
-{% if not f.caseId %}
-<p>{{ words.noCase }}</p>
-{% if refusal %}<p role="alert">{{ refusal }}</p>{% endif %}
-{% else %}
-{% if f.casesProblem %}
-{{ frameProblem({ happened: words.problemTitle, todo: f.casesProblem }) }}
-{% else %}
-{% if f.strip %}<p class="studio-state">{{ stateLine }}</p>{% endif %}
-{% if f.datasets | length == 0 %}<p>{{ words.noDataset }}</p>
-{% elif f.datasets | length > 1 or f.switchProblem %}
+{#- Keyed by the dataset, never a case (owner's ruling R102; FC14): the switch is a GET form of the unit's datasets, with no case. -#}
+{%- set switchHtml -%}
 <form method="get" action="{{ f.path }}" id="studio-switch" novalidate>
-<input type="hidden" name="case" value="{{ f.caseId }}">
 {%- set items = [] -%}
 {%- for d in f.datasets -%}{%- set items = (items.push({ value: d.id, text: d.name, checked: d.selected, selected: d.selected }), items) -%}{%- endfor -%}
-{% if f.datasets | length < 7 %}{{ frameRadios({ name: "dataset", id: "studio-dataset", legend: words.datasetLabel, items: items, error: f.switchProblem, inline: f.datasets | length < 3 }) }}
-{% else %}{{ frameSelect({ name: "dataset", id: "studio-dataset", label: words.datasetLabel, items: items, error: f.switchProblem }) }}
+{% if f.datasets | length < 7 %}{{ frameRadios({ name: "dataset", id: "studio-dataset", legend: words.datasetLabel, hint: navWords.datasetHint, items: items, error: f.switchProblem, inline: f.datasets | length < 3 }) }}
+{% else %}{{ frameSelect({ name: "dataset", id: "studio-dataset", label: words.datasetLabel, hint: navWords.datasetHint, items: items, error: f.switchProblem }) }}
 {% endif %}
 {{ frameButton({ text: words.switchButton, kind: "secondary" }) }}
 </form>
+{%- endset -%}
+{% if not f.datasetId and not f.datasetsProblem %}
+{% if f.datasets | length == 0 %}{% if f.switchProblem %}<p role="alert">{{ f.switchProblem }}</p>
+{% endif %}<p>{{ words.noDataset }}</p>
+{% else %}{{ switchHtml | safe }}
 {% endif %}
-{% if f.servingCase %}<p>{{ words.working(f.servingCase.name, f.datasetName) }}</p>{% endif %}
+{% if refusal %}<p role="alert">{{ refusal }}</p>{% endif %}
+{% else %}
+{% if f.datasetsProblem %}
+{{ frameProblem({ happened: words.problemTitle, todo: f.datasetsProblem }) }}
+{% else %}
+{% if f.strip %}<p class="studio-state">{{ stateLine }}</p>{% endif %}
+{% if f.datasets | length > 1 %}{{ switchHtml | safe }}
+{% endif %}
 {% endif %}
 {%- set helpHtml -%}
 <p>{{ words.help.intro }}</p>
@@ -52,10 +67,10 @@
 {% if f.reminder %}<div class="studio-proposals-reminder">{{ frameInset({ html: '<p><a href="' + (f.reminder.href | escape) + '" aria-describedby="studio-proposals-tip">' + (f.reminder.text | escape) + '</a></p><p id="studio-proposals-tip" role="note">' + (f.reminder.tip | escape) + '</p>' }) }}</div>
 {% endif %}
 {% if f.needsUnread %}<p role="status">{{ needsWords.unreadProposals }}</p>{% endif %}
-<nav aria-label="{{ words.placesLabel }}"><ul class="studio-places">{% for t in f.tabs %}<li><a href="{{ t.href }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }}</a></li>{% endfor %}</ul></nav>
 <div class="studio-place">
 {% block place %}<p>{{ words.choosePlace }}</p>{% endblock %}
 </div>
 {% endif %}
+{% endcall %}
 {% endblock %}
 {% block scripts %}{% set enhance = assetIfBuilt('modules/studio-frame.ts') %}{% if enhance %}<script type="module" src="{{ enhance }}"></script>{% endif %}{% endblock %}

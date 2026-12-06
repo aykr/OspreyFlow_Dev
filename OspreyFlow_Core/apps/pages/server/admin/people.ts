@@ -12,6 +12,13 @@
  * then `GET /v1/admin/roles`, then `GET /v1/admin/sign-in` (whether the invite is offered: Keycloak only; on Entra ID people are added by
  * object id, a later slice's).
  *
+ * The Filter and the order (the 6 December prototype; the conductor's ruling of 6 December 2026, 11:07, built to decision 5 with no
+ * amendment): the form's four values (`name`, `unit`, `role`, `status`) go to `GET /v1/admin/people` with `order=name`, and the Conduit's
+ * identity adapter narrows and orders; the page draws what comes back. A role is chosen by its words, so with a Role filter the roles are
+ * read first, to send its grant; a role no role is called, or a value sent twice, is the page of a path nothing serves and nothing is
+ * asked. The Unit filter offers the organisation's units (`GET /v1/admin/units`), read after the arrivals; when they cannot be read it is
+ * not offered.
+ *
  * Who may see it, and what it answers (the owner's ruling of 24 November 2026: "a non-viewer gets 404, the same as a missing thing"):
  *  - the Conduit refuses (any 4xx but a 401): the page of a path nothing serves, none of the Conduit's words, nothing more asked;
  *  - the Conduit's 401: the Studio's words, to sign in again (a 401);
@@ -53,7 +60,7 @@ import {
 import type { Answers, FieldError } from "../views/adminInviteWords.js";
 import { ADMIN_LIFECYCLE_WORDS, candidatesOf, withoutAuthorOf } from "../views/adminLifecycleWords.js";
 import { ADMIN_SIGN_IN_WORDS } from "../views/adminSignInWords.js";
-import { ADMIN_PEOPLE_WORDS, peopleView } from "../views/adminPeopleWords.js";
+import { ADMIN_PEOPLE_WORDS, catalogueOf, filterChoicesOf, filterQueryOf, grantOfWords, peopleFilterOf, peopleView } from "../views/adminPeopleWords.js";
 import {
   ADMIN_PERSON_WORDS,
   accessFieldsOf,
@@ -98,18 +105,37 @@ const unreadable = (status = 502): SectionOutcome => page(status, { kind: "unrea
 const ended = (body?: unknown): SectionOutcome => page(401, { kind: "ended" }, false, { ended: refusalWords(401, body, "") });
 
 async function peopleList(req: Request, conduit: Conduit): Promise<SectionOutcome> {
-  // The people first: the Conduit's refusal decides before anything else is asked.
-  const people = await ask(conduit, v1("admin", "people"));
+  const filter = peopleFilterOf(req.query as Record<string, unknown>);
+  if (filter === undefined) return { kind: "not-found" };
+  // The people first: the Conduit's refusal decides before anything else is asked. A Role filter is the one exception: the roles say
+  // which grant its words are, so they are read first, behind the same right.
+  let roles: Reply | undefined;
+  let grant = "";
+  if (filter.role !== "") {
+    roles = await ask(conduit, v1("admin", "roles"));
+    if (roles === undefined) return unreadable();
+    if (roles.status === 401) return ended(roles.json);
+    if (refused(roles)) return { kind: "not-found" };
+    const catalogue = roles.status === 200 ? catalogueOf(roles.json) : undefined;
+    if (catalogue === undefined) return unreadable();
+    const found = grantOfWords(filter.role, catalogue);
+    if (found === undefined) return { kind: "not-found" };
+    grant = found;
+  }
+  const people = await ask(conduit, v1("admin", "people"), filterQueryOf(filter, grant));
   if (people === undefined) return unreadable();
   if (people.status === 401) return ended(people.json);
   if (refused(people)) return { kind: "not-found" };
   if (people.status !== 200) return unreadable();
-  const roles = await ask(conduit, v1("admin", "roles"));
-  if (roles === undefined) return unreadable();
-  if (roles.status === 401) return ended(roles.json);
-  if (refused(roles)) return { kind: "not-found" };
+  if (roles === undefined) {
+    roles = await ask(conduit, v1("admin", "roles"));
+    if (roles === undefined) return unreadable();
+    if (roles.status === 401) return ended(roles.json);
+    if (refused(roles)) return { kind: "not-found" };
+  }
   const view = roles.status === 200 ? peopleView(people.json, roles.json) : undefined;
-  if (view === undefined) return unreadable();
+  const catalogue = roles.status === 200 ? catalogueOf(roles.json) : undefined;
+  if (view === undefined || catalogue === undefined) return unreadable();
   // Whether the invite is offered: Keycloak only. An offer, so a kind that cannot be read offers nothing and the list is drawn.
   const kind = await ask(conduit, v1("admin", "sign-in"));
   if (kind?.status === 401) return ended(kind.json);
@@ -126,9 +152,14 @@ async function peopleList(req: Request, conduit: Conduit): Promise<SectionOutcom
   const signInKind = kind?.status === 200 ? (kind.json as { kind?: unknown } | null)?.kind : undefined;
   const signIn = await listParts(conduit, signInKind === "keycloak" || signInKind === "entra" ? signInKind : undefined, people.json);
   if ("kind" in signIn) return signIn;
+  // The Filter's Unit choices: the organisation's units (R89's list); an offer, so a list that cannot be read offers no Unit filter.
+  const unitsReply = await ask(conduit, v1("admin", "units"));
+  if (unitsReply?.status === 401) return ended(unitsReply.json);
+  const unitChoices = unitsReply?.status === 200 ? unitChoicesOf(unitsReply.json, filter.unit) : undefined;
+  const filters = { ...filterChoicesOf(filter, catalogue, unitChoices?.map((u) => u.value)), asked: filter.name !== "" || filter.unit !== "" || filter.role !== "" || filter.status !== "" };
   const said = req.session.peopleSaid ?? lifecycleSaid(req, PEOPLE_HREF);
   if (req.session.peopleSaid !== undefined) delete req.session.peopleSaid;
-  return page(200, view, true, { invite, said, noAuthor, signIn, signInWords: ADMIN_SIGN_IN_WORDS, lifecycleWords: ADMIN_LIFECYCLE_WORDS, action: PEOPLE_HREF });
+  return page(200, view, true, { invite, said, noAuthor, signIn, signInWords: ADMIN_SIGN_IN_WORDS, lifecycleWords: ADMIN_LIFECYCLE_WORDS, action: PEOPLE_HREF, filters });
 }
 
 // ------------------------------------------------------------------------------------------------ the invite (slice AD3d)
@@ -448,8 +479,8 @@ async function peoplePost(req: Request, access: Access): Promise<SectionOutcome>
 
 export const people: AdminSection = {
   id: "people",
-  label: "People and roles",
-  group: "People",
+  label: "People",
+  group: "People and access",
   order: 1,
   right: "manage_people",
   get: peopleGet,

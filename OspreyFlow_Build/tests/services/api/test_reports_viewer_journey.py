@@ -285,14 +285,10 @@ def test_the_reached_half_sees_the_case_s_refusal(journey: Any) -> None:
 #: Viewer is, so it answers them empty (`test_needs_you.py`).
 OPEN_TO_ANY_SIGNED_IN = {
     "list_datasets_route", "case_datasets_route", "list_investigations", "set_tab_state",
-    "get_investigation", "list_case_views", "open_case_view",
-    # R68 (the owner, 4 December 2026), weighed at its build: the case's working set as the reader may see
-    # it, the graph the live page already sends a Viewer by its stream; the owner's word is that a reader
-    # without `investigate` reads it (`test_working_set_members_route.py`).
-    "working_set_members",
-    # ADR-151, weighed 14 November: a job is its requester's alone, and starting one needs
-    # `investigate`, which a Reports Viewer lacks, so every job they ask for is not found.
-    "get_batch_expansion", "readiness_route", "liveness_route",
+    "get_investigation",
+    # R103 (the owner, 6 December 2026): the case's saved views, its working set's members and a batch
+    # expansion ask `investigate` (R68's reader of the working set holds it), so none is here.
+    "readiness_route", "liveness_route",
     "openapi_document_route", "get_ontology_route", "get_map_providers_route", "get_map_tile_route",
     "get_map_local_source_route", "list_connectors", "list_domain_packs", "get_handling_scheme_route",
     "get_yardstick_route", "get_grading_scheme_route", "list_transforms", "my_rights_route", "my_needs_you_route",
@@ -333,7 +329,12 @@ OPEN_TO_ANY_SIGNED_IN = {
     # R90 (ADR-052 Amendment 13), weighed at FS8's build on 5 December 2026: a case's unit and Author, and the history of
     # who made, renamed, handed over and removed it, to anyone who can open the case. Each asks the case's Viewer level
     # (`InvestigationViewerDep`) and no right; another unit's reader gets the missing case's answer.
-    "get_investigation_access", "get_investigation_access_history",
+    "get_investigation_access",
+} | {
+    # FC16 (R100), weighed at landing A's assembly on 6 December 2026: the Welcome page's flag, the signed-in person's own,
+    # read and marked by the principal's id alone (no body names anyone), nothing of any case or of the deployment. A Reports
+    # Viewer is shown the Welcome page as every role is (`test_welcome_seen_route_store.py`).
+    "my_welcome_route", "mark_my_welcome_seen_route",
 }  # fmt: skip
 
 #: L1.7 (ADR-141 decision 10), weighed at its rebase on 10 November: the run API names no right
@@ -387,30 +388,18 @@ def test_every_route_naming_no_right_is_one_weighed_for_the_viewer() -> None:
         for name, (method, _, right) in _routes_by_right().items()
         if right is None and method != "GET" and name not in SERVICE_IDENTITY_ONLY
     }
-    # The two of the reader's own, and the page service's report (SE8c, weighed in the list above:
-    # refused to every client but the page service's own, and it writes only the caller's own session).
-    assert writes == {"set_tab_state", "issue_ws_ticket", "record_session_event"}
-
-
-def _also_opened_by_the_viewer() -> set[str]:
-    """R90: the case reads `require_case_read` marks name `investigate` and are passed by `read_cases` too (its `also_by`),
-    a right on the Reports Viewer's list; `test_reports_viewer_case_reads.py` holds each, through the real stores."""
-    from fastapi.routing import APIRoute
-    from services.api.app import app
-
-    return {
-        route.endpoint.__name__
-        for route in app.routes
-        if isinstance(route, APIRoute)
-        and any(str(getattr(d.call, "also_by", "")) in VIEWER_RIGHTS for d in route.dependant.dependencies)
-    }
+    # The three of the reader's own (FC16's Welcome flag the third), and the page service's report (SE8c, weighed in the
+    # list above: refused to every client but the page service's own, and it writes only the caller's own session).
+    assert writes == {"set_tab_state", "issue_ws_ticket", "record_session_event", "mark_my_welcome_seen_route"}
 
 
 def _answered_beyond(client: TestClient) -> dict[str, int]:
+    """Every route whose named right is off the Reports Viewer's list, asked as one. No route is let off for what else its
+    check admits: a check that names `investigate` and admits another right as well (R90's `require_case_read`, removed
+    by the G4 fixes, ADR-112 Amendment 10) is exactly what this must catch, as it reports the right it names."""
     answered = {}
-    opened = _also_opened_by_the_viewer()
     for name, (method, path, right) in _guarded_routes().items():
-        if right in VIEWER_RIGHTS or name in opened:
+        if right in VIEWER_RIGHTS:
             continue
         code, text = _ask(client, method, path)
         if code != 403 or not any(why in text for why in ("place_required", "right_required")):

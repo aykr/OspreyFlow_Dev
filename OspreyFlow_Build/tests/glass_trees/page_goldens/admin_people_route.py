@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from . import admin_world
-from .shapes import Golden
+from .shapes import Ask, Golden
 
 ROUTE_ID = "admin-people"
 PATH = "/v1/admin/people"
@@ -19,7 +19,12 @@ READERS: tuple[str, ...] = ("administrator", "other-unit-administrator", "no-rig
 
 
 def goldens() -> list[Golden]:
-    return admin_world.goldens_for(PATH, READERS)
+    """Each reader's list as a person's page reads it, then as the People list asks it (the 6 December prototype: in name order, the
+    conductor's ruling of 6 December 2026, 11:07)."""
+    return [
+        Golden(g.world, g.reader, [*g.asks, Ask(path=PATH, query={"order": "name"})])
+        for g in admin_world.goldens_for(PATH, READERS)
+    ]
 
 
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:

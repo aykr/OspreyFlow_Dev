@@ -74,15 +74,20 @@ scripts=js/osprey-theme.js js/osprey-sign-in.js
 """
 
 #: The header's wordmark. The brand splits the compound on weight alone (Osprey 700, Flow 400), so
-#: Keycloak's header message, which it prints unescaped, carries one bold element. Its text is still
-#: the realm's display name, which is what a screen reader reads.
+#: Keycloak's header message, which it prints unescaped, carries one bold element.
 #: One element, because the header is a flex row: bare text beside the `<b>` would be a second flex
 #: item with the lockup's gap before it ("Osprey  Flow", seen live at ADR-115 E2).
-_WORDMARK_HTML = '<span class="osprey-wordmark"><b>Osprey</b>Flow</span>'
+#: FC17 part 3 (R102; the adviser's answer of 6 December 2026): the wordmark is the picture, hidden
+#: from a screen reader, and what is read is the realm's display name, Keycloak's `{0}` in this
+#: message, which is the service's name (`realm.realm_display_name`), a later change included.
+_WORDMARK_HTML = (
+    '<span class="osprey-wordmark"><span aria-hidden="true"><b>Osprey</b>Flow</span>'
+    '<span class="osprey-visually-hidden">{0}</span></span>'
+)
 
 _INSTRUCTION = (
-    "For OspreyFlow accounts only. If you sign in through your organisation, reset your password "
-    "there instead."
+    "For this service's accounts only. If you sign in through your organisation, reset your "
+    "password there instead."
 )
 
 _MESSAGES = f"""\
@@ -101,25 +106,25 @@ backToLogin=Back to sign in
 #: failures, 15 minutes, measured) is named here; "reset your password" only where a mail server
 #: can send the link. The text is a Java message format: an apostrophe is written twice.
 _REFUSED = {
-    True: "That email or username and password do not match an OspreyFlow account. Check for "
+    True: "That email or username and password do not match an account. Check for "
     "typos, or reset your password. Five failed attempts lock the account for 15 minutes.",
-    False: "That email or username and password do not match an OspreyFlow account. Check for "
-    "typos, or ask your OspreyFlow administrator to reset your sign-in. Five failed attempts lock "
+    False: "That email or username and password do not match an account. Check for "
+    "typos, or ask your administrator to reset your sign-in. Five failed attempts lock "
     "the account for 15 minutes.",
 }
 #: ADR-114 Amendment 33, "Step 28 (e)": what a person arriving through the organisation's provider
-#: is told when an OspreyFlow account already holds their email (`realm.ACCOUNT_EXISTS_MESSAGE`,
+#: is told when an account already holds their email (`realm.ACCOUNT_EXISTS_MESSAGE`,
 #: shown by the first sign-in flow's *Deny Access*). Nothing was made or joined. Under GOV.UK the
 #: product's name goes, as on every other line here.
 _ACCOUNT_EXISTS = (
-    "This email address already belongs to an OspreyFlow account, so your organisation account has "
+    "This email address already belongs to an account, so your organisation account has "
     "not been joined to it. Sign in to that account with its username and password instead, or ask "
-    "your OspreyFlow administrator."
+    "your administrator."
 )
 #: Never says whether the account exists; the reset link lives as long as the realm says (1800s).
 #: Keycloak does not give the message what was typed, so "what you entered" stands for it.
 _SENT = (
-    "If an OspreyFlow account matches what you entered, a reset link is on its way to the email "
+    "If an account matches what you entered, a reset link is on its way to the email "
     "address on that account. It expires in 30 minutes. Nothing after five minutes? Check your "
     "junk folder, or ask your administrator to confirm the address on your account."
 )
@@ -337,6 +342,11 @@ a:hover { color: var(--brass-hover); }
   border-radius: var(--r-control);
   color: var(--text-primary); font: 600 var(--fs-13) / var(--lh-13) var(--ui);
 }
+/* FC17 part 3: the realm's name beside the wordmark, read and not shown. */
+.osprey-visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
 """
 
 
@@ -420,19 +430,14 @@ def render_login_theme(
         # Keycloak prints this message unescaped, so the name goes in as escaped text.
         title = html.escape(appearance.service_name or "GOV.UK", quote=False)
         base = base.replace(f"loginTitleHtml={_WORDMARK_HTML}\n", f"loginTitleHtml={title}\n")
-        base = base.replace("For OspreyFlow accounts only.", "For this service's accounts only.")
     messages = (
         base
         + f"invalidUserMessage={_REFUSED[reset_by_email]}\n"
         + f"emailSentMessage={_SENT}\n"
         + f"{ACCOUNT_EXISTS_MESSAGE}={_ACCOUNT_EXISTS}\n"
     )
-    if govuk:
-        # The page is the service's, not OspreyFlow's: the words name no product
-        # (`sign_in_form.js` says the same, and matches the reset message's first words).
-        messages = messages.replace("an OspreyFlow account", "an account").replace(
-            "your OspreyFlow administrator", "your administrator"
-        )
+    # The page is the service's under either brand (FC17 part 3, R102): the words name no product,
+    # and `sign_in_form.js` says the same, matching the reset message's first words.
     messages = messages.replace("'", "''")
     flag = "true" if reset_by_email else "false"
     files = {

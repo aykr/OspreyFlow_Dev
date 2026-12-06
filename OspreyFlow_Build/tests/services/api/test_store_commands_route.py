@@ -7,10 +7,11 @@ the real app and the real `get_principal`; the same access cases on a real Postg
 The tests ADR-003 Amendment 2 names, each here (the last two of its seven are the pages' own):
 
 - a person without the right reading them: `test_store_commands_are_refused_without_read_store_commands`;
-- a person reading a pipeline of a dataset none of their cases reads, or telling it from one that does not exist:
+- a person reading a pipeline of a dataset they cannot open, or telling it from one that does not exist:
   `test_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_cannot_open`, and, for a reader in the pipeline's
-  own unit whose cases read another dataset (the dataset gate's own job, the review's M2),
-  `test_store_commands_are_refused_to_a_reader_of_the_same_unit_whose_cases_do_not_read_the_dataset`;
+  own unit whose cases read another dataset (reached all the same, R90 and R102) and a case's layer of that unit (the
+  dataset gate's own job, the review's M2),
+  `test_store_commands_are_read_by_a_holder_of_the_datasets_unit_without_a_case_and_the_gate_alone_refuses_a_layer`;
 - a row's value or a source's identifier in the text: `test_store_commands_carry_no_row_value_and_no_source_identifier`;
 - a route that takes a command to send: `test_no_route_accepts_a_store_command` (shown red by
   `test_the_route_check_finds_a_planted_command_field`);
@@ -50,7 +51,8 @@ PEOPLE = {
     "holder": Principal(id="hol-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer", "right:read_store_commands"]),
     "engineer": Principal(id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
     "stranger": Principal(id="str-1", clearance="SECRET", org_unit="unit-2", roles=["data_engineer", "right:read_store_commands"]),
-    # The holder's own unit and the right, but their cases read another of the unit's datasets: only the dataset's gate refuses.
+    # The holder's own unit and the right, and their cases read another of the unit's datasets: the unit's datasets are
+    # theirs all the same (R90, R102); a case's layer of the unit is not, and only the dataset's gate refuses it.
     "neighbour": Principal(id="nbr-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer", "right:read_store_commands"]),
     # The right granted singly and nothing else: the dataset map is not theirs to open (its pipelines need `edit_pipelines`).
     "loner": Principal(id="lon-1", clearance="SECRET", org_unit="unit-1", roles=["right:read_store_commands"]),
@@ -84,7 +86,8 @@ class _Registry:
     review's M2). The store's own refusal is proved in `test_store_commands_route_store.py`."""
 
     def __init__(self) -> None:
-        self.held = [_pipeline("r-calls", DATASET), _pipeline("r-other", "ds-s", unit="unit-2"), _pipeline("r-b", "ds-b")]
+        self.held = [_pipeline("r-calls", DATASET), _pipeline("r-other", "ds-s", unit="unit-2"), _pipeline("r-b", "ds-b"),
+                     _pipeline("r-layer", "ds-layer")]
 
     async def list_all(self, principal: Principal) -> list[Any]:
         return [p for p in self.held if p.owning_unit == principal.org_unit]
@@ -109,6 +112,8 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
     datasets = InMemoryDatasetStore()
     for ds, unit in ((DATASET, "unit-1"), ("ds-s", "unit-2"), ("ds-b", "unit-1")):
         datasets.add(_dataset(ds, unit))
+    # Of unit-1, but never Load data's: a case's own layer (none of the neighbour's cases).
+    datasets.add(_dataset("ds-layer", "unit-1", kind="analyst_layer"))
     for reads in CASES.values():
         for case, ids in reads.items():
             datasets.cases[case] = list(ids)
@@ -166,16 +171,21 @@ def test_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_canno
     assert (missing.status_code, missing.json()) == (elsewhere.status_code, elsewhere.json())
 
 
-def test_store_commands_are_refused_to_a_reader_of_the_same_unit_whose_cases_do_not_read_the_dataset(world: SimpleNamespace) -> None:
-    """The dataset gate's own job (the review's M2; rule 15: the shape the route receives). The neighbour's unit owns the
-    pipeline, so the unit's listing holds it, and they hold the right; none of their cases reads the dataset. Shown red with
-    `StudioDatasetDep` taken off the route (batch 1's review report, 2 December 2026)."""
-    # They are let read their own dataset's pipeline, so the refusal below is the dataset's, not the right's.
-    assert _get(world, "neighbour", pipeline="r-b", dataset="ds-b").status_code == 200
-    near, nowhere = _get(world, "neighbour"), _get(world, "neighbour", dataset="ds-none")
-    assert near.status_code == 404
-    assert "INSERT" not in near.text and "addE" not in near.text
-    assert (nowhere.status_code, nowhere.json()) == (near.status_code, near.json())
+def test_store_commands_are_read_by_a_holder_of_the_datasets_unit_without_a_case_and_the_gate_alone_refuses_a_layer(
+    world: SimpleNamespace,
+) -> None:
+    """Load data opens on a dataset of the person's unit, never through a case (R90, R102; ADR-140 Amendment 25 draft,
+    decision 1): the neighbour, of the pipeline's unit and holding the right, none of whose cases reads the dataset, reads
+    its commands. The dataset gate's own job (the review's M2; rule 15: the shape the route receives) is still shown: a
+    pipeline of a case's layer, of the neighbour's own unit, is in the unit's listing, so only the gate refuses it, as a
+    dataset that does not exist. Red with `StudioDatasetDep` taken off the route, or with the reach back to cases alone."""
+    theirs = _get(world, "neighbour")
+    assert theirs.status_code == 200, theirs.text
+    assert "INSERT INTO mx_Person SET" in theirs.json()["text"]
+    layer, nowhere = _get(world, "neighbour", pipeline="r-layer", dataset="ds-layer"), _get(world, "neighbour", dataset="ds-none")
+    assert layer.status_code == 404
+    assert "INSERT" not in layer.text and "addE" not in layer.text
+    assert (nowhere.status_code, nowhere.json()) == (layer.status_code, layer.json())
     # Only the read they were let make is audited.
     assert len([e for e in world.audit.entries if e["action"] == "read_store_commands"]) == 1
 

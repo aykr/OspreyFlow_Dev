@@ -24,7 +24,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { EMPTY_FORM, describeFileSize, draftToForm, formToInput, sourceDeclarationProblem } from "../../server/views/connectWords.js";
 import type { ConnectForm } from "../../server/views/connectWords.js";
-import { ALL_RIGHTS, CASE_ID, caseRow, person, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, caseRow, DATASET, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { NOT_OFFERED_WORDS, UPLOAD_REFUSALS, connectWorldOf, draft, seedConnect } from "./connectConduit.js";
 
@@ -37,7 +37,7 @@ beforeAll(async () => {
   reactSize = (await import(/* @vite-ignore */ REACT_SIZE)) as ReactSize;
 });
 
-const PAGE = `/studio/connect?case=${CASE_ID}`;
+const PAGE = `/studio/connect?dataset=${DATASET}`;
 const FILES = [
   { name: "calls_2026.csv", source_location: "ingest/calls_2026.csv", size_bytes: 2048 },
   { name: "texts_2026.csv", source_location: "ingest/uploaded/texts_2026.csv", size_bytes: 0, uploaded: true },
@@ -71,8 +71,8 @@ const FORM = {
   owning_unit: "unit-1",
   legal_basis: "Synthetic test basis",
 };
-const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/connect", { case: CASE_ID, ...fields }, csrf);
-const postPairs = (w: World, pairs: [string, string][]) => w.postPairs("/studio/connect", [["case", CASE_ID], ...pairs]);
+const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/connect", { dataset: DATASET, ...fields }, csrf);
+const postPairs = (w: World, pairs: [string, string][]) => w.postPairs("/studio/connect", [["dataset", DATASET], ...pairs]);
 const BOUNDARY = "----synthetic-boundary-cn11";
 type Part = { name: string; value: string } | { name: string; filename: string; data: Buffer };
 /** A `multipart/form-data` body, its parts in the order given (a browser sends them in the form's order). */
@@ -109,7 +109,7 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
 
     const w = await make();
     // The Sources page links here.
-    expect(placeOf((await w.get(`/studio/sources?case=${CASE_ID}`)).text)).toContain(`<a class="govuk-link" href="/studio/connect?case=${CASE_ID}">Start a pipeline from a file</a>`);
+    expect(placeOf((await w.get(`/studio/sources?dataset=${DATASET}`)).text)).toContain(`<a class="govuk-link" href="/studio/connect?dataset=${DATASET}">Start a pipeline from a file</a>`);
     const form = placeOf((await w.get(PAGE)).text);
     expect(form).toContain('<h2 class="govuk-heading-l">Connect</h2>');
     expect(radiosOf(form, "connector_profile")).toEqual(["comms-cdr-ipdr", "generic-csv", "generic-xml"]);
@@ -122,7 +122,7 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     expect(writes(w).map((c) => [c.method, c.path, JSON.parse(c.body)])).toEqual([
       [
         "POST",
-        `/v1/investigations/${CASE_ID}/ingest/recipes`,
+        `/v1/datasets/${DATASET}/ingest/recipes`,
         {
           label: "Carrier A calls",
           connector_profile: "comms-cdr-ipdr",
@@ -144,7 +144,7 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     expect(form).toMatch(/name="source_file" type="radio" value="ingest\/calls_2026.csv" checked/);
     const res = await post(w, { ...FORM, pipeline: "rcp-calls", legal_basis: "A second synthetic basis" });
     expect(res.status).toBe(303);
-    expect(writes(w).map((c) => [c.method, c.path])).toEqual([["PATCH", `/v1/investigations/${CASE_ID}/ingest/recipes/rcp-calls`]]);
+    expect(writes(w).map((c) => [c.method, c.path])).toEqual([["PATCH", `/v1/datasets/${DATASET}/ingest/recipes/rcp-calls`]]);
     expect((JSON.parse(writes(w)[0]?.body ?? "{}") as { legal_basis: string }).legal_basis).toBe("A second synthetic basis");
     expect(bannerOf((await w.get(`${PAGE}&pipeline=rcp-calls`)).text)).toBe("Saved: Carrier A calls, version 2.");
   });
@@ -228,8 +228,8 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
       expect([res.status, placeOf(res.text)], dots).toEqual([404, placeOf(unknown.text)]);
       expect(w.conduit.calls.slice(before).filter((c) => /\/recipes\/\.{1,2}(\/|$)/.test(c.path) || /\/ingest\/?$/.test(c.path)), dots).toEqual([]);
     }
-    // A case not theirs: the listing's gate refuses, and no file of it is named.
-    const notTheirs = await make({ cases: [caseRow({ id: "case-other" })] });
+    // A dataset the Conduit no longer opens for them: the listing's gate refuses, and no file of it is named.
+    const notTheirs = await make({ datasetsDenied: [DATASET] });
     const res = await notTheirs.get(PAGE);
     expect([403, 404]).toContain(res.status);
     expect(res.text).not.toContain("calls_2026.csv");
@@ -254,7 +254,7 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     expect(source).not.toMatch(/readMultipart\(|readUploadForm\(|const UPLOAD_ROUTES\b/);
     const w = await make();
     const form = placeOf((await w.get(PAGE)).text);
-    expect(form).toContain(`<form method="post" action="/studio/connect?case=${CASE_ID}" enctype="multipart/form-data" novalidate>\n<input type="hidden" name="_csrf"`);
+    expect(form).toContain(`<form method="post" action="/studio/connect?dataset=${DATASET}" enctype="multipart/form-data" novalidate>\n<input type="hidden" name="_csrf"`);
     const data = Buffer.from("caller,called_at\n07700 900123,2026-01-04T10:00:00Z\n".repeat(20));
     const res = await upload(w, [{ name: "_csrf", value: w.signed.csrf }, { name: "file", filename: "calls_upload.csv", data }]);
     expect(res.status).toBe(303);
@@ -262,7 +262,7 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
     // The route received the file's bytes, exactly: the form's envelope taken off, nothing held back or added.
     expect(connectWorldOf(w.me).received).toEqual([data.toString("utf8")]);
     const call = w.conduit.calls.find((c) => c.method === "POST" && c.path.endsWith("/ingest/source-files"));
-    expect(call?.path).toBe(`/v1/investigations/${CASE_ID}/ingest/source-files`);
+    expect(call?.path).toBe(`/v1/datasets/${DATASET}/ingest/source-files`);
     const page = await w.get(PAGE);
     expect(bannerOf(page.text)).toBe("Uploaded calls_upload.csv: it is chosen below as where the data is. Save to keep it.");
     expect(page.text).toMatch(/name="source_file" type="radio" value="ingest\/uploaded\/calls_upload.csv" checked/);

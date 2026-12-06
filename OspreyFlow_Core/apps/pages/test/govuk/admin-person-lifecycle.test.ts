@@ -272,7 +272,8 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     expect(text).toContain("2 cases of your unit have no Author: nobody can share them, or answer for them.");
     expect(mainOf(res.text)).toContain('<a href="/admin?section=cases">');
     expect(text).toContain(ADMIN_LIFECYCLE_WORDS.nameInCases);
-    expect(selects(res.text)).toEqual([]);
+    // No Author is named here (R90: Admin › Cases): the page offers no choice but the Filter's own (the 6 December prototype).
+    expect(selects(res.text.replace(/<form\b(?=[^>]*method="get")(?=[^>]*action="\/admin")[^>]*>[\s\S]*?<\/form>/, ""))).toEqual([]);
     expect(textOf(res.text)).not.toMatch(/case-moorland|case-fenland/);
   });
 
@@ -306,6 +307,12 @@ describe("disable, enable, remove and name an Author (the govuk tree)", () => {
     for (const path of [PLAN, REMOVE, PEOPLE_PAGE, "/admin?section=people&person=p-drew"]) {
       const res = await getAs(w, path);
       for (const f of mainOf(res.text).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)) {
+        // People's Filter (the 6 December prototype) writes nothing: a GET form to the Admin page, with no token to carry.
+        if (/method="get"/.test(f[1] as string)) {
+          expect([path, f[1]]).toEqual([PEOPLE_PAGE, expect.stringMatching(/method="get" action="\/admin"/)]);
+          expect(f[2], path).not.toContain('name="_csrf"');
+          continue;
+        }
         expect(f[1], path).toMatch(/method="post" action="\/admin\?section=people"/);
         expect(f[2], path).toMatch(/^\s*<input type="hidden" name="_csrf" value="[^"]+">/);
       }

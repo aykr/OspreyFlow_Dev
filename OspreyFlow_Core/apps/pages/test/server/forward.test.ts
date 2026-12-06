@@ -115,7 +115,7 @@ interface Seen {
 
 /** The raw upload routes the real Conduit has (`app.py`): the body is the file's bytes, the name is in the query. */
 const RAW_ROUTES = [
-  { label: "an ingest source file", method: "POST", path: "/v1/investigations/inv-1/ingest/source-files", extra: {} },
+  { label: "an ingest source file", method: "POST", path: "/v1/datasets/ds-1/ingest/source-files", extra: {} },
   {
     label: "a board node's picture",
     method: "PUT",
@@ -134,6 +134,8 @@ const RAW_ROUTES = [
     path: "/v1/investigations/inv-1/documents",
     extra: { classification: "OFFICIAL", legal_basis: "synthetic" },
   },
+  // Its dataset twin (FC14, R102), last so that the indexes the cases below use stay the routes they name.
+  { label: "an ingest source file, through its dataset (FC14)", method: "POST", path: "/v1/datasets/ds-1/ingest/source-files", extra: {} },
 ] as const;
 
 function isRawRoute(method: string, path: string): boolean {

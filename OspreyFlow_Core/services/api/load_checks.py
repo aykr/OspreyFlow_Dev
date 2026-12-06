@@ -160,7 +160,7 @@ def check_choice(checks: Sequence[LoadCheck], rules: Sequence[TypologyRule]) -> 
     for check in checks:
         rule = by_id.get(check.rule_id)
         if rule is None:
-            raise ChecksRefused(f"There is no rule “{check.rule_id}” in this case to attach.")
+            raise ChecksRefused(f"There is no rule “{check.rule_id}” to attach to this pipeline.")
         if check.on_hit == "hold" and rule.trigger != "pre_commit":
             raise ChecksRefused(
                 f"“{rule.name}” runs after the load commits, so a hit cannot hold its rows."

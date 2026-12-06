@@ -16,9 +16,10 @@ ledger.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Right(StrEnum):
@@ -55,13 +56,20 @@ class Right(StrEnum):
     DRAW_ON_BOARDS = "draw_on_boards"  # I11, Editor
     PROMOTE_TO_DATASET = "promote_to_dataset"  # I12, Author
     PROPOSE_TYPES = "propose_types"  # I13, Editor
+    # R94 (the draft ADR-112 Amendment 12): submitted data. Submit an item, relationship, new type
+    # or "same as" from the board; verify another person's, with a comment. The two-person rule is
+    # the submission store's, per item (`services/api/submissions.py`), not a pair of rights.
+    SUBMIT_DATA = "submit_data"  # I14, Editor
+    VERIFY_SUBMITTED = "verify_submitted"  # I15, Editor
     # Alerts and AML
     READ_ALERT_QUEUE = "read_alert_queue"  # L1, Viewer
     TRIAGE_ALERTS = "triage_alerts"  # L2, Editor
     DEPLOY_RULES = "deploy_rules"  # L3, Author
     READ_RULE_AUDIT = "read_rule_audit"  # L4, Author
-    READ_HELD_ROWS = "read_held_rows"  # L5, Editor
-    DECIDE_HELD_ROWS = "decide_held_rows"  # L6, Author
+    # ADR-112 Amendment 13 (R128): the Data engineer's alone; each asks the dataset's own gate
+    # and no case level (WP-DS item 3), the release the loader's role too.
+    READ_HELD_ROWS = "read_held_rows"  # L5
+    DECIDE_HELD_ROWS = "decide_held_rows"  # L6
     TRACE_OWNERSHIP = "trace_ownership"  # L7, Viewer: ownership, due diligence, neighbourhood risk
     KEEP_WATCHES = "keep_watches"  # L8, Editor: watchlists and saved-pattern monitors
     LOAD_SCREENING_LISTS = "load_screening_lists"  # L9, licensed lists only
@@ -91,6 +99,9 @@ class Right(StrEnum):
     # ADR-112 Amendment 5 decision 1: merge a drawn dataset into another in the Studio (ADR-143
     # Amendment 2). Held by the Data Engineer; its route arrives with the merge (L3.4).
     MERGE_DATASETS = "merge_datasets"  # D11
+    # R94: merge a verified item into its dataset from Load data, never one the holder added or
+    # verified (the submission store refuses it, per item).
+    MERGE_SUBMITTED = "merge_submitted"  # D14
     # ADR-140 decision 3 (the redesign's phase 8): write the expert steps, a SQL transform and a
     # fuzzy match, in expert mode. Granted by an administrator, singly
     # (`right:write_sql_transforms`) or in a custom role; no built-in role holds it (ADR-112
@@ -107,6 +118,13 @@ class Right(StrEnum):
     # Administration
     ADMINISTER_SYSTEM = "administer_system"  # A1
     MANAGE_PEOPLE = "manage_people"  # A2
+    # C3 (the owner's ruling R101, 5 December 2026): removes a unit from the organisation's list,
+    # and sees every unit's people, datasets and live cases counted, where any other
+    # administrator sees their own unit's alone (review S1). No built-in role holds it: the
+    # installer's first administrator holds it as a single grant (`harness/first_admin.py`), and
+    # a holder gives it on, as a single grant or through a custom role (ADR-145 Amendment 24).
+    # Adding a unit stays Manage people's until the owner rules (the review's S1).
+    MANAGE_ORGANISATION = "manage_organisation"
     MANAGE_DASHBOARDS = "manage_dashboards"  # A3
     OPERATE_SCHEDULES = "operate_schedules"  # A4
     MANAGE_ONTOLOGY = "manage_ontology"  # A5
@@ -115,6 +133,10 @@ class Right(StrEnum):
     READ_EXPORT_LEDGER = "read_export_ledger"  # A8
     # ADR-112 Amendment 7 (ADR-135 Amendment 2): model engines, each job's model and their keys.
     MANAGE_MODELS = "manage_models"  # A9
+    # Maps (ADR-112 Amendment 11; WP part A, M3, the 6 December prototype): add a site plan to a
+    # case and pin it on the map. The Analyst and the Data engineer hold it; a site plan's grid,
+    # whose cells become graph items, still asks `edit_graph`.
+    ADD_SITE_PLANS = "add_site_plans"  # M1
 
 
 R = Right
@@ -123,9 +145,11 @@ ANALYST = frozenset({
     R.INVESTIGATE, R.EDIT_GRAPH, R.CONFIRM_INFERRED, R.EXTRACT_FILES, R.RESOLVE_ENTITIES,
     R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
     R.DRAW_ON_BOARDS, R.PROMOTE_TO_DATASET, R.PROPOSE_TYPES,
-    R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS,
-    R.DECIDE_HELD_ROWS, R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
-    R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS,
+    # ADR-112 Amendment 13 (R128): no held rows, which are the Data engineer's.
+    R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT,
+    R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
+    R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS, R.ADD_SITE_PLANS, R.SUBMIT_DATA,
+    R.VERIFY_SUBMITTED,
 })  # fmt: skip
 DATA_ENGINEER = frozenset({
     R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
@@ -134,7 +158,7 @@ DATA_ENGINEER = frozenset({
     R.EDIT_PIPELINES, R.VERIFY_PIPELINES, R.PUBLISH_PIPELINES, R.RUN_PIPELINES,
     R.SCHEDULE_PIPELINES, R.ADD_INGEST_FILES, R.REVERT_LOADS, R.EDIT_TARGET_MODEL,
     R.REVIEW_PROMOTIONS, R.ACCEPT_TYPES, R.MERGE_DATASETS, R.READ_REPORTS, R.READ_DATA_FEEDS,
-    R.OPERATE_SCHEDULES,
+    R.OPERATE_SCHEDULES, R.ADD_SITE_PLANS, R.MERGE_SUBMITTED,
 })  # fmt: skip
 ADMIN = frozenset({
     R.REMOVE_CASE, R.READ_RULE_AUDIT, R.LOAD_SCREENING_LISTS, R.SCHEDULE_PIPELINES,
@@ -188,13 +212,20 @@ LEGACY_ROLE_RIGHTS: dict[str, frozenset[Right]] = {
 #: by someone who holds it, so that a holder of `manage_people` alone cannot give themselves
 #: `administer_system` (ADR-145 Amendment 5, pending the owner's answer to L2.5 Q3b).
 ADMINISTRATION_RIGHTS = frozenset({
-    R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_DASHBOARDS, R.OPERATE_SCHEDULES,
-    R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER, R.MANAGE_MODELS,
+    R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_ORGANISATION, R.MANAGE_DASHBOARDS,
+    R.OPERATE_SCHEDULES, R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER,
+    R.MANAGE_MODELS,
 })  # fmt: skip
 
 #: A right whose name on screen is not its id with spaces (RIGHT_NAMES in the Glass's
 #: `packages/glass-shared/src/help/roles.ts`).
-RIGHT_NAMES: dict[str, str] = {"edit_target_model": "Edit domain model"}
+RIGHT_NAMES: dict[str, str] = {
+    "edit_target_model": "Edit domain model",
+    "manage_organisation": "Manage the organisation",  # C3 (R101), as the prototype names it
+    # R94's own names for them.
+    "verify_submitted": "Verify submitted data",
+    "merge_submitted": "Merge submitted data",
+}
 
 
 def right_name(right: Right | str) -> str:
@@ -263,6 +294,9 @@ class MeResponse(BaseModel):
     org_unit: str
     roles: list[str]
     receivable_handling_codes: list[str]
+    #: FC16 (R100): whether they have seen the Welcome page; `None` when it cannot be read, and the
+    #: home page then sends no one to it.
+    welcome_seen: bool | None = None
 
 
 class RightsResponse(BaseModel):
@@ -270,6 +304,19 @@ class RightsResponse(BaseModel):
     out what they would only refuse. The Conduit still refuses it (decision 1)."""
 
     rights: list[Right]
+    #: Admin › Menu's order of the four places (0.7.5 lane B2, FC13; R101), for the frame to draw
+    #: them in; Help is always last. Empty for a person who holds no right (they are offered no
+    #: place, and read nothing: rule 3's no-role test).
+    place_order: list[str] = Field(default_factory=list)
 
 
-ALL_MODELS: list[type[BaseModel]] = [RightsResponse, MeResponse]
+class WelcomeState(BaseModel):
+    """`GET /v1/me/welcome` and `POST /v1/me/welcome/seen` (0.7.5 group 4, task FC16; R100):
+    whether the signed-in person has
+    seen the Welcome page, and when they first did. Their own flag alone."""
+
+    seen: bool
+    seen_at: datetime | None = None
+
+
+ALL_MODELS: list[type[BaseModel]] = [RightsResponse, MeResponse, WelcomeState]

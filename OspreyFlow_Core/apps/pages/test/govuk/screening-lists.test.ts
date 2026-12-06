@@ -22,7 +22,7 @@ import type { World } from "../support/studioWorld.js";
 import { LISTS, NO_SUCH_LIST, listsWorldOf, seedLists } from "./screeningConduit.js";
 
 
-const PAGE = `/studio/screening-lists?case=${CASE_ID}`;
+const PAGE = `/studio/screening-lists?dataset=${DATASET}`;
 const MANAGER = [...ALL_RIGHTS, "load_screening_lists"];
 const open: World[] = [];
 async function make(over: Parameters<typeof person>[0] = {}, lists = LISTS(), subscribed: string[] = ["list-sanctions-a"]): Promise<World> {
@@ -45,7 +45,7 @@ const rowsOf = (html: string): string[][] =>
     ...[...(m[2] as string).matchAll(/<td class="govuk-table__cell">([\s\S]*?)<\/td>/g)].map((c) => textOf((c[1] as string).replace(/<form[\s\S]*<\/form>/, ""))),
   ]);
 const writes = (w: World) => w.conduit.calls.filter((c) => c.path.includes("/screening-subscriptions/") && (c.method === "PUT" || c.method === "DELETE"));
-const post = (w: World, action: string, list: string, csrf?: string | false) => w.post("/studio/screening-lists", { case: CASE_ID, action, list }, csrf);
+const post = (w: World, action: string, list: string, csrf?: string | false) => w.post("/studio/screening-lists", { dataset: DATASET, action, list }, csrf);
 
 describe("The Studio's screening lists on the GOV.UK tree (Scenario SL)", () => {
   it("SL1: the subscriptions are a table with React's seven columns, a row a list, the subscribed one said; the page's words are React's", async () => {
@@ -68,7 +68,7 @@ describe("The Studio's screening lists on the GOV.UK tree (Scenario SL)", () => 
     expect(place).toMatch(/value="unsubscribe">Stop reading this list<span class="govuk-visually-hidden">: Sanctions sample A<\/span><\/button>/);
     expect(place).toMatch(/value="subscribe">Subscribe this dataset<span class="govuk-visually-hidden"> to Watch list B<\/span><\/button>/);
     // The Sources page links here.
-    expect(placeOf((await w.get(`/studio/sources?case=${CASE_ID}`)).text)).toContain(`<a class="govuk-link" href="/studio/screening-lists?case=${CASE_ID}">Screening lists</a>`);
+    expect(placeOf((await w.get(`/studio/sources?dataset=${DATASET}`)).text)).toContain(`<a class="govuk-link" href="/studio/screening-lists?dataset=${DATASET}">Screening lists</a>`);
   });
 
   it("SL2: no list imported is React's sentence, and no table", async () => {
@@ -107,7 +107,8 @@ describe("The Studio's screening lists on the GOV.UK tree (Scenario SL)", () => 
     const gone = await make({ cases: [caseRow({ dataset_ids: ["ds-gone"], datasets: ["Gone"] })], datasetsDenied: ["ds-gone"] });
     const pages: [number, string][] = [];
     for (const w of [noRight, noRole, denied, gone]) {
-      const res = await w.get(PAGE);
+      // Each asks for a dataset its unit's list holds, which the Conduit then refuses (R102: one not in the list is the frame's).
+      const res = await w.get(w === gone ? PAGE.replace(DATASET, "ds-gone") : PAGE);
       expect([403, 404]).toContain(res.status);
       const place = placeOf(res.text);
       expect(textOf(place)).toBe(sentence);

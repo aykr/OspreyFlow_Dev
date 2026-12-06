@@ -1,0 +1,12 @@
+# FC16's function id (0.7.5 group 4; slice L2's per-batch file). Read after ../FUNCTIONS.yaml, which no batch edits.
+#
+# The Welcome page after a first sign-in (R100: "a Welcome page for a first sign-in, by role, reopened from Help"; the final
+# prototype's `welcome`), at /start: `/welcome` is the signed-out front door's (ADR-115 decision 8).
+functions:
+  - id: welcome-by-role
+    name: "Welcome: where to start, for your role, after a first sign-in"
+    where: "apps/pages/server/welcome.ts, apps/pages/server/views/welcomeWords.ts, apps/pages/views/welcome-start.njk"
+    slice: "FC16"
+    scenario: ""
+    route: "/start"
+    status: "built"

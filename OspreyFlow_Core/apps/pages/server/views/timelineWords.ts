@@ -436,8 +436,9 @@ export function timelineView(caseId: string, choice: TimelineChoice, body: Body,
     ],
     body,
     caseHref: caseHref(caseId),
-    // REQ-040: where a case's data is loaded, the next step for a case with no dated events.
-    loadHref: `/studio?case=${encodeURIComponent(caseId)}`,
+    // REQ-040: where data is loaded, the next step for a case with no dated events: Load data, which is the unit's datasets' and
+    // carries no case (R102, FC14).
+    loadHref: "/studio",
     caseId,
     window: window
       ? {

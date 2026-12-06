@@ -18,7 +18,7 @@ import { PAGES } from "../../server/pageList.js";
 import type { PageModule } from "../../server/pages.js";
 
 import { ORDER_WORDS, openedWords } from "../support/fakeConduit.js";
-import { ALL_RIGHTS, CASE_ID, DATASET, DATASET_NAME, caseRow, person, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, DATASET, DATASET_NAME, NOT_THE_UNITS, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { request } from "../support/http.js";
 
@@ -32,7 +32,8 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PATH = `/studio/dataset-map?case=${CASE_ID}`;
+const MAP_PATH = "/studio/dataset-map";
+const PATH = `${MAP_PATH}?dataset=${DATASET}`;
 const REFUSED = "The dataset map is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const EMPTY = "No pipeline loads this dataset yet.";
 const UNREADABLE = "The pipelines of this dataset could not be read just now. Try again in a few minutes.";
@@ -228,7 +229,7 @@ function formProblems(html: string): string[] {
   if (form === null) return ["there is no order form"];
   const found: string[] = [];
   const hidden = hiddenOf(form);
-  for (const name of ["_csrf", "case", "dataset", "expected_version"]) if (!hidden[name]) found.push(`the form has no ${name}`);
+  for (const name of ["_csrf", "dataset", "expected_version"]) if (!hidden[name]) found.push(`the form has no ${name}`);
   if (hidden["expected_version"] !== undefined && !/^\d+$/.test(hidden["expected_version"])) found.push("the form's number is not a whole number");
   const groups = groupsOf(form);
   if (groups.length === 0) found.push("the form has no group of tick boxes");
@@ -259,7 +260,7 @@ function seed(w: World, version: number, runsAfter: Record<string, string[]>, by
 const MAP = "/studio/dataset-map";
 /** The form as the page draws it, posted as a browser would, with the tick boxes named. */
 const save = (w: World, expected: string, ticked: [string, string][], over: [string, string][] = []): ReturnType<World["postPairs"]> =>
-  w.postPairs(MAP, [["case", CASE_ID], ["dataset", DATASET], ["expected_version", expected], ...over, ...ticked.map(([a, b]): [string, string] => ["link", link(a, b)])]);
+  w.postPairs(MAP, [["dataset", DATASET], ["expected_version", expected], ...over, ...ticked.map(([a, b]): [string, string] => ["link", link(a, b)])]);
 const puts = (w: World): { path: string; method: string; headers: Record<string, unknown>; body: string }[] => w.conduit.calls.filter((c) => c.method === "PUT");
 
 describe("the dataset map (Scenario DM)", () => {
@@ -401,24 +402,27 @@ describe("the dataset map (Scenario DM)", () => {
       pipelines: [recipe({ recipe_id: "r-secret", label: "Secret pipeline", dataset_id: "secret-ds" })],
     });
     const w = await make(person({ pipelines: [recipe({ label: "Visible only with the right" })] }), [secret]);
-    const unknown = await w.get(`${PATH}&dataset=no-such-dataset`);
-    const forbidden = await w.get(`${PATH}&dataset=secret-ds`);
+    const unknown = await w.get(`${MAP_PATH}?dataset=no-such-dataset`);
+    const forbidden = await w.get(`${MAP_PATH}?dataset=secret-ds`);
     // A dataset that exists for someone else and one that does not are one page, byte for byte but for the nonce: nothing of the id is echoed.
     expect(forbidden.status).toBe(unknown.status);
     // (Each response carries its own script nonce, which is the only thing allowed to differ.)
     const unnonced = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="-"');
     expect(unnonced(forbidden.text)).toBe(unnonced(unknown.text));
+    // A dataset not of the unit's is the frame's one refusal, the same for another unit's and none, and nothing of it is read (R102).
+    expect(unknown.status).toBe(404);
+    expect(w.conduit.calls.filter((c) => c.path.includes("secret-ds") || c.path.includes("no-such-dataset"))).toEqual([]);
     for (const page of [unknown, forbidden]) {
-      expect(textOf(placeOf(page.text))).toContain(REFUSED);
+      expect(textOf(page.text)).toContain(NOT_THE_UNITS);
       expect(page.text).not.toContain("<table");
-      for (const hidden of ["Secret", "secret-ds", "no-such-dataset", "Visible only with the right"]) expect(page.text).not.toContain(hidden);
+      for (const hidden of ["Secret", "Visible only with the right"]) expect(page.text).not.toContain(hidden);
       expect(page.text).not.toMatch(/<title>[^<]*(?:Secret|Visible)/);
     }
     // No right to read the pipelines (the Conduit's 403 names the right: the page never shows it) ...
     const noRight = await make(person({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines"), pipelines: [recipe({ label: "Hidden by the right" })] }));
     const refusedByRight = await noRight.get(PATH);
-    // ... and a case the list still names that the Conduit has stopped opening (a 404): the same page.
-    const gone = await make(person({ casesDenied: [CASE_ID], pipelines: [recipe({ label: "Hidden by the case" })] }));
+    // ... and a dataset the unit's list still names that the Conduit has stopped opening (a 404): the same page.
+    const gone = await make(person({ datasetsDenied: [DATASET], pipelines: [recipe({ label: "Hidden by the case" })] }));
     const refusedByCase = await gone.get(PATH);
     expect(refusedByRight.status).toBe(refusedByCase.status);
     expect(textOf(placeOf(refusedByRight.text))).toBe(textOf(placeOf(refusedByCase.text)));
@@ -428,8 +432,6 @@ describe("the dataset map (Scenario DM)", () => {
       for (const hidden of ["Hidden by", "edit_pipelines", "Missing right"]) expect(page.text).not.toContain(hidden);
       expect(textOf(placeOf(page.text))).not.toMatch(/\d/);
     }
-    // The same words everywhere: one sentence, whatever the cause.
-    expect(textOf(placeOf(refusedByRight.text))).toBe(textOf(placeOf(unknown.text)));
   });
 
   it("DM9: pipelines that could not be read are said so in an alert, never drawn as an empty table or as none loading", async () => {
@@ -448,8 +450,8 @@ describe("the dataset map (Scenario DM)", () => {
   it("DM10: the dataset's model is named in plain words, a link only if it is a page of this tree (on the GOV.UK tree, since GS1, it is)", async () => {
     const w = await make(person({ pipelines: [recipe()] }));
     const place = placeOf((await w.get(PATH)).text);
-    expect(textOf(place)).toMatch(/Every pipeline that loads this dataset maps into its domain model, which is on 1 Model ?\./);
-    expect(place).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
+    expect(textOf(place)).toMatch(/Every pipeline that loads this dataset maps into its domain model, which is on The model: draft and make live ?\./);
+    expect(place).toContain(`which is on <a class="govuk-link" href="/studio/model?dataset=${DATASET}">The model: draft and make live</a>.`);
     // With no Model page in this tree, it is words alone, as on the Default tree: IS6b3's link to the dataset's loads is then the
     // place's one link.
     const noModel = await make(person({ pipelines: [recipe()] }), [], { pages: PAGES.filter((p) => p.id !== "studio-model-text") });
@@ -462,7 +464,7 @@ describe("the dataset map (Scenario DM)", () => {
     const w = await make(person({ pipelines: [recipe()] }));
     await w.get(PATH).set("X-CSRF-Token", w.signed.csrf).set("Origin", "https://evil.test");
     const asked = w.conduit.calls.filter((c) => c.path.endsWith("/ingest/recipe-registry"));
-    expect(asked.map((c) => [c.method, c.path])).toEqual([["GET", `/v1/investigations/${CASE_ID}/ingest/recipe-registry`]]);
+    expect(asked.map((c) => [c.method, c.path])).toEqual([["GET", `/v1/datasets/${DATASET}/ingest/recipe-registry`]]);
     // The stored order, once, from the dataset's own route.
     expect(w.conduit.calls.filter((c) => c.path.includes("/run-order")).map((c) => [c.method, c.path])).toEqual([["GET", `/v1/datasets/${DATASET}/run-order`]]);
     expect(w.conduit.calls.length).toBeGreaterThan(0);
@@ -475,7 +477,7 @@ describe("the dataset map (Scenario DM)", () => {
       expect(call.url).not.toContain(w.me.token);
       expect(call.url).not.toContain(w.signed.csrf);
     }
-    // A request with no sign-in is sent to sign-in and asks the Conduit nothing; a page with no case asks for no pipelines.
+    // A request with no sign-in is sent to sign-in and asks the Conduit nothing; a unit with no dataset asks for no pipelines.
     const anon = await make(person({ pipelines: [recipe()] }));
     for (const path of ["/studio/dataset-map", PATH]) {
       const res = await request(anon.app).get(path);
@@ -483,16 +485,16 @@ describe("the dataset map (Scenario DM)", () => {
       expect(res.headers["location"]).toBe("/session/sign-in");
     }
     expect(anon.conduit.calls).toEqual([]);
-    const bare = await make(person({ pipelines: [recipe()] }));
+    const bare = await make(person({ cases: [], unitDatasets: [], pipelines: [recipe()] }));
     const none = await bare.get("/studio/dataset-map");
-    expect(textOf(none.text)).toContain("Open a case to load data");
+    expect(textOf(none.text)).toContain("Your unit has no dataset to load data into yet.");
     expect(none.text).not.toContain("<table");
     expect(bare.conduit.calls.filter((c) => c.path.includes("recipe-registry"))).toEqual([]);
   });
 
   it("DM12: the page needs no script: no handler, no tab stop above 0, no control without a label, no inline script or style", async () => {
     const w = await make(person({ pipelines: [recipe(), recipe({ recipe_id: "r2", label: "Calls", status: "draft" })] }));
-    for (const path of [PATH, `${PATH}&dataset=no-such-dataset`, "/studio/dataset-map"]) {
+    for (const path of [PATH, `${MAP_PATH}?dataset=no-such-dataset`, "/studio/dataset-map"]) {
       const res = await w.get(path);
       expect(controlProblems(res.text), path).toEqual([]);
     }
@@ -503,7 +505,7 @@ describe("the dataset map (Scenario DM)", () => {
     const place = placeOf(res.text);
     expect(place.match(/<form\b/g)).toHaveLength(2);
     expect(place).not.toMatch(/<(?:select|textarea)\b/i);
-    expect([...place.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string)).sort()).toEqual(["1 Model", "Loads of this dataset"]);
+    expect([...place.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string)).sort()).toEqual(["Loads of this dataset", "The model: draft and make live"]);
     expect([...place.matchAll(/<input type="([a-z]+)"/g)].every((m) => m[1] === "hidden" || m[1] === "checkbox")).toBe(true);
     expect(formProblems(res.text)).toEqual([]);
     // One dataset is named in the frame's heading and offers no switch (batch 1, slice 14; `studio-frame.test.ts` SF2b).
@@ -524,14 +526,15 @@ describe("the dataset map (Scenario DM)", () => {
       expect(other.status, method).toBe(404);
     }
     // The POST is the form's: with no anti-forgery token it is refused before the page, and nothing is sent to the Conduit.
-    const forged = await w.post("/studio/dataset-map", { case: CASE_ID }, false);
+    const forged = await w.post("/studio/dataset-map", { dataset: DATASET }, false);
     expect(forged.status).toBe(403);
     expect(puts(w)).toEqual([]);
-    const noCases = await make(person({ cases: [], pipelines: [recipe()] }));
-    const empty = await noCases.get(PATH);
+    const noDatasets = await make(person({ cases: [], unitDatasets: [], pipelines: [recipe()] }));
+    const empty = await noDatasets.get(PATH);
     expect(empty.text).not.toContain("<table");
     expect(empty.text).not.toContain("Visits");
-    expect(textOf(placeOf(empty.text))).toContain(REFUSED);
+    expect(empty.status).toBe(404);
+    expect(textOf(empty.text)).toContain(NOT_THE_UNITS);
   });
 
   it("DM14: every check above is red against the real page with one thing changed", async () => {
@@ -626,7 +629,7 @@ describe("the dataset map (Scenario DM)", () => {
     const res = await w.get(PATH);
     expect(formProblems(res.text)).toEqual([]);
     const form = formOf(res.text) as string;
-    expect(hiddenOf(form)).toEqual({ _csrf: w.signed.csrf, case: CASE_ID, dataset: DATASET, expected_version: "3" });
+    expect(hiddenOf(form)).toEqual({ _csrf: w.signed.csrf, dataset: DATASET, expected_version: "3" });
     const groups = groupsOf(form);
     expect(groups.map((g) => g.legend)).toEqual(["Calls runs after", "Report runs after", "Visits runs after"]);
     // Every other pipeline is a tick box of each group, and none is its own; each is ticked as the order stores it.
@@ -739,17 +742,19 @@ describe("the dataset map (Scenario DM)", () => {
     const noRight = await make(person({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines"), pipelines: hidden }));
     seed(noRight, 1, { "r-two": ["r-visits"] });
     const byRight = await save(noRight, "1", [["r-two", "r-visits"]]);
-    // A case that is not theirs: no dataset to save for.
+    // A dataset not of the unit's: no dataset to save for (the frame's one refusal, R102).
     const other = await make(person({ pipelines: hidden }));
     seed(other, 1, { "r-two": ["r-visits"] });
-    const notTheirs = await other.postPairs(MAP, [["case", "case-not-theirs"], ["dataset", DATASET], ["expected_version", "1"], ["link", link("r-two", "r-visits")]]);
+    const notTheirs = await other.postPairs(MAP, [["dataset", "dataset-not-theirs"], ["expected_version", "1"], ["link", link("r-two", "r-visits")]]);
     // The Conduit no longer opens the dataset after the page was drawn (their access changed): refused at the save, the same words.
     const changed = await make(person({ pipelines: hidden, datasetsDenied: [DATASET] }));
     seed(changed, 1, { "r-two": ["r-visits"] });
     const byDataset = await save(changed, "1", [["r-two", "r-visits"]]);
+    expect(notTheirs.status).toBe(404);
+    expect(textOf(notTheirs.text)).toContain(NOT_THE_UNITS);
     for (const [page, w] of [[byRight, noRight], [notTheirs, other], [byDataset, changed]] as const) {
-      expect(page.status).toBe(page === notTheirs ? 200 : 403);
-      expect(textOf(placeOf(page.text))).toContain(REFUSED);
+      if (page !== notTheirs) expect(page.status).toBe(403);
+      if (page !== notTheirs) expect(textOf(placeOf(page.text))).toContain(REFUSED);
       expect(page.text).not.toContain("<table");
       for (const named of ["Secret pipeline", "Second secret", "r-two", "r-visits", "edit_pipelines", "Missing right"]) expect(page.text).not.toContain(named);
       expect(textOf(placeOf(page.text))).not.toMatch(/\d/);
@@ -778,7 +783,7 @@ describe("the dataset map (Scenario DM)", () => {
   it("DM22: a form that is not the page's own is refused and nothing is sent to the Conduit", async () => {
     const w = await make(person({ pipelines: ORDERED }));
     seed(w, 3, { "r-calls": ["r-visits"] });
-    const ok: [string, string][] = [["case", CASE_ID], ["dataset", DATASET], ["expected_version", "3"], ["link", link("r-report", "r-visits")]];
+    const ok: [string, string][] = [["dataset", DATASET], ["expected_version", "3"], ["link", link("r-report", "r-visits")]];
     const without = (name: string): [string, string][] => ok.filter(([key]) => key !== name);
     const bad: [string, [string, string][]][] = [
       ["no number", without("expected_version")],
@@ -795,11 +800,11 @@ describe("the dataset map (Scenario DM)", () => {
       expect(res.status, what).toBe(400);
       expect(textOf(placeOf(res.text)), what).toContain("That request was not understood. Nothing has changed.");
     }
-    // A form for another dataset is not this page's: the number it carries is for another order.
+    // A form for a dataset not of the unit's is not this page's: refused in the frame's words, and nothing is sent (R102, FC14).
     const elsewhere = await w.postPairs(MAP, [...without("dataset"), ["dataset", "some-other-dataset"]]);
-    expect(elsewhere.status).toBe(409);
-    expect(textOf(placeOf(elsewhere.text))).toContain("That form was for another dataset. Nothing has changed.");
-    expect(elsewhere.text).not.toContain("some-other-dataset");
+    expect(elsewhere.status).toBe(404);
+    expect(textOf(elsewhere.text)).toContain(NOT_THE_UNITS);
+    expect(textOf(elsewhere.text)).not.toContain("some-other-dataset");
     // No anti-forgery token: refused before the page is reached.
     expect((await w.postPairs(MAP, ok, false)).status).toBe(403);
     expect((await w.postPairs(MAP, ok, "not-the-token")).status).toBe(403);
@@ -884,11 +889,11 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     const w = await make(person({ pipelines: [recipe()] }), [], { pages });
     const place = placeOf((await w.get(PATH)).text);
     expect(place).toContain(
-      `<p class="govuk-body">Every pipeline that loads this dataset maps into its domain model, which is on <a class="govuk-link" href="/_fixture/govuk-model?case=${CASE_ID}">1 Model</a>.</p>`,
+      `<p class="govuk-body">Every pipeline that loads this dataset maps into its domain model, which is on <a class="govuk-link" href="/_fixture/govuk-model?dataset=${DATASET}">The model: draft and make live</a>.</p>`,
     );
     // The empty dataset says the same.
     const bare = await make(person({ pipelines: [] }), [], { pages });
-    expect(placeOf((await bare.get(PATH)).text)).toContain(`href="/_fixture/govuk-model?case=${CASE_ID}">1 Model</a>`);
+    expect(placeOf((await bare.get(PATH)).text)).toContain(`href="/_fixture/govuk-model?dataset=${DATASET}">The model: draft and make live</a>`);
   });
 
   it("DM1: the table and the form are the GOV.UK tree's: a govuk-table, a govuk-fieldset per pipeline, and the frame's layout", async () => {
@@ -904,12 +909,13 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     expect(res.text).toContain('<button type="submit" class="govuk-button">');
     const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).not.toMatch(/class="(?:btn|caption|label|input|tabs|table|select)\b/);
-    expect(tabsHref(res.text, "1 Model")).toBe(`/studio/model?case=${CASE_ID}`);
+    expect(tabsHref(res.text, "Domain model")).toBe(`/studio/model?dataset=${DATASET}`);
   });
 });
 
 /** A place's tab's address, from the frame's places nav. */
+/** The address of the strip's step whose label starts so (FE9: the five steps replaced the five place tabs). */
 function tabsHref(html: string, label: string): string | undefined {
-  const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith(label))?.[1];
 }

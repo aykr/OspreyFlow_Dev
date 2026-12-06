@@ -1,5 +1,5 @@
 {#- The Studio's Pipelines page on the GOV.UK tree, read-only (slice IS4a; ADR-140 Amendment 22 items 1 and 2; scenario PP). That tree
-    has no Studio frame yet, so the page stands on its own: the cases to choose from; one case's pipelines as a captioned table with each
+    has no Studio frame yet, so the page stands on its own: the unit's datasets to choose from; one dataset's pipelines as a captioned table with each
     name a link; or one pipeline's steps, an ordered list in one row, left to right, each a link to itself (a native tab stop), with the
     joins drawn above the row (the view model's lines, read by nobody) and said in words under each step. Complete without a script; the
     only form is the layout's sign-out. Every word is `server/views/pipelinesWords.ts`'s. -#}
@@ -58,16 +58,16 @@
 {% elif pv.kind == "empty" %}
 <p>{{ pw.empty }}</p>
 <p>{{ pw.readOnly }} {{ pw.changeLater }}</p>
-{% elif pv.kind == "cases" %}
-<p>{{ pw.casesLede }}</p>
+{% elif pv.kind == "datasets" %}
+<p>{{ pw.datasetsLede }}</p>
 <ul>
-{% for item in pv.cases %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>
+{% for item in pv.datasets %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>
 {% endfor %}</ul>
 {% else %}
 <p{% if pv.alert %} role="alert"{% endif %}>{{ pv.words }}</p>
 {% endif %}
 {% endif %}
-{% if caseId %}<p><a href="{{ pagePath }}">{{ pw.allCases }}</a></p>
+{% if datasetId %}<p><a href="{{ pagePath }}">{{ pw.allDatasets }}</a></p>
 {% endif %}<p><a href="/">{{ pw.back }}</a></p>
 {% endblock %}
 {#- The Map step's drawn row template's data (slice IS4m2a): `studio/map-template-data.njk`. -#}

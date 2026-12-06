@@ -15,7 +15,7 @@ import { draft, seedPublish } from "./publishConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-const PATH = `/studio/publish?case=${CASE_ID}&pipeline=`;
+const PATH = `/studio/publish?dataset=${DATASET}&pipeline=`;
 
 export const SCHEDULE_PERSON: Partial<Person> = {
   cases: [caseRow({ domains: [] })],

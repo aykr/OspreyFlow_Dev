@@ -4,12 +4,13 @@ ADR-099 decisions 2–4 and ADR-102 Amendment 3: every write names its dataset, 
 only into a link "visible to exactly the same principals, judged by … the same set of datasets",
 and a case reads its own datasets alone. The Conduit's graph stamps the request's case's datasets
 on every write that names none (`DatasetStampingGraph`, `run_resources.py`). The scheduler gets
-there through its own `check_case` (`scope_to_case`), and *Run now* through `get_principal`'s.
+there through its own `check_dataset` (`scope_to_dataset`: a schedule keeps no case, ADR-140
+Amendment 25 decision 3), and *Run now* through `get_principal`'s.
 Part A's live test drove the raw adapter, so it stamped nothing and needed unconfined principals,
 and its known limit said a Studio load stamps no dataset. This file drives the scheduler's real
-`check_case` and `run`, over the stamping graph built as the Conduit builds it, with real ArcadeDB
-and the real case and dataset stores in Postgres. Every principal is confined, as `scope_to_case`
-makes it. The route's own scoping is `test_studio_run_now_stamps_its_case_dataset_live.py`'s.
+`check_dataset` and `run`, over the stamping graph built as the Conduit builds it, with real
+ArcadeDB and the real case and dataset stores in Postgres. Every principal is confined, as
+`scope_to_dataset` makes it, each reaching its dataset through a case of theirs that loads into it. The route's own scoping is `test_studio_run_now_stamps_its_case_dataset_live.py`'s.
 
 - **Two cases on two datasets:** the loader's run, its words and what it reads are the same whether
   or not another case loaded the same pair first. The loader reads its own link (the comparison
@@ -24,8 +25,8 @@ makes it. The route's own scoping is `test_studio_run_now_stamps_its_case_datase
 
 The test is written to `ids_of_case`'s contract (a case's datasets, its first the one it loads
 into), not its current body; L3.1's analyst layer adds to a case's read set. It is red with the
-raw adapter in place of the stamping graph, and with `scope_to_case` taken out of `check_case`
-(`process/lanes/studio/L1.2a_RED_RECORD.md`).
+raw adapter in place of the stamping graph, and with `scope_to_case` taken out of what was then
+`check_case` (`process/lanes/studio/L1.2a_RED_RECORD.md`).
 
 Stand-ins, so the claim is no wider than the test: `_execute_recipe_run` is replaced by
 `run_published_recipe` over `deps.graph` (the rule gate, `run_published_pipeline` and the change
@@ -129,7 +130,7 @@ class World:
 
     def executor(self) -> Any:
         """The scheduler's own executor (`app._schedule_executor`) over this world's stores: its
-        `check_case` is the real one, and its `run` the real `run_recipe_as`."""
+        `check_dataset` is the real one, and its `run` the real `run_recipe_as`."""
         names = {f.name for f in dataclasses.fields(run_module.RecipeRunDeps)}
         state = SimpleNamespace(
             **{run_module._RUN_DEP_STATE_NAMES.get(n, n): object() for n in names},
@@ -147,9 +148,11 @@ class World:
         state.principal_resolver = SimpleNamespace(resolve_for_owner_detailed=None)
         return app_module._schedule_executor(SimpleNamespace(state=state))  # type: ignore[arg-type]
 
-    async def run(self, who: Principal, case: str, rows: list[dict[str, str]]) -> Any:
-        """One run of the published pipeline into `case`, as the scheduler makes it: the owner
-        scoped by `check_case`, then `run`, in the one task (so the case's datasets are stamped)."""
+    async def run(
+        self, who: Principal, dataset: str, rows: list[dict[str, str]]
+    ) -> Any:
+        """One run of the published pipeline into `dataset`, as the scheduler makes it: the owner
+        scoped by `check_dataset`, then `run`, in the one task (so the dataset is stamped)."""
         _write(Path(self.draft.source_location), rows)
 
         async def execute(deps: Any, **kwargs: Any) -> Any:
@@ -166,8 +169,9 @@ class World:
             run_module, "resolve_source_handling", lambda draft: SOURCE
         )
         executor = self.executor()
-        owner = await executor.check_case(who, case)
-        report = await executor.run(owner, self.draft, case, None)
+        owner = await executor.check_dataset(who, dataset)
+        assert owner is not None, "the owner reaches the dataset through their case"
+        report = await executor.run(owner, self.draft, dataset, None)
         said = report_view(report, owner, SCHEME).model_dump(
             exclude={"load_id", "recipe_id"}
         )
@@ -223,8 +227,9 @@ async def _loader_alone_or_beside(
     name = "beside" if beside else "alone"
     world, opened = await _in_a_world(stores, tmp_path, monkeypatch, name)
     loader, other = _loader("loader"), _loader("other")
-    ours = await _case(stores, loader, await _dataset(stores, loader))
-    theirs = await _case(stores, other, await _dataset(stores, other))
+    ours, theirs = await _dataset(stores, loader), await _dataset(stores, other)
+    await _case(stores, loader, ours)
+    await _case(stores, other, theirs)
     async with opened as raw:
         world.graph = await _conduits_graph(raw, stores)
         if beside:
@@ -257,14 +262,15 @@ async def test_two_cases_loading_into_one_dataset_read_one_link_and_a_third_read
 ) -> None:
     world, opened = await _in_a_world(stores, tmp_path, monkeypatch, "shared")
     first, second, third = _loader("first"), _loader("second"), _loader("third")
-    shared = await _dataset(stores, first)
-    one, two = await _case(stores, first, shared), await _case(stores, second, shared)
-    elsewhere = await _case(stores, third, await _dataset(stores, third))
+    shared, elsewhere = await _dataset(stores, first), await _dataset(stores, third)
+    await _case(stores, first, shared)
+    await _case(stores, second, shared)
+    await _case(stores, third, elsewhere)
     async with opened as raw:
         world.graph = await _conduits_graph(raw, stores)
-        one_owner, _ = await world.run(first, one, [PAIR])
-        two_owner, _ = await world.run(second, two, [ANOTHER_DAY])
-        third_owner = await world.executor().check_case(third, elsewhere)
+        one_owner, _ = await world.run(first, shared, [PAIR])
+        two_owner, _ = await world.run(second, shared, [ANOTHER_DAY])
+        third_owner = await world.executor().check_dataset(third, elsewhere)
 
         one_read, two_read = await world.reads(one_owner), await world.reads(two_owner)
         third_read = await world.reads(third_owner)
@@ -283,16 +289,14 @@ async def test_two_cases_loading_into_one_dataset_read_one_link_and_a_third_read
     )
 
 
-async def test_one_tick_stamps_each_scheduled_run_with_its_own_cases_dataset(
+async def test_one_tick_stamps_each_scheduled_run_with_its_own_pipelines_dataset(
     stores: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The scheduler itself (`ScheduleExecutor.tick` and `run_now`) over the real `check_case` and
-    `run`: `run` scopes nothing of its own, so each run's stamp is whatever its own `_owner` set
-    just before it (`_consider_slot`, `run_now`). Two pipelines due in one tick, in two cases on two
-    datasets, and a third run now in a third, each read their own link alone. Red if owners are
-    resolved for every recipe before any runs (`L1.2a_RED_RECORD.md`). A source refresh through
-    `case_for_dataset` is not driven here: this fixture's pipeline names no dataset, which a watch
-    refuses."""
+    """The scheduler itself (`ScheduleExecutor.tick` and `run_now`) over the real `check_dataset`
+    and `run`: `run` scopes nothing of its own, so each run's stamp is whatever its own `_owner` set
+    just before it (`_consider_slot`, `run_now`). Two pipelines due in one tick, each of its own
+    dataset, and a third run now in a third, each read their own link alone. Red if owners are
+    resolved for every recipe before any runs (`L1.2a_RED_RECORD.md`)."""
     from services.api.config import ValkeyConfig
     from services.api.scheduler import ScheduleExecutor
     from valkey.asyncio import Valkey
@@ -302,7 +306,9 @@ async def test_one_tick_stamps_each_scheduled_run_with_its_own_cases_dataset(
                   roles=["source_approver"])
         for _ in range(3)
     ]  # fmt: skip
-    cases = [await _case(stores, o, await _dataset(stores, o)) for o in owners]
+    datasets = [await _dataset(stores, o) for o in owners]
+    for owner, dataset in zip(owners, datasets, strict=True):
+        await _case(stores, owner, dataset)
     set_at, slot = (
         datetime(2026, 6, 1, 12, tzinfo=UTC),
         datetime(2026, 6, 2, 5, tzinfo=UTC),
@@ -312,9 +318,9 @@ async def test_one_tick_stamps_each_scheduled_run_with_its_own_cases_dataset(
     drafts = [
         draft.model_copy(update={
             "schedule_cron": "0 6 * * *", "schedule_owner": o.id, "schedule_set_at": set_at,
-            "schedule_case": case,
+            "dataset_id": dataset,
         })
-        for (_, draft), o, case in zip(published, owners, cases, strict=True)
+        for (_, draft), o, dataset in zip(published, owners, datasets, strict=True)
     ]  # fmt: skip
     for draft in drafts:
         _write(Path(draft.source_location), [PAIR])
@@ -355,17 +361,17 @@ async def test_one_tick_stamps_each_scheduled_run_with_its_own_cases_dataset(
             closures = world.executor()
             scheduler = ScheduleExecutor(
                 recipes=Due(), runs=stores.runs, valkey=valkey, scheme=SCHEME,  # type: ignore[arg-type]
-                resolve_owner=resolve, check_case=closures.check_case, run=closures.run,
-                notify=notify, watch_files=None, source_watches=None, case_for_dataset=None,
+                resolve_owner=resolve, check_dataset=closures.check_dataset, run=closures.run,
+                notify=notify, watch_files=None, source_watches=None,
             )  # fmt: skip
             await scheduler.tick(slot + timedelta(seconds=20))
             await scheduler.run_now(drafts[2])
             reads = [
-                await world.reads(await closures.check_case(o, case))
-                for o, case in zip(owners, cases, strict=True)
+                await world.reads(await closures.check_dataset(o, dataset))
+                for o, dataset in zip(owners, datasets, strict=True)
             ]
     finally:
         await valkey.aclose()
 
     own = {"nodes": ["SYN-1", "SYN-2"], "links": [("TRANSACTED", "SYN-1", "SYN-2", 1)]}
-    assert reads == [own, own, own], "each run stamped with its own case's dataset"
+    assert reads == [own, own, own], "each run stamped with its own pipeline's dataset"

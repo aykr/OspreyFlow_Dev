@@ -62,6 +62,7 @@ ROUTE_RIGHTS = {
     "start_dataset_load": "run_pipelines",
     # IS6b2 (Amendment 4 item 8): its report, read under the dataset's own gate with the dataset map's right.
     "list_dataset_loads": "edit_pipelines",
+    "dataset_provenance_route": "edit_pipelines",
     "read_dataset_load": "edit_pipelines",
     # ADR-141 (phase 10): owned externally, the run API, the quota bar and Operations' figures.
     "read_pipeline_owned_externally": "schedule_pipelines",
@@ -81,21 +82,23 @@ ROUTE_RIGHTS = {
     "rename_investigation": "work_cases",
     "remove_investigation": "remove_case",
     "get_investigation_access": None,
-    "get_investigation_access_history": None,
+    # The G4 fixes (R100): the case's access history is a case read, `investigate`'s.
+    "get_investigation_access_history": "investigate",
     "get_investigation": None,
     # ADR-144: case views, behind the case's level; saving, sharing and deleting work the case.
-    "list_case_views": None,
+    # R103 (the owner, 6 December 2026): reading one asks investigate too, as the case's graph does.
+    "list_case_views": "investigate",
     "save_case_view": "investigate",
-    "open_case_view": None,
+    "open_case_view": "investigate",
     "share_case_view": "investigate",
     "delete_case_view": "investigate",
-    # R68 (the owner, 4 December 2026): the working set as the reader may see it, behind the case's
-    # level alone, as the stream is: every reader of the case's graph reads it.
-    "working_set_members": None,
+    # R68 (the owner, 4 December 2026): the working set as the reader may see it, as the stream is:
+    # every reader of the case's graph reads it. R103 (6 December): that reader holds investigate.
+    "working_set_members": "investigate",
     # ADR-151: the cap's third choice. Starting one works the case (Editor, as `expand`); reading one
-    # back is the case's level alone, as opening a view is.
+    # back asks investigate as opening a view does (R103).
     "start_batch_expansion": "investigate",
-    "get_batch_expansion": None,
+    "get_batch_expansion": "investigate",
     # ADR-143 decisions 4 to 7 (L3.3): boards, behind the case's level; reading needs investigate,
     # drawing needs draw_on_boards at Editor. A drawing with no case also needs create_case, which
     # it names first.
@@ -116,6 +119,14 @@ ROUTE_RIGHTS = {
     "board_pictures": "investigate",
     "board_picture_file": "investigate",
     "list_drawn_watches": "investigate",
+    # R94 (FS1; the draft ADR-143 Amendment 10): each submitted item's state. Listing a case's is a
+    # case read; verifying or rejecting one there needs verify_submitted at Editor; Load data's
+    # queue of verified items, and rejecting one from it, need merge_submitted.
+    "list_submissions_route": "investigate",
+    "verify_submission_route": "verify_submitted",
+    "reject_submission_route": "verify_submitted",
+    "submissions_queue_route": "merge_submitted",
+    "reject_queued_submission_route": "merge_submitted",
     # ADR-143 decisions 8 and 10 (L3.4): promoting at the case's Author level with
     # promote_to_dataset; the Studio's Analyst promotions behind the dataset's gate and
     # review_promotions; a removed case's layer merged or deleted by one of the dataset's Authors
@@ -237,6 +248,13 @@ ROUTE_RIGHTS = {
     "remove_link_note_route": "edit_graph",
     # ADR-128 decision 3: the brief is read by anyone who may read the case, edited by its Author.
     "get_case_brief_route": "investigate",
+    # R97 (FS5): the case's purpose and questions, read as the brief is, changed by its Author.
+    "get_case_purpose_route": "investigate",
+    "set_case_purpose_route": "work_cases",
+    "add_case_question_route": "work_cases",
+    "edit_case_question_route": "work_cases",
+    "remove_case_question_route": "work_cases",
+    "set_case_question_status_route": "work_cases",
     "set_brief_priority_route": "work_cases",
     "add_brief_requirement_route": "work_cases",
     "edit_brief_requirement_route": "work_cases",
@@ -289,11 +307,12 @@ ROUTE_RIGHTS = {
     "near_incidents_route": "investigate",
     "seen_together_route": "investigate",
     "geometries_route": "investigate",
-    "create_site": "edit_graph",
+    # ADR-112 Amendment 11 (WP part A, M3): a site plan is added and pinned with Add site plans; its grid writes the graph.
+    "create_site": "add_site_plans",
     "list_sites": "investigate",
     "get_site": "investigate",
     "get_site_image": "investigate",
-    "set_site_control_points": "edit_graph",
+    "set_site_control_points": "add_site_plans",
     "set_site_grid": "edit_graph",
     "list_connectors": None,
     "list_domain_packs": None,
@@ -305,18 +324,21 @@ ROUTE_RIGHTS = {
     # ADR-140 Amendment 4: connections and registered sources, on dataset routes.
     "list_ingest_connections": "add_ingest_files",
     "list_admin_connections": "administer_system",
-    "get_places_shown_route": "administer_system",
+    # 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place (Manage people), and its order (Administer system).
+    "menu_route": "manage_people",
+    "change_menu_route": "manage_people",
+    "menu_order_route": "administer_system",
     # R89 (ADR-145 Amendment 21): Admin › Organisation and units.
     "list_units_route": "manage_people",
-    "add_unit_route": "manage_people",
-    "remove_unit_route": "manage_people",
+    "add_unit_route": "manage_organisation",  # ADR-145 Amendment 25 (R126)
+    "remove_unit_route": "manage_organisation",  # C3 (R101)
     # R90: Admin › Cases, and a person's "What <name> can reach".
     "admin_cases_route": "administer_system",
     "person_reach_route": "manage_people",
     # The owner's answer to Q2 (ADR-052 Amendment 14): Admin › Dashboards chooses each one's cases.
+    "read_dashboard_route": "manage_dashboards",
     "dashboard_cases_route": "manage_dashboards",
     "choose_dashboard_cases_route": "manage_dashboards",
-    "put_places_shown_route": "administer_system",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",
     "list_dataset_sources": "add_ingest_files",
@@ -478,6 +500,10 @@ ROUTE_RIGHTS = {
     "my_rights_route": None,
     # ADR-148 Amendment 8: the caller's own principal as resolved, which the Glass shows.
     "me_route": None,
+    # FC16 (R100): the caller's own Welcome flag, read and marked by the principal's id alone; every signed-in person's, its
+    # access cases in `test_welcome_seen_route_store.py`.
+    "my_welcome_route": None,
+    "mark_my_welcome_seen_route": None,
     # L2.7 (ADR-145 decision 11, A2): the reader's own Needs you; each half gated by what it lists
     # (`needs_you.py`), its access cases in `test_needs_you.py`.
     "my_needs_you_route": None,
@@ -536,6 +562,9 @@ ROUTE_RIGHTS = {
     # ADR-147 (P3): Admin › Maps.
     "maps_admin_view_route": "manage_geospatial",
     "maps_admin_history_route": "manage_geospatial",
+    # Admin › Maps' site plans (WP part A, M2).
+    "admin_site_plans_route": "manage_geospatial",
+    "admin_remove_site_plan_route": "manage_geospatial",
     "maps_admin_add_provider_route": "manage_geospatial",
     "maps_admin_edit_provider_route": "manage_geospatial",
     "maps_admin_remove_provider_route": "manage_geospatial",
@@ -545,6 +574,8 @@ ROUTE_RIGHTS = {
     "maps_admin_areas_route": "manage_geospatial",
     "maps_admin_schedule_route": "manage_geospatial",
     "maps_admin_prefetch_route": "manage_geospatial",
+    # R105 (ADR-147 Amendment 7): a tile server added from osprey.yaml's approved list, by its id.
+    "maps_admin_add_approved_route": "manage_geospatial",
     # ADR-136 decision 2: every dataset's egress, set by an administrator alone, audited.
     "admin_datasets_route": "administer_system",
     # ADR-145 Amendment 4 decision 7: Admin › System's *Dataset owners may be*.
@@ -664,9 +695,12 @@ def test_every_right_guards_at_least_one_route() -> None:
                # Superseded at L3.5 by `propose_types` (ADR-112 Amendment 4); its removal from
                # the rights and the role screens is the orchestrator's (case-b's report).
                "propose_link_type",
-               # R90: `read_cases` opens the case reads `require_case_read` marks, beside
-               # `investigate` (their `required_right`); `test_reports_viewer_case_reads.py`.
-               "read_cases"}  # fmt: skip
+               # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
+               # no route names it: what it opens is by the case's level, not a route's right.
+               "read_cases",
+               # R94: `submit_data` guards the board's routes when FC8 moves them to it from
+               # `draw_on_boards` (the draft ADR-145 Amendment 23, question 3).
+               "submit_data"}  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet
 
@@ -767,6 +801,8 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
     assert answered["me_route"] == {
         "id": "from-the-organisation", "clearance": claims["clearance"],
         "org_unit": claims["org_unit"], "roles": [], "receivable_handling_codes": [],
+        # FC16: their own Welcome flag, nobody else's.
+        "welcome_seen": False,
     }  # fmt: skip
 
 
@@ -784,7 +820,7 @@ REFERENCE_CATALOGUES = frozenset({
 })  # fmt: skip
 #: Read routes that answer the caller's own principal as resolved (ADR-148 Amendment 8), never
 #: another person's.
-OWN_PRINCIPAL = frozenset({"me_route"})
+OWN_PRINCIPAL = frozenset({"me_route", "my_welcome_route"})
 #: Read routes any signed-in person may call that hold the deployment's data — its cases, its
 #: datasets and the person's own rights — and answer this person with none.
 EMPTY_FOR_NO_ROLE = frozenset({

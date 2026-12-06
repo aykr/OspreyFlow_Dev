@@ -113,7 +113,7 @@ export const cases: AdminSection = {
   id: "cases",
   label: "Cases",
   group: "Data",
-  order: 1.5,
+  order: 1,
   right: "administer_system",
   get: casesGet,
   post: casesPost,

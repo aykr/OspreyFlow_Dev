@@ -1071,13 +1071,14 @@ async def load_with_rules(
                     ),
                     rows,
                     row_numbers=row_numbers,
-                    investigation_id=rules.investigation_id,
                     recipe_id=recipe.id,
                     recipe_version=recipe.version,
                     load_id=load_id,
                     source=source,
                     handling=floor,
-                    dataset_id=principal.datasets[0] if principal.datasets else None,
+                    # The run's scope is its dataset (WP-DS item 4), which the held row is
+                    # (item 3): released in Load data > the dataset > Runs, never a case's.
+                    dataset_id=investigation_scope,
                     row_handling=lambda row: by_row_object[id(row)],
                 )
             if withdraw_dropped:
@@ -1106,10 +1107,9 @@ async def load_with_rules(
                 recipe,
                 row_numbers=row_numbers,
                 scheme=scheme,
-                case=investigation_scope,
                 load_id=load_id,
                 source=source,
-                dataset_id=principal.datasets[0] if principal.datasets else None,
+                dataset_id=investigation_scope,
             )
             hold_unmatched = _unmatched_store(held_store, rules) if unmatched else None
             if unmatched and hold_unmatched is None:
@@ -1171,10 +1171,9 @@ def _use_it_only_held_rows(
     *,
     row_numbers: Sequence[int] | None,
     scheme: HandlingScheme | None,
-    case: str,
     load_id: str,
     source: str,
-    dataset_id: str | None,
+    dataset_id: str,
 ) -> list[HeldRow]:
     """IS4f (ADR-152 X4; ADR-140 Amendment 22 item 6): each row the engine held because its "use it
     only" item was not found, as a held row: the row as read, its reason, the recipe and the
@@ -1206,7 +1205,6 @@ def _use_it_only_held_rows(
         held.append(
             HeldRow(
                 id=new_id(),
-                investigation_id=case,
                 recipe_id=recipe.id,
                 recipe_version=recipe.version,
                 load_id=load_id,

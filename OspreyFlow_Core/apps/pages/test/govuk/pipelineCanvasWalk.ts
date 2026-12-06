@@ -3,13 +3,13 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { CASE_ID, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, DATASET, PIPELINE_ID } from "../support/pipelineEditorConduit.js";
 import { tabOrder } from "./helpServer.js";
 
 /** The drawing shows, adds no tab stop, the steps' stops come in the drawing's order, and Enter on one opens its drawer. */
 export async function canvasWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
-  await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`);
+  await page.goto(`${base}/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`);
   const drawing = page.getByRole("group", { name: /^The pipeline, drawn left to right/ });
   await expect(drawing).toBeVisible();
   const stops = await tabOrder(page);
@@ -35,7 +35,7 @@ export async function canvasWalk(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("complementary", { name: "The drawer of Organisation" })).toBeVisible();
 }
 
-const EDIT_PATH = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
+const EDIT_PATH = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
 const focusedKey = (page: Page): Promise<string | null> => page.evaluate(() => document.activeElement?.getAttribute("data-key") ?? null);
 
 /** Tab from the top until the drawing's one stop has the focus; its key. */

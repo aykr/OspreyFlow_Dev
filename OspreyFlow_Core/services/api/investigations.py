@@ -486,6 +486,20 @@ class InvestigationStore:
             )
             await self._record(conn, investigation_id, by.id, "revoke", account_id, None)
 
+    async def dashboard_cases_read(self, account_id: str, principal: Principal) -> list[str]:
+        """The live cases chosen for a dashboard, by name, newest first, of the reader's units, the
+        units asked in the query's own `WHERE` (FE10; rule 3; the C3 review's M1)."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT i.name FROM dashboard_cases d JOIN investigations i "
+                "ON i.id = d.investigation_id WHERE d.account_id = $1 "
+                "AND i.owning_unit = ANY($2::text[]) AND i.removed_at IS NULL "
+                "ORDER BY i.created_at DESC, i.id DESC",
+                account_id,
+                principal.units,
+            )
+        return [r["name"] for r in rows]
+
     async def dashboard_choices(self, account_id: str) -> set[str]:
         """The cases chosen for a dashboard identity (ADR-052 Amendment 14), live or not."""
         async with self._pool.acquire() as conn:
@@ -872,14 +886,20 @@ class InvestigationStore:
             found.append((Investigation(**fields), list(r["authors"])))
         return found
 
-    async def live_cases_by_unit(self) -> dict[str, int]:
-        """How many live (not removed) cases each unit holds: Admin › Organisation and units'
-        counts (R89), and what keeps a unit from being removed. Names nothing of any case; the
-        route's right (`manage_people`) is the gate."""
+    async def live_cases_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
+        """How many live (not removed) cases each unit holds, of the reader's units, or of every
+        unit for a holder of Manage the organisation (`every_unit`; C3, R101): Admin › Organisation
+        and units' counts (R89), and what keeps a unit from being removed. The units are asked in
+        the query's own `WHERE` (rule 3; the C3 review's M1), so another unit's row is never read
+        for a reader who may not count it. Names nothing of any case. A case carries a unit and no
+        classification or handling codes, so the unit is the whole of the store-side filter."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 "SELECT owning_unit, count(*) AS n FROM investigations "
-                "WHERE removed_at IS NULL GROUP BY owning_unit"
+                "WHERE removed_at IS NULL AND ($2::boolean OR owning_unit = ANY($1::text[])) "
+                "GROUP BY owning_unit",
+                principal.units,
+                every_unit,
             )
         return {r["owning_unit"]: int(r["n"]) for r in rows}
 

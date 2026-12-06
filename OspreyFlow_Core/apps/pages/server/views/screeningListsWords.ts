@@ -109,7 +109,7 @@ export const SCREENING_WORDS = {
   nowReads: (name: string) => `This dataset now reads ${name}.`,
   noLongerReads: (name: string) => `This dataset no longer reads ${name}.`,
   noSuchList: "There is no deployment-wide list of that id.",
-  noDataset: "This case loads into no dataset, so it reads no screening list.",
+  noDataset: "No dataset is open, so there are no screening lists to show.",
   unreadable: "The screening lists could not be read. Try again in a few minutes.",
   managedUnreadable: "The lists' own import details could not be read just now, so a failed import is said without its words.",
   refusedWhat: "Reading the screening lists",

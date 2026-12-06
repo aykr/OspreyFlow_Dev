@@ -5,8 +5,8 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { DATASET_NAME } from "../../support/studioWorld.js";
-import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
+import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
+import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -22,25 +22,28 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       // The heading names the place and the dataset, and one line says where it stands (batch 1, slice 14).
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${DATASET_NAME}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Load data");
+      await expect(page.getByRole("region", { name: "Where you are" })).toContainText(DATASET_NAME);
       await expect(page.locator("p.studio-state")).toBeVisible();
       expect(await tabOrder(page)).toEqual(FRAME_TAB_ORDER);
     });
   });
 
-  test("GO2 (SF2): with no script, choosing a dataset and pressing Enter on Switch dataset switches to the case that serves it", async ({ page }) => {
+  test("GO2 (SF2): with no script, choosing a dataset and pressing Enter on Switch dataset opens Load data on it, keyed by the dataset (FC14, R102)", async ({ page }) => {
     await withStudio(assets, async (base) => {
-      await openStudio(page, base);
+      await openStudio(page, base, `/studio?dataset=${DATASET}`);
       // The datasets are radios (batch 1, slice 14; REQ-006): the arrow keys choose the other.
       await page.getByRole("radio", { name: DATASET_NAME }).focus();
       await page.keyboard.press("ArrowRight");
       await expect(page.getByRole("radio", { name: OTHER_DATASET_NAME })).toBeChecked();
-      // Nothing happens on its own with no script: the page is still the open case's.
-      expect(page.url()).toBe(`${base}/studio?case=${CASE_ID}`);
+      // Nothing happens on its own with no script: the page is still the open dataset's.
+      expect(page.url()).toBe(`${base}/studio?dataset=${DATASET}`);
       await page.getByRole("button", { name: "Switch dataset" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio?case=${OTHER_CASE}`);
-      await expect(page.getByText("Working through the case “Other work”")).toBeVisible();
+      // The switch is a GET form: its own address names the dataset, and no case is read or carried.
+      await page.waitForURL(`${base}/studio?dataset=${OTHER_DATASET}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Load data");
+      await expect(page.getByRole("region", { name: "Where you are" })).toContainText(OTHER_DATASET_NAME);
     });
   });
 
@@ -51,9 +54,21 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
       // Sources is a page of this tree since slice IS5b1 (as Pipelines since IS4a and Runs since IS5d1): Enter on its tab opens it.
-      await page.getByRole("link", { name: "2 Sources" }).focus();
+      await page.getByRole("link", { name: "Sources and pipelines" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}`);
+      await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}`);
+    });
+  });
+
+  test("GO4 (SF12): Enter on a leaf of the side navigation opens its page on the same dataset, and the leaf is then the open one (FE9; rule 13)", async ({ page }) => {
+    await withStudio(assets, async (base) => {
+      await openStudio(page, base);
+      const nav = page.getByRole("navigation", { name: "Load data's pages" });
+      await nav.getByRole("link", { name: "Load rules" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForURL(`${base}/studio/load-rules?dataset=${DATASET}`);
+      await expect(nav.locator('[aria-current="page"]')).toHaveText("Load rules");
+      await expect(nav.getByRole("link", { name: "Load rules" })).toHaveCount(0);
     });
   });
 });

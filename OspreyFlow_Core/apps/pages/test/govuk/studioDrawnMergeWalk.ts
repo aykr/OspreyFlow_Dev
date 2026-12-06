@@ -8,12 +8,12 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type { FakeConduit, Person } from "../support/fakeConduit.js";
-import { ALL_RIGHTS, CASE_ID, caseRow } from "../support/studioWorld.js";
+import { ALL_RIGHTS, CASE_ID, caseRow, DATASET } from "../support/studioWorld.js";
 import { seedDrawnMerge } from "./drawnMergeConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-export const PATH = `/studio/runs/drawn-merge?case=${CASE_ID}`;
+export const PATH = `/studio/runs/drawn-merge?dataset=${DATASET}`;
 
 export const DRAWN_MERGE_PERSON: Partial<Person> = { cases: [caseRow({ domains: [] })], proposals: [], rights: [...ALL_RIGHTS, "merge_datasets"] };
 

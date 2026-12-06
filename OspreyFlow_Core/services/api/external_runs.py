@@ -110,13 +110,13 @@ async def _refuse(
     words: str,
     *,
     owner_id: str,
-    case: str,
+    dataset: str,
 ) -> ExternalRunStatus:
     now = datetime.now(UTC)
     run_id = await deps.recipe_runs.record_not_run(
         recipe_id=recipe.recipe_id,
         recipe_version=recipe.version,
-        investigation_id=case,
+        investigation_id=dataset,
         trigger="external",
         slot=None,
         run_as=owner_id,
@@ -161,21 +161,25 @@ async def start_external_run(
         )
     owner_id = recipe.schedule_owner or ""
     try:
-        owner, case = await executor.owner_for_external(recipe)
+        owner, dataset = await executor.owner_for_external(recipe)
     except ScheduleRunRefused as refused:
+        # The run's scope, as for one that ran: the pipeline's dataset (WP-DS items 3 and 4).
         return await _refuse(
-            deps, recipe, external, str(refused), owner_id=owner_id, case=recipe.schedule_case or ""
-        )
+            deps, recipe, external, str(refused), owner_id=owner_id,
+            dataset=recipe.dataset_id or "",
+        )  # fmt: skip
     lock = f"schedule:lock:{recipe.recipe_id}"
     token = uuid4().hex
     if not await reply(valkey.set(lock, token, nx=True, ex=_LOCK_SECONDS)):
-        return await _refuse(deps, recipe, external, _STILL_GOING, owner_id=owner.id, case=case)
+        return await _refuse(
+            deps, recipe, external, _STILL_GOING, owner_id=owner.id, dataset=dataset
+        )
     try:
         run_id, started_at = await begin_run(
             deps,
             principal=owner,
             recipe=recipe,
-            investigation_id=case,
+            investigation_id=dataset,
             trigger="external",
             external=external,
         )
@@ -205,7 +209,7 @@ async def start_external_run(
                 started_at=started_at,
                 principal=owner,
                 recipe=recipe,
-                investigation_id=case,
+                investigation_id=dataset,
                 source_location=None,
                 trigger="external",
             )

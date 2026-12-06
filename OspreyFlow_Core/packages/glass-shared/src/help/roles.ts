@@ -10,7 +10,9 @@
 import type { BuiltInRole } from "../../../schemas/generated";
 import BY_ROLE from "../shell/placesByRole.json" with { type: "json" };
 
-export type Right = BuiltInRole["rights"][number];
+/** Every right a role may hold: the built-in roles' rights, and C3's Manage the organisation, which no built-in role holds
+ * (the owner's ruling R101; a custom role gives it, and the first administrator holds it from the install). */
+export type Right = BuiltInRole["rights"][number] | "manage_organisation";
 
 /** The four places (ADR-145 Amendment 4 decision 1). */
 export const PLACE_WORDS = {
@@ -61,6 +63,8 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   propose_link_type: "Propose a new type of link.",
   draw_on_boards: "Draw on a case's boards.",
   promote_to_dataset: "Propose a drawn item for the dataset.",
+  submit_data: "Submit what they add on a board, for others to check.",
+  verify_submitted: "Check another person's submitted data, with a comment, or send it back with a reason.",
   propose_types: "Propose a new entity type.",
   read_alert_queue: "See the alerts in a case's queue.",
   triage_alerts: "Claim, close and hand back alerts.",
@@ -84,11 +88,13 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   review_promotions: "Review items proposed for a dataset.",
   accept_types: "Accept a proposed type into a domain model.",
   merge_datasets: "Merge a drawn dataset into another.",
+  merge_submitted: "Merge checked data into its dataset, or send it back with a reason.",
   read_reports: "Read a case's figures and the dashboards.",
   read_report_feed: "Download a case's figures for a dashboard.",
   read_data_feeds: "See the data feeds a case's pipelines send.",
   administer_system: "Change how the deployment runs.",
   manage_people: "Add people and give them roles.",
+  manage_organisation: "Add units to the organisation's list and remove them, and see every unit's people, datasets and cases counted.",
   manage_dashboards: "Register dashboards.",
   operate_schedules: "Pause and resume schedules.",
   manage_ontology: "Change the deployment's ontology.",
@@ -96,6 +102,7 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   read_audit: "Read the audit log.",
   read_export_ledger: "Read the record of what left the deployment.",
   manage_models: "Choose the models and their keys.",
+  add_site_plans: "Add a site plan to a case and pin it on the map.",
 };
 
 /** A right whose id is not its name on screen: the screens say "domain model", the code keeps
@@ -103,6 +110,12 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
  * to the screens' words. */
 const RIGHT_NAMES: Partial<Record<Right, string>> = {
   edit_target_model: "Edit domain model",
+  manage_organisation: "Manage the organisation",
+  // The 6 December prototype's names (WP part A, M3): the maps an administrator manages.
+  manage_geospatial: "Manage maps",
+  // R94's own names for them.
+  verify_submitted: "Verify submitted data",
+  merge_submitted: "Merge submitted data",
 };
 
 /** A right's name in words: `review_promotions` reads "Review promotions". Admin's labels take it from

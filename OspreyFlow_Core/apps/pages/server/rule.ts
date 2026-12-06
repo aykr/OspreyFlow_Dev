@@ -35,7 +35,6 @@ import { answerRefusal } from "./rulesRefused.js";
 import { RULE_WORDS, readAudit, readRules, readSchedule, readVersions, ruleView } from "./views/ruleWords.js";
 import { RULES_PATH, RULES_WORDS, rulesHref } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { heldHref } from "./heldRows.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -142,8 +141,6 @@ export async function ruleGet(req: Request, res: Response, caseId: string): Prom
   const mine = cases?.status === 200 && Array.isArray(cases.json) ? (cases.json as unknown[]).find((c) => typeof c === "object" && c !== null && (c as Record<string, unknown>)["id"] === caseId) : undefined;
   const level = typeof mine === "object" && mine !== null ? (mine as Record<string, unknown>)["level"] : undefined;
   const mayAudit = Array.isArray(held) && held.includes("read_rule_audit") && (level === "author" || held.includes("administer_system"));
-  // RM6: the way to Held rows, where React's place offers its tab (an Editor or an Author; the route needs `read_held_rows` too).
-  const mayHeld = Array.isArray(held) && held.includes("read_held_rows") && (level === "editor" || level === "author");
 
   const versionsReply = await readOrAnswer(conduit, { path: v1("investigations", caseId, "rules", ruleId, "versions") }, res, settings, "the rule");
   if (versionsReply === undefined) return;
@@ -185,7 +182,6 @@ export async function ruleGet(req: Request, res: Response, caseId: string): Prom
     files: view.hasFiles ? KINDS.map((kind) => ({ text: RULE_WORDS.download(kind), href: ruleHref(caseId, ruleId, `&export=${kind}`) })) : undefined,
     alertsHref: `/alert-queue?case=${encodeURIComponent(caseId)}`,
     changesHref: mayAudit ? changesHref(caseId) : undefined,
-    heldHref: mayHeld ? heldHref(caseId) : undefined,
     rulesHref: rulesHref(caseId),
     // RULE-ED (R113): a rule with a draft waiting leads to it, where it is previewed, tested and deployed by whoever may.
     draftHref: hasDraft(versionsReply.json) ? `${rulesHref(caseId)}&draft=${encodeURIComponent(ruleId)}` : undefined,

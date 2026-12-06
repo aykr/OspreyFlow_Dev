@@ -69,8 +69,20 @@ class LocalBasemap(BaseModel):
     built_at: datetime | None = None
 
 
+class MapFolderFile(BaseModel):
+    """A tile file in the service's map folder (WP part A, M1b: "Add a base map" from a tile
+    file on this server): its name, the source a base map from it names, and the base map that
+    uses it, if one does."""
+
+    name: str
+    source: str
+    used_by: str | None = None
+
+
 class BasemapState(BaseModel):
     basemaps: list[LocalBasemap]
+    #: The map folder's tile files (`*.pmtiles`), by name, each with the base map using it.
+    files: list[MapFolderFile] = Field(default_factory=list)
     #: The place-name glyphs the bundled style asks for (`scripts/fetch_basemap_glyphs.py`).
     glyphs_installed: bool
     glyph_fonts: list[str]
@@ -131,6 +143,36 @@ class PrefetchAreaView(BaseModel):
     last_run: PrefetchRun | None = None
 
 
+class AdminSitePlan(BaseModel):
+    """A site plan as Admin › Maps lists it (WP part A, M2): its label, unit, who added it (by
+    name, `None` when the directory has none: never an id, rule 7) and when, whether it is pinned,
+    and its case by name only where the reader's own case list holds it."""
+
+    id: str
+    label: str
+    unit: str
+    added_by: str | None = None
+    added_at: datetime
+    pinned: bool
+    case: str | None = None
+
+
+class AdminSitePlans(BaseModel):
+    """`GET /v1/admin/maps/site-plans`: every plan of the reader's units at their clearance."""
+
+    plans: list[AdminSitePlan]
+
+
+class ApprovedServer(BaseModel):
+    """A tile server on the deployment's approved list (R105; ADR-147 Amendment 7), as *Admin ›
+    Maps* offers it: its name, credit and licence; never its address or a key."""
+
+    id: str
+    label: str
+    attribution: str
+    licence_id: str
+
+
 class MapsAdminView(BaseModel):
     """`GET /v1/admin/maps`."""
 
@@ -143,6 +185,8 @@ class MapsAdminView(BaseModel):
     areas: list[PrefetchAreaView]
     schedule: PrefetchSchedule
     next_run_at: datetime | None = None
+    #: The approved tile servers *Admin › Maps* may add (R105): empty in 0.7.5.
+    approved: list[ApprovedServer] = Field(default_factory=list)
 
 
 class MapProviderInput(BaseModel):

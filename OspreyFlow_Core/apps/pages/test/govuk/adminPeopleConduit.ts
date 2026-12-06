@@ -223,6 +223,8 @@ export const ONE_TIME_CODE = "otc-0000-synthetic";
 
 /** The right the three routes ask for, and the refusal's body, as `require_right` words it. */
 export const MANAGE_PEOPLE = "manage_people";
+/** C3 (the owner's ruling R101): unit removal and every unit's counts. */
+export const MANAGE_ORGANISATION = "manage_organisation";
 export const REFUSAL = { detail: { error: "right_required", right: MANAGE_PEOPLE } };
 
 /** A person, as `PersonAccount` has them (every field of the model, `packages/schemas/admin.py`): the fields not named take the model's defaults. */
@@ -345,8 +347,8 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (Object.keys(sent).some((k) => k !== "subject")) return send(500, { detail: "the fixture saw a field the model does not hold" });
       if (entra) return send(409, { error: "entra_holds_accounts", detail: "There is no organisation account to join. Entra ID holds the accounts." });
       if (!person) return send(502, { error: "identity_provider_refused", detail: "no such person" });
-      if (person.system_account === true) return send(409, { error: "not_a_person", detail: `${person.username} is an account OspreyFlow itself uses, not a person's; it cannot be joined to an organisation account.` });
-      if ((options.linked ?? []).includes(id)) return send(409, { error: "already_linked", detail: `${person.username} is already joined to an organisation account. One OspreyFlow account is joined to one organisation account.` });
+      if (person.system_account === true) return send(409, { error: "not_a_person", detail: `${person.username} is an account the service itself uses, not a person's; it cannot be joined to an organisation account.` });
+      if ((options.linked ?? []).includes(id)) return send(409, { error: "already_linked", detail: `${person.username} is already joined to an organisation account. One account on this service is joined to one organisation account.` });
       if (!(options.arrivals ?? []).some((a) => a.subject === subject)) return send(409, { error: "no_such_arrival", detail: "No refused organisation sign-in holds that id." });
       options.arrivals = (options.arrivals ?? []).filter((a) => a.subject !== subject);
       return send(200, person);
@@ -383,7 +385,17 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
         options.sign_in_answer ? send(options.sign_in_answer.status, options.sign_in_answer.body) : send(200, { kind: options.sign_in_kind ?? "keycloak", administrator_sets: options.administrator_sets ?? [] }),
       "/v1/me/rights": (reader) =>
         options.rights_no_answer === true ? req.socket.destroy() : send(options.rights_answer?.status ?? 200, options.rights_answer?.body ?? { rights: [...reader.rights].sort() }),
-      "/v1/admin/people": () => send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people),
+      // Admin › People's Filter and order (`list_people_route`): a status or an order the route does not take, or a value over 200
+      // characters, is its 422, as FastAPI's validation answers; the answer is the world's people as given (the test sets what comes back).
+      "/v1/admin/people": () => {
+        const query = new URLSearchParams(url.split("?")[1] ?? "");
+        const status = query.get("status");
+        const order = query.get("order");
+        const tooLong = [...query.values()].some((v) => v.length > 200);
+        if ((status !== null && !["active", "invited", "disabled"].includes(status)) || (order !== null && !["username", "name"].includes(order)) || tooLong)
+          return send(422, { detail: [{ type: "literal_error", loc: ["query", status !== null ? "status" : "order"], msg: "Input should be valid" }] });
+        return send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people);
+      },
       "/v1/admin/people/rows": () => send(200, { rows: [], without_author: options.without_author ?? [] }),
       "/v1/admin/roles": () =>
         options.roles_no_answer === true
@@ -455,6 +467,9 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "Not authenticated" });
+      // C3 (R101): a removal is judged by Manage the organisation first, then Manage people, as `remove_unit_route` declares them.
+      // ADR-145 Amendment 25 (R126): and an add too, as `add_unit_route` declares it.
+      if (!reader.rights.includes(MANAGE_ORGANISATION)) return send(403, { detail: { error: "right_required", right: MANAGE_ORGANISATION } });
       if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
       options.units = options.units ?? [...new Set(options.people.map((p) => p.org_unit).filter((u): u is string => typeof u === "string" && u !== ""))].sort();
       const key = (n: string): string => n.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
@@ -491,8 +506,9 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (path === "/v1/admin/units") {
         if (options.units_answer) return send(options.units_answer.status, options.units_answer.body);
         return send(200, {
-          // Review S1: only the administrator's own unit is counted; another unit is named, its counts null.
-          units: listed.map((name) => name === unitOfReader(reader)
+          // Review S1: only the administrator's own unit is counted; another unit is named, its counts null. A holder of Manage the
+          // organisation sees every unit counted (C3, R101).
+          units: listed.map((name) => name === unitOfReader(reader) || reader.rights.includes(MANAGE_ORGANISATION)
             ? { name, people: options.people.filter((p) => p.org_unit === name).length, datasets: 0, cases: (options.cases ?? []).filter((c) => c.unit === name).length }
             : { name, people: null, datasets: null, cases: null }),
           not_on_the_list: options.people.filter((p) => !listed.includes(p.org_unit ?? "")).map((p) => ({ id: p.id, name: p.name, unit: p.org_unit ?? null })),

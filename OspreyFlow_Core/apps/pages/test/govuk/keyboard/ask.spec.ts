@@ -180,16 +180,25 @@ test.describe("the Ask & Chat page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}&answer=q-graph-in&marker=g1#marker`);
       await expect(page.locator("#marker")).toContainText("What [G-1] stands for");
-      // Close, by Enter: the panel is gone, and the page is at the answer.
-      await page.getByRole("link", { name: "Close what [G-1] stands for" }).focus();
+      // The browser takes the reader to the panel, the address's fragment, and the panel takes the focus there (its tabindex -1):
+      // the walk waits for that before its next key, since the browser focuses a fragment's target only once the page has been
+      // drawn, which under CI's load came after a focus the test had set (G4's run 47652832107: "inactive"). The panel's button and
+      // its Close are then the next stops.
+      await expect(page.locator("#marker")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Show [G-1] on the graph" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Close what [G-1] stands for" })).toBeFocused();
+      // Close, by Enter: the panel is gone, and the reader is at the answer, which holds the focus.
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
       await expect(page.locator("#marker")).toHaveCount(0);
-      // Chosen again; from the marker, the panel's button is the next stop.
+      await expect(page.locator("#answer-3")).toBeFocused();
+      // Chosen again, by Enter on the marker; from the panel, its button is the next stop.
       await page.getByRole("link", { name: SHOWN_MARKER }).focus();
+      await expect(page.getByRole("link", { name: SHOWN_MARKER })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.locator("#marker")).toHaveCount(1);
-      await page.getByRole("link", { name: SHOWN_MARKER }).focus();
+      await expect(page.locator("#marker")).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Show [G-1] on the graph" })).toBeFocused();
       await page.keyboard.press("Enter");

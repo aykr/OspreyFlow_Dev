@@ -155,10 +155,10 @@ async def test_the_run_route_runs_through_run_recipe_as_as_a_manual_run(
         # Build order step 30: the run is held to the files Verify recorded; none here.
         "studio_recipes": _NothingVerified(),
     }
-    investigation, principal = SimpleNamespace(id="case-1"), object()
+    principal = object()
     recipe = SimpleNamespace(recipe_id="r", version=1)
     result = await run_studio_recipe(
-        investigation=investigation,  # type: ignore[arg-type]
+        dataset_id="ds-1",  # the Studio's routes are the dataset's (ADR-140 Amendment 25)
         recipe=recipe,  # type: ignore[arg-type]
         principal=principal,  # type: ignore[arg-type]
         body=SimpleNamespace(source_location="file.csv"),  # type: ignore[arg-type]
@@ -169,7 +169,8 @@ async def test_the_run_route_runs_through_run_recipe_as_as_a_manual_run(
     assert (result.load_id, result.nodes_created) == ("load-1", 2)
     (call,) = calls
     assert call["principal"] is principal and call["recipe"] is recipe
-    assert call["investigation_id"] == "case-1" and call["source_location"] == "file.csv"
+    # The run's scope is the dataset, never a case (WP-DS item 4).
+    assert call["investigation_id"] == "ds-1" and call["source_location"] == "file.csv"
     assert call["trigger"] == "manual"
     for name in names:
         assert getattr(call["deps"], name) is given[name], name

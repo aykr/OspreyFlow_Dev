@@ -260,7 +260,7 @@ async function call(access: { conduit: Conduit }, request: Call): Promise<Reply 
 export const operations: AdminSection = {
   id: "operations",
   label: "Operations",
-  group: "Running",
+  group: "Running the service",
   order: 1,
   right: "operate_schedules",
   get: operationsGet,

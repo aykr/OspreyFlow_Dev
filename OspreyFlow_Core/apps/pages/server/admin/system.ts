@@ -94,8 +94,8 @@ async function systemPost(req: Request, access: Access): Promise<SectionOutcome>
 export const system: AdminSection = {
   id: "system",
   label: "System",
-  group: "Running",
-  order: 2,
+  group: "Running the service",
+  order: 0,
   right: "administer_system",
   get: systemGet,
   post: systemPost,

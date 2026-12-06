@@ -38,12 +38,13 @@ import pytest
 from services.api.boards import Boards
 from services.api.datasets import COMPOSITE, Dataset
 from services.api.investigations import AccessLevel
+from services.api.submissions import InMemorySubmissionStore
 
 from schemas.dataset_model import HomeCase
 from schemas.domain import SAME_AS, Principal, ProvenanceState
 
 from .test_boards import GRADE, PEOPLE, UNIT, _as, _item, _loaded
-from .test_promotions import HOME, pw, world  # noqa: F401  (the fixtures)
+from .test_promotions import HOME, _InFlight, pw, world  # noqa: F401  (the fixtures)
 
 PEOPLE.update(
     {
@@ -420,6 +421,41 @@ def test_author_promotes_one_load_matches_inferred_and_the_drawing_becomes_a_vie
     assert notes["Unticked"]["source_note"] == "Seen once"
 
 
+def test_a_drawn_merge_moves_what_it_loads_to_merged_and_nothing_else(
+    mw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2 (the FS1 review), for `merge_datasets`: a drawn dataset's merge is a load, so each item
+    it writes is *Merged* by it and leaves the merge queue; an item left unticked stays as it was.
+    Since R127 (Q2) the merge takes only what was in flight, so the items are the migration's."""
+    from services.api.app import app
+
+    subs = _InFlight()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    drawn = _three(mw)
+    left = _draw(mw, label="Unticked", source_note="Seen once")
+    assert _merge(mw, drawn).status_code == 201
+    assert {subs.items[i].state for i in _ids(drawn)} == {"merged"}
+    assert subs.items[left["item_id"]].state == "added"
+
+
+def test_a_closed_switch_refuses_a_drawn_merge_of_new_items_and_writes_nothing(
+    mw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The FS1 recheck, M-1: with the owner's Q2 switch closed, a drawn dataset's merge is refused
+    for an item drawn after submitted data began, in words, and nothing is written."""
+    from services.api import submissions as submissions_module
+    from services.api.app import app
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    drawn = _three(mw)
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    refused = _merge(mw, drawn)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
+    _nothing_written(mw, drawn.mercer["element_id"], drawn.tall["element_id"])
+
+
 def test_a_merged_drawing_is_merged_no_more_and_draws_no_more(mw: SimpleNamespace) -> None:
     drawn = _three(mw)
     assert _merge(mw, drawn).status_code == 201
@@ -494,7 +530,8 @@ def _merge_commit(mw: SimpleNamespace) -> Any:
 
     boards = get_boards(SimpleNamespace(app=app), stamping(mw.graph, registry=mw.datasets),
                         mw.views, mw.items, mw.datasets, app.state.ontology,
-                        app.state.handling_scheme, mw.models)  # type: ignore[arg-type]  # fmt: skip
+                        app.state.handling_scheme, mw.models,
+                        InMemorySubmissionStore())  # type: ignore[arg-type]  # fmt: skip
     return boards, MergeCommit(
         promotions_store=mw.store, graph=boards.graph, datasets=mw.datasets, views=mw.views,
         items=mw.items, scheme=boards.scheme,

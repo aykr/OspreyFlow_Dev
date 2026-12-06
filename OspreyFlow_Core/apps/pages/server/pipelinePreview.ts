@@ -277,8 +277,8 @@ const STAGING = new Set(["lookup", "join", "filter", "derive", "union", "dedupe"
 const GRAPH = new Set(["map", "load"]);
 
 /** The preview of the chosen step, item or link of a pipeline the page has read whole (`body`). */
-export async function previewOf(conduit: Conduit, at: { caseId: string; pipelineId: string }, body: Record<string, unknown>, chosen: Chosen): Promise<PreviewView> {
-  const base = ["investigations", at.caseId, "ingest", "recipes", at.pipelineId];
+export async function previewOf(conduit: Conduit, at: { datasetId: string; pipelineId: string }, body: Record<string, unknown>, chosen: Chosen): Promise<PreviewView> {
+  const base = ["datasets", at.datasetId, "ingest", "recipes", at.pipelineId];
   if (chosen.at === "item") {
     // The item's own rows (slice 12): its ref in the row template, by its place there.
     const template = isObject(body["row_template"]) ? body["row_template"] : {};

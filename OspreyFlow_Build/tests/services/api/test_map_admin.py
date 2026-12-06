@@ -75,6 +75,15 @@ class MemoryTiles:
 
 
 @pytest.fixture(autouse=True)
+def _every_address_approved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These cases add hosted providers to test something else; R105's approved list (ADR-147
+    Amendment 7) is `test_map_approved_servers.py`'s, so here every address is on it."""
+    from services.api.map_admin import MapAdmin
+
+    monkeypatch.setattr(MapAdmin, "listed", lambda self, provider: True)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_dns(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every `.test` name resolves to nothing, as it should, whatever this network's resolver does;
     a case that needs a name to resolve inside says so itself."""

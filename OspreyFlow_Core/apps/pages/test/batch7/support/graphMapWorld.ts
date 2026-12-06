@@ -37,14 +37,14 @@ export function graphMapWorld(change: WorldChange = {}): Recording {
   return withGraphNow(mapWorld(change));
 }
 
-/** The same, for a reader without `investigate`: the geometries read refuses them (batch 6's recording of that reader). */
+/** The same, for a reader without `investigate` (batch 6's recording of that reader). Since R103 the working set's members read asks
+ * `investigate` (ADR-112 Amendment 10), as the views read and the analytics reads do: each refuses them, as the Conduit does. */
 export function graphMapWorldNoInvestigate(): Recording {
   const base = recording("map-depots-no-investigate");
-  // The heat's two reads, which a view's map never reached for this reader (its geometries' refusal ended the page), refuse them too:
-  // both are behind `investigate` (`services/api/app.py`'s analytics routes), answered as the geometries read is.
   const refused = { detail: { error: "right_required", right: "investigate" } };
-  const heat: Answer[] = ["POST /v1/analytics/geobins", "POST /v1/analytics/histogram"].map((request) => ({ request, status: 403, body: refused }));
-  return withGraphNow({ ...base, answers: [...base.answers, ...heat] });
+  const closed: Answer[] = [MEMBERS, "POST /v1/analytics/geobins", "POST /v1/analytics/histogram"].map((request) => ({ request, status: 403, body: refused }));
+  const caseRead: Answer = { request: `GET /v1/investigations/${CASE}`, status: 200, body: { id: CASE, name: CASE_NAME } };
+  return { about: `${base.about ?? ""} With the case's read, and the working set's members refused (R103).`, answers: [...base.answers, caseRead, ...closed] };
 }
 
 /** A recording of case `k-depots` moved to `caseId` (its requests and its case's ids), to meet another page's recording. */

@@ -33,7 +33,6 @@ from harness.realm import (
     LOGIN_THEME_NAME,
     PAGES_CLIENT_ID,
     PAGES_CLIENT_SECRET_KEY,
-    REALM_DISPLAY_NAME,
     RETIRED_CLIENT_IDS,
     SUPERSET_CLIENT_ID,
     WITHDRAWN_DEMO_ROLES,
@@ -44,6 +43,7 @@ from harness.realm import (
     organisation_redirect_uris,
     organisation_sign_in_flows,
     pages_client,
+    realm_display_name,
     render_realm,
     sign_in_rules,
     superset_client,
@@ -334,7 +334,9 @@ def ensure_identity(
             realm=realm,
             token=token,
             theme=LOGIN_THEME_NAME,
-            display_name=REALM_DISPLAY_NAME,
+            # FC17 part 3 (R102): the realm is named by the setting, so the emails and the
+            # sign-in page's title say the service's name.
+            display_name=realm_display_name(config),
         )
     )
     return lines

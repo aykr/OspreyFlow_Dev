@@ -61,8 +61,8 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const DAY = `/studio/runs?case=${CASE_ID}&pipeline=r2&day=2026-11-18`;
-const NO_LOAD_DAY = `/studio/runs?case=${CASE_ID}&pipeline=r2&day=2026-11-17`;
+const DAY = `/studio/runs?dataset=${DATASET}&pipeline=r2&day=2026-11-18`;
+const NO_LOAD_DAY = `/studio/runs?dataset=${DATASET}&pipeline=r2&day=2026-11-17`;
 const dayOf = (html: string): string => /<section class="studio-runs-day"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
 const COMMAND = "python -m scripts.seed_internal ledger --revert-load load-0042 --reverted-by <your username> --stop-api";
 const SENTENCE = "A revert is the operator's command, not a button: it runs with the Conduit stopped, so nothing it takes back is put back while it works.";
@@ -144,6 +144,6 @@ describe("A load's revert on the GOV.UK tree's Runs place (Scenario RN)", () => 
     const routes = readFileSync(new URL("../../tree-govuk/routes.yaml", import.meta.url), "utf8");
     expect(routes.split("\n").filter((line) => line.trim() === "- /studio/runs")).toHaveLength(1);
     const w = await make();
-    expect((await w.get(`/studio/runs?case=${CASE_ID}`)).status).toBe(200);
+    expect((await w.get(`/studio/runs?dataset=${DATASET}`)).status).toBe(200);
   });
 });

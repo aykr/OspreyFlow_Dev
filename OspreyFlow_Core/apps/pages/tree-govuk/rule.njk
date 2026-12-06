@@ -49,7 +49,6 @@
 {% if view.draftHref %}<li><a href="{{ view.draftHref }}">{{ words.openDraft }}</a></li>
 {% endif %}<li><a href="{{ view.alertsHref }}">{{ words.showAlerts }}</a></li>
 {% if view.changesHref %}<li><a href="{{ view.changesHref }}">{{ words.changesLink }}</a></li>
-{% endif %}{% if view.heldHref %}<li><a href="{{ view.heldHref }}">{{ words.heldLink }}</a></li>
 {% endif %}<li><a href="{{ view.rulesHref }}">{{ words.backToRules }}</a></li>
 </ul>
 {% elif view.kind == "changes" %}

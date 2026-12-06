@@ -61,6 +61,8 @@ export interface Answer {
 export interface World {
   app: Express;
   conduit: MapsConduit;
+  /** The signed-in person's bearer at the fixture, for a test that asks the fixture itself (rule 15). */
+  token: string;
   cookie: string;
   csrf: string;
   valkey: ValkeyClient & { written: string[] };
@@ -97,7 +99,7 @@ export async function mapsWorld(conduits: MapsConduit[], options: Partial<MapsCo
   const cookie = cookieFrom(await request(app).get("/session/sign-in"));
   const home = await request(app).get("/").set("Cookie", cookie);
   conduit.calls.splice(0);
-  return { app, conduit, cookie, csrf: csrfFromPage(home.text), valkey, logged, consoled, answers: [] };
+  return { app, conduit, token, cookie, csrf: csrfFromPage(home.text), valkey, logged, consoled, answers: [] };
 }
 
 export const kept = <T extends Answer>(w: World, res: T): T => {

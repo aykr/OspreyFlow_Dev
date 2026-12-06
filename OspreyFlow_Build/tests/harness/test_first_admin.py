@@ -22,7 +22,7 @@ import pytest
 from harness import first_admin
 from harness.keycloak_admin import _call, admin_token, ensure_unmanaged_attributes
 from ontology.handling import load_uk_le_scheme
-from schemas.rights import ADMIN, ANALYST, Right, rights_for
+from schemas.rights import ADMIN, ANALYST, ROLE_RIGHTS, Right, rights_for
 from services.api import identity_admin
 
 
@@ -33,7 +33,7 @@ def test_the_code_has_an_invitations_shape() -> None:
 
 def test_the_first_administrator_holds_the_top_clearance_and_must_choose_a_password() -> None:
     user = first_admin.first_administrator("admin", code="ABCD", scheme=load_uk_le_scheme())
-    assert sorted(user["attributes"]["roles"]) == ["analyst", "osprey-admin"]
+    assert sorted(user["attributes"]["roles"]) == ["analyst", "osprey-admin", "right:manage_organisation"]
     assert user["attributes"]["clearance"] == ["SECRET"]
     assert user["requiredActions"] == ["UPDATE_PASSWORD"]
     assert user["credentials"] == [{"type": "password", "value": "ABCD", "temporary": True}]
@@ -47,6 +47,19 @@ def test_the_first_administrator_can_open_the_cases_they_author() -> None:
     held = rights_for(user["attributes"]["roles"])
     assert Right.INVESTIGATE in held
     assert ADMIN | ANALYST <= held
+
+
+def test_the_first_administrator_manages_the_organisation() -> None:
+    """C3 (the owner's ruling R101): removing a unit and seeing every unit's counts are Manage the
+    organisation's. No built-in role holds it, and an administration right is given only by its
+    holder (`ADMINISTRATION_RIGHTS`), so the installer's first administrator holds it from the start,
+    as a single grant: without one holder nobody could ever be given it."""
+    user = first_admin.first_administrator("admin", code="ABCD", scheme=load_uk_le_scheme())
+    # The string form first (the C3 review's M6): it fails on the roles themselves, never on the
+    # right's name being missing from `Right`.
+    assert "right:manage_organisation" in user["attributes"]["roles"]
+    assert Right.MANAGE_ORGANISATION in rights_for(user["attributes"]["roles"])
+    assert not any(Right.MANAGE_ORGANISATION in rights for rights in ROLE_RIGHTS.values())
 
 
 class _Kcadm:
@@ -77,7 +90,7 @@ def test_the_account_the_install_makes_holds_admin_and_analyst(
     monkeypatch.setattr(first_admin.subprocess, "run", kcadm)
     first_admin.create_first_administrator(["docker", "compose", "exec", "-T"])
     roles = kcadm.users["admin"]["attributes"]["roles"]
-    assert sorted(roles) == ["analyst", "osprey-admin"]
+    assert sorted(roles) == ["analyst", "osprey-admin", "right:manage_organisation"]
     assert Right.INVESTIGATE in rights_for(roles)
     with pytest.raises(first_admin.FirstAdministratorRefused, match="was not changed"):
         first_admin.create_first_administrator(["docker", "compose", "exec", "-T"])
@@ -130,7 +143,7 @@ def test_the_code_is_the_accounts_password_until_it_chooses_its_own(realm: Any) 
     status, users = _call(f"{KEYCLOAK}/admin/realms/{name}/users?username=admin&exact=true",
                           token=token)  # fmt: skip
     (user,) = users
-    assert sorted(user["attributes"]["roles"]) == ["analyst", "osprey-admin"]
+    assert sorted(user["attributes"]["roles"]) == ["analyst", "osprey-admin", "right:manage_organisation"]
     assert user["attributes"]["clearance"] == ["SECRET"]
     assert user["requiredActions"] == ["UPDATE_PASSWORD"]
     # The right code reaches the update-password step; a wrong one is refused as a wrong password.

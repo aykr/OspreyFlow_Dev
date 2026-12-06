@@ -12,7 +12,7 @@ import { CASE_ID, DATASET, caseRow } from "../support/studioWorld.js";
 import { openStudio } from "./studioServer.js";
 
 const ME = "alice-1";
-export const MODEL = `/studio/model?case=${CASE_ID}`;
+export const MODEL = `/studio/model?dataset=${DATASET}`;
 export const MAKE_LIVE_PERSON: Partial<Person> = { id: ME, cases: [caseRow({ domains: [] })], proposals: [] };
 
 function version(over: Partial<FakeModel>): FakeModel {

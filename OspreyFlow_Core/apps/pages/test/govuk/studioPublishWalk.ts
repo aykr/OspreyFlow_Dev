@@ -13,7 +13,7 @@ import { draft, seedPublish } from "./publishConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-export const PATH = `/studio/publish?case=${CASE_ID}`;
+export const PATH = `/studio/publish?dataset=${DATASET}`;
 
 export const PUBLISH_PERSON: Partial<Person> = {
   cases: [caseRow({ domains: [] })],

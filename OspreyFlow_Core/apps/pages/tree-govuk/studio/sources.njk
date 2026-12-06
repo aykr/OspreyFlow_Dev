@@ -28,8 +28,8 @@
 <p class="govuk-body"><a class="govuk-link" href="{{ sv.registerHref }}">{{ rw.register }}</a></p>
 <p class="govuk-body"><a class="govuk-link" href="{{ sv.listsHref }}">{{ rw.screeningLists }}</a></p>
 <p class="govuk-body"><a class="govuk-link" href="{{ sv.connectHref }}">{{ rw.startPipeline }}</a></p>
-<h2 class="govuk-heading-m">{{ rw.addFilesHeading }}</h2>
+{% if sv.addFilesHref %}<h2 class="govuk-heading-m">{{ rw.addFilesHeading }}</h2>
 <p class="govuk-body">{{ rw.addFilesNote }}</p>
 <p class="govuk-body"><a class="govuk-link" href="{{ sv.addFilesHref }}">{{ rw.addFiles }}</a></p>
-{% endif %}
+{% endif %}{% endif %}
 {% endblock %}

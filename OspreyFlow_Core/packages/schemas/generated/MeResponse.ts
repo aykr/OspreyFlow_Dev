@@ -5,6 +5,7 @@ export type Clearance = string;
 export type OrgUnit = string;
 export type Roles = string[];
 export type ReceivableHandlingCodes = string[];
+export type WelcomeSeen = boolean | null;
 
 /**
  * `GET /v1/me`: the signed-in person's own principal as the Conduit resolved it (ADR-148
@@ -18,5 +19,6 @@ export interface MeResponse {
   org_unit: OrgUnit;
   roles: Roles;
   receivable_handling_codes: ReceivableHandlingCodes;
+  welcome_seen?: WelcomeSeen;
   [k: string]: unknown;
 }

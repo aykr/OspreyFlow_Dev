@@ -1,22 +1,22 @@
 # OspreyFlow — Architecture Guide
 
-OspreyFlow is an open source intelligence mapping platform for crime analysis, anti-money-laundering,
+The service is an open source intelligence mapping platform for crime analysis, anti-money-laundering,
 fraud detection, and event monitoring and alerting, developed by Solirius Reply and released under the
 Apache License 2.0.
 
-For architects, security reviewers and anyone deciding whether OspreyFlow fits their organisation:
+For architects, security reviewers and anyone deciding whether the service fits their organisation:
 how it is built, what crosses each boundary, how access is enforced, how cases and datasets relate,
 and what it deliberately does not do. It describes what is built, and says plainly where something is
 not yet ("coming").
 
 The other guides in this folder are the [administration guide](administration-guide.md), for whoever
-installs and runs OspreyFlow, the [user guide](user-guide.md), for analysts, and the
+installs and runs the service, the [user guide](user-guide.md), for analysts, and the
 [developer guide](developer-guide.md), for data engineers.
 
-## Why OspreyFlow is built this way
+## Why the service is built this way
 
 Intelligence mapping sits at the centre of sensitive work, and an organisation is only in charge of that
-work if it is in charge of the software that holds it. OspreyFlow starts from that. A tool for this work
+work if it is in charge of the software that holds it. The service starts from that. A tool for this work
 should be one you can read, change, host and replace, and one in which it is plain who did what. Open
 source is what makes the first of those possible; it is not enough on its own. So the platform is built
 to five constraints. Each is named below, said in plain words, and followed by what holds it today and
@@ -98,10 +98,11 @@ its own.
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.16** · 2026-12-03 · For OspreyFlow v0.7.0 · Issued
+**Version 1.17** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.17 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.16 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
 | 1.15 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 1.14 | 2026-11-24 | *Why OspreyFlow is built this way*: the Superset tracking fix is said to be in v0.7.0, the number the coming release will carry (the owner's ruling of 24 November 2026: one release, numbered 0.7.0, no interim release). PDF made again. |
@@ -126,9 +127,9 @@ its own.
 
 ## 1. Level 0: who uses it, and what it touches
 
-![Level 0: the people who use OspreyFlow, its three tiers joined by four ports, and the identity provider, reporting, data in and the optional outside services beside it](images/architecture/level-0.svg)
+![Level 0: the people who use the service, its three tiers joined by four ports, and the identity provider, reporting, data in and the optional outside services beside it](images/architecture/level-0.svg)
 
-OspreyFlow is one deployment for one organisation. The people who use it each hold one or more
+The service is one deployment for one organisation. The people who use it each hold one or more
 **roles** (the user guide's section 4 and the administration guide's section 9.2 say what each lets
 a person do):
 
@@ -295,7 +296,7 @@ person confirms it. No confidence threshold promotes it on anyone's behalf.
   refusals of case access, connector reads and Studio recipes are not audited either.
 - **Coming:** one record of every model call, with who asked, for which case and to which engine, and a
   record of sign-in events. Until then the audit holds model calls for some jobs only (the passage
-  *Why OspreyFlow is built this way*, above, says which), and sign-in events are not recorded by the platform.
+  *Why the service is built this way*, above, says which), and sign-in events are not recorded by the platform.
 
 ## 7. Where the data lives during analysis
 
@@ -311,7 +312,7 @@ person confirms it. No confidence threshold promotes it on anyone's behalf.
 
 ## 8. Every interface, and what crosses it
 
-Each interface has one direction, one owner and one guard. The administration guide's *How OspreyFlow
+Each interface has one direction, one owner and one guard. The administration guide's *How the service
 is built* gives the same table with each interface's transport.
 
 | Interface | From → to | What crosses | Guarded by |
@@ -342,14 +343,14 @@ avoided for their licence, in one of three ways: a licence that limits who may h
 software, a commercial or proprietary licence that makes its use depend on a supplier's agreement, or
 a licence that would bind the whole platform to the same terms, so that distributing it would mean
 distributing everything built on it.
-Where a component's licence was of one of these kinds, OspreyFlow uses an open-source alternative
+Where a component's licence was of one of these kinds, the service uses an open-source alternative
 instead, or does not bundle the component. The avoided components, their licences and what is used in their place are recorded in the
 internal specification's licence register (`spec/00_ARCHITECTURE.md`, section 7), beside the allowlist
 itself.
 
 **Data has licences too.** A screening list's licence is recorded before its connector ships. Two are
 not confirmed for a customer's screening (the UN list; OpenSanctions, which is non-commercial only),
-so their connectors read OspreyFlow's own synthetic lists until they are. OspreyFlow ships only
+so their connectors read the service's own synthetic lists until they are. The service ships only
 synthetic data: no real data is in the repository, its tests or its demonstrations, except a public
 dataset an administrator chooses to download and add on their own deployment.
 
@@ -363,7 +364,7 @@ dataset an administrator chooses to download and add on their own deployment.
   partition what each person reads within it; neither is a tenancy boundary.
 - **No mobile client.** The workspace is for a desktop analyst; it is usable at 1024 pixels wide for
   review.
-- **Not yet assessed.** OspreyFlow is designed to meet the GDS Service Standard; an independent
+- **Not yet assessed.** The service is designed to meet the GDS Service Standard; an independent
   accessibility audit, a penetration test and a DPIA are planned, and only a service assessment panel
   can say a service meets the Standard.
 - **Enterprise's in-cluster stores are not backed up by `ospreyflow backup` yet**: take snapshots of

@@ -440,11 +440,55 @@ async def test_setting_a_schedule_makes_its_setter_the_owner_and_resumes_it(
     set_at = datetime(2026, 1, 3, 9, tzinfo=UTC)
     scheduled = await store.update_schedule(
         published.recipe_id, AUTHOR, schedule_cron="0 7 * * *", schedule_watch=None,
-        schedule_timezone="Europe/Paris", now=set_at, schedule_case="case-7",
+        schedule_timezone="Europe/Paris", now=set_at,
     )  # fmt: skip
     assert (scheduled.schedule_owner, scheduled.schedule_set_at) == (AUTHOR.id, set_at)
-    assert (scheduled.schedule_timezone, scheduled.schedule_case) == ("Europe/Paris", "case-7")
+    assert scheduled.schedule_timezone == "Europe/Paris"
     assert scheduled.schedule_paused is False and scheduled.schedule_paused_reason is None
+
+
+async def test_a_schedule_writes_no_case_and_leaves_an_old_rows_case_for_the_migration(
+    store: StudioRecipeStore,
+) -> None:
+    """WP-DS item 3: `schedule_case` is migrated, then dropped. Until the migration, a store made
+    before keeps the column and what is in it: publishing or setting a schedule neither writes a
+    case nor clears an old one (the migration reads it), and the draft carries none."""
+    draft = await _verified_draft(store)
+    async with store._pool.acquire() as conn:  # type: ignore[attr-defined]
+        # A store made before WP-DS: the column, and an old row's case in it.
+        await conn.execute(
+            "ALTER TABLE studio_recipes ADD COLUMN IF NOT EXISTS schedule_case TEXT"
+        )
+        await conn.execute(
+            "UPDATE studio_recipes SET schedule_case = 'case-old' WHERE recipe_id = $1",
+            draft.recipe_id,
+        )
+    published = await store.publish(
+        draft.recipe_id, AUTHOR, ontology_version=3, pack_versions={}, git_path="recipes/c.yaml",
+        schedule_cron="0 6 * * *", schedule_watch=None, now=datetime(2026, 1, 2, tzinfo=UTC),
+    )  # fmt: skip
+    await store.update_schedule(
+        published.recipe_id, AUTHOR, schedule_cron="0 7 * * *", schedule_watch=None,
+    )  # fmt: skip
+    async with store._pool.acquire() as conn:  # type: ignore[attr-defined]
+        kept = await conn.fetchval(
+            "SELECT schedule_case FROM studio_recipes WHERE recipe_id = $1", draft.recipe_id
+        )
+    assert kept == "case-old"
+    assert "schedule_case" not in (await store.get(draft.recipe_id)).model_dump()
+
+
+async def test_an_external_owner_is_kept_with_no_case(store: StudioRecipeStore) -> None:
+    """ADR-141 decision 11, as WP-DS item 3 leaves it: the pipeline's client and the person who
+    marked it, and no case, on a store whose table was made with a case column too."""
+    recipe_id = new_id()
+    now = datetime(2026, 1, 2, tzinfo=UTC)
+    await store.set_external_owner(recipe_id, client_id="airflow-prod", owner=AUTHOR.id, now=now)
+    owner = await store.external_owner(recipe_id)
+    assert owner is not None
+    assert (owner.recipe_id, owner.client_id, owner.owner) == (recipe_id, "airflow-prod", AUTHOR.id)
+    await store.clear_external_owner(recipe_id)
+    assert await store.external_owner(recipe_id) is None
 
 
 async def test_the_scheduler_lists_scheduled_recipes_and_a_pause_keeps_its_reason(
@@ -504,7 +548,7 @@ async def test_the_feeds_of_a_case_are_its_datasets_published_recipes_only(
     assert await store.feeding([]) == []
 
 
-async def test_retime_keeps_the_owner_case_and_pause_and_moves_the_set_time(
+async def test_retime_keeps_the_owner_and_pause_and_moves_the_set_time(
     store: StudioRecipeStore,
 ) -> None:
     """ADR-110 Amendment 3, point 2: the Admin area's *Change schedule* keeps the owner."""
@@ -512,7 +556,6 @@ async def test_retime_keeps_the_owner_case_and_pause_and_moves_the_set_time(
     await store.publish(
         draft.recipe_id, AUTHOR, ontology_version=3, pack_versions={}, git_path="recipes/r.yaml",
         schedule_cron="0 6 * * *", schedule_watch=None, now=datetime(2026, 1, 2, tzinfo=UTC),
-        schedule_case="case-9",
     )  # fmt: skip
     await store.set_paused(draft.recipe_id, paused=True, reason="by hand")
     moved = datetime(2026, 2, 1, 9, tzinfo=UTC)
@@ -521,9 +564,7 @@ async def test_retime_keeps_the_owner_case_and_pause_and_moves_the_set_time(
     assert (after.schedule_cron, after.schedule_timezone, after.schedule_set_at) == (
         "30 7 * * 1-5", "Europe/Paris", moved,
     )  # fmt: skip
-    assert (after.schedule_owner, after.schedule_case, after.schedule_paused) == (
-        AUTHOR.id, "case-9", True,
-    )  # fmt: skip
+    assert (after.schedule_owner, after.schedule_paused) == (AUTHOR.id, True)
 
 
 async def test_create_new_version_supersedes_the_published_row_and_opens_a_draft(
@@ -1416,7 +1457,7 @@ async def test_no_schedule_is_set_and_the_recipe_feeds_its_dataset(store: Studio
     rec = fresh_recipe()
     entered = await enter(store, rec)
     assert (entered.schedule_cron, entered.schedule_watch, entered.schedule_owner) == (None,) * 3
-    assert entered.schedule_case is None and entered.schedule_paused is False
+    assert entered.schedule_paused is False
     assert rec.id not in [r.recipe_id for r in await store.scheduled()]
     fed = [r.recipe_id for r in await store.feeding(["prison-intelligence"])]
     assert fed.count(rec.id) == 1
@@ -2072,15 +2113,12 @@ async def test_clearing_a_moved_watch_keeps_the_cron_and_its_owner(
     )  # fmt: skip
     await store.update_schedule(
         published.recipe_id, AUTHOR, schedule_cron="0 7 * * *", schedule_watch="pins.csv",
-        schedule_case="case-7",
     )  # fmt: skip
     await store.set_paused(published.recipe_id, paused=True, reason="chapter 9")
     await store.clear_watch(published.recipe_id)
     after = await store.get(published.recipe_id)
     assert after.schedule_watch is None
-    assert (after.schedule_cron, after.schedule_owner, after.schedule_case) == (
-        "0 7 * * *", AUTHOR.id, "case-7",
-    )
+    assert (after.schedule_cron, after.schedule_owner) == ("0 7 * * *", AUTHOR.id)
     assert after.schedule_paused is True
 
 

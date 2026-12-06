@@ -59,14 +59,14 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const LIST = `/studio/runs/promotions?case=${CASE_ID}`;
+const LIST = `/studio/runs/promotions?dataset=${DATASET}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const sectionOf = (html: string): string => /<section class="studio-removed-layers"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const layerCalls = (w: World, method: string, tail: RegExp) => w.conduit.calls.filter((c) => c.method === method && c.path.startsWith(`/v1/datasets/${DATASET}/`) && tail.test(c.path));
 const act = (w: World, action: string, fields: Record<string, string | string[]> = {}, csrf?: string | false) => {
-  const pairs: [string, string][] = [["case", CASE_ID], ["action", action]];
+  const pairs: [string, string][] = [["dataset", DATASET], ["action", action]];
   for (const [k, v] of Object.entries(fields)) for (const x of Array.isArray(v) ? v : [v]) pairs.push([k, x]);
   return w.postPairs("/studio/runs/promotions", pairs, csrf);
 };
@@ -152,7 +152,7 @@ describe("A removed case's layer on the GOV.UK tree (Scenario RP)", () => {
     const s = sectionOf(asked.text);
     expect(textOf(s)).toContain("Old wing review's layer holds 3 items and 1 links (2048 bytes). Deleting it withdraws those not promoted; promoted items are never touched. Nothing has been written. Delete it? Its items are withdrawn and kept in the audit.");
     expect(s).toMatch(/<button type="submit" class="govuk-button govuk-button--warning" name="action" value="layer-delete">Delete the layer<\/button>/);
-    expect(s).toContain(`<a class="govuk-link" href="/studio/runs/promotions?case=${CASE_ID}">Keep it</a>`);
+    expect(s).toContain(`<a class="govuk-link" href="/studio/runs/promotions?dataset=${DATASET}">Keep it</a>`);
     // Delete the layer without its dry run (another case's): refused on the page, nothing sent.
     const unasked = await act(w, "layer-delete", { removed: "case-bare" });
     expect(unasked.status).toBe(409);

@@ -59,7 +59,9 @@
           "run_analysis",
           "work_cases",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "submit_data",
+          "verify_submitted"
         ]
       }
     },
@@ -268,11 +270,6 @@
       "body": {
         "nodes": {}
       }
-    },
-    {
-      "request": "GET /v1/investigations/case-b4/held-rows",
-      "status": 200,
-      "body": []
     },
     {
       "request": "POST /v1/investigations/case-b4/rules/sentence/compile",

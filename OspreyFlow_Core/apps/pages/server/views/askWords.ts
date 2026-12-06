@@ -48,6 +48,10 @@ export const ASK_BESIDE_WORDS = {
   whole: "The whole conversation, on the Ask page",
   show: "Show on the graph",
   askButton: "Ask",
+  // PV-ASK (the owner, 6 December): where the question's form is not offered, why, in words; never nothing.
+  mayUnread: "Whether you may ask questions here could not be read just now, so the question box is not shown. Nothing has changed. Try again in a few minutes.",
+  modelUnread: "Whether an AI model is set up for this case could not be read just now, so the question box is not shown. Try again in a few minutes.",
+  noModel: "No AI model is set up that may read this case, so a question cannot be answered here yet. An administrator sets one up in Settings, under Models.",
 } as const;
 
 export const ASK_WORDS = {
@@ -377,9 +381,14 @@ const ASKING_LEVELS: readonly string[] = ["editor", "author"];
 const LEVELS: readonly string[] = ["viewer", "editor", "author"];
 
 /** A post's body: the question and the whole case, and in a saved view its id (slice GA1d: of the whole case's search, only what the
- * view holds is read), and nothing else of the form (never its anti-forgery token). */
-export const askBody = (question: string, viewId?: string): { question: string; read_from: string; view_id?: string } =>
-  viewId === undefined ? { question, read_from: READ_FROM_CASE } : { question, read_from: READ_FROM_CASE, view_id: viewId };
+ * view holds is read), and nothing else of the form (never its anti-forgery token). Asked beside the graph (`back=graph`, the case's own
+ * conversation), Everything on the graph instead (PV-ASK, the conductor's 12:13 of 6 December; spec 08 GA1b): there the reader sees
+ * what it reads, and the whole case's search, which takes the question whole, finds no item by a question's words. */
+export const askBody = (question: string, viewId?: string, back?: string): { question: string; read_from: string; view_id?: string } =>
+  viewId !== undefined ? { question, read_from: READ_FROM_CASE, view_id: viewId } : { question, read_from: back === "graph" ? READ_FROM_GRAPH : READ_FROM_CASE };
+
+/** *Everything on the graph*: what the case's graph holds (`ReadFrom`, `packages/schemas/questions.py`). */
+export const READ_FROM_GRAPH = "graph";
 
 /**
  * A saved view's own conversation (slice GA1d; ADR-144 decision 4; scenario AC's rows AC46 to AC57): what the page says in place of the

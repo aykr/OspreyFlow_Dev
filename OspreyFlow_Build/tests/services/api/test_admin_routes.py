@@ -323,7 +323,9 @@ def test_the_system_screen_says_which_component_failed_and_still_answers(client:
 
 def test_the_dashboards_screen_says_how_fresh_each_feed_is_and_never_which_cases(client: Any) -> None:
     """ADR-111 Amendment 2: the Admin area sees a stale or failing feed; a dashboard never pulled
-    says so by absence; no case identifier reaches the screen."""
+    says so by absence; no case identifier reaches the screen. A dashboard
+    with no unit is nobody's: the cases it reads are not said (FE10)."""
+    app.dependency_overrides[get_investigations] = _Fine
     _as(ADMIN)
     response = client.get("/v1/admin/dashboards")
     assert response.status_code == 200, response.text
@@ -332,6 +334,7 @@ def test_the_dashboards_screen_says_how_fresh_each_feed_is_and_never_which_cases
     assert (board["last_failure"], board["cases_pulled"]) == ("the feed was refused (403)", 2)
     assert (new["last_pulled"], new["last_failure"], new["cases_pulled"]) == (None, None, 0)
     assert "case_id" not in response.text
+    assert (board["cases_read"], new["cases_read"]) == (None, None)
 
 
 

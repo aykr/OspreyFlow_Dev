@@ -9,6 +9,9 @@
  *  - "Choose a case" said with a case chosen, or no plain "Change case" beside it                              -> CFU3
  *  - Change case losing which alerts were shown (open or closed)                                               -> CFU3
  *  - the navigation's search on a Rules and alerts page searching every case when one is chosen               -> CFU4
+ *  - the case's search offered to a reader whose rights are known to lack investigate (a Reports viewer)      -> CFU10
+ *  - the case carried by Rules and alerts losing the menu's order (FC13)                                       -> CFU11
+ *    (R121's withheld search on a case bar's page falling back to the case's own: `test/batch8/reports-viewer-case.test.ts` RV4)
  *  - a rule started from a case with one dataset asking which (ADR-146 Amendment 8)                             -> CFU5
  *  - a rule started from a case with several offering any but the route's (the case's own: the Conduit's
  *    `test_a_rule_is_declared_only_on_the_cases_own_source_or_composite` holds the route)                     -> CFU6
@@ -102,6 +105,31 @@ describe("the chosen case flows through (R109)", () => {
     const list = await openPage("/alert-queue", { recording: FLOW });
     expect(doc(list.html).querySelector("form[data-frame-search]")?.getAttribute("action")).toBe("/cases");
   });
+
+  it("CFU10 (B1's R121 check): a Reports viewer, whose rights lack investigate, is never offered the case's search, which would refuse them", async () => {
+    const viewer = await openPage(QUEUE, { recording: withRights(FLOW, ["read_alert_queue", "read_reports", "read_data_feeds"]) });
+    expect(viewer.status).toBe(200);
+    const form = doc(viewer.html).querySelector("form[data-frame-search]");
+    expect(form?.getAttribute("action")).toBe("/cases");
+    expect(form?.querySelector("input[type=hidden][name=case]")).toBeNull();
+    expect(form?.querySelector("label")?.textContent?.trim()).toBe("Search your cases");
+    expect(viewer.text).not.toContain("Search this case");
+    // With the rights unread, it is the case's own, as before (the route refuses: drawing is never the gate).
+    const unread = await openPage(QUEUE, { recording: { answers: [{ request: "GET /v1/me/rights", status: 503, body: {} }, ...recording(FLOW).answers.filter((a) => a.request !== "GET /v1/me/rights")] } });
+    expect(doc(unread.html).querySelector("form[data-frame-search]")?.getAttribute("action")).toBe("/cases/search");
+  });
+
+  it("CFU11 (CASE-FLOW meeting C1 and landing A): the places keep the rights answer's order (FC13), and Rules and alerts still opens on the chosen case", async () => {
+    const rights = [...FLOW_RIGHTS, LOAD_DATA, "administer_system"];
+    const ordered: Recording = {
+      answers: [{ request: "GET /v1/me/rights", status: 200, body: { rights, place_order: ["admin", "rules", "ingest", "glass"] } }, ...recording(FLOW).answers.filter((a) => a.request !== "GET /v1/me/rights")],
+    };
+    const page = await openPage(`/reports?case=${CASE}`, { recording: ordered });
+    expect(page.status).toBe(200);
+    const links = placeLinks(page.html).filter(([words]) => words !== "Home");
+    expect(links.map(([words]) => words)).toEqual(["Admin", "Rules and alerts", "Load data", "Analyse networks"]);
+    expect(links.find(([words]) => words === "Rules and alerts")?.[1]).toBe(QUEUE);
+  });
 });
 
 describe("a rule started from a case (ADR-146 Amendment 8)", () => {
@@ -145,7 +173,7 @@ describe("dataset work is the data engineers': an analyst's screens offer no way
     expect(analyst.text).toContain("This case has no dated events.");
     expect(studioLinks(analyst.html)).toEqual([]);
     const engineer = await openPage("/cases/timeline?case=c-quay", { recording: withRights("timeline-empty", ["investigate", LOAD_DATA]) });
-    expect(studioLinks(engineer.html)).toEqual(["/studio?case=c-quay"]);
+    expect(studioLinks(engineer.html)).toEqual(["/studio"]); // Load data carries no case (R102, FC14)
   });
 
   it("CFU9: Data feeds with none links to Load data only for a person whose rights open it", async () => {
@@ -154,6 +182,6 @@ describe("dataset work is the data engineers': an analyst's screens offer no way
     expect(studioLinks(analyst.html)).toEqual([]);
     const rights = (recording("reports-data-feeds").answers.find((a) => a.request === "GET /v1/me/rights")?.body as { rights: string[] }).rights;
     const engineer = await openPage("/reports/data-feeds?case=case-quiet", { recording: withRights("reports-data-feeds", [...rights, LOAD_DATA]) });
-    expect(studioLinks(engineer.html)).toEqual(["/studio?case=case-quiet"]);
+    expect(studioLinks(engineer.html)).toEqual(["/studio"]); // Load data carries no case (R102, FC14)
   });
 });

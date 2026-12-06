@@ -2160,34 +2160,18 @@
     "converted_from_case": null,
     "merged_load": null
    }
-  ],
-  "no-right": [
-   {
-    "id": "v-crossings",
-    "case_id": "c-harbour",
-    "name": "Shared crossings",
-    "created_by": "acct-junior",
-    "created_at": "2026-10-02T08:00:00Z",
-    "shared": true,
-    "chosen": null,
-    "first_item": null,
-    "filter": {
-     "entity_types": [
-      "Person",
-      "Location"
-     ],
-     "valid_from": null,
-     "valid_to": null
-    },
-    "window": null,
-    "threshold": null,
-    "drawing": false,
-    "converted_from_case": null,
-    "merged_load": null
-   }
   ]
  },
  "views_refusals": {
+  "no_right": {
+   "status": 403,
+   "body": {
+    "detail": {
+     "error": "right_required",
+     "right": "investigate"
+    }
+   }
+  },
   "unshared": {
    "status": 404,
    "body": {

@@ -2,8 +2,8 @@
  * The Studio's screening lists, as a page of the GOV.UK tree (slice IS5c1; ADR-140 Amendments 9 and 13; `spec/09_INGEST_STUDIO.md`'s
  * deployment-wide lists; FUNCTIONS row `studio-screening-lists`; scenario SL). The route, and what it draws:
  *
- *   GET  /studio/screening-lists?case=<case>    the deployment's lists as this dataset sees them, and whether it reads each
- *   POST /studio/screening-lists                `case`, `list` and `action` (subscribe or unsubscribe): the `PUT` or the `DELETE`
+ *   GET  /studio/screening-lists?dataset=<dataset>    the deployment's lists as this dataset sees them, and whether it reads each
+ *   POST /studio/screening-lists                `dataset`, `list` and `action` (subscribe or unsubscribe): the `PUT` or the `DELETE`
  *   GET  …&import=1, …&schedule=<id>, …&own=1  and the actions import, refresh, schedule, schedule-off and own-import: managing the
  *                                                lists (slice IS5c2, `screeningManage.ts`)
  *
@@ -65,7 +65,7 @@ interface View {
 
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
-const pageHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}`;
+const pageHref = (datasetId: string): string => `${PATH}?dataset=${encodeURIComponent(datasetId)}`;
 
 async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Reply | undefined> {
   try {
@@ -81,7 +81,7 @@ function render(req: Request, res: Response, frame: Frame, view: View, status = 
 }
 
 function bare(frame: Frame, kind: View["kind"], problem: string | null): View {
-  const caseId = frame.caseId ?? "";
+  const datasetId = frame.datasetId ?? "";
   return {
     kind,
     problem,
@@ -90,16 +90,16 @@ function bare(frame: Frame, kind: View["kind"], problem: string | null): View {
     rows: [],
     manage: false,
     why: null,
-    sourcesHref: `/studio/sources?case=${encodeURIComponent(caseId)}`,
-    importHref: `${PATH}?${new URLSearchParams({ case: caseId, import: "1" }).toString()}`,
-    ownHref: `${PATH}?${new URLSearchParams({ case: caseId, own: "1" }).toString()}`,
-    scheduleHref: `${PATH}?${new URLSearchParams({ case: caseId }).toString()}&schedule=`,
+    sourcesHref: `/studio/sources?dataset=${encodeURIComponent(datasetId)}`,
+    importHref: `${PATH}?${new URLSearchParams({ dataset: datasetId, import: "1" }).toString()}`,
+    ownHref: `${PATH}?${new URLSearchParams({ dataset: datasetId, own: "1" }).toString()}`,
+    scheduleHref: `${PATH}?${new URLSearchParams({ dataset: datasetId }).toString()}&schedule=`,
   };
 }
 
 /** Reads the subscriptions and the deployment's lists (side by side) and draws the table; `over` is a problem said above it. */
 async function show(req: Request, res: Response, frame: Frame, over: { problem?: string; status?: number } = {}): Promise<void> {
-  if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none", null));
     return;
   }
@@ -156,9 +156,9 @@ function fieldsOf(req: Request): Record<string, string> {
 }
 
 async function screeningGet(req: Request, res: Response): Promise<void> {
-  const frame = await loadFrame(req, res, { path: PATH, place: "sources", caseId: one(req.query["case"]) });
+  const frame = await loadFrame(req, res, { path: PATH, place: "sources", dataset: one(req.query["dataset"]) });
   if (frame === "sent") return;
-  if (frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+  if (frame.datasetId !== null && frame.conduit !== undefined) {
     const query: Record<string, string | undefined> = {};
     for (const [key, value] of Object.entries(req.query)) if (typeof value === "string") query[key] = value;
     if (await manageGet(req, res, frame, query, (over) => show(req, res, frame, over))) return;
@@ -168,9 +168,9 @@ async function screeningGet(req: Request, res: Response): Promise<void> {
 
 async function screeningPost(req: Request, res: Response): Promise<void> {
   const fields = fieldsOf(req);
-  const frame = await loadFrame(req, res, { path: PATH, place: "sources", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: PATH, place: "sources", dataset: fields["dataset"] });
   if (frame === "sent") return;
-  if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     await show(req, res, frame);
     return;
   }
@@ -197,7 +197,7 @@ async function screeningPost(req: Request, res: Response): Promise<void> {
   if (now !== undefined) {
     const name = now.lists.find((l) => l.id === listId)?.name ?? listId;
     req.session.screeningChanged = { datasetId: frame.datasetId, words: action === "subscribe" ? SCREENING_WORDS.nowReads(name) : SCREENING_WORDS.noLongerReads(name) };
-    res.redirect(303, pageHref(frame.caseId));
+    res.redirect(303, pageHref(frame.datasetId));
     return;
   }
   const said = reply?.json as { error?: unknown; detail?: unknown } | undefined;

@@ -8,8 +8,10 @@ Three layers. The store's record of a pipeline's checks is the real `TypologyRul
 (a throwaway one). The load path is `recipe_run._rule_gate` over that real store, judging with
 `test_sentence_rules`'s recorders and access-filtering graph. The routes run on
 `test_studio_recipe_routes.py`'s app with a rule store stand-in (`_Rules`) that answers only from the
-rules it holds — reached through the case, within the reader's datasets, as the real one reads — and
-stores that refuse every write (`_Refuses`), so a write anywhere in Verify fails the test.
+rules it holds — a case's and every whole-deployment rule, within the reader's datasets, as the real
+one reads — and stores that refuse every write (`_Refuses`), so a write anywhere in Verify fails the
+test. The routes are the dataset's (ADR-140 Amendment 25, approved 5 December 2026), asked under no
+case, so they offer and judge the deployment's rules alone.
 
 What a mistake would do, and the case that catches it:
 - an attached rule not run at load, or an unattached case rule still run —
@@ -19,7 +21,10 @@ What a mistake would do, and the case that catches it:
 - pipelines changed by the step before anyone chose — `test_with_no_checks_chosen_every_case_rule_judges_the_load`;
 - Verify writing an alert, a row or a signature — `test_verify_shows_the_alerts_a_sample_would_raise_and_writes_nothing`;
 - an engineer writing a rule through the step — `test_an_engineer_attaches_rules_but_cannot_write_one_here`;
-- the step reachable without the case, the level or the right — `test_the_checks_routes_need_the_case_the_level_and_the_right`.
+- a case's rule offered on a pipeline, which is the dataset's —
+  `test_the_step_offers_the_deployments_rules_and_no_case_or_personal_one`;
+- the step reachable without the dataset's gate or the right —
+  `test_the_checks_routes_need_the_datasets_gate_and_the_right`.
 """
 
 from __future__ import annotations
@@ -38,7 +43,6 @@ from services.api.app import (
     get_compute,
     get_held_rows,
     get_hotlists_store,
-    get_investigations,
     get_patterns_store,
     get_principal,
     get_principal_resolver,
@@ -47,7 +51,6 @@ from services.api.app import (
     get_valkey,
 )
 from services.api.config import PostgresConfig
-from services.api.investigations import AccessLevel
 from services.api.recipe_run import _rule_gate
 from services.api.rule_sentences import compile_pattern
 from services.api.typology_rules import TypologyRuleStore
@@ -57,7 +60,7 @@ from schemas.domain import Principal, TypologyRule, TypologyRuleInput
 from schemas.ingest import FieldBinding, RecipeEntity, RowTemplate
 from schemas.monitoring import LoadCheck
 from schemas.sentences import RuleSentence, SentenceRuleParams
-from tests.services.api.test_monitoring_routes import _Case
+from tests.services.api.any_case import reaching, unreached
 from tests.services.api.test_rule_sentence_routes import _Refuses
 from tests.services.api.test_rule_sentences import ONTOLOGY, SCHEME, _node
 from tests.services.api.test_sentence_rules import _Patterns, _Recorder, _write, _WritingGraph
@@ -248,13 +251,13 @@ def studio(client: TestClient, tmp_path: Path) -> Iterator[TestClient]:
         _rule("r-pre", "Listed, before commit", runs="pre_commit"),
         _rule("r-mine", "Mine", scope="just_me"),
         _rule("r-other-case", "Another case's", case="inv-2"),
+        _rule("r-wide", "Listed people, everywhere", severity="high", scope="deployment"),
+        _rule("r-wide-pre", "Listed, before commit, everywhere", runs="pre_commit", scope="deployment"),
     ])  # fmt: skip
     graph = _FakeGraphPort()
     sentence = RuleSentence.model_validate(LISTED)
     app.dependency_overrides.update({
         get_principal: lambda: ENGINEER,
-        get_investigations: lambda: _Case("inv-1", {ENGINEER.id: AccessLevel.EDITOR, "viewer": AccessLevel.VIEWER,
-                                                    "analyst": AccessLevel.AUTHOR}),
         get_typology_rules: lambda: held, get_graph: lambda: graph, get_ontology: lambda: ONTOLOGY,
         get_recipe_runs: lambda: _FakeRunKeys(), get_analytics: lambda: None,
         get_patterns_store: lambda: _Patterns(compile_pattern(sentence, ONTOLOGY)),
@@ -279,48 +282,54 @@ def studio(client: TestClient, tmp_path: Path) -> Iterator[TestClient]:
     yield client
 
 
-CHECKS = "/v1/investigations/inv-1/ingest/recipes/recipe-1/checks"
-VERIFY = "/v1/investigations/inv-1/ingest/recipes/recipe-1/verify"
+CHECKS = "/v1/datasets/ds-1/ingest/recipes/recipe-1/checks"
+VERIFY = "/v1/datasets/ds-1/ingest/recipes/recipe-1/verify"
 
 
-def test_the_step_offers_the_case_and_deployment_rules_and_not_a_personal_one(studio: TestClient) -> None:
+def test_the_step_offers_the_deployments_rules_and_no_case_or_personal_one(studio: TestClient) -> None:
+    """Turned round by ADR-140 Amendment 25: the step is the dataset's, asked under no case, so a case's
+    rules (this one's or another's) are not offered, nor a personal one; the deployment's are."""
     shown = studio.get(CHECKS)
     assert shown.status_code == 200, shown.text
     body = shown.json()
     assert body["chosen"] is False
     offered = {r["rule_id"]: r for r in body["available"]}
-    assert set(offered) == {"r-case", "r-pre"}  # not "just me", not another case's
-    assert (offered["r-case"]["can_hold"], offered["r-pre"]["can_hold"]) == (False, True)
-    assert offered["r-case"]["words"].startswith("When a Person whose listing is one of")
+    assert set(offered) == {"r-wide", "r-wide-pre"}  # not a case's, not "just me"
+    assert (offered["r-wide"]["can_hold"], offered["r-wide-pre"]["can_hold"]) == (False, True)
+    assert offered["r-wide"]["words"].startswith("When a Person whose listing is one of")
 
 
 def test_an_engineer_attaches_rules_but_cannot_write_one_here(studio: TestClient) -> None:
     held = studio.held  # type: ignore[attr-defined]
-    made = studio.put(CHECKS, json={"checks": [{"rule_id": "r-case"}, {"rule_id": "r-pre", "on_hit": "hold"}]})
+    made = studio.put(CHECKS, json={"checks": [{"rule_id": "r-wide"}, {"rule_id": "r-wide-pre", "on_hit": "hold"}]})
     assert made.status_code == 200, made.text
     assert made.json()["chosen"] is True and len(made.json()["checks"]) == 2
     for body, words in (
-        ({"checks": [{"rule_id": "r-case", "sentence": LISTED}]}, None),
+        ({"checks": [{"rule_id": "r-wide", "sentence": LISTED}]}, None),
         ({"checks": [], "rule": {"name": "n", "sentence": LISTED}}, None),
-        ({"checks": [{"rule_id": "r-new"}]}, "There is no rule “r-new” in this case to attach."),
-        ({"checks": [{"rule_id": "r-mine"}]}, "There is no rule “r-mine” in this case to attach."),
-        ({"checks": [{"rule_id": "r-case", "on_hit": "hold"}]},
-         "“Listed people” runs after the load commits, so a hit cannot hold its rows."),
+        ({"checks": [{"rule_id": "r-new"}]}, "There is no rule “r-new” to attach to this pipeline."),
+        ({"checks": [{"rule_id": "r-mine"}]}, "There is no rule “r-mine” to attach to this pipeline."),
+        # A case's rule: not the dataset's to attach (ADR-140 Amendment 25).
+        ({"checks": [{"rule_id": "r-case"}]}, "There is no rule “r-case” to attach to this pipeline."),
+        ({"checks": [{"rule_id": "r-wide", "on_hit": "hold"}]},
+         "“Listed people, everywhere” runs after the load commits, so a hit cannot hold its rows."),
     ):  # fmt: skip
         refused = studio.put(CHECKS, json=body)
         assert refused.status_code == 422, (body, refused.text)
         if words:
             assert refused.json()["detail"]["message"] == words
-    assert [r.id for r in held.held] == ["r-case", "r-pre", "r-mine", "r-other-case"]  # nothing written
+    assert [r.id for r in held.held] == [
+        "r-case", "r-pre", "r-mine", "r-other-case", "r-wide", "r-wide-pre",
+    ]  # nothing written  # fmt: skip
 
 
 def test_verify_shows_the_alerts_a_sample_would_raise_and_writes_nothing(studio: TestClient) -> None:
-    studio.put(CHECKS, json={"checks": [{"rule_id": "r-case"}, {"rule_id": "r-pre", "on_hit": "hold"}]})
+    studio.put(CHECKS, json={"checks": [{"rule_id": "r-wide"}, {"rule_id": "r-wide-pre", "on_hit": "hold"}]})
     response = studio.post(VERIFY)
     assert response.status_code == 200, response.text
     body = response.json()
     raised = sorted((w["rule_id"], w["on_hit"], w["entity_name"], w["severity"]) for w in body["would_raise"])
-    assert raised == [("r-case", "alert", "Okafor", "high"), ("r-pre", "hold", "Okafor", "medium")]
+    assert raised == [("r-wide", "alert", "Okafor", "high"), ("r-wide-pre", "hold", "Okafor", "medium")]
     assert body["checks_judged"] == 2 and body["checks_not_judged"] == []
     # Beside the rejection report, which is unchanged: Adeyemi's row names no listing the ontology
     # declares, is rejected, and so is judged by no rule.
@@ -330,18 +339,23 @@ def test_verify_shows_the_alerts_a_sample_would_raise_and_writes_nothing(studio:
 
 def test_a_check_a_dry_run_cannot_judge_is_said_in_words(studio: TestClient) -> None:
     held = studio.held  # type: ignore[attr-defined]
-    held.held.append(_rule("r-link", "Linked", relationship={"kind": "linked", "link_type": "PRESENT_AT"}))
-    studio.put(CHECKS, json={"checks": [{"rule_id": "r-link"}]})
+    held.held.append(_rule("r-link", "Linked", scope="deployment",
+                           relationship={"kind": "linked", "link_type": "PRESENT_AT"}))  # fmt: skip
+    chose = studio.put(CHECKS, json={"checks": [{"rule_id": "r-link"}]})
+    assert chose.status_code == 200, chose.text
     body = studio.post(VERIFY).json()
-    assert body["would_raise"] == []
+    # The deployment's other rules judge every pipeline's load, chosen or not; the linked one is not judged.
+    assert {w["rule_id"] for w in body["would_raise"]} == {"r-wide", "r-wide-pre"}
     assert body["checks_not_judged"] == [{"rule_id": "r-link", "rule_name": "Linked",
         "why": "It reads links from the stored graph, so it is judged only once the load has committed."}]  # fmt: skip
 
 
-def test_the_checks_routes_need_the_case_the_level_and_the_right(studio: TestClient) -> None:
+def test_the_checks_routes_need_the_datasets_gate_and_the_right(studio: TestClient) -> None:
+    """Turned round by ADR-140 Amendment 25 (it was the case, its level and the right): a person the
+    dataset's gate does not reach is answered as for no dataset; one it reaches needs no case level."""
     for who, status in (
-        (ENGINEER.model_copy(update={"id": "outsider"}), 404),
-        (ENGINEER.model_copy(update={"id": "viewer"}), 403),
+        (unreached(ENGINEER.model_copy(update={"id": "outsider"})), 404),
+        (reaching(ENGINEER.model_copy(update={"id": "no-case"})), 200),  # of the unit, holding no case
         (AUTHOR.model_copy(update={"id": "analyst"}), 403),  # an analyst holds no edit_pipelines
     ):  # fmt: skip
         app.dependency_overrides[get_principal] = lambda who=who: who

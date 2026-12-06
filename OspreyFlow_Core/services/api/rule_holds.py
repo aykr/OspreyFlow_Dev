@@ -301,7 +301,7 @@ async def release_use_it_only_rows(
         graph=graph,
         ontology=ontology,
         load_id=load_id,
-        investigation_scope=ordered[0].investigation_id,
+        investigation_scope=ordered[0].dataset_id,
         source=ordered[0].source,
         media=media,
         rules=rules,

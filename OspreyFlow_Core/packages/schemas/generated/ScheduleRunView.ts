@@ -23,6 +23,8 @@ export type RowsStaged = number | null;
 export type ParquetBytes = number | null;
 export type ObjectStoreBytes = number | null;
 export type GraphWrites = number;
+export type LinksMerged = number | null;
+export type RowsWithdrawn = number | null;
 
 /**
  * One row of the run ledger as the Admin area shows it (ADR-110 decisions 6 and 8). Where the
@@ -48,6 +50,8 @@ export interface ScheduleRunView {
   failure?: Failure;
   file?: File;
   metering?: RunMetering | null;
+  links_merged?: LinksMerged;
+  rows_withdrawn?: RowsWithdrawn;
   [k: string]: unknown;
 }
 /**

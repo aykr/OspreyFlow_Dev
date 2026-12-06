@@ -97,14 +97,16 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
 const rowsOf = (html: string): string[][] => rowsIn(html);
 const headsOf = (html: string): string[] => headsIn(html);
 const radios = (html: string, name: string): string[] => choicesOf(html, name).map((c) => `${c.value}: ${c.label}${c.checked ? " (chosen)" : ""}`);
-const navLabels = (html: string): string[] => [...(/<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "").matchAll(/<a href="[^"]*"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1] as string);
+// The sections offered: the Admin index's cards (the 6 December prototype), since a section page lists none.
+const navLabels = (html: string): string[] => [...html.matchAll(/<h3 class="app-card__title"><a href="[^"]*"[^>]*>([^<]+)<\/a><\/h3>/g)].map((m) => m[1] as string);
 
 describe("Admin › Datasets (the govuk tree)", () => {
   it("DS1: the table is every dataset sent, in the order sent, in six columns, each name a link to its own page, and no id shown", async () => {
     const w = await world();
     const res = await getAs(w, DATASETS);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Datasets");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Datasets");
     expect(headsOf(res.text)).toEqual(["Dataset", "Kind", "Unit", "Highest marking it may hold", "Egress", "Promotion of drawn items"]);
     expect(rowsOf(res.text)).toEqual([
       ["Suppliers", "Source", "North unit", "OFFICIAL", "none", "Author promotes"],
@@ -116,7 +118,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     for (const id of ["ds-suppliers", "ds-orders", "ds-joined", "ds-deliveries"]) expect(textOf(mainOf(res.text)), id).not.toContain(id);
     // The list alone is asked, then the rights for the side navigation; never an Author.
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/me/rights", ...FRAME_READS]);
-    expect(navLabels(res.text)).toContain("Datasets");
+    expect(navLabels((await getAs(w, "/admin")).text)).toContain("Datasets");
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
@@ -140,7 +142,8 @@ describe("Admin › Datasets (the govuk tree)", () => {
     const holder = await world();
     const res = await getAs(holder, SUPPLIERS);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Suppliers");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Suppliers");
     expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/admin/datasets/ds-suppliers/cases", "GET /v1/me/rights", ...FRAME_READS]);
     expect(textOf(mainOf(res.text))).toContain("Can approve: Ash Example, Bo Sample.");
     // Authors that cannot be read are said, never left out (rule 2); the forms stay, since the Conduit decides each write.

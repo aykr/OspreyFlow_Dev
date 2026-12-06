@@ -2,16 +2,16 @@
  * The Studio's Sources place, as a page of the GOV.UK tree (slices IS5b1 and IS5b2; ADR-140 decision 7 and Amendments 4 and 13;
  * ADR-110 Amendment 13; ADR-152 decisions 6, 7 and 12; FUNCTIONS row `studio-sources`; scenario SN). The route, and what it draws:
  *
- *   GET  /studio/sources?case=<case>                         the dataset's registered sources, as a GOV.UK table (IS5b1)
- *   GET  /studio/sources?case=<case>&source=<id>             one source: governance, default marking, profile, lineage (IS5b2)
- *   POST /studio/sources                                     the refresh, by form: `case`, `source`, `action` (read, pause or
+ *   GET  /studio/sources?dataset=<dataset>                         the dataset's registered sources, as a GOV.UK table (IS5b1)
+ *   GET  /studio/sources?dataset=<dataset>&source=<id>             one source: governance, default marking, profile, lineage (IS5b2)
+ *   POST /studio/sources                                     the refresh, by form: `dataset`, `source`, `action` (read, pause or
  *                                                            resume) and, to pause, `reason`
- *   GET  /studio/sources?case=<case>&source=<id>&edit=…      its governance or its default marking as a form (IS5b3,
+ *   GET  /studio/sources?dataset=<dataset>&source=<id>&edit=…      its governance or its default marking as a form (IS5b3,
  *                                                            `sourceGovernance.ts`), posted with `action` governance or
  *                                                            default-marking
- *   GET  /studio/sources?case=<case>&register=1&step=…       registering a source, a step at a time (IS5b4,
+ *   GET  /studio/sources?dataset=<dataset>&register=1&step=…       registering a source, a step at a time (IS5b4,
  *                                                            `sourceRegister.ts`), registered by posting `action` register
- *   GET  /studio/sources?case=<case>&register=files          the files loaded but not registered, registered in one step
+ *   GET  /studio/sources?dataset=<dataset>&register=files          the files loaded but not registered, registered in one step
  *                                                            (batch 1, slice 7b, `sourceRegisterFiles.ts`), by posting `action`
  *                                                            register-files
  *
@@ -24,7 +24,7 @@
  * address. A read that failed, or an answer the page cannot read whole, is said in words and never drawn in part or as none (rule 2).
  *
  * One module for the list, a source's page and registering one, because a tree may not give one FUNCTIONS id to two pages. The list
- * links to *Register a source* and, under React's heading, to the case's add-a-file form (GG3e's, `/cases/document?case=…&add=1`).
+ * links to *Register a source* and, under React's heading, to the case's add-a-file form (GG3e's, `/cases/document?dataset=…&add=1`).
  */
 import type { Request, Response } from "express";
 
@@ -75,8 +75,12 @@ interface ListView {
   kind: "none" | "refused" | "unreadable" | "list";
   problem: string | null;
   rows: { name: string; href: string; cells: string[] }[];
-  /** Register a source's first step, and the case's add-a-file form (slice IS5b4). */
+  /** Register a source's first step (slice IS5b4). */
   registerHref?: string;
+  /**
+   * The add-a-file form, which is a case's Documents page (`/cases/document?dataset=…&add=1`): Load data is keyed by the dataset and
+   * reads no case (R102, FC14), so it is not linked from here until that form has a dataset of its own to add to.
+   */
   addFilesHref?: string;
   /** The dataset's screening lists, their own page (slice IS5c1). */
   listsHref?: string;
@@ -111,8 +115,8 @@ interface SourceView {
   editDefault: string;
 }
 
-const listHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}`;
-const sourceHref = (caseId: string, sourceId: string): string => `${PATH}?${new URLSearchParams({ case: caseId, source: sourceId }).toString()}`;
+const listHref = (datasetId: string): string => `${PATH}?dataset=${encodeURIComponent(datasetId)}`;
+const sourceHref = (datasetId: string, sourceId: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId, source: sourceId }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
@@ -136,7 +140,7 @@ function renderList(req: Request, res: Response, frame: Frame, view: ListView, s
 }
 
 async function showList(req: Request, res: Response, frame: Frame): Promise<void> {
-  if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     // No case, or a case that loads into no dataset: nothing is read.
     renderList(req, res, frame, { kind: "none", problem: null, rows: [] });
     return;
@@ -152,18 +156,17 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
     renderList(req, res, frame, { kind: "unreadable", problem: SOURCES_WORDS.unreadable, rows: [] }, 502);
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   const unregistered = await unregisteredFor(frame, list.map((s) => s.location));
   renderList(req, res, frame, {
     kind: "list",
     unregistered,
     banner: takeRegisteredBanner(req, frame.datasetId),
     problem: null,
-    rows: list.map((s) => ({ name: s.name, href: sourceHref(caseId, s.id), cells: [fileOf(s.location), markingOf(s), basisOf(s), String(s.version), refreshCell(s.refresh)] })),
-    registerHref: `${PATH}?${new URLSearchParams({ case: caseId, register: "1", step: "connection" }).toString()}`,
-    addFilesHref: `/cases/document?${new URLSearchParams({ case: caseId, add: "1" }).toString()}`,
-    listsHref: `/studio/screening-lists?${new URLSearchParams({ case: caseId }).toString()}`,
-    connectHref: `/studio/connect?${new URLSearchParams({ case: caseId }).toString()}`,
+    rows: list.map((s) => ({ name: s.name, href: sourceHref(datasetId, s.id), cells: [fileOf(s.location), markingOf(s), basisOf(s), String(s.version), refreshCell(s.refresh)] })),
+    registerHref: `${PATH}?${new URLSearchParams({ dataset: datasetId, register: "1", step: "connection" }).toString()}`,
+    listsHref: `/studio/screening-lists?${new URLSearchParams({ dataset: datasetId }).toString()}`,
+    connectHref: `/studio/connect?${new URLSearchParams({ dataset: datasetId }).toString()}`,
   });
 }
 
@@ -181,7 +184,7 @@ function bareSource(frame: Frame, kind: SourceView["kind"], problem: string | nu
     problem,
     problemHref: null,
     banner: null,
-    back: listHref(frame.caseId ?? ""),
+    back: listHref(frame.datasetId ?? ""),
     source: null,
     governance: [],
     defaultLine: "",
@@ -238,7 +241,7 @@ async function showSource(
   sourceId: string | null,
   over: { problem?: string | null; problemHref?: string | null; reason?: string; status?: number } = {},
 ): Promise<void> {
-  if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     renderList(req, res, frame, { kind: "none", problem: null, rows: [] });
     return;
   }
@@ -279,7 +282,7 @@ async function showSource(
       problem: over.problem ?? null,
       problemHref: over.problemHref ?? null,
       banner,
-      back: listHref(frame.caseId),
+      back: listHref(frame.datasetId),
       source: s,
       governance: governanceOf(s),
       defaultLine: defaultLineOf(s),
@@ -291,8 +294,8 @@ async function showSource(
       reason: over.reason ?? "",
       whyRead: whyNot(frame.rights, READ_NEEDS),
       whySchedule: whyNot(frame.rights, SCHEDULE_NEEDS),
-      editGovernance: `${sourceHref(frame.caseId, s.id)}&edit=governance`,
-      editDefault: `${sourceHref(frame.caseId, s.id)}&edit=default-marking`,
+      editGovernance: `${sourceHref(frame.datasetId, s.id)}&edit=governance`,
+      editDefault: `${sourceHref(frame.datasetId, s.id)}&edit=default-marking`,
     },
     over.status ?? 200,
   );
@@ -304,18 +307,17 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "sources",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
-  if (one(req.query["register"]) === "files" && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+  if (one(req.query["register"]) === "files" && frame.datasetId !== null && frame.conduit !== undefined) {
     // The files loaded but not registered, in one form (batch 1, slice 7b).
     await showFiles(req, res, frame);
     return;
   }
   if (one(req.query["register"]) === "1") {
     // Registering a source (slice IS5b4): a step, with the answers the address carries; the dataset is always the case's.
-    if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
+    if (frame.datasetId === null || frame.conduit === undefined) {
       await showList(req, res, frame);
       return;
     }
@@ -333,7 +335,7 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
   }
   const editing = one(req.query["edit"]);
   const sourceId = plainId(one(asked));
-  if ((editing === "governance" || editing === "default-marking") && sourceId !== null && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+  if ((editing === "governance" || editing === "default-marking") && sourceId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
     await showEdit(req, res, frame, sourceId, editing as EditWhat);
     return;
   }
@@ -362,21 +364,21 @@ function detailOf(json: unknown): string | null {
 
 async function sourcesPost(req: Request, res: Response): Promise<void> {
   const fields = fieldsOf(req);
-  const frame = await loadFrame(req, res, { path: PATH, place: "sources", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: PATH, place: "sources", dataset: fields["dataset"] });
   if (frame === "sent") return;
-  if (fields["action"] === "register" && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+  if (fields["action"] === "register" && frame.datasetId !== null && frame.conduit !== undefined) {
     // Registering a source (slice IS5b4): posted whatever the page guesses, and said on the step it belongs to.
     await registerPost(req, res, frame, answersFrom(fields));
     return;
   }
-  if (fields["action"] === "register-files" && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+  if (fields["action"] === "register-files" && frame.datasetId !== null && frame.conduit !== undefined) {
     // The files loaded but not registered, each one registration (batch 1, slice 7b): posted whatever the page guesses, and said.
     await filesPost(req, res, frame, fields);
     return;
   }
   const sourceId = plainId(fields["source"]);
   // A source's governance or default marking (slice IS5b3): posted whatever the page guesses, and said.
-  if ((fields["action"] === "governance" || fields["action"] === "default-marking") && sourceId !== null && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+  if ((fields["action"] === "governance" || fields["action"] === "default-marking") && sourceId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
     await editPost(req, res, frame, sourceId, fields["action"], fields);
     return;
   }
@@ -391,7 +393,7 @@ async function sourcesPost(req: Request, res: Response): Promise<void> {
     await showSource(req, res, frame, sourceId, { problem: SOURCE_PAGE_WORDS.tooLong, problemHref: "#pause-reason", reason, status: 422 });
     return;
   }
-  if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     await showList(req, res, frame);
     return;
   }
@@ -417,7 +419,7 @@ async function sourcesPost(req: Request, res: Response): Promise<void> {
             ? SOURCE_PAGE_WORDS.readSaid(said.words.trim())
             : SOURCE_PAGE_WORDS.readSaid("done");
     req.session.sourceChanged = { datasetId: frame.datasetId, sourceId, words };
-    res.redirect(303, sourceHref(frame.caseId, sourceId));
+    res.redirect(303, sourceHref(frame.datasetId, sourceId));
     return;
   }
   const detail = detailOf(reply?.json);

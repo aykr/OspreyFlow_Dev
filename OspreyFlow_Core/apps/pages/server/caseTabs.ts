@@ -9,6 +9,8 @@
 
 export interface CaseTab {
   text: string;
+  /** A right the view's page asks (R103, R121): not drawn for a reader known not to hold it. */
+  needs?: string;
   /** `null` for the page the person is on: said, not linked. */
   href: string | null;
   current: boolean;
@@ -28,12 +30,13 @@ export interface CaseTabs {
 }
 
 /** The views, in the prototype's order: each its path, and the paths that are the same view (the map's near-a-place page is the map's). */
-const VIEWS: readonly { text: string; path: string; also?: readonly string[]; tail?: string }[] = [
-  { text: "Graph", path: "/cases/graph" },
+// R121: the graph and its map ask investigate (R103: the views and the working set); the timeline and the boards are a holder's alone.
+const VIEWS: readonly { text: string; path: string; also?: readonly string[]; tail?: string; needs?: string }[] = [
+  { text: "Graph", path: "/cases/graph", needs: "investigate" },
   // R68 (option b): the Map tab is the graph's map, the items on the graph now, as the Graph | Map switch was; the tabs replace that switch.
-  { text: "Map", path: "/cases/map", also: ["/cases/map/near"], tail: "&graph=now" },
-  { text: "Timeline", path: "/cases/timeline" },
-  { text: "Board", path: "/cases/boards" },
+  { text: "Map", path: "/cases/map", also: ["/cases/map/near"], tail: "&graph=now", needs: "investigate" },
+  { text: "Timeline", path: "/cases/timeline", needs: "investigate" },
+  { text: "Board", path: "/cases/boards", needs: "investigate" },
   { text: "Submitted data", path: "/cases/submitted" },
 ];
 
@@ -45,8 +48,9 @@ const MORE: readonly { text: string; path: string; needs?: string }[] = [
   { text: "Find paths", path: "/cases/paths" },
   { text: "Site plans", path: "/cases/sites" },
   { text: "Add items from a list", path: "/cases/graph/add" },
-  { text: "Link types in this case", path: "/cases/link-types" },
-  { text: "The case's assessment", path: "/cases/assessment" },
+  // R121: a holder's alone (`caseBar.ts`'s HOLDER_ONLY).
+  { text: "Link types in this case", path: "/cases/link-types", needs: "investigate" },
+  { text: "The case's assessment", path: "/cases/assessment", needs: "investigate" },
   { text: "The case's history", path: "/cases/history", needs: "investigate" },
 ];
 
@@ -69,7 +73,7 @@ export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<st
   const kept = dates && DAY.test(dates.from) && DAY.test(dates.to) ? `&from=${dates.from}&to=${dates.to}` : "";
   const views = VIEWS.filter((v) => served.has(v.path)).map((v) => {
     const current = path === v.path || (v.also ?? []).includes(path);
-    return { text: v.text, href: current ? null : `${v.path}${q}${v.tail ?? ""}${DATED.has(v.path) ? kept : ""}`, current };
+    return { text: v.text, href: current ? null : `${v.path}${q}${v.tail ?? ""}${DATED.has(v.path) ? kept : ""}`, current, ...(v.needs ? { needs: v.needs } : {}) };
   });
   const links = [
     ...(served.has("/cases/explore") ? [{ text: "Where to start", href: `/cases/explore${q}#starters`, needs: "investigate" }] : []),
@@ -85,5 +89,7 @@ export function caseTabsFor(path: string, caseId: string, served: ReadonlySet<st
 /** The navigation for a reader with `rights` (`null`: unread): a link whose page asks a right they do not hold is left out (R54). */
 export function caseTabsForRights(tabs: CaseTabs, rights: ReadonlySet<string> | null): CaseTabs {
   const offered = (l: CaseLink): boolean => l.needs === undefined || rights?.has(l.needs) === true;
-  return { views: tabs.views, links: tabs.links.filter(offered), more: tabs.more.filter(offered) };
+  // R121: a view is left out only for a reader known not to hold its right; with rights unread, the views stay and each page says.
+  const view = (v: CaseTab): boolean => v.current || v.needs === undefined || rights === null || rights.has(v.needs);
+  return { views: tabs.views.filter(view), links: tabs.links.filter(offered), more: tabs.more.filter(offered) };
 }

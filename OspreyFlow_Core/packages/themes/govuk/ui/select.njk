@@ -1,7 +1,9 @@
-{#- select: name, label, items [{ value, text, selected }]; id; hint; error. For a long list only: fewer than about seven choices
-    are radios (REQ-006; the kit's page check fails a shorter select). -#}
+{#- select: name, label, items [{ value, text, selected }]; id; hint; error; labelHidden (the label said to a screen reader alone,
+    for a choice in a table's cell, whose row and column say it to the eye). For a long list only: fewer than about seven choices
+    are radios (REQ-006; the kit's page check fails a shorter select), except a choice in a grid's cell (0.7.5 B2 FC13, Admin › Menu:
+    the prototype's grid of each role's level in each place, which radios would make unreadable). -#}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
 {% macro select(p) -%}
-{{ govukSelect({ id: p.id or p.name, name: p.name, items: p.items, label: { text: p.label },
+{{ govukSelect({ id: p.id or p.name, name: p.name, items: p.items, label: { text: p.label, classes: "govuk-visually-hidden" if p.labelHidden else none },
   hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false }) }}
 {%- endmacro %}

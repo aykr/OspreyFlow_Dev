@@ -59,9 +59,9 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # The queue's list is read in the Glass too, by a report pack's alert items (ADR-134 decision 1).
     (r"/alert-queue$", frozenset({"glass", "rules"}),
      "Rules and Monitoring's Alerts; the Glass's report packs (the shared packs client)"),
-    # Held rows are worked in the Studio's Runs too (ADR-140), and read by Home.
-    (r"/held-rows(/|$)", frozenset({"ingest", "rules"}),
-     "Rules and Monitoring's Held rows; the Studio's Runs (ingest/runs/RunsTab.tsx)"),
+    # Held rows are the dataset's, worked in Load data > Runs (WP-DS item 3 and Q1), and read by Home.
+    (r"/held-rows(/|$)", frozenset({"ingest"}),
+     "Load data > the dataset > Runs > the run (apps/pages/server/heldRows.ts)"),
     # ADR-146 Amendment 2: the rule audit left Rules and Monitoring for the Administrator, read in
     # Admin › Audit (L2.6), so its route is Admin's though its path ends in `rules`.
     (r"^/v1/admin/audit(/|$)", frozenset({"admin"}), "Admin › Audit (admin/sections/Audit.tsx)"),
@@ -91,10 +91,17 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # promotions stay the Glass's (the rule below).
     (r"^/v1/datasets/\{dataset_id\}/(promotions|removed-cases|layer-merges)",
      frozenset({"ingest"}), "the Studio's Analyst promotions (ingest/runs/promotions.tsx)"),
+    # R94 (FS1): verified items wait in Load data's queue for a holder of `merge_submitted`, who merges or rejects them there
+    # (FC11 draws the page). A case's own submitted items, listed, verified and rejected on the case, stay the Glass's.
+    (r"^/v1/submissions/", frozenset({"ingest"}), "Load data's Review submitted data (FC11)"),
     # IS6a: a dataset's run order, read and saved on the Studio's dataset map (`edit_pipelines`, the Studio's right); the page is
     # the pages service's own (apps/pages/server/datasetMap.ts), and the workspace's generic dataset calls reach it by their shape.
     (r"^/v1/datasets/\{dataset_id\}/run-order$", frozenset({"ingest"}),
      "the Studio's dataset map (apps/pages/server/datasetMap.ts)"),
+    # FC15: a dataset's provenance report, Load data's step 5 (`edit_pipelines`, the Studio's right); the page is the pages
+    # service's own (apps/pages/server/provenance.ts). Without this row the catch-all put it in the Glass.
+    (r"^/v1/datasets/\{dataset_id\}/provenance$", frozenset({"ingest"}),
+     "Load data's provenance report (apps/pages/server/provenance.ts)"),
     # ADR-140 Amendment 24 (B1): a dataset's own ontology, read by the Studio's pipeline editor and dataset map with the map's
     # right (`edit_pipelines`). Without this row the catch-all put it in the Glass, offering `edit_pipelines` alone the Glass.
     (r"^/v1/datasets/\{dataset_id\}/ontology$", frozenset({"ingest"}),
@@ -103,13 +110,11 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # Studio's dataset gate); the map is the pages service's own. Without this row the catch-all put it in the Glass.
     (r"^/v1/datasets/\{dataset_id\}/pipelines/\{pipeline_id\}/store-commands$", frozenset({"ingest"}),
      "the Studio's dataset map's database commands (apps/pages/server/datasetMap.ts)"),
-    # IS6b1: a whole-dataset load, started from the dataset map with Run now's right (`run_pipelines`, the Studio's); the
-    # map is the pages service's own, so no workspace call reaches it.
-    (r"^/v1/investigations/\{investigation_id\}/datasets/\{dataset_id\}/loads$", frozenset({"ingest"}),
-     "the Studio's dataset map's load (apps/pages/server/datasetMap.ts)"),
-    # IS6b2: the load's report, read with the map's right (`edit_pipelines`).
+    # IS6b1: a whole-dataset load, started from the dataset map with Run now's right (`run_pipelines`, the Studio's), on the
+    # dataset since ADR-140 Amendment 25; IS6b2: the load's report, read with the map's right (`edit_pipelines`). The map
+    # is the pages service's own (apps/pages/server/datasetMap.ts), so no workspace call reaches either.
     (r"^/v1/datasets/\{dataset_id\}/loads(/\{load_id\})?$", frozenset({"ingest"}),
-     "the Studio's dataset load report (IS6b3's page)"),
+     "the Studio's dataset map's load and its report (IS6b3's page)"),
     # ADR-147 Amendment 2: a dataset's gazetteers, a load into it (`run_pipelines`, the Studio's
     # right). The Glass's map changes them too, beside its place search (platform-b's P6,
     # `map/gazetteers.ts`), bound in `App.tsx`, which this scan places nowhere, so it does not see
@@ -171,15 +176,12 @@ GATES: dict[str, frozenset[str]] = {"rules": frozenset({"triage_alerts", "author
 NEEDS: dict[str, frozenset[str]] = {"rules": frozenset({"read_alert_queue"})}
 #: R&M's routes that do not carry its gate, each with its reason: used outside the place too, on
 #: their own right (ADR-146 decision 9; the Reports Viewer's alerts on Home, ADR-145 Amendment 4
-#: decision 10; held rows in the Studio's Runs, ADR-140). Each answers whoever holds its right, R&M
-#: offered or not (ADR-146 Amendment 2 point 3).
+#: decision 10). Each answers whoever holds its right, R&M offered or not (ADR-146 Amendment 2 point
+#: 3). Held rows are no longer R&M's: they are the dataset's, in Load data (WP-DS item 3 and Q1).
 SHARED_READS = {
     # Its rows only to whom R&M is offered and to the Reports Viewer (`require_queue_rows`).
     "read_alert_queue": "Home's Needs your attention, the switcher's count, a report pack's alert items",
     "read_alert_queue_counts": "Home's counts, for a reader of the queue R&M is not offered to",
-    "list_held_rows": "Home's held rows count; the Studio's Runs",
-    "reject_held_rows": "the Studio's Runs",
-    "release_held_rows_route": "the Studio's Runs",
 }
 
 #: What each named role is offered (ADR-145 decision 7 and Amendment 4 decision 1 list the places).
@@ -445,7 +447,8 @@ def test_the_schedule_preview_reads_no_store() -> None:
 
 def test_a_schedule_an_administrator_owns_still_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     """`scheduler.py`'s own run check (`ScheduleExecutor._owner`) refuses a schedule whose owner
-    lacks `schedule_pipelines`: an administrator's schedule passes it, an analyst's is refused."""
+    lacks `schedule_pipelines`: an administrator's schedule passes it, an analyst's is refused. A
+    schedule keeps no case: it runs in the pipeline's dataset (ADR-140 Amendment 25, decision 3)."""
     import asyncio
     from types import SimpleNamespace
 
@@ -462,15 +465,15 @@ def test_a_schedule_an_administrator_owns_still_runs(monkeypatch: pytest.MonkeyP
     async def resolve(owner_id: str) -> Principal:
         return people[owner_id]
 
-    async def check_case(owner: Principal, case: str) -> Principal:
+    async def check_dataset(owner: Principal, dataset: str) -> Principal:
         return owner
 
     executor._resolve = resolve  # type: ignore[method-assign]
-    executor.check_case = check_case
+    executor.check_dataset = check_dataset
     executor.scheme = None  # type: ignore[assignment]
 
     def run(owner: str) -> object:
-        recipe = SimpleNamespace(schedule_owner=owner, schedule_case="case-1")
+        recipe = SimpleNamespace(schedule_owner=owner, dataset_id="ds-1")
         return asyncio.run(executor._owner(recipe))  # type: ignore[arg-type]
 
     assert run("adm-1")[0].id == "adm-1"  # type: ignore[index]

@@ -10,22 +10,28 @@
  * and register it again, since nothing here keeps a copy and nothing shows it back.
  */
 export const ADMIN_DASHBOARDS_WORDS = {
-  title: "Admin: Dashboard identities",
+  title: "Admin: Dashboards",
+  /** A page one level down says its way back, and its caption, by the section's name (the 6 December prototype). */
+  parent: "Dashboards",
   intro:
-    "A dashboard reads the reporting feed as an identity of its own. Register it here; a case's Author then gives its account Viewer on that case, as for a person. It cannot read above your own clearance.",
+    "A dashboard shows a unit's figures to people who don't open cases. You choose which cases each dashboard reads; nobody gives it access one case at a time. It never reads above the clearance you give it.",
   caption: "Dashboard identities",
-  columns: ["Dashboard", "Account (give this to a case's Author)", "Reads at", "Figures", "Remove"],
+  columns: ["Dashboard", "Account", "Reads at", "Cases it reads", "Figures", "Actions"],
+  // FE10: the cases a dashboard of the reader's unit reads, by name; another unit's says neither which nor how many.
+  casesNone: "None yet",
+  casesElsewhere: "Another unit's",
   noDashboards: "No dashboard is registered.",
   readsAt: (clearance: string | null, unit: string | null): string => `${clearance ?? "—"} · ${unit ?? "—"}`,
   removeLink: (id: string): string => `Remove ${id}`,
   // ADR-052 Amendment 14 (the owner's answer to the access lane's Q2 (c)): an administrator chooses the cases each dashboard pulls.
-  casesLink: (id: string): string => `Cases ${id} pulls`,
-  casesTitle: (id: string): string => `Cases ${id} pulls`,
-  casesLegend: "The cases this dashboard pulls",
-  casesHint: "Only open cases of the dashboard's own unit. Each is pulled as the dashboard reads it, at its clearance.",
+  casesLink: (id: string): string => `Choose cases for ${id}`,
+  casesTitle: (id: string): string => `Which cases does ${id} read?`,
+  casesLegend: "The cases this dashboard reads",
+  casesHint: (unit: string | null, clearance: string | null): string =>
+    `Cases of ${unit ?? "no unit"}. It reads their figures at ${clearance ?? "no clearance"} or below. Each change is audited.`,
   noCases: "The dashboard's unit has no open case to choose.",
-  casesSave: "Save the cases",
-  casesSaved: (id: string): string => `The cases ${id} pulls are saved.`,
+  casesSave: "Save",
+  casesSaved: (id: string): string => `The cases ${id} reads are saved.`,
   caseRefused: "A dashboard pulls only open cases of its own unit: choose among those listed.",
   casesUnread: "The cases this dashboard may pull could not be read just now. Nothing has changed. Try again in a few minutes.",
   casesProblem: "There is a problem",
@@ -59,6 +65,7 @@ export const ADMIN_DASHBOARDS_WORDS = {
   removed: (id: string): string => `${id} is removed.`,
   // Refusals, glass-shared's words
   aboveClearance: (clearance: string): string => `A dashboard cannot read above your own clearance (${clearance} asked).`,
+  outsideUnit: (unit: string): string => `You can register a dashboard only for your own unit (${unit} asked).`,
   exists: "A dashboard of that name is already registered.",
   errorTitle: "There is a problem",
   unreadable: "The dashboard identities could not be read just now. Try again in a few minutes.",
@@ -72,6 +79,8 @@ export interface Identity {
   accountId: string;
   clearance: string | null;
   unit: string | null;
+  /** The cases it reads, by name, for a dashboard of the reader's unit; null for another unit's (FE10). */
+  casesRead: string[] | null;
   /** The Conduit's own object, for glass-shared's `feedFreshness`. */
   raw: Record<string, unknown>;
 }
@@ -84,7 +93,16 @@ export function identityOf(raw: unknown): Identity | undefined {
   const r = raw as Record<string, unknown>;
   if (!isString(r["client_id"]) || !isString(r["account_id"]) || !maybe(r["clearance"]) || !maybe(r["org_unit"])) return undefined;
   if (!maybe(r["last_pulled"]) || !maybe(r["last_failure"]) || !maybe(r["failed_at"]) || (r["cases_pulled"] !== undefined && typeof r["cases_pulled"] !== "number")) return undefined;
-  return { clientId: r["client_id"], accountId: r["account_id"], clearance: (r["clearance"] as string | null) ?? null, unit: (r["org_unit"] as string | null) ?? null, raw: r };
+  const read = r["cases_read"];
+  if (read !== undefined && read !== null && !(Array.isArray(read) && read.every(isString))) return undefined;
+  return {
+    clientId: r["client_id"],
+    accountId: r["account_id"],
+    clearance: (r["clearance"] as string | null) ?? null,
+    unit: (r["org_unit"] as string | null) ?? null,
+    casesRead: (read as string[] | null | undefined) ?? null,
+    raw: r,
+  };
 }
 
 /** `list[DashboardIdentity]`, whole or not at all (rule 2). */

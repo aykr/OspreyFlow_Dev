@@ -38,7 +38,6 @@ def _recipe(**overrides: Any) -> StudioRecipeDraft:
         "schedule_watch": "*.csv",
         "schedule_owner": "approver-1",
         "schedule_set_at": SET_AT,
-        "schedule_case": "case-1",
     }  # fmt: skip
     fields.update(overrides)
     return StudioRecipeDraft(**fields)

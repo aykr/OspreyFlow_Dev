@@ -20,7 +20,7 @@ import { FRAME_PATHS } from "../support/frameRead.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, ORDERS_GRAPH, PIPELINE_ID, editor, editorConduit, node, supplierOrders } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -34,7 +34,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PIPELINE = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}`;
+const PIPELINE = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}`;
 const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const figureOf = (html: string): string => /<figure class="pipeline-canvas"[\s\S]*?<\/figure>/.exec(html)?.[0] ?? "";
 
@@ -188,7 +188,7 @@ describe("the pipeline canvas drawn by the server (Scenario PC)", () => {
   it("PC9: the drawing reads nothing the page did not, and a pipeline the person may not open is not drawn", async () => {
     const w = await make();
     await w.get(PIPELINE);
-    expect(w.conduit.calls.map((c) => c.path).sort()).toEqual(["/v1/investigations", `/v1/investigations/${CASE_ID}/ingest/recipe-registry`, `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`, ...FRAME_PATHS].sort());
+    expect(w.conduit.calls.map((c) => c.path).sort()).toEqual(["/v1/datasets", `/v1/datasets/${DATASET}/ingest/recipe-registry`, `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}`, ...FRAME_PATHS].sort());
     const without = await make(editor({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") }));
     const refused = await without.get(PIPELINE);
     expect(refused.status).toBe(404);

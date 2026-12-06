@@ -31,9 +31,9 @@ from services.api.app import app, get_principal, get_recipe_runs, get_typology_r
 from services.ingest.pipeline import pipeline_from_recipe
 
 from schemas.ingest import LoadReport, StudioRecipeStatus
-from tests.services.api.any_case import AnyCase
+from tests.services.api.any_case import AnyCase, reaching
 from tests.services.api.test_studio_publish_routes import (
-    CASE,
+    DATASET,
     _Empty,
     git_repo,  # noqa: F401  (fixture)
     publish_client,  # noqa: F401  (fixture)
@@ -120,24 +120,24 @@ def _pipeline_draft(tmp_path: Path, source_location: str, node_location: str | N
 
 
 def _verify(studio: Any) -> dict[str, Any]:
-    app.dependency_overrides[get_principal] = lambda: SOURCE_AUTHOR
-    response = studio.client.post(f"{CASE}/ingest/recipes/recipe-1/verify")
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_AUTHOR)
+    response = studio.client.post(f"{DATASET}/ingest/recipes/recipe-1/verify")
     assert response.status_code == 200, response.text
     return response.json()
 
 
 def _publish(studio: Any) -> None:
-    app.dependency_overrides[get_principal] = lambda: SOURCE_APPROVER
-    response = studio.client.post(f"{CASE}/ingest/recipes/recipe-1/publish", json={})
+    app.dependency_overrides[get_principal] = lambda: reaching(SOURCE_APPROVER)
+    response = studio.client.post(f"{DATASET}/ingest/recipes/recipe-1/publish", json={})
     assert response.status_code == 200, response.text
     assert studio.store.draft.status is StudioRecipeStatus.PUBLISHED
 
 
 def _run(studio: Any, source_location: str | None = None) -> Any:
-    app.dependency_overrides[get_principal] = lambda: LOADER
+    app.dependency_overrides[get_principal] = lambda: reaching(LOADER)
     app.dependency_overrides[get_typology_rules] = lambda: _Empty()
     return studio.client.post(
-        f"{CASE}/ingest/recipes/recipe-1/run", json={"source_location": source_location}
+        f"{DATASET}/ingest/recipes/recipe-1/run", json={"source_location": source_location}
     )
 
 

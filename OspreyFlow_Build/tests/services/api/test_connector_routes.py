@@ -12,8 +12,9 @@ What a mistake would do, and the case that catches it:
   `test_a_source_whose_first_read_is_refused_is_not_registered`;
 - a read landing anywhere but the source's own file in its own dataset's folder, or a file source
   "refreshed" through the connector route — `test_a_connector_source_lands_as_its_one_file`;
-- *Refresh now* reached for another unit's dataset or by someone without the Studio role —
-  `test_refresh_now_is_reached_only_through_the_dataset_s_own_gate`.
+- *Refresh now* reached for another unit's dataset or by someone without the Studio role, or
+  refused to a data engineer of the dataset's unit whose cases do not load into it (R90, R102) —
+  `test_refresh_now_is_reached_by_every_engineer_of_the_unit_and_by_no_other_unit`.
 """
 
 from __future__ import annotations
@@ -54,8 +55,8 @@ PEOPLE = {
         ("admin", "adm-1", "unit-1", "osprey-admin"),
     )
 }
-#: `read-1`'s one case reads ds-a second: through it a load would go into ds-x, so ds-a's routes are
-#: not theirs (the dataset's own gate; the lane review of L1.6, item 9).
+#: `read-1`'s one case reads ds-a second (a load through it would go into ds-x); ds-a's routes are
+#: theirs all the same, as of ds-a's unit (R90, R102: Load data never goes through a case).
 CASES = {
     "eng-1": {"case-a": ["ds-a"]},
     "ana-1": {"case-y": ["ds-a"]},
@@ -320,28 +321,50 @@ def test_a_source_whose_first_read_is_refused_is_not_registered(world: SimpleNam
     assert list((world.root / "uploaded" / "ds-a").iterdir()) == []
 
 
-def test_refresh_now_is_reached_only_through_the_dataset_s_own_gate(world: SimpleNamespace) -> None:
+def test_refresh_now_is_reached_by_every_engineer_of_the_unit_and_by_no_other_unit(
+    world: SimpleNamespace,
+) -> None:
+    """Load data opens on a dataset of the person's unit, never through a case (R90, R102; ADR-140
+    Amendment 25 draft, decision 1): the reader, of ds-a's unit, whose one case loads into ds-x,
+    refreshes and registers through ds-a; a person of another unit is answered exactly as a dataset
+    that does not exist is, and through their own dataset as a source that does not exist."""
     connection_id = _connection(world)
     made = _register(
         world, connection_id, {"kind": "api", "path": "/v1/numbers", "records_at": "data"}
     )
-    url = f"/v1/datasets/ds-a/sources/{made.json()['id']}/read"
-    assert world.client.post(url, headers=_as("stranger")).status_code == 404
-    assert world.client.post(url, headers=_as("reader")).status_code == 404
-    assert (
-        _register(
-            world,
-            connection_id,
-            {"kind": "api", "path": "/v1/numbers"},
-            name="theirs",
-            person="reader",
-        ).status_code
-        == 404
+    source_id = made.json()["id"]
+    url = f"/v1/datasets/ds-a/sources/{source_id}/read"
+    stranger = world.client.post(url, headers=_as("stranger"))
+    nowhere = world.client.post(
+        f"/v1/datasets/ds-nowhere/sources/{source_id}/read", headers=_as("stranger")
     )
+    assert (stranger.status_code, stranger.json()) == (nowhere.status_code, nowhere.json())
+    assert stranger.status_code == 404
+    refused = _register(
+        world,
+        connection_id,
+        {"kind": "api", "path": "/v1/numbers", "records_at": "data"},
+        name="theirs",
+        person="stranger",
+    )
+    assert refused.status_code == 404
+    assert not (world.root / "uploaded" / "ds-a" / "theirs.csv").exists()
+    # Of the unit, with no case loading into ds-a: reached (it was 404 under the case-only reach).
+    refreshed = world.client.post(url, headers=_as("reader"))
+    assert refreshed.status_code == 200, refreshed.text
+    assert refreshed.json()["file"] == "telco_numbers.csv"
+    mine = _register(
+        world,
+        connection_id,
+        {"kind": "api", "path": "/v1/numbers", "records_at": "data"},
+        name="readers",
+        person="reader",
+    )
+    assert mine.status_code == 201, mine.text
     assert world.client.post(url, headers=_as("analyst")).status_code == 403
-    other = world.client.post(
-        f"/v1/datasets/ds-s/sources/{made.json()['id']}/read", headers=_as("stranger")
-    )
+    other = world.client.post(f"/v1/datasets/ds-s/sources/{source_id}/read", headers=_as("stranger"))
+    missing = world.client.post("/v1/datasets/ds-s/sources/no-such/read", headers=_as("stranger"))
+    assert (other.status_code, other.json()) == (missing.status_code, missing.json())
     assert other.status_code == 404
     assert (
         _register(

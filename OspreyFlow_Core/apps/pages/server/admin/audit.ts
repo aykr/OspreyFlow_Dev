@@ -113,8 +113,8 @@ async function auditGet(req: Request, access: Access): Promise<SectionOutcome> {
 export const audit: AdminSection = {
   id: "audit",
   label: "Audit",
-  group: "Audit",
-  order: 1,
+  group: "Running the service",
+  order: 2,
   right: "read_audit",
   get: auditGet,
 };
