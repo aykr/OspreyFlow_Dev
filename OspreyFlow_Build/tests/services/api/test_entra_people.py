@@ -399,11 +399,13 @@ def test_me_answers_the_resolved_principal_never_the_tokens_roles(entra_app, key
     people.rows[(TENANT, OID)] = StoredPerson(roles=("analyst",), disabled=False)
     response = client.get("/v1/me", headers=_entra_token(keypair))
     assert response.status_code == 200, response.text
-    assert response.json() == {
+    me = response.json()
+    # FC16: whether the welcome was seen is the welcome store's (None where none is configured, as
+    # here without the test stores; False where one is, as in CI): never True for a new principal.
+    assert me.pop("welcome_seen") is not True
+    assert me == {
         "id": OID, "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": ["analyst"],
         "receivable_handling_codes": [],
-        # FC16: no welcome store in this app, so whether the welcome was seen is not known.
-        "welcome_seen": None,
     }  # fmt: skip
 
 
