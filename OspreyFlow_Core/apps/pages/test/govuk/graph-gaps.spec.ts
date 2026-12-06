@@ -17,10 +17,13 @@
 //    More left open once a tool in it is chosen                                                                    -> GP9 (17:08 item 4)
 //  - the announcer's line drawn under the canvas, or its words lost to a screen reader                             -> GP11 (review S3)
 //  - More drawn with no tool in it to offer, or not drawn again once one is offered                                -> GP12 (review S4)
+//  - a type drawn in another colour or shape than its ontology's, its legend mark not the same, every item one size,
+//    or the item chosen with no halo (or one drawn before anything is chosen)                                      -> GP13 (17:08 item 2)
+//  - the selection bar drawn across the legend                                                                     -> GP14 (review S2)
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { GAPS_LINK_KINDS, GAPS_SNAPSHOT } from "./graphGapsWorld.js";
+import { GAPS_ENTITY_TYPES, GAPS_LINK_KINDS, GAPS_SNAPSHOT } from "./graphGapsWorld.js";
 import { buildPackedAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { openLive, withLive } from "./liveGraphServer.js";
@@ -294,6 +297,95 @@ for (const width of [1280, 1440]) {
           await expect(more).toBeHidden();
           await grid.evaluate((el) => ((el as HTMLElement).hidden = false));
           await expect(more).toBeVisible();
+        },
+        WORLD,
+      );
+    });
+
+    test(`GP13: items stand out: each type in its channel's colour and its shape, the legend's mark beside it, sized by links, the item chosen haloed (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const canvas = page.getByRole("application", { name: "The case's live graph" });
+          // The ontology's channel and shape for each type; a type it does not name (Visit) quiet, a circle; a pin points (a diamond).
+          await expect(canvas).toHaveAttribute("data-item-looks", /Establishment:azure:circle/);
+          for (const look of ["Location:ochre:diamond", "Person:indigo:square", "Incident:rose:diamond", "Vehicle:jade:triangle", "Visit:none:circle"]) {
+            await expect(canvas, look).toHaveAttribute("data-item-looks", new RegExp(look));
+          }
+          // The legend's mark for each type, in the same channel and shape.
+          const key = (type: string) => page.locator("#live-graph-legend-items li", { hasText: type }).locator(".live-graph__key");
+          await expect(key("Location")).toHaveAttribute("data-shape", "diamond");
+          await expect(key("Location")).toHaveAttribute("data-channel", "ochre");
+          const tokens = await page.evaluate(() => {
+            const style = getComputedStyle(document.getElementById("graph") as HTMLElement);
+            return { ochre: style.getPropertyValue("--ch-ochre").trim(), azure: style.getPropertyValue("--ch-azure").trim(), focus: style.getPropertyValue("--focus").trim() };
+          });
+          const rgb = (hex: string): string => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+          expect(await key("Location").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb(tokens.ochre));
+          // Sized by links on a small graph: Wing F (seven links) the largest, an item with one link the least.
+          await expect(canvas).toHaveAttribute("data-item-size-range", /^1\d(\.\d+)?-22$/);
+          // The drawing itself, read from its pixels inside the canvas (clear of its focus ring): the channels' colours are drawn, and the
+          // focus colour only once an item is chosen.
+          const counted = async (hexes: string[]): Promise<number[]> => {
+            const stage = await box(page, "#graph");
+            // The legend's own marks lie over the canvas in the same colours: set aside while the drawing is read.
+            await page.locator("#live-graph-legend").evaluate((el) => ((el as HTMLElement).style.visibility = "hidden"));
+            const shot = await page.screenshot({ clip: { x: stage.x + 8, y: stage.y + 8, width: stage.width - 16, height: stage.height - 16 } });
+            await page.locator("#live-graph-legend").evaluate((el) => ((el as HTMLElement).style.visibility = ""));
+            return page.evaluate(
+              async ({ png, wanted }) => {
+                const image = new Image();
+                image.src = `data:image/png;base64,${png}`;
+                await image.decode();
+                const c = document.createElement("canvas");
+                c.width = image.width;
+                c.height = image.height;
+                const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+                ctx.drawImage(image, 0, 0);
+                const px = ctx.getImageData(0, 0, c.width, c.height).data;
+                const near = wanted.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+                const counts = near.map(() => 0);
+                for (let i = 0; i < px.length; i += 4) {
+                  near.forEach((w, k) => {
+                    if (Math.abs((px[i] ?? 0) - (w[0] ?? 0)) <= 6 && Math.abs((px[i + 1] ?? 0) - (w[1] ?? 0)) <= 6 && Math.abs((px[i + 2] ?? 0) - (w[2] ?? 0)) <= 6) counts[k] = (counts[k] ?? 0) + 1;
+                  });
+                }
+                return counts;
+              },
+              { png: shot.toString("base64"), wanted: hexes },
+            );
+          };
+          const [ochreAt, azureAt, focusBefore] = await counted([tokens.ochre, tokens.azure, tokens.focus]);
+          expect(ochreAt, "the Locations drawn in ochre").toBeGreaterThan(30);
+          expect(azureAt, "the Establishment drawn in azure").toBeGreaterThan(30);
+          expect(focusBefore, "no halo before anything is chosen").toBeLessThan(5);
+          await canvas.focus();
+          await expect(canvas).toHaveAttribute("data-halo", "1");
+          await page.waitForTimeout(200);
+          const [, , focusAfter] = await counted([tokens.ochre, tokens.azure, tokens.focus]);
+          expect(focusAfter, "the item chosen haloed in the focus colour").toBeGreaterThan(30);
+        },
+        { ...WORLD, world: { around: {}, entityTypes: GAPS_ENTITY_TYPES } },
+      );
+    });
+
+    test(`GP14: with an item chosen the selection bar runs below the legend, never across it (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          await page.getByRole("application", { name: "The case's live graph" }).focus();
+          await expect(page.locator("#live-graph-selection")).toBeVisible();
+          await page.waitForTimeout(100);
+          const legend = await box(page, "#live-graph-legend");
+          const bar = await box(page, "#live-graph-selection");
+          expect(bottom(legend), "the legend ends above the bar").toBeLessThanOrEqual(bar.y);
+          // Move the legend stays whole inside it.
+          const move = await box(page, '#live-graph-legend button[data-action="legend-move"]');
+          expect(bottom(move)).toBeLessThanOrEqual(bottom(legend) + 1);
         },
         WORLD,
       );

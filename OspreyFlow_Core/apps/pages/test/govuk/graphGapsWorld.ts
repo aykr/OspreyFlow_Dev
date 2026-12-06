@@ -54,3 +54,15 @@ export const GAPS_SNAPSHOT = {
     e("ge20", "HAPPENED_AT", "g-search", "g-wing"),
   ],
 };
+
+/** The ontology's look for the types the world draws (`EntityTypeDef.channel` and `.shape`), as the owner's 17:08 look asks the canvas
+ * to draw them (item 2). Visit, Search, Group, Account and Document are left out, so a type the ontology does not name is drawn too. */
+export const GAPS_ENTITY_TYPES = [
+  { name: "Establishment", pole_class: "location", channel: "azure", shape: "circle" },
+  { name: "Location", pole_class: "location", channel: "ochre", shape: "pin" },
+  { name: "Person", pole_class: "person", channel: "indigo", shape: "square" },
+  { name: "Incident", pole_class: "event", channel: "rose", shape: "diamond" },
+  { name: "Device", pole_class: "object", channel: "plum", shape: "square" },
+  { name: "Endpoint", pole_class: "object", channel: "cyan", shape: "hexagon" },
+  { name: "Vehicle", pole_class: "object", channel: "jade", shape: "triangle" },
+];
