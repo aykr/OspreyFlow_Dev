@@ -31,7 +31,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { choicesOf } from "../batch5/support/read.js";
-import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
+import { account, adminConduit, MANAGE_ORGANISATION, MANAGE_PEOPLE } from "./adminPeopleConduit.js";
 import type { AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
 import { MANAGE_DASHBOARDS, dashboardsConduit } from "./adminDashboardsConduit.js";
 import type { DashboardsConduit } from "./adminDashboardsConduit.js";
@@ -162,13 +162,20 @@ describe("Admin › Organisation and units (R89)", () => {
     expect(north.status).toBe(200);
     expect(said(north.text)).toContain(UW.notRemovable);
     expect(mainOf(north.text)).not.toMatch(/<form\b/);
-    // Another unit is not counted for this administrator (review S1): its page says so, and Remove is offered as R89 has it today,
-    // the route checking emptiness (holding removal to Manage the organisation is task C3's, on this lane's FS8).
+    // Another unit is not counted for this administrator (review S1): its page says so.
     const south = await getAs(w, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
     expect(said(south.text)).toContain(UW.notCounted);
-    expect(said(south.text)).toContain(UW.uncounted);
-    // South's own administrator sees it counted, and empty: Remove is offered and done.
-    const s = await world(undefined, {}, SOUTH);
+    // C3 (R101): Remove is offered to a holder of Manage the organisation alone. South's own administrator without it sees South
+    // counted and empty, and is told who can remove it, with no form; a removal sent all the same is refused and said.
+    const plain = await world(undefined, {}, SOUTH);
+    const theirs = await getAs(plain, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
+    expect(said(theirs.text)).toContain(UW.onlyOrganisation);
+    expect(mainOf(theirs.text)).not.toMatch(/<form\b/);
+    const notTheirs = await postTo(plain, UNITS, { action: "remove", unit: SOUTH });
+    expect(notTheirs.status).toBe(403);
+    expect(said(notTheirs.text)).toContain(UW.onlyOrganisation);
+    // A holder sees it counted and empty: Remove is offered and done.
+    const s = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION], {}, SOUTH);
     const own = await getAs(s, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
     expect(said(own.text)).toContain(UW.removable);
     s.conduit.calls.splice(0);
@@ -176,10 +183,17 @@ describe("Admin › Organisation and units (R89)", () => {
     expect([gone.status, gone.headers["location"]]).toEqual([303, UNITS]);
     expect(writes(s.conduit)).toEqual([`DELETE /v1/admin/units/${encodeURIComponent(SOUTH)}`]);
     expect(said((await getAs(s, UNITS)).text)).toContain(UW.removed(SOUTH));
-    const refused = await postTo(w, UNITS, { action: "remove", unit: NORTH });
+    const refused = await postTo(await world([MANAGE_PEOPLE, MANAGE_ORGANISATION]), UNITS, { action: "remove", unit: NORTH });
     expect(refused.status).toBe(409);
     expect(said(refused.text)).toContain(UW.notEmpty);
     expect(await isNotFound(w, await getAs(w, `${UNITS}&unit=No%20such%20unit`))).toBe(true);
+  });
+
+  it("OU5: a holder of Manage the organisation sees every unit's people, datasets and cases counted (C3, R101)", async () => {
+    const w = await world([MANAGE_PEOPLE, MANAGE_ORGANISATION]);
+    const res = await getAs(w, UNITS);
+    expect(res.status).toBe(200);
+    expect(tableRows(res.text)).toEqual([`${NORTH} | 4 | 0 | 3`, `${SOUTH} | 0 | 0 | 0`]);
   });
 
   it("OU4: without manage_people the section and its writes are the page that is not there, and nothing is sent", async () => {

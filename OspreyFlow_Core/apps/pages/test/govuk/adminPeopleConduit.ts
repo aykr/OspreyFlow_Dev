@@ -223,6 +223,8 @@ export const ONE_TIME_CODE = "otc-0000-synthetic";
 
 /** The right the three routes ask for, and the refusal's body, as `require_right` words it. */
 export const MANAGE_PEOPLE = "manage_people";
+/** C3 (the owner's ruling R101): unit removal and every unit's counts. */
+export const MANAGE_ORGANISATION = "manage_organisation";
 export const REFUSAL = { detail: { error: "right_required", right: MANAGE_PEOPLE } };
 
 /** A person, as `PersonAccount` has them (every field of the model, `packages/schemas/admin.py`): the fields not named take the model's defaults. */
@@ -455,6 +457,8 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "Not authenticated" });
+      // C3 (R101): a removal is judged by Manage the organisation first, then Manage people, as `remove_unit_route` declares them.
+      if (oneUnit && !reader.rights.includes(MANAGE_ORGANISATION)) return send(403, { detail: { error: "right_required", right: MANAGE_ORGANISATION } });
       if (!reader.rights.includes(MANAGE_PEOPLE)) return send(403, REFUSAL);
       options.units = options.units ?? [...new Set(options.people.map((p) => p.org_unit).filter((u): u is string => typeof u === "string" && u !== ""))].sort();
       const key = (n: string): string => n.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
@@ -491,8 +495,9 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
       if (path === "/v1/admin/units") {
         if (options.units_answer) return send(options.units_answer.status, options.units_answer.body);
         return send(200, {
-          // Review S1: only the administrator's own unit is counted; another unit is named, its counts null.
-          units: listed.map((name) => name === unitOfReader(reader)
+          // Review S1: only the administrator's own unit is counted; another unit is named, its counts null. A holder of Manage the
+          // organisation sees every unit counted (C3, R101).
+          units: listed.map((name) => name === unitOfReader(reader) || reader.rights.includes(MANAGE_ORGANISATION)
             ? { name, people: options.people.filter((p) => p.org_unit === name).length, datasets: 0, cases: (options.cases ?? []).filter((c) => c.unit === name).length }
             : { name, people: null, datasets: null, cases: null }),
           not_on_the_list: options.people.filter((p) => !listed.includes(p.org_unit ?? "")).map((p) => ({ id: p.id, name: p.name, unit: p.org_unit ?? null })),
