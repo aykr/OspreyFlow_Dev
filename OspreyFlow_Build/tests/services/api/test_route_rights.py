@@ -317,6 +317,7 @@ ROUTE_RIGHTS = {
     "admin_cases_route": "administer_system",
     "person_reach_route": "manage_people",
     # The owner's answer to Q2 (ADR-052 Amendment 14): Admin › Dashboards chooses each one's cases.
+    "read_dashboard_route": "manage_dashboards",
     "dashboard_cases_route": "manage_dashboards",
     "choose_dashboard_cases_route": "manage_dashboards",
     "add_admin_connection": "administer_system",

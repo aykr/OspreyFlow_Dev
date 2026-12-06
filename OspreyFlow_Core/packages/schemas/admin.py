@@ -150,6 +150,10 @@ class DashboardIdentity(BaseModel):
     #: has not yet finished deleting it, so the four figures above are left out (they would be
     #: worked out from rows the stamp hides). Removing it again finishes it.
     removal_pending: bool = False
+    #: The live cases chosen for it to read (ADR-052 Amendment 14), by name only, newest first, for
+    #: an administrator of its own unit; None for another unit's dashboard, which says neither which
+    #: cases it reads nor how many (FE10; rules 3 and 7). Never a case id.
+    cases_read: list[str] | None = None
 
 
 class RegisteredDashboard(BaseModel):

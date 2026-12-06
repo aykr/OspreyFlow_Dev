@@ -20465,6 +20465,42 @@ async def _dashboard_of_your_unit(
     return found
 
 
+async def _cases_read(
+    dashboard: DashboardIdentity, principal: Principal, investigations: InvestigationStore
+) -> list[str] | None:
+    """The live cases chosen for a dashboard, by name, newest first, when it is of the reader's own
+    unit (the cases route's gate, `_dashboard_of_your_unit`); None for another unit's, so that the
+    list says neither its cases nor how many (FE10; rules 3 and 7)."""
+    if not unit_among(dashboard.org_unit, principal):
+        return None
+    chosen = await investigations.dashboard_choices(dashboard.account_id)
+    unit = [dashboard.org_unit] if dashboard.org_unit else []
+    return [case.name for case, _ in await investigations.admin_cases_of(unit) if case.id in chosen]
+
+
+@app.get(
+    "/v1/admin/dashboards/{client_id}",
+    dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))],
+)
+async def read_dashboard_route(
+    client_id: str,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> DashboardIdentity:
+    """One dashboard of the administrator's own unit: its clearance, its unit and the cases it reads
+    (FE10, for the page that chooses them). Another unit's, and one that is not registered, are the
+    same 404 (rule 3)."""
+    dashboard = await _dashboard_of_your_unit(client_id, principal, identity_admin)
+    read = dashboard.model_copy(
+        update={"cases_read": await _cases_read(dashboard, principal, investigations)}
+    )
+    await audit.record(principal=principal, action="read_dashboard",
+                       resolved_query={"client_id": client_id}, result_cardinality=1)  # fmt: skip
+    return read
+
+
 @app.get(
     "/v1/admin/dashboards/{client_id}/cases",
     dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))],
@@ -20536,15 +20572,19 @@ async def list_dashboards_route(
     principal: PrincipalDep,
     identity_admin: IdentityAdminDep,
     freshness: ReportFreshnessDep,
+    investigations: InvestigationsDep,
     audit: AuditDep,
 ) -> list[DashboardIdentity]:
     """Each dashboard identity, with how fresh its figures are in the reporting mart (aggregates
-    only: never which cases it reads)."""
+    only), and for a dashboard of the reader's own unit the cases chosen for it, by name (FE10:
+    another unit's says neither which nor how many; never a case id)."""
     pulled = await freshness.by_dashboard()
-    dashboards = [
-        d.model_copy(update=pulled[d.client_id].model_dump()) if d.client_id in pulled else d
-        for d in await identity_admin.list_dashboards()
-    ]
+    dashboards = []
+    for d in await identity_admin.list_dashboards():
+        fresh = d.model_copy(update=pulled[d.client_id].model_dump()) if d.client_id in pulled else d
+        dashboards.append(fresh.model_copy(
+            update={"cases_read": await _cases_read(d, principal, investigations)}
+        ))  # fmt: skip
     await audit.record(principal=principal, action="list_dashboards", resolved_query={},
                        result_cardinality=len(dashboards))  # fmt: skip
     return dashboards
