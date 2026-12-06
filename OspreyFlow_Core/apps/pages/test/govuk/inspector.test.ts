@@ -175,12 +175,14 @@ describe("the inspector's view model, which the module and the server both draw"
       asks: [],
     });
     const said = inspectionText(view).join("\n");
-    expect(view.heading).toBe("Harbour Freight Ltd, Organisation");
+    // PV-GRAPH item 5: "Type: name", its marking beside it, and its name said as a fact after its type (IG1, IG2).
+    expect(view.heading).toBe("Organisation: Harbour Freight Ltd");
+    expect(view.marking).toBe("OFFICIAL");
     const details = view.parts.find((p) => p.id === "details");
     expect(details?.facts).toEqual([
       { term: "Type", value: "Organisation" },
-      { term: "Marking", value: "OFFICIAL" },
       { term: "Name", value: "Harbour Freight Ltd" },
+      { term: "Marking", value: "OFFICIAL" },
       { term: "Registered number", value: "08812345" },
     ]);
     for (const hidden of ["Site ref", "depot:north:7", "Event id", "evt-1", "Message id", "n-supplier"]) expect(said).not.toContain(hidden);

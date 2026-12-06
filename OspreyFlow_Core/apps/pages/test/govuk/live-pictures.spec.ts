@@ -182,6 +182,26 @@ test.describe("an entity's own picture on the live graph", () => {
     await expect(page.locator("#live-graph-picture-now")).toHaveText("This item has a picture of its own.");
   }));
 
+  // PV-GRAPH item 5 (the final prototype's graph screen; the owner's look at 17:08, item 3): the form is folded behind Add a picture, so
+  // the item's facts lead the column; Set picture… from the item's menu opens it and puts the focus on the file.
+  test("GP5p: an item chosen shows Add a picture folded, its form hidden; Add a picture by Enter opens it; Set picture… opens it too", run(async (page) => {
+    await walkTo(page, "Pier office");
+    await expect(part(page)).toBeVisible();
+    const fold = page.locator("#live-graph-picture-add");
+    await expect(fold.locator("summary")).toHaveText("Add a picture");
+    await expect(fold).toHaveJSProperty("open", false);
+    for (const hidden of ["Picture file", "Legal basis"]) await expect(page.getByLabel(hidden), hidden).toBeHidden();
+    await expect(page.getByRole("button", { name: "Set picture" })).toBeHidden();
+    await fold.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Picture file")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(fold).toHaveJSProperty("open", false);
+    await canvasOf(page).focus();
+    await setPictureFromMenu(page);
+    await expect(fold).toHaveJSProperty("open", true);
+  }));
+
   test("GW147: no legal basis is said on the form, and nothing is sent", run(async (page, server) => {
     await walkTo(page, "Pier office");
     await setPictureFromMenu(page);

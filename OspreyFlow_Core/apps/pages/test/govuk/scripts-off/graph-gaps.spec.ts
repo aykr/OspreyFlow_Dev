@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import { GAPS_SNAPSHOT } from "../graphGapsWorld.js";
 import { buildPackedAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { openLive, withLive } from "../liveGraphServer.js";
+import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -33,6 +33,25 @@ test("GO3: How to use the graph opens by Enter with no script and says what Draw
       for (const selector of ["#live-graph-jumps", "#live-graph-help"]) await expect(page.locator(selector), selector).toBeHidden();
     },
     { snapshots: [GAPS_SNAPSHOT] },
+  );
+});
+
+// PV-GRAPH item 5: the server's Inspector for an item named in the address (`&node=`) has the prototype's row of links, and each is a
+// plain link followed by Enter with no script.
+test("GO5: the server's Inspector has Show on the map, Relationships and Neighbourhood risk; Relationships by Enter is the Find connections form", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, `${LIVE_PATH}&node=g-prison`);
+      const row = page.locator("#inspector .inspector__jumps");
+      await expect(row.getByRole("link")).toHaveText(["Show on the map", "Relationships", "Neighbourhood risk"]);
+      await expect(row.getByRole("link", { name: "Show on the map" })).toHaveAttribute("href", /^\/cases\/map\?case=[^&]+&graph=now$/);
+      await row.getByRole("link", { name: "Relationships" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/connections\?case=[^&]+$/);
+      await expect(page.locator("#connections-from")).toBeVisible();
+    },
+    { snapshots: [GAPS_SNAPSHOT], rights: ["investigate", "trace_ownership"] },
   );
 });
 

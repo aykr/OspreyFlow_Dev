@@ -30,7 +30,7 @@ export async function buildScratchAssets(): Promise<Assets> {
   return { dir, manifest: built.manifest };
 }
 
-/** As `buildScratchAssets`, with the GOV.UK pack's stylesheet joined in as `scripts/build.mjs` joins it (the pinned rows, the frame's
+/** As `buildScratchAssets`, with the GOV.UK pack's stylesheet joined in as `apps/pages/scripts/build.mjs` joins it (the pinned rows, the frame's
  * own rules): for a walk that measures the page's layout as a deployment draws it (the Preview's graph gaps, 6 December 2026). */
 export async function buildPackedAssets(): Promise<Assets> {
   const dir = mkdtempSync(join(tmpdir(), "ospreyflow-pages-govuk-packed-"));

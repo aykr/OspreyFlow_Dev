@@ -328,6 +328,25 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
     expect(mainText(res.text)).toContain(refusalWords(401, undefined, ""));
   });
 
+  it("EX23 (PV-GRAPH item 5): the Inspector's Relationships: the form with From filled in, only the case's gate asked, nothing matched", async () => {
+    const w = await world();
+    w.conduit.calls.splice(0);
+    const res = await getAs(w, q(ROUTE_CASE, { from_name: "R. Halloran" }));
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('id="connections-from" name="from_name"');
+    expect(res.text).toMatch(/id="connections-from"[^>]*value="R\. Halloran"/);
+    expect(res.text).toMatch(/id="connections-to"[^>]*value=""/);
+    expect(calls(w.conduit)).toEqual([GATE(ROUTE_CASE), ...CASE_FRAME_READS]);
+    expect(structureProblems(res.text, [FORM])).toEqual([]);
+    // A To alone, or a From with an end chosen, is still not an address the page takes.
+    const unknown = await getAs(w, NOWHERE);
+    for (const extra of [{ to_name: "clearwater" }, { from_name: "halloran", from: "r-halloran" }] as Record<string, string>[]) {
+      w.conduit.calls.splice(0);
+      expect(refusalProblems(await getAs(w, q(ROUTE_CASE, extra)), unknown), JSON.stringify(extra)).toEqual([]);
+      expect(calls(w.conduit), JSON.stringify(extra)).toEqual([]);
+    }
+  });
+
   it("EX18: each step is whole in structure, needs no script, and its stops come in order", async () => {
     const w = await world();
     for (const step of [{}, { from_name: "halloran", to_name: "clearwater", step: "match" }, FIND("r-halloran", "r-clearwater", { upto: "3" }), FIND("r-halloran", "r-lonely")]) {

@@ -7,6 +7,8 @@
 //  - Draw your graph not green; the bar's controls loose over more than two rows; help text, the three jumps or the
 //    keyboard help shown on the page rather than behind "How to use the graph"                                     -> GP3 (item 3)
 //  - the legend cut off by the canvas's edge, Move the legend cut, a type or a link kind with no count beside it     -> GP4 (item 4)
+//  - the Inspector not "Type: name" with its marking, without its name and source, its links counted not named, or
+//    without the row of Show on the map, Relationships and Neighbourhood risk under its heading                    -> GP5 (item 5)
 //  - the canvas a strip, not filling the window beside the column on a first view                                  -> GP6 (item 6)
 //  - a pinned row printed in place over the content; the side column printed beside the graph, not after it      -> GP7 (item 7)
 import { expect, test } from "@playwright/test";
@@ -136,6 +138,40 @@ for (const width of [1280, 1440]) {
           await rows();
         },
         WORLD,
+      );
+    });
+
+    test(`GP5: the Inspector as the prototype draws it: "Type: name" and its marking, its facts, Links in this case, the row of links (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const canvas = page.getByRole("application", { name: "The case's live graph" });
+          await canvas.focus();
+          await expect(canvas).toHaveAttribute("data-selected", "1");
+          const inspector = page.locator("#inspector");
+          await expect(page.locator("#inspector-heading")).toHaveText("Establishment: Fenwick Moor Prison");
+          await expect(inspector.locator(".inspector__marking")).toHaveText("OFFICIAL");
+          const facts = inspector.locator('[data-part="details"] dt');
+          await expect(facts).toHaveText(["Type", "Name", "Marking", "Source"]);
+          await expect(inspector.locator('[data-part="links"] summary')).toHaveText("Links in this case (3)");
+          await expect(inspector.locator('[data-part="links"] li')).toHaveText(["Part of: Wing F", "Part of: Yard 03", "Part of: Yard 04"]);
+          await expect(inspector.locator('[data-part="links"] li a')).toHaveText(["Wing F", "Yard 03", "Yard 04"]);
+          const jumps = inspector.locator(".inspector__jumps a");
+          await expect(jumps).toHaveText(["Show on the map", "Relationships", "Neighbourhood risk"]);
+          // The row under the heading and the lead row, above the parts, and inside the side column.
+          const side = await box(page, '[data-panel-frame="side"]');
+          const row = await box(page, ".inspector__jumps");
+          expect(row.y).toBeGreaterThan((await box(page, "#inspector-heading")).y);
+          expect(bottom(row)).toBeLessThanOrEqual((await box(page, '#inspector [data-part="details"]')).y + 1);
+          expect(right(row)).toBeLessThanOrEqual(right(side) + 1);
+          // The prototype's one line of links: all three on one row in the column.
+          const tops = new Set<number>();
+          for (const jump of await jumps.all()) tops.add(Math.round(((await jump.boundingBox())?.y ?? 0) / 8));
+          expect(tops.size).toBeLessThanOrEqual(2);
+        },
+        { ...WORLD, rights: ["investigate", "trace_ownership"] },
       );
     });
 

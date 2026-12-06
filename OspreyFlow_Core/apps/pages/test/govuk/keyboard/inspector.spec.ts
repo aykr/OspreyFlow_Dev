@@ -47,7 +47,7 @@ test("IK1 (IN16): a part of the inspector folds and opens again by keyboard", as
       await live(page, base);
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
       const summary = part(page, "details").locator("summary");
       await tabTo(page, summary);
       await expect(part(page, "details")).toHaveJSProperty("open", true);
@@ -313,8 +313,8 @@ test("IK12 (IN44): Tab to Neighbourhood risk in the inspector, Enter, and the ri
       await live(page, base);
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
-      const link = page.locator('#inspector [data-part="risk"]').getByRole("link", { name: "Neighbourhood risk of Harbour Freight Ltd" });
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      const link = page.locator("#inspector .inspector__jumps").getByRole("link", { name: "Neighbourhood risk of Harbour Freight Ltd" });
       await tabTo(page, link);
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Neighbourhood risk");
@@ -337,7 +337,7 @@ test("IK13 (FE4, R97): Provenance beside Expand opens the item's own Provenance 
       await live(page, base);
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
       // The part folded first, so what is proved is that the button opens it, not that it was open.
       await tabTo(page, part(page, "provenance").locator("summary"));
       await page.keyboard.press("Enter");
@@ -364,7 +364,7 @@ test("IK14 (FE4, R97): an Editor's Expand in the Inspector, first and green, by 
       await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
-      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
       const before = Number(await canvasOf(page).getAttribute("data-drawn-items"));
       const buttons = page.locator("#inspector .inspector__lead button");
       await expect(buttons).toHaveText(["Expand", "Provenance"]);
@@ -376,6 +376,64 @@ test("IK14 (FE4, R97): an Editor's Expand in the Inspector, first and green, by 
       registerCovered("INSPECTOR_ACTIONS", "expand-a-node-from-the-inspector-by-keyboard");
     },
     { snapshots: [DEPOT], inspector: DEPOT_WORLD, level: "editor", world: { around: { sup: { OWNS: 2 } } } },
+  );
+});
+
+// PV-GRAPH item 5 (the final prototype's graph screen; the owner's look at 17:08, item 3): Links in this case, each item a way to it, and the
+// row of links under the heading, by Tab and Enter.
+test("IK15 (PV-GRAPH 5): an item named in Links in this case, by Tab and Enter, is chosen on the graph and shown in the Inspector", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      await expect(part(page, "links").locator("summary")).toHaveText("Links in this case (2)");
+      await tabTo(page, part(page, "links").getByRole("link", { name: "Show White van in the Inspector" }));
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#inspector-heading")).toHaveText("Vehicle: White van");
+      await expect(page.locator("#live-graph-panel-label")).toHaveText("White van");
+      // Chosen in place: no new page was opened.
+      await expect(page).toHaveURL(new RegExp(`${LIVE_PATH.replace("?", "\\?")}$`));
+      registerCovered("INSPECTOR_ACTIONS", "choose-a-linked-item-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+  );
+});
+
+test("IK16 (PV-GRAPH 5): Relationships under the heading, by Tab and Enter, opens Find connections with From filled in", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      await tabTo(page, page.locator("#inspector .inspector__jumps").getByRole("link", { name: "Relationships of Harbour Freight Ltd" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/connections\?case=k-harbour&from_name=Harbour%20Freight%20Ltd$/);
+      await expect(page.locator("#connections-from")).toHaveValue("Harbour Freight Ltd");
+      registerCovered("INSPECTOR_ACTIONS", "open-an-items-relationships-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+  );
+});
+
+test("IK17 (PV-GRAPH 5): Show on the map under the heading, by Tab and Enter, opens the graph's map", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
+      await tabTo(page, page.locator("#inspector .inspector__jumps").getByRole("link", { name: "Show on the map: Harbour Freight Ltd" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/map\?case=k-harbour&graph=now$/);
+      registerCovered("INSPECTOR_ACTIONS", "show-an-item-on-the-map-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
   );
 });
 
