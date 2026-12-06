@@ -15,6 +15,7 @@ import socket
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -53,23 +54,61 @@ _CLOUD_CLI = {"aws": ("aws", "AWS"), "azure": ("az", "Azure")}
 #: ADR-114 decision 3) from beside this file: the CLI is installed editable from its checkout
 #: (`install.sh`), whose `packages/schemas/` holds the one catalogue the deployment reads.
 CATALOGUE_FILE = Path(__file__).resolve().parents[2] / "packages/schemas/model_catalogue.yaml"
-_CATALOGUE: dict[str, Any] = yaml.safe_load(CATALOGUE_FILE.read_text(encoding="utf-8"))
 
 
-def _catalogue_entry(name: str) -> dict[str, Any]:
-    return next(m for m in _CATALOGUE["models"] if m["name"] == name)
+class CatalogueUnreadable(Exception):
+    """The model catalogue could not be read: said in words where a check needs it."""
 
 
-#: ADR-135 Amendment 1 decision 3: the extraction model on an NVIDIA GPU when `osprey.yaml` names
-#: none, the catalogue's GPU default (`schemas.deployment.GPU_EXTRACTION_MODEL` reads the same).
-GPU_EXTRACTION_MODEL: str = _CATALOGUE["gpu_defaults"]["extraction"]
-#: The model named when the GPU is too small: the catalogue's default without one.
-SMALLER_EXTRACTION_MODEL: str = _CATALOGUE["defaults"]["extraction"]
-#: Decision 4: the GPU memory the GPU model asks for, the catalogue's `needs_gpu_gb` for it; below
-#: it, a warning naming the smaller model. For the 14b, 14 GiB as measured on the first server, 4
-#: November 2026: at 32k context with its KV cache at q8_0 it used 12.0 GiB of the GPU
-#: (`nvidia-smi`), and Ollama reported 14 GB.
-MIN_GPU_MEMORY_GIB: int = _catalogue_entry(GPU_EXTRACTION_MODEL)["needs_gpu_gb"]
+@cache
+def _catalogue() -> dict[str, Any]:
+    """The catalogue, read the first time a GPU check needs it and never when the CLI starts (the
+    review of M step 1, S4), so a missing or broken file stops nothing else."""
+    try:
+        document = yaml.safe_load(CATALOGUE_FILE.read_text(encoding="utf-8"))
+        document["gpu_defaults"]["extraction"]
+        return dict(document)
+    except (OSError, yaml.YAMLError, TypeError, KeyError) as exc:
+        raise CatalogueUnreadable(
+            f"The model catalogue ({CATALOGUE_FILE}) could not be read ({type(exc).__name__}), so "
+            "the GPU's model is not known. The checkout is incomplete: fetch it again (git status "
+            "in the product folder shows what is missing)."
+        ) from exc
+
+
+def gpu_extraction_model() -> str:
+    """ADR-135 Amendment 1 decision 3: the extraction model on an NVIDIA GPU when `osprey.yaml`
+    names none, the catalogue's GPU default (`schemas.deployment.GPU_EXTRACTION_MODEL` reads the
+    same)."""
+    return str(_catalogue()["gpu_defaults"]["extraction"])
+
+
+def smaller_extraction_model() -> str:
+    """The model named when the GPU is too small: the catalogue's default without one."""
+    return str(_catalogue()["defaults"]["extraction"])
+
+
+def min_gpu_memory_gib(model: str) -> int | None:
+    """Decision 4: the GPU memory `model` asks for, the catalogue's `needs_gpu_gb`; below it, a
+    warning naming the smaller model. For the 14b, 14 GiB as measured on the first server, 4
+    November 2026: at 32k context with its KV cache at q8_0 it used 12.0 GiB of the GPU
+    (`nvidia-smi`), and Ollama reported 14 GB."""
+    entry = next((m for m in _catalogue()["models"] if m["name"] == model), None)
+    needs = entry.get("needs_gpu_gb") if entry else None
+    return int(needs) if needs else None
+
+
+def __getattr__(name: str) -> object:
+    """The three values as the module's names, read when asked (PEP 562), never at import."""
+    if name == "GPU_EXTRACTION_MODEL":
+        return gpu_extraction_model()
+    if name == "SMALLER_EXTRACTION_MODEL":
+        return smaller_extraction_model()
+    if name == "MIN_GPU_MEMORY_GIB":
+        return min_gpu_memory_gib(gpu_extraction_model())
+    raise AttributeError(name)
+
+
 #: One line per GPU — its name, its memory in MiB and the driver's version — as the test server's
 #: answered: `NVIDIA GeForce RTX 5060 Ti, 16311, 595.99.02`.
 NVIDIA_SMI_QUERY = ("--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits")
@@ -85,9 +124,11 @@ _DRIVER_FIX = (
 @dataclass(frozen=True)
 class GpuPlan:
     """ADR-135 Amendment 1: the local engine on an NVIDIA GPU, and the extraction model it will run
-    there (the 14b, unless `osprey.yaml` names another)."""
+    there (the catalogue's GPU default, unless `osprey.yaml` names another). `unreadable` says why
+    the catalogue could not be read, where the plan needed it."""
 
-    extraction: str = GPU_EXTRACTION_MODEL
+    extraction: str
+    unreadable: str | None = None
 
 
 def gpu_plan(config: Mapping[str, object]) -> GpuPlan | None:
@@ -98,7 +139,12 @@ def gpu_plan(config: Mapping[str, object]) -> GpuPlan | None:
         return None
     models = config.get("models")
     named = models.get("extraction") if isinstance(models, Mapping) else None
-    return GpuPlan(str(named) if named else GPU_EXTRACTION_MODEL)
+    if named:
+        return GpuPlan(str(named))
+    try:
+        return GpuPlan(gpu_extraction_model())
+    except CatalogueUnreadable as exc:
+        return GpuPlan("", unreadable=str(exc))
 
 
 @dataclass(frozen=True)
@@ -923,18 +969,28 @@ def gpu_checks(probes: Probes, plan: GpuPlan) -> list[Check]:
                       _DRIVER_FIX)
             )  # fmt: skip
     checks.append(_gpu_docker_check(probes))
-    if gpus and plan.extraction == GPU_EXTRACTION_MODEL:
+    if plan.unreadable is not None:
+        checks.append(Check("gpu-memory", False, plan.unreadable))
+        return checks
+    try:
+        gpu_model = gpu_extraction_model()
+        needs = min_gpu_memory_gib(gpu_model) if plan.extraction == gpu_model else None
+        smaller = smaller_extraction_model()
+    except CatalogueUnreadable as exc:
+        checks.append(Check("gpu-memory", False, str(exc)))
+        return checks
+    if gpus and needs is not None:
         total = sum(gib for _, gib, _ in gpus)
-        enough = total >= MIN_GPU_MEMORY_GIB
+        enough = total >= needs
         checks.append(
             Check(
                 "gpu-memory",
                 True,
-                f"The GPU has {total:.1f} GiB of memory; {GPU_EXTRACTION_MODEL} asks for at least "
-                f"{MIN_GPU_MEMORY_GIB} GiB" + ("." if enough else ", so it would run partly on "
+                f"The GPU has {total:.1f} GiB of memory; {gpu_model} asks for at least "
+                f"{needs} GiB" + ("." if enough else ", so it would run partly on "
                 "the CPU."),
                 "" if enough else f"Name the smaller model, which runs on this GPU: "
-                f"models.extraction: {SMALLER_EXTRACTION_MODEL} in osprey.yaml (then ospreyflow "
+                f"models.extraction: {smaller} in osprey.yaml (then ospreyflow "
                 "apply).",
                 warn=not enough,
             )
