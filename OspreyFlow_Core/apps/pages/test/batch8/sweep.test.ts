@@ -61,7 +61,7 @@ const RIGHT_REQUIRED = { detail: { error: "right_required", right: "investigate"
 const NO_INVESTIGATE: Answer = {
   request: "GET /v1/me/rights",
   status: 200,
-  body: { rights: ["administer_system", "remove_case", "work_cases", "edit_graph", "trace_ownership", "draw_on_boards", "extract_files"] },
+  body: { rights: ["administer_system", "remove_case", "work_cases", "edit_graph", "trace_ownership", "submit_data", "extract_files"] },
 };
 
 /** The recordings the pages of one case are answered from, each with the names it is made `c-harbour`'s by. The first answer for a

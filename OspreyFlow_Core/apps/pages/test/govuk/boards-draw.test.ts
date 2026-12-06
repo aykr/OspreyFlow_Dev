@@ -129,7 +129,7 @@ interface WorldOptions extends Partial<Omit<BoardsConduitOptions, "readers">> {
   as?: string;
 }
 
-const BOTH = ["investigate", "draw_on_boards"];
+const BOTH = ["investigate", "submit_data"];
 
 async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
@@ -942,7 +942,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     const routes: [string, string][] = [["POST", `${base}/boards/b-quay/items`], ["POST", `${base}/boards/b-quay/links`], ["PATCH", `${base}/board-items/i-tall`], ["POST", `${base}/board-items/i-tall/withdraw`]];
     for (const [method, path] of routes) {
       expect((await ask(w.conduit, undefined, method, path)).status).toBe(401);
-      expect(await ask(unrighted.conduit, unrighted.reader.token, method, path.replace(CASE, "c-none"), { _csrf: "t" })).toEqual({ status: 403, body: rightRefusal("draw_on_boards") });
+      expect(await ask(unrighted.conduit, unrighted.reader.token, method, path.replace(CASE, "c-none"), { _csrf: "t" })).toEqual({ status: 403, body: rightRefusal("submit_data") });
       expect(await ask(w.conduit, w.reader.token, method, path.replace(CASE, "c-none"), { _csrf: "t" })).toEqual({ status: 404, body: NOT_FOUND_CASE });
       expect(await ask(viewer.conduit, viewer.reader.token, method, path, { _csrf: "t" })).toEqual({ status: 403, body: LEVEL_REFUSAL });
       expect((await ask(w.conduit, w.reader.token, method === "PATCH" ? "POST" : "PATCH", path)).status).toBe(405);

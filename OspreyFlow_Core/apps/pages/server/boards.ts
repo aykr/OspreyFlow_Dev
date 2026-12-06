@@ -6,7 +6,7 @@
  *   GET  /cases/boards?case=<id>                              the case's boards the reader may see
  *                                                             (`GET /v1/investigations/{id}/boards`) as a table, then the person's
  *                                                             rights (`GET /v1/me/rights`): "New drawing board" when they hold
- *                                                             `draw_on_boards` and `investigate`
+ *                                                             `submit_data` and `investigate` (R94, R127 Q3; FC8)
  *   GET  /cases/boards?case=<id>&board=<id>                   one board (`GET /v1/investigations/{id}/boards/{board_id}`) as a
  *                                                             picture (`views/boardPicture.ts`, slice GG4e1) above three tables;
  *                                                             share and delete when it says `may_draw`
@@ -20,8 +20,9 @@
  * The board's drawn watches and its matches, decided by form, are `boardsMatches.ts`'s (slice GG4f1): a board itself then reads its
  * matches, the case's drawn watches and `/v1/me` once each, after the board, and a part that cannot be read says so. A drawn item's picture
  * is `boardsPictures.ts`'s (slice GG4f2): a board reads its pictures once more and shows each through the forwarder; the page takes an
- * upload (`upload: true`), a multipart post read by `upload.ts` with the anti-forgery token as its first part. *Promote…* and *Promotions
- * from this board* are `boardsPromote.ts`'s (slice GG4f3): a board reads its promotions once more, and the sheet is `&promote=1`.
+ * upload (`upload: true`), a multipart post read by `upload.ts` with the anti-forgery token as its first part. *Promotions from this
+ * board* (slice GG4f3): a board reads its promotions once more, those in flight still decided (R127 Q2). The *Promote…* sheet went
+ * with `promote_to_dataset` (FC8; R127 Q3): each item drawn is submitted data, and `&promote=1` is a path nothing serves.
  *
  * One page with the case and the board in its query, under the cases page and in the query form it uses, not
  * `/cases/{case_id}/boards/{board_id}`: a page's path is a plain path and one page is one row in a tree (`pages.ts`, decision 6).
@@ -64,7 +65,6 @@ import { DRAW_ACTIONS, drawGet, drawPost, drawingAsked } from "./boardsDraw.js";
 import type { DrawContext } from "./boardsDraw.js";
 import { decideGet, decidePost, decidingAsked } from "./boardsMatches.js";
 import { choosePost, pictureAsked, pictureGet, uploadPost } from "./boardsPictures.js";
-import { promoteAsked, promoteGet, promotePost } from "./boardsPromote.js";
 import { formKind } from "./csrf.js";
 import { drainBody } from "./upload.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
@@ -205,9 +205,8 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   // A picture page (slice GG4f2), one page value at a time.
   const picture = oneBoard ? pictureAsked(req.query) : req.query["picture"] !== undefined ? undefined : null;
   if (picture === undefined || (picture !== null && (drawing !== null || deciding !== null || asked !== undefined))) return notFound(res);
-  // The promotion sheet (slice GG4f3), one page value at a time.
-  const promoting = oneBoard ? promoteAsked(req.query) : req.query["promote"] !== undefined ? undefined : null;
-  if (promoting === undefined || (promoting !== null && (drawing !== null || deciding !== null || picture !== null || asked !== undefined))) return notFound(res);
+  // The promotion sheet's old address (slice GG4f3), gone with `promote_to_dataset` (FC8): a path nothing serves, never the board.
+  if (req.query["promote"] !== undefined) return notFound(res);
   const { back, unreadable, ended } = answers(res, oneBoard ? BOARDS_WORDS.about : BOARDS_WORDS.listTitle, caseId, oneBoard);
   const conduit = await conduitAs(req, unreadable);
   if (conduit === undefined) return;
@@ -245,7 +244,6 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   if (drawing !== null) return drawGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, drawing);
   if (deciding !== null) return decideGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, deciding);
   if (picture !== null) return pictureGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view, picture);
-  if (promoting !== null) return promoteGet(drawContext(req, res, conduit, caseId, boardId as string, unreadable, ended), view);
   if (asked === "confirm") {
     // A delete is offered to whoever may draw on the board, and its page to no one else.
     if (view.own === undefined) return notFound(res);
@@ -316,14 +314,6 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
     const conduit = await conduitAs(req, unreadable);
     if (conduit === undefined) return;
     return drawPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended), action);
-  }
-  // A promotion (slice GG4f3): the board's own address and no other.
-  if (action === "promote") {
-    if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
-    const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
-    const conduit = await conduitAs(req, unreadable);
-    if (conduit === undefined) return;
-    return promotePost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
   }
   // A choice of one of the board's own pictures (slice GG4f2): the board's own address and no other.
   if (action === "choose-picture") {

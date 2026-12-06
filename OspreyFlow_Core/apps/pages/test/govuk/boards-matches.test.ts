@@ -98,7 +98,7 @@ interface WorldOptions extends Partial<Omit<BoardsConduitOptions, "readers">> {
 async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const { rights, viewerCases, clearance, ...rest } = options;
-  const reader: Reader = { token, id: ALEX, unit: UNIT, rights: rights ?? ["investigate", "draw_on_boards"], cases: [CASE], viewerCases: viewerCases ?? [], clearance: clearance ?? "OFFICIAL-SENSITIVE" };
+  const reader: Reader = { token, id: ALEX, unit: UNIT, rights: rights ?? ["investigate", "submit_data"], cases: [CASE], viewerCases: viewerCases ?? [], clearance: clearance ?? "OFFICIAL-SENSITIVE" };
   const conduitOptions: BoardsConduitOptions = { readers: [reader], cases: [{ id: CASE, owning_unit: UNIT }], boards: BOARDS, items: ITEMS, links: [], matches: MATCHES, unwatched: ["d-tall"], ...rest };
   const conduit = await boardsConduit(conduitOptions);
   conduits.push(conduit);
@@ -443,7 +443,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     const unrighted = await world({ rights: [] });
     expect(await ask(unrighted.reader.token, "GET", matches.replace(w.conduit.url, ""))).toEqual({ status: 401, body: { detail: "token is missing required claim: subject ('sub')" } });
     expect((await fetch(`${unrighted.conduit.url}${matches}`, { headers: { Authorization: `Bearer ${unrighted.reader.token}` } })).status).toBe(403);
-    expect(await (await fetch(`${unrighted.conduit.url}${matches}`, { method: "POST", headers: { Authorization: `Bearer ${unrighted.reader.token}`, "Content-Type": "application/json" }, body: JSON.stringify({ _csrf: "t" }) })).json()).toEqual(rightRefusal("draw_on_boards"));
+    expect(await (await fetch(`${unrighted.conduit.url}${matches}`, { method: "POST", headers: { Authorization: `Bearer ${unrighted.reader.token}`, "Content-Type": "application/json" }, body: JSON.stringify({ _csrf: "t" }) })).json()).toEqual(rightRefusal("submit_data"));
     const viewer = await world({ viewerCases: [CASE] });
     expect((await fetch(`${viewer.conduit.url}${matches}`, { headers: { Authorization: `Bearer ${viewer.reader.token}` } })).status).toBe(200);
     expect(await (await fetch(`${viewer.conduit.url}${matches}`, { method: "POST", headers: { Authorization: `Bearer ${viewer.reader.token}`, "Content-Type": "application/json" }, body: JSON.stringify(good) })).json()).toEqual(LEVEL_REFUSAL);

@@ -62,9 +62,9 @@ export const DRAW_BOARD_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GL
 export const CONFIRM_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const EMPTY_PATH = `/cases/boards?case=${CASE}&board=k-empty`;
 /** The rights of a person who may make, share and delete boards. */
-export const DRAWS = ["investigate", "draw_on_boards"];
+export const DRAWS = ["investigate", "submit_data"];
 /** The rights of a person who may also promote from a board (slice GG4f3). */
-export const PROMOTES = ["investigate", "draw_on_boards", "promote_to_dataset"];
+export const PROMOTES = ["investigate", "submit_data"];
 
 /** The boards, items and links the service is started against. */
 export interface BoardsWorld {

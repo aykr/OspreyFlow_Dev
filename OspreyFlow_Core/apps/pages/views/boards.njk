@@ -4,7 +4,6 @@
       - `boards/list.njk`     the case's boards: the table, or that there is none; the new-board form; the delete's banner
       - `boards/board.njk`    one board: its picture (`board-picture.njk`), its tables, its suggestions, its promotions, drawing's links
       - `boards/forms.njk`    the drawing form (an item, a link, a change) and a drawn item's picture page
-      - `boards/promote.njk`  the promotion sheet (still in `tree-govuk/`: the pack's checkboxes take no `disabled`)
       - `boards/pages.njk`    the confirmations, the choice of type, the new-board form's problems, and the refusals
     The words are `server/views/boardsWords.ts`'s. A form is drawn only where the handler offers its write, each a POST with this
     session's anti-forgery token. -#}
@@ -16,8 +15,6 @@
 {% include "boards/board.njk" %}
 {% elif view.kind == "draw-form" or view.kind == "picture" %}
 {% include "boards/forms.njk" %}
-{% elif view.kind == "promote-sheet" %}
-{% include "boards/promote.njk" %}
 {% else %}
 {% include "boards/pages.njk" %}
 {% endif %}

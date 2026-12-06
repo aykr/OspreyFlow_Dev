@@ -110,7 +110,7 @@ interface WorldOptions extends Partial<Omit<BoardsConduitOptions, "readers">> {
   unknownBearer?: boolean;
 }
 
-const BOTH = ["investigate", "draw_on_boards"];
+const BOTH = ["investigate", "submit_data"];
 
 async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
@@ -258,7 +258,7 @@ function cannotProblems(res: { status: number; text: string }): string[] {
   const found: string[] = [];
   if (res.status !== 403) found.push(`the refusal answered ${res.status}`);
   if (!mainText(res.text).includes(CANNOT)) found.push("the refusal does not say the page's own words");
-  for (const word of ["right_required", "draw_on_boards", "investigate", "editor access", "this account has", "not_the_boards_creator"]) {
+  for (const word of ["right_required", "submit_data", "investigate", "editor access", "this account has", "not_the_boards_creator"]) {
     if (mainOf(res.text).replace(/<input type="hidden"[^>]*>/g, "").includes(word)) found.push(`the refusal says ${word}`);
   }
   if (mainText(res.text).includes("was deleted")) found.push("the refusal says something was deleted");
@@ -323,7 +323,7 @@ function formProblems(html: string, csrf: string): string[] {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD)", () => {
-  it("BD18: New whiteboard is offered when the person's rights hold both, from one more read; without draw_on_boards it is not", async () => {
+  it("BD18: New whiteboard is offered when the person's rights hold both, from one more read; without submit_data it is not", async () => {
     const w = await world();
     const res = await getAs(w, listOf());
     expect(res.status).toBe(200);
@@ -444,7 +444,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     // 0.7.5 batch 3, REQ-044 (the F1 look's finding 3): the right and the level are each said with what is needed and whom to ask, so
     // they are no longer told alike: the right by its words (never its code), the level as the Editor level.
     expect(new Set(bodies).size).toBe(2);
-    for (const body of bodies.slice(0, 3)) expect(body).toContain("You need the right to draw on boards. Ask an administrator to give it to you.");
+    for (const body of bodies.slice(0, 3)) expect(body).toContain("You need the right to submit data. Ask an administrator to give it to you.");
     for (const body of bodies.slice(3)) expect(body).toContain("You need the Editor level on this case. Ask the case's Author to give it to you.");
   });
 
@@ -683,8 +683,8 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const viewer = await world({ viewerCases: [CASE] });
     for (const [method, path] of [["POST", base()], ["POST", `${base()}/b-quay/share`], ["DELETE", `${base()}/b-quay`]] as const) {
       expect((await ask(w.conduit, undefined, method, path)).status).toBe(401);
-      // The rights first, `draw_on_boards` before `investigate`, even for a case and a body that are wrong.
-      expect(await ask(unrighted.conduit, unrighted.reader.token, method, path.replace(CASE, "c-no-such-case"), { _csrf: "t" })).toEqual({ status: 403, body: rightRefusal("draw_on_boards") });
+      // The rights first, `submit_data` before `investigate`, even for a case and a body that are wrong.
+      expect(await ask(unrighted.conduit, unrighted.reader.token, method, path.replace(CASE, "c-no-such-case"), { _csrf: "t" })).toEqual({ status: 403, body: rightRefusal("submit_data") });
       // Then the case's gate, before the body and the board.
       expect(await ask(w.conduit, w.reader.token, method, path.replace(CASE, "c-unshared"), { _csrf: "t" })).toEqual({ status: 404, body: NOT_FOUND_CASE });
       expect(await ask(viewer.conduit, viewer.reader.token, method, path.replace("b-quay", "b-no-such-board"), { _csrf: "t" })).toEqual({ status: 403, body: LEVEL_REFUSAL });

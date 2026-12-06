@@ -159,7 +159,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
     token,
     id: options.as ?? ALEX,
     unit: UNIT,
-    rights: options.rights ?? ["investigate", "draw_on_boards"],
+    rights: options.rights ?? ["investigate", "submit_data"],
     cases: options.levels ?? [CASE, "c-other", "c-elsewhere"],
     clearance: "OFFICIAL-SENSITIVE",
   };
@@ -517,7 +517,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "views/boards.njk", "tree-govuk/boards/promote.njk", "views/boards/list.njk", "views/boards/board.njk", "views/boards/forms.njk", "views/boards/pages.njk", "views/board-picture.njk"];
+const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "views/boards.njk", "views/boards/list.njk", "views/boards/board.njk", "views/boards/forms.njk", "views/boards/pages.njk", "views/board-picture.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -576,7 +576,6 @@ const OTHER: Record<string, Record<string, unknown>> = {
     grading_grades: null,
     // The sample's reader may not draw (`sampleReader`): the other value is true, which draws the share and the delete.
     may_draw: true,
-    may_promote: true,
   },
   Node: {
     id: "n-owner-2",
@@ -1041,7 +1040,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
         tried += 1;
       }
     }
-    expect(tried).toBe(80);
+    expect(tried).toBe(79); // BoardOpened.may_promote went with the Promote… sheet (FC8)
     // A field that may be absent from what is sent is not required, and is still read strictly when it is there.
     expect(MAY_BE_ABSENT).toEqual(["Provenance.drawn", "Provenance.gazetteer"]);
     expect(NOT_SENT).toEqual(["Edge.weight_components"]);
@@ -1390,7 +1389,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       // The right is checked before the case's gate and the board, as the route-level dependency runs first.
       expect(await ask(`/v1/investigations/c-no-such-case/boards`, as)).toEqual({ status: 403, body: rightRefusal("investigate") });
       expect(await ask(`${base}/b-no-such-board`, as)).toEqual({ status: 403, body: rightRefusal("investigate") });
-      expect(await ask(base, { method: "POST", ...as })).toEqual({ status: 403, body: rightRefusal("draw_on_boards") });
+      expect(await ask(base, { method: "POST", ...as })).toEqual({ status: 403, body: rightRefusal("submit_data") });
       const w2 = await world();
       const as2 = { headers: { Authorization: `Bearer ${w2.reader.token}` } };
       const ask2 = async (path: string, init: RequestInit = {}): Promise<{ status: number; body: unknown }> => {

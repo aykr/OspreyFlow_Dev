@@ -61,7 +61,7 @@ interface Opened {
 }
 
 /** The case's boards, opened through the kit by a person who may make boards, against the boards page's fixture. */
-async function open(over: Partial<BoardsConduitOptions> = {}, rights = ["investigate", "draw_on_boards"]): Promise<Opened> {
+async function open(over: Partial<BoardsConduitOptions> = {}, rights = ["investigate", "submit_data"]): Promise<Opened> {
   const token = bearer();
   const conduit = await boardsConduit({
     readers: [{ token, id: ALEX, unit: UNIT, rights, cases: [CASE, "c-other"], clearance: "OFFICIAL-SENSITIVE" }],

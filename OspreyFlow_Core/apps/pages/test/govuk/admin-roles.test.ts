@@ -113,7 +113,7 @@ describe("Admin › Roles (the govuk tree)", () => {
     const text = textOf(main);
     expect(text).toContain(ADMIN_ROLES_WORDS.intro);
     expect(tablesIn(main).map((t) => t.caption)).toContain("Built-in roles");
-    expect(text).toContain("Analyst Create case, Promote to dataset, Record assessment Copy Analyst into a new role");
+    expect(text).toContain("Analyst Create case, Propose types, Record assessment, Submit data Copy Analyst into a new role");
     expect(text).toContain("Super user A preset: gives Analyst, Data Engineer, Rule author together");
     expect(text).toContain("Northern desk v3 Create case, Read reports 3 people Edit Northern desk Copy Northern desk into a new role Versions of Northern desk");
     expect(text).toContain("Auditors v1 Read audit, Read reports 1 person");
@@ -162,7 +162,7 @@ describe("Admin › Roles (the govuk tree)", () => {
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: New role");
     expect(nameOf(res.text)).toBe("Analyst (copy)");
-    expect(checkedOf(res.text)).toEqual(["create_case", "promote_to_dataset", "record_assessment"]);
+    expect(checkedOf(res.text)).toEqual(["create_case", "propose_types", "record_assessment", "submit_data"]);
     const preset = await getAs(w, `${ROLES}&role=new&copy=super_user`);
     expect(nameOf(preset.text)).toBe("Super user (copy)");
     expect(checkedOf(preset.text)).toEqual(["author_rules", "create_case", "edit_pipelines", "run_pipelines"]);
@@ -190,7 +190,7 @@ describe("Admin › Roles (the govuk tree)", () => {
     const cases: [Record<string, string | string[]>, string, string][] = [
       [{ action: "save", name: "Analyst", rights: ["read_reports"] }, "A role called Analyst already exists.", "name_taken"],
       [{ action: "save", name: "Empty desk" }, "A role needs at least one right.", "no_rights"],
-      [{ action: "save", name: "Both halves", rights: ["promote_to_dataset", "review_promotions"] }, "A role cannot hold both Promote to dataset and Review promotions: no role both proposes and approves the same kind of decision.", "forbidden_pair"],
+      [{ action: "save", name: "Both halves", rights: ["propose_types", "accept_types"] }, "A role cannot hold both Propose types and Accept types: no role both proposes and approves the same kind of decision.", "forbidden_pair"],
       [{ action: "save", name: "Made up", rights: ["not_a_right"] }, "Not a right of this deployment: not_a_right.", "unknown_right"],
       [{ action: "save", role: "role-north", name: "Northern desk", rights: ["read_reports"] }, "This would leave nobody able to manage people: keep manage_people with at least one enabled person who has signed in.", "locks_out_administrators"],
     ];

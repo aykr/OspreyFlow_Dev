@@ -60,12 +60,9 @@ describe("the boards templates are in views/, on the pack's components", () => {
     expect(tree).not.toMatch(/view\.drawn|view\.loaded|matches\.suggestions|view\.draw\.mine/);
   });
 
-  it("M6: the boards page itself is in views/; the promotion sheet alone stays in tree-govuk/, for want of a disabled box in the pack", () => {
+  it("M6: the boards page itself is in views/; the promotion sheet, once alone in tree-govuk/, is gone with promote_to_dataset (FC8)", () => {
     expect(placed("boards.njk")).toEqual({ views: true, tree: false, problems: [] });
-    // The sheet shows an item that cannot go as a disabled box with its reason (the owner's standing (a) on GG4f3's draft, BD87);
-    // the pack's checkboxes take no `disabled`, and `packages/` is not this batch's to change, so the sheet waits for the pack.
-    expect(existsSync(join(PAGES_DIR, "tree-govuk", "boards", "promote.njk"))).toBe(true);
-    expect(readFileSync(join(PAGES_DIR, "tree-govuk", "boards", "promote.njk"), "utf8")).toMatch(/\sdisabled\b/);
-    expect(shell()).toContain('{% include "boards/promote.njk" %}');
+    expect(existsSync(join(PAGES_DIR, "tree-govuk", "boards", "promote.njk"))).toBe(false);
+    expect(shell()).not.toContain("boards/promote.njk");
   });
 });
