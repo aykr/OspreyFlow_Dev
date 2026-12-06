@@ -20,6 +20,8 @@
  *  - a link's removal taking anything else with it                                                               -> RL4
  *  - an area's corners sent malformed, too few or too many, or off the globe; its link type not one to a Location -> RA1, RA2
  *  - a saved area lost when its page is opened again                                                               -> RA3
+ *  - a pattern rule from someone else's pattern, or sent with its blanks missing; a pattern draft deployable by its
+ *    writer or offered a sentence's Preview                                                                         -> RP1 to RP3
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -302,5 +304,58 @@ describe("a drawn area: present at a place inside it (R113, part 4)", () => {
     expect(page.text).toContain("Present at a Location inside the perimeter road");
     const again = await openPage(AREA, { recording: rec });
     expect((doc(again.html).querySelector("textarea[name=corners]")?.textContent ?? "").trim()).toBe("54.9701, -1.6102\n54.9712, -1.605\n54.9688, -1.6031");
+  });
+});
+
+describe("a rule over several items, from a saved pattern (R113, part 5)", () => {
+  const NEW_PATTERN = `/rules?case=${CASE}&new=pattern`;
+  const PATTERNS = {
+    [`GET /v1/investigations/${CASE}/patterns`]: {
+      patterns: [
+        { id: "sp-1", pattern_id: "pat-ring", version: 2, name: "Phone ring round Wing F", owner_id: "sub-writer", created_at: "2026-12-01T09:00:00Z", definition: { nodes: [], edges: [] } },
+      ],
+    },
+    [`POST ${R}/drafts/pattern`]: { id: "rule-ed-2" },
+  };
+  const PATTERN_DRAFT = {
+    [`GET ${R}`]: [{ ...(recording(REC).answers.find((a) => a.request === `GET ${R}`)?.body as Record<string, unknown>[])[0], id: "rule-ed-2", name: "The ring" }],
+    [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } },
+  };
+  const PATTERN_PAGE = `/rules?case=${CASE}&draft=rule-ed-2`;
+
+  it("RP1: a rule is saved from one of the writer's own saved patterns, on the case's dataset, as a draft", async () => {
+    const page = await openPage(NEW_PATTERN, { recording: with_(PATTERNS) });
+    expect(page.status).toBe(200);
+    expect(Array.from(doc(page.html).querySelectorAll("input[name=pattern_id]")).map((i) => i.getAttribute("value"))).toEqual(["pat-ring"]);
+    expect(Array.from(doc(page.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"))).toContain(`/cases/patterns?case=${CASE}`);
+    await checkPage(page);
+    const saved = await submit(page, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring" });
+    expect(sent(saved, `POST ${R}/drafts/pattern`)).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring" }]);
+    expect(saved.url.startsWith(`${PATTERN_PAGE}&done=saved`)).toBe(true);
+  });
+
+  it("RP2: a missing name or pattern is said at its field and nothing is sent; no saved pattern says where to draw one", async () => {
+    const page = await openPage(NEW_PATTERN, { recording: with_(PATTERNS) });
+    const wrong = await submit(page, { button: "Save as a draft" }, { name: "" });
+    expect(wrong.status).toBe(400);
+    for (const field of ["name", "pattern_id"]) expect(doc(wrong.html).getElementById(`${field}-error`), field).not.toBeNull();
+    expect(sent(wrong, `POST ${R}/drafts/pattern`)).toEqual([]);
+    const none = await openPage(NEW_PATTERN, { recording: with_({ ...PATTERNS, [`GET /v1/investigations/${CASE}/patterns`]: { patterns: [] } }) });
+    expect(none.text).toContain("You have no saved pattern yet.");
+  });
+
+  it("RP3: a pattern draft's page names its pattern, never runs, is tested, and is deployed only by another holder", async () => {
+    const page = await openPage(PATTERN_PAGE, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT }) });
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("Matches your saved pattern “Phone ring round Wing F”");
+    expect(page.text).toContain("A draft never runs.");
+    const buttons = Array.from(doc(page.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim());
+    expect(buttons).toContain("Test over the last 30 days");
+    expect(buttons).not.toContain("Deploy the rule");
+    expect(buttons).not.toContain("Preview on the last 90 days");
+    const deployer = await openPage(PATTERN_PAGE, {
+      recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, ...DEPLOYER, [`GET ${R}/rule-ed-2/draft`]: { ...PATTERN_DRAFT[`GET ${R}/rule-ed-2/draft`], tested_at: "2026-12-06T10:00:00Z" } }),
+    });
+    expect(Array.from(doc(deployer.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim())).toContain("Deploy the rule");
   });
 });
