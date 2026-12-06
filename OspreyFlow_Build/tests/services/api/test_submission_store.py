@@ -349,3 +349,55 @@ async def test_a_refusal_by_the_table_is_said_in_words(
         assert str(refused)
     finally:
         await store.close()
+
+
+@pytest.mark.store
+async def test_an_item_given_its_submission_at_a_later_start_is_not_the_migrations(
+    dsn: str,
+) -> None:
+    """The FS1 recheck, S-D: `migrated` means held before submitted data began, so only the first
+    start's migration sets it. An item whose submission write failed, given one at a later start,
+    is an ordinary *Added* one, and with the owner's Q2 switch closed it goes by Verify and Merge."""
+    first = await PostgresSubmissionStore.connect(dsn)  # submitted data begins
+    await first.close()
+    items = await PostgresBoardItemStore.connect(dsn)
+    try:
+        await items.add(BoardItem(item_id="b-late", board_id="b-1", case_id=CASE, kind="node",
+                                  element_id="e-late", author=ADDER, dataset_id=DS,
+                                  created_at=datetime.now(UTC)), None)  # fmt: skip
+    finally:
+        await items.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        late = await store.get("b-late")
+        assert late is not None and (late.state, late.added_by) == ("added", ADDER)
+        assert not late.migrated
+    finally:
+        await store.close()
+
+
+@pytest.mark.store
+async def test_a_table_made_before_the_switch_gains_its_column(dsn: str) -> None:
+    """The FS1 recheck, M-2: a submission table made by FS1 before its `migrated` column (as
+    `45b339c9d` made it) gains the column at start, and a row it held reads as not the
+    migration's. Shown red by the start-up ALTER removed (`b3fs1/recheck_plants.py`)."""
+    made = await PostgresSubmissionStore.connect(dsn)
+    await made.close()
+    conn = await asyncpg.connect(dsn)
+    try:
+        await conn.execute("ALTER TABLE submission_states DROP COLUMN migrated")
+        await conn.execute(
+            "INSERT INTO submission_states (item_id, case_id, dataset_id, state, added_by, added_at) "
+            "VALUES ('i-old', $1, $2, 'added', $3, now())",
+            CASE,
+            DS,
+            ADDER,
+        )
+    finally:
+        await conn.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        held = await store.get("i-old")
+        assert held is not None and held.state == "added" and not held.migrated
+    finally:
+        await store.close()
