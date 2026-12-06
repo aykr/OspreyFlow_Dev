@@ -458,6 +458,34 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     expect(draft.status).toBe(200);
     expect(draft.text).toContain(`The drawn pattern: ${words}`);
   });
+
+  it("RP11 (the M-R1 review's M1): a pinned draft names and draws the version it pinned, the one tested and deployed, never a later one", async () => {
+    // The writer's list holds version 2, saved over the pattern after the draft pinned version 1.
+    const later = { nodes: [{ var: "a", entity_type: "Person" }, { var: "b", entity_type: "Phone" }], edges: [{ edge_type: "CALLED", from_var: "a", to_var: "b" }] };
+    const pinned = { nodes: [{ var: "a", entity_type: "Person" }, { var: "b", entity_type: "Vehicle" }], edges: [{ edge_type: "KEEPER_OF", from_var: "a", to_var: "b" }] };
+    const listed = { [`GET /v1/investigations/${CASE}/patterns`]: { patterns: [{ id: "sp-2", pattern_id: "pat-ring", version: 2, name: "Phone ring round Wing F", owner_id: "sub-writer", created_at: "2026-12-02T09:00:00Z", definition: later }] } };
+    // The route's answer at the pinned version (`GET …/patterns/{id}?version=1`: a `SavedPattern`).
+    const atOne = { [`GET /v1/investigations/${CASE}/patterns/pat-ring?version=1`]: { id: "sp-1", pattern_id: "pat-ring", version: 1, name: "Keepers", owner_id: "sub-writer", created_at: "2026-12-01T09:00:00Z", definition: pinned, dataset_id: null } };
+    const pinnedDraft = { [`GET ${R}/rule-ed-2/draft`]: { ...PATTERN_DRAFT[`GET ${R}/rule-ed-2/draft`], params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200, pattern_version: 1 } } };
+    const page = await openPage(PATTERN_PAGE, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, ...listed, ...atOne, ...pinnedDraft }) });
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("Matches your saved pattern “Keepers”, version 1");
+    expect(page.text).toContain("The drawn pattern: Person ─ keeper of → Vehicle");
+    expect(page.text).not.toContain("called → Phone");
+    // A reader the versioned read refuses (the route's owner filter: another's pattern is a missing one) is told no name and no drawing,
+    // never the list's later version.
+    const refused: Recording = {
+      answers: [
+        { request: `GET /v1/investigations/${CASE}/patterns/pat-ring?version=1`, status: 404, body: { detail: "Not Found" } },
+        ...with_({ ...PATTERNS, ...PATTERN_DRAFT, ...listed, ...pinnedDraft }).answers,
+      ],
+    };
+    const other = await openPage(PATTERN_PAGE, { recording: refused });
+    expect(other.status).toBe(200);
+    expect(other.text).toContain("Matches one of your saved patterns");
+    expect(other.text).not.toContain("called → Phone");
+    expect(other.text).not.toContain("Phone ring round Wing F");
+  });
 });
 
 describe("the area drawn on a map, with scripts on (R113, part 4)", () => {
@@ -566,6 +594,14 @@ describe("the rule, as a sentence (the pages review's S4; the prototype's steps 
     expect(show(noInvestigate)).toBeUndefined();
     // The writer who may open it is offered it (RS1).
     expect(show(await openPage(DRAFT, { recording: REC }))).toBe(`/cases/patterns?case=${CASE}&pattern=pat-ed-1`);
+  });
+
+  it("RS6 (the M-R1 review's M1): a pinned sentence draft's Show the drawn pattern opens the version it pinned, the one tested and deployed", async () => {
+    const show = (page: OpenedPage): string | null | undefined => Array.from(doc(page.html).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Show the drawn pattern")?.getAttribute("href");
+    const params = DRAFT_BODY["params"] as Record<string, unknown>;
+    const page = await openPage(DRAFT, { recording: with_({ [`GET ${R}/rule-ed-1/draft`]: { ...DRAFT_BODY, params: { ...params, pattern_version: 3 } } }) });
+    expect(page.status).toBe(200);
+    expect(show(page)).toBe(`/cases/patterns?case=${CASE}&pattern=pat-ed-1&version=3`);
   });
 
   it("RS5 (the S4 review's S3; the prototype's step 2): Write a new rule says the rule as one sentence before any save, from the choices as they stand", async () => {
