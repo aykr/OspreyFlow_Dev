@@ -181,6 +181,12 @@ export function answerRegister(res: ServerResponse, asked: RegisterAsked): boole
         : [`the marking must be one of the ${SCHEME.name} handling scheme's classifications`];
     if (problems.length > 0) return json(res, 422, { error: "source_marking_refused", problems });
   }
+  // ADR-140 Amendment 28 (the conductor's ruling Q2): a code the registrant may not receive, in the edit's words.
+  const code = ((sent["handling"] ?? {}) as Record<string, unknown>)["handling_code"];
+  if (typeof code === "string" && code !== "" && !(person.receivableCodes ?? []).includes(code)) {
+    const words = `the handling code ${code} is not one you may receive: a source's rows are never given a code the person declaring it could not read`;
+    return json(res, 422, { error: "source_marking_refused", problems: [words] });
+  }
   const connection = world.connections.find((c) => c.id === sent["connection_id"]);
   if (connection === undefined) return json(res, 404, { detail: { error: "not_found", detail: NO_SUCH_CONNECTION } });
   const location = sent["location"] as string;

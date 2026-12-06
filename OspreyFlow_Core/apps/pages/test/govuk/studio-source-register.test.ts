@@ -49,6 +49,8 @@ async function make(over: Parameters<typeof person>[0] = {}, reg: Partial<Regist
       // Only the subscribers' file is registered; calls_2026.csv is offered.
       sources: SOURCES().slice(1),
       clearance: "SECRET",
+      // ADR-140 Amendment 28 (the conductor's ruling Q2): the registrant may receive HC-1, the code the answers register with.
+      receivableCodes: ["HC-1"],
       cases: [caseRow(), caseRow({ id: "case-other", name: "Other team's review", datasets: ["Other team's extract (synthetic)"], dataset_ids: [OTHER_DATASET] })],
       ...over,
     }),

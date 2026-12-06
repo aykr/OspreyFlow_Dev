@@ -181,6 +181,23 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(summaryOf(res.text)).toBe("the handling code HC-2 is not one you may receive: a source's rows are never given a code the person declaring it could not read");
   });
 
+  it("LM4 (the conductor's ruling Q1): a source with no handling code is saved with no code by a reader who may receive none", async () => {
+    const codeless = source({ handling: { classification: "OFFICIAL-SENSITIVE", originator: "Harbour team", owning_unit: "unit-1", units: ["unit-1"] }, legal_basis: "Synthetic test basis" });
+    const w = await world(person({ rights: RIGHTS, sources: [codeless], clearance: "SECRET" }), [], { tree: "govuk" });
+    seedGovernance(w.me, { needsAttention: [] });
+    open.push(w);
+    const res = await post(w, "governance", { ...FORM, handling_code: "" });
+    expect(res.status, summaryOf(res.text)).toBe(303);
+    expect(writes(w)).toHaveLength(1);
+  });
+
+  it("LM5 (the conductor's ruling S-R1): a source's code left out of the form is refused in the Conduit's words: never a way to drop a code", async () => {
+    const w = await make({ clearance: "SECRET" });
+    const res = await post(w, "governance", { ...FORM, handling_code: "" });
+    expect(res.status).toBe(422);
+    expect(summaryOf(res.text)).toBe("the handling code is left out, which would remove the source's code HC-1: an edit never removes a handling code");
+  });
+
   it("SN26: the default marking set, then cleared: a PUT of exactly {default_marking} each time, null to clear", async () => {
     const w = await make();
     const form = placeOf((await w.get(edit("default-marking"))).text);

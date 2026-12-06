@@ -40,7 +40,8 @@ const BUTTON = "Register the files";
 const open: World[] = [];
 async function make(over: Parameters<typeof person>[0] = {}, reg: Partial<RegisterWorld> = {}): Promise<World> {
   // Only the subscribers' file is registered: calls_2026.csv and visits.csv are loaded but not registered.
-  const w = await world(person({ rights: [...ALL_RIGHTS], sources: SOURCES().slice(1), clearance: "SECRET", ...over }), [], { tree: "govuk" });
+  // ADR-140 Amendment 28 (the conductor's ruling Q2): the registrant may receive HC-1 and HC-2, the codes the answers register with.
+  const w = await world(person({ rights: [...ALL_RIGHTS], sources: SOURCES().slice(1), clearance: "SECRET", receivableCodes: ["HC-1", "HC-2"], ...over }), [], { tree: "govuk" });
   seedRegister(w.me, { connections: [FILES_CONNECTION], files: { [DATASET]: FILES }, ...reg });
   open.push(w);
   return w;

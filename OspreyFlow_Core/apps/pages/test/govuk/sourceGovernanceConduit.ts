@@ -130,7 +130,10 @@ export function answerGovernance(res: ServerResponse, asked: GovernanceAsked): b
     // ADR-140 Amendment 28, word for word (`handling_code_problems`): a code the edit changes that the person may not receive.
     const code = handling["handling_code"];
     const currentCode = (found["handling"] as Record<string, unknown>)["handling_code"];
-    if (typeof code === "string" && code !== "" && code !== currentCode && !(person.receivableCodes ?? []).includes(code)) {
+    if ((code === undefined || code === null || code === "") && typeof currentCode === "string" && currentCode !== "") {
+      // The conductor's ruling S-R1: an edit never removes a source's code.
+      problems.push(`the handling code is left out, which would remove the source's code ${currentCode}: an edit never removes a handling code`);
+    } else if (typeof code === "string" && code !== "" && code !== currentCode && !(person.receivableCodes ?? []).includes(code)) {
       problems.push(`the handling code ${code} is not one you may receive: a source's rows are never given a code the person declaring it could not read`);
     }
     if (problems.length > 0) return json(res, 422, { error: "governance_marking_refused", problems });
