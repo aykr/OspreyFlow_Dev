@@ -175,6 +175,9 @@ def test_a_pattern_test_over_its_cap_is_refused_in_its_own_words(world: tuple[_W
     tested = client.post(f"{_base(w)}/{made.json()['id']}/test")
     assert tested.status_code == 409, tested.text
     assert "not alerted on in part" in tested.json()["message"]
+    # The conductor's S-R1: the cap is said in items, never "nodes".
+    assert "More than 1 items match" in tested.json()["message"], tested.text
+    assert "nodes" not in tested.json()["message"]
 
 
 def test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another(

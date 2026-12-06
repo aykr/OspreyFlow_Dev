@@ -101,7 +101,7 @@ async def test_a_match_past_its_bound_is_refused_in_words_not_alerted_in_part(st
             report = await _onboard(graph, gate, [_application("Halcyon Marine Ltd", owner_company="",
                                                                phone="447700900999")])  # fmt: skip
             assert await _alerts(stores, case) == []
-            assert any("more than 1 nodes match" in n and "not alerted on in part" in n
+            assert any("more than 1 items match" in n and "not alerted on in part" in n
                        for n in report.rule_notes)  # fmt: skip
     finally:
         await patterns.close()
