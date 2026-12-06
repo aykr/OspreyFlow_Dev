@@ -17,16 +17,15 @@ dossier's, is left alone, so a second run makes nothing twice.
 - **Notes (point 3).** They are joined, in order, into the conclusion's words, each with its marking
   written before it. The dossier rests on each note's handlings (`DossierContent.rests_on`), so a
   note's marking still decides who reads it.
-- **A published version (point 2) is the owner's to rule.** `published_versions` has no default:
-  - `close_without_confidence`: the version is closed as Supported with no confidence and
-    published, and a withdrawn one is withdrawn with its reason;
-  - `not_published`: the version stays a working version, and nothing is published.
+- **A published version (point 2; the owner's ruling R118, 6 December ~15:00)** is closed as
+  Supported with no confidence, its conclusion labelled "Converted from a pack: no confidence
+  recorded", and published again, so old published packs stay published; a withdrawn one is
+  withdrawn with its reason. The draft stays a working version.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
 
 from schemas.domain import Handling, Judgement
 
@@ -42,7 +41,8 @@ from .dossiers import (
 from .packs import PackStore, StoredPackItem
 from .saved_results import SavedResult, SavedResultStore
 
-PublishedVersions = Literal["close_without_confidence", "not_published"]
+#: R118's label for a published pack version closed with no confidence.
+CONVERTED = "Converted from a pack: no confidence recorded."
 
 
 async def _content(
@@ -127,9 +127,7 @@ async def _content(
         elif item.note is not None:
             notes.append(f"({item.marking}) {item.note}")
             rests_on += list(item.handlings)
-    words = "\n\n".join(notes)
-    if closed and not words:
-        words = f"Migrated from the pack “{title}”"
+    words = "\n\n".join(([CONVERTED] if closed else []) + notes)
     return DossierContent(
         hypothesis=title.strip() or "A pack",
         status="supported" if closed else "working",
@@ -143,15 +141,13 @@ async def migrate_packs(
     packs: PackStore,
     dossiers: DossierStore,
     results: SavedResultStore,
-    *,
-    published_versions: PublishedVersions,
 ) -> int:
     """Each pack not yet a dossier becomes one; how many were made."""
     made = 0
     for pack in await packs.every_pack():
         if await dossiers.latest(pack.investigation_id, pack.id) is not None:
             continue
-        closed = published_versions == "close_without_confidence"
+        closed = True  # R118: each published version is closed, labelled, and published again
         versions: list[tuple[str, datetime, DossierContent]] = []
         publications: list[Publication] = []
         for summary in pack.versions:
@@ -191,4 +187,4 @@ async def migrate_packs(
     return made
 
 
-__all__ = ["PublishedVersions", "migrate_packs"]
+__all__ = ["CONVERTED", "migrate_packs"]
