@@ -11,13 +11,15 @@ its marking, as the adapter does), with the in-memory submission store:
 - Load data's queue needs `merge_submitted`, holds the verified items of the caller's unit's datasets alone, and its merger
   may reject one (`test_the_queue_is_the_mergers_and_holds_their_units_verified_items`);
 - (rule 3) an item whose element the reader may not read is not listed, and acting on it is the missing item's 404, word for
-  word (`test_an_item_the_reader_may_not_read_is_never_told`).
+  word (`test_an_item_the_reader_may_not_read_is_never_told`); nor is one in Load data's queue, to a merger of the case's
+  unit who may not read it (`test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from types import SimpleNamespace
 
@@ -33,6 +35,7 @@ from .test_boards import world as world  # noqa: F401  (the boards' fixture, use
 
 ERIN = Principal(id="erin", clearance="SECRET", org_unit=UNIT, roles=["data_engineer"])
 OTTO = Principal(id="otto", clearance="SECRET", org_unit="unit-2", roles=["data_engineer"])
+OLIVE = Principal(id="olive", clearance="OFFICIAL", org_unit=UNIT, roles=["data_engineer"])
 MISSING = {"error": "submission_not_found", "message": "There is no such submitted item."}
 
 
@@ -121,3 +124,19 @@ def test_an_item_the_reader_may_not_read_is_never_told(subs: InMemorySubmissionS
     status, body = _verify(secret, "bob")
     missing_status, missing_body = _verify("no-such-item", "bob")
     assert (status, body) == (missing_status, missing_body) == (404, {"detail": MISSING})
+
+
+def test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read(
+    subs: InMemorySubmissionStore, world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    # Rule 3 on Load data's queue: Olive merges for the case's unit but is cleared to OFFICIAL alone.
+    monkeypatch.setitem(PEOPLE, "olive", OLIVE)
+    monkeypatch.setitem(world.cases.grants[K], "olive", AccessLevel.EDITOR)
+    secret = _drawn("alice", marking="OFFICIAL-SENSITIVE")
+    asyncio.run(subs.verify(secret, by="carol", comment="Matches the custody record"))
+    # Erin, cleared, has it waiting: the item is in the queue for whoever may read it.
+    assert secret in [r["item_id"] for r in _as("erin").get("/v1/submissions/queue").json()]
+    assert secret not in [r["item_id"] for r in _as("olive").get("/v1/submissions/queue").json()]
+    refused = _as("olive").post(f"/v1/submissions/{secret}/reject", json={"reason": "x"})
+    missing = _as("olive").post("/v1/submissions/no-such-item/reject", json={"reason": "x"})
+    assert (refused.status_code, refused.json()) == (missing.status_code, missing.json()) == (404, {"detail": MISSING})
