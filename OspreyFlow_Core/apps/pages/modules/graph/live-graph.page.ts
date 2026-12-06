@@ -34,7 +34,7 @@ import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, u
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
 import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
 import { attachExpansion } from "./liveExpandUi.js";
-import { SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, saveRequestOf, saveView, selectionActionsOf, shiftChoice } from "./liveSelection.js";
+import { MAX_CHOSEN, SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, connectChosenHref, saveRequestOf, saveView, selectionActionsOf, shiftChoice } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
 import { MARK_WORDS, boardHref, boardOf, markCalls, reasonOf } from "./liveMarks.js";
@@ -437,6 +437,7 @@ function start(): void {
   });
   const doAction = (action: SelectionAction): void => {
     if (action === "remove") return removeSelected();
+    if (action === "connectChosen") return void window.location.assign(connectChosenHref(data.case, ring));
     if (action === "undoLit") {
       const back = lits.undoTo(ring);
       if (back === null) return;
@@ -528,12 +529,19 @@ function start(): void {
   /** The selection's items that may be taken off the graph: never one drawn on a board (ADR-143 C15). */
   /** The bar's actions; a lone drawn item is offered no Expand (ADR-143 C15, GG2g4). */
   const selectionNow = (): SelectionAction[] => [
-    ...selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never))),
+    ...withConnect(selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never)))),
     // GG3h: Undo, while the selection is what Select what is lit chose.
     ...(lits.undoTo(ring) !== null ? (["undoLit"] as const) : []),
     // GG2h3: a manual link or split of exactly two items, to a reader who may resolve entities at the Editor level.
     ...(ring.length === 2 && mayResolve && expansion.canChange() ? (["manualLink", "manualSplit"] as const) : []),
   ];
+  /** FC2 (R97): How are these connected? with 2 to 25 chosen, to a holder of the right to investigate (B8O12: a tool that needs it is
+   * offered to a holder alone), after Expand and Show links, which also act on the chosen; Save, Remove and Clear after it. */
+  const withConnect = (actions: SelectionAction[]): SelectionAction[] => {
+    if (ring.length < 2 || ring.length > MAX_CHOSEN || data.investigates !== true) return actions;
+    const at = actions.filter((a) => a === "expand" || a === "linksAmong").length;
+    return [...actions.slice(0, at), "connectChosen", ...actions.slice(at)];
+  };
   const removable = (): string[] => ring.filter((id) => !isDrawn(dataOf(id) as never));
   const removeSelected = (): void => {
     const ids = removable();

@@ -17,6 +17,8 @@ export const SELECTION_WORDS = {
   // GG2h3: offered with exactly two selected, to a reader who may resolve entities (`liveResolution.ts`); each asks why first.
   manualLink: "Link as the same",
   manualSplit: "Mark as not the same",
+  // FC2 (R97): offered with 2 to 25 chosen, to a holder of the right to investigate: the Analyse panel on those chosen.
+  connectChosen: "How are these connected?",
 } as const;
 
 export const SELECT_WORDS = {
@@ -38,6 +40,11 @@ export const SELECT_WORDS = {
 
 /** FE4 (R97): how many items Shift-click chooses at most, for How are these connected (FC2): 2 to 25. */
 export const MAX_CHOSEN = 25;
+
+/** FC2 (R97): the Analyse panel's address on 2 to 25 chosen items, as the case's search hands them over (`server/searchConnect.ts`). */
+export function connectChosenHref(caseId: string, ids: readonly string[]): string {
+  return `/cases/graph?case=${encodeURIComponent(caseId)}&analyse=connected&${ids.map((id) => `choose=${encodeURIComponent(id)}`).join("&")}#analyse`;
+}
 
 export const SHIFT_WORDS = {
   atMost: `You can choose at most ${MAX_CHOSEN} items.`,

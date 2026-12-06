@@ -118,7 +118,8 @@ test.describe("the live graph's selection", () => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
     const barSays = await bar(page).getByRole("button").allInnerTexts();
-    expect(barSays).toEqual([SELECTION_WORDS.linksAmong, SELECTION_WORDS.saveView, SELECTION_WORDS.remove, SELECTION_WORDS.clear]);
+    // FC2 (R97): How are these connected? with 2 to 25 chosen, to a holder of the right to investigate (this reader holds it).
+    expect(barSays).toEqual([SELECTION_WORDS.linksAmong, SELECTION_WORDS.connectChosen, SELECTION_WORDS.saveView, SELECTION_WORDS.remove, SELECTION_WORDS.clear]);
     await page.keyboard.press("\\");
     await expect(page.locator("#live-graph-menu-heading")).toHaveText("2 selected");
     expect(await page.getByRole("menu").getByRole("menuitem").allInnerTexts()).toEqual(barSays);
@@ -214,7 +215,7 @@ test.describe("the live graph's selection", () => {
   test("GW72: a Viewer may save a view (the views route is Viewer) but is offered no Expand and no Show links", run(async (page) => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
-    expect(await bar(page).getByRole("button").allInnerTexts()).toEqual([SELECTION_WORDS.saveView, SELECTION_WORDS.clear]);
+    expect(await bar(page).getByRole("button").allInnerTexts()).toEqual([SELECTION_WORDS.connectChosen, SELECTION_WORDS.saveView, SELECTION_WORDS.clear]);
   }, "viewer"));
 
   test("GW73: the selection's ten ids are offered on the page, each proved by keys alone in the keyboard folder, none left in the not-offered list", () => {
