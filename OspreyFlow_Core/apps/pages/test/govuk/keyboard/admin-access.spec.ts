@@ -101,9 +101,9 @@ test.describe("Admin's units and a dashboard's cases with scripts", () => {
         await box.focus();
         await page.keyboard.press("Space");
         await expect(box).toBeChecked();
-        await page.getByRole("button", { name: "Save the cases" }).focus();
+        await page.getByRole("button", { name: "Save", exact: true }).focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("alert").filter({ hasText: "The cases osprey-dashboard-orders pulls are saved." })).toHaveCount(1);
+        await expect(page.getByRole("alert").filter({ hasText: "The cases osprey-dashboard-orders reads are saved." })).toHaveCount(1);
         await expect(page.getByRole("checkbox", { name: "Wing F phones" })).toBeChecked();
       });
     } finally {

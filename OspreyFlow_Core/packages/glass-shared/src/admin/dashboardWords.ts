@@ -24,5 +24,5 @@ export function feedFreshness(d: DashboardIdentity): { text: string; failing: bo
   if (d.last_pulled) {
     return { text: `Pulled ${utc(d.last_pulled)} · ${cases} ${cases === 1 ? "case" : "cases"}`, failing: false };
   }
-  return { text: "Never pulled: no case has given it Viewer yet", failing: false };
+  return { text: "Never pulled: no case is chosen for it yet", failing: false };
 }

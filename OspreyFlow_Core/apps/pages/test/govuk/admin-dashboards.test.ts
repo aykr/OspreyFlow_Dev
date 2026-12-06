@@ -120,7 +120,7 @@ const register = (w: World, fields: Record<string, string> = {}) => post(w, { ac
 const REMOVE_ORDERS = `${LIST}&remove=osprey-dashboard-orders`;
 
 describe("Admin › Dashboard identities (the govuk tree)", () => {
-  it("DI1: the table: every identity in the order sent, its account to give a case's Author, what it reads at, its figures' freshness in React's words, and a Remove link", async () => {
+  it("DI1: the table: every identity in the order sent, its account, what it reads at, its figures' freshness, Choose cases and a Remove link", async () => {
     const w = await world();
     const res = await getAs(w, LIST);
     expect(res.status).toBe(200);
