@@ -87,8 +87,13 @@ function slotsIn(html: string): { id: string; title: string; body: string }[] {
     body: textOf(m[3] as string),
   }));
 }
-const NAMES = ["Inspector", "Metrics", "Query builder", "Find connections"];
-const INSPECTOR = { inspector: "Select an item or a link on the graph to see it here." };
+// FC2 (R96): the Analyse panel stands in Find connections' slot, and says its own words: its tabs, and (this fixture's members read
+// answering no items) that nothing is on the graph to analyse.
+const NAMES = ["Inspector", "Metrics", "Query builder", "Analyse"];
+const INSPECTOR = {
+  inspector: "Select an item or a link on the graph to see it here.",
+  connections: "How are these connected? Query Metrics Nothing is on this case's graph yet, so there is nothing to analyse.",
+};
 
 /** What the frame on this page must be: the four slots in order, each named and, unless filled, empty in words (GW137, GW139). */
 function frameProblems(html: string, filled: Record<string, string> = {}): string[] {
@@ -183,8 +188,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       // 0.7.5 group 4 (f): the working set's members, as the person sees them, for the marking strip.
       `GET /v1/investigations/${CASE}/working-set/members`,
       ...FRAME_READS,
-      // This fixture answers no members read, so what the graph draws is unread: the strip reads the person's clearance (never the floor).
-      "GET /v1/me",
+      // FC2: this fixture answers the members read (no items), so what the graph draws is read, and the strip asks no clearance.
     ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
   });

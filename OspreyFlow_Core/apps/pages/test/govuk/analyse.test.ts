@@ -224,7 +224,9 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     }
   });
 
-  it("AN8: the graph's items past the cap, or not read, are said so, never as an empty graph; an empty graph is said as one", async () => {
+  // AN8, AN10 and AN7b each open several worlds (up to eight): on a loaded machine past vitest's 5-second default, so each has its own
+  // limit.
+  it("AN8: the graph's items past the cap, or not read, are said so, never as an empty graph; an empty graph is said as one", { timeout: 30_000 }, async () => {
     // The review of FC2, M3 (rules 2 and 3): the members route's typed 409 is the cap's refusal, in its own words; any other failure
     // is unread; only a 200 with no items is an empty graph. On How are these connected? and on Metrics alike.
     const cap = { error: "limit_exceeded", cap_kind: "working_set", cap: 500, would_be: 612, options: ["narrow", "page", "raise"] };
@@ -257,7 +259,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(pathCalls(w)).toEqual([]);
   });
 
-  it("AN10: each refusal of the paths route is said for what it is, not as a passing fault", async () => {
+  it("AN10: each refusal of the paths route is said for what it is, not as a passing fault", { timeout: 30_000 }, async () => {
     // The review of FC2, S2: as `paths.ts` tells them apart: the right (403), the case (404), a request the route could not take (422);
     // anything else is the passing fault. For two ends and for the chosen alike.
     for (const [status, body, said] of [
@@ -285,7 +287,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
       { source: "n-ryan", target: "n-callum", max_hops: 6, k: 1 },
     ]);
     const panel = panelOf(d);
-    expect(words(panel?.querySelector("[data-analyse-said]"))).toBe("3 items chosen. 2 links join 2 of them, shown on the graph.");
+    expect(words(panel?.querySelector("[data-analyse-said]"))).toBe("3 items selected (Shift-click on the graph, up to 25). 2 links join 2 of them, shown on the graph.");
     expect(words(panel?.querySelector("[data-analyse-unjoined]"))).toBe("Not connected within 6 steps: Vance, Callum.");
     expect(dataOf(d)["analyseLit"]).toEqual({ nodes: ["n-ryan", "n-handset", "n-phone"], edges: ["e-1", "e-2"] });
     // One chosen, or an item off the graph: said, nothing asked.
@@ -297,7 +299,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(w.paths).toEqual([]);
   });
 
-  it("AN7b: the 25 ceiling: one chosen, or 26 chosen all on the graph, said in words and nothing asked; 25 asked", async () => {
+  it("AN7b: the 25 ceiling: one chosen, or 26 chosen all on the graph, said in words and nothing asked; 25 asked", { timeout: 30_000 }, async () => {
     // The review of FC2, M5 (rules 2 and 12): 26 items on the graph, so with the ceiling removed 26 would ask 25 paths calls.
     const many = Array.from({ length: 26 }, (_, i) => node(`n-${String(i).padStart(2, "0")}`, `Item ${String(i).padStart(2, "0")}`));
     const w = await world(["investigate"], "viewer", { members: { [CASE]: { nodes: many, edges: [] } } });
@@ -312,11 +314,28 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(w.paths).toHaveLength(24);
   });
 
+  it("AN11: the case's row marks Analyse as where the reader is on the panel's address, and on no other", async () => {
+    // The review of FC2, S6 (the final prototype's row): Analyse current on `&analyse=…`, still a link (to its panel's place), said
+    // with `aria-current`; the Graph tab stays the page's own current.
+    const w = await world();
+    const analyseLink = (d: Document): Element | undefined =>
+      Array.from(d.querySelectorAll("nav[aria-label='This case'] a")).find((a) => words(a) === "Analyse");
+    for (const tab of ["connected", "query", "metrics"]) {
+      const link = analyseLink((await open(w, `${GRAPH}&analyse=${tab}`)).d);
+      expect(link?.getAttribute("aria-current"), tab).toBe("true");
+      expect(link?.getAttribute("href"), tab).toBe(`${GRAPH}&analyse=connected#analyse`);
+    }
+    const plain = (await open(w, GRAPH)).d;
+    expect(analyseLink(plain)?.hasAttribute("aria-current")).toBe(false);
+    // In the case's own header, only the Graph tab is current on the plain address.
+    expect(Array.from(plain.querySelectorAll(".app-case-header [aria-current]")).map(words)).toEqual(["Graph"]);
+  });
+
   it("AN6: Metrics names the most connected items on the case's graph, counted from what it holds; Query opens the query builder", async () => {
     const w = await world();
     const metrics = panelOf((await open(w, `${GRAPH}&analyse=metrics`)).d);
     expect(Array.from(metrics?.querySelectorAll("ol[data-analyse-most] li") ?? []).map(words)).toEqual(["Seized handset (2 links)", "Vance, Ryan (2 links)", "07700 900418 (1 link)"]);
-    expect(words(metrics)).toContain("Counts only what is on this case's graph. A missing record changes the answer.");
+    expect(words(metrics)).toContain("Counts only what is in this case. A missing record changes the answer.");
     // The review of FC2, S4: items with no link between them are not an empty graph.
     const unlinked = await world(["investigate"], "viewer", { members: { [CASE]: { nodes: MEMBERS.nodes, edges: [] } } });
     const none = panelOf((await open(unlinked, `${GRAPH}&analyse=metrics`)).d);

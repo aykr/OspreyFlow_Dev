@@ -431,22 +431,28 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
   });
 
   it("CS120: the live graph page has the link History and restore, drawn on the server outside the canvas, for every reader who may open it", async () => {
+    // FC2 (the final prototype's one row): the graph's tools, this link among them, are in the case's row's More tools, which the
+    // frame draws above the page's own content, so the whole page is read here, not its main alone; the canvas's region still is not.
+    // Where the row already holds the history page's address (its own "The case's history"), the graph's is not repeated (each address
+    // once, `withMoreTools`), so the link is found by its address, under either name.
     const w = await world();
     const viewer = await world({ viewer: true });
     for (const [who, id] of [[w, EDITED], [viewer, VIEWED]] as const) {
       const res = await getAs(who, `/cases/graph?case=${id}`);
       expect(res.status, id).toBe(200);
       const graphRegion = /<div class="live-graph__graph"[\s\S]*?<p id="live-graph-scripts-off">/.exec(res.text)?.[0] ?? "";
-      const outside = mainOf(res.text).replace(graphRegion, "");
+      const outside = res.text.replace(graphRegion, "");
       const links = [...outside.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]]);
-      expect(links, id).toContainEqual([listOf(id), LIVE_WORDS.history]);
+      const named = links.filter(([href]) => href === listOf(id)).map(([, text]) => unescape(text as string));
+      expect(named.length, id).toBe(1);
+      expect([LIVE_WORDS.history, "The case's history"], id).toContain(named[0]);
     }
     // Planted: the link inside the canvas's region, which is hidden with scripts off.
     const res = await getAs(w, `/cases/graph?case=${EDITED}`);
-    // Batch 2 (0.7.5): the link is an item of the graph's own list of pages (`graph-tools`), so the plant takes it from there.
-    const moved = res.text.replace(`<li><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></li>`, "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
+    // FC2: the link is an item of the row's More tools, so the plant takes it from there (every copy of it).
+    const moved = res.text.replace(new RegExp(`<li><a href="${listOf(EDITED).replace(/[?]/g, "\\?")}">[^<]*</a></li>`, "g"), "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
     const region = /<div class="live-graph__graph"[\s\S]*?<p id="live-graph-scripts-off">/.exec(moved)?.[0] ?? "";
-    expect([...mainOf(moved).replace(region, "").matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => m[2])).not.toContain(LIVE_WORDS.history);
+    expect([...moved.replace(region, "").matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => unescape(m[1] as string))).not.toContain(listOf(EDITED));
   });
 
   it("CS121: both pages are whole with scripts off: no script but the data block, no handler or inline style, every control a native link or button (the walks are the keyboard's and scripts-off specs')", async () => {

@@ -124,7 +124,9 @@ describe("Ask beside the graph (R50 B, F)", () => {
     expect(closed.querySelectorAll("[data-open-asked], [autofocus]")).toHaveLength(0);
   });
 
-  it("B8G9: the rights unread, the case's models unread, or no model set up: the panel says so in words, never nothing, and offers no form", async () => {
+  // Four pages, each opened against its own recording: 5 to 8 seconds on a loaded machine, past vitest's 5-second default (seen at
+  // FC2's review, 6 December 2026, on C1's head as well), so it has its own limit.
+  it("B8G9: the rights unread, the case's models unread, or no model set up: the panel says so in words, never nothing, and offers no form", { timeout: 30_000 }, async () => {
     const cases: [Recording, string][] = [
       [answering("GET /v1/me/rights", 500, { detail: "down" }), ASK_BESIDE_WORDS.mayUnread],
       [answering(ENGINES, 500, { detail: "down" }), ASK_BESIDE_WORDS.modelUnread],

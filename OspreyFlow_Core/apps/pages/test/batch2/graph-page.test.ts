@@ -33,8 +33,9 @@ const withRights = (...held: string[]): Recording => {
   const base = recording("graph");
   return { ...base, answers: base.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: held } } : a)) };
 };
-/** The list of the case's graph pages: the one navigation landmark the page's own main holds, named for it. */
-const toolsOf = (html: string): Element | null => mainOf(html).querySelector("nav[aria-labelledby='graph-tools-heading']");
+/** The case's graph pages: since FC2 (the final prototype's one row), the case's row of links, This case, and its More tools, drawn by
+ * the frame above the page's own content; the graph has no list of its own. */
+const toolsOf = (html: string): Element | null => new JSDOM(html).window.document.querySelector("nav[aria-label='This case']");
 
 describe("the graph page's ways to its family (F1 look: the query builder and the rest were unlinked)", () => {
   it("B2L1: links each page of the case's graph, with the case, outside the canvas, so it is there with scripts off", async () => {
@@ -42,20 +43,24 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     const tools = toolsOf(page.html);
     expect(tools).not.toBeNull();
     expect(tools?.closest("[hidden]")).toBeNull();
-    expect(linksIn(tools)).toEqual([
-      // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off. G4 GRAPH (d, A): the title row's
-      // line of four first, each named in full, then More tools (`test/batch8/graph-layout.test.ts`, GL2).
-      ["Where to start: the most connected items and starter questions", "/cases/explore?case=c-harbour#starters"],
-      ["Find connections between two items", "/cases/connections?case=c-harbour"],
-      ["Find paths between two items", "/cases/paths?case=c-harbour"],
-      ["Saved views, each with its matrix view", "/cases/views?case=c-harbour"],
-      ["Build a query, with measures and cross-filter (query builder)", "/cases/patterns?case=c-harbour"],
-      ["Explore the case", "/cases/explore?case=c-harbour"],
-      ["Add many items to the graph by their identifiers", "/cases/graph/add?case=c-harbour"],
-      ["Neighbourhood risk of an item", "/cases/risk?case=c-harbour"],
-      ["Connection strength", "/connection-strength?case=c-harbour"],
-      ["History and restore", "/cases/history?case=c-harbour"],
-    ]);
+    // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off. FC2: each page of the graph's, by
+    // its address, once: in the row (Where to start) or its More tools, under the row's own name where the row already held it.
+    const hrefs = linksIn(tools).map(([, href]) => href);
+    expect(hrefs[0]).toBe("/cases/explore?case=c-harbour#starters");
+    for (const href of [
+      "/cases/explore?case=c-harbour#starters",
+      "/cases/connections?case=c-harbour",
+      "/cases/paths?case=c-harbour",
+      "/cases/views?case=c-harbour",
+      "/cases/patterns?case=c-harbour",
+      "/cases/explore?case=c-harbour",
+      "/cases/graph/add?case=c-harbour",
+      "/cases/risk?case=c-harbour",
+      "/connection-strength?case=c-harbour",
+      "/cases/history?case=c-harbour",
+    ]) {
+      expect(hrefs.filter((h) => h === href), href).toHaveLength(1);
+    }
   });
 
   it("B2L2: neighbourhood risk is offered only to a holder of trace_ownership; the rest are offered to every reader", async () => {
