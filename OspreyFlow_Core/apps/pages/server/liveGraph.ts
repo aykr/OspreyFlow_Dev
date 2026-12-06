@@ -54,6 +54,7 @@ import { readGraphTimeline } from "./graphTimeline.js";
 import { timelineAskOf } from "./views/graphTimelineWords.js";
 import type { TimelineAsk } from "./views/graphTimelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import {
   CONTACTS_FIRST,
   CONTACTS_MAX,
@@ -182,6 +183,10 @@ declare module "express-session" {
 const unreadable = (res: Response, caseId: string, status = 502): void =>
   void res.status(status).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "unreadable", retry: graphHref(caseId) }));
 const ended = (res: Response): void => void res.status(401).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+// R103 (REQ-044): the case's views, which the graph reads first, ask the right to investigate; a reader without it is told the right,
+// which is true of them whatever the case (rule 3), with the way Home, never the graph again.
+const needsRight = (res: Response, right: string): void =>
+  void res.status(403).render("live-graph", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, LIVE_WORDS.rightDoing, { text: LIVE_WORDS.back, href: "/" }) }));
 
 async function conduitAs(req: Request): Promise<Conduit | undefined> {
   const settings = req.app.locals["studio"] as Settings;
@@ -278,6 +283,8 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const listed = await ask(conduit, { path: v1("investigations", caseId, "views") });
   if (listed === undefined) return unreadable(res, caseId);
   if (listed.status === 401) return ended(res);
+  const right = rightRequired(listed.status, listed.json);
+  if (right !== undefined) return needsRight(res, right);
   const views = listed.status === 200 ? viewLinksOf(caseId, listed.json) : undefined;
   if (views === undefined) return unreadable(res, caseId);
   const asked = drawn.window;

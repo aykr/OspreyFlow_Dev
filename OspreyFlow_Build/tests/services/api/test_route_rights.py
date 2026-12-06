@@ -82,21 +82,23 @@ ROUTE_RIGHTS = {
     "rename_investigation": "work_cases",
     "remove_investigation": "remove_case",
     "get_investigation_access": None,
-    "get_investigation_access_history": None,
+    # The G4 fixes (R100): the case's access history is a case read, `investigate`'s.
+    "get_investigation_access_history": "investigate",
     "get_investigation": None,
     # ADR-144: case views, behind the case's level; saving, sharing and deleting work the case.
-    "list_case_views": None,
+    # R103 (the owner, 6 December 2026): reading one asks investigate too, as the case's graph does.
+    "list_case_views": "investigate",
     "save_case_view": "investigate",
-    "open_case_view": None,
+    "open_case_view": "investigate",
     "share_case_view": "investigate",
     "delete_case_view": "investigate",
-    # R68 (the owner, 4 December 2026): the working set as the reader may see it, behind the case's
-    # level alone, as the stream is: every reader of the case's graph reads it.
-    "working_set_members": None,
+    # R68 (the owner, 4 December 2026): the working set as the reader may see it, as the stream is:
+    # every reader of the case's graph reads it. R103 (6 December): that reader holds investigate.
+    "working_set_members": "investigate",
     # ADR-151: the cap's third choice. Starting one works the case (Editor, as `expand`); reading one
-    # back is the case's level alone, as opening a view is.
+    # back asks investigate as opening a view does (R103).
     "start_batch_expansion": "investigate",
-    "get_batch_expansion": None,
+    "get_batch_expansion": "investigate",
     # ADR-143 decisions 4 to 7 (L3.3): boards, behind the case's level; reading needs investigate,
     # drawing needs draw_on_boards at Editor. A drawing with no case also needs create_case, which
     # it names first.
@@ -672,8 +674,8 @@ def test_every_right_guards_at_least_one_route() -> None:
                # Superseded at L3.5 by `propose_types` (ADR-112 Amendment 4); its removal from
                # the rights and the role screens is the orchestrator's (case-b's report).
                "propose_link_type",
-               # R90: `read_cases` opens the case reads `require_case_read` marks, beside
-               # `investigate` (their `required_right`); `test_reports_viewer_case_reads.py`.
+               # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
+               # no route names it: what it opens is by the case's level, not a route's right.
                "read_cases"}  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet

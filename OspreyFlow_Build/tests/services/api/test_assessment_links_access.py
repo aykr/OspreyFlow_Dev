@@ -72,7 +72,10 @@ class _PinnedConnection:
     """One connection of `_PinnedPool`: the stores' INSERTs and their one list SELECT, and nothing else."""
 
     _INSERT = re.compile(r"^INSERT INTO (\w+) \(([^)]*)\) VALUES \(([^)]*)\) ON CONFLICT \(id\) DO UPDATE SET ")
-    _LIST = re.compile(r"^SELECT \* FROM (\w+) WHERE investigation_id = \$1 AND owning_unit = \$2 ORDER BY created_at$")
+    #: R89's one unit helper: the list reads the case's rows of any of the reader's units (`owning_unit = ANY($2)`).
+    _LIST = re.compile(
+        r"^SELECT \* FROM (\w+) WHERE investigation_id = \$1 AND owning_unit = ANY\(\$2::text\[\]\) ORDER BY created_at$"
+    )
 
     def __init__(self, tables: dict[str, dict[str, dict[str, Any]]], seen: list[str]) -> None:
         self._tables = tables
@@ -96,9 +99,10 @@ class _PinnedConnection:
         found = self._LIST.match(sql)
         if found is None:
             raise AssertionError(f"_PinnedPool does not model this query: {sql!r}")
-        investigation_id, owning_unit = args
+        investigation_id, owning_units = args
+        assert isinstance(owning_units, list), f"the units are sent as a list: {owning_units!r}"
         rows = self._tables.get(found.group(1), {}).values()
-        chosen = [r for r in rows if r["investigation_id"] == investigation_id and r["owning_unit"] == owning_unit]
+        chosen = [r for r in rows if r["investigation_id"] == investigation_id and r["owning_unit"] in owning_units]
         return sorted(chosen, key=lambda r: r["created_at"])
 
     async def fetchrow(self, sql: str, *args: Any) -> dict[str, Any] | None:
@@ -306,12 +310,17 @@ def test_the_pinned_pool_refuses_a_query_it_does_not_model() -> None:
 
     async def ask(sql: str) -> None:
         async with pool.acquire() as conn:
-            await conn.fetch(sql, CASE, UNIT)
+            await conn.fetch(sql, CASE, [UNIT])
 
-    asyncio.run(ask("SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = $2 ORDER BY created_at"))
+    asyncio.run(
+        ask("SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = ANY($2::text[]) ORDER BY created_at")
+    )
     for other in (
-        "SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = $2 AND visible ORDER BY created_at",
-        "SELECT * FROM intelligence_gaps WHERE id = $1 AND owning_unit = $2",
+        "SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = ANY($2::text[]) AND visible "
+        "ORDER BY created_at",
+        "SELECT * FROM intelligence_gaps WHERE id = $1 AND owning_unit = ANY($2::text[])",
+        # The query before R89's one unit helper: one unit, not the reader's units.
+        "SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = $2 ORDER BY created_at",
     ):
         with pytest.raises(AssertionError, match="does not model"):
             asyncio.run(ask(other))
@@ -326,9 +335,9 @@ def test_the_real_list_queries_are_the_ones_the_pool_models(world: _World) -> No
     kinds = [sql.split(" ")[0] + " " + sql.split(" ")[2] if sql.startswith("INSERT") else sql for sql in world.pool.seen]
     assert kinds == [
         "INSERT intelligence_gaps",
-        "SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = $2 ORDER BY created_at",
+        "SELECT * FROM intelligence_gaps WHERE investigation_id = $1 AND owning_unit = ANY($2::text[]) ORDER BY created_at",
         "INSERT assumptions",
-        "SELECT * FROM assumptions WHERE investigation_id = $1 AND owning_unit = $2 ORDER BY created_at",
+        "SELECT * FROM assumptions WHERE investigation_id = $1 AND owning_unit = ANY($2::text[]) ORDER BY created_at",
     ]
     # The visibility step runs, through the graph, as the person: the saver's link is confirmed as the saver, and the reader's
     # list is checked as the reader. (Before the fix of 25 November 2026 this list was empty: the graph was never asked about

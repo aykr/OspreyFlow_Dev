@@ -401,7 +401,7 @@ requires at node/edge level up to the investigation id itself.
 (the case's unit among the person's units, ADR-145 Amendment 21's one helper, in the query). On top
 of it a principal must hold a level on the case, which comes from their role: a holder of
 `work_cases` (Analyst, Data engineer) is an Editor of every case of their unit, a holder of
-`read_cases` (Reports viewer) a Viewer, and the case's Author grant gives Author. Person and team
+`read_cases` (Reports viewer) a Viewer, and the case's Author grant gives Author. A Viewer's level opens only the routes whose right the person also holds: the case's graph, documents, links, boards, sites, events, Explore and its live stream ask `investigate`, which a Reports viewer does not hold (R100: viewers see published reports only; ADR-112 Amendment 10, held by `tests/services/api/test_case_route_rights_sweep.py`). The case routes left open to a Reports viewer are named there with their reasons; the case's saved views, its working set's members, its batch expansions, its live stream and its site plans ask `investigate` too (the owner's ruling R103 of 6 December 2026; Amendment 10 point 4). Person and team
 grants at Editor or Viewer and the unit-wide level are no longer read; a dashboard identity takes no
 level from its role, only the cases Admin › Dashboards chose for it (ADR-052 Amendment 14). A person
 whose unit is not on the declared list opens nothing. Each route declares the level it needs
@@ -411,8 +411,9 @@ level at all is the same 404 as an unknown case; a level that is too low is a 40
 widens what the unit, clearance and handling rules allow. Cases have a name; the creator is the one
 Author, who hands the case over (`PUT …/author/{account}`), and Admin › Cases changes it (ADR-052
 Amendment 13); every Analyst and Reports viewer of the unit reaches a new case at once, with no
-sharing to set up. A Reports viewer opens the case reads marked `require_case_read` and no write
-(ADR-112 Amendment 9; `test_reports_viewer_case_reads.py` classes and calls every case route).
+sharing to set up. A Reports viewer opens the case reads whose right they hold, or that name none,
+and no write (ADR-112 Amendment 10; `test_reports_viewer_case_reads.py` classes and calls every case
+route).
 
 | Level | Routes under `/v1/investigations/{id}` |
 |---|---|

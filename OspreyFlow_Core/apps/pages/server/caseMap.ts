@@ -68,6 +68,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } from "./views/savedViewWords.js";
 import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { saveOffer } from "./viewsList.js";
 import { basemapFor } from "./basemapChoice.js";
 import { MAPS_WORDS } from "./views/mapsAndSitesWords.js";
@@ -223,6 +224,11 @@ async function chooseView(req: Request, res: Response, caseId: string, play?: st
   try {
     const views = await conduit({ path: v1("investigations", caseId, "views") });
     if (views.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
+    // R103 (REQ-044): the views ask the right to investigate; a reader without it is told the right, with the way Home.
+    const right = rightRequired(views.status, views.json);
+    if (right !== undefined) {
+      return void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
+    }
     if (refused(views)) return notFound(res);
     const me = await conduit({ path: v1("me") });
     if (me.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));

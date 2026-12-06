@@ -17,6 +17,7 @@
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
 {% from "graph-map-switch.njk" import graphMapSwitch %}
+{% from "ui/problem.njk" import problem %}
 {% block content %}
 {% if view.kind == "map" %}
 {% set bw = view.boundaryWords %}
@@ -196,6 +197,9 @@
 <h1>{{ placesWords.changeFailed }}</h1>
 <p><a href="{{ view.toView }}">{{ words.toMap }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>
 <div role="alert"><p>{{ ended }}</p></div>

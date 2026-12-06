@@ -43,6 +43,32 @@ from .access_key_proxy_fixtures import (  # noqa: F401  (proxy: the fixture, by 
 pytestmark = [NEEDS_CADDY]
 
 
+def test_a_body_another_account_left_at_a_shared_path_does_not_break_a_request(
+    proxy: Proxy, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G4's run 47616403060 (6 December 2026): curl exit 23 on `/tmp/osprey-proxy-body-<port>`, a file another account
+    had left at the shared, guessable path the body was written to. Planted in that shape, inside the test's own folder:
+    a `TMPDIR` holding, for this proxy's port, a body file this account cannot write. Each request's body is the test's
+    own (`Proxy.folder`), so the request is answered and the stranger's file is untouched."""
+    shared = tmp_path / "shared-tmp"
+    shared.mkdir()
+    left = shared / f"osprey-proxy-body-{proxy.port}"
+    left.write_bytes(b"left by another account")
+    left.chmod(0o444)
+    monkeypatch.setenv("TMPDIR", str(shared))
+    assert proxy.ask(HOST, "/", headers=pass_cookie(proxy))[0] == 200
+    assert proxy.body == b"ok"
+    assert left.read_bytes() == b"left by another account"
+    assert proxy.body_file().is_relative_to(proxy.folder)
+
+
+def test_the_fixtures_name_no_shared_temporary_path() -> None:
+    """No `/tmp` and no `TMPDIR` in the fixtures: every file a proxy test writes is in its own folder."""
+    source = (Path(__file__).parent / "access_key_proxy_fixtures.py").read_text(encoding="utf-8")
+    code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+    assert "/tmp" not in code and "TMPDIR" not in code
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_without_the_key_nothing_behind_the_proxy_answers(proxy: Proxy, name: str) -> None:
     status, fields = proxy.ask(name, "/")
@@ -293,7 +319,7 @@ def test_a_deployment_that_does_not_ask_is_answered_as_before(tmp_path: Path) ->
     port, plain = free_port(), free_port()
     process = run_caddy(write_caddyfile(tmp_path, port, plain, stand_in.server_address[1], ask=False), port)
     try:
-        status, fields = Proxy(port, stand_in, "").ask(HOST, "/")
+        status, fields = Proxy(port, stand_in, "", tmp_path).ask(HOST, "/")
         assert status == 200
         assert "x-robots-tag" not in fields and "set-cookie" not in fields
     finally:
@@ -358,3 +384,4 @@ def test_the_pass_goes_to_the_deployments_names_and_nowhere_else(proxy: Proxy) -
         parent: False, f"other.{parent}": False, f"x{HOST}": False, f"{HOST}.example.org": False,
     }
     assert {name: _sent_to(given, HOST, name) for name in expected} == expected
+

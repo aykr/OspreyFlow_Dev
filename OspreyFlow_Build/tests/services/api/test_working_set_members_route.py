@@ -13,8 +13,8 @@ What a mistake here would do, and the case that catches it (rule 12):
   with the route handing the projection a SECRET-cleared copy of the reader
   (`the_hidden_items_are_seen_under_the_plant`);
 - a reader with no level on the case told the case exists: `a_reader_without_the_case_is_answered_as_no_case`;
-- a reader of the graph refused for want of `investigate` (the graph page is theirs too, R68):
-  `a_reader_without_investigate_reads_it`;
+- a reader without `investigate` (a Reports viewer) sent the case's graph, which R103 (the owner, 6 December 2026) closed to
+  them as the live stream is: `a_reports_viewer_is_refused_it`;
 - a view past the working-set cap sent whole, where the stream sends `DeltaViewOverCap` (ADR-124 decision 2: a shared case's stored
   set may hold more than the cap; rule 2), or counted from anything but the reader's own view (rule 3):
   `a_view_past_the_cap_is_refused_with_the_readers_own_figures` (the review's M1).
@@ -122,18 +122,21 @@ async def a_reader_without_the_case_is_answered_as_no_case(h: Harness) -> None:
         assert held not in outsider.text
 
 
-async def a_reader_without_investigate_reads_it(h: Harness) -> None:
-    """Rita is a Viewer of the case whose role holds no `investigate` (a Reports Viewer): the graph page is hers, so its items are."""
+async def a_reports_viewer_is_refused_it(h: Harness) -> None:
+    """Rita is a Viewer of the case whose role holds no `investigate` (a Reports Viewer): R103 refuses her the working set, 403
+    `right_required` before the case is looked for, so a case that does not exist is refused her the same, and no item is sent."""
     await h.hold(ALL_NODES, ALL_EDGES)
     read = await h.as_("rita").get(members_path(h.case_id))
-    assert read.status_code == 200, read.text
-    # Rita is SECRET-cleared: the SECRET item is hers to see; the item of a dataset the case does not read is still not.
-    assert [n["id"] for n in read.json()["nodes"]] == ["near", "open", "secret"]
-    assert "elsewhere" not in read.text
+    nowhere = await h.as_("rita").get(members_path(h.no_case_id))
+    assert read.status_code == 403, read.text
+    assert read.json() == {"detail": {"error": "right_required", "right": "investigate"}}
+    assert (nowhere.status_code, nowhere.content) == (read.status_code, read.content)
+    for held in ("open", "near", *HIDDEN):
+        assert held not in read.text
 
 
 async def a_view_past_the_cap_is_refused_with_the_readers_own_figures(h: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The cap lowered to two items. Bob (OFFICIAL) may see two of the four stored: his view is within it, and he is sent it. Rita
+    """The cap lowered to two items. Bob (OFFICIAL) may see two of the four stored: his view is within it, and he is sent it. Alice
     (SECRET) may see three: hers is past it, and she is refused as the stream refuses her (`DeltaViewOverCap`), with rule 2's typed
     `limit_exceeded` and its three options, her own figure (3, never the stored 4) and no item."""
     monkeypatch.setattr(service_module, "MAX_NODES", 2)
@@ -141,7 +144,7 @@ async def a_view_past_the_cap_is_refused_with_the_readers_own_figures(h: Harness
     within = await h.as_("bob").get(members_path(h.case_id))
     assert within.status_code == 200, within.text
     assert [n["id"] for n in within.json()["nodes"]] == ["near", "open"]
-    past = await h.as_("rita").get(members_path(h.case_id))
+    past = await h.as_("alice").get(members_path(h.case_id))
     assert past.status_code == 409, past.text
     assert past.json() == {
         "error": "limit_exceeded",
@@ -210,8 +213,8 @@ async def test_a_reader_without_the_case_is_answered_as_no_case(world: SimpleNam
     await a_reader_without_the_case_is_answered_as_no_case(world.harness)
 
 
-async def test_a_reader_without_investigate_reads_it(world: SimpleNamespace) -> None:
-    await a_reader_without_investigate_reads_it(world.harness)
+async def test_a_reports_viewer_is_refused_it(world: SimpleNamespace) -> None:
+    await a_reports_viewer_is_refused_it(world.harness)
 
 
 async def test_a_view_past_the_cap_is_refused_with_the_readers_own_figures(

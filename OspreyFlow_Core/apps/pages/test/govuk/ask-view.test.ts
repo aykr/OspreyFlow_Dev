@@ -453,9 +453,10 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     // The conversations kept apart: each view's own, never the case's.
     expect(await send("senior", `${QUESTIONS}?view_id=${OWN}`)).toEqual({ status: 200, body: WORLD.sent_in_view["senior"]?.[OWN] });
     expect(await send("junior", `${QUESTIONS}?view_id=${HIDDEN}`)).toEqual({ status: 200, body: WORLD.sent_in_view["junior"]?.[HIDDEN] });
-    // The list: the Viewer's level alone.
+    // The list: `investigate` before the case (R103), then the Viewer's level.
     expect(await send("senior", `/v1/investigations/${CASE}/views`)).toEqual({ status: 200, body: WORLD.views_sent["senior"] });
-    expect(await send("no-right", `/v1/investigations/${CASE}/views`)).toEqual({ status: 200, body: WORLD.views_sent["no-right"] });
+    expect(await send("no-right", `/v1/investigations/${CASE}/views`)).toEqual(WORLD.views_refusals.no_right);
+    expect(await send("no-right", "/v1/investigations/c-no-such-case/views")).toEqual(WORLD.views_refusals.no_right);
     expect(await send("unshared", `/v1/investigations/${CASE}/views`)).toEqual(WORLD.views_refusals.unshared);
     expect(await send("elsewhere", `/v1/investigations/${CASE}/views`)).toEqual(WORLD.views_refusals.elsewhere);
     // A post in a view: the level before the body, the body before the view.
