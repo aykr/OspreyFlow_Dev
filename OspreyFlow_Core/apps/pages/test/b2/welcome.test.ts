@@ -6,25 +6,17 @@
  *  - the page not by role, or a role's three starting points not the prototype's, in order, each a link                -> WE1, WE2
  *  - a person holding two roles shown one, or one holding none shown another's                                          -> WE3
  *  - the page not marking itself seen, so it shows at every sign-in                                                     -> WE1
- *  - a first sign-in not sent to it, a later one sent to it, a failing Conduit holding a sign-in up, or a sign-in to an
- *    address of its own diverted                                                                                        -> WE4
+ *  - a first sign-in not sent to it from home, a later one sent to it, or one whose flag cannot be read sent to it    -> WE4
  *  - the service named by anything but the setting                                                                     -> WE1 (and SN1's scan)
  *  - Help not offering it again                                                                                         -> WE5
  */
 import { JSDOM } from "jsdom";
-import request from "supertest";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createApp } from "../../server/app.js";
-import { ALL_PAGES } from "../../server/allPages.js";
-import { MemorySessionStore } from "../../server/sessionStore.js";
 import { WELCOME_ROLES, WELCOME_WORDS } from "../../server/views/welcomeWords.js";
-import { landingFor } from "../../server/welcome.js";
-import { closeAll, openPage, recordedConduit } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Answer, Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
-import { generateSecret } from "../support/secret.js";
-import { bearer } from "../support/studioWorld.js";
 
 afterEach(closeAll);
 
@@ -88,35 +80,25 @@ describe("the Welcome page (FC16)", () => {
     expect(text(doc(none.html).querySelector("main"))).toContain(WELCOME_WORDS.noRole);
   });
 
-  it("WE4: a first sign-in lands on the Welcome page, a later one on home; a failing Conduit or an address of its own goes on as before", async () => {
-    const landing = async (welcome: Answer | undefined, returnTo?: string): Promise<string | undefined> => {
-      const token = bearer();
-      const conduit = await recordedConduit({ about: "FC16 sign-in", answers: welcome ? [welcome] : [] }, token);
-      const app = createApp({
-        store: new MemorySessionStore(),
-        identityProvider: { async signIn() { return { subject: "sub-w", displayName: "Priya Shah", accessToken: token, refreshToken: "r", idpSessionExpiresAt: Date.now() + 3_600_000 }; } },
-        sessionSecret: generateSecret(48),
-        pages: ALL_PAGES,
-        tree: "govuk",
-        forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
-      });
-      const res = await request(app).get(`/session/sign-in${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
-      return res.headers["location"] as string | undefined;
-    };
-    const unseen: Answer = { request: "GET /v1/me/welcome", status: 200, body: { seen: false, seen_at: null } };
-    const seen: Answer = { request: "GET /v1/me/welcome", status: 200, body: { seen: true, seen_at: "2026-12-01T09:00:00Z" } };
-    const failing: Answer = { request: "GET /v1/me/welcome", status: 503, body: { error: "welcome_unavailable" } };
-    expect(await landing(unseen)).toBe("/start");
-    expect(await landing(seen)).toBe("/");
-    expect(await landing(failing)).toBe("/");
-    expect(await landing({ ...unseen, body: { seen: "no" } })).toBe("/");
-    // A sign-in to an address of its own (the code flow's `returnTo`) goes there, and the Conduit is not asked.
-    let asked = 0;
-    const ask = { async firstTime(): Promise<boolean> { asked += 1; return true; } };
-    expect(await landingFor("/cases?case=c-1", "token", ask)).toBe("/cases?case=c-1");
-    expect(asked).toBe(0);
-    expect(await landingFor("/", "token", ask)).toBe("/start");
-    expect(await landingFor("/", "token", undefined)).toBe("/");
+  it("WE4: a person who has not seen it is sent to it from home, once their own me says so; one who has, or whose flag cannot be read, is shown home", async () => {
+    const home = recording("home");
+    const withMe = (seen: boolean | null | undefined): Recording => ({
+      about: home.about,
+      answers: home.answers.map((a) => {
+        if (a.request !== "GET /v1/me") return a;
+        const body = { ...(a.body as Record<string, unknown>) };
+        if (seen === undefined) delete body["welcome_seen"];
+        else body["welcome_seen"] = seen;
+        return { ...a, body };
+      }),
+    });
+    const first = await openPage("/", { recording: withMe(false) });
+    expect(first.status).toBe(303);
+    expect(first.res.headers["location"]).toBe("/start");
+    for (const seen of [true, null, undefined]) {
+      const page = await openPage("/", { recording: withMe(seen) });
+      expect(page.status, String(seen)).toBe(200);
+    }
   });
 
   it("WE5: Help offers the Welcome page again", async () => {
