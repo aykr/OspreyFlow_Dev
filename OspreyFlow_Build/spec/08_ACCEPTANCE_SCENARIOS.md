@@ -137,6 +137,13 @@ store — `GET /v1/investigations/{id}/dossier/documents/{id}` reads `Extraction
 graph. They are populated by `POST /v1/investigations/{id}/ingest/extract`, which is the product's
 own route and needs no seeding.
 
+*Note, 5 December 2026 (A12):* this is no longer so. The dossier route now reads the graph first. It
+sends a document's text only where the reader can read a Document node of that id in the case, and
+holds the text's unit (`03_CONDUIT_MIDDLEWARE.md` §3.6). And `ingest/extract` now reads only a
+document the server holds, never text sent with the request. So B6 first adds the transcript to the
+case as a Document with the product's own upload (`POST /v1/investigations/{id}/documents`), then
+extracts by that Document's id; still no seeding, only the product's own routes.
+
 **That route had never worked on a rendered deployment.** `04_VAULT_BACKEND.md` §4 specifies
 "Conduit → LiteLLM proxy → Ollama (local-lite: LLM + VLM, quantised)"; the renderer emitted
 neither half — no LiteLLM service at all, and `ollama` as a bare image with no model pull, no

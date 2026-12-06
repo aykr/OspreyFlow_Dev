@@ -392,6 +392,17 @@ in production and discovering the differences during an investigation.
 > `upsert_*`; one element and many give the same stored result; a pair already stored is handed back, not merged or
 > dropped; `revert_load` removes exactly what the load wrote; and the count of ids stored twice is reported.
 
+> **The create-only write's section (the owner's A12 ruling of 5 December 2026; `tests/conformance/graph_port/test_suite.py`'s
+> `test_insert_nodes_*`).** Written before the adapter built it (rule 1). `GraphPort.insert_nodes` creates each node and
+> never merges: a new id is created as written, at revision 1. An id already held refuses the whole call with
+> `NodeIdHeld` and writes nothing of it, whatever holds the id: a node the writer can read, one above their clearance,
+> one under a restricted code they do not hold, one in data their case does not read, a superseded node and a
+> reverted one (an id names one node for good). So does one id given twice in a call. The refusal's words are the
+> same whatever holds the id and name no id and no type (rule 3). The Conduit's stamping graph stamps and refuses as
+> for `upsert_nodes` (a composite, a dataset the registry does not know, a marking above the ceiling), then calls
+> the adapter's insert (`test_dataset_scope.py`'s `test_the_create_only_write_*`). The review queue's accept writes
+> its finding through it (`03_CONDUIT_MIDDLEWARE.md` §3.6; `tests/extract/test_writer.py`).
+
 > **The index feed's section (ADR-150 decisions 1 and 2; `tests/conformance/graph_port/test_index_outbox.py`).**
 > The graph adapter also serves the narrower `IndexFeedSource` (`packages/ports/index_feed.py`), through which the
 > search indexer alone reads. Its 13 cases, on real ArcadeDB, prove: every adapter write records the nodes it

@@ -38551,6 +38551,9 @@ By platform-b. An access step: two review rounds, listed for the owner (round 1'
    what the setter holds **as the store holds them**, whatever their token or the route says (403
    `above_your_clearance`, `handling_code_you_do_not_hold`); a person not here is a 404 (`no_such_person`). The
    route's own check stays, on the values given alone, so a partial fallback is not refused for what Entra sends.
+   Handling codes given: each code the person holds here that the setter cannot give (the setter's as the store
+   holds them) is kept, never dropped (the owner's ruling AD3e1 point 1 (a) of 5 December 2026, `codes_kept`;
+   `test_entra_people_live.py` "keeps the codes the setter cannot give").
    Keycloak's Access is unchanged (clearance and unit together). An open delta socket closes (1008) when a value set
    here no longer matches the principal it opened with. Tests: `test_entra_people_administrator_access.py` (the
    route over a store keeping the real table's rows and the real decision; plant (a) shows a route-only check would
