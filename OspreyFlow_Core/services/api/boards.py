@@ -830,6 +830,26 @@ class Boards:
                 words="Changed while it was being verified: verify it again.",
             )
 
+    async def _raise_in_rows(self, case_id: str, item: BoardItem, handling: Handling) -> None:
+        """Review3's M1 and its re-check: the store's query filters on what each row rests on, so
+        an element's raised handling reaches its own row and each row resting on it, **by
+        position** (`submission_handlings.rests_on`'s order: 0 the element itself, 1 its source
+        end, 2 its target end), never by matching values, so a later raise of another entry is
+        still found. Each row is written only while it holds what was read (`replace_handlings`);
+        a row not known yet is left to the start-up sync."""
+        assert self.submissions is not None
+        rows = [(item, 0)] + [
+            (other, 1 if other.source == item.element_id else 2)
+            for other in await self._resting_on(case_id, item)
+        ]
+        for each, position in rows:
+            held = await self.submissions.handlings_of(each.item_id)
+            if held is None or position >= len(held):
+                continue
+            raised = [*held[:position], handling, *held[position + 1 :]]
+            if raised != held:
+                await self.submissions.replace_handlings(each.item_id, held, raised)
+
     async def _not_while_verified(self, case_id: str, item: BoardItem) -> None:
         """R94 (the FS1 review, M1): what reaches the merger is what its verifier saw. An item
         *Verified* is not changed, nor is an item a *Verified* link, "same as" or picture rests on
@@ -942,17 +962,7 @@ class Boards:
                 )],
             )  # fmt: skip
         if self.submissions is not None and handling != element.handling:
-            # Review3's M1: the store's query filters on the element's handling as now written,
-            # and (its second S1) on each end's, so a link, "same as" or picture resting on this
-            # item takes its raised handling too, only while its row holds what was read.
-            await self.submissions.set_handlings(item.item_id, [handling])
-            for other in await self._resting_on(case_id, item):
-                held = await self.submissions.handlings_of(other.item_id)
-                if held is None:
-                    continue
-                raised = [handling if h == element.handling else h for h in held]
-                if raised != held:
-                    await self.submissions.replace_handlings(other.item_id, held, raised)
+            await self._raise_in_rows(case_id, item, handling)
         await self._sent_back_if_verified_meanwhile(case_id, item, principal)
         return DrawnItemMade(element_id=element.id, item_id=item.item_id)
 

@@ -116,17 +116,7 @@ async def sync_submission_handlings(
         item = await items.get(case_id, item_id)
         if item is not None and item.withdrawn_at is None:
             rows.append((item, held))
-    found = await read_handlings(graph, [i for i, _ in rows], scheme, units)
-    filled = refreshed = 0
-    for item, held in rows:
-        now = rests_on(item, found)
-        if now is None or now == held:
-            continue
-        if held is None:
-            filled += await submissions.fill_handlings(item.item_id, now)
-        else:
-            refreshed += await submissions.replace_handlings(item.item_id, held, now)
-    unknown = len(await submissions.unfilled())
+    filled, refreshed, unknown = await _write(submissions, graph, scheme, units, rows)
     if unknown:
         log.warning(
             "submission handlings: %d submission(s) left unknown, viewable by no one until a later "
@@ -136,14 +126,88 @@ async def sync_submission_handlings(
     return SyncReport(filled=filled, refreshed=refreshed, unknown=unknown)
 
 
-async def waiting_count(dsn: str) -> int:
-    """How many elements' rows wait for their handlings; 0 where the table is not made yet."""
+async def _write(
+    submissions: SubmissionStore,
+    graph: GraphPort,
+    scheme: HandlingScheme,
+    units: Sequence[str],
+    rows: Sequence[tuple[BoardItem, list[Handling] | None]],
+) -> tuple[int, int, int]:
+    """Read each row's parts and write what differs: `(filled, refreshed, still unknown)`."""
+    found = await read_handlings(graph, [i for i, _ in rows], scheme, units)
+    filled = refreshed = unknown = 0
+    for item, held in rows:
+        now = rests_on(item, found)
+        if now is None or now == held:
+            unknown += held is None
+            continue
+        if held is None:
+            wrote = await submissions.fill_handlings(item.item_id, now)
+            filled += wrote
+            unknown += not wrote
+        else:
+            refreshed += await submissions.replace_handlings(item.item_id, held, now)
+    return filled, refreshed, unknown
+
+
+async def refresh_resting_on(
+    node_ids: Sequence[str],
+    submissions: SubmissionStore,
+    items: BoardItemStore,
+    graph: GraphPort,
+    scheme: HandlingScheme,
+    units: Sequence[str],
+) -> int:
+    """Review3's re-check, the window: after a write outside the board's own edit raised these
+    nodes' handlings (a gazetteer copy joined never lower: `case_gazetteers.copy_places`, ADR-010
+    Amendment 3 decision 7), the rows of the live items drawn on them or resting on them are read
+    again at once, as the start-up sync reads every row. Returns how many rows were written."""
+    if not node_ids:
+        return 0
+    rows = [
+        (item, await submissions.handlings_of(item.item_id))
+        for item in await items.resting_on(node_ids)
+    ]
+    filled, refreshed, _ = await _write(submissions, graph, scheme, units, rows)
+    return filled + refreshed
+
+
+async def refresh_resting_on_from_env(
+    dsn: str, graph: GraphPort, scheme: HandlingScheme, node_ids: Sequence[str]
+) -> int:
+    """`refresh_resting_on` for the command-line builds (`case_gazetteers.refresh_cases_from_env`),
+    against the Conduit's own database."""
+    from .board_store import PostgresBoardItemStore
+    from .submissions import PostgresSubmissionStore
+
     conn = await asyncpg.connect(dsn)
     try:
-        if await conn.fetchval("SELECT to_regclass('submission_states')") is None:
-            return 0
+        held = await conn.fetchval("SELECT to_regclass('org_units')") is not None
+        units = [r["name"] for r in await conn.fetch("SELECT name FROM org_units")] if held else []
+    finally:
+        await conn.close()
+    items = await PostgresBoardItemStore.connect(dsn)
+    submissions = await PostgresSubmissionStore.connect(dsn)
+    try:
+        return await refresh_resting_on(node_ids, submissions, items, graph, scheme, units)
+    finally:
+        await submissions.close()
+        await items.close()
+
+
+async def waiting_count(dsn: str) -> int:
+    """How many elements' rows wait for their handlings and a restart could fill: those of a live
+    board item (a withdrawn item's row is read by no one, and never filled: review3's re-check,
+    S2). 0 where the tables are not made yet."""
+    conn = await asyncpg.connect(dsn)
+    try:
+        for table in ("submission_states", "board_items"):
+            if await conn.fetchval("SELECT to_regclass($1)", table) is None:
+                return 0
         found = await conn.fetchval(
-            "SELECT count(*) FROM submission_states WHERE handlings IS NULL AND kind = 'element'"
+            "SELECT count(*) FROM submission_states s WHERE s.handlings IS NULL "
+            "AND s.kind = 'element' AND EXISTS (SELECT 1 FROM board_items b "
+            "WHERE b.item_id = s.item_id AND b.withdrawn_at IS NULL)"
         )
         return int(found)
     finally:
@@ -171,6 +235,8 @@ __all__ = [
     "FILL_PRINCIPAL_ID",
     "SyncReport",
     "read_handlings",
+    "refresh_resting_on",
+    "refresh_resting_on_from_env",
     "rests_on",
     "sync_submission_handlings",
     "waiting_count",

@@ -1242,7 +1242,7 @@ from .studio_staging import (
     staging_gate,
 )
 from .studio_verify import RowTemplateMissingError, run_verify
-from .submission_handlings import sync_submission_handlings
+from .submission_handlings import refresh_resting_on, sync_submission_handlings
 from .submissions import (
     InMemorySubmissionStore,
     PostgresSubmissionStore,
@@ -12092,11 +12092,30 @@ async def add_dataset_gazetteer_route(
         resolved_query={"dataset_id": dataset_id, "gazetteer": gazetteer_id},
         result_cardinality=1,
     )
+    async def on_raised(node_ids: Sequence[str]) -> None:
+        await _refresh_submissions_resting_on(graph, scheme, node_ids)
+
     await case_gazetteers.copy_places(
         graph, scheme, gazetteer=gazetteer_id, case_dataset=dataset_id, by=principal.id,
         unit=dataset.owning_unit, analytics=getattr(app.state, "analytics", None),
+        on_raised=on_raised,
     )  # fmt: skip
     return await _gazetteers_view(dataset, datasets, store)
+
+
+async def _refresh_submissions_resting_on(
+    graph: GraphPort, scheme: HandlingScheme, node_ids: Sequence[str]
+) -> None:
+    """Review3's re-check (B3's submissions, the window): the submission rows resting on nodes a
+    write here raised are read again at once (`submission_handlings.refresh_resting_on`). Where
+    the app holds no stores (a test app with no lifespan) the next start's sync reads them."""
+    submissions = getattr(app.state, "submissions", None)
+    items = getattr(app.state, "board_items", None)
+    if submissions is None or items is None:
+        return
+    units_store = getattr(app.state, "org_units", None)
+    units = await units_store.names() if units_store is not None else []
+    await refresh_resting_on(node_ids, submissions, items, graph, scheme, units)
 
 
 @app.delete(

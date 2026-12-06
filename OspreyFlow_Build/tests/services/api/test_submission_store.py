@@ -488,6 +488,7 @@ async def test_the_waiting_count_and_the_registrys_resting_on_leave_withdrawn_it
         await items.withdraw(CASE, ["i-gone"], by=ADDER, at=datetime.now(UTC))
         assert await waiting_count(dsn) == 2
         assert sorted(i.item_id for i in await items.resting_on(["e-1"])) == ["i-link", "i-live"]
+        assert [i.item_id for i in await items.resting_on(["e-9"])] == ["i-link"]  # by its target end too
         assert await items.resting_on(["e-2"]) == []
         assert await items.resting_on([]) == []
     finally:

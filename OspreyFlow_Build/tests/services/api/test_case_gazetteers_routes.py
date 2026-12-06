@@ -505,10 +505,11 @@ def test_a_copy_the_route_raises_refreshes_the_submissions_resting_on_it(world: 
     graph, *_ = world
     told: list[list[str]] = []
 
-    async def refresh(request: Any, ids: Sequence[str]) -> None:
-        told.append(list(ids))
+    async def refresh(*args: Any) -> None:
+        told.append(list(args[-1]))
 
     monkeypatch.setattr(app_module, "_refresh_submissions_resting_on", refresh)
+    monkeypatch.setattr(app.state, "analytics", None, raising=False)  # another test's stand-in is not this one's
     assert _put().status_code == 200
     assert told == []
     held = copy_id(PLACE.id, "case-a")
