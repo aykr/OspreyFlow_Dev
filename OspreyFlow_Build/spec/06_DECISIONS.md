@@ -43046,7 +43046,7 @@ N1–N10 shown red.
 **Tests.** `test_dashboard_cases_route_store.py`, `test_undeclared_unit_opens_nothing_route_store.py`,
 `test_org_units_route_store.py`; plants M1a–M1c, S1, S2, S5a, S5b, C1 shown red.
 
-### ADR-112, Amendment 10 (6 December 2026) — a case's reads ask `investigate` again; a Reports viewer reads published reports — ACCEPTED (the owner's ruling R100 of 5 December 2026 and the G4 fixes; point 4 is open for the owner)
+### ADR-112, Amendment 10 (6 December 2026) — a case's reads ask `investigate` again; a Reports viewer reads published reports — ACCEPTED (the owner's rulings R100 of 5 December 2026 and R103 of 6 December 2026, and the G4 fixes)
 
 Amends Amendment 9 point 3. R100: "viewers see published reports only". At landing G4 (`20e16d481`) a
 Reports viewer, a Viewer of every case of their unit by R90's role level, was let into 52 case
@@ -43078,7 +43078,7 @@ routes that group 3 (`b8078b2ac`) refused them, because Amendment 9's case-read 
    a socket whose principal lacks it is closed 1008 before the case is read, exactly as for a
    missing case. Its only check had been the case's Viewer level, so it sent a Reports viewer the
    case's working set.
-3. **The case routes left open to a Reports viewer, and why** (16, named with their reasons in
+3. **The case routes left open to a Reports viewer, and why** (12, named with their reasons in
    `OPENED_BY_REPORTS`):
    - the same check as at group 3, one they hold or none, so no regression of 0.7.5's access
      change: the case itself (`GET`), `/reports`, `/reports/feed`, `/published`,
@@ -43089,24 +43089,29 @@ routes that group 3 (`b8078b2ac`) refused them, because Amendment 9's case-read 
    - `GET /access` (who can work the case): refused at group 3 (`share_case`), opened by FS8
      under R90 (ADR-052 Amendment 13) to anyone who can open the case. A widening by the owner's
      R90 ruling, named for the owner. So, by the same reading, is `GET /access/history` for an
-     Analyst: Author and `share_case` at group 3, a Viewer level and `investigate` now;
-   - the four of point 4.
-4. **Open, for the owner (M2):** whether R100 also closes to a Reports viewer the four case reads
-   open to them since group 3 that serve the case's graph: `GET /views`, `GET /views/{view_id}`
-   (a view carries its nodes and edges), `GET /working-set/members` and
-   `GET /batch-expansions/{job_id}`. The review recommends yes. Until the owner rules they ask
-   what they asked at group 3. The change is ready: the four name one list,
-   `services.api.app.CASE_GRAPH_READS`, empty now; a yes makes it ask `investigate` and drops the
-   four rows from `OPENED_BY_REPORTS`.
+     Analyst: Author and `share_case` at group 3, a Viewer level and `investigate` now.
+4. **The case's saved views, working set, batch expansions, live stream and site plans ask
+   `investigate`** (the owner's ruling R103, 6 December 2026, on the G4 fixes' question M2; R100:
+   viewers see published reports only). The four case reads open to a Reports viewer since group 3
+   that serve the case's graph, `GET /views`, `GET /views/{view_id}` (a view carries its nodes and
+   edges), `GET /working-set/members` and `GET /batch-expansions/{job_id}`, name one list,
+   `services.api.app.CASE_GRAPH_READS`, which asks `investigate`: refused 403 `right_required`
+   before the case is looked for. The live stream (point 2) and the site plans (`/sites`,
+   `/sites/{site_id}`, `/sites/{site_id}/image`, point 1) already ask it. R68's reader of the
+   working set (4 December 2026) is a holder of `investigate`. The pages that read the views
+   first (the graph, the saved views list and the map's choice of a view) tell a reader without
+   the right so, 403 with the way Home (REQ-044), never Page not found.
 5. **What holds this** (rules 3, 4, 12 and 15):
    - `tests/services/api/test_case_route_rights_sweep.py` walks the app's route table: every HTTP
      route under the case's path outside `OPENED_BY_REPORTS` must answer a Reports viewer 403
      before the case store is asked (a store that fails if it is asked at all), every case socket
      must close theirs 1008 the same way, every route under the path must be one of the two kinds,
-     and every exemption must still be a route. A red names each route and whether it asked the
-     case store first. Red at `20e16d481` on 52 routes, and on the stream at `d0f59efa8`;
+     and every exemption must still be a route; no route R103 closes may be exempted
+     (`CLOSED_BY_R103`). A red names each route and whether it asked the case store first. Red at
+     `20e16d481` on 52 routes, on the stream at `d0f59efa8`, and on R103's four at `f62978fd7`;
    - `test_reports_viewer_journey.py`'s sweep lets no route off for what else its check admits, so
      a check like `require_case_read`, on any route, a body-carried case read such as
      `/v1/analytics/histogram` among them, is caught;
    - the pages' R54 sweep (`apps/pages/test/batch8/sweep.test.ts`) reads the Conduit's gates from
-     its source, `CASE_GRAPH_READS` among them once it holds one (B8S7).
+     its source, `CASE_GRAPH_READS` among them (B8S7), and holds the graph, the saved views list
+     and the map to saying the right (B8S6).

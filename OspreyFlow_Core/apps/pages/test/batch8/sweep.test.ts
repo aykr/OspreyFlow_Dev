@@ -39,7 +39,7 @@ const APP_PY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "
 
 /** Every route the Conduit gates on the right to investigate, as its method and a pattern of its path, read from `app.py`: the
  * decorator's own `dependencies`, inline or by a module-level list's name, with or without a leading underscore or a type
- * annotation (`CASE_GRAPH_READS`, the owner's M2: empty until a yes gives it the check). */
+ * annotation (`CASE_GRAPH_READS`, the owner's R103: the case's saved views, working set and batch expansions). */
 export function investigateGates(source: string): { method: string; path: RegExp; route: string }[] {
   const lists = new Set<string>();
   const refuses = (deps: string): boolean => deps.includes("Right.INVESTIGATE");
@@ -346,7 +346,7 @@ describe("the sweep: nothing a reader without the right to investigate is offere
     expect(gates.length).toBeGreaterThanOrEqual(74);
   });
 
-  it("B8S7: a module-level list of checks is read with a type annotation and without a leading underscore (the owner's M2 list)", () => {
+  it("B8S7: a module-level list of checks is read with a type annotation and without a leading underscore (R103's `CASE_GRAPH_READS`)", () => {
     // `CASE_GRAPH_READS` as the owner's yes would make it (ADR-112 Amendment 10): the four case reads that name it are gated.
     const source = [
       "CASE_GRAPH_READS: list[Any] = [Depends(require_right(Right.INVESTIGATE))]",
