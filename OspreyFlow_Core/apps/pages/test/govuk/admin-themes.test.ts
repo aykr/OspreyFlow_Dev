@@ -10,7 +10,7 @@
  *  - the section served before the session                                                                  -> TH28
  *  - a write by a person without the right sent, or a file read before the refusal                         -> TH29
  *  - a write the Conduit refused said as saved                                                              -> TH30
- *  - a renamed service left unsaid where the sign-in page and the emails still carry the old name until repair-sign-in -> TH61
+ *  - a renamed service left unsaid where the sign-in page and the emails still carry the old name until repair-sign-in -> TH64
  *  - the identity drawn as a control                                                                        -> TH31
  *  - `brand`, `govuk_identity` or `_csrf` sent, or the form passed on                                       -> TH32
  *  - a refusal drawn as a generic failure, or the entry lost                                                -> TH33
@@ -192,7 +192,7 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect(JSON.parse(writes(blank.conduit)[0]?.body.toString("utf8") ?? "{}")).toEqual({ service_name: "Order tracking", organisation: null, phase: "live", banner_text: null, header_links: null, footer_links: null, footer_statement: null, sign_in_sentence: null, accessibility_statement: null, privacy_notice: null, cookies: null });
   });
 
-  it("TH61: a save that changes the service's name says the sign-in page and the emails take it when an operator runs ospreyflow repair-sign-in; one that keeps the name does not (the adviser's answer (b), FC17 part 3)", async () => {
+  it("TH64: a save that changes the service's name says the sign-in page and the emails take it when an operator runs ospreyflow repair-sign-in; one that keeps the name does not (the adviser's answer (b), FC17 part 3)", async () => {
     const LATER = "The sign-in page and the emails take the new name when an operator runs ospreyflow repair-sign-in.";
     const renamed = await world();
     await post(renamed, { ...FULL, service_name: "Order tracking" });

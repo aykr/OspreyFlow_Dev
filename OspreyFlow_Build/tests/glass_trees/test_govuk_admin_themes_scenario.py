@@ -52,7 +52,8 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TH\d+): """)
 PAGE_TEST_NAME = "admin-themes.test.ts"
 KEYBOARD_ONLY = {"TH39"}
 #: AD4b's TH27 to TH40, then AD4e's form (TH60).
-EXPECTED_IDS = [f"TH{n}" for n in range(27, 41)] + ["TH60"]
+#: TH64: a renamed service's sign-in page and emails (FC17 part 3; TH61 to TH63 are AD4e's frame rows).
+EXPECTED_IDS = [f"TH{n}" for n in range(27, 41)] + ["TH60", "TH64"]
 #: What the admin row holds before TH's GOV.UK ids: every section's scenario so far, ending with DP's (slice AD3w).
 #: The ids TH's follow: DI's, the part that closed the row (slice AD3g), which merged beside this one (INS1 catch-up, 30 November 2026).
 LAST_BEFORE = [f"DI{n}" for n in range(1, 12)]
