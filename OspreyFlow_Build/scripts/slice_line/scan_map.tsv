@@ -213,3 +213,5 @@ tests/test_node_handling_writes_request.py	OspreyFlow_Core/services/	scans the s
 tests/services/test_ner_image_lock.py	-	Named Dockerfile and lock files only (the recogniser image's lock, 4 December 2026)
 tests/harness/test_superset_apt_reaches_debian.py	-	Named Dockerfile only (release gate B3b, 4 December 2026)
 tests/harness/test_images_apt_reach_debian.py	OspreyFlow_Core/	walks all Dockerfiles in Core: each Debian image's apt over HTTPS, a failed fetch an error (lane APT, 4 December 2026)
+tests/schemas/test_units.py	OspreyFlow_Core/services/,OspreyFlow_Core/packages/	globs every Python file of the Conduit and the packages for a person's unit compared by hand, and reads the stores read as the person by name (R89's one unit helper; FS8, 5 December 2026)
+tests/harness/test_starting_units_render.py	-	Named files only: the Conduit's app module, parsed for its one units store opening (R89's starting units; FS8, 5 December 2026)

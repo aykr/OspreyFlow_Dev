@@ -946,6 +946,13 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_org_units_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_case_author_routes_store.py
+          ../OspreyFlow_Build/tests/services/api/test_reports_viewer_case_reads.py
+          ../OspreyFlow_Build/tests/services/api/test_new_case_reads_an_existing_dataset_store.py
+          ../OspreyFlow_Build/tests/services/api/test_admin_cases_and_reach_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_dashboard_cases_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_undeclared_unit_opens_nothing_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
@@ -1416,6 +1423,13 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_org_units_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_case_author_routes_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_reports_viewer_case_reads.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_new_case_reads_an_existing_dataset_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_admin_cases_and_reach_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_dashboard_cases_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_undeclared_unit_opens_nothing_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
@@ -1479,8 +1493,9 @@ jobs:
     # Second runner (R75, 4 December 2026): this job runs on the runner labelled `suite`, beside conformance.
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    # Moved to the GCP runners (owner, 5 December 2026), so the server's suite runner only takes test part 0.
-    runs-on: [self-hosted, osprey, gcp, light]
+    # Back on the server's suite runner (owner's approval pending, 6 December 2026): on the shared GCP machine its slowest
+    # test timed out while the test parts ran beside it. The server runner finishes test part 0 and slice-line-check inside conformance's time.
+    runs-on: [self-hosted, osprey, suite]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -1499,6 +1514,14 @@ jobs:
       # the GOV.UK tree's keyboard and scripts-off specs, each against the real pages server started in the case (a free port, the
       # in-memory store, a fake Conduit, the assets built to a scratch folder). No stack, Valkey or Python.
       - run: npm run test:keyboard --workspace apps/pages
+      # The frame (0.7.5 group 4; the owner's frame ruling of 5 December 2026, point g): `make design-check`, which with the owner's
+      # Makefile diff (`v075-reports/2026-12-05_0845_g4-frame-design-check-Makefile.diff`) holds the design detector, the colour drift
+      # check, the frame's six checks on every page of the route table (FRAME_SKETCH_v3 section 6) and the live graph's marking strip
+      # spec, which `test:keyboard` does not pick up (it runs `keyboard/` and `scripts-off/` alone). It reads the venv `uv sync` made and
+      # the Chromium installed above.
+      - name: make design-check
+        working-directory: .
+        run: make -C OspreyFlow_Build design-check
 
   # **The five token-exchange tests, against a real Keycloak — round 13cc, owner ruling R8.**
   #
@@ -1553,9 +1576,11 @@ jobs:
   access-key-proxy-test:
     # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
-    # Starts the real proxy in Docker: needs the ordinary (root) Docker socket (owner, 5 December 2026).
-    runs-on: [self-hosted, osprey, gcp, docker-root]
+    # On the server's suite runner (fix5, owner's approval pending, 6 December 2026): it failed on the GCP docker-root
+    # runner in run 47568641473 and passes on the server, 67 of 67, as this job runs it (CI=true; Caddy taken from
+    # caddy:2.11.4-alpine with docker create and cp, which the server runner's own Docker does). Docker is used
+    # only to take Caddy out of its image; the proxy itself runs as a process.
+    runs-on: [self-hosted, osprey, suite]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
