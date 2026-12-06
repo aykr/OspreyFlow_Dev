@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.55** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 2.56** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.56 | 2026-12-06 | §8's command table: `ospreyflow map key`, `map remove-key` and `map add`, *Admin › Maps*' second routes through the same code and audit (WP part A, M1c). |
 | 2.55 | 2026-12-06 | The rights table: *Add site plans* (`add_site_plans`), which the Analyst and the Data engineer hold, adds a site plan to a case and pins it; a site plan's grid still needs *Edit graph*. `manage_geospatial` is named *Manage maps* on every screen (ADR-112 Amendment 11). |
 | 2.54 | 2026-12-06 | §9.1: Admin's first page lists its sections as cards under four groups (People and access, Data, What people see, Running the service); a section's page has a link back to Admin, its group as a caption and its own heading, and no list of the other sections (the 6 December prototype). The table lists Organisation and units, Cases, Menu and Themes, and names the sections as Admin does. |
 | 2.53 | 2026-12-06 | §8's command table: a name saved in *Admin › Themes* reaches the sign-in page and the emails when an operator runs `ospreyflow repair-sign-in`, and *Admin › Themes* says so on a save that changes the name (FC17 part 3; the adviser's answer (b) of 6 December 2026: the service holds no right over the sign-in realm). |
@@ -2329,6 +2330,9 @@ server (with `server.certificate`, `key` and `ca` as `network.tls`, `server.back
 | `ospreyflow map verify` | Checks every provider's attribution, and a tier-4 service's projection and zooms, in the Conduit |
 | `ospreyflow map prefetch` | Fetches every prefetch area's tiles now, saying for each how many were fetched and any failure in plain words |
 | `ospreyflow map build <region> --unit <unit> [--planetiler-jar <path>]` | Builds the tier-1 basemap in the Conduit (the jar copied into the tiles folder first), and its place names as the gazetteer dataset `gazetteer-osm-<region>`, held by `--unit` (required; an unknown unit, or a re-build for another unit, is refused) |
+| `ospreyflow map key <map>` | Sets or replaces a tile server's key, as *Admin › Maps* does: from `OSPREY_MAP_KEY` in the terminal, else asked for; handed to the Conduit by name in its environment, never an argument, never shown again, audited without the key |
+| `ospreyflow map remove-key <map>` | Removes a tile server's key, as *Admin › Maps* does |
+| `ospreyflow map add <file> --name <name> --credit <credit> --licence <licence>` | Adds a base map from a tile file in the service's map folder, as *Add a base map* does: the file is read first, and a file that does not hold tiles is refused in words |
 | `ospreyflow images push --registry <registry> [--from <folder>] [--platform <platform>] [--dry-run]` | On the `cloud-platform` profile: builds our images from this checkout for the platform's nodes (`linux/amd64` by default; the Conduit without Java) and copies each third-party image by its digest, into the namespace's registry, following the render's `images.yaml` (`deploy/generated/cloud-platform/` unless `--from` names another). A repository the namespace's Terraform did not make, or a registry you are not signed in to, stops the push; `--dry-run` says each step and runs none |
 | `ospreyflow uninstall [--keep-data] [--yes]` | Removes the containers; with `--keep-data` the data volumes stay, and the next install of the same deployment finds them; without it cases, accounts and indexes go too. Your checkout, `osprey.yaml` and your own folders are never touched. (Before the stores had named volumes, section 13, a reinstall did not find the stores' data) |
 
