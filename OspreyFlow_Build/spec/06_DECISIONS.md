@@ -34717,7 +34717,10 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
      right; the link only for the writer holding `investigate`, red with it offered to the deployer); RS5 (the sentence on
      Write a new rule, before any save), RP8 (a pattern rule's page says its severity), RP9 (High, Medium, Low), RP10 (the
      drawing in words), CH9 (the Studio's Runs column) and `test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved`,
-     each red before.
+     each red before. Walks (the S4 review's M4): RW7 chooses High by keyboard, sees it sent and said (red with the severity
+     planted out of the POST, `~/v075-reports/proofs/b6-rw7-plant.txt`); RW16 follows *Show the drawn pattern* by Tab and
+     Enter to the writer's pattern in the query builder, which reads a part named in words (`subject`, `other`) by letter
+     (red: such a pattern was unreadable).
    - *Words and layout:* RE10 (no rule said to wait), RV4 (a single place link chosen; the body paragraph).
    - *WP-DEMO:* `tests/test_seed_demo_rules.py` (one deployed by another, one draft; idempotent; a writer named as deployer
      refused) and `tests/test_seed_internal.py`'s `test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_still_stopped`.
