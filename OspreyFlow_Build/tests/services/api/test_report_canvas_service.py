@@ -1,0 +1,207 @@
+"""A report's figures as each reader is shown them (FS6; R99, R100; the draft ADR-152 Amendment 7, decision 5; rules 3 and 7; rule 4:
+every read path here has its access case).
+
+A report stores no figure: each block's is computed when read, as the reader, through the ports' own access-filtered reads, and the
+block says "withheld" only when the analytics port's `any_withheld` says so. The fakes answer as the adapters do (rule 15): the
+analytics fake counts only events the reader may view and answers `any_withheld` from the ones they may not; the graph fake counts and
+matches only nodes the reader may view.
+
+Each invariant and the case that fails without it:
+- an event block over time is the reader's own trend, its count, and "withheld" when the port says so; a cleared reader is not told
+  (`test_an_event_block_over_time_says_withheld_only_when_some_are`);
+- each event view uses its port read: a count, by day and hour, a breakdown by a property, on the map
+  (`test_each_event_view_reads_its_port`);
+- an item block counts what the reader may see; a breakdown past its cap is refused in words, never cut (rule 2)
+  (`test_an_item_block_counts_what_the_reader_may_see`);
+- a dossier block the reader may not read is left out entirely; one they may read is its summary
+  (`test_a_dossier_block_is_left_out_for_a_reader_who_may_not_read_it`);
+- a published version is read as published, unchanged by later edits; withdrawn, it is gone (`test_a_published_version_is_read_as_published`).
+
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from typing import Any
+
+import pytest
+from services.api.report_canvas import Block, InMemoryReports, NotPublishedError, with_block
+from services.api.report_canvas_service import ReportCanvasService
+
+from ontology.handling import load_uk_le_scheme, principal_may_view
+from schemas.analytics import (
+    EventListResult,
+    GeoBin,
+    Histogram,
+    HistogramBucket,
+    HistogramBucketing,
+    TrendPoint,
+    TrendResult,
+)
+from schemas.domain import Handling, Principal
+from schemas.explore import TypeCounts
+from tests.services.api.test_dossier_service import SECRET_SOURCE, VANCE, _Graph, _service
+
+SCHEME = load_uk_le_scheme()
+CASE = "case-fenwick"
+PRIYA = Principal(id="acct-priya", clearance="SECRET", org_unit="unit-1")
+OLU = Principal(id="acct-olu", clearance="OFFICIAL", org_unit="unit-1")
+NOW = datetime(2026, 12, 6, 15, 0, tzinfo=UTC)
+
+
+def _h(classification: str) -> Handling:
+    return Handling(classification=classification, handling_code="P", owning_unit="unit-1", originator="unit-1")
+
+
+class _Analytics:
+    """Calls in March: four OFFICIAL and one SECRET; a reader is counted only what they may view."""
+
+    def __init__(self) -> None:
+        self.events = [(datetime(2026, 3, 2 + n, 9, tzinfo=UTC), _h("OFFICIAL")) for n in range(4)]
+        self.events.append((datetime(2026, 3, 9, 22, tzinfo=UTC), _h("SECRET")))
+        self.asked: list[tuple[str, Any]] = []
+
+    def _seen(self, who: Principal) -> list[datetime]:
+        return [at for at, h in self.events if principal_may_view(h, who, SCHEME)]
+
+    async def any_withheld(self, req: Any, who: Principal) -> bool:
+        self.asked.append(("withheld", req.filter))
+        return any(not principal_may_view(h, who, SCHEME) for _, h in self.events)
+
+    async def trend(self, req: Any, who: Principal) -> TrendResult:
+        self.asked.append(("trend", req.filter))
+        seen = self._seen(who)
+        return TrendResult(interval="week", measure="count", points=[TrendPoint(period_start=datetime(2026, 3, 2, tzinfo=UTC), value=len(seen))],
+                           total=len(seen), events=len(seen), classifications=sorted({h.classification for at, h in self.events if at in seen}))  # fmt: skip
+
+    async def list_events(self, req: Any, who: Principal) -> EventListResult:
+        self.asked.append(("list", req.filter))
+        return EventListResult(total=len(self._seen(who)), events=[])
+
+    async def histogram(self, req: Any, who: Principal) -> Histogram:
+        self.asked.append(("histogram", req.bucketing))
+        seen = self._seen(who)
+        if req.bucketing is HistogramBucketing.WEEKDAY_HOUR:
+            buckets = [HistogramBucket(weekday=at.weekday(), hour=at.hour, count=1) for at in seen]
+        else:
+            buckets = [HistogramBucket(label="F", count=len(seen))]
+        return Histogram(bucketing=req.bucketing, buckets=buckets, total=len(seen))
+
+    async def geo_bins(self, req: Any, who: Principal) -> list[GeoBin]:
+        self.asked.append(("geo", req.precision))
+        return [GeoBin(cell_id="c1", centroid_lon=-1.5, centroid_lat=54.0, count=len(self._seen(who)))]
+
+
+class _CountingGraph(_Graph):
+    async def type_counts(self, principal: Principal) -> TypeCounts:
+        counts: dict[str, int] = {}
+        for node in self.nodes.values():
+            if principal_may_view(node.handling, principal, SCHEME):
+                counts[node.type] = counts.get(node.type, 0) + 1
+        return TypeCounts(nodes=counts)
+
+    async def match_count(self, pattern: Any, principal: Principal, *, ceiling: int) -> int:
+        kind = pattern.nodes[0].entity_type
+        n = sum(1 for x in self.nodes.values() if x.type == kind and principal_may_view(x.handling, principal, SCHEME))
+        return min(n, ceiling)
+
+    async def match(self, pattern: Any, principal: Principal) -> Any:
+        from schemas.domain import Subgraph
+
+        kind = pattern.nodes[0].entity_type
+        return Subgraph(nodes=[x for x in self.nodes.values() if x.type == kind and principal_may_view(x.handling, principal, SCHEME)], edges=[])
+
+
+def _world(graph: _CountingGraph | None = None) -> tuple[ReportCanvasService, InMemoryReports, _Analytics, Any]:
+    graph = graph or _CountingGraph(VANCE, SECRET_SOURCE)
+    dossiers = _service(graph)
+    analytics = _Analytics()
+    store = InMemoryReports()
+    ids = iter(f"r-{n}" for n in range(100))
+    service = ReportCanvasService(store, analytics, graph, SCHEME, dossiers=dossiers, now=lambda: NOW, new_id=lambda: next(ids))
+    return service, store, analytics, dossiers
+
+
+def _calls(view: str = "over_time", **more: object) -> Block:
+    return Block(id=f"b-{view}", source="event", kind="CALLED", view=view, date_from=date(2026, 3, 1), date_to=date(2026, 4, 30), **more)  # type: ignore[arg-type]
+
+
+async def test_an_event_block_over_time_says_withheld_only_when_some_are() -> None:
+    service, store, analytics, _ = _world()
+    report = await service.start(CASE, PRIYA, "Throw-over weeks")
+    await service.add_block(CASE, report.id, PRIYA, _calls())
+    olu = await service.read(CASE, report.id, OLU)
+    (block,) = olu.blocks
+    assert (block.title, block.total, block.withheld) == ("CALLED: over time, by week", 4, True)
+    assert [p.value for p in block.points] == [4]
+    assert block.marking == "OFFICIAL"
+    priya = await service.read(CASE, report.id, PRIYA)
+    assert (priya.blocks[0].total, priya.blocks[0].withheld, priya.blocks[0].marking, priya.marking) == (5, False, "SECRET", "SECRET")
+    # The case's own events, the block's kind and dates, in every read.
+    trend_filter = next(f for k, f in analytics.asked if k == "trend")
+    assert (trend_filter.investigation_scope, trend_filter.edge_types, trend_filter.inherited) == (CASE, ["CALLED"], None)
+    assert trend_filter.window is not None and trend_filter.window.valid_from == datetime(2026, 3, 1, tzinfo=UTC)
+
+
+async def test_each_event_view_reads_its_port() -> None:
+    service, _, analytics, _ = _world()
+    report = await service.start(CASE, PRIYA, "Views")
+    for view, more in (("count", {}), ("day_hour", {}), ("breakdown", {"property": "wing"}), ("map", {})):
+        await service.add_block(CASE, report.id, PRIYA, _calls(view, **more))
+    read = await service.read(CASE, report.id, OLU)
+    by = {b.block.view: b for b in read.blocks}
+    assert by["count"].total == 4
+    assert len(by["day_hour"].points) == 4 and by["day_hour"].points[0].label.startswith("Mon")
+    assert [(p.label, p.value) for p in by["breakdown"].points] == [("F", 4)]
+    assert by["map"].total == 4
+    assert all(b.withheld for b in read.blocks)
+    kinds = {k for k, _ in analytics.asked}
+    assert {"list", "histogram", "geo", "withheld"} <= kinds
+
+
+async def test_an_item_block_counts_what_the_reader_may_see() -> None:
+    from tests.services.api.test_dossier_service import _node
+
+    graph = _CountingGraph(VANCE, SECRET_SOURCE, _node("node-2", "Fairlop, Dominic"))
+    service, _, _, _ = _world(graph)
+    report = await service.start(CASE, PRIYA, "People")
+    await service.add_block(CASE, report.id, PRIYA, Block(id="p", source="item", kind="Person", view="count"))
+    await service.add_block(CASE, report.id, PRIYA, Block(id="w", source="item", kind="Person", view="breakdown", property="name"))
+    olu = await service.read(CASE, report.id, OLU)
+    assert olu.blocks[0].total == 2 and olu.blocks[0].withheld is False  # no item answer is ever "withheld"
+    assert sorted(p.label for p in olu.blocks[1].points) == ["Fairlop, Dominic", "Vance, Ryan"]
+    assert (await service.read(CASE, report.id, PRIYA)).blocks[0].total == 3
+    service.BREAKDOWN_CAP = 1
+    capped = await service.read(CASE, report.id, OLU)
+    assert capped.blocks[1].points == [] and capped.blocks[1].note == "Too many items to break down here. Narrow the dates or choose a count."
+
+
+async def test_a_dossier_block_is_left_out_for_a_reader_who_may_not_read_it() -> None:
+    service, _, _, dossiers = _world()
+    hidden = await dossiers.start(CASE, PRIYA, "A source names the supplier")
+    await dossiers.add_item(CASE, hidden.id, PRIYA, "node-source", "for", "")
+    shown = await dossiers.start(CASE, PRIYA, "Vance runs the supply")
+    report = await service.start(CASE, PRIYA, "Dossiers")
+    for d in (hidden, shown):
+        await service.add_block(CASE, report.id, PRIYA, Block(id=d.id, source="dossier", kind=d.id, view="summary"))
+    olu = await service.read(CASE, report.id, OLU)
+    assert [b.title for b in olu.blocks] == ["Vance runs the supply"]
+    assert "A source names" not in olu.model_dump_json()
+    assert len((await service.read(CASE, report.id, PRIYA)).blocks) == 2
+
+
+async def test_a_published_version_is_read_as_published() -> None:
+    service, store, _, _ = _world()
+    report = await service.start(CASE, PRIYA, "Throw-over weeks")
+    await service.add_block(CASE, report.id, PRIYA, _calls())
+    await service.publish(CASE, report.id, PRIYA)
+    await service.add_block(CASE, report.id, PRIYA, _calls("count"))
+    published = await service.read_published(CASE, report.id, OLU)
+    assert (published.version, len(published.blocks)) == (2, 1)
+    assert [r.id for r in await service.published(CASE, OLU)] == [report.id]
+    await service.withdraw(CASE, report.id, 2, PRIYA, "Superseded.")
+    with pytest.raises(NotPublishedError):
+        await service.read_published(CASE, report.id, OLU)
+    assert await service.published(CASE, OLU) == []
+    _ = with_block  # the store's transitions are the service's
