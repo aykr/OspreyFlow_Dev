@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { MANAGE_DASHBOARDS, dashboardsConduit } from "../adminDashboardsConduit.js";
-import { MANAGE_PEOPLE, account, adminConduit } from "../adminPeopleConduit.js";
+import { MANAGE_ORGANISATION, MANAGE_PEOPLE, account, adminConduit } from "../adminPeopleConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
@@ -50,7 +50,8 @@ async function serve(conduitUrl: string, token: string, run: (base: string) => P
 async function withUnits(unit: string, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
   const conduit = await adminConduit({
-    readers: [{ token, rights: [MANAGE_PEOPLE], unit }],
+    // C3 (R101): removing a unit needs Manage the organisation as well as Manage people.
+    readers: [{ token, rights: [MANAGE_PEOPLE, MANAGE_ORGANISATION], unit }],
     people: [account({ id: "k-alex", username: "alex.example", name: "Alex Example", roles: ["analyst"], org_unit: "unit-north" })],
     units: ["unit-north", "unit-south"],
   });

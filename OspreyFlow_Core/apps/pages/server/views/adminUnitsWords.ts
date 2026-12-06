@@ -49,6 +49,8 @@ export const ADMIN_UNITS_WORDS = {
   uncounted: "Only your own unit's people, datasets and cases are counted here. It can be removed only when nothing belongs to it, which is checked when you remove it.",
   removed: (name: string): string => `${name} is removed from the list.`,
   notEmpty: "Something belongs to this unit now, so it cannot be removed.",
+  // C3 (the owner's ruling R101): unit removal is a holder of Manage the organisation's.
+  onlyOrganisation: "Only someone with the right Manage the organisation can remove a unit. Ask an administrator who holds it.",
   problem: "There is a problem",
   errorPrefix: "Error:",
   toUnits: "Back to Organisation and units",

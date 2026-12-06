@@ -41,7 +41,9 @@
 {% endif %}<h2 id="unit">{{ view.unit.name }}</h2>
 {{ summaryList({ rows: [{ key: words.people, value: view.unit.people if view.counted else words.notCounted }, { key: words.datasets, value: view.unit.datasets if view.counted else words.notCounted }, { key: words.cases, value: view.unit.cases if view.counted else words.notCounted }] }) }}
 <h2 id="remove">{{ words.removeHeading }}</h2>
-{% if view.empty or not view.counted %}
+{% if not view.mayRemove %}
+<p>{{ words.onlyOrganisation }}</p>
+{% elif view.empty or not view.counted %}
 <p>{{ words.removable if view.counted else words.uncounted }}</p>
 <form method="post" action="{{ sectionHref }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">

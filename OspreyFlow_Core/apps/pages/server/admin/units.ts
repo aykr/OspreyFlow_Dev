@@ -8,7 +8,9 @@
  *   POST  /admin?section=units  action=add      POST /v1/admin/units with exactly {"name"}, then a 303 and a banner said once
  *   POST  /admin?section=units  action=remove   DELETE /v1/admin/units/{name}, then a 303 to the list and a banner said once
  *
- * The routes are behind `manage_people` (`test_org_units_route_store.py`); a refusal for want of it is the page of a path nothing serves
+ * The routes are behind `manage_people` (`test_org_units_route_store.py`); a refusal for want of it is the page of a path nothing serves.
+ * Removing a unit is also behind Manage the organisation (C3; the owner's ruling R101): a unit's page offers Remove to its holders
+ * alone, read from `GET /v1/me/rights`, and a removal the route refuses for want of it is said in the page's words
  * (the Admin page names the right, slice A11). The organisation's name is the appearance settings' (the access lane's Q7 default), shown
  * here with Change, which goes to Admin › Themes. A refusal is said in the page's words, never the Conduit's.
  */
@@ -46,6 +48,20 @@ async function write(conduit: Conduit, call: Call): Promise<Reply | undefined> {
   }
 }
 
+/** C3 (R101): the right a unit's removal needs. */
+const MANAGE_ORGANISATION = "manage_organisation";
+
+const rightOf = (reply: Reply): string | undefined => {
+  const detail = (reply.json as { detail?: { right?: unknown } } | null | undefined)?.detail;
+  return typeof detail?.right === "string" ? detail.right : undefined;
+};
+
+/** `GET /v1/me/rights`'s answer, read strictly: `undefined` for any other shape. */
+function rightsOf(body: unknown): string[] | undefined {
+  const rights = (body as { rights?: unknown } | null | undefined)?.rights;
+  return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? (rights as string[]) : undefined;
+}
+
 const codeOf = (reply: Reply): string | undefined => {
   const detail = (reply.json as { detail?: { error?: unknown } } | null | undefined)?.detail;
   return typeof detail?.error === "string" ? detail.error : undefined;
@@ -66,7 +82,13 @@ async function draw(req: Request, conduit: Conduit, unit: string | undefined, ov
     if (row === undefined) return { kind: "not-found" };
     const counted = row.people !== null && row.datasets !== null && row.cases !== null;
     const empty = row.people === 0 && row.datasets === 0 && row.cases === 0;
-    return page(over?.status ?? 200, { kind: "unit", unit: row, counted, empty, problem: over?.problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
+    // C3: Remove is offered to a holder of Manage the organisation alone; rights that cannot be read offer none.
+    const mine = await ask(conduit, v1("me", "rights"));
+    if (mine?.status === 401) return ended();
+    const rights = mine?.status === 200 ? rightsOf(mine.json) : undefined;
+    const mayRemove = rights?.includes(MANAGE_ORGANISATION) ?? false;
+    const outcome = page(over?.status ?? 200, { kind: "unit", unit: row, counted, empty, mayRemove, problem: over?.problem }, true, { title: over ? `${W.errorPrefix} ${row.name}` : row.name });
+    return rights !== undefined && outcome.kind === "page" ? { ...outcome, rights } : outcome;
   }
   const frame = req.res?.locals["frame"] as FrameView | undefined;
   return page(over?.status ?? 200, { kind: "list", ...view, organisation: frame?.organisation ?? null, said, problem: over?.problem, typed: over?.typed ?? "" }, true, {
@@ -115,6 +137,7 @@ async function unitsPost(req: Request, access: Access): Promise<SectionOutcome> 
     return { kind: "see-other", location: UNITS_SECTION_HREF };
   }
   if (reply.status === 409 && codeOf(reply) === "unit_not_empty") return draw(req, access.conduit, unit, { status: 409, problem: W.notEmpty });
+  if (reply.status === 403 && rightOf(reply) === MANAGE_ORGANISATION) return draw(req, access.conduit, unit, { status: 403, problem: W.onlyOrganisation });
   return { kind: "not-found" };
 }
 

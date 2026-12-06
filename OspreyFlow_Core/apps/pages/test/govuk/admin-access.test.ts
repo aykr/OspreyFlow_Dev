@@ -158,7 +158,9 @@ describe("Admin › Organisation and units (R89)", () => {
 
   it("OU3: a unit's page offers Remove only when nothing belongs to it; a removal is one DELETE, a 303 and a banner; a refused one is said", async () => {
     const w = await world();
-    const north = await getAs(w, `${UNITS}&unit=${encodeURIComponent(NORTH)}`);
+    // A holder of Manage the organisation (C3) is told North cannot be removed while something belongs to it, with no form.
+    const holder = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION]);
+    const north = await getAs(holder, `${UNITS}&unit=${encodeURIComponent(NORTH)}`);
     expect(north.status).toBe(200);
     expect(said(north.text)).toContain(UW.notRemovable);
     expect(mainOf(north.text)).not.toMatch(/<form\b/);
