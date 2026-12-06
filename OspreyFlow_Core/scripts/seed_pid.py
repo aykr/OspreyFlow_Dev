@@ -173,8 +173,8 @@ from demo_fixtures import (
     pid_files,
     pid_monitoring,
     pid_plan,
+    pid_site_plan_files,
     pid_writes,
-    site_plan_files,
 )
 from demo_fixtures.datasets import PID
 from demo_fixtures.pid_files import SEED_ORDER, SEED_REFRESHES, SeedRefresh, SeedStage, seed_stages
@@ -1368,12 +1368,12 @@ def brief_lines(summary: BriefSummary, author_id: str) -> list[str]:
 
 # --- the site plans (SITE-STEP2 step 8, ADR-010 Amendment 3) -------------------------------------
 #
-# The case's two plans, `site_plan_files.SEED_PLANS`: Fenwick Moor's PDF, pinned from the plan's own
-# frame, and Harwood Grange's GeoTIFF, placed from its own tags. Each is read through `read_plan`
-# and stored as `POST .../sites` stores an upload (its image written first, then the site, then its
-# four control points), as the case's Author, whose level the brief's step has confirmed (above
-# Editor, which the route asks). A plan is found by its label in the case, so a second seed adds
-# nothing.
+# The case's two plans, `pid_site_plan_files.SEED_PLANS`: Fenwick Moor's PDF, pinned from the plan's
+# own frame, and Harwood Grange's GeoTIFF, placed from its own tags. Each is read through
+# `read_plan` and stored as `POST .../sites` stores an upload (its image written first, then the
+# site, then its four control points), as the case's Author, whose level the brief's step has
+# confirmed (above Editor, which the route asks). A plan is found by its label in the case, so a
+# second seed adds nothing.
 
 #: What the seed marks its plans: the dataset is OFFICIAL throughout (Amendment 31).
 SITE_MARKING = "OFFICIAL"
@@ -1416,7 +1416,7 @@ async def seed_sites(
     *,
     write_image: Callable[[str, bytes], None],
     record: Callable[[Site, bool], Awaitable[None]],
-    plans: Sequence[site_plan_files.SeedPlan] = site_plan_files.SEED_PLANS,
+    plans: Sequence[pid_site_plan_files.SeedPlan] = pid_site_plan_files.SEED_PLANS,
 ) -> SitesSummary:
     """Adds each of `plans` the case does not hold by label; `record` audits each one added, with
     whether its own file placed it. A plan neither placed by its file nor pinned is refused by

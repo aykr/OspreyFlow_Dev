@@ -2,7 +2,7 @@
 pinned by the seed from the plan's own frame, and Harwood Grange's GeoTIFF, placed by its tags.
 
 Each committed file is the generator's bytes, so a change to the drawing is made in code and
-written again (`python -m demo_fixtures.site_plan_files --write`), never edited by hand. Each is
+written again (`python -m demo_fixtures.pid_site_plan_files --write`), never edited by hand. Each is
 read here as an upload is, through `geo.site_plan_file.read_plan`.
 """
 
@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 import tifffile
 
-from demo_fixtures import pid_plan, site_plan_files
+from demo_fixtures import pid_plan, pid_site_plan_files
 from geo.geotiff import Placed, Unplaced
 from geo.site_plan_file import read_plan
 
@@ -46,27 +46,29 @@ def _through(
 
 
 def test_the_committed_pdf_is_the_generators_bytes() -> None:
-    assert site_plan_files.FENWICK_FILE.read_bytes() == site_plan_files.fenwick_moor_pdf()
+    assert pid_site_plan_files.FENWICK_FILE.read_bytes() == pid_site_plan_files.fenwick_moor_pdf()
 
 
 def test_the_committed_tiff_is_the_generators_bytes() -> None:
-    assert site_plan_files.HARWOOD_FILE.read_bytes() == site_plan_files.harwood_grange_tiff()
+    assert (
+        pid_site_plan_files.HARWOOD_FILE.read_bytes() == pid_site_plan_files.harwood_grange_tiff()
+    )
 
 
 def test_the_generator_gives_the_same_bytes_twice() -> None:
-    assert site_plan_files.fenwick_moor_pdf() == site_plan_files.fenwick_moor_pdf()
-    assert site_plan_files.harwood_grange_tiff() == site_plan_files.harwood_grange_tiff()
+    assert pid_site_plan_files.fenwick_moor_pdf() == pid_site_plan_files.fenwick_moor_pdf()
+    assert pid_site_plan_files.harwood_grange_tiff() == pid_site_plan_files.harwood_grange_tiff()
 
 
 # --- Fenwick Moor: a two-page PDF, pinned from the plan's own frame ---------------------------
 
 
 def test_fenwick_moors_pdf_has_its_two_pages_and_neither_places_itself() -> None:
-    data = site_plan_files.fenwick_moor_pdf()
+    data = pid_site_plan_files.fenwick_moor_pdf()
     first = read_plan(data, page=1)
     second = read_plan(data, page=2)
     assert first.kind == "pdf" and first.pages == 2
-    assert (first.width, first.height) == site_plan_files.FENWICK_PAGE_PX
+    assert (first.width, first.height) == pid_site_plan_files.FENWICK_PAGE_PX
     # Not a GeoPDF: step 2 sends it to step 3, and the seed pins it by its known points.
     assert isinstance(first.placement, Unplaced)
     assert isinstance(second.placement, Unplaced)
@@ -77,24 +79,24 @@ def test_fenwick_moors_pdf_has_its_two_pages_and_neither_places_itself() -> None
 def test_fenwick_moors_corners_put_every_wall_corner_where_the_case_map_draws_it() -> None:
     """The wall the PDF draws, carried through the seed's four control points, lands on the wall
     `pid_plan.SITE_PLAN` gives the case map, within half a metre (its own rounding is 0.1 m)."""
-    corners = site_plan_files.fenwick_moor_corners()
-    w, h = site_plan_files.FENWICK_PAGE_PX
+    corners = pid_site_plan_files.fenwick_moor_corners()
+    w, h = pid_site_plan_files.FENWICK_PAGE_PX
     assert [(c.px, c.py) for c in corners] == [(0, 0), (w, 0), (w, h), (0, h)]
     wall = next(p for p in pid_plan.SITE_PLAN if p.kind == "wall")
     for frame, on_map in zip(pid_plan._WALL_CORNERS, wall.ring, strict=True):
-        px, py = site_plan_files.fenwick_pixel(*frame)
+        px, py = pid_site_plan_files.fenwick_pixel(*frame)
         assert _metres_apart(_through(corners, px, py, w, h), on_map) < 0.5, frame
 
 
 def test_fenwick_moors_page_one_draws_the_wall_at_the_pixels_the_corners_name() -> None:
     """The drawing and the pinning agree: at each wall corner's pixel the rendered page is dark
     (the wall's line), and at the middle of Yard 03 it is not."""
-    plan = read_plan(site_plan_files.fenwick_moor_pdf(), page=1)
+    plan = read_plan(pid_site_plan_files.fenwick_moor_pdf(), page=1)
     pixels = _decode_png(plan.image)
     for frame in pid_plan._WALL_CORNERS:
-        px, py = site_plan_files.fenwick_pixel(*frame)
+        px, py = pid_site_plan_files.fenwick_pixel(*frame)
         assert pixels[round(py), round(px)].mean() < 128, frame
-    yx = site_plan_files.fenwick_pixel(*pid_plan._YARD_OFFSETS["03"])
+    yx = pid_site_plan_files.fenwick_pixel(*pid_plan._YARD_OFFSETS["03"])
     assert pixels[round(yx[1]), round(yx[0])].mean() > 128
 
 
@@ -102,7 +104,7 @@ def test_fenwick_moors_page_one_draws_the_wall_at_the_pixels_the_corners_name() 
 
 
 def test_harwood_granges_tiff_places_itself_in_the_basemaps_box_far_from_fenwick_moor() -> None:
-    plan = read_plan(site_plan_files.harwood_grange_tiff())
+    plan = read_plan(pid_site_plan_files.harwood_grange_tiff())
     assert plan.kind == "tiff"
     assert isinstance(plan.placement, Placed)
     lats = [c.lat for c in plan.placement.corners]
@@ -111,13 +113,13 @@ def test_harwood_granges_tiff_places_itself_in_the_basemaps_box_far_from_fenwick
     assert all(lo_lat < lat < hi_lat for lat in lats)
     assert all(lo_lon < lon < hi_lon for lon in lons)
     centre = (sum(lats) / 4, sum(lons) / 4)
-    assert _metres_apart(centre, site_plan_files.HARWOOD_CENTRE) < 50
+    assert _metres_apart(centre, pid_site_plan_files.HARWOOD_CENTRE) < 50
     assert _metres_apart(centre, pid_plan.PLACE_POINTS["wing:F"]) > 5_000
 
 
 def test_harwood_granges_tiff_is_deflated_and_carries_no_software_or_date() -> None:
     """Stable bytes: Deflate, and no tag that changes with the library's version or the clock."""
-    with tifffile.TiffFile(io.BytesIO(site_plan_files.harwood_grange_tiff())) as tif:
+    with tifffile.TiffFile(io.BytesIO(pid_site_plan_files.harwood_grange_tiff())) as tif:
         page = tif.pages.first
         assert int(page.compression) in (8, 32946)
         assert 305 not in page.tags  # Software
@@ -127,8 +129,8 @@ def test_harwood_granges_tiff_is_deflated_and_carries_no_software_or_date() -> N
         assert keys[3072] == 27700  # ProjectedCSTypeGeoKey: British National Grid
 
 
-@pytest.mark.parametrize("plan", site_plan_files.SEED_PLANS, ids=lambda p: p.label)
-def test_each_seed_plan_is_pinned_one_way_only(plan: site_plan_files.SeedPlan) -> None:
+@pytest.mark.parametrize("plan", pid_site_plan_files.SEED_PLANS, ids=lambda p: p.label)
+def test_each_seed_plan_is_pinned_one_way_only(plan: pid_site_plan_files.SeedPlan) -> None:
     """A plan the file places is not also pinned by the seed, and one it cannot is."""
     read = read_plan(plan.file.read_bytes(), page=plan.page)
     assert isinstance(read.placement, Placed) != (plan.corners is not None)

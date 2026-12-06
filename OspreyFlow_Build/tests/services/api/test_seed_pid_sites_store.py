@@ -19,7 +19,7 @@ from services.api.sites import Site, SiteStore
 from services.ingest.staging import ObjectStorageConfig
 
 from conduit_common.identity import new_id
-from demo_fixtures import site_plan_files
+from demo_fixtures import pid_site_plan_files
 from geo.geotiff import Placed
 from geo.site_plan_file import read_plan
 from ontology.handling import load_uk_le_scheme
@@ -60,7 +60,9 @@ class _Seeding:
         self.recorded.append((site.label, placed_from_file))
 
     async def seed(
-        self, case_id: str, plans: tuple[site_plan_files.SeedPlan, ...] = site_plan_files.SEED_PLANS
+        self,
+        case_id: str,
+        plans: tuple[pid_site_plan_files.SeedPlan, ...] = pid_site_plan_files.SEED_PLANS,
     ) -> seed_pid.SitesSummary:
         return await seed_pid.seed_sites(
             self.store,
@@ -77,10 +79,10 @@ async def test_the_seed_adds_both_plans_to_the_case_each_on_the_map(
 ) -> None:
     case_id, seeding = f"case-{new_id()}", _Seeding(store, media)
     summary = await seeding.seed(case_id)
-    assert summary.ok and summary.written == [p.label for p in site_plan_files.SEED_PLANS]
+    assert summary.ok and summary.written == [p.label for p in pid_site_plan_files.SEED_PLANS]
     held = {s.label: s for s in await store.list_of_case(case_id, AUTHOR)}
-    assert set(held) == {p.label for p in site_plan_files.SEED_PLANS}
-    for plan in site_plan_files.SEED_PLANS:
+    assert set(held) == {p.label for p in pid_site_plan_files.SEED_PLANS}
+    for plan in pid_site_plan_files.SEED_PLANS:
         site, read = held[plan.label], read_plan(plan.file.read_bytes(), page=plan.page)
         assert (site.image_width_px, site.image_height_px) == (read.width, read.height)
         assert site.marking == seed_pid.SITE_MARKING
@@ -93,7 +95,9 @@ async def test_the_seed_adds_both_plans_to_the_case_each_on_the_map(
         assert [(c.px, c.py, c.lon, c.lat) for c in site.control_points] == [
             (c.px, c.py, c.lon, c.lat) for c in expected
         ]
-    assert seeding.recorded == [(p.label, p.corners is None) for p in site_plan_files.SEED_PLANS]
+    assert seeding.recorded == [
+        (p.label, p.corners is None) for p in pid_site_plan_files.SEED_PLANS
+    ]
 
 
 async def test_a_second_seed_adds_nothing_and_audits_nothing(
@@ -108,7 +112,7 @@ async def test_a_second_seed_adds_nothing_and_audits_nothing(
     assert (
         again.ok
         and again.written == []
-        and again.kept == [p.label for p in site_plan_files.SEED_PLANS]
+        and again.kept == [p.label for p in pid_site_plan_files.SEED_PLANS]
     )
     assert sorted(s.id for s in await store.list_of_case(case_id, AUTHOR)) == first
     assert seeding.written == [] and seeding.recorded == []
@@ -121,8 +125,8 @@ async def test_a_plan_of_the_same_name_in_another_case_does_not_stop_the_seed(
     await seeding.seed(f"case-{new_id()}")
     case_id = f"case-{new_id()}"
     summary = await seeding.seed(case_id)
-    assert summary.written == [p.label for p in site_plan_files.SEED_PLANS]
-    assert len(await store.list_of_case(case_id, AUTHOR)) == len(site_plan_files.SEED_PLANS)
+    assert summary.written == [p.label for p in pid_site_plan_files.SEED_PLANS]
+    assert len(await store.list_of_case(case_id, AUTHOR)) == len(pid_site_plan_files.SEED_PLANS)
 
 
 async def test_the_seeded_plans_are_the_seeding_units_and_no_other_unit_reads_them(
@@ -139,8 +143,8 @@ async def test_a_plan_neither_placed_by_its_file_nor_pinned_is_refused_before_an
     store: SiteStore, media: pa_fs.FileSystem
 ) -> None:
     case_id, seeding = f"case-{new_id()}", _Seeding(store, media)
-    unpinned = site_plan_files.SeedPlan(
-        label="An unpinned plan", file=site_plan_files.FENWICK_FILE, page=1, corners=None
+    unpinned = pid_site_plan_files.SeedPlan(
+        label="An unpinned plan", file=pid_site_plan_files.FENWICK_FILE, page=1, corners=None
     )
     with pytest.raises(seed_pid.SeedRefusal, match="An unpinned plan"):
         await seeding.seed(case_id, (unpinned,))

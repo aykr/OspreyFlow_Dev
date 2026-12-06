@@ -146,8 +146,8 @@ from demo_fixtures import (
     pid_files,
     pid_monitoring,
     pid_plan,
+    pid_site_plan_files,
     pid_writes,
-    site_plan_files,
 )
 from demo_fixtures.datasets import PID
 from ontology.handling import load_uk_le_scheme
@@ -2523,7 +2523,7 @@ def _wire_the_seed(
     # its logic, against a real `SiteStore`, is `services/api/test_seed_pid_sites_store.py`.
     sites_outcome: list[seed_pid.SitesSummary] = [
         seed_pid.SitesSummary(
-            written=[p.label for p in site_plan_files.SEED_PLANS], kept=[], ok=True
+            written=[p.label for p in pid_site_plan_files.SEED_PLANS], kept=[], ok=True
         )
     ]
 
@@ -2626,7 +2626,7 @@ async def test_the_seed_adds_the_site_plans_as_the_cases_author_after_the_brief_
     assert code == 0, out
     assert names.count("sites") == 1 and names.index("brief") < names.index("sites")
     assert dict(log)["sites"] == dict(log)["author"]
-    for plan in site_plan_files.SEED_PLANS:
+    for plan in pid_site_plan_files.SEED_PLANS:
         assert f"site plan: {plan.label}, added and pinned" in out
     assert "check ok: the case holds each site plan once, on the map" in out
 

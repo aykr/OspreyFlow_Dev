@@ -11,7 +11,7 @@
   a tie point and a scale, placed from its own tags as an upload is (`geo.geotiff`).
 
 The committed files are this module's bytes (`tests/test_site_plan_files.py`), written again with
-`python -m demo_fixtures.site_plan_files --write`. The PDF is written by hand, uncompressed, with
+`python -m demo_fixtures.pid_site_plan_files --write`. The PDF is written by hand, uncompressed, with
 no date and no identifier; the TIFF with Deflate and no software or date tag, so neither changes
 between runs. Synthetic data only: nothing here depicts a real place's buildings.
 """
@@ -31,8 +31,8 @@ from demo_fixtures import pid_plan
 from geo.bilinear import ControlPoint
 
 FOLDER = Path(__file__).parent / "site_plans"
-FENWICK_FILE = FOLDER / "fenwick_moor_site_plan.pdf"
-HARWOOD_FILE = FOLDER / "harwood_grange_site_plan.tif"
+FENWICK_FILE = FOLDER / "pid_fenwick_moor_site_plan.pdf"
+HARWOOD_FILE = FOLDER / "pid_harwood_grange_site_plan.tif"
 FENWICK_LABEL = "Fenwick Moor Prison: the site plan"
 HARWOOD_LABEL = "Harwood Grange Prison: the site plan"
 
