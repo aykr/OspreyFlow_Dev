@@ -35,8 +35,11 @@ const DEPOTS_FILE = `/ingest/uploaded/${DATASET}/depots.csv`;
 
 function lists(): FakeOwnList[] {
   return [
-    { id: "rl-suppliers", name: "Suppliers", key_column: "supplier_ref", version: 2, rows: "supplier_ref\nS1\n" },
-    { id: "rl-depots", name: "Depots", key_column: "depot_code", version: null },
+    {
+      id: "rl-suppliers", name: "Suppliers", key_column: "supplier_ref", version: 2, rows: "supplier_ref\nS1\nS2\nS3\n",
+      changed_at: "2026-12-02T10:15:00Z", used_by: ["Orders with suppliers", "Supplier names"],
+    },
+    { id: "rl-depots", name: "Depots", key_column: "depot_code", version: null, used_by: ["Depot names"] },
   ];
 }
 
@@ -94,10 +97,11 @@ describe("a dataset's reference lists on the GOV.UK Model page (Scenario ML)", (
     const place = placeOf(res.text);
     const table = tableOf(place);
     expect(table?.caption).toBe("The dataset's own lists");
-    expect(table?.head).toEqual(["Name", "Key column", "Version"]);
+    // R125: the prototype's columns, List, Rows, Used by and Changed (the leaves review's S2).
+    expect(table?.head).toEqual(["List", "Rows", "Used by", "Changed"]);
     expect(table?.rows).toEqual([
-      { header: "Depots", cells: ["depot_code", "No rows yet"] },
-      { header: "Suppliers", cells: ["supplier_ref", "Version 2"] },
+      { header: "Depots", cells: ["No rows yet", "1 pipeline: Depot names", "Not yet"] },
+      { header: "Suppliers", cells: ["3", "2 pipelines: Orders with suppliers, Supplier names", "2 December 2026"] },
     ]);
     expect(textOf(place)).toContain("It also reads the deployment-wide lists it subscribes to: Client list.");
     expect(place).not.toMatch(/Client list[^<]*<\/th>|Version 7/);
@@ -167,6 +171,24 @@ describe("a dataset's reference lists on the GOV.UK Model page (Scenario ML)", (
       expect(res.status).toBe(400);
     }
     expect(w.conduit.calls.filter((c) => c.method === "POST")).toEqual([]);
+  });
+
+  it("ML31 (R125, rule 3): Used by is withheld from a reader who may not read pipelines, said so, never 'no pipeline'", async () => {
+    const w = await make({ rights: ["edit_target_model", "add_ingest_files"] });
+    const table = tableOf(placeOf((await w.get(VIEW)).text));
+    expect(table?.rows.map((r) => r.cells[1])).toEqual([
+      "Not shown: reading pipelines needs the right to edit pipelines",
+      "Not shown: reading pipelines needs the right to edit pipelines",
+    ]);
+    expect(placeOf((await w.get(VIEW)).text)).not.toMatch(/Depot names|Supplier names|Orders with suppliers/);
+  });
+
+  it("ML32 (R125): a list given its rows says how many and when, and a list no pipeline looks up says so", async () => {
+    const w = await make({}, { lists: [{ id: "rl-depots", name: "Depots", key_column: "depot_code", version: null }] });
+    await giveRows(w);
+    const row = tableOf(placeOf((await w.get(VIEW)).text))?.rows[0];
+    expect(row?.cells.slice(0, 2)).toEqual(["2", "No pipeline"]);
+    expect(row?.cells[2]).toMatch(/^\d{1,2} [A-Z][a-z]+ \d{4}$/);
   });
 
   it("ML26: a person who may add lists but not give them rows is offered Add a list alone, with a sentence for the other", async () => {
