@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterator
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from services.api.app import app
@@ -30,7 +31,7 @@ from services.api.submissions import InMemorySubmissionStore
 from schemas.domain import Principal
 from services.api.investigations import AccessLevel
 
-from .test_boards import PEOPLE, UNIT, K, _as, _board, _item
+from .test_boards import PEOPLE, UNIT, K, _as, _board, _item, _link
 from .test_boards import world as world  # noqa: F401  (the boards' fixture, used below)
 
 ERIN = Principal(id="erin", clearance="SECRET", org_unit=UNIT, roles=["data_engineer"])
@@ -95,6 +96,59 @@ def test_verify_is_another_editors_with_a_comment(subs: InMemorySubmissionStore)
     assert (body["state"], body["verified_by"], body["verified_comment"]) == ("verified", "bob", "Matches the custody record")
     status, body = _verify(item, "carol")  # another unit's case is not carol's: the case's own 404
     assert status == 404
+
+
+def _edit(item: str, label: str) -> Any:
+    return _as("alice").patch(f"/v1/investigations/{K}/board-items/{item}", json={"label": label})
+
+
+def _sent_back_first(answer: Any) -> None:
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["error"] == "sent_back_first"
+    assert "ask for it to be sent back" in answer.json()["detail"]
+
+
+def test_a_verified_item_is_not_changed_until_it_is_sent_back(
+    subs: InMemorySubmissionStore,
+) -> None:
+    # M1 (the FS1 review): what reaches the merger is what its verifier saw. The adder's edit of a
+    # Verified item is refused; once it is sent back (rejected to Added), it is theirs to change.
+    item = _drawn()
+    assert _verify(item, "bob")[0] == 200
+    _sent_back_first(_edit(item, "Tall man"))
+    assert subs.items[item].state == "verified"
+    back = _as("bob").post(
+        f"/v1/investigations/{K}/submissions/{item}/reject", json={"reason": "Say who"}
+    )
+    assert back.status_code == 200, back.text
+    assert _edit(item, "Tall man").status_code == 200
+
+
+def test_an_item_a_verified_link_or_same_as_rests_on_is_not_changed(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    # A verified link: an edit of either end would change what its verifier saw.
+    board = _board()
+    one, two = _item(board), _item(board, label="Unknown female")
+    made = _link(board, one["element_id"], two["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    assert _edit(one["item_id"], "Tall man").status_code == 200  # Added: still the adder's
+    assert _verify(link, "bob")[0] == 200
+    _sent_back_first(_edit(one["item_id"], "Taller man"))
+    _sent_back_first(_edit(two["item_id"], "Short woman"))
+    # A verified "same as": its drawn end is not changed either.
+    board = _board(start="selection", node_ids=["p-loaded"])
+    drawn = _item(board, label="Mercer", properties={"family_name": "Mercer"})
+    decided = _as("alice").post(
+        f"/v1/investigations/{K}/boards/{board}/matches",
+        json={"drawn": drawn["element_id"], "loaded": "p-loaded", "same": True},
+    )
+    assert decided.status_code == 201, decided.text
+    listed = _as("bob").get(f"/v1/investigations/{K}/submissions").json()
+    [same] = [r["item_id"] for r in listed if r["kind"] == "match"]
+    assert _verify(same, "bob")[0] == 200
+    _sent_back_first(_edit(drawn["item_id"], "Mercer, J."))
 
 
 def test_a_rejection_returns_the_item_with_its_reason(subs: InMemorySubmissionStore) -> None:
