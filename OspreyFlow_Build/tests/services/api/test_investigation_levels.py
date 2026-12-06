@@ -168,6 +168,9 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/dossiers/{dossier_id}/reopen"): E,
     ("GET", P + "/published/dossiers"): V,
     ("GET", P + "/published/dossiers/{dossier_id}"): V,
+    # The case's History (R96, FS7): case steps, dossier versions, data events and case events, read at
+    # Viewer with `investigate`, as the step history is.
+    ("GET", P + "/case-history"): V,
     # Changing a link (ADR-080) changes the case; reading a link's history is a read of it.
     ("POST", P + "/links/{edge_id}/change"): E,
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change

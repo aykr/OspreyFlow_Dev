@@ -284,6 +284,8 @@ ROUTE_RIGHTS = {
     "reopen_dossier_route": "record_assessment",
     "list_published_dossiers_route": "read_reports",
     "read_published_dossier_route": "read_reports",
+    # FS7: the case's History, read as the step history is.
+    "get_case_history_route": "investigate",
     "set_brief_priority_route": "work_cases",
     "add_brief_requirement_route": "work_cases",
     "edit_brief_requirement_route": "work_cases",
