@@ -309,7 +309,7 @@ const leafHref = (datasetId: string, view: SourceLeafView | "markings", sourceId
   `${PATH}?${new URLSearchParams({ dataset: datasetId, ...(sourceId === undefined ? {} : { source: sourceId }), view }).toString()}`;
 
 function renderLeaf(req: Request, res: Response, frame: Frame, view: SourceLeafView, lv: Record<string, unknown>, status = 200): void {
-  const title = view === "settings" ? SOURCE_LEAF_WORDS.settingsTitle : SOURCE_LEAF_WORDS.profileTitle;
+  const title = view === "settings" ? SOURCE_LEAF_WORDS.settingsTitle : view === "profile" ? SOURCE_LEAF_WORDS.profileTitle : SOURCE_LEAF_WORDS.markingsTitle;
   res.status(status).render("studio/source-leaf", context(req, frame, { title, lv, leafWords: SOURCE_LEAF_WORDS }));
 }
 
@@ -330,7 +330,7 @@ async function showChooser(req: Request, res: Response, frame: Frame, view: Sour
   renderLeaf(req, res, frame, view, {
     kind: "choose",
     problem: list === undefined ? SOURCES_WORDS.unreadable : null,
-    lede: view === "settings" ? SOURCE_LEAF_WORDS.chooseSettings : SOURCE_LEAF_WORDS.chooseProfile,
+    lede: view === "settings" ? SOURCE_LEAF_WORDS.chooseSettings : view === "profile" ? SOURCE_LEAF_WORDS.chooseProfile : SOURCE_LEAF_WORDS.chooseMarkings,
     sources: (list ?? []).map((s) => ({ name: s.name, href: leafHref(datasetId, view, s.id) })),
   }, list === undefined ? 502 : 200);
 }
@@ -433,8 +433,11 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
   // R125: a source's leaves (`&view=settings|profile`); with no source chosen, the dataset's sources to choose from.
   const leaf = one(req.query["view"]);
   if (leaf !== undefined && (SOURCE_LEAF_VIEWS as readonly string[]).includes(leaf)) {
+    const chosen = plainId(one(asked));
     if (asked === undefined) await showChooser(req, res, frame, leaf as SourceLeafView);
-    else await showLeaf(req, res, frame, plainId(one(asked)), leaf as SourceLeafView);
+    // The markings leaf is the source's own governance form (IS5b3): the marking and the handling code first, judged by the route.
+    else if (leaf === "markings" && chosen !== null && frame.datasetId !== null && frame.conduit !== undefined) await showEdit(req, res, frame, chosen, "governance");
+    else await showLeaf(req, res, frame, chosen, leaf as SourceLeafView);
     return;
   }
   if (asked === undefined) {

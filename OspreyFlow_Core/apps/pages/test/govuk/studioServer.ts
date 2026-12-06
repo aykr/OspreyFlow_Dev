@@ -43,6 +43,8 @@ export const LEAF_STOPS: readonly string[] = [
   "a: Pipeline editor ↗",
   "a: Test before loading",
   "a: Load rules",
+  // R125: the prototype's markings leaf.
+  "a: Markings and handling codes",
   "a: Deploy and run now",
   "a: Runs",
   "a: Held rows",

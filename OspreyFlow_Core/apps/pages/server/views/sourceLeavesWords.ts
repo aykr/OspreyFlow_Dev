@@ -7,7 +7,7 @@ import { fileOf } from "./studioSourcesWords.js";
 import type { ProfileView, SourceDetail } from "./sourcePageWords.js";
 
 /** The views of one source that are leaves of their own. */
-export const SOURCE_LEAF_VIEWS = ["settings", "profile"] as const;
+export const SOURCE_LEAF_VIEWS = ["settings", "profile", "markings"] as const;
 export type SourceLeafView = (typeof SOURCE_LEAF_VIEWS)[number];
 
 export const SOURCE_LEAF_WORDS = {
@@ -16,6 +16,8 @@ export const SOURCE_LEAF_WORDS = {
   choose: "Choose a source",
   chooseSettings: "Choose a source to see its settings.",
   chooseProfile: "Choose a source to see its profile.",
+  chooseMarkings: "Choose a source to set the marking and handling code of the items its pipelines load.",
+  markingsTitle: "Load data · Markings and handling codes",
   noSources: "No source is registered for this dataset yet.",
   keys: { kind: "Kind", marking: "Highest marking", basis: "Legal basis", refreshed: "Refreshed", pipelines: "Pipelines that read it" },
   /** The Change links' words for a screen reader: "Change highest marking". */

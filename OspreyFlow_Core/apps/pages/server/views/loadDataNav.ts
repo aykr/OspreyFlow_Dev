@@ -54,6 +54,8 @@ export const GROUPS: readonly LeafGroup[] = [
       { id: "studio-pipelines-place", text: "Pipeline editor", tool: true },
       { id: "studio-verify", text: "Test before loading" },
       { id: "studio-checks", text: "Load rules" },
+      // R125 (B4): the prototype's markings leaf, the source's own governance form (`&view=markings`); with no source chosen it lists them.
+      { id: "studio-sources", text: "Markings and handling codes", view: "markings" },
       { id: "studio-publish", text: "Deploy and run now" },
     ],
   },
