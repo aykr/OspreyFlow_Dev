@@ -21,6 +21,8 @@
  *  - a refusal said as "Page not found" when it is a right, or a hidden dossier said otherwise         -> DO6
  *  - a question marked answered without naming a dossier, or by anyone but the Author                  -> DO7
  *  - citing a dossier or adding an item not reachable by form                                          -> DO8
+ *  - a saved result the reader may not read listed or counted, or a cited one not drawn as analysis   -> DO9
+ *  - citing a saved result not reachable by form                                                       -> DO10
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -292,5 +294,33 @@ describe("the case's Dossiers (FS2)", () => {
     const added = await submit(add, { button: "Add the item" }, { node: "n-fairlop", side: "against", comment: "" });
     expect(added.text).toContain("The item is added.");
     expect(rowsOf(mainOf(added.html), "Evidence against (2)").map((r) => r[0])).toContain("Fairlop, Dominic Person · OFFICIAL");
+  });
+
+  it("DO9: the saved results this reader may read, counted as read, and a dossier's cited analysis", async () => {
+    const alex = await open(await signedIn("alex"), PATH);
+    expect(alex.text).toContain("Saved results (1)");
+    expect(rowsOf(mainOf(alex.html), "Saved results").map((r) => r.slice(0, 2))).toEqual([
+      ["How are these connected? Vance, Ryan to Fairlop, Dominic 2 steps: through Seized handset", "Priya Shah 3 December"],
+    ]);
+    expect(alex.text).not.toContain("Source 41");
+    const priya = await open(await signedIn("priya"), PATH);
+    expect(priya.text).toContain("Saved results (2)");
+    const dossier = await open(await signedIn("alex"), `${PATH}&dossier=d-handset`);
+    expect(rowsOf(mainOf(dossier.html), "Analysis cited (1)").map((r) => r[0])).toEqual([
+      "How are these connected? Vance, Ryan to Fairlop, Dominic 2 steps: through Seized handset",
+    ]);
+    await checkPage(dossier);
+  });
+
+  it("DO10: citing a saved result by form alone, chosen on its own page; one the reader may not read is not offered", async () => {
+    const w = await signedIn("priya");
+    const page = await open(w, `${PATH}&dossier=d-callum`.replace("d-callum", "d-family"));
+    const choose = await follow(page, "Cite a saved result");
+    expect(textIn(mainOf(choose.html).querySelector("h1"))).toBe("Cite a saved result");
+    const cited = await submit(choose, { button: "Cite the result" }, { result: "r-source", side: "for", comment: "" });
+    expect(cited.text).toContain("The saved result is cited.");
+    expect(rowsOf(mainOf(cited.html), "Analysis cited (1)").map((r) => r[0])).toEqual(["Drops named by Source 41 1 items and 0 links matched"]);
+    const alex = await open(await signedIn("alex"), `${PATH}&dossier=d-family&add=result`);
+    expect(alex.text).not.toContain("Source 41");
   });
 });

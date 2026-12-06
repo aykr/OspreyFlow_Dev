@@ -179,6 +179,9 @@ async def test_a_dossier_cites_a_saved_result() -> None:
         "result", "How are these connected? Vance, Ryan to Pryce, Jamie", "3 steps: through Wing F and Okafor, Lee", "OFFICIAL",
     )  # fmt: skip
     assert (await dossiers.read(CASE, dossier.id, OLU)).entries[0].kind == "result"
+    # Cited analysis is its own section: For and Against count items and dossiers (the prototype).
+    (row,) = await dossiers.list_dossiers(CASE, OLU)
+    assert (row.for_count, row.against_count) == (0, 0)
     graph.nodes["n-okafor"] = _node("n-okafor", "Okafor, Lee", classification="SECRET")
     with pytest.raises(DossierNotFoundError):
         await dossiers.read(CASE, dossier.id, OLU)

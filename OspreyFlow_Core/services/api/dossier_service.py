@@ -451,8 +451,9 @@ class DossierService:
                     hypothesis=v.content.hypothesis,
                     status=v.content.status,
                     question_id=v.content.question_id,
-                    for_count=sum(e.side == "for" for e in entries),
-                    against_count=sum(e.side == "against" for e in entries),
+                    # Cited analysis is its own section (the prototype): not counted here.
+                    for_count=sum(e.side == "for" and e.kind != "result" for e in entries),
+                    against_count=sum(e.side == "against" and e.kind != "result" for e in entries),
                     versions=v.version,
                     started_by=v.started_by,
                     started_by_name=names.get(v.started_by),

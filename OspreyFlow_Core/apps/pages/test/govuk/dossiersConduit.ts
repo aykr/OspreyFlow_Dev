@@ -59,9 +59,19 @@ export const ITEMS: Item[] = [
   { id: "n-source", name: "Source 41", type: "Person", marking: "SECRET" },
 ];
 
+export interface Result {
+  id: string;
+  title: string;
+  summary: string;
+  /** The items it rests on: a reader may read it only when they may see every one. */
+  rests: string[];
+  saved_by: string;
+  saved_at: string;
+}
+
 export interface Entry {
   id: string;
-  kind: "item" | "dossier";
+  kind: "item" | "dossier" | "result";
   side: "for" | "against";
   ref: string;
   comment: string;
@@ -107,6 +117,8 @@ export interface World {
   dossiers: Dossier[];
   /** The working set's members, as `GET …/working-set/members` sends them to anyone (here all readers see the OFFICIAL ones). */
   members: string[];
+  /** The case's saved results (FS3). */
+  results: Result[];
 }
 
 const T = (day: number): string => `2026-12-0${day}T10:00:00Z`;
@@ -122,7 +134,7 @@ export function dossiersWorld(): World {
     { id: "e-1", kind: "item", side: "for", ref: "n-vance", comment: "The handset was found in his cell, two days after the Yard 04 throw-over." },
     { id: "e-2", kind: "item", side: "for", ref: "n-handset", comment: "Called 07700 900418 eleven times in March." },
   ]);
-  const v2 = { ...handset, entries: [...handset.entries, { id: "e-3", kind: "item" as const, side: "for" as const, ref: "n-phone", comment: "Used by Callum Vance, recorded as his brother." }], gaps: [{ id: "g-1", text: "No forensic report on the handset yet." }] };
+  const v2 = { ...handset, entries: [...handset.entries, { id: "e-3", kind: "item" as const, side: "for" as const, ref: "n-phone", comment: "Used by Callum Vance, recorded as his brother." }, { id: "e-10", kind: "result" as const, side: "for" as const, ref: "r-route", comment: "" }], gaps: [{ id: "g-1", text: "No forensic report on the handset yet." }] };
   const v3 = { ...v2, entries: [...v2.entries, { id: "e-4", kind: "item" as const, side: "against" as const, ref: "n-fairlop", comment: "Also on Wing F and named in the throw-over: he may be the receiver, not Vance." }] };
   const callum: Content = { ...content("Callum Vance throws the packages himself", "q-1", [
     { id: "e-5", kind: "item", side: "for", ref: "n-phone", comment: "" },
@@ -159,6 +171,12 @@ export function dossiersWorld(): World {
       ] },
     ],
     members: ["n-vance", "n-handset", "n-phone", "n-fairlop"],
+    results: [
+      { id: "r-route", title: "How are these connected? Vance, Ryan to Fairlop, Dominic", summary: "2 steps: through Seized handset",
+        rests: ["n-vance", "n-handset", "n-fairlop"], saved_by: PEOPLE.priya!.id, saved_at: T(3) },
+      { id: "r-source", title: "Drops named by Source 41", summary: "1 items and 0 links matched", rests: ["n-source"],
+        saved_by: PEOPLE.priya!.id, saved_at: T(4) },
+    ],
   };
 }
 
@@ -179,9 +197,30 @@ const RANK = (m: string): number => SCHEME.indexOf(m as (typeof SCHEME)[number])
 const sees = (who: Person, item: Item): boolean => RANK(item.marking) <= RANK(who.clearance);
 
 /** Rule 3 as the service decides it: every item every version cites is one this person may see. */
-function readable(world: World, who: Person, dossier: Dossier): boolean {
-  return dossier.versions.every((v) => v.content.entries.every((e) => e.kind !== "item" || sees(who, ITEMS.find((i) => i.id === e.ref)!)));
+function resultReadable(who: Person, result: Result): boolean {
+  return result.rests.every((id) => sees(who, ITEMS.find((i) => i.id === id)!));
 }
+
+function readable(world: World, who: Person, dossier: Dossier): boolean {
+  return dossier.versions.every((v) =>
+    v.content.entries.every((e) => {
+      if (e.kind === "item") return sees(who, ITEMS.find((i) => i.id === e.ref)!);
+      if (e.kind === "result") {
+        const r = world.results.find((x) => x.id === e.ref);
+        return r !== undefined && resultReadable(who, r);
+      }
+      return true;
+    }),
+  );
+}
+
+const resultMarking = (r: Result): string =>
+  r.rests.map((id) => ITEMS.find((i) => i.id === id)!.marking).reduce((top, m) => (RANK(m) > RANK(top) ? m : top), "OFFICIAL");
+const resultView = (r: Result): Record<string, unknown> => ({
+  id: r.id, kind: "connections", title: r.title, summary: r.summary, marking: resultMarking(r), inputs: {}, found: {},
+  saved_by: r.saved_by, saved_by_name: nameOf(r.saved_by), saved_at: r.saved_at,
+});
+const NO_RESULT = { error: "result_not_found", detail: "That saved result is not in this case." };
 
 const NOT_IN_CASE = { error: "dossier_not_found", detail: "That dossier is not in this case." };
 
@@ -201,6 +240,11 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       const item = ITEMS.find((i) => i.id === e.ref)!;
       return { id: e.id, kind: "item", side: e.side, ref: e.ref, comment: e.comment, title: item.name, detail: item.type, marking: item.marking, version: null, latest_version: null };
     }
+    if (e.kind === "result") {
+      const r = world.results.find((x) => x.id === e.ref);
+      if (r === undefined || !resultReadable(who, r)) return undefined;
+      return { id: e.id, kind: "result", side: e.side, ref: e.ref, comment: e.comment, title: r.title, detail: r.summary, marking: resultMarking(r), version: null, latest_version: null };
+    }
     const cited = find(who, e.ref);
     if (cited === undefined) return undefined;
     const pinned = cited.versions[(e.version ?? 1) - 1]!;
@@ -219,7 +263,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
   });
   const summary = (who: Person, d: Dossier): Record<string, unknown> => {
     const v = latest(d);
-    const shown = v.content.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined);
+    const shown = v.content.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined && e["kind"] !== "result");
     return { id: d.id, hypothesis: v.content.hypothesis, status: v.content.status, question_id: v.content.question_id,
       for_count: shown.filter((e) => e["side"] === "for").length, against_count: shown.filter((e) => e["side"] === "against").length,
       versions: v.version, started_by: d.started_by, started_by_name: nameOf(d.started_by), started_at: d.started_at,
@@ -275,7 +319,9 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         [/^\/dossiers\/[^/]+$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/versions$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/compare$/, "GET", "investigate", "viewer"],
-        [/^\/dossiers\/[^/]+\/(items|citations|gaps|close|restore)$/, "POST", "record_assessment", "editor"],
+        [/^\/dossiers\/[^/]+\/(items|citations|gaps|close|restore|results)$/, "POST", "record_assessment", "editor"],
+        [/^\/results$/, "GET", "investigate", "viewer"],
+        [/^\/results\/[^/]+$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/(conclusion|question)$/, "PUT", "record_assessment", "editor"],
         [/^\/dossiers\/[^/]+\/entries\/[^/]+\/version$/, "PUT", "record_assessment", "editor"],
         [/^\/dossiers\/[^/]+\/entries\/[^/]+$/, "DELETE", "record_assessment", "editor"],
@@ -311,6 +357,12 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         }
         return send(200, purposeFor(who));
       }
+      if (rest === "/results") return send(200, { results: world.results.filter((r) => resultReadable(who, r)).map(resultView) });
+      const rm = /^\/results\/([^/]+)$/.exec(rest);
+      if (rm !== null) {
+        const r = world.results.find((x) => x.id === rm[1]);
+        return r !== undefined && resultReadable(who, r) ? send(200, resultView(r)) : send(404, NO_RESULT);
+      }
       if (rest === "/dossiers" && method === "GET") return send(200, { dossiers: world.dossiers.filter((d) => readable(world, who, d)).sort((a, b) => a.started_at.localeCompare(b.started_at)).map((d) => summary(who, d)) });
       const text = (value: unknown, what: string, empty = false): string | { error: string; detail: string } => {
         const t = typeof value === "string" ? value.trim() : "";
@@ -343,8 +395,8 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         if (then === undefined) return send(404, { error: "dossier_version_not_found", detail: "That dossier has no such version." });
         const lines = (c: Content): Record<string, string[]> => ({
           Hypothesis: [c.hypothesis], Status: [c.status === "working" ? "Working" : c.status === "supported" ? "Supported" : "Not supported"],
-          Items: c.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined).map((e) => `${e["side"] === "for" ? "For" : "Against"}: ${e["title"]}`),
-          "Analysis cited": ["0"], Gaps: c.gaps.map((g) => g.text), Conclusion: [c.conclusion?.text ? `${c.conclusion.text} (${c.conclusion.confidence})` : "None"],
+          Items: c.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined && e["kind"] !== "result").map((e) => `${e["side"] === "for" ? "For" : "Against"}: ${e["title"]}`),
+          "Analysis cited": [String(c.entries.filter((e) => e.kind === "result" && entryView(who, e) !== undefined).length)], Gaps: c.gaps.map((g) => g.text), Conclusion: [c.conclusion?.text ? `${c.conclusion.text} (${c.conclusion.confidence})` : "None"],
         });
         const a = lines(then.content);
         const b = lines(now.content);
@@ -374,6 +426,12 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         if (c.entries.some((e) => e.ref === citedId)) return send(409, { error: "already_cited", detail: "This dossier already cites that." });
         c.entries.push({ id: next("e"), kind: "dossier", side: body?.["side"] as "for" | "against", ref: citedId, comment: String(body?.["comment"] ?? ""), version: Number(body?.["version"]) });
         said = [`Cited the dossier “${latest(cited).content.hypothesis}” as evidence ${String(body?.["side"])}`];
+      } else if (tail === "/results") {
+        const r = world.results.find((x) => x.id === body?.["result_id"]);
+        if (r === undefined || !resultReadable(who, r)) return send(404, NO_RESULT);
+        if (c.entries.some((e) => e.ref === r.id)) return send(409, { error: "already_cited", detail: "This dossier already cites that." });
+        c.entries.push({ id: next("e"), kind: "result", side: body?.["side"] as "for" | "against", ref: r.id, comment: String(body?.["comment"] ?? "") });
+        said = [`Cited the saved result “${r.title}” as evidence ${String(body?.["side"])}`];
       } else if (tail === "/gaps" && method === "POST") {
         const t = text(body?.["text"], "gap");
         if (typeof t !== "string") return send(422, t);
@@ -419,7 +477,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         }
       }
       dossier.versions.push({ version: now.version + 1, made_by: who.id, made_at: T(6), restored_from: restored, content: c, changes: said });
-      return send(method === "POST" && ["/items", "/citations", "/gaps"].includes(tail) ? 201 : 200, view(who, dossier));
+      return send(method === "POST" && ["/items", "/citations", "/gaps", "/results"].includes(tail) ? 201 : 200, view(who, dossier));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
