@@ -92,8 +92,10 @@ export function wireDraw(context: CaseMapContext, target: DrawTarget = CASE_MAP_
   }
   const part = data["draw"] as { words?: Record<string, string> } | undefined;
   const words = part?.words;
-  const group = region.querySelector<HTMLElement>("#case-map-draw");
-  const controls = region.querySelector<HTMLElement>("#case-map-draw-controls");
+  // In the map's side panel since PV-MAP item 5, beside the map rather than inside its region (B4); the form and field are the drawing's
+  // target's, the case map's boundary or the rule editor's area (RULE-ED part 4).
+  const group = document.getElementById("case-map-draw");
+  const controls = document.getElementById("case-map-draw-controls");
   const form = document.getElementById(target.formId);
   const field = document.getElementById(target.fieldId);
   if (!words || !group || !controls || !(form instanceof HTMLFormElement) || !(field instanceof HTMLTextAreaElement)) return;

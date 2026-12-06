@@ -118,6 +118,13 @@ describe("the case's own navigation (FE2)", () => {
       const h1 = h1s[0] as Element;
       expect(h1.matches("main .app-case-header > h1.app-case-header__name"), path).toBe(true);
       expect(words(h1), path).not.toBe("");
+      // PV-MAP item 5 (the owner's look at 17:08 on 6 December 2026): the map has the case's heading and its tabs only, no heading of
+      // its own; its title is still its own name (CT6b).
+      if (path.startsWith("/cases/map")) {
+        expect(words(d.querySelector("title")).endsWith(words(h1)), path).toBe(false);
+        expect(words(d.querySelector("title")), path).toContain("places on a map");
+        continue;
+      }
       const own = Array.from(d.querySelectorAll("main h2")).find((h) => (h1.compareDocumentPosition(h) & 4) === 4 && h.closest(".app-case-header") === null);
       expect(own, path).toBeDefined();
       // The title is the page's own, as before: its own name, never the case's alone.

@@ -60,6 +60,8 @@ test.describe("the case map's camera (batch 7, piece 2)", () => {
       await drawn(page, base);
       expect(await attr(page, "data-drawn-places")).toBe("12");
       expect(await attr(page, "data-drawn-links")).toBe("9");
+      // PV-MAP item 5: the links' table is folded below the map; opened by its summary.
+      await page.locator("details:has(#links-heading) > summary").click();
       await expect(page.getByRole("table", { name: "Links between places" }).getByRole("row", { name: /Night driver/ })).toContainText("One end has no map position.");
     }, LINKS);
   });
@@ -210,6 +212,7 @@ test.describe("the case map's camera (batch 7, piece 2)", () => {
     await withCaseMap(assets, async ({ base }) => {
       await openMap(page, base, TWELVE_PATH);
       await expect(page.locator("#case-map-status")).toHaveText("This map needs a browser with WebGL 2.");
+      await page.locator("details:has(#links-heading) > summary").click();
       await expect(page.getByRole("table", { name: "Links between places" }).getByRole("row")).toHaveCount(11);
       await expect(page.locator(DRAWN)).toHaveCount(0);
     }, LINKS);

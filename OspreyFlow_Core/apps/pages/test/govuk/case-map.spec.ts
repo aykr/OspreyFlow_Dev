@@ -150,6 +150,7 @@ test.describe("the case map with scripts", () => {
       expect(stops[0]).toBe("a: Skip to main content");
       expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual([
         "a: Skip to the table of places",
+        // PV-MAP item 5: the map's buttons over its corner, then the map, then its side panel, then the folds below.
         "button: Zoom in",
         "button: Zoom out",
         // Batch 7 (piece 2): turn, tilt, 3D and fit, each a button, before the map.
@@ -159,30 +160,29 @@ test.describe("the case map with scripts", () => {
         "button: 3D",
         "button: Fit to the places",
         `canvas: ${MAP}`,
-        // Batch 7 (piece 3): the panel beside the map, its layer switches (Places, Buildings, Names: this view has no links, shapes or heat).
+        // The side panel: Maps and sites (B2 FE8), the layer switches (batch 7, piece 3: Places, Buildings, Names, as this view has no
+        // links, shapes or heat), the trail's form (piece 5: the view's two people, the slice's two ends, the tolerance), then Draw a
+        // boundary (batch 6, M4) and the pointer's grey button after it (piece 4; its other controls show only while drawing).
+        "a: Maps and sites",
         "input: ",
         "input: ",
         "input: ",
-        // Batch 7 (piece 4): drawing a boundary on the map, a grey button in the map region after the map; its other controls show only
-        // while drawing (case-map-draw.spec.ts).
-        "button: Draw on the map",
-        // 0.7.5 batch 6 (slice M4): Draw a boundary, straight after the map (REQ-066).
-        "textarea: ",
-        "button: Draw boundary",
-        // Batch 7 (piece 5): the trail's form, after the boundary's: the view's two people, the slice's two ends, the tolerance.
         "input: ",
         "input: ",
         "input: ",
         "input: ",
         "input: ",
         "button: Show the trail",
-        // Batch 7 (piece 3): each row of the table of places names its place as a link to its own detail.
-        "a: Depot A", "a: Depot B", "a: Depot C", "a: Depot D", "a: Depot E", "a: Depot F", "a: Depot G", "a: Depot H", "a: Depot I", "a: Depot J", "a: Depot K", "a: Depot L",
-        // GG5f's links table's way to the view's Matrix, after the table of places.
-        "a: See this view's links in its Matrix",
-        // GG5d1's place search, after the table of places.
-        "input: ",
-        "button: Find",
+        "textarea: ",
+        "button: Draw boundary",
+        "button: Draw on the map",
+        // The folds below the map, each a stop by its summary, saying what it holds (this world's heat reads are not answered).
+        "summary: Hotspot cells: not read just now",
+        "summary: Where events are densest: not read just now",
+        "summary: The places in this view: 12 places",
+        "summary: The links between places in this view: 0 links",
+        "summary: Find a place: by its name, in the gazetteers this case uses",
+        "summary: Gazetteers: 0 gazetteers",
         "a: See this view as a graph",
         "a: Back to this case",
         "a: Back to Home",
@@ -220,12 +220,17 @@ test.describe("the case map with scripts off", () => {
     await withCaseMap(assets, async ({ base }) => {
       await openMap(page, base);
       await page.locator("body").focus();
-      // GG5f's links table's way to the view's Matrix is a stop with scripts off too, after the table of places.
-      // The page's own stops; the frame's come first. 0.7.5 batch 6 (slice M4): Draw a boundary, after the hidden map; batch 7 (piece 5):
-      // the trail's form (two people, the slice's two ends, the tolerance) after it; batch 7 (piece 3): each place's row a link.
+      // The page's own stops; the frame's come first.
       const stops = await tabStops(page, 80);
       expect(stops[0]).toBe("a: Skip to main content");
-      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "textarea: ", "button: Draw boundary", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "a: Depot A", "a: Depot B", "a: Depot C", "a: Depot D", "a: Depot E", "a: Depot F", "a: Depot G", "a: Depot H", "a: Depot I", "a: Depot J", "a: Depot K", "a: Depot L", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      // PV-MAP item 5: the side panel's Maps and sites, trail and boundary (no layer switch or pointer button: they need a script), then each
+      // fold by its summary.
+      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "a: Maps and sites", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "textarea: ", "button: Draw boundary", "summary: Hotspot cells: not read just now", "summary: Where events are densest: not read just now", "summary: The places in this view: 12 places", "summary: The links between places in this view: 0 links", "summary: Find a place: by its name, in the gazetteers this case uses", "summary: Gazetteers: 0 gazetteers", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      // A fold opened by Enter on its summary: its places, each a link, are then reached by Tab.
+      await page.locator("details:has(#places-heading) > summary").focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toBe("a: Depot A");
     });
   });
 });

@@ -97,6 +97,27 @@ export const CASE_MAP_WORDS = {
 } as const;
 
 /**
+ * The folds under the case map (PV-MAP item 5; the owner's look at 17:08 on 6 December 2026, item 5: "the tables folded below"), each
+ * the pack's fold, saying what it holds as the graph page's folds do (`live-graph.njk`): its section's heading, then this.
+ */
+export const CASE_MAP_FOLD_WORDS = {
+  places: (n: number): string => (n === 1 ? "1 place" : `${n.toLocaleString("en-GB")} places`),
+  links: (n: number): string => (n === 1 ? "1 link" : `${n.toLocaleString("en-GB")} links`),
+  items: (n: number): string => (n === 1 ? "1 item" : `${n.toLocaleString("en-GB")} items`),
+  cells: (n: number): string => (n === 1 ? "1 cell" : `${n.toLocaleString("en-GB")} cells`),
+  find: "by its name, in the gazetteers this case uses",
+  gazetteers: (n: number): string => (n === 1 ? "1 gazetteer" : `${n.toLocaleString("en-GB")} gazetteers`),
+  notRead: "not read just now",
+  belowLabel: "The map's tables",
+} as const;
+
+/**
+ * The layout's own keyboard action (PV-MAP item 5; rule 13): a fold under the map opened by Enter on its summary, and what it holds then
+ * reached by Tab. Proved by `test/govuk/keyboard/case-map-layout.spec.ts`'s PB2, registered under `CASE_MAP_LAYOUT_ACTIONS`.
+ */
+export const OFFERED_MAP_LAYOUT_ACTIONS = ["open-a-fold-under-the-map-by-keyboard"] as const;
+
+/**
  * The graph's actions on the case map this page offers by keyboard (slice GG5f; rule 13), each proved end to end by a case of
  * `test/govuk/case-map-graph.spec.ts` that registers it under `CASE_MAP_GRAPH_ACTIONS`, and a last case that checks every id was proved.
  * The page's own: the React Map view has no step between places, so these are not `MAP_VIEW_ACTIONS`' ids, which its walk holds.
