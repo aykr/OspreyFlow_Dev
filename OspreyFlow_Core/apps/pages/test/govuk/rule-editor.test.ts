@@ -14,6 +14,7 @@
  *  - the writer offered Deploy, or Deploy offered before Test                                                    -> RE6
  *  - another holder's Deploy not sent, or not said                                                               -> RE7
  *  - a draft said on the list or its page as anything but never running                                          -> RE8
+ *  - a draft no one else can reach from the rule's own page, so no one can deploy it                              -> RE9
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -32,6 +33,8 @@ const DRAFT = `/rules?case=${CASE}&draft=rule-ed-1`;
 const R = `/v1/investigations/${CASE}/rules`;
 
 const doc = (html: string): Document => new JSDOM(html).window.document;
+/** The requests the page made with no body (Test and Deploy), as `"METHOD /path"`. */
+const called = (page: OpenedPage, request: string): string[] => page.calls.filter((c) => c === request);
 const sent = (page: OpenedPage, request: string): unknown[] => page.conduit.sent.filter((s) => s.request === request).map((s) => JSON.parse(s.body) as unknown);
 
 /** The recording answering one request differently. */
@@ -69,7 +72,7 @@ describe("the rule editor's conditions and count, one at a time on a draft (R113
     // Everything else as saved: the frame, the count.
     expect(body?.sentence["frequency"]).toEqual(SAVED_SENTENCE["frequency"]);
     expect([body?.name, body?.sentence["subject"], body?.sentence["severity"]]).toEqual(["Okafor's calls", "Person", "high"]);
-  });
+  }, 20_000); // two whole-page checks: more than the default 5 s when the files run side by side
 
   it("RE2: a test that does not fit, a value missing or malformed, or a count out of range is said at its field and nothing is sent", async () => {
     const adding = await openPage(CONDITION, { recording: REC });
@@ -146,7 +149,7 @@ describe("Preview, Test and Deploy on a draft (R113, parts 6, 7 and 8)", () => {
     expect(page.text).toContain("You wrote this draft, so another holder of Deploy alert rules deploys it.");
     const tested = await submit(page, { button: "Test over the last 30 days" }, {});
     expect(tested.status).toBe(200);
-    expect(sent(tested, `POST ${R}/rule-ed-1/test`)).toHaveLength(1);
+    expect(called(tested, `POST ${R}/rule-ed-1/test`)).toHaveLength(1);
     expect(tested.text).toContain("Over the last 30 days it would have raised 1 alert.");
     const another = await openPage(DRAFT, { recording: with_(DEPLOYER) });
     expect(Array.from(doc(another.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim())).not.toContain("Deploy the rule");
@@ -156,18 +159,25 @@ describe("Preview, Test and Deploy on a draft (R113, parts 6, 7 and 8)", () => {
   it("RE7: another holder of Deploy alert rules deploys a tested draft, and the page says it is live", async () => {
     const page = await openPage(DRAFT, { recording: with_({ ...DEPLOYER, ...TESTED }) });
     const deployed = await submit(page, { button: "Deploy the rule" }, {});
-    expect(sent(deployed, `POST ${R}/rule-ed-1/make-live`)).toHaveLength(1);
+    expect(called(deployed, `POST ${R}/rule-ed-1/make-live`)).toHaveLength(1);
     expect(deployed.text).toContain("“Okafor's calls” is deployed. It now runs");
     // A holder without Deploy alert rules is offered no Deploy.
     const noRight = await openPage(DRAFT, { recording: with_({ ...DEPLOYER, ...TESTED, "GET /v1/me/rights": { rights: ["author_rules", "read_alert_queue", "triage_alerts"] } }) });
     expect(Array.from(doc(noRight.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim())).not.toContain("Deploy the rule");
   });
 
+  it("RE9: a rule's own page leads to its draft, where it is previewed, tested and deployed", async () => {
+    const page = await openPage(`/rules?case=${CASE}&rule=rule-ed-1`, { recording: REC });
+    expect(page.status).toBe(200);
+    const link = Array.from(doc(page.html).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Open the draft: preview, test and deploy");
+    expect(link?.getAttribute("href")).toBe(DRAFT);
+  });
+
   it("RE8: a draft is said never to run, on its page and on the list of every alert rule", async () => {
     const page = await openPage(DRAFT, { recording: REC });
     expect(page.text).toContain("A draft never runs.");
     const list = await openPage(`/rules?case=${CASE}`, {
-      recording: with_({ [`GET /v1/investigations/${CASE}/alert-sources`]: { sources: [{ id: "rule-ed-1", name: "Okafor's calls", source: "rule", kind: "sentence", state: "draft", severity: "high", suppressed: [], alerts_30_days: 0 }] } }),
+      recording: with_({ [`GET /v1/investigations/${CASE}/alert-sources`]: { sources: [{ id: "rule-ed-1", rule_id: "rule-ed-1", name: "Okafor's calls", source: "rule", kind: "rule", maker: "sub-writer", owner: "sub-writer", state: "draft", severity: "high", suppressed: [], alerts_30_days: 0 }] } }),
     });
     expect(list.text).toContain("Draft: never runs");
   });

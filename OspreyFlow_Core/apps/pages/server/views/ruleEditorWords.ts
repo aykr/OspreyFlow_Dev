@@ -1,0 +1,288 @@
+/**
+ * The rule editor's words and readers, step 1 (B6, RULE-ED; the owner's R113 of 6 December 2026; ADR-146 decision 3, Amendments 6 and
+ * 9): the conditions on the rule's subject and a count in a time window, each added on its own page of the draft (GOV.UK's "add
+ * another", REQ-006: closed choices as radios), said back in words; Preview on the last 90 days within the rule's one dataset; Test;
+ * Deploy by a holder of Deploy alert rules, never the writer. The sentence is `RuleSentence` (`packages/schemas/sentences.py`): up to
+ * five conditions (equals, one of, above, below, between two dates), and a `count` frequency on a dated link the subject has. Nothing
+ * here is a call or an access rule: the routes refuse what they refuse, and their refusals of a blank are said at its field.
+ * Plain words, British English.
+ */
+import { isList, isObject, isText } from "./packTrendsWords.js";
+
+type Fields = Record<string, unknown>;
+
+/** The most conditions a sentence takes (`RuleSentence.conditions`, max 5) and the most values "is one of" takes (`ONE_OF_MAX`). */
+export const CONDITIONS_MAX = 5;
+const ONE_OF_MAX = 20;
+
+/** The tests a condition may make, each with the property types it fits (`rule_sentences.py`'s `fits`). */
+export const TESTS = [
+  { value: "equals", label: "is", fits: ["string", "enum", "integer", "float", "date", "datetime", "boolean"] },
+  { value: "one_of", label: "is one of", fits: ["string", "enum"] },
+  { value: "above", label: "is above", fits: ["integer", "float"] },
+  { value: "below", label: "is below", fits: ["integer", "float"] },
+  { value: "within_time", label: "is between two dates", fits: ["date", "datetime"] },
+] as const;
+
+const KIND_OF: Record<string, string> = { string: "text", enum: "one of a list", integer: "a number", float: "a number", date: "a date", datetime: "a date and time", boolean: "yes or no", "string[]": "a list of text" };
+
+export const EDITOR_WORDS = {
+  neverRuns: "A draft never runs.",
+  conditionsHeading: "Conditions on the item",
+  noConditions: "No condition yet: the rule matches every item of its kind.",
+  addCondition: "Add a condition",
+  fiveAtMost: "A rule has at most five conditions.",
+  removeCondition: "Remove",
+  removeConditionHidden: (said: string): string => ` the condition: ${said}`,
+  conditionKey: (n: number): string => `Condition ${n}`,
+  countHeading: "How often",
+  noCount: "No count: one match is enough.",
+  setCount: "Set a count in a time window",
+  changeCount: "Change the count",
+  removeCount: "Remove",
+  removeCountHidden: " the count",
+  countKey: "Count",
+  // The condition's page.
+  conditionTitle: "Add a condition",
+  conditionLede: (subject: string): string => `A condition on the ${subject} the rule watches.`,
+  property: "Which property",
+  test: "The test",
+  value: "The value",
+  valueHint: "For “is one of”, separate the values with commas. For “is between two dates”, two dates with “to” between them, for example 1980-01-01 to 1990-12-31.",
+  addConditionButton: "Add the condition",
+  noProperties: (subject: string): string => `The dataset's model declares no property of a ${subject} a rule can test.`,
+  // The count's page.
+  countTitle: "A count in a time window",
+  countLede: (subject: string): string => `Raise the alert only when a ${subject} has a dated link this many times within a number of days.`,
+  link: "Which dated link",
+  atLeast: "At least how many times",
+  atLeastHint: "A whole number from 2 to 1,000.",
+  days: "Within how many days",
+  daysHint: "A whole number from 1 to 366.",
+  setCountButton: "Set the count",
+  noDatedLinks: (subject: string): string => `The dataset's model has no dated link a ${subject} has, so there is nothing to count.`,
+  backToDraft: "Back to the draft",
+  errors: {
+    property: (subject: string): string => `Choose a property of a ${subject}`,
+    test: "Choose the test",
+    misfit: (test: string, property: string, kind: string): string => `“${test}” does not fit ${property}, which is ${kind}`,
+    value: "Enter the value",
+    number: "Enter a number, for example 180",
+    oneOf: `Enter from 2 to ${ONE_OF_MAX} values, separated by commas`,
+    dates: "Enter two dates with “to” between them, the first not after the second, for example 1980-01-01 to 1990-12-31",
+    choice: (values: readonly string[]): string => `Choose one of ${values.join(", ")}`,
+    full: "A rule has at most five conditions. Remove one first.",
+    link: "Choose the dated link to count",
+    atLeast: "Enter a whole number from 2 to 1,000",
+    days: "Enter a whole number from 1 to 366",
+  },
+  // Preview, Test and Deploy.
+  actionsHeading: "Preview, test and deploy",
+  previewButton: "Preview on the last 90 days",
+  previewed: (n: number, dataset: string): string => `Over the last 90 days, in ${dataset}, this rule would have raised ${n} ${n === 1 ? "alert" : "alerts"}.`,
+  previewFailed: "The preview could not be made just now. Nothing has changed. Try again in a few minutes.",
+  previewTooMany: "The preview found more than can be counted at once, so no number is given. Narrow the rule with a condition and preview again.",
+  testButton: "Test over the last 30 days",
+  tested: (n: number): string => `Over the last 30 days it would have raised ${n} ${n === 1 ? "alert" : "alerts"}.`,
+  testedBefore: "This draft is tested.",
+  testFailed: "The test could not be run just now. Nothing has changed. Try again in a few minutes.",
+  deployButton: "Deploy the rule",
+  writer: "You wrote this draft, so another holder of Deploy alert rules deploys it.",
+  needsRight: "Deploying a rule needs the right Deploy alert rules.",
+  untested: "It can be deployed once it is tested.",
+  deployedTitle: "Deployed",
+  deployed: (name: string): string => `“${name}” is deployed. It now runs, and its alerts reach the case's queue.`,
+  deployRefused: "This rule could not be deployed: it changed, or is no longer a tested draft. Open it again.",
+  deployFailed: "The rule could not be deployed just now. Nothing has changed. Try again in a few minutes.",
+  allRules: "All alert rules",
+} as const;
+
+export interface PropertyOffer {
+  name: string;
+  type: string;
+  values?: string[];
+}
+
+export interface TypeOffer {
+  name: string;
+  properties: PropertyOffer[];
+}
+
+export interface LinkOffer {
+  name: string;
+  label: string;
+  from: string[];
+  to: string[];
+  temporal: boolean;
+}
+
+/** The model a rule's dataset offers (`RuleDatasetOffer.ontology`), its types with their properties and its links. */
+export interface ModelOffer {
+  types: TypeOffer[];
+  links: LinkOffer[];
+}
+
+const texts = (value: unknown): value is string[] => isList(value) && value.every(isText);
+
+/** The model in an offer's `ontology`; a property or link that is not whole is left out of what can be chosen, never guessed. */
+export function readModel(ontology: unknown): ModelOffer {
+  const o = isObject(ontology) ? ontology : {};
+  const types = (isList(o["entity_types"]) ? o["entity_types"] : []).filter(isObject).filter((t) => isText(t["name"]));
+  const links = (isList(o["edge_types"]) ? o["edge_types"] : []).filter(isObject);
+  return {
+    types: types.map((t) => ({
+      name: t["name"] as string,
+      properties: (isList(t["properties"]) ? t["properties"] : [])
+        .filter(isObject)
+        .filter((p) => isText(p["name"]) && isText(p["type"]) && p["sensitivity"] !== "high")
+        .map((p) => ({ name: p["name"] as string, type: p["type"] as string, ...(texts(p["values"]) ? { values: p["values"] } : {}) })),
+    })),
+    links: links
+      .filter((l) => isText(l["name"]) && texts(l["from"]) && texts(l["to"]))
+      .map((l) => ({ name: l["name"] as string, label: isText(l["label"]) && l["label"] !== "" ? l["label"] : (l["name"] as string).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), from: l["from"] as string[], to: l["to"] as string[], temporal: l["temporal"] === true })),
+  };
+}
+
+const touches = (link: LinkOffer, type: string): boolean => link.from.includes(type) || link.to.includes(type);
+
+/** The dated links a subject has: the only ones a count may be made on (`rule_sentences.py`: `not_events`, `link_not_for_subject`). */
+export const datedLinksOf = (model: ModelOffer, subject: string): LinkOffer[] => model.links.filter((l) => l.temporal && touches(l, subject));
+
+export const propertiesOf = (model: ModelOffer, subject: string): PropertyOffer[] => model.types.find((t) => t.name === subject)?.properties ?? [];
+
+const spoken = (name: string): string => name.replace(/_/g, " ");
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** An ISO date or time as a day, in UTC: "1 January 1980". */
+function day(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+const ymd = (iso: string): string => iso.slice(0, 10);
+
+/** A saved condition, said: "family name is Okafor". */
+export function conditionWords(c: Fields): string {
+  const property = spoken(isText(c["property"]) ? c["property"] : "");
+  switch (c["op"]) {
+    case "equals":
+      return `${property} is ${String(c["value"])}`;
+    case "one_of":
+      return `${property} is one of ${texts(c["values"]) ? c["values"].join(", ") : ""}`;
+    case "above":
+      return `${property} is above ${String(c["value"])}`;
+    case "below":
+      return `${property} is below ${String(c["value"])}`;
+    case "within_time":
+      return `${property} is between ${isText(c["start"]) ? day(c["start"]) : "any time"} and ${isText(c["end"]) ? day(c["end"]) : "any time"}`;
+    case "within_area":
+      return `${property} is inside ${isObject(c["area"]) && isText(c["area"]["name"]) ? c["area"]["name"] : "the drawn area"}`;
+    default:
+      return property;
+  }
+}
+
+/** A saved count, said: "Called a Phone 3 or more times in 14 days". */
+export function countWords(f: Fields, model: ModelOffer, subject: string): string {
+  const link = model.links.find((l) => l.name === f["link_type"]);
+  const label = link?.label ?? spoken(String(f["link_type"]));
+  const other = link === undefined ? undefined : link.from.includes(subject) ? link.to[0] : link.from[0];
+  return `${label}${other ? ` a ${other}` : ""} ${String(f["at_least"])} or more times in ${String(f["within_days"])} days`;
+}
+
+/** The condition page's fields as posted. */
+export interface ConditionForm {
+  property: string;
+  test: string;
+  value: string;
+}
+
+/** The condition the form says, or the errors at its fields. */
+export function conditionOf(form: ConditionForm, subject: string, properties: PropertyOffer[]): { condition: Fields } | { errors: Record<string, string> } {
+  const W = EDITOR_WORDS.errors;
+  const errors: Record<string, string> = {};
+  const property = properties.find((p) => p.name === form.property);
+  const test = TESTS.find((t) => t.value === form.test);
+  if (property === undefined) errors["property"] = W.property(subject);
+  if (test === undefined) errors["test"] = W.test;
+  if (property === undefined || test === undefined) return { errors };
+  if (!(test.fits as readonly string[]).includes(property.type)) return { errors: { test: W.misfit(test.label, spoken(property.name), KIND_OF[property.type] ?? property.type) } };
+  const value = form.value.trim();
+  if (value === "") return { errors: { value: W.value } };
+  const listed = (v: string): boolean => property.values === undefined || property.values.includes(v);
+  switch (test.value) {
+    case "above":
+    case "below": {
+      if (!/^-?\d+(\.\d+)?$/.test(value)) return { errors: { value: W.number } };
+      return { condition: { op: test.value, property: property.name, value: Number(value) } };
+    }
+    case "one_of": {
+      const values = value.split(",").map((v) => v.trim()).filter((v) => v !== "");
+      if (values.length < 2 || values.length > ONE_OF_MAX || values.some((v) => v.length > 200)) return { errors: { value: W.oneOf } };
+      if (!values.every(listed)) return { errors: { value: W.choice(property.values ?? []) } };
+      return { condition: { op: "one_of", property: property.name, values } };
+    }
+    case "within_time": {
+      const m = /^(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})$/.exec(value);
+      const real = (d: string): boolean => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+      if (m === null || !real(m[1] as string) || !real(m[2] as string) || (m[1] as string) > (m[2] as string)) return { errors: { value: W.dates } };
+      return { condition: { op: "within_time", property: property.name, start: `${m[1]}T00:00:00Z`, end: `${m[2]}T23:59:59Z` } };
+    }
+    default: {
+      if (value.length > 200) return { errors: { value: W.value } };
+      if (!listed(value)) return { errors: { value: W.choice(property.values ?? []) } };
+      return { condition: { op: "equals", property: property.name, value } };
+    }
+  }
+}
+
+/** A saved condition as the condition page's value field holds it (for a page drawn again). */
+export function valueOf(c: Fields): string {
+  if (c["op"] === "one_of") return texts(c["values"]) ? c["values"].join(", ") : "";
+  if (c["op"] === "within_time") return `${isText(c["start"]) ? ymd(c["start"]) : ""} to ${isText(c["end"]) ? ymd(c["end"]) : ""}`;
+  return c["value"] === undefined ? "" : String(c["value"]);
+}
+
+export interface CountForm {
+  link: string;
+  atLeast: string;
+  days: string;
+}
+
+/** The count the form says, or the errors at its fields. */
+export function countOf(form: CountForm, links: LinkOffer[]): { frequency: Fields } | { errors: Record<string, string> } {
+  const W = EDITOR_WORDS.errors;
+  const errors: Record<string, string> = {};
+  if (!links.some((l) => l.name === form.link)) errors["link"] = W.link;
+  const atLeast = /^\d{1,4}$/.test(form.atLeast.trim()) ? Number(form.atLeast.trim()) : NaN;
+  if (!(atLeast >= 2 && atLeast <= 1000)) errors["at_least"] = W.atLeast;
+  const days = /^\d{1,3}$/.test(form.days.trim()) ? Number(form.days.trim()) : NaN;
+  if (!(days >= 1 && days <= 366)) errors["days"] = W.days;
+  if (Object.keys(errors).length > 0) return { errors };
+  return { frequency: { kind: "count", link_type: form.link, at_least: atLeast, within_days: days } };
+}
+
+/** The field a route's refusal of a blank is said at (`SentenceRefusal.blank`): a condition's at its property, the count's at its link. */
+export function refusedAt(body: unknown): { field: string; words: string; blank: string } | undefined {
+  if (!isObject(body) || body["error"] !== "sentence_refused" || !isText(body["blank"]) || !isText(body["detail"])) return undefined;
+  const words = `${body["detail"].charAt(0).toUpperCase()}${body["detail"].slice(1)}`;
+  if (body["blank"].startsWith("conditions[")) return { field: "property", words, blank: body["blank"] };
+  if (body["blank"] === "frequency") return { field: "link", words, blank: body["blank"] };
+  return { field: "", words, blank: body["blank"] };
+}
+
+/** The draft version as the editor reads it (`RuleVersion`): who wrote it, whether this version is tested, its sentence. */
+export interface DraftVersion {
+  name: string;
+  proposedBy: string;
+  tested: boolean;
+  sentence: Fields;
+}
+
+export function readDraftVersion(body: unknown): DraftVersion | undefined {
+  if (!isObject(body) || !isText(body["name"]) || !isObject(body["params"]) || !isObject(body["params"]["sentence"])) return undefined;
+  return {
+    name: body["name"],
+    proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "",
+    tested: isText(body["tested_at"]),
+    sentence: body["params"]["sentence"],
+  };
+}

@@ -34,6 +34,7 @@ import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import { aboutOf } from "./rulesAbout.js";
 import type { LeafId } from "./views/rulesAndAlertsNav.js";
 import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
+import { conditionPage, countPage, editorAct } from "./ruleEditor.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
@@ -92,6 +93,13 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   if (req.query["held"] !== undefined) {
     if (req.query["held"] !== "1") return notFound(res);
     return req.method === "POST" ? heldPost(req, res, caseId) : heldGet(req, res, caseId);
+  }
+  // RULE-ED (R113): a draft's condition and count pages, and its actions (remove, Preview, Test, Deploy).
+  if (req.query["draft"] !== undefined && (req.query["condition"] !== undefined || req.query["count"] !== undefined)) {
+    return req.query["condition"] !== undefined ? conditionPage(req, res, caseId) : countPage(req, res, caseId);
+  }
+  if (req.query["draft"] !== undefined && req.method === "POST" && typeof (req.body as Record<string, unknown> | undefined)?.["act"] === "string") {
+    return editorAct(req, res, caseId);
   }
   // RM2b1: a new rule's frame, and its draft, each of which saves.
   if (req.query["new"] !== undefined || req.query["draft"] !== undefined) {

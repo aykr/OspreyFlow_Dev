@@ -9,7 +9,7 @@ import { recordedConduit, recording } from "../kit/page.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
-import type { Recording } from "../kit/page.js";
+import type { RecordedConduit, Recording } from "../kit/page.js";
 import type { Assets } from "./helpServer.js";
 
 export const FLOW_CASE = "case-b4";
@@ -18,16 +18,21 @@ export const FLOW_CASE_NAME = "Harbour inquiry";
 export const CASE_REPORTS = `/reports?case=${FLOW_CASE}`;
 export const QUEUE = `/alert-queue?case=${FLOW_CASE}`;
 
-/** The walk's recording, then Home's for what the sign-in's own Home render reads (as `b9TreeServer.ts` does). */
-function recordingForSpecs(): Recording {
-  const answers = [...recording("case-flow-walk").answers];
+/** A walk's recording, then Home's for what the sign-in's own Home render reads (as `b9TreeServer.ts` does). */
+function recordingForSpecs(walk: Recording): Recording {
+  const answers = [...walk.answers];
   for (const answer of recording("home").answers) if (!answers.some((a) => a.request === answer.request)) answers.push(answer);
-  return { about: "The chosen case's walks: its pages, then Home's.", answers };
+  return { about: "A walk's pages, then Home's.", answers };
 }
 
 export async function withCaseFlow(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
+  await withRecording(assets, recording("case-flow-walk"), async (base) => run(base));
+}
+
+/** The pages service against the recorded Conduit answering `walk` (RULE-ED's walks too); `run` is given the address and the Conduit. */
+export async function withRecording(assets: Assets, walk: Recording, run: (base: string, conduit: RecordedConduit) => Promise<void>): Promise<void> {
   const token = `kbd-${generateSecret(24)}`;
-  const conduit = await recordedConduit(recordingForSpecs(), token);
+  const conduit = await recordedConduit(recordingForSpecs(walk), token);
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
@@ -51,7 +56,7 @@ export async function withCaseFlow(assets: Assets, run: (base: string) => Promis
   );
   if (!running) throw new Error("the pages server did not start");
   try {
-    await run(`http://127.0.0.1:${running.port}`);
+    await run(`http://127.0.0.1:${running.port}`, conduit);
   } finally {
     await running.stop();
     await conduit.close();

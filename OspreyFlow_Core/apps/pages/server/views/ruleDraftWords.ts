@@ -7,6 +7,8 @@
  * route's code, never its words passed through. Plain words, British English.
  */
 import { isList, isObject, isText, optional } from "./packTrendsWords.js";
+import { readModel } from "./ruleEditorWords.js";
+import type { ModelOffer } from "./ruleEditorWords.js";
 
 type Fields = Record<string, unknown>;
 
@@ -103,6 +105,8 @@ export interface Offer {
   name: string;
   secondPerson: boolean;
   subjects: string[];
+  /** RULE-ED (R113): the dataset's model, its types' properties and its links, for the conditions and the count. */
+  model: ModelOffer;
 }
 
 /** `GET …/rules/datasets`'s `list[RuleDatasetOffer]`, strictly; `undefined` when it is not one. */
@@ -113,7 +117,7 @@ export function readOffers(body: unknown): Offer[] | undefined {
     if (!isObject(o) || !isText(o["id"]) || !isText(o["name"]) || typeof o["second_person"] !== "boolean" || !isObject(o["ontology"])) return undefined;
     const types = o["ontology"]["entity_types"];
     if (!isList(types) || !types.every((t) => isObject(t) && isText(t["name"]))) return undefined;
-    out.push({ id: o["id"], name: o["name"], secondPerson: o["second_person"], subjects: (types as Fields[]).map((t) => t["name"] as string) });
+    out.push({ id: o["id"], name: o["name"], secondPerson: o["second_person"], subjects: (types as Fields[]).map((t) => t["name"] as string), model: readModel(o["ontology"]) });
   }
   return out;
 }
@@ -216,8 +220,18 @@ export function frameErrors(frame: Frame, subjects: string[]): Record<string, st
   return errors;
 }
 
-/** `SentenceRuleInput`, with only the blanks the frame sets. */
-export function bodyOf(frame: Frame, datasetId: string): Fields {
+/** What a saved sentence holds beyond the frame's blanks (RULE-ED, R113): its conditions, link, count and strength, kept as saved when the
+ * frame is saved again, and changed only on their own pages. */
+export function keptOf(sentence: Fields | undefined): Fields {
+  if (sentence === undefined) return {};
+  const kept: Fields = {};
+  // A blank saved empty (`null`) is left out, so a frame saved again sends what it sent before (the routes' goldens hold the body).
+  for (const key of ["conditions", "relationship", "frequency", "strength"]) if (sentence[key] !== undefined && sentence[key] !== null) kept[key] = sentence[key];
+  return kept;
+}
+
+/** `SentenceRuleInput`, with the blanks the frame sets and what the draft keeps (`keptOf`). */
+export function bodyOf(frame: Frame, datasetId: string, kept: Fields = {}): Fields {
   const team = frame.team === "case" ? { team: "case" } : { team: "team", team_id: frame.team.slice(5) };
   const schedule =
     frame.runs === "schedule"
@@ -226,7 +240,7 @@ export function bodyOf(frame: Frame, datasetId: string): Fields {
   return {
     name: frame.name,
     dataset_id: datasetId,
-    sentence: { subject: frame.subject, conditions: [], severity: frame.severity, ...team, runs: frame.runs, on_hit: frame.onHit, scope: frame.scope, ...schedule },
+    sentence: { conditions: [], ...kept, subject: frame.subject, severity: frame.severity, ...team, runs: frame.runs, on_hit: frame.onHit, scope: frame.scope, ...schedule },
   };
 }
 

@@ -28,7 +28,7 @@ describe("All alert rules, as the final prototype draws it", () => {
     expect(Array.from(table?.querySelectorAll("thead th") ?? []).map((th) => words(th))).toEqual(["Rule", "About", "State", "Severity", "Raised"]);
     const states = Array.from(table?.querySelectorAll("tbody tr td:nth-of-type(2) .govuk-tag") ?? []).map((t) => words(t));
     expect(states.length).toBe(table?.querySelectorAll("tbody tr").length);
-    expect(states.every((s) => ["Deployed", "Draft", "Stopped"].includes(s))).toBe(true);
+    expect(states.every((s) => ["Deployed", "Draft: never runs", "Stopped"].includes(s))).toBe(true);
   });
 
   it("RTB2: each row's severity is the route's, in words; Raised is the alerts of the last 30 days", async () => {

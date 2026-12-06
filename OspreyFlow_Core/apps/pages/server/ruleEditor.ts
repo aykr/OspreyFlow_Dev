@@ -1,0 +1,236 @@
+/**
+ * The rule editor on a draft, step 1 (B6, RULE-ED; the owner's R113 of 6 December 2026; ADR-146 decision 3, Amendments 6 and 9):
+ *
+ *   GET|POST /rules?case={case}&draft={rule}&condition=new   add a condition on the rule's subject (radios: REQ-006), saving the draft
+ *   GET|POST /rules?case={case}&draft={rule}&count=1         set the count in a time window, on a dated link the subject has
+ *   POST     /rules?case={case}&draft={rule}  act=…           remove a condition or the count; Preview; Test; Deploy
+ *
+ * Every save is the draft's own route (`PUT …/rules/{id}/draft`) with the frame and everything else the draft holds as saved; a
+ * condition or a count is never sent unless the page's own checks pass, and a route's refusal of a blank is said at its field. Preview
+ * on the last 90 days (`POST …/rules/preview`) runs the saved draft within the rule's one dataset (Amendment 9); Test (`POST
+ * …/rules/{id}/test`) over its last 30 days, as the person testing; Deploy (`POST …/rules/{id}/make-live`) is offered only to a holder of
+ * Deploy alert rules who did not write the draft, once it is tested, and the route refuses the writer whatever the page draws.
+ *
+ * **Access control is the Conduit's.** Each read and write is the person's (`conduit.ts`); who wrote the draft is the route's
+ * `proposed_by`, compared with the person's own id (`GET /v1/me`) only to say what is offered. A draft never runs: the route keeps it
+ * off every run (`test_a_saved_draft_keeps_its_rule_files_and_never_runs`), and the page and the list say so.
+ */
+import type { Request, Response } from "express";
+
+import { v1 } from "./conduit.js";
+import type { Conduit } from "./conduit.js";
+import { identifier } from "./plainName.js";
+import { ask, draftHref, draw, drawDraft, notFound, open, readDraft, readForm, unreadable } from "./ruleDraft.js";
+import type { Settings } from "./ruleDraft.js";
+import { DRAFT_WORDS, bodyOf, keptOf } from "./views/ruleDraftWords.js";
+import type { Offer } from "./views/ruleDraftWords.js";
+import {
+  CONDITIONS_MAX,
+  EDITOR_WORDS,
+  TESTS,
+  conditionOf,
+  conditionWords,
+  countOf,
+  countWords,
+  datedLinksOf,
+  propertiesOf,
+  refusedAt,
+} from "./views/ruleEditorWords.js";
+import type { DraftVersion } from "./views/ruleEditorWords.js";
+import { rulesHref } from "./views/rulesWords.js";
+import { refusalWords } from "./views/studioWords.js";
+
+type Fields = Record<string, unknown>;
+const W = EDITOR_WORDS;
+
+const conditionsOf = (sentence: Fields): Fields[] => (Array.isArray(sentence["conditions"]) ? (sentence["conditions"] as Fields[]) : []);
+const countOfSentence = (sentence: Fields): Fields | undefined => {
+  const f = sentence["frequency"];
+  return typeof f === "object" && f !== null && (f as Fields)["kind"] === "count" ? (f as Fields) : undefined;
+};
+
+/** The person's id and rights, as the editor uses them to say what is offered (never a gate). */
+async function whoIs(conduit: Conduit): Promise<{ id: string | undefined; rights: ReadonlySet<string> }> {
+  const [me, rights] = await Promise.all([ask(conduit, { path: v1("me") }), ask(conduit, { path: v1("me", "rights") })]);
+  const id = me?.status === 200 && typeof (me.json as Fields | null)?.["id"] === "string" ? ((me.json as Fields)["id"] as string) : undefined;
+  const list = rights?.status === 200 ? (rights.json as Fields | null)?.["rights"] : undefined;
+  return { id, rights: new Set(Array.isArray(list) ? (list.filter((r) => typeof r === "string") as string[]) : []) };
+}
+
+/** What the draft's page draws of the editor: its conditions and count in words, and which of Preview, Test and Deploy it offers. */
+export async function editorParts(conduit: Conduit, caseId: string, ruleId: string, offer: Offer, version: DraftVersion): Promise<Fields> {
+  const sentence = version.sentence;
+  const subject = typeof sentence["subject"] === "string" ? sentence["subject"] : "";
+  const conditions = conditionsOf(sentence).map((c, at) => ({ key: W.conditionKey(at + 1), words: conditionWords(c), at }));
+  const count = countOfSentence(sentence);
+  const who = await whoIs(conduit);
+  const writer = who.id !== undefined && who.id === version.proposedBy;
+  const mayDeploy = who.rights.has("deploy_rules");
+  const deploy = writer ? { said: W.writer } : !mayDeploy ? { said: W.needsRight } : !version.tested ? { said: W.untested } : { offered: true };
+  return {
+    act: draftHref(caseId, ruleId),
+    conditions,
+    full: conditions.length >= CONDITIONS_MAX,
+    addHref: `${draftHref(caseId, ruleId)}&condition=new`,
+    count: count === undefined ? undefined : W.countKey,
+    countWords: count === undefined ? undefined : countWords(count, offer.model, subject),
+    countHref: `${draftHref(caseId, ruleId)}&count=1`,
+    tested: version.tested,
+    deploy,
+  };
+}
+
+/** Saves the draft with `changes` to what it holds (its conditions or count), its frame as saved. */
+async function save(conduit: Conduit, caseId: string, ruleId: string, datasetId: string, draft: { frame: Parameters<typeof bodyOf>[0]; version: DraftVersion }, changes: Fields) {
+  const body = bodyOf(draft.frame, datasetId, { ...keptOf(draft.version.sentence), ...changes });
+  return ask(conduit, { method: "PUT", path: v1("investigations", caseId, "rules", ruleId, "draft"), json: body });
+}
+
+interface Opened {
+  settings: Settings;
+  conduit: Conduit;
+  ruleId: string;
+  draft: NonNullable<Awaited<ReturnType<typeof readDraft>>>;
+  offer: Offer;
+  subject: string;
+}
+
+/** The draft and its dataset's offer, or `undefined` once the page's own answer is sent. */
+async function opened(req: Request, res: Response, caseId: string): Promise<Opened | undefined> {
+  const settings = req.app.locals["studio"] as Settings;
+  const ruleId = identifier(req.query["draft"]);
+  if (ruleId === undefined) return void notFound(res);
+  const conduit = await open(req, res, settings);
+  if (conduit === undefined) return undefined;
+  const draft = await readDraft(conduit, caseId, ruleId, res, settings);
+  if (draft === undefined) return undefined;
+  const form = await readForm(conduit, caseId, res, settings);
+  if (form === undefined) return undefined;
+  const offer = form.offers.find((o) => o.id === draft.datasetId);
+  if (offer === undefined) return void notFound(res);
+  return { settings, conduit, ruleId, draft, offer, subject: draft.frame.subject };
+}
+
+const field = (req: Request, name: string): string => {
+  const value = typeof req.body === "object" && req.body !== null ? (req.body as Fields)[name] : undefined;
+  return typeof value === "string" ? value : "";
+};
+
+/** After a save: back to the draft, saved; a refusal of a blank said at `at`'s field on the page drawn again; else the page's answers. */
+async function afterSave(res: Response, o: Opened, caseId: string, sent: Awaited<ReturnType<typeof ask>>, redraw: (errors: Record<string, string>) => void): Promise<void> {
+  if (sent === undefined || sent.status >= 500) return unreadable(res, o.settings, DRAFT_WORDS.notSaved);
+  if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  if (sent.status === 200) return void res.redirect(303, `${draftHref(caseId, o.ruleId)}&done=saved`);
+  if (sent.status === 403) return draw(res, 403, { kind: "refused", message: DRAFT_WORDS.level, back: rulesHref(caseId) });
+  const refused = sent.status === 422 ? refusedAt(sent.json) : undefined;
+  if (refused !== undefined && refused.field !== "") return redraw({ [refused.field]: refused.words });
+  if (sent.status === 409) return void res.redirect(303, `${draftHref(caseId, o.ruleId)}&problem=changeRefused`);
+  if (sent.status >= 400 && sent.status < 500) return notFound(res);
+  return unreadable(res, o.settings, DRAFT_WORDS.notSaved);
+}
+
+/** `GET|POST …&draft=…&condition=new`. */
+export async function conditionPage(req: Request, res: Response, caseId: string): Promise<void> {
+  if (req.query["condition"] !== "new") return notFound(res);
+  const o = await opened(req, res, caseId);
+  if (o === undefined) return;
+  const properties = propertiesOf(o.offer.model, o.subject);
+  const typed = { property: field(req, "property"), test: field(req, "test"), value: field(req, "value") };
+  const full = conditionsOf(o.draft.version.sentence).length >= CONDITIONS_MAX;
+  const page = (status: number, errors?: Record<string, string>): void =>
+    draw(res, status, {
+      kind: "condition",
+      title: W.conditionTitle,
+      lede: W.conditionLede(o.subject),
+      action: `${draftHref(caseId, o.ruleId)}&condition=new`,
+      back: draftHref(caseId, o.ruleId),
+      full,
+      nothing: properties.length === 0 ? W.noProperties(o.subject) : undefined,
+      properties: properties.map((p) => ({ value: p.name, label: p.name.replace(/_/g, " "), checked: p.name === typed.property })),
+      tests: TESTS.map((t) => ({ value: t.value, label: t.label, checked: t.value === typed.test })),
+      value: typed.value,
+      errors,
+    });
+  if (req.method !== "POST") return page(200);
+  if (full) return page(400, { property: W.errors.full });
+  const made = conditionOf(typed, o.subject, properties);
+  if ("errors" in made) return page(400, made.errors);
+  const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { conditions: [...conditionsOf(o.draft.version.sentence), made.condition] });
+  return afterSave(res, o, caseId, sent, (errors) => page(400, errors));
+}
+
+/** `GET|POST …&draft=…&count=1`. */
+export async function countPage(req: Request, res: Response, caseId: string): Promise<void> {
+  if (req.query["count"] !== "1") return notFound(res);
+  const o = await opened(req, res, caseId);
+  if (o === undefined) return;
+  const links = datedLinksOf(o.offer.model, o.subject);
+  const saved = countOfSentence(o.draft.version.sentence);
+  const posted = req.method === "POST";
+  const typed = posted
+    ? { link: field(req, "link"), atLeast: field(req, "at_least"), days: field(req, "days") }
+    : { link: typeof saved?.["link_type"] === "string" ? saved["link_type"] : "", atLeast: saved ? String(saved["at_least"]) : "", days: saved ? String(saved["within_days"]) : "" };
+  const page = (status: number, errors?: Record<string, string>): void =>
+    draw(res, status, {
+      kind: "count",
+      title: W.countTitle,
+      lede: W.countLede(o.subject),
+      action: `${draftHref(caseId, o.ruleId)}&count=1`,
+      back: draftHref(caseId, o.ruleId),
+      nothing: links.length === 0 ? W.noDatedLinks(o.subject) : undefined,
+      links: links.map((l) => ({ value: l.name, label: l.label, checked: l.name === typed.link })),
+      atLeast: typed.atLeast,
+      days: typed.days,
+      errors,
+    });
+  if (!posted) return page(200);
+  const made = countOf(typed, links);
+  if ("errors" in made) return page(400, made.errors);
+  const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { frequency: made.frequency });
+  return afterSave(res, o, caseId, sent, (errors) => page(400, errors));
+}
+
+/** `POST …&draft=…` with `act`: remove a condition or the count, Preview, Test, Deploy. */
+export async function editorAct(req: Request, res: Response, caseId: string): Promise<void> {
+  const act = field(req, "act");
+  const o = await opened(req, res, caseId);
+  if (o === undefined) return;
+  const sentence = o.draft.version.sentence;
+  const removing = /^remove-condition-(\d)$/.exec(act);
+  if (removing !== null) {
+    const at = Number(removing[1]);
+    const conditions = conditionsOf(sentence);
+    if (at >= conditions.length) return notFound(res);
+    const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { conditions: conditions.filter((_, i) => i !== at) });
+    return afterSave(res, o, caseId, sent, () => void res.redirect(303, draftHref(caseId, o.ruleId)));
+  }
+  if (act === "remove-count") {
+    const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { frequency: null });
+    return afterSave(res, o, caseId, sent, () => void res.redirect(303, draftHref(caseId, o.ruleId)));
+  }
+  if (act === "preview") {
+    // Amendment 9: within the rule's one dataset, the saved draft's sentence.
+    const sent = await ask(o.conduit, { method: "POST", path: v1("investigations", caseId, "rules", "preview"), json: { sentence, dataset_id: o.draft.datasetId } });
+    if (sent?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+    const n = sent?.status === 200 ? (sent.json as Fields | null)?.["would_raise"] : undefined;
+    const tooMany = sent?.status === 422 && JSON.stringify(sent.json ?? "").includes("limit_exceeded");
+    const refused = sent?.status === 422 ? refusedAt(sent.json) : undefined;
+    const said = typeof n === "number" ? W.previewed(n, o.offer.name) : tooMany ? W.previewTooMany : refused !== undefined ? refused.words : W.previewFailed;
+    return drawDraft(req, res, caseId, o.ruleId, typeof n === "number" ? 200 : 502, { result: said });
+  }
+  if (act === "test") {
+    const sent = await ask(o.conduit, { method: "POST", path: v1("investigations", caseId, "rules", o.ruleId, "test") });
+    if (sent?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+    const n = sent?.status === 200 ? (sent.json as Fields | null)?.["would_raise"] : undefined;
+    return drawDraft(req, res, caseId, o.ruleId, typeof n === "number" ? 200 : 502, { result: typeof n === "number" ? W.tested(n) : W.testFailed });
+  }
+  if (act === "deploy") {
+    const sent = await ask(o.conduit, { method: "POST", path: v1("investigations", caseId, "rules", o.ruleId, "make-live") });
+    if (sent?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+    if (sent?.status === 200) return draw(res, 200, { kind: "deployed", title: W.deployedTitle, said: W.deployed(o.draft.frame.name), href: rulesHref(caseId) });
+    if (sent !== undefined && (sent.status === 409 || sent.status === 403)) return drawDraft(req, res, caseId, o.ruleId, sent.status, { result: sent.status === 409 && (sent.json as Fields | null)?.["error"] === "rule_writer_cannot_deploy" ? W.writer : W.deployRefused });
+    if (sent !== undefined && sent.status >= 400 && sent.status < 500) return notFound(res);
+    return unreadable(res, o.settings, W.deployFailed);
+  }
+  return notFound(res);
+}

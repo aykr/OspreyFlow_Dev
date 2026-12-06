@@ -23,6 +23,8 @@ export const RULE_WORDS = {
   looksFor: "What it looks for",
   whenItRuns: "When it runs",
   state: "Draft or live",
+  /** RULE-ED (R113): the way to a waiting draft. */
+  openDraft: "Open the draft: preview, test and deploy",
   dataset: "Dataset",
   made: "Made",
   whose: "Whose alerts",

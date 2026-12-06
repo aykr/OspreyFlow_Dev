@@ -187,8 +187,14 @@ export async function ruleGet(req: Request, res: Response, caseId: string): Prom
     changesHref: mayAudit ? changesHref(caseId) : undefined,
     heldHref: mayHeld ? heldHref(caseId) : undefined,
     rulesHref: rulesHref(caseId),
+    // RULE-ED (R113): a rule with a draft waiting leads to it, where it is previewed, tested and deployed by whoever may.
+    draftHref: hasDraft(versionsReply.json) ? `${rulesHref(caseId)}&draft=${encodeURIComponent(ruleId)}` : undefined,
   });
 }
+
+/** Whether the rule's versions (`GET …/rules/{id}/versions`, read and checked above) hold a draft. */
+const hasDraft = (versions: unknown): boolean =>
+  Array.isArray(versions) && versions.some((v) => typeof v === "object" && v !== null && (v as Record<string, unknown>)["status"] === "draft");
 
 /** `GET /rules?case=…&changes=1[&offset=…]`: the case's rule audit, a page at a time, with its total and the way on. */
 export async function changesGet(req: Request, res: Response, caseId: string): Promise<void> {
