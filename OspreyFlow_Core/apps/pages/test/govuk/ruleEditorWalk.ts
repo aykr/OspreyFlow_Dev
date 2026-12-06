@@ -161,7 +161,8 @@ export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reac
   ["RW2: the count changed by its own page, the draft saved with it", WRITER, setCount],
   ["RW3: the writer previews and tests the draft, and is offered no Deploy", WRITER, (p, r, b) => previewAndTest(p, r, b)],
   ["RW5: the rule's one link, its kind chosen, then its link type, the draft saved with it (part 2)", WRITER, addLink],
-  ["RW6: present at a place inside an area, its corners typed, the draft saved with it (part 4)", WRITER, addArea],
+  // No basemap here, so the map module asks nothing of the recorded Conduit: the typed box is this walk's (the map's: `rule-area-map.spec.ts`).
+  ["RW6: present at a place inside an area, its corners typed, the draft saved with it (part 4)", swap({ "GET /v1/map/providers": { default: null, providers: [] } }), addArea],
   ["RW7: from Several items, a saved pattern saved as a rule's draft (part 5)", PATTERN_WORLD, patternRule],
   ["RW4: another holder of Deploy alert rules deploys the tested draft", DEPLOYER, (p, r, b) => deployByAnother(p, r, b)],
 ];

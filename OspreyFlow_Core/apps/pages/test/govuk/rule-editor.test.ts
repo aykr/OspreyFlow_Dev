@@ -367,3 +367,17 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     expect(Array.from(doc(deployer.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim())).toContain("Deploy the rule");
   });
 });
+
+describe("the area drawn on a map, with scripts on (R113, part 4)", () => {
+  it("RA4: the area page carries the map region, hidden until the module shows it, and the deployment's own local basemap; none, no basemap", async () => {
+    const page = await openPage(`${DRAFT}&link=at_location`, { recording: REC });
+    const d = doc(page.html);
+    expect(d.getElementById("case-map")?.hasAttribute("hidden")).toBe(true);
+    const data = JSON.parse(d.getElementById("page-data")?.textContent ?? "{}") as { page?: string; basemap?: string | null };
+    expect([data.page, data.basemap]).toEqual(["rule-area", "/v1/map/local-source/local"]);
+    // The module itself is the walk's to prove (`keyboard/rule-area-map.spec.ts`): the kit builds no assets.
+    await checkPage(page);
+    const none = await openPage(`${DRAFT}&link=at_location`, { recording: with_({ "GET /v1/map/providers": { default: null, providers: [] } }) });
+    expect((JSON.parse(doc(none.html).getElementById("page-data")?.textContent ?? "{}") as { basemap?: unknown }).basemap).toBeNull();
+  });
+});

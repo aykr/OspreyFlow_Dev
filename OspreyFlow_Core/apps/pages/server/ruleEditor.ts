@@ -46,6 +46,18 @@ import {
 } from "./views/ruleEditorWords.js";
 import type { DraftVersion } from "./views/ruleEditorWords.js";
 import { RULES_PATH as RULES_BASE, rulesHref } from "./views/rulesWords.js";
+import { MODULE_WORDS, basemapOf } from "./views/caseMapWords.js";
+
+/** The case map's drawing words, said of an area (`modules/map/caseMapDraw.ts` reads them, `{n}` the corners so far). */
+const AREA_DRAW_WORDS = {
+  drawing: "Press the map to add each corner ({n} so far). At least three.",
+  tooFew: "An area needs at least three different corners. {n} so far: add more, or cancel.",
+  tooMany: "An area can have at most 64 corners. Finish, or undo a corner.",
+  undone: "The last corner is removed ({n} so far).",
+  cancelled: "Drawing cancelled. The corners box is as it was.",
+  finished: "The area has {n} corners, written into the corners box. Name it, choose its link, and set the link.",
+  max: "64",
+} as const;
 import { readPatterns } from "./views/watchesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -289,8 +301,10 @@ export async function linkPage(req: Request, res: Response, caseId: string): Pro
   const links = kind === "at_location" ? placeLinksOf(o.offer.model, o.subject) : linkTypesOf(o.offer.model, o.subject);
   const screening = o.offer.lists.filter((l) => l.kind === "screening");
   const first: Record<string, string> = { linked: "link_type", at_location: "corners", within_steps: "other_type", on_hotlist: "", on_screening_list: "list_id" };
+  let areaMap: Record<string, unknown> | undefined;
   const page = (status: number, errors?: Record<string, string>): void =>
     draw(res, status, {
+      areaMap: areaMap === undefined ? undefined : JSON.stringify(areaMap).replace(/</g, "\\u003c"),
       kind: "link-detail",
       linkKind: kind,
       title: { linked: W.linkTypeTitle, at_location: W.areaTitle, within_steps: W.stepsTitle, on_hotlist: W.hotlistTitle, on_screening_list: W.screeningTitle }[kind],
@@ -306,7 +320,21 @@ export async function linkPage(req: Request, res: Response, caseId: string): Pro
       lists: radios(screening.map((l) => ({ value: l.id, label: l.name })), "list_id"),
       errors,
     });
-  if (req.method !== "POST") return page(200);
+  if (req.method !== "POST" || kind === "at_location") {
+    // With scripts on, the area is drawn on the deployment's own local basemap (the case map's); with scripts off, the box does it all.
+    if (kind === "at_location") {
+      const providers = await ask(o.conduit, { path: v1("map", "providers") });
+      if (providers?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+      areaMap = {
+        page: "rule-area",
+        basemap: providers?.status === 200 ? basemapOf(providers.json) : null,
+        worker: (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js"),
+        words: MODULE_WORDS,
+        draw: { words: AREA_DRAW_WORDS },
+      };
+    }
+    if (req.method !== "POST") return page(200);
+  }
   const made = linkOf(kind, typed, o.offer.model, o.subject, o.offer.lists);
   if ("errors" in made) return page(400, made.errors);
   const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { relationship: made.relationship });

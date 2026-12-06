@@ -116,12 +116,30 @@
 {% endif %}<h1>{{ view.title }}</h1>
 <p>{{ view.lede }}</p>
 {% if view.nothing %}<p>{{ view.nothing }}</p>
-{% else %}<form method="post" action="{{ view.action }}" novalidate>
+{% else %}<form method="post" action="{{ view.action }}" id="rule-area-form" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 {% if view.kind == "link" %}{{ group("kind", EW.kind, view.kinds) }}
 {{ button({ text: EW.continue }) }}
 {% else %}{% if view.linkKind == "linked" %}{{ group("link_type", EW.linkType, view.linkTypes) }}
-{% elif view.linkKind == "at_location" %}{{ group("link_type", EW.placeLink, view.linkTypes) }}
+{% elif view.linkKind == "at_location" %}{% if view.areaMap %}
+{#- With scripts on (`modules/map/rule-area.page.ts`): the area drawn on the map writes the corners box below. Hidden until then. -#}
+<div id="case-map" hidden>
+<p class="case-map__status" id="case-map-status">{{ EW.mapDrawing }}</p>
+<p id="case-map-keys">{{ EW.mapKeys }}</p>
+<div class="case-map__map" id="map" role="region" aria-label="{{ EW.mapLabel }}" aria-describedby="case-map-keys"></div>
+<p class="case-map__place" id="case-map-place" aria-live="polite"></p>
+<div id="case-map-draw" role="group" aria-label="{{ EW.drawGroup }}" hidden>
+{{ button({ text: EW.drawStart, type: "button", kind: "secondary", attributes: { "data-draw": "start", "aria-pressed": "false", "aria-controls": "case-map-draw-controls" } }) }}
+<div id="case-map-draw-controls" hidden>
+<p id="case-map-draw-hint">{{ EW.drawHint }}</p>
+{{ button({ text: EW.drawAddCentre, type: "button", kind: "secondary", attributes: { "data-draw": "add-centre" } }) }}
+{{ button({ text: EW.drawUndo, type: "button", kind: "secondary", attributes: { "data-draw": "undo" } }) }}
+{{ button({ text: EW.drawFinish, type: "button", kind: "secondary", attributes: { "data-draw": "finish" } }) }}
+{{ button({ text: EW.drawCancel, type: "button", kind: "secondary", attributes: { "data-draw": "cancel" } }) }}
+</div>
+</div>
+</div>
+{% endif %}{{ group("link_type", EW.placeLink, view.linkTypes) }}
 {{ textField({ name: "area_name", label: EW.areaName, hint: EW.areaNameHint, value: view.areaName, error: view.errors.area_name if view.errors else none, attributes: { maxlength: "80" } }) }}
 {{ textarea({ name: "corners", label: EW.corners, hint: EW.cornersHint, value: view.corners, rows: 6, error: view.errors.corners if view.errors else none }) }}
 {% elif view.linkKind == "within_steps" %}{{ group("other_type", EW.otherType, view.otherTypes) }}
@@ -173,3 +191,5 @@
 {% endif %}
 {% endcall %}
 {% endblock %}
+{% block page_data %}{% if view.areaMap %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ view.areaMap | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if view.areaMap %}{% set areaModule = assetIfBuilt('modules/map/rule-area.page.ts') %}{% if areaModule %}<script type="module" src="{{ areaModule }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

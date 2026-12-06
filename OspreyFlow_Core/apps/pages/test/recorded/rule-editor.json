@@ -403,6 +403,20 @@
           "decided_by_name": null
         }
       ]
+    },
+    {
+      "request": "GET /v1/map/providers",
+      "status": 200,
+      "body": {
+        "default": "local",
+        "providers": [
+          {
+            "id": "local",
+            "kind": "vector",
+            "source": "/v1/map/local-source/local"
+          }
+        ]
+      }
     }
   ]
 }

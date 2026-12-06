@@ -34637,8 +34637,9 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    the draft, once it is tested; the writer reads who deploys it. A rule's page links to a waiting draft; a draft is said to
    never run, on its page and on All alert rules ("Draft: never runs"). Drawing is never the gate: the routes refuse.
 4. **The rest of RULE-ED.** Built since: part 2, the one link (linked, within steps, on a hotlist, on a screening list),
-   each kind on its own page; part 4, present at a place inside a drawn area, its corners typed (drawing it on a map with
-   scripts on is not yet built); part 5's routes, `POST …/rules/drafts/pattern` and `PUT …/rules/{id}/draft/pattern`
+   each kind on its own page; part 4, present at a place inside a drawn area, its corners typed with scripts off, and drawn on the
+   map with scripts on (the case map's own drawing, writing the same corners box on the deployment's local basemap; by
+   keyboard as on the case map); part 5's routes, `POST …/rules/drafts/pattern` and `PUT …/rules/{id}/draft/pattern`
    (Author, `author_rules`): a rule over several items names one of its writer's own saved patterns (any other 404
    `pattern_not_found`) on the case's own dataset, keeps no `.bpmn` or `.dmn` (Amendment 5's codec writes a sentence), and
    is tested by matching it as the tester within the dataset (`judge_pattern`), then deployed as any draft. As first planned: part 5 needs the
