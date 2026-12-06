@@ -100,6 +100,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "no words of the five tabs (FE9)": ("SF16",),
     "the ↗ marks (FE9)": ("SF17",),
     "the reference lists' leaf (FE9)": ("SF18",),
+    "the side navigation under the bar, the heading and notes beside it (FE9)": ("SF19",),
     "the rights gate": ("SF7",),
     "the help overlay, typed text surviving it": ("SF8", "SK4"),
     "the Needs-you jump as a link carrying the request": ("SF9",),
