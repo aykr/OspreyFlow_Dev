@@ -27,6 +27,8 @@
  */
 import type { EventsElsewhereParts } from "@ospreyflow/glass-shared";
 
+import { typeWords } from "./entityTypeWords.js";
+
 /** The bucketings `HistogramBucketing` has (`test_govuk_timeline_scenario.py` holds this list to the model's). The page asks for the
  * first two; an answer of any other is not the one asked. */
 export const BUCKETINGS = ["fixed_interval", "weekday_hour", "categorical"] as const;
@@ -38,6 +40,9 @@ export const CENSUS = {
   HistogramBucket: { drawn: ["start", "end", "weekday", "hour", "count"], left: ["label"] },
   CaseEvents: { drawn: ["has_events", "held_by"], left: [] },
   CaseEventHolder: { drawn: ["investigation_id", "name"], left: [] },
+  CaseEventPage: { drawn: ["total", "events"], left: [] },
+  CaseEventRow: { drawn: ["event_id", "edge_type", "occurred_at", "source", "target"], left: [] },
+  CaseEventEnd: { drawn: ["id", "label"], left: [] },
 } as const;
 
 type Model = keyof typeof CENSUS;
@@ -118,6 +123,24 @@ export const TIMELINE_WORDS = {
   windowBadDate: "A date of the window is not a date. Give each as a day, a month and a year.",
   windowOneEnd: "Give both dates of the window, or neither.",
   noEventsInWindow: "There are no dated events in this window.",
+  // FC6 part 2 (R100; the final prototype's timeline screen): the List view, this week, and choosing an event.
+  list: "List",
+  listCaption: "Events, newest first",
+  listColumns: ["When (UTC)", "Kind", "What happened"],
+  showing: (first: number, last: number, total: number): string => `Showing ${formatNumber(first)} to ${formatNumber(last)} of ${formatNumber(total)} ${total === 1 ? "event" : "events"}.`,
+  pages: "Pages of events",
+  previousPage: "Previous page",
+  nextPage: "Next page",
+  weeks: "Weeks",
+  previousWeek: "Previous week",
+  nextWeek: "Next week",
+  thisWeek: (n: number): string => `${formatNumber(n)} ${n === 1 ? "event" : "events"} this week`,
+  nothingThisWeek: "Nothing happened this week",
+  weekByWeek: "Show one week at a time",
+  what: (source: string, target: string): string => `${source} to ${target}`,
+  eventLine: (kind: string, when: string): string => `${kind} · ${when}`,
+  eventItems: "Items:",
+  showOnGraph: "Show on the graph",
 } as const;
 
 // ------------------------------------------------------------------------------------------------ words for a moment
@@ -140,6 +163,8 @@ function dayWords(at: Date): string {
   return `${WEEKDAYS[(at.getUTCDay() + 6) % 7] ?? ""} ${at.getUTCDate()} ${MONTHS[at.getUTCMonth()] ?? ""} ${at.getUTCFullYear()}`;
 }
 const hourWords = (at: Date): string => `${String(at.getUTCHours()).padStart(2, "0")}:00`;
+/** When an event happened: "Monday 2 March 2026, 08:05". */
+export const whenWords = (at: Date): string => `${dayWords(at)}, ${String(at.getUTCHours()).padStart(2, "0")}:${String(at.getUTCMinutes()).padStart(2, "0")}`;
 
 /** A period as its row says it, from its own start and end as the route sends them: a day, an hour of a day, or its first and last day. */
 function periodWords(start: Date, end: Date): string {
@@ -227,14 +252,59 @@ export function holdersOf(body: unknown): { has_events: boolean; held_by: { inve
   return { has_events, held_by: read };
 }
 
+/** One event as `CaseEventRow` sends it. */
+export interface CaseEvent {
+  id: string;
+  kind: string;
+  at: Date;
+  source: { id: string; label: string };
+  target: { id: string; label: string };
+}
+
+const endOf = (value: unknown): { id: string; label: string } | undefined => {
+  if (!isObject(value)) return undefined;
+  const { id, label } = value;
+  return isText(id) && isText(label) ? { id, label } : undefined;
+};
+
+/**
+ * `CaseEventPage`, read strictly, for a read of at most `limit` from `offset`; `undefined` when the body is not the route's: a field
+ * missing or of another shape, more events than asked, or a total that cannot hold the events sent (rule 2: never drawn as fewer).
+ */
+export function eventsOf(body: unknown, offset: number, limit: number): { total: number; events: CaseEvent[] } | undefined {
+  if (!isObject(body)) return undefined;
+  const { total, events } = body;
+  // A page past the last is sent empty, with the total: that is the route's (the page answers it as nothing there).
+  if (!isCount(total) || !Array.isArray(events) || events.length > limit || (events.length > 0 && offset + events.length > total)) return undefined;
+  const read: CaseEvent[] = [];
+  for (const item of events as unknown[]) {
+    if (!isObject(item)) return undefined;
+    const { event_id, edge_type, occurred_at, source, target } = item;
+    const from = endOf(source);
+    const to = endOf(target);
+    if (!isText(event_id) || !isText(edge_type) || !isTime(occurred_at) || from === undefined || to === undefined) return undefined;
+    read.push({ id: event_id, kind: edge_type, at: dateOf(occurred_at), source: from, target: to });
+  }
+  return { total, events: read };
+}
+
 // ------------------------------------------------------------------------------------------------ the views
 
-export type TimelineChoice = "time" | "week";
+export type TimelineChoice = "time" | "week" | "list";
 
 /** The address of the page, of a case and a view (GR1a's query form). */
 /** A view's address; with a window, it keeps the window (GG3h), so a reader moving between the views keeps their dates. */
-export const timelineHref = (caseId: string, view: TimelineChoice, window: DateWindow | null = null): string =>
-  `/cases/timeline?case=${encodeURIComponent(caseId)}&view=${view}${window ? `&from=${window.from}&to=${window.to}` : ""}`;
+export const timelineHref = (caseId: string, view: TimelineChoice, window: DateWindow | null = null, extra: { page?: number; event?: string } = {}): string =>
+  `/cases/timeline?case=${encodeURIComponent(caseId)}&view=${view}${window ? `&from=${window.from}&to=${window.to}` : ""}${extra.page === undefined ? "" : `&page=${extra.page}`}${extra.event === undefined ? "" : `&event=${encodeURIComponent(extra.event)}`}`;
+
+/** The events a page of the List view holds. */
+export const PAGE_SIZE = 50;
+
+/** A plain date `days` after another. */
+export const plusDays = (date: string, days: number): string => isoDay(new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000));
+
+/** Whether a window is one week: seven whole days. */
+export const isWeek = (window: DateWindow): boolean => plusDays(window.from, 6) === window.to;
 
 /** A window of whole days, `from` to `to` as plain dates (`YYYY-MM-DD`), both included. */
 export interface DateWindow {
@@ -317,10 +387,37 @@ interface GridCell {
 }
 
 export type Body =
-  | { kind: "density"; counted: string; total: string; chart: Chart & { bars: Bar[]; first: string; last: string; axisY: number; axisRight: number }; rows: { head: string; cells: string[] }[] }
+  | { kind: "density"; firstDay: string; counted: string; total: string; chart: Chart & { bars: Bar[]; first: string; last: string; axisY: number; axisRight: number }; rows: { head: string; cells: string[] }[] }
   | { kind: "grid"; total: string; chart: Chart & { cells: GridCell[]; days: { text: string; y: number }[]; hours: { text: string; x: number }[] }; rows: { head: string; cells: string[] }[] }
   | { kind: "none"; sentence: string }
-  | { kind: "elsewhere"; lead: string; cases: { name: string; href: string; after: string }[] };
+  | { kind: "elsewhere"; lead: string; cases: { name: string; href: string; after: string }[] }
+  | { kind: "list"; showing: string; rows: EventRow[]; previous?: string; next?: string };
+
+/** An event as a row or a line of the page: when, its kind in words, its two ends, and the address that chooses it. */
+export interface EventRow {
+  when: string;
+  kind: string;
+  what: string;
+  href: string;
+}
+
+/** This week: the count said, the week's events (the List view holds them itself), and the ways to the weeks either side. */
+export interface WeekPanel {
+  heading: string;
+  lines: EventRow[];
+  showing?: string;
+  next?: string;
+  previousWeek: string;
+  nextWeek: string;
+}
+
+/** A chosen event: what happened, its kind and when, each item a link to it on the graph, and the graph with both. */
+export interface EventPanel {
+  heading: string;
+  line: string;
+  items: { text: string; href: string }[];
+  onGraph: string;
+}
 
 export interface TimelineView {
   kind: "timeline";
@@ -329,6 +426,11 @@ export interface TimelineView {
   caseHref: string;
   loadHref: string;
   caseId: string;
+  /** FC6: this week, when the window is one; else the way to start week by week, when there is a first day to start from. */
+  week?: WeekPanel;
+  weekByWeek?: string;
+  /** FC6: the chosen event. */
+  event?: EventPanel;
   /** GG3h: the window form's state: the view, the dates as asked, the window in words and its links, or the refusal. */
   window: {
     view: TimelineChoice;
@@ -366,6 +468,7 @@ export function densityBody(read: { periods: Period[]; total: number }, interval
   const counted = interval === DAY_SECONDS ? TIMELINE_WORDS.byDay : interval < DAY_SECONDS ? TIMELINE_WORDS.byHour : TIMELINE_WORDS.byPeriod(interval / DAY_SECONDS, dayWords(first.start));
   return {
     kind: "density",
+    firstDay: isoDay(first.start),
     counted,
     total: TIMELINE_WORDS.total(total),
     chart: {
@@ -417,6 +520,45 @@ export function gridBody(read: { cells: Cell[]; total: number }): Body {
   };
 }
 
+/** An event as the page says it, with the address that chooses it on the page it is on. */
+export function eventRow(e: CaseEvent, choose: (id: string) => string): EventRow {
+  return { when: whenWords(e.at), kind: typeWords(e.kind), what: TIMELINE_WORDS.what(e.source.label, e.target.label), href: choose(e.id) };
+}
+
+/** The List view: a page of events as the route sent them, in its order, the total always said (rule 2), and the pages either side. */
+export function listBody(read: { total: number; events: CaseEvent[] }, page: number, choose: (id: string) => string, pageHref: (n: number) => string): Body {
+  const first = (page - 1) * PAGE_SIZE;
+  return {
+    kind: "list",
+    showing: TIMELINE_WORDS.showing(first + 1, first + read.events.length, read.total),
+    rows: read.events.map((e) => eventRow(e, choose)),
+    ...(page > 1 ? { previous: pageHref(page - 1) } : {}),
+    ...(first + read.events.length < read.total ? { next: pageHref(page + 1) } : {}),
+  };
+}
+
+/** This week's panel, from the week's first page of events; `moreHref` is the List view's second page of the week. */
+export function weekPanel(read: { total: number; events: CaseEvent[] }, choose: (id: string) => string, stepHref: (from: string) => string, moreHref: string, from: string): WeekPanel {
+  return {
+    heading: read.total === 0 ? TIMELINE_WORDS.nothingThisWeek : TIMELINE_WORDS.thisWeek(read.total),
+    lines: read.events.map((e) => eventRow(e, choose)),
+    ...(read.events.length < read.total ? { showing: TIMELINE_WORDS.showing(1, read.events.length, read.total), next: moreHref } : {}),
+    previousWeek: stepHref(plusDays(from, -7)),
+    nextWeek: stepHref(plusDays(from, 7)),
+  };
+}
+
+/** The chosen event's panel. */
+export function eventPanel(caseId: string, e: CaseEvent): EventPanel {
+  const node = (id: string): string => `${caseGraphHref(caseId)}&node=${encodeURIComponent(id)}`;
+  return {
+    heading: TIMELINE_WORDS.what(e.source.label, e.target.label),
+    line: TIMELINE_WORDS.eventLine(typeWords(e.kind), whenWords(e.at)),
+    items: [e.source, e.target].map((end) => ({ text: end.label, href: node(end.id) })),
+    onGraph: `${caseGraphHref(caseId)}&choose=${encodeURIComponent(e.source.id)}&choose=${encodeURIComponent(e.target.id)}`,
+  };
+}
+
 /** A case with no events of its own: the cases named as holding them, each a link to its case, or that it has no dated events. */
 export function emptyBody(parts: EventsElsewhereParts | null): Body {
   if (parts === null) return { kind: "none", sentence: TIMELINE_WORDS.noEvents };
@@ -430,6 +572,7 @@ export function timelineView(caseId: string, choice: TimelineChoice, body: Body,
     views: [
       { text: TIMELINE_WORDS.overTime, href: choice === "time" ? null : timelineHref(caseId, "time", window) },
       { text: TIMELINE_WORDS.byWeek, href: choice === "week" ? null : timelineHref(caseId, "week", window) },
+      { text: TIMELINE_WORDS.list, href: choice === "list" ? null : timelineHref(caseId, "list", window) },
     ],
     body,
     caseHref: caseHref(caseId),

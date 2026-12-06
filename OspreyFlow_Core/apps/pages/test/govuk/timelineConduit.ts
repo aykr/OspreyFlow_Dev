@@ -267,8 +267,12 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
     const nodeIds = listOf("node_ids");
     const edgeTypes = listOf("edge_types");
     const eventIds = listOf("event_ids");
-    for (const one of [nodeIds, edgeTypes, eventIds]) if (!Array.isArray(one)) return send(one.status, one.body);
-    const [nodes, kinds, ids] = [nodeIds, edgeTypes, eventIds] as string[][];
+    if (!Array.isArray(nodeIds)) return send(nodeIds.status, nodeIds.body);
+    if (!Array.isArray(edgeTypes)) return send(edgeTypes.status, edgeTypes.body);
+    if (!Array.isArray(eventIds)) return send(eventIds.status, eventIds.body);
+    const nodes: string[] = nodeIds;
+    const kinds: string[] = edgeTypes;
+    const ids: string[] = eventIds;
     // The window (slice GG3h), as `Interval` reads it: absent or null is no window; else `valid_from` a date-time and `valid_to` one or
     // null. The model checks no order, so a reversed window is not refused here either: it counts nothing.
     const win = b.filter.window;

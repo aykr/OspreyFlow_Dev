@@ -1,5 +1,5 @@
 {
-  "about": "A case's timeline for an analyst holding investigate: five events on two days in March 2026. Synthetic.",
+  "about": "A case's timeline for an analyst holding investigate: five events on two days in March 2026; the events route answers the week of 3 to 9 March, its two events of 4 March (FC6). Synthetic.",
   "answers": [
     {
       "request": "POST /v1/analytics/histogram",
@@ -25,6 +25,41 @@
           }
         ],
         "total": 5
+      }
+    },
+    {
+      "request": "POST /v1/analytics/events",
+      "status": 200,
+      "body": {
+        "total": 2,
+        "events": [
+          {
+            "event_id": "ev-quay-5",
+            "edge_type": "CALLED",
+            "occurred_at": "2026-03-04T22:15:00Z",
+            "source": {
+              "id": "n-quay-vance",
+              "label": "Vance, Ryan"
+            },
+            "target": {
+              "id": "n-quay-number",
+              "label": "07700 900418"
+            }
+          },
+          {
+            "event_id": "ev-quay-4",
+            "edge_type": "CALLED",
+            "occurred_at": "2026-03-04T21:10:00Z",
+            "source": {
+              "id": "n-quay-vance",
+              "label": "Vance, Ryan"
+            },
+            "target": {
+              "id": "n-quay-number",
+              "label": "07700 900418"
+            }
+          }
+        ]
       }
     },
     {

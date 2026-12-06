@@ -4,6 +4,11 @@
  *
  *   GET  /cases/timeline?case=<case id>[&view=time]    the count over time: `POST /v1/analytics/histogram` by the day, then as below
  *   GET  /cases/timeline?case=<case id>&view=week      the weekday and hour grid: the same route once, `bucketing: weekday_hour`
+ *   GET  /cases/timeline?case=<case id>&view=list[&page=<n>]
+ *                                                      the List view (FC6 part 2): `POST /v1/analytics/events`, 50 from `(n - 1) * 50`
+ *   any of them with `&event=<event id>`               the chosen event, first: the same route with `event_ids` and a limit of one
+ *   any of them with `&from=…&to=…` seven days long     this week (FC6): the week's events, the same route once (the List view's own read
+ *                                                      holds them), and Previous week and Next week, the window stepped by seven days
  *
  * One page with the case in its query, GR1a's form (a page's path is a plain path and one page is one row: `pages.ts`, decision 6).
  *
@@ -25,8 +30,11 @@
  *    and to ask an administrator (0.7.5, REQ-044), true of the person whatever the case, so it says nothing of the case;
  *  - a read otherwise refused (a 404: no level on the case, another unit's, no such case; any other 403): a 404 with the page of a path
  *    nothing serves, with none of the Conduit's words;
- *  - a `case` missing, empty, repeated, a dot segment or not a plain value, a `view` that is neither `time` nor `week` or is repeated:
- *    the same 404, and nothing is asked;
+ *  - a `case` missing, empty, repeated, a dot segment or not a plain value, a `view` that is not `time`, `week` or `list` or is
+ *    repeated, an `event` that is not one plain value, or a `page` that is not one whole number from 1 (on the List view alone): the
+ *    same 404, and nothing is asked;
+ *  - an event the route does not give the reader (none of that id in the case, one above them, or with an end above them: rule 3, in
+ *    the adapter's query), or a page past the last: the same 404, after that one read, and nothing else is asked;
  *  - a 401: the Studio's words, to sign in again (a 401);
  *  - any other answer, the Conduit failing or not answering, or a body the strict reader refuses (`views/timelineWords.ts`): could not
  *    be read (a 502), with no chart and no table (rule 2).
@@ -52,7 +60,15 @@ import {
   DAY_SECONDS,
   HOUR_SECONDS,
   MOST_PERIODS,
+  PAGE_SIZE,
   TIMELINE_WORDS,
+  eventPanel,
+  eventsOf,
+  isWeek,
+  listBody,
+  plusDays,
+  timelineHref,
+  weekPanel,
   caseGraphHref,
   caseHref,
   cellsOf,
@@ -66,7 +82,7 @@ import {
   windowField,
   windowOf,
 } from "./views/timelineWords.js";
-import type { Body, DateWindow, TimelineChoice } from "./views/timelineWords.js";
+import type { Body, CaseEvent, DateWindow, TimelineChoice } from "./views/timelineWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -135,6 +151,28 @@ async function byWeek(conduit: Conduit, caseId: string, window: DateWindow | nul
   return read.total === 0 ? "empty" : gridBody(read);
 }
 
+/** `POST /v1/analytics/events` for the case: the window when one is asked, an event's id when one is chosen, never anything else. */
+const events = (caseId: string, offset: number, limit: number, window: DateWindow | null, eventId?: string): Call => ({
+  method: "POST",
+  path: v1("analytics", "events"),
+  json: {
+    filter: { investigation_scope: caseId, ...(window ? { window: intervalOf(window) } : {}), ...(eventId === undefined ? {} : { event_ids: [eventId] }) },
+    offset,
+    limit,
+  },
+});
+
+type Read = Exclude<Outcome, { body: unknown }>;
+/** Whether a read came to something other than a page of events: how the page answers instead. */
+const isRead = (value: unknown): value is Read => typeof value === "string" || (typeof value === "object" && value !== null && "right" in value);
+
+/** A page of the case's events, read strictly; or how the page answers instead. */
+async function eventPage(conduit: Conduit, call: Call, offset: number, limit: number): Promise<{ total: number; events: CaseEvent[] } | Read> {
+  const outcome = await readOne(conduit, call);
+  if (typeof outcome === "string" || "right" in outcome) return outcome;
+  return eventsOf(outcome.body, offset, limit) ?? "unreadable";
+}
+
 /** A case with no events: where its datasets' events are, asked once. */
 async function elsewhere(conduit: Conduit, caseId: string): Promise<Body | Exclude<Outcome, { body: unknown }>> {
   const outcome = await readOne(conduit, { path: v1("investigations", caseId, "events", "holders") });
@@ -148,8 +186,14 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const view = req.query["view"];
   if (!plain(caseId)) return notFound(res);
-  if (view !== undefined && view !== "time" && view !== "week") return notFound(res);
-  const choice: TimelineChoice = view === "week" ? "week" : "time";
+  if (view !== undefined && view !== "time" && view !== "week" && view !== "list") return notFound(res);
+  const choice: TimelineChoice = view === "week" ? "week" : view === "list" ? "list" : "time";
+  // FC6: the chosen event, one plain value; the List view's page, one whole number from 1, and on the List view alone.
+  const eventId = req.query["event"];
+  if (eventId !== undefined && !plain(eventId)) return notFound(res);
+  const pageAsked = req.query["page"];
+  if (pageAsked !== undefined && (choice !== "list" || typeof pageAsked !== "string" || !/^[1-9]\d{0,5}$/.test(pageAsked))) return notFound(res);
+  const page = pageAsked === undefined ? 1 : Number(pageAsked);
   // GG3h: a window of whole days, both ends or neither, each once; a wrong one is said on the page and nothing is asked.
   const window = Array.isArray(req.query["from"]) || Array.isArray(req.query["to"]) ? { refused: TIMELINE_WORDS.windowBadDate } : windowOf(req.query["from"], req.query["to"]);
   const title = TIMELINE_WORDS.title;
@@ -177,16 +221,61 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     res.status(400).render("timeline", context({ ...shown, body: { kind: "refused" }, window: { view: choice, from, to, refused: window.refused, field } }));
     return;
   }
-  let body = choice === "week" ? await byWeek(conduit, caseId, window) : await overTime(conduit, caseId, window);
-  if (body === "empty") body = window === null ? await elsewhere(conduit, caseId) : { kind: "none", sentence: TIMELINE_WORDS.noEventsInWindow };
-  if (body === "refused") return notFound(res);
-  if (typeof body === "object" && "right" in body) {
-    const needed = rightNeeded(body.right, TIMELINE_WORDS.rightDoing, { text: TIMELINE_WORDS.toCase, href: caseGraphHref(caseId) });
-    return void res.status(403).render("timeline", context({ kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed }));
+  /** How the page answers a read that did not come to a view. */
+  const answered = (outcome: Read): void => {
+    if (outcome === "refused") return notFound(res);
+    if (typeof outcome === "object") {
+      const needed = rightNeeded(outcome.right, TIMELINE_WORDS.rightDoing, { text: TIMELINE_WORDS.toCase, href: caseGraphHref(caseId) });
+      return void res.status(403).render("timeline", context({ kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed }));
+    }
+    if (outcome === "ended") return ended();
+    return unreadable();
+  };
+  // An address on this page that keeps the view, the window and the page, and chooses an event.
+  const choose = (id: string): string => timelineHref(caseId, choice, window, { ...(choice === "list" && page > 1 ? { page } : {}), event: id });
+
+  // FC6: the chosen event first, so an event the reader is not given is the one 404 and nothing else is asked (rule 3).
+  let chosen: CaseEvent | undefined;
+  if (typeof eventId === "string") {
+    const read = await eventPage(conduit, events(caseId, 0, 1, null, eventId), 0, 1);
+    if (isRead(read)) return answered(read);
+    chosen = read.events[0];
+    if (chosen === undefined) return notFound(res);
   }
-  if (body === "ended") return ended();
-  if (body === "unreadable") return unreadable();
-  res.render("timeline", context(timelineView(caseId, choice, body, window), { caseHeading: true }));
+
+  let body: Body | Read | "empty";
+  // The List view's own read: with a week's window it is the week's events too, so the week asks nothing more.
+  let listed: { total: number; events: CaseEvent[] } | undefined;
+  if (choice === "list") {
+    const offset = (page - 1) * PAGE_SIZE;
+    const read = await eventPage(conduit, events(caseId, offset, PAGE_SIZE, window), offset, PAGE_SIZE);
+    if (isRead(read)) return answered(read);
+    // A page past the last holds nothing to show: the page of a path nothing serves.
+    if (page > 1 && read.events.length === 0) return notFound(res);
+    listed = read;
+    body = read.total > 0 ? listBody(read, page, choose, (n) => timelineHref(caseId, "list", window, { page: n })) : { kind: "none", sentence: window === null ? TIMELINE_WORDS.noEvents : TIMELINE_WORDS.noEventsInWindow };
+  } else {
+    body = choice === "week" ? await byWeek(conduit, caseId, window) : await overTime(conduit, caseId, window);
+    if (body === "empty") body = window === null ? await elsewhere(conduit, caseId) : { kind: "none", sentence: TIMELINE_WORDS.noEventsInWindow };
+  }
+  if (typeof body === "string" || "right" in body) return answered(body);
+
+  // FC6: this week. A window of seven days is said as a week, its events listed (on the List view, its own table holds them), with the
+  // weeks either side; any other window, or the count over time with none, offers to start week by week from its first day.
+  const extra: Record<string, unknown> = {};
+  if (window !== null && isWeek(window)) {
+    const stepHref = (from: string): string => timelineHref(caseId, choice, { from, to: plusDays(from, 6) });
+    const moreHref = timelineHref(caseId, "list", window, { page: 2 });
+    const read = listed ?? (await eventPage(conduit, events(caseId, 0, PAGE_SIZE, window), 0, PAGE_SIZE));
+    if (isRead(read)) return answered(read);
+    const panel = weekPanel(read, choose, stepHref, moreHref, window.from);
+    extra["week"] = listed === undefined ? panel : { heading: panel.heading, lines: [], previousWeek: panel.previousWeek, nextWeek: panel.nextWeek };
+  } else {
+    const start = window !== null ? window.from : body.kind === "density" ? body.firstDay : undefined;
+    if (start !== undefined) extra["weekByWeek"] = timelineHref(caseId, choice, { from: start, to: plusDays(start, 6) });
+  }
+  if (chosen !== undefined) extra["event"] = eventPanel(caseId, chosen);
+  res.render("timeline", context({ ...timelineView(caseId, choice, body, window), ...extra }, { caseHeading: true }));
 }
 
 export const timelinePage: PageModule = {

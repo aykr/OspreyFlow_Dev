@@ -311,7 +311,7 @@ function idProblems(html: string, ids: readonly string[]): string[] {
   const found = NEVER.filter((word) => strip(html).includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
   // The case's id in a link's query, and in the window form's own `case` field (GG3h), which sends it as that query does.
   const page = strip(html)
-    .replace(/\shref="\/cases(?:\/timeline|\/graph)?\?case=([^"&]+)(?:&amp;view=(?:time|week))?"/g, "")
+    .replace(/\shref="\/cases(?:\/timeline|\/graph)?\?case=[^"]*"/g, "")
     .replace(/<input type="hidden" name="case" value="[^"]+">/, "");
   for (const id of ids) if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)} outside a link's query`);
   return found;
@@ -440,6 +440,16 @@ const CHANGES: Record<string, (body: Record<string, unknown>) => void> = {
   "CaseEvents.held_by": (b) => void (b["held_by"] = (b["held_by"] as unknown[]).slice(1)),
   "CaseEventHolder.investigation_id": (b) => void ((b["held_by"] as Record<string, unknown>[])[0]!["investigation_id"] = "c-other"),
   "CaseEventHolder.name": (b) => void ((b["held_by"] as Record<string, unknown>[])[0]!["name"] = "Another name"),
+  // FC6 part 2: the List view's page of events and the chosen event (one event, so both reads take the same answer).
+  "CaseEventPage.total": (b) => void (b["total"] = (b["total"] as number) + 1),
+  "CaseEventPage.events": (b) => void (b["events"] = []),
+  "CaseEventRow.event_id": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["event_id"] = "ev-another"),
+  "CaseEventRow.edge_type": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["edge_type"] = "VISITED"),
+  "CaseEventRow.occurred_at": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["occurred_at"] = "1999-01-01T00:00:00Z"),
+  "CaseEventRow.source": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["source"] = { id: "n-else", label: "Someone else" }),
+  "CaseEventRow.target": (b) => void ((b["events"] as Record<string, unknown>[])[0]!["target"] = { id: "n-elsewhere", label: "Somewhere else" }),
+  "CaseEventEnd.id": (b) => void (((b["events"] as Record<string, unknown>[])[0]!["source"] as Record<string, unknown>)["id"] = "n-another"),
+  "CaseEventEnd.label": (b) => void (((b["events"] as Record<string, unknown>[])[0]!["source"] as Record<string, unknown>)["label"] = "Another name"),
 };
 
 /** Which page a field is seen on: the grid for a weekday or an hour, the holders' sentence for theirs, the count over time otherwise. */
@@ -459,6 +469,12 @@ async function pagesFor(worlds: CensusWorlds, field: string, change?: (body: Rec
     const body = { has_events: false, held_by: [{ investigation_id: "c-ferry", name: "Ferry crossings" }, { investigation_id: "c-pier", name: null }] };
     worlds.holders.fixture.holders_answer = { status: 200, body: real(body) };
     return (await getAs(worlds.holders, pageOf(CASE))).text;
+  }
+  if (model === "CaseEventPage" || model === "CaseEventRow" || model === "CaseEventEnd") {
+    // One event of the case's hundred, chosen on the List view: its row, the count said, and its panel with each item's address.
+    const body = eventPageOf(FORTY.map(eventOf).filter((e) => e.marking <= CLEARANCE), 0, 1);
+    worlds.counts.fixture.events_answer = () => ({ status: 200, body: real(body) });
+    return (await getAs(worlds.counts, `${pageOf(CASE, "list")}&event=ev-0099`)).text;
   }
   const week = field === "HistogramBucket.weekday" || field === "HistogramBucket.hour";
   const body = histogramOf(FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE), week ? { bucketing: "weekday_hour" } : { bucketing: "fixed_interval", interval_seconds: DAY });
@@ -591,8 +607,10 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(structureProblems(res.text), view).toEqual([]);
       expect(scriptsOffProblems(res.text), view).toEqual([]);
       const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
-      // GG3h's window form comes after the views' links: its two date boxes and Show, in that order.
-      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "/", "/account", "Sign out", other.href, "", "", "Show", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+      // GG3h's window form comes after the views' links: its two date boxes and Show, in that order. FC6: List is the third view; on the
+      // count over time, Show one week at a time follows the form.
+      const weekByWeek = view === "week" ? [] : [`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`];
+      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", ...weekByWeek, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
       expect(focusable(res.text)[4]?.text).toBe(other.text);
     }
   });
@@ -748,6 +766,11 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     for (const view of [undefined, "week"]) expect(idProblems((await getAs(w, pageOf(CASE, view))).text, [CASE, "c-ferry", "c-pier"])).toEqual([]);
     const none = await world({ events: [] });
     expect(idProblems((await getAs(none, pageOf(CASE))).text, [CASE, "c-ferry", "c-pier"])).toEqual([]);
+    // FC6: an event's id and its items' ids only in a link's query, on the List view, a week and a chosen event.
+    const ids = [CASE, "ev-0099", "ev-0098", "n-from-99", "n-to-99"];
+    for (const path of [pageOf(CASE, "list"), `${pageOf(CASE, "list")}&event=ev-0099`, `${pageOf(CASE)}&from=2026-06-22&to=2026-06-28&event=ev-0099`]) {
+      expect(idProblems((await getAs(w, path)).text, ids), path).toEqual([]);
+    }
   });
 
   it("TL13: every field of the four models is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
@@ -1071,7 +1094,7 @@ describe("the list, this week and choosing an event (FC6 part 2; R100; the final
     const w = await world();
     const first = await getAs(w, pageOf(CASE, "list"));
     expect(first.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([listAsk({})]);
+    expect(calls(w.conduit)).toEqual([listAsk({}), ...FRAME_READS]);
     const sent = page(FORTY);
     expect(sent.total).toBe(100);
     const rows = rowsOf(first.text, "Events, newest first");
@@ -1090,7 +1113,7 @@ describe("the list, this week and choosing an event (FC6 part 2; R100; the final
     expect(structureProblems(first.text)).toEqual([]);
     w.conduit.calls.splice(0);
     const second = await getAs(w, `${pageOf(CASE, "list")}&page=2`);
-    expect(calls(w.conduit)).toEqual([listAsk({}, 50)]);
+    expect(calls(w.conduit)).toEqual([listAsk({}, 50), ...FRAME_READS]);
     expect(rowsOf(second.text, "Events, newest first").slice(1)).toEqual(page(FORTY, 50).events.map((e) => [whenWords(e.occurred_at), "Called", `${e.source.label} to ${e.target.label}`]));
     expect(mainText(second.text)).toContain("Showing 51 to 100 of 100 events.");
     expect(linkTo(second.text, "Previous page")).toBe(`/cases/timeline?case=${CASE}&view=list&page=1`);
@@ -1098,7 +1121,7 @@ describe("the list, this week and choosing an event (FC6 part 2; R100; the final
     // With a window, the read's filter carries it and every link keeps it.
     w.conduit.calls.splice(0);
     const windowed = await getAs(w, `${pageOf(CASE, "list")}&from=2026-03-03&to=2026-03-09`);
-    expect(calls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } })]);
+    expect(calls(w.conduit)).toEqual([listAsk({ window: { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" } }), ...FRAME_READS]);
     expect(mainText(windowed.text)).toContain("Showing 1 to 5 of 5 events.");
     expect(linkTo(windowed.text, "Over time")).toBe(`/cases/timeline?case=${CASE}&view=time&from=2026-03-03&to=2026-03-09`);
     expect(linkTo((await getAs(w, pageOf(CASE))).text, "List")).toBe(`/cases/timeline?case=${CASE}&view=list`);

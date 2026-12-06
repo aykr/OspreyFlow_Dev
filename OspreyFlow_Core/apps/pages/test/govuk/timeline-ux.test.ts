@@ -46,6 +46,9 @@ describe("the timeline page and the UX rows (batch 3)", () => {
       [PAGE, "timeline-empty"],
       [`${PAGE}&from=2026-03-09&to=2026-03-03`, "timeline-days"],
       [`${PAGE}&from=2026-03-03&to=2026-03-09`, "timeline-days"],
+      // FC6 part 2: the List view, and an event chosen.
+      [`${PAGE}&view=list`, "timeline-list"],
+      [`${PAGE}&event=ev-quay-3`, "timeline-event"],
       [PAGE, "timeline-no-right"],
       [PAGE, "timeline-failed"],
     ];

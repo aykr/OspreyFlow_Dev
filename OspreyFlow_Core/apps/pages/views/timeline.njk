@@ -41,6 +41,29 @@
 </form>
 {% if view.window.said %}<p id="timeline-window-said">{{ view.window.said }}</p>
 <p><a href="{{ view.window.whole }}">{{ words.windowWhole }}</a> <a href="{{ view.window.light }}">{{ words.windowLight }}</a></p>{% endif %}
+{#- FC6: this week (a window of seven days), said and listed, with the weeks either side; else the way to start week by week. -#}
+{% if view.week %}<section aria-labelledby="week-heading">
+<h2 id="week-heading">{{ view.week.heading }}</h2>
+<nav aria-label="{{ words.weeks }}"><ul>
+<li><a href="{{ view.week.previousWeek }}">{{ words.previousWeek }}</a></li>
+<li><a href="{{ view.week.nextWeek }}">{{ words.nextWeek }}</a></li>
+</ul></nav>
+{% if view.week.lines.length %}<ul>
+{% for line in view.week.lines %}<li>{{ line.when }} · {{ line.kind }}: <a href="{{ line.href }}">{{ line.what }}</a></li>
+{% endfor %}</ul>{% endif %}
+{% if view.week.showing %}<p>{{ view.week.showing }}</p>
+<p><a href="{{ view.week.next }}">{{ words.nextPage }}</a></p>{% endif %}
+</section>
+{% elif view.weekByWeek %}<p><a href="{{ view.weekByWeek }}">{{ words.weekByWeek }}</a></p>
+{% endif %}
+{#- FC6: the chosen event: what happened, its kind and when, each item a link to it on the graph, and the graph with both. -#}
+{% if view.event %}<section aria-labelledby="event-heading">
+<h2 id="event-heading">{{ view.event.heading }}</h2>
+<p>{{ view.event.line }}</p>
+<p>{{ words.eventItems }} {% for item in view.event.items %}<a href="{{ item.href }}">{{ item.text }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+<p><a href="{{ view.event.onGraph }}">{{ words.showOnGraph }}</a></p>
+</section>
+{% endif %}
 {% set body = view.body %}
 {% if body.kind == "density" %}
 <h2 id="density">{{ words.densityHeading }}</h2>
@@ -70,6 +93,15 @@
 {% set head = [] %}{% for column in words.gridColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
 {% set rows = [] %}{% for row in body.rows %}{% set cells = [{ text: row.head }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell, numeric: true }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
 {{ table({ caption: words.gridCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% elif body.kind == "list" %}
+<p>{{ body.showing }}</p>
+{% set head = [] %}{% for column in words.listColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in body.rows %}{% set rows = (rows.push([{ text: row.when }, { text: row.kind }, { html: '<a href="' + (row.href | escape) + '">' + (row.what | escape) + '</a>' }]), rows) %}{% endfor %}
+{{ table({ caption: words.listCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% if body.previous or body.next %}<nav aria-label="{{ words.pages }}"><ul>
+{% if body.previous %}<li><a href="{{ body.previous }}">{{ words.previousPage }}</a></li>
+{% endif %}{% if body.next %}<li><a href="{{ body.next }}">{{ words.nextPage }}</a></li>
+{% endif %}</ul></nav>{% endif %}
 {% elif body.kind == "elsewhere" %}
 <p>{{ body.lead }}{% for holder in body.cases %}<a href="{{ holder.href }}">{{ holder.name }}</a>{{ holder.after }}{% endfor %}</p>
 {% elif body.kind == "none" and body.sentence == words.noEvents %}
