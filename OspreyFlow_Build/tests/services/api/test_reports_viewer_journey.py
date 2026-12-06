@@ -392,25 +392,13 @@ def test_every_route_naming_no_right_is_one_weighed_for_the_viewer() -> None:
     assert writes == {"set_tab_state", "issue_ws_ticket", "record_session_event"}
 
 
-def _also_opened_by_the_viewer() -> set[str]:
-    """R90: the case reads `require_case_read` marks name `investigate` and are passed by `read_cases` too (its `also_by`),
-    a right on the Reports Viewer's list; `test_reports_viewer_case_reads.py` holds each, through the real stores."""
-    from fastapi.routing import APIRoute
-    from services.api.app import app
-
-    return {
-        route.endpoint.__name__
-        for route in app.routes
-        if isinstance(route, APIRoute)
-        and any(str(getattr(d.call, "also_by", "")) in VIEWER_RIGHTS for d in route.dependant.dependencies)
-    }
-
-
 def _answered_beyond(client: TestClient) -> dict[str, int]:
+    """Every route whose named right is off the Reports Viewer's list, asked as one. No route is let off for what else its
+    check admits: a check that names `investigate` and admits another right as well (R90's `require_case_read`, removed
+    by the G4 fixes, ADR-112 Amendment 10) is exactly what this must catch, as it reports the right it names."""
     answered = {}
-    opened = _also_opened_by_the_viewer()
     for name, (method, path, right) in _guarded_routes().items():
-        if right in VIEWER_RIGHTS or name in opened:
+        if right in VIEWER_RIGHTS:
             continue
         code, text = _ask(client, method, path)
         if code != 403 or not any(why in text for why in ("place_required", "right_required")):
