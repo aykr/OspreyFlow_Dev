@@ -9,7 +9,8 @@
  * Every read and write is made as the person and the Conduit authorises each (rules 3 and 4); the rights the words say are the route's,
  * all of them (the brief's question 2, (a)), and a post is sent whatever the page guesses. The markings offered are the handling
  * scheme's classifications at or below the reader's own clearance (`GET /v1/me`), with the one the source keeps, and the handling codes
- * the reader may receive with the one it keeps (ADR-140 Amendment 28): this narrows what is
+ * the reader could read rows given (every open code, the restricted ones they receive) with the one it keeps (ADR-140 Amendment 28,
+ * C-2237): this narrows what is
  * offered, never what is allowed (question 1, (a)); the route judges each, SE2's rule, and its `problems` are said as they come. Nothing is
  * sent that the form did not show: a governance edit is exactly `SourceGovernanceInput`, a default marking exactly
  * `{"default_marking": …}`, null to clear it. A race (409 `source_changed`) is said, the form read again as stored, and what the person
@@ -78,13 +79,20 @@ function render(req: Request, res: Response, frame: Frame, view: EditView, statu
 interface Scheme {
   classification: string[];
   codes: [string, string][];
+  /** The scheme's restricted codes: rows given one are read only by those who receive it (ADR-140 Amendment 28, C-2237). */
+  restricted: string[];
 }
 
 function readScheme(value: unknown): Scheme | undefined {
   const s = value as { classification?: unknown; handling_codes?: unknown } | undefined;
   if (!s || !Array.isArray(s.classification) || !s.classification.every((c) => typeof c === "string")) return undefined;
-  const codes = typeof s.handling_codes === "object" && s.handling_codes !== null ? Object.entries(s.handling_codes as Record<string, { label?: unknown }>) : [];
-  return { classification: s.classification as string[], codes: codes.map(([code, h]) => [code, typeof h?.label === "string" ? h.label : code]) };
+  const codes = typeof s.handling_codes === "object" && s.handling_codes !== null ? Object.entries(s.handling_codes as Record<string, { label?: unknown; dissemination?: unknown }>) : [];
+  return {
+    classification: s.classification as string[],
+    codes: codes.map(([code, h]) => [code, typeof h?.label === "string" ? h.label : code]),
+    // A code whose dissemination is not said is taken as restricted: offered only to its receivers, so the offer fails closed.
+    restricted: codes.filter(([, h]) => h?.dissemination !== "permitted" && h?.dissemination !== "conditional").map(([code]) => code),
+  };
 }
 
 /** Reads the source, the scheme and the reader's clearance, as the person, and draws the edit's form. */
@@ -116,7 +124,8 @@ export async function showEdit(
   }
   const clearance = meReply?.status === 200 && typeof (meReply.json as { clearance?: unknown })?.clearance === "string" ? ((meReply.json as { clearance: string }).clearance) : null;
   const current = typeof s.handling["classification"] === "string" ? (s.handling["classification"] as string) : null;
-  // ADR-140 Amendment 28: the codes the reader may receive (`GET /v1/me`), and the one the source keeps; none offered past them.
+  // ADR-140 Amendment 28 (C-2237): the codes the reader could read rows given: every open code, the restricted ones they receive
+  // (`GET /v1/me`), and the one the source keeps. The route judges the rows' unit as well; this narrows the offer, never what is allowed.
   const receivable = meReply?.status === 200 && Array.isArray((meReply.json as { receivable_handling_codes?: unknown })?.receivable_handling_codes)
     ? ((meReply.json as { receivable_handling_codes: unknown[] }).receivable_handling_codes.filter((c): c is string => typeof c === "string"))
     : [];
@@ -134,7 +143,7 @@ export async function showEdit(
         form,
         markings: offeredMarkings(scheme.classification, clearance, current).map((m) => ({ value: m, label: m, checked: m === form.classification, id: `governance-classification-${m.replace(/[^A-Za-z0-9-]/g, "-")}` })),
         codes: scheme.codes
-          .filter(([code]) => receivable.includes(code) || code === keptCode)
+          .filter(([code]) => !scheme.restricted.includes(code) || receivable.includes(code) || code === keptCode)
           .map(([code, label]) => ({ value: code, label: `${code}: ${label}`, selected: code === form.handling_code })),
         why: whyNot(frame.rights, GOVERNANCE_NEEDS),
       },

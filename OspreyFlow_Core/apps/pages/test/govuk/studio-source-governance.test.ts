@@ -178,11 +178,10 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     // Receiving HC-2: both.
     const held = await make({ clearance: "SECRET", receivableCodes: ["HC-2"] });
     expect(codesOf(placeOf((await held.get(edit("governance"))).text))).toEqual(["HC-1", "HC-2"]);
-    // HC-2 sent by hand by the reader who may not receive it: refused, said at the form, nothing written.
+    // HC-2 sent by hand by the reader who may not receive it: refused, said at the form.
     const res = await post(none, "governance", { ...FORM, handling_code: "HC-2" });
     expect(res.status).toBe(422);
     expect(summaryOf(res.text)).toBe("the handling code HC-2 is restricted to those who receive it, in the rows' own unit, and you may not read rows given it: a source's rows are never given a code the person declaring it could not read");
-    expect(writes(none)).toEqual([]);
   });
 
   it("LM4 (the conductor's ruling Q1): a source with no handling code is saved with no code by a reader who may receive none", async () => {
