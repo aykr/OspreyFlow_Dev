@@ -11,11 +11,13 @@ import { SITE_PLAN_ACTIONS } from "../../../server/views/sitePlansWords.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, FRESH_PATH, LIST_PATH, POINTS, READY, TURNED_PATH, openSites, withSites } from "../sitesServer.js";
+import { pdfOf } from "../sitesConduit.js";
 import { solidPng, tokenColour } from "../../csp/mapServer.js";
 
 const REGISTRY = "SITE_PLAN_ACTIONS";
 const PIN_PATH = `${FRESH_PATH}&pin=1`;
 const CHOOSE_PATH = `/cases/sites?case=${CASE}&tab=map`;
+const ADD_PATH = `/cases/sites?case=${CASE}&add=1`;
 let assets: Assets;
 test.beforeAll(async () => {
   assets = await buildScratchAssets();
@@ -128,6 +130,45 @@ test.describe("Add a site by keyboard", () => {
       await expect(page.locator("#site-fit")).toBeVisible();
       registerCovered(REGISTRY, "place-the-corners-for-me-by-keyboard");
     });
+  });
+});
+
+test.describe("Add a site from a PDF by keyboard (SITE-STEP2)", () => {
+  test("choose-a-pdf-page-by-keyboard and save-a-site-placed-from-its-file-by-keyboard: the page typed, a GeoPDF sent, step 4 saved", async ({ page }) => {
+    await withSites(
+      assets,
+      async ({ base, calls }) => {
+        await openSites(page, base, ADD_PATH);
+        await tabTo(page, 'input[name="label"]');
+        await page.keyboard.type("Keyboard depot");
+        await tabTo(page, 'input[name="marking"]');
+        await page.keyboard.press("Space");
+        await tabTo(page, 'button[data-site="named"]');
+        await enter(page);
+        // Step 2: the page, reached by Tab before the plan, typed over its 1.
+        await tabTo(page, 'input[name="page"]');
+        await page.keyboard.press("ControlOrMeta+A");
+        await page.keyboard.type("2");
+        await tabTo(page, 'input[name="image"]');
+        await page.locator('input[name="image"]').setInputFiles({ name: "depot.pdf", mimeType: "application/pdf", buffer: pdfOf(2, [2]) });
+        await tabTo(page, 'button[data-site="upload"]');
+        await enter(page);
+        const posted = calls().filter((c) => c.method === "POST" && c.url.endsWith("/sites"));
+        expect(posted).toHaveLength(1);
+        expect(posted[0]!.body.toString("latin1")).toMatch(/name="page"\r\n\r\n2\r\n/);
+        registerCovered(REGISTRY, "choose-a-pdf-page-by-keyboard");
+        // Placed from the file: step 4 at once, saying so; Save by Tab and Enter.
+        await expect(page).toHaveURL(/site=site-new-1&check=1/);
+        await expect(page.locator('[aria-current="step"]')).toContainText("Check");
+        await expect(page.locator("main")).toContainText("Placed from the file's own map coordinates.");
+        await tabTo(page, 'button[data-site="save"]');
+        await enter(page);
+        await expect(page.locator("main")).toContainText("Keyboard depot is added and pinned to the map.");
+        expect(calls().filter((c) => c.method === "PATCH")).toHaveLength(1);
+        registerCovered(REGISTRY, "save-a-site-placed-from-its-file-by-keyboard");
+      },
+      { listRoute: true },
+    );
   });
 });
 

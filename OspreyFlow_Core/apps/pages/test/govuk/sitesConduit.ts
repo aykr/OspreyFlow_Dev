@@ -7,8 +7,10 @@
  *  - `POST /v1/investigations/{id}/sites` (`create_site`): `edit_graph` (403); the case's Editor level (404 for a case the reader cannot
  *    see; 403 `editor_required` for a Viewer); multipart with a `label` field and an `image` file, else 422; a `marking` (ADR-010
  *    Amendment 2) of the scheme's classifications, else 422 `not_a_marking`, and within the reader's clearance, else 409
- *    `above_your_clearance`, both before the picture is judged; the picture checked by its
- *    own bytes as `image_dimensions` does, PNG or JPEG alone, else 422 `unsupported image format`; 201 with the `Site`;
+ *    `above_your_clearance`, both before the picture is judged; then (SITE-STEP2, ADR-010 Amendment 3) `page` an integer, else
+ *    FastAPI's 422; the plan read by its own bytes as `read_plan` does, refused in its words with nothing stored: over 50 MB 413
+ *    `plan_too_large`, neither PNG, JPEG nor PDF 422 `not_a_plan`, a page past a PDF's end 422 `no_such_page`; 201 with the `Site`,
+ *    `placed_from_file` and `not_placed_why` (a PDF's page with a GEO measure placed, any other PDF not, saying why);
  *  - `GET .../sites` — **the amendment's route** (`GG5E1_SITES_ROUTE.diff`, not applied; backlog A11, the security batch's), in the shape
  *    0.7.5 batch 6 wrote first (`[{id, label, marking, calibrated, grid_drawn}]`): modelled only when `listRoute` is set; without
  *    it the path answers GET with 405, as today's Conduit does (the path has a POST and no GET);
@@ -85,6 +87,28 @@ export interface SitesConduit {
 
 export const NEEDS_POINTS = "the site needs 4 control points before a grid can be drawn";
 export const UNSUPPORTED = "unsupported image format";
+/** SITE-STEP2: `geo.site_plan_file`'s own words and cap, and `geo.geotiff`'s `NO_COORDINATES`. */
+export const NOT_A_PLAN =
+  "The file is not a plan this service reads. Send a PDF, a PNG or JPEG image, or a GeoTIFF. A CAD drawing (DWG or DXF) is exported to PDF first.";
+export const NO_COORDINATES = "The file holds no map coordinates.";
+const PLAN_MAX_BYTES = 50 * 1024 * 1024;
+/** Where a GeoPDF's 800 by 600 page is placed: TL, TR, BR, BL (synthetic, rule 9; inside the walks' basemap box). */
+export const PLACED_CORNERS = [
+  { px: 0, py: 0, lon: -1.16, lat: 51.44 },
+  { px: 800, py: 0, lon: -1.14, lat: 51.44 },
+  { px: 800, py: 600, lon: -1.14, lat: 51.43 },
+  { px: 0, py: 600, lon: -1.16, lat: 51.43 },
+];
+
+/** A synthetic PDF of `pages` pages, a `/Subtype /GEO` measure in the dictionary of each page named in `geo` (from 1). */
+export function pdfOf(pages: number, geo: readonly number[] = []): Buffer {
+  const parts = ["%PDF-1.7", "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj", `2 0 obj << /Type /Pages /Count ${pages} >> endobj`];
+  for (let n = 1; n <= pages; n += 1) {
+    const vp = geo.includes(n) ? " /VP [<< /Type /Viewport /BBox [0 0 384 288] /Measure << /Type /Measure /Subtype /GEO >> >>]" : "";
+    parts.push(`${n + 2} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 384 288]${vp} >> endobj`);
+  }
+  return Buffer.from(`${parts.join("\n")}\n%%EOF\n`, "latin1");
+}
 
 /** A synthetic PNG's first bytes with its size (the IHDR chunk `image_dimensions` reads), then filler. */
 export function pngOf(width: number, height: number): Buffer {
@@ -249,12 +273,28 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           const ceiling = options.cases.find((c) => c.id === caseId)?.ceiling ?? "SECRET";
           if (CLASSIFICATIONS.indexOf(marking) > CLASSIFICATIONS.indexOf(ceiling))
             return send(res, 409, { error: "above_the_ceiling", detail: `${marking} is above this case's ceiling, ${ceiling}: no site plan in this case may be marked above ${ceiling}` });
-          const size = dimensions(image);
-          if (size === undefined) return send(res, 422, { detail: UNSUPPORTED });
+          // SITE-STEP2 (ADR-010 Amendment 3): `page` an integer (FastAPI's own 422), then the plan read by its bytes (`read_plan`) and
+          // refused in its words with nothing stored. A PDF is drawn here as an 800 by 600 PNG: its chosen page placed at `PLACED_CORNERS`
+          // when that page's own dictionary names a `/Subtype /GEO` measure (the stand-in for `geo.geopdf`), else not placed, saying why.
+          const pageField = (fields["page"] ?? "1").trim();
+          if (!/^[+-]?\d+$/.test(pageField)) return send(res, 422, { detail: [{ type: "int_parsing", loc: ["body", "page"], msg: "Input should be a valid integer, unable to parse string as an integer" }] });
+          if (image.length > PLAN_MAX_BYTES) return send(res, 413, { error: "plan_too_large", detail: "The plan is larger than 50 MB." });
+          let plan: { width: number; height: number; image: Buffer; corners: SiteRecord["control_points"]; why: string | null };
+          if (image.subarray(0, 5).toString("latin1") === "%PDF-") {
+            const pages = image.toString("latin1").split(/\/Type\s*\/Page(?![A-Za-z])/).slice(1);
+            const page = Number(pageField);
+            if (page < 1 || page > pages.length) return send(res, 422, { error: "no_such_page", detail: `This PDF has ${pages.length === 1 ? "1 page" : `${pages.length} pages`}: give a page from 1 to ${pages.length}.` });
+            const geo = /\/Subtype\s*\/GEO\b/.test(pages[page - 1] ?? "");
+            plan = { width: 800, height: 600, image: pngOf(800, 600), corners: geo ? PLACED_CORNERS.map((c) => ({ ...c })) : null, why: geo ? null : NO_COORDINATES };
+          } else {
+            const size = dimensions(image);
+            if (size === undefined) return send(res, 422, { error: "not_a_plan", detail: NOT_A_PLAN });
+            plan = { ...size, image, corners: null, why: null };
+          }
           made += 1;
-          const site: SiteRecord = { id: `site-new-${made}`, investigation_id: caseId, owning_unit: reader.unit, label: fields["label"], width: size.width, height: size.height, image, control_points: null, grid_rows: null, grid_cols: null };
+          const site: SiteRecord = { id: `site-new-${made}`, investigation_id: caseId, owning_unit: reader.unit, label: fields["label"], width: plan.width, height: plan.height, image: plan.image, control_points: plan.corners, grid_rows: null, grid_cols: null };
           options.sites.push(site);
-          return send(res, 201, siteJson(site));
+          return send(res, 201, { ...siteJson(site), placed_from_file: plan.corners !== null, not_placed_why: plan.why });
         }
         const one = /^\/v1\/investigations\/([^/]+)\/sites\/([^/]+)(\/image|\/control-points|\/grid)?$/.exec(path);
         if (one) {

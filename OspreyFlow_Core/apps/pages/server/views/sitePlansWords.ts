@@ -27,6 +27,9 @@ export const SITE_PLAN_ACTIONS = [
   "save-the-site-by-keyboard",
   "choose-a-map-by-keyboard",
   "draw-the-grid-by-keyboard",
+  // SITE-STEP2 (ADR-010 Amendment 3): step 2's page of a PDF, and step 4 of a plan placed from its own coordinates.
+  "choose-a-pdf-page-by-keyboard",
+  "save-a-site-placed-from-its-file-by-keyboard",
   // GG5e2: the map's turn and tilt.
   "turn-to-the-plan-by-keyboard",
   "north-up-by-keyboard",

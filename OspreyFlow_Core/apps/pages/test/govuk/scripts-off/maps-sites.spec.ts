@@ -6,11 +6,14 @@
 //  - a map card not chosen by a click on it, Use this map not a plain post, or the choice not remembered on the next visit   -> MS-O1
 //  - the tabs not plain links between Choose a map and Sites                                                                  -> MS-O1
 //  - Add a site's steps not plain posts, a press on the plan not placing the next point, or the fit not shown before Save    -> MS-O2
+//  - step 2's page not sent, a placed PDF not opening step 4 or not saved, an unplaced one not at step 3 saying why, or a
+//    page past the end not said at the page field (SITE-STEP2)                                                               -> MS-O3
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, FRESH_PATH, LIST_PATH, POINTS, openSites, withSites } from "../sitesServer.js";
+import { pdfOf } from "../sitesConduit.js";
 import { solidPng, tokenColour } from "../../csp/mapServer.js";
 
 let assets: Assets;
@@ -77,4 +80,45 @@ test("MS-O2: Add a site's four steps by plain posts: the name, the plan, a press
     await expect(page.locator("main")).toContainText("New yard is added and pinned to the map.");
     expect(calls().filter((c) => c.method === "PATCH")).toHaveLength(1);
   });
+});
+
+test("MS-O3: a PDF plan by plain posts (SITE-STEP2): its page typed; a GeoPDF's page opens step 4 placed, then Save; any other step 3 saying why", async ({ page }) => {
+  await withSites(
+    assets,
+    async ({ base, calls }) => {
+      for (const [chosen, placed] of [["2", true], ["1", false]] as const) {
+        await openSites(page, base, `/cases/sites?case=${CASE}&add=1`);
+        await page.getByLabel("Name").fill(placed ? "Placed depot" : "Plain depot");
+        await page.locator('input[name="marking"]').first().check();
+        await page.getByRole("button", { name: "Continue" }).click();
+        await expect(page.getByLabel("Page, for a PDF")).toHaveValue("1");
+        await page.getByLabel("Page, for a PDF").fill(chosen);
+        await page.locator('input[name="image"]').setInputFiles({ name: "depot.pdf", mimeType: "application/pdf", buffer: pdfOf(2, [2]) });
+        await page.getByRole("button", { name: "Continue" }).click();
+        if (placed) {
+          await expect(page).toHaveURL(/&check=1$/);
+          await expect(page.locator("main")).toContainText("Placed from the file's own map coordinates.");
+          await expect(page.locator("#site-fit")).toBeVisible();
+          await page.getByRole("button", { name: "Save the site" }).click();
+          await expect(page.locator("main")).toContainText("Placed depot is added and pinned to the map.");
+          expect(calls().filter((c) => c.method === "PATCH")).toHaveLength(1);
+        } else {
+          await expect(page).toHaveURL(/&pin=1&unplaced=1$/);
+          await expect(page.locator("main")).toContainText("The plan holds no map coordinates this service could read, so pin it to the map by three points.");
+          await expect(page.locator('input[name="p1x"]')).toHaveValue("");
+        }
+      }
+      // A page past the PDF's end: step 2 again, the Conduit's words at the page.
+      await openSites(page, base, `/cases/sites?case=${CASE}&add=1`);
+      await page.getByLabel("Name").fill("Third page");
+      await page.locator('input[name="marking"]').first().check();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByLabel("Page, for a PDF").fill("3");
+      await page.locator('input[name="image"]').setInputFiles({ name: "depot.pdf", mimeType: "application/pdf", buffer: pdfOf(2, [2]) });
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.locator(".govuk-error-summary a[href='#site-page']")).toContainText("This PDF has 2 pages: give a page from 1 to 2.");
+      await expect(page.getByLabel("Page, for a PDF")).toHaveValue("3");
+    },
+    { listRoute: true },
+  );
 });

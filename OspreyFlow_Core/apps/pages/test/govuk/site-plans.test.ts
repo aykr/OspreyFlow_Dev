@@ -42,7 +42,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, textOf } from "../support/studioWorld.js";
-import { CLASSIFICATIONS, NEEDS_POINTS, UNSUPPORTED, pngOf, sitesConduit } from "./sitesConduit.js";
+import { CLASSIFICATIONS, NEEDS_POINTS, NOT_A_PLAN, UNSUPPORTED, pngOf, sitesConduit } from "./sitesConduit.js";
 import type { SiteReader, SiteRecord, SitesConduit, SitesConduitOptions } from "./sitesConduit.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -242,12 +242,14 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/me/rights"]);
   });
 
-  it("MP51: a GIF, an SVG, or a file over the cap is said in the page's words; the route's detail never", async () => {
+  it("MP51: a GIF or an SVG is said at the plan's field in the Conduit's words (SITE-STEP2); a file over the cap in the page's", async () => {
     const w = await world();
     for (const [file, name] of [[Buffer.from("GIF89a" + "x".repeat(40)), "yard.gif"], [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), "yard.svg"]] as const) {
       const res = await upload(w, file, name);
       expect(res.status, name).toBe(422);
-      expect(mainText(res.text), name).toContain(SITE_WORDS.onlyPicture);
+      // ADR-010 Amendment 3 decision 3: `not_a_plan`, at step 2's plan field, the name and marking kept.
+      expect(mainText(res.text), name).toContain(NOT_A_PLAN);
+      expect(res.text, name).toMatch(/href="#site-image"/);
       expect(res.text).not.toContain(UNSUPPORTED);
     }
     w.conduit.calls.splice(0);
