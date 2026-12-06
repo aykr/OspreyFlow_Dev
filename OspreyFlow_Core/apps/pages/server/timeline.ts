@@ -153,7 +153,7 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   // GG3h: a window of whole days, both ends or neither, each once; a wrong one is said on the page and nothing is asked.
   const window = Array.isArray(req.query["from"]) || Array.isArray(req.query["to"]) ? { refused: TIMELINE_WORDS.windowBadDate } : windowOf(req.query["from"], req.query["to"]);
   const title = TIMELINE_WORDS.title;
-  const context = (v: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ title, page: "timeline", words: TIMELINE_WORDS, view: v, ...extra });
+  const context = (v: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ title, page: "timeline", words: TIMELINE_WORDS, view: v, whereHere: TIMELINE_WORDS.whereHere, ...extra });
   const unreadable = (status = 502): void => void res.status(status).render("timeline", context({ kind: "unreadable", caseHref: caseHref(caseId) }));
   const ended = (): void => void res.status(401).render("timeline", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
 

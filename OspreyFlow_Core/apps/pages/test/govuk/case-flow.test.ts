@@ -11,6 +11,7 @@
  *  - the navigation's search on a Rules and alerts page searching every case when one is chosen               -> CFU4
  *  - the case's search offered to a reader whose rights are known to lack investigate (a Reports viewer)      -> CFU10
  *  - the case carried by Rules and alerts losing the menu's order (FC13)                                       -> CFU11
+ *  - a case's page (Search results, Timeline, Case settings, New case) ending Where you are without its own name -> CFU12
  *    (R121's withheld search on a case bar's page falling back to the case's own: `test/batch8/reports-viewer-case.test.ts` RV4)
  *  - a rule started from a case with one dataset asking which (ADR-146 Amendment 8)                             -> CFU5
  *  - a rule started from a case with several offering any but the route's (the case's own: the Conduit's
@@ -129,6 +130,31 @@ describe("the chosen case flows through (R109)", () => {
     const links = placeLinks(page.html).filter(([words]) => words !== "Home");
     expect(links.map(([words]) => words)).toEqual(["Admin", "Rules and alerts", "Load data", "Analyse networks"]);
     expect(links.find(([words]) => words === "Rules and alerts")?.[1]).toBe(QUEUE);
+  });
+});
+
+describe("a case's page ends Where you are with its own name (the final prototype; B7's search review, S4)", () => {
+  /** Where you are, as read: the crumbs, the visually hidden separators left out. */
+  const crumbs = (html: string): string[] =>
+    (doc(html).querySelector("p.app-context-bar__where")?.textContent ?? "")
+      .replace(/^Where you are:\s*/, "")
+      .split("›")
+      .map((c) => c.replace(/^\s*,\s*/, "").replace(/\s+/g, " ").trim());
+
+  it("CFU12: Search results, Timeline, Case settings and New case each end the trail, after the case where there is one", async () => {
+    for (const [path, rec, want] of [
+      ["/cases/search?case=c-quay&q=harbour", "search-results", ["Analyse networks", "Quay lights", "Search results"]],
+      ["/cases/search?case=c-quay", "search-results", ["Analyse networks", "Quay lights", "Search results"]],
+      ["/cases/timeline?case=c-quay", "timeline-days", ["Analyse networks", "Quay lights", "Timeline"]],
+      ["/cases?case=c-quay&settings=1", "case-page", ["Analyse networks", "Quay lights", "Case settings"]],
+      ["/cases?new=1", "case-page", ["Analyse networks", "New case"]],
+      // The case's own page, and its graph, are the case itself: nothing after its name.
+      ["/cases?case=c-quay", "case-page", ["Analyse networks", "Quay lights"]],
+    ] as const) {
+      const page = await openPage(path, { recording: rec });
+      expect(page.status, path).toBe(200);
+      expect(crumbs(page.html), path).toEqual(want);
+    }
   });
 });
 
