@@ -82,7 +82,10 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);
     const place = placeOf(res.text);
-    expect(place).toMatch(/<h2 class="govuk-heading-l">Load rules <span class="govuk-caption-m">Calls into events<\/span><\/h2>/);
+    // One heading, as the prototype draws it (C-2314 review S3): the page is Load rules, the pipeline named under it, not "Load rules"
+    // again.
+    expect(res.text.match(/>\s*Load rules\s*(?:<span[^>]*>[^<]*<\/span>)?\s*<\/h[1-6]>/g)).toHaveLength(1);
+    expect(place).toMatch(/<h2 class="govuk-heading-l">Calls into events<\/h2>/);
     expect(textOf(place)).toContain(
       "Choose which rules judge this pipeline's loads and what a hit does here. Rules are written by analysts in Monitoring; here you attach them. A rule for the whole deployment applies to every pipeline. Nothing has been chosen yet, so every rule offered here judges these loads.",
     );
@@ -236,6 +239,8 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     expect(reads(w)).toEqual([]);
     // Pipelines is the open place.
     expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Load rules</strong>');
+    // One heading (C-2314 review S3): the frame's "Load rules", not again over the list.
+    expect(res.text.match(/>\s*Load rules\s*<\/h[1-6]>/g)).toHaveLength(1);
   });
 
   it("CH8: a save without its anti-forgery token is refused, and the Conduit is never asked", async () => {
