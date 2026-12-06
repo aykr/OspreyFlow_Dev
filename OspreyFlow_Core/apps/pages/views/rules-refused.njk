@@ -5,4 +5,6 @@
 {% block content %}
 <h1>{{ title }}</h1>
 {{ problem(said) }}
+{% if said.help %}<p><a href="{{ said.help.href }}">{{ said.help.text }}</a></p>
+{% endif %}
 {% endblock %}

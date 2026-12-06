@@ -6,6 +6,7 @@
  * made a change and who checked an engine are left out for 0.7.0, as "who made it" is. Usage the gateway cannot give is a sentence of
  * the page's own, never the exception's words. A body that is not the shape the page draws from is not a view (rule 2).
  */
+import { SERVICE } from "../serviceName.js";
 import { JOB_WORDS, KEY_WORDS, formatNumber, limitsInWords, utcStampOf } from "@ospreyflow/glass-shared";
 
 /** The jobs an engine outside the deployment may take, in the React section's order; embeddings never leave it. */
@@ -24,7 +25,7 @@ export const ADMIN_MODELS_WORDS = {
     `Case content may leave this deployment only with handling code${codes.length === 1 ? "" : "s"} ${codes.join(", ") || "(none)"}, and only from a dataset whose egress allows it (Admin › Datasets).`,
   source: (source: string): string => `Settings come from ${source}.`,
   extractionEngine: (engine: string): string =>
-    `Extraction engine: ${engine === "laurium" ? "Laurium" : "OspreyFlow Deep read"}, chosen at set-up: change it in osprey.yaml, re-render, and have the platform team apply it.`,
+    `Extraction engine: ${engine === "laurium" ? "Laurium" : `${SERVICE} Deep read`}, chosen at set-up: change it in osprey.yaml, re-render, and have the platform team apply it.`,
   engines: "Engines",
   engineColumns: ["Engine", "Jobs and models", "Privacy contract", "Key", "Limits"],
   ownModels: "This deployment's own models",

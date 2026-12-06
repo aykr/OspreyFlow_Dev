@@ -70,6 +70,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import (
     BaseModel,
+    ConfigDict,
     Field,
     TypeAdapter,
     ValidationError,
@@ -509,10 +510,12 @@ from schemas.release import (
 from schemas.rights import (
     CUSTOM_ROLE_PREFIX,
     ROLE_RIGHTS,
+    SINGLE_RIGHT_PREFIX,
     SUPER_USER_PRESET,
     MeResponse,
     Right,
     RightsResponse,
+    WelcomeState,
     rights_for,
     rights_listed,
 )
@@ -569,8 +572,10 @@ from schemas.trends import (
     TrendLimitExceededBody,
     TrendOptions,
 )
+from schemas.units import unit_among, units_of
 
 from . import (
+    admin_menu,
     alert_queue,
     alert_sources,
     case_gazetteers,
@@ -587,6 +592,7 @@ from . import appearance_logo as appearance_logo_module
 from . import audit_section as audit_section_module
 from . import compute_routes as compute_routes_module
 from . import connections as connections_module
+from . import document_reader as document_reader_module
 from . import dossier as dossier_module
 from . import drawn_merge as drawn_merge_module
 from . import guides as guide_files
@@ -595,6 +601,7 @@ from . import map_admin as map_admin_module
 from . import model_admin as model_admin_module
 from . import model_usage as model_usage_module
 from . import needs_you as needs_you_module
+from . import org_units as org_units_module
 from . import ownership as ownership_module
 from . import places_shown as places_shown_module
 from . import promotion_ageing as promotion_ageing_module
@@ -606,6 +613,7 @@ from . import resolution_trigger as resolution_trigger_module
 from . import review as review_module
 from . import risk as risk_module
 from . import rules_place as rules_place_clock
+from . import welcome as welcome_module
 from .add_by_identifiers import (
     MAX_IDENTIFIERS,
     AddByIdentifiersRequest,
@@ -613,7 +621,7 @@ from .add_by_identifiers import (
     TooManyIdentifiersError,
     resolve_identifiers,
 )
-from .admin_people import OTHER_UNIT, AdminPeopleStore, DisableRefused, recipients
+from .admin_people import OTHER_UNIT, AdminPeopleStore, DisableRefused, answering, recipients
 from .alert_routing import answers_for_datasets, leads_today
 from .alerts import (
     AlertNotFoundError,
@@ -700,6 +708,7 @@ from .custom_roles import (
     RoleRefused,
     custom_role_ids,
     giver_may_give,
+    leaves_no_organisation_manager,
     leaves_no_people_manager,
     role_refusal,
 )
@@ -799,7 +808,6 @@ from .entity_pictures import (
     PictureSetResponse,
 )
 from .entra_people import (
-    STALE_ACCESS_WORDS,
     AccessBeyondTheSetter,
     EntraPeopleAdmin,
     NoSuchPerson,
@@ -870,6 +878,7 @@ from .investigations import (
     TEAM_GRANT_PREFIX,
     AccessHistoryEntry,
     AccessLevel,
+    DashboardCaseRefusedError,
     InsufficientAccessError,
     Investigation,
     InvestigationNotFoundError,
@@ -1360,6 +1369,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     jobs = resources.jobs
     yardstick = load_phia_yardstick()
     investigations = await InvestigationStore.connect(config.postgres.dsn)
+    # R89 (ADR-145 Amendment 21): the organisation's declared units. Opened after the dataset and
+    # case stores, so a deployment from before the list starts with the units already in use.
+    # A fresh install's list starts with the installer's units (`OSPREY_INITIAL_UNITS`).
+    org_units = await org_units_module.OrgUnitStore.connect(
+        config.postgres.dsn,
+        starting_units=org_units_module.starting_units_from(os.environ),
+    )
     # ADR-145 Amendment 5: custom roles and teams, and Admin › People's reads and Disable….
     custom_roles = await CustomRoleStore.connect(config.postgres.dsn)
     admin_people = await AdminPeopleStore.connect(config.postgres.dsn)
@@ -1378,6 +1394,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     link_notes_store = await LinkNoteStore.connect(config.postgres.dsn)
     # REQ-075 (the security batch's S4): which places and views the deployment shows.
     places_shown_store = await places_shown_module.PlacesShownStore.connect(config.postgres.dsn)
+    # FC16 (R100): whether each person has seen the Welcome page.
+    welcome_store = await welcome_module.WelcomeStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
     case_brief_store = await CaseBriefStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
@@ -1523,6 +1541,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.judgements_store = judgements_store
     app.state.link_notes = LinkNoteService(link_notes_store, app.state.working_set)
     app.state.places_shown = places_shown_store
+    app.state.welcome = welcome_store
+    app.state.org_units = org_units
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
     # store gives that reader (`case_brief_resolvers.py`); each kind keeps its own access rule.
     app.state.case_brief = CaseBriefService(
@@ -1866,6 +1886,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await judgements_store.close()
         await link_notes_store.close()
         await places_shown_store.close()
+        await welcome_store.close()
+        app.state.org_units = None
+        await org_units.close()
         await case_brief_store.close()
         await link_changes_store.close()
         await link_type_store.close()
@@ -1901,6 +1924,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.case_gazetteers = None
         await gateway_http.aclose()
         await resources.close()
+        # Closed with the run's resources; a closed store must not outlive the app.
+        app.state.alerts_store = None
 
 
 # The OpenAPI document is published at `GET /v1/openapi.json` behind sign-in (the owner's answer of
@@ -2397,6 +2422,19 @@ async def _note_session_seen(app_: Any, token: str, identity: Principal) -> None
         await watch.note_seen(token, identity)
 
 
+async def _with_declared_unit(app_: FastAPI, identity: Principal) -> Principal:
+    """R89 as the owner ruled it (his answer to Q5; ADR-145 Amendment 21): a person whose unit is
+    not on the organisation's declared list opens nothing. Marked here, once per request, and read
+    by the one unit helper (`schemas.units.units_of`), so every case, dataset and record check that
+    goes through it answers them as for things that do not exist (rule 3). With no units store to
+    ask (an app that started without its lifespan), it fails closed: nobody's unit is declared (the
+    14:37 recheck's N3)."""
+    units = getattr(app_.state, "org_units", None)
+    if units is not None and await units.is_declared(identity.org_unit):
+        return identity
+    return identity.model_copy(update={"org_unit_declared": False})
+
+
 async def get_principal(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
@@ -2452,6 +2490,7 @@ async def get_principal(
     # (the delta socket's ticket, `issue_ws_ticket`).
     request.state.token_roles = list(identity.roles)
     identity = await with_custom_roles(request.app, identity)
+    identity = await _with_declared_unit(request.app, identity)
     investigation_id = request.path_params.get("investigation_id")
     dataset_id = request.path_params.get("dataset_id")
     if (
@@ -2615,6 +2654,15 @@ def get_places_shown(request: Request) -> places_shown_module.PlacesShownStore:
     return request.app.state.places_shown  # type: ignore[no-any-return]
 
 
+def get_welcome(request: Request) -> welcome_module.WelcomeStore | None:
+    """FC16: the Welcome flag's store; `None` on an app started without its lifespan."""
+    return getattr(request.app.state, "welcome", None)
+
+
+def get_org_units(request: Request) -> org_units_module.OrgUnits:
+    return request.app.state.org_units  # type: ignore[no-any-return]
+
+
 def get_link_notes(request: Request) -> LinkNoteService:
     return request.app.state.link_notes  # type: ignore[no-any-return]
 
@@ -2761,6 +2809,7 @@ def get_superset_embedder(request: Request) -> SupersetEmbedder | None:
 SupersetEmbedderDep = Annotated[SupersetEmbedder | None, Depends(get_superset_embedder)]
 LinkNotesDep = Annotated[LinkNoteService, Depends(get_link_notes)]
 PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_places_shown)]
+OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 
 
@@ -2919,6 +2968,28 @@ def require_right(right: Right) -> Any:
         return principal
 
     _dependency.required_right = right  # type: ignore[attr-defined]
+    return _dependency
+
+
+def require_case_read() -> Any:
+    """R90 (ADR-112 Amendment 9): a case read a Reports viewer opens, the case's views and what
+    they rest on: `investigate` (I1), or `read_cases`. The case's own level still applies, and
+    `read_cases` gives Viewer and nothing more, so no write opens to it; a read that is a drawing
+    aid, a rule-writing aid or part of how additions reach a dataset keeps `investigate` alone.
+    `required_right` is `investigate`, what `test_route_rights.py` reads; `also_by` is the case
+    read right, what `test_reports_viewer_case_reads.py` reads."""
+
+    async def _dependency(principal: PrincipalDep) -> Principal:
+        held = rights_for(principal.roles)
+        if Right.INVESTIGATE not in held and Right.READ_CASES not in held:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"error": "right_required", "right": Right.INVESTIGATE.value},
+            )
+        return principal
+
+    _dependency.required_right = Right.INVESTIGATE  # type: ignore[attr-defined]
+    _dependency.also_by = Right.READ_CASES  # type: ignore[attr-defined]
     return _dependency
 
 
@@ -4451,10 +4522,10 @@ DEFAULT_CASE_NAME = "Untitled case"
 
 class CreateInvestigationInput(BaseModel):
     name: str | None = None
-    #: ADR-099 Amendment 12 item 6 (R16): *Use an existing dataset* names exactly one, a source or a
-    #: composite of the creator's unit; *Make a new dataset* names it instead (`new_dataset_name`,
-    #: an empty dataset of the creator's unit). One or the other; neither, or both, is refused.
-    #: The Conduit no longer makes a case a dataset of its own when it names none.
+    #: ADR-099 Amendment 12 item 6 (R16), and R86 (Amendment 17): a new case names exactly one
+    #: existing dataset, a source or a composite of the creator's unit, and never makes one: new
+    #: datasets come only through Load data. `new_dataset_name` is still read only to refuse it
+    #: in the route's words (`dataset_refused`), alone or beside a named dataset.
     dataset_ids: list[str] | None = None
     new_dataset_name: str | None = Field(default=None, max_length=MAX_DATASET_NAME)
     #: ADR-126: the domain packs the case carries. Left out, the column stays NULL, "never chosen",
@@ -4478,21 +4549,21 @@ async def create_investigation(
 ) -> Investigation:
     """Needs no grant: whoever creates a case is its first Author (ADR-052 §4). The name is
     optional here only until the Glass proposes one (stage 3), after which it is required.
-    ADR-099 Amendment 12: the case reads exactly one dataset, named or made here, checked before
-    the case exists, so a refusal leaves none. ADR-143 decision 1: the case's analyst layer is made
-    with it (`set_for_case`)."""
+    ADR-099 Amendment 12 and R86 (Amendment 17): the case reads exactly one existing dataset of
+    the creator's unit, checked before the case exists, so a refusal leaves none; a request to
+    make a dataset is refused, and nothing is made. ADR-143 decision 1: the case's analyst layer
+    is made with it (`set_for_case`)."""
     name = (body.name if body is not None else None) or DEFAULT_CASE_NAME
     named = list(dict.fromkeys(body.dataset_ids or [])) if body is not None else []
-    new_name = (body.new_dataset_name or "").strip() if body is not None else ""
-    if bool(named) == bool(new_name) or len(named) > 1:
-        raise DatasetRefusedError("a case reads exactly one dataset: name one, or a new one")
-    if named:
-        own = {d.id for d in await datasets.list_for(principal)}
-        if not set(named) <= own:
-            raise DatasetRefusedError("not every dataset is one of this unit's")
-    else:
-        # Made before the case, so a name already taken refuses the whole request.
-        named = [(await datasets.create(principal, new_name)).id]
+    if body is not None and body.new_dataset_name is not None:
+        raise DatasetRefusedError(
+            "a new case names an existing dataset; datasets are made in Load data"
+        )
+    if len(named) != 1:
+        raise DatasetRefusedError("a case reads exactly one existing dataset of the unit")
+    own = {d.id for d in await datasets.list_for(principal)}
+    if not set(named) <= own:
+        raise DatasetRefusedError("not every dataset is one of this unit's")
     # ADR-126 Amendment 2: a case reading a dataset with a live model takes its packs from the
     # model, so packs sent with it are not stored (they would only stand again were the model
     # gone, which it never is). They are kept for a dataset with no model yet (Amendment 3).
@@ -4511,6 +4582,20 @@ async def create_investigation(
     return await with_derived_packs(investigation, datasets, models)
 
 
+def _your_unit_is_declared(principal: Principal) -> None:
+    """R89: nothing is made under a unit not on the organisation's declared list; refused in words
+    (422 `unit_not_on_the_list`)."""
+    if not units_of(principal):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "unit_not_on_the_list",
+                "message": "your unit is not one of the organisation's units, so nothing can be "
+                "made in it: ask an administrator",
+            },
+        )
+
+
 @app.get("/v1/datasets")
 async def list_datasets_route(principal: PrincipalDep, datasets: DatasetsDep) -> list[Dataset]:
     """The datasets of the caller's unit, for a new case to name (ADR-099); none to a caller holding
@@ -4521,12 +4606,15 @@ async def list_datasets_route(principal: PrincipalDep, datasets: DatasetsDep) ->
 @app.post(
     "/v1/datasets",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.CREATE_CASE))],
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def create_dataset_route(
     body: CreateDatasetRequest, principal: PrincipalDep, datasets: DatasetsDep, audit: AuditDep
 ) -> Dataset:
-    """A new, empty dataset of the caller's unit (ADR-099)."""
+    """A new, empty dataset of the caller's unit (ADR-099), made through Load data alone: the
+    Data engineer's `edit_pipelines` (C2, R101; R86). None for a unit not on the declared list
+    (`_your_unit_is_declared`, R89)."""
+    _your_unit_is_declared(principal)
     dataset = await datasets.create(principal, body.name)
     await audit.record(
         principal=principal,
@@ -4540,14 +4628,16 @@ async def create_dataset_route(
 @app.post(
     "/v1/datasets/composites",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.CREATE_CASE))],
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
 )
 async def create_composite_route(
     body: CreateCompositeRequest, principal: PrincipalDep, datasets: DatasetsDep, audit: AuditDep
 ) -> Dataset:
     """ADR-099 Amendment 12 item 2: a composite of the caller's unit's source datasets, read at read
     time as its members; nothing is copied. A member of another unit, a missing one, a composite and
-    an analyst layer are refused alike (`dataset_refused`)."""
+    an analyst layer are refused alike (`dataset_refused`); none for a unit not on the declared list
+    (R89)."""
+    _your_unit_is_declared(principal)
     composite = await datasets.create_composite(principal, body.name, body.member_ids)
     await audit.record(
         principal=principal,
@@ -4580,7 +4670,7 @@ async def case_datasets_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/datasets",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def set_case_datasets_route(
     investigation: InvestigationAuthorDep,
@@ -4647,8 +4737,9 @@ CASE_SEARCH_MAX = 200
 
 
 def _case_search_words(request: Request) -> str | None:
-    """The case list's `q` (0.7.5 group 4, the owner's ruling of 5 December 2026: the context bar's Search outside a case), named once,
-    1 to 200 characters once its own spaces are trimmed; `None` when it is not given. Anything else is a 422 `q_refused`, never a search."""
+    """The case list's `q` (0.7.5 group 4, the owner's ruling of 5 December 2026: the context
+    bar's Search outside a case), named once, 1 to 200 characters once its own spaces are
+    trimmed; `None` when it is not given. Anything else is a 422 `q_refused`, never a search."""
     asked = request.query_params.getlist("q")
     if not asked:
         return None
@@ -4656,7 +4747,10 @@ def _case_search_words(request: Request) -> str | None:
     if len(asked) != 1 or not words or len(asked[0]) > CASE_SEARCH_MAX:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error": "q_refused", "detail": f"q is named once, 1 to {CASE_SEARCH_MAX} characters."},
+            detail={
+                "error": "q_refused",
+                "detail": f"q is named once, 1 to {CASE_SEARCH_MAX} characters.",
+            },
         )
     return words
 
@@ -4669,8 +4763,9 @@ async def list_investigations(
     datasets: DatasetsDep,
     models: TargetModelsDep,
 ) -> list[InvestigationListing]:
-    # `q` narrows the caller's own list by name, letter case aside. The list is `list_for`'s, which answers only the cases the caller holds
-    # a level on (rule 3: access control is the adapter's), so a case the caller cannot see changes nothing, whatever its name
+    # `q` narrows the caller's own list by name, letter case aside. The list is `list_for`'s,
+    # which answers only the cases the caller holds a level on (rule 3: access control is the
+    # adapter's), so a case the caller cannot see changes nothing, whatever its name
     # (`test_investigation_list_search.py`). It never widens the list and reads nothing more.
     words = _case_search_words(request)
     wanted = None if words is None else words.casefold()
@@ -4747,7 +4842,7 @@ class CaseChangeInput(BaseModel):
 
 
 @app.patch(
-    "/v1/investigations/{investigation_id}", dependencies=[Depends(require_right(Right.SHARE_CASE))]
+    "/v1/investigations/{investigation_id}", dependencies=[Depends(require_right(Right.WORK_CASES))]
 )
 async def rename_investigation(
     investigation: InvestigationAuthorDep,
@@ -4834,21 +4929,22 @@ async def remove_investigation(
 
 
 class AccessView(BaseModel):
-    """What `GET .../access` shows. Everyone sees their own level; only an Author sees who else
-    holds one, so a Viewer cannot learn the case's other participants."""
+    """What `GET .../access` shows to anyone who can open the case (R90, ADR-052 Amendment 13): the
+    reader's own level, the case's unit and its Author, by name where one is known. Who works and
+    reads the case follows from its unit and their role, so no list of people is sent. Only to an
+    Author holding `work_cases`: the dashboard identities an administrator chose to pull it
+    (ADR-052 Amendment 14)."""
 
-    your_level: AccessLevel | None
-    unit_level: AccessLevel | None
-    grants: dict[str, AccessLevel] | None
-    #: Display names for the accounts in `grants` (ADR-106: only ids this response already
-    #: carries); an account with no name to give is absent, and the Glass shows its id.
-    names: dict[str, str] | None = None
+    your_level: AccessLevel
+    unit: str
+    authors: list[str]
+    #: Display names for the accounts named here (ADR-106: only ids this response already carries);
+    #: an account with no name to give is absent, and the page shows its id.
+    names: dict[str, str] = Field(default_factory=dict)
+    dashboards: list[str] | None = None
 
 
-@app.get(
-    "/v1/investigations/{investigation_id}/access",
-    dependencies=[Depends(require_right_recording_refusal(Right.SHARE_CASE))],
-)
+@app.get("/v1/investigations/{investigation_id}/access")
 async def get_investigation_access(
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
@@ -4856,18 +4952,23 @@ async def get_investigation_access(
     principal_names: PrincipalNamesDep,
     audit: AuditDep,
 ) -> AccessView:
-    """The caller's level, and to an Author who else holds one. Audited as `get_investigation` is,
-    naming no grantee and no level (SE9h); the right's refusal is recorded by its dependency."""
+    """The caller's level, the case's unit and Author, and to its Author the dashboards granted
+    it. Audited as `get_investigation` is, naming no account and no level (SE9h)."""
     level = await investigations.effective_level(investigation.id, principal)
-    view = AccessView(your_level=level, unit_level=None, grants=None)
-    if level is AccessLevel.AUTHOR:
-        grants = await investigations.list_grants(investigation.id)
-        view = AccessView(
-            your_level=level,
-            unit_level=await investigations.unit_level(investigation.id),
-            grants=grants,
-            names=await principal_names.display_names(grants),
-        )
+    if level is None:  # removed between the gate and here: the gate's own answer
+        raise InvestigationNotFoundError(investigation.id)
+    authors = await investigations.authors(investigation.id)
+    dashboards = None
+    if level is AccessLevel.AUTHOR and Right.WORK_CASES in rights_for(principal.roles):
+        dashboards = await investigations.dashboards_of_case(investigation.id)
+    named = [*authors, *(dashboards or [])]
+    view = AccessView(
+        your_level=level,
+        unit=investigation.owning_unit,
+        authors=authors,
+        names=await principal_names.display_names(dict.fromkeys(named, AccessLevel.VIEWER)) or {},
+        dashboards=dashboards,
+    )
     await audit.record(
         principal=principal,
         action="get_investigation_access",
@@ -4878,42 +4979,8 @@ async def get_investigation_access(
     return view
 
 
-class UnitLevelInput(BaseModel):
-    """`author` is deliberately not accepted: the unit-wide level is none, Viewer or Editor
-    (ADR-052 §5). Authority over a case is always named."""
-
-    unit_level: Literal["viewer", "editor"] | None
-
-
-@app.put(
-    "/v1/investigations/{investigation_id}/access",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
-)
-async def set_investigation_unit_level(
-    investigation: InvestigationAccessManagerDep,
-    body: UnitLevelInput,
-    principal: PrincipalDep,
-    investigations: InvestigationsDep,
-    audit: AuditDep,
-) -> None:
-    level = None if body.unit_level is None else AccessLevel(body.unit_level)
-    await investigations.set_unit_level(investigation.id, level, by=principal)
-    await audit.record(
-        principal=principal,
-        action="set_unit_level",
-        investigation_id=investigation.id,
-        resolved_query={"unit_level": body.unit_level},
-        result_cardinality=1,
-    )
-
-
-class GrantInput(BaseModel):
-    level: AccessLevel
-
-
 def _grantee(account_id: str) -> str:
-    """The account name the identity provider knows the person by (ADR-052 P3, confirmed). A
+    """The account name the identity provider knows the account by (ADR-052 P3, confirmed). A
     mistyped name grants nothing to anyone, so the only check is that it is a plain, sensible
     string."""
     name = account_id.strip()
@@ -4925,122 +4992,135 @@ def _grantee(account_id: str) -> str:
     return name
 
 
-async def _may_hold_a_level(
-    request: Request, grantee: str, level: AccessLevel, names: PrincipalNameDirectory
-) -> None:
-    """Who may hold a level in a case (ADR-112 Amendment 5 decisions 3 and 5, reconciled with
-    ADR-111 decision 7 by ADR-145 Amendment 5 point 7): a team that exists (`team:<role id>`); an
-    enabled person; a dashboard identity as Viewer and no higher. Any other account the directory
-    holds that is no person (a service account, or a disabled account), and a dashboard above
-    Viewer, is refused in words (409 `service_account`). A deployment with no directory cannot
-    tell, and a name it does not hold grants nothing to anyone, as before."""
-    if grantee.startswith(TEAM_GRANT_PREFIX):
-        store = getattr(request.app.state, "custom_roles", None)
-        role_id = grantee[len(TEAM_GRANT_PREFIX) :]
-        if store is None or await store.team(role_id, _today()) is None:
-            raise HTTPException(
-                status_code=409,
-                detail={
-                    "error": "no_such_team",
-                    "message": f"there is no team {role_id} to give a level to",
-                },
-            )
-        return
-    people = await names.people([grantee])
-    if people is not None and grantee in people:
-        return
-    # Not a person the directory holds, so its registration is read: on Entra ID the names
-    # directory holds no people (`people` is None) and a registered dashboard is still a Viewer
-    # and nothing more (ADR-148 Amendment 10). With no directory, an identity provider that
-    # cannot answer leaves the grant as before: the deployment cannot tell.
-    admin = getattr(request.app.state, "identity_admin", None)
-    try:
-        dashboards = {d.account_id for d in await admin.list_dashboards()} if admin else set()
-    except IdentityAdminRefused:
-        if people is None:
-            return
-        raise
-    if grantee in dashboards:
-        if level is AccessLevel.VIEWER:
-            return
+@app.get("/v1/investigations/{investigation_id}/access/history")
+async def get_investigation_access_history(
+    investigation: InvestigationViewerDep, investigations: InvestigationsDep
+) -> list[AccessHistoryEntry]:
+    """The case's history of who made, renamed, handed over and removed it (Case settings'
+    History): to anyone who can open the case."""
+    return await investigations.access_history(investigation.id)
+
+
+async def _author_candidates(request: Request, case: Investigation) -> list[PersonAccount]:
+    """Who may be a case's Author (R90): each person who can sign in (enabled, no service account,
+    a unit read recently enough on Entra ID), in the case's unit (`schemas.units`), holding
+    `work_cases` (an Analyst or a Data engineer), by name."""
+    custom = await request.app.state.custom_roles.current_rights()
+    return sorted(
+        (
+            p
+            for p in await get_identity_admin(request).list_people()
+            if p.enabled
+            and not p.system_account
+            and access_current(p)
+            and unit_among(case.owning_unit, p)
+            and Right.WORK_CASES in rights_for(p.roles, custom)
+        ),
+        key=lambda p: (p.name.casefold(), p.id),
+    )
+
+
+async def _may_be_the_author(
+    request: Request, case: Investigation, account_id: str
+) -> PersonAccount:
+    """`account_id` is one of `_author_candidates`; anyone else is refused in words (409
+    `cannot_be_the_author`), naming the account only by the id the caller gave."""
+    person = next(
+        (p for p in await _author_candidates(request, case) if p.id == account_id), None
+    )
+    if person is None:
+        # The account id as given, never a directory name: another unit's person and an account no
+        # directory holds get the same words (rule 3; review S2).
         raise HTTPException(
             status_code=409,
             detail={
-                "error": "service_account",
-                "message": f"a dashboard identity may be a Viewer of a case and nothing more; "
-                f"{grantee} was asked to be {level.value}",
+                "error": "cannot_be_the_author",
+                "message": f"{account_id} can't be this case's Author: its Author is an Analyst "
+                f"in {case.owning_unit} who can sign in",
             },
         )
-    if people is None:
-        return
-    raise HTTPException(
-        status_code=409,
-        detail={
-            "error": "service_account",
-            "message": f"{grantee} is not an enabled person: a service account owns nothing and "
-            "is never a case member, and a disabled account holds no level",
-        },
-    )
+    return person
 
 
-@app.put(
-    "/v1/investigations/{investigation_id}/access/grants/{account_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
-)
-async def set_investigation_grant(
-    request: Request,
-    investigation: InvestigationAccessManagerDep,
-    account_id: str,
-    body: GrantInput,
-    principal: PrincipalDep,
-    principal_names: PrincipalNamesDep,
-    investigations: InvestigationsDep,
-    audit: AuditDep,
-) -> None:
-    grantee = _grantee(account_id)
-    await _may_hold_a_level(request, grantee, body.level, principal_names)
-    await investigations.set_grant(investigation.id, grantee, body.level, by=principal)
-    await audit.record(
-        principal=principal,
-        action="grant_access",
-        investigation_id=investigation.id,
-        resolved_query={"account": grantee, "level": body.level.value},
-        result_cardinality=1,
-    )
+class AuthorCandidate(BaseModel):
+    id: str
+    name: str
 
 
-@app.delete(
-    "/v1/investigations/{investigation_id}/access/grants/{account_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
-)
-async def remove_investigation_grant(
-    investigation: InvestigationAccessManagerDep,
-    account_id: str,
-    principal: PrincipalDep,
-    investigations: InvestigationsDep,
-    audit: AuditDep,
-) -> None:
-    grantee = _grantee(account_id)
-    await investigations.remove_grant(investigation.id, grantee, by=principal)
-    await audit.record(
-        principal=principal,
-        action="revoke_access",
-        investigation_id=investigation.id,
-        resolved_query={"account": grantee},
-        result_cardinality=1,
-    )
+async def _candidates_besides_the_authors(
+    request: Request, investigations: InvestigationStore, case: Investigation
+) -> list[AuthorCandidate]:
+    authors = set(await investigations.authors(case.id))
+    return [
+        AuthorCandidate(id=p.id, name=p.name)
+        for p in await _author_candidates(request, case)
+        if p.id not in authors
+    ]
 
 
 @app.get(
-    "/v1/investigations/{investigation_id}/access/history",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    "/v1/investigations/{investigation_id}/author-candidates",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
-async def get_investigation_access_history(
-    investigation: InvestigationAccessManagerDep, investigations: InvestigationsDep
-) -> list[AccessHistoryEntry]:
-    return await investigations.access_history(investigation.id)
+async def author_candidates_route(
+    request: Request, investigation: InvestigationAuthorDep, investigations: InvestigationsDep
+) -> list[AuthorCandidate]:
+    """Hand over's choice (the access pages review M1): the people who may be the case's Author,
+    by account id and name, other than its Author; to its Author holding `work_cases`."""
+    return await _candidates_besides_the_authors(request, investigations, investigation)
+
+
+async def _not_a_home_case(datasets: DatasetStore, case: Investigation) -> None:
+    """A dataset's home case keeps its Authors, the dataset's owners, who change in Admin ›
+    Datasets (ADR-145 Amendment 4 decision 6; held with everything about how analysts' additions
+    reach a dataset)."""
+    if await datasets.dataset_of_home_case(case.id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "home_case_kept",
+                "message": "this is its dataset's home case, whose Authors are the dataset's "
+                "owners: they change in Admin › Datasets",
+            },
+        )
+
+
+class AuthorChanged(BaseModel):
+    author: str
+    before: list[str]
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/author/{account_id}",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def hand_over_case_route(
+    request: Request,
+    investigation: InvestigationAuthorDep,
+    account_id: str,
+    principal: PrincipalDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
+) -> AuthorChanged:
+    """Hand over (R90): the case's Author names another Analyst of its unit, who becomes its one
+    Author (`_may_be_the_author`); the one handing over keeps working it through their role. A
+    home case is refused (`_not_a_home_case`). Audited as `hand_over_case`, and in the case's
+    history as `hand_over`."""
+    grantee = _grantee(account_id)
+    await _not_a_home_case(datasets, investigation)
+    await _may_be_the_author(request, investigation, grantee)
+    before = await investigations.set_author(
+        investigation.id, grantee, by=principal, action="hand_over"
+    )
+    await audit.record(
+        principal=principal,
+        action="hand_over_case",
+        investigation_id=investigation.id,
+        resolved_query={"account": grantee, "before": before},
+        result_cardinality=1,
+    )
+    return AuthorChanged(author=grantee, before=before)
 
 
 @app.get("/v1/investigations/{investigation_id}")
@@ -5289,6 +5369,9 @@ async def delete_case_view(
 #: board it could not open (the orchestrator's review of L3.3, finding 6).
 _DRAWS = [Depends(require_right(Right.DRAW_ON_BOARDS)), Depends(require_right(Right.INVESTIGATE))]
 _READS_BOARDS = [Depends(require_right(Right.INVESTIGATE))]
+#: R90: a board read a Reports viewer opens too (`require_case_read`); a drawing aid (the matches)
+#: and the board's promotions keep `investigate` alone.
+_READ_BOARDS_CASE_READ = [Depends(require_case_read())]
 
 
 def get_boards(
@@ -5332,7 +5415,7 @@ async def _audit_board(
     )
 
 
-@app.get("/v1/investigations/{investigation_id}/boards", dependencies=_READS_BOARDS)
+@app.get("/v1/investigations/{investigation_id}/boards", dependencies=_READ_BOARDS_CASE_READ)
 async def list_boards(
     investigation: InvestigationViewerDep, principal: PrincipalDep, boards: BoardsDep
 ) -> list[Board]:
@@ -5361,7 +5444,10 @@ async def make_board(
     return await boards.wire(made, principal)
 
 
-@app.get("/v1/investigations/{investigation_id}/boards/{board_id}", dependencies=_READS_BOARDS)
+@app.get(
+    "/v1/investigations/{investigation_id}/boards/{board_id}",
+    dependencies=_READ_BOARDS_CASE_READ,
+)
 async def open_board(
     investigation: InvestigationViewerDep,
     board_id: str,
@@ -5694,7 +5780,7 @@ async def choose_drawn_picture(
 
 @app.get(
     "/v1/investigations/{investigation_id}/boards/{board_id}/pictures",
-    dependencies=_READS_BOARDS,
+    dependencies=_READ_BOARDS_CASE_READ,
 )
 async def board_pictures(
     investigation: InvestigationViewerDep,
@@ -5709,7 +5795,7 @@ async def board_pictures(
 
 @app.get(
     "/v1/investigations/{investigation_id}/boards/{board_id}/nodes/{node_id}/picture",
-    dependencies=_READS_BOARDS,
+    dependencies=_READ_BOARDS_CASE_READ,
 )
 async def board_picture_file(
     investigation: InvestigationViewerDep,
@@ -5724,7 +5810,7 @@ async def board_picture_file(
     return Response(content=data, media_type=content_type)
 
 
-@app.get("/v1/investigations/{investigation_id}/drawn-watches", dependencies=_READS_BOARDS)
+@app.get("/v1/investigations/{investigation_id}/drawn-watches", dependencies=_READ_BOARDS_CASE_READ)
 async def list_drawn_watches(
     investigation: InvestigationViewerDep, principal: PrincipalDep, boards: BoardsDep
 ) -> list[DrawnWatch]:
@@ -6134,7 +6220,7 @@ async def links_among_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/expand/preview",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def expand_preview(
     investigation: InvestigationViewerDep,
@@ -6261,7 +6347,7 @@ async def remove_nodes(
 
 @app.get(
     "/v1/investigations/{investigation_id}/resolution/threshold",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_resolution_threshold_route(
     investigation: InvestigationViewerDep,
@@ -6397,7 +6483,7 @@ async def split_resolution_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/resolution/explain/{cluster_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explain_resolution_route(
     investigation: InvestigationViewerDep,
@@ -6479,24 +6565,29 @@ async def run_extraction_route(
     ontology: OntologyDep,
     extraction_candidates: ExtractionCandidatesDep,
     graph: GraphDep,
+    media: MediaDep,
+    analytics: AnalyticsDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
-    """Only under a Document the caller can read in the case, under its own marking (the review of
-    5 December 2026 on group 3's gate, as group 4's server-id contract does): the Document is read
-    through the graph adapter as the caller first (`dossier.readable_document`), so one they cannot
-    read, or an id naming none, is the 404 of a document that does not exist before anything is
-    stored. The findings and the stored text take the Document's marking; a different `handling`
-    given is refused (422), so nothing is kept marked above, or beside, its Document."""
-    source = await dossier_module.readable_document(graph, body.document_id, principal)
-    if not review_module.marks_as(body.handling, source.handling):
+    """Only a document the server holds (the owner's A12 ruling of 5 December 2026): the Document
+    `body.document_id` names, read in the case as the caller through the graph adapter, and its
+    stored text. The findings and the stored text take the Document's own id and marking, never
+    the request's, so no caller stores text under, or moves the unit of, a document they cannot
+    read: one they cannot read is the 404 of a document that does not exist, before anything is
+    read or stored."""
+    try:
+        source, text = await document_reader_module.held_document_text(
+            graph, media, analytics, investigation.id, body.document_id, principal
+        )
+    except document_reader_module.NoTextToExtractError as error:
         raise HTTPException(
             status_code=422,
             detail={
-                "error": "handling_not_the_documents",
-                "words": "Findings are kept under their document's own marking. Leave the "
-                "marking out, or give the document's.",
+                "error": "document_has_no_text",
+                "words": "This document holds no text to read here. Extract it from the "
+                "document itself.",
             },
-        )
+        ) from error
     async with model_calls.attributed(
         audit, principal, investigation.id, job="extract", via="run_extraction"
     ):
@@ -6505,13 +6596,15 @@ async def run_extraction_route(
             ontology,
             extraction_candidates,
             document_id=source.id,
-            text=body.text,
+            text=text,
             profile=body.profile.to_profile(),
             handling=source.handling,
             principal=principal,
             extraction_model=body.model,
-            # ADR-136: text extracted in a case is of the case's datasets.
-            datasets=principal.datasets,
+            # ADR-136: the Document's own datasets, as a document's content extraction reads.
+            datasets=source.datasets,
+            # The finding is kept in the Document's dataset the case reads (the review, M1).
+            dataset_id=document_reader_module.held_in(source, principal),
             # ADR-135 Amendment 9: the review queue's extraction, the one call Laurium serves.
             laurium_may_read=True,
         )
@@ -6519,7 +6612,7 @@ async def run_extraction_route(
         principal=principal,
         action="run_extraction",
         investigation_id=investigation.id,
-        resolved_query={"document_id": body.document_id, "entity_types": body.profile.entity_types},
+        resolved_query={"document_id": source.id, "entity_types": body.profile.entity_types},
         result_cardinality=len(records),
     )
     return records
@@ -6537,12 +6630,10 @@ async def list_extraction_candidates_route(
     extraction_candidates: ExtractionCandidatesDep,
     audit: AuditDep,
 ) -> list[ExtractionCandidateRecord]:
-    """A document's findings, only where the caller can read its Document node in the case (the
-    owner's ruling (b) of 5 December 2026 on the review's M1): read through the graph adapter as
-    the caller first (`dossier.readable_document`), so one they cannot read, or text given under an
-    id no Document names, is the 404 of a document that does not exist, before any finding is
-    read."""
-    await dossier_module.readable_document(graph, document_id, principal)
+    """A document's findings, only where the caller can read its Document in the case (the review
+    of 5 December 2026, M1): read through the graph adapter as the caller first, so one they cannot
+    read is the 404 of a document that does not exist, before any finding is read."""
+    await document_reader_module.held_document(graph, document_id, principal)
     records = await extraction_candidates.list_for_document(document_id, principal)
     await audit.record(
         principal=principal,
@@ -6571,13 +6662,13 @@ async def accept_extraction_candidate_route(
     threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
     here, not a checked rule.
 
-    Only a finding of a Document the caller can read in the case (the owner's ruling (b) of 5
-    December 2026 on the review's M1): the finding is read as the store reads it (its unit and
-    case), then its Document node through the graph adapter as the caller, before anything is
-    written. One they cannot read is answered as a finding that does not exist."""
+    Only a finding of a Document the caller can read in the case (the review of 5 December 2026,
+    M1): the finding is read as the store reads it (its unit and case), then its Document through
+    the graph adapter as the caller, before anything is written. One they cannot read is answered
+    as a finding that does not exist."""
     record = await extraction_candidates.get_authorized(candidate_id, principal)
     try:
-        await dossier_module.readable_document(graph, record.document_id, principal)
+        await document_reader_module.held_document(graph, record.document_id, principal)
     except DocumentNotFoundError as error:
         raise ExtractionCandidateNotFoundError(candidate_id) from error
     node_id = await review_module.accept_candidate(
@@ -6614,7 +6705,7 @@ async def reject_extraction_candidate_route(
     anything is written; one they cannot read is answered as a finding that does not exist."""
     record = await extraction_candidates.get_authorized(candidate_id, principal)
     try:
-        await dossier_module.readable_document(graph, record.document_id, principal)
+        await document_reader_module.held_document(graph, record.document_id, principal)
     except DocumentNotFoundError as error:
         raise ExtractionCandidateNotFoundError(candidate_id) from error
     await review_module.reject_candidate(extraction_candidates, candidate_id, principal)
@@ -6637,7 +6728,7 @@ async def reject_extraction_candidate_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/dossier/documents/{document_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_dossier_document_route(
     investigation: InvestigationViewerDep,
@@ -6665,7 +6756,7 @@ async def get_dossier_document_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/documents",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def item_documents_route(
     investigation: InvestigationViewerDep,
@@ -6759,7 +6850,7 @@ class SuppressionMarkInput(BaseModel):
     # canvas reads it, which only a holder of `investigate` is offered (`offeredViews`). So it
     # names `investigate`, and the Reports Viewer is refused 403 `right_required` with the rest
     # (`test_reports_viewer_journey.py`'s sweep).
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_suppression_marks(
     investigation: InvestigationViewerDep,
@@ -6896,7 +6987,7 @@ async def retract_node_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/history",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_investigation_history(
     investigation: InvestigationViewerDep,
@@ -7094,7 +7185,7 @@ def _case_search(
 
 @app.post(
     "/v1/investigations/{investigation_id}/search",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def search_route(
     investigation: InvestigationViewerDep,
@@ -7153,7 +7244,7 @@ async def search_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/suggest",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def suggest_route(
     investigation: InvestigationViewerDep,
@@ -7220,7 +7311,7 @@ ExploreDep = Annotated[ExploreService, Depends(get_explore)]
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/counts",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_counts_route(
     investigation: InvestigationViewerDep,
@@ -7241,7 +7332,7 @@ async def explore_counts_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/most-connected",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_most_connected_route(
     investigation: InvestigationViewerDep,
@@ -7267,7 +7358,7 @@ async def explore_most_connected_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/busiest-links",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_busiest_links_route(
     investigation: InvestigationViewerDep,
@@ -7302,7 +7393,7 @@ async def explore_busiest_links_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/busiest-days",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_busiest_days_route(
     investigation: InvestigationViewerDep,
@@ -7337,7 +7428,7 @@ async def explore_busiest_days_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/groups",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_groups_route(
     investigation: InvestigationViewerDep,
@@ -7361,7 +7452,7 @@ async def explore_groups_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/whats-new",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_whats_new_route(
     investigation: InvestigationViewerDep,
@@ -7386,7 +7477,7 @@ async def explore_whats_new_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/explore/starter-questions",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def explore_starter_questions_route(
     investigation: InvestigationViewerDep,
@@ -7472,7 +7563,7 @@ def _shared_link_type(ontology: OntologySchema, edge_type: str) -> str:
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/shared-contacts",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def shared_contacts_route(
     investigation: InvestigationViewerDep,
@@ -7567,7 +7658,7 @@ async def _too_many_matches_handler(request: Request, exc: TooManyMatches) -> JS
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/preview",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_preview_route(
     investigation: InvestigationViewerDep,
@@ -7590,7 +7681,7 @@ async def patterns_preview_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/patterns/run",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_run_route(
     investigation: InvestigationViewerDep,
@@ -7697,7 +7788,7 @@ async def patterns_save_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/patterns",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_list_route(
     investigation: InvestigationViewerDep,
@@ -7711,7 +7802,7 @@ async def patterns_list_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/patterns/{pattern_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def patterns_load_route(
     investigation: InvestigationViewerDep,
@@ -7938,7 +8029,7 @@ async def save_judgement_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/judgements",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_judgements_route(
     investigation: InvestigationViewerDep,
@@ -8008,7 +8099,7 @@ async def change_link_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/link-types",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_link_types_route(
     investigation: InvestigationViewerDep, principal: PrincipalDep, link_types: LinkTypesDep
@@ -8202,7 +8293,7 @@ async def retire_link_type_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/history",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def link_history_route(
     investigation: InvestigationViewerDep,
@@ -8218,7 +8309,7 @@ async def link_history_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/ends",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def link_ends_route(
     investigation: InvestigationViewerDep,
@@ -8238,7 +8329,7 @@ async def link_ends_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/events",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_link_events_route(
     investigation: InvestigationViewerDep,
@@ -8296,7 +8387,7 @@ async def extract_email_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/documents/{document_id}/reader",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def read_document_route(
     investigation: InvestigationViewerDep,
@@ -8427,7 +8518,7 @@ PDF_DISPOSITION = 'attachment; filename="document.pdf"'
 
 @app.get(
     "/v1/investigations/{investigation_id}/documents/{document_id}/file",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def document_file_route(
     investigation: InvestigationViewerDep,
@@ -8547,7 +8638,7 @@ async def remove_entity_picture_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/pictures",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def entity_pictures_route(
     investigation: InvestigationViewerDep,
@@ -8570,7 +8661,7 @@ async def entity_pictures_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/nodes/{node_id}/picture",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def entity_picture_file_route(
     investigation: InvestigationViewerDep,
@@ -8844,7 +8935,7 @@ async def _view_node_ids(
 
 @app.get(
     "/v1/investigations/{investigation_id}/questions",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_questions_route(
     investigation: InvestigationViewerDep,
@@ -9020,8 +9111,8 @@ async def reject_email_candidate_route(
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #
-# Read at Viewer, every edit at Author (the case's own level, and the `share_case` right the Author
-# role holds, as the case's datasets and domain models are). The service's own docstring has the
+# Read at Viewer, every edit at Author (the case's own level, and the `work_cases` right the Author
+# holds, R90; as the case's datasets and domain models are). The service's own docstring has the
 # rules: rule 3 (an attachment the reader may not read is not there at all), rule 5 (only
 # `set_brief_requirement_status_route` sets a status), rule 2 (a limit is refused by name).
 # Each edit is audited by id, never by text, and is a History step except an attach or a detach: a
@@ -9030,7 +9121,7 @@ async def reject_email_candidate_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/brief",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_case_brief_route(
     investigation: InvestigationViewerDep,
@@ -9043,7 +9134,7 @@ async def get_case_brief_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/priority",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def set_brief_priority_route(
     investigation: InvestigationAuthorDep,
@@ -9068,7 +9159,7 @@ async def set_brief_priority_route(
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def add_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9092,7 +9183,7 @@ async def add_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def edit_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9119,7 +9210,7 @@ async def edit_brief_requirement_route(
 
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def remove_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9143,7 +9234,7 @@ async def remove_brief_requirement_route(
 
 @app.put(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/status",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def set_brief_requirement_status_route(
     investigation: InvestigationAuthorDep,
@@ -9170,7 +9261,7 @@ async def set_brief_requirement_status_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}/attachments",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def attach_to_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9195,7 +9286,7 @@ async def attach_to_brief_requirement_route(
 @app.delete(
     "/v1/investigations/{investigation_id}/brief/requirements/{requirement_id}"
     "/attachments/{kind}/{attachment_id}",
-    dependencies=[Depends(require_right(Right.SHARE_CASE))],
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
 )
 async def detach_from_brief_requirement_route(
     investigation: InvestigationAuthorDep,
@@ -9221,7 +9312,7 @@ async def detach_from_brief_requirement_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/links/{edge_id}/notes",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_link_notes_route(
     investigation: InvestigationViewerDep,
@@ -9346,7 +9437,7 @@ async def save_gap_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/gaps",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_gaps_route(
     investigation: InvestigationViewerDep,
@@ -9401,7 +9492,7 @@ async def save_assumption_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/assumptions",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_assumptions_route(
     investigation: InvestigationViewerDep,
@@ -9666,7 +9757,7 @@ async def _alert_at_address(
 
 @app.post(
     "/v1/investigations/{investigation_id}/paths",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def paths_route(
     investigation: InvestigationViewerDep,
@@ -9695,7 +9786,7 @@ async def paths_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/connections",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def connections_route(
     investigation: InvestigationViewerDep,
@@ -9861,7 +9952,7 @@ async def get_map_providers_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/map/places",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def map_place_search_route(
     investigation: InvestigationViewerDep,
@@ -9932,7 +10023,7 @@ async def _gazetteers_view(
 
 @app.get(
     "/v1/investigations/{investigation_id}/map/gazetteers",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_gazetteers_route(
     investigation: InvestigationViewerDep,
@@ -10951,7 +11042,7 @@ async def _site_upload_marking(
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def list_sites(
     investigation: InvestigationViewerDep,
@@ -11035,7 +11126,7 @@ async def create_site(
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites/{site_id}",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_site(site: SiteViewerDep, principal: PrincipalDep, audit: AuditDep) -> Site:
     await audit.record(
@@ -11050,7 +11141,7 @@ async def get_site(site: SiteViewerDep, principal: PrincipalDep, audit: AuditDep
 
 @app.get(
     "/v1/investigations/{investigation_id}/sites/{site_id}/image",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> Response:
     """The browser never talks to the object store directly — the same
@@ -11615,42 +11706,278 @@ async def list_ingest_connections(
     return shown
 
 
-@app.get("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
-async def get_places_shown_route(
-    store: PlacesShownDep,
-) -> places_shown_module.PlacesShown:
-    """REQ-075 (the security batch's S4): each place and view this deployment names, shown or
-    not, for Admin › Places and views. Admin is never among them: it cannot be hidden."""
-    return places_shown_module.answer(await store.hidden())
+# --- Admin › Cases and a person's reach (R90, ADR-052 Amendment 13) ------------------------------
 
 
-@app.put("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
-async def put_places_shown_route(
-    body: places_shown_module.PlacesShownChange,
+class AdminCaseDataset(BaseModel):
+    id: str
+    name: str
+
+
+class AdminCasePerson(BaseModel):
+    id: str
+    name: str | None = None
+
+
+class AdminCaseRow(BaseModel):
+    """A case as Admin › Cases shows it: its name, the dataset it reads, its unit and Author;
+    never anything inside it."""
+
+    id: str
+    name: str
+    unit: str
+    dataset: AdminCaseDataset | None
+    authors: list[AdminCasePerson]
+    #: No Author can sign in (none named, or each disabled, gone or of another unit): nobody can
+    #: rename it, hand it over or send its additions until an administrator names one.
+    no_author: bool
+
+
+@app.get("/v1/admin/cases", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def admin_cases_route(
     principal: PrincipalDep,
-    store: PlacesShownDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    identity_admin: IdentityAdminDep,
+    principal_names: PrincipalNamesDep,
     audit: AuditDep,
-) -> places_shown_module.PlacesShown:
-    """REQ-075: exactly `{"hidden": [ids]}`, the rest shown; answers as the `GET` does. `admin` is
-    refused (422 `admin_always_shown`), and so is an id the deployment does not name (422
-    `unknown_place`), with nothing changed. Each change is audited in its own transaction, with
-    what was hidden before."""
+) -> list[AdminCaseRow]:
+    """Admin › Cases (R90): every live case of the administrator's unit (`schemas.units`), newest
+    first, with the dataset it reads, its unit and its Authors by name, and "No Author" flagged.
+    Change Author is `name_an_author_route`."""
+    people = await identity_admin.list_people()
+    rows: list[AdminCaseRow] = []
+    for case, authors in await investigations.admin_cases_of(units_of(principal)):
+        answers = answering(people, "", case.owning_unit)
+        reads = await datasets.chosen_of_case(case.id)
+        people_named = [a for a in authors if not a.startswith(TEAM_GRANT_PREFIX)]
+        names = await principal_names.display_names(people_named) or {}
+        rows.append(
+            AdminCaseRow(
+                id=case.id,
+                name=case.name,
+                unit=case.owning_unit,
+                dataset=AdminCaseDataset(id=reads[0].id, name=reads[0].name) if reads else None,
+                authors=[AdminCasePerson(id=a, name=names.get(a)) for a in people_named],
+                no_author=not any(answers(a) for a in authors),
+            )
+        )
+    await audit.record(principal=principal, action="list_admin_cases", resolved_query={},
+                       result_cardinality=len(rows))  # fmt: skip
+    return rows
+
+
+class PersonReach(BaseModel):
+    """What a person can reach (R90, Admin › a person): their unit and whether it is on the list,
+    the unit's datasets, what their role does with the unit's cases (`works`, `reads` or
+    `none`), their clearance and their codes. Never a list of cases."""
+
+    unit: str | None
+    unit_on_the_list: bool
+    datasets: list[AdminCaseDataset]
+    cases: Literal["works", "reads", "none"]
+    clearance: str | None
+    handling_codes: list[str]
+
+
+@app.get(
+    "/v1/admin/people/{user_id}/reach",
+    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+)
+async def person_reach_route(
+    user_id: str,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    datasets: DatasetsDep,
+    units: OrgUnitsDep,
+    custom_roles: CustomRolesDep,
+    audit: AuditDep,
+) -> PersonReach:
+    """A person of the administrator's own unit, as Admin › a person shows "What <name> can
+    reach". Another unit's person, or one the directory doesn't hold, is the same 404."""
+    person = next((p for p in await identity_admin.list_people() if p.id == user_id), None)
+    if person is None or not unit_among(person.org_unit, principal):
+        raise HTTPException(status_code=404, detail={"error": "person_not_found"})
+    rights = rights_for(person.roles, await custom_roles.current_rights())
+    unit = person.org_unit or None
+    held = sorted(
+        (d for d in await datasets.list_all() if unit_among(d.owning_unit, person)),
+        key=lambda d: (d.name.casefold(), d.id),
+    )
+    cases: Literal["works", "reads", "none"] = (
+        "works" if Right.WORK_CASES in rights else "reads" if Right.READ_CASES in rights else "none"
+    )
+    await audit.record(principal=principal, action="read_person_reach",
+                       resolved_query={"user_id": user_id}, result_cardinality=1)  # fmt: skip
+    return PersonReach(
+        unit=unit,
+        unit_on_the_list=await units.is_declared(unit),
+        datasets=[AdminCaseDataset(id=d.id, name=d.name) for d in held],
+        cases=cases,
+        clearance=person.clearance,
+        handling_codes=sorted(person.receivable_handling_codes),
+    )
+
+
+# --- Admin › Organisation and units (R89, ADR-145 Amendment 21) -----------------------------------
+
+
+class UnitRow(BaseModel):
+    """A unit on the list, and for the administrator's own unit how many people, datasets and live
+    cases belong to it; another unit's are not counted (`None`: review S1, rule 3), so nothing
+    made there shows here."""
+
+    name: str
+    people: int | None
+    datasets: int | None
+    cases: int | None
+
+
+class PersonNotOnTheList(BaseModel):
+    """A person whose unit, as the directory gives it, is not on the list (or who has none): they
+    reach nothing, since nothing belongs to that unit."""
+
+    id: str
+    name: str
+    unit: str | None
+
+
+class UnitsView(BaseModel):
+    units: list[UnitRow]
+    not_on_the_list: list[PersonNotOnTheList]
+
+
+class UnitInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+
+
+async def _belonging_by_unit(
+    principal: Principal,
+    every_unit: bool,
+    people: Sequence[PersonAccount],
+    datasets: DatasetStore,
+    investigations: InvestigationStore,
+) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+    """People, datasets and live cases, counted by the unit each belongs to."""
+    by_people: dict[str, int] = {}
+    for person in people:
+        for unit in units_of(person):
+            by_people[unit] = by_people.get(unit, 0) + 1
+    by_datasets = await datasets.datasets_by_unit(principal, every_unit=every_unit)
+    by_cases = await investigations.live_cases_by_unit(principal, every_unit=every_unit)
+    return by_people, by_datasets, by_cases
+
+
+@app.get("/v1/admin/units", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
+async def list_units_route(
+    principal: PrincipalDep,
+    units: OrgUnitsDep,
+    identity_admin: IdentityAdminDep,
+    datasets: DatasetsDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> UnitsView:
+    """Every unit on the list, by name, the administrator's own with its people, datasets and live
+    cases counted (another unit's uncounted), and each person whose directory unit is not on the
+    list (R89's warning), by name. A holder of Manage the organisation sees every unit counted
+    (C3; the owner's ruling R101)."""
+    names = await units.names()
+    people = await identity_admin.list_people()
+    across = Right.MANAGE_ORGANISATION in rights_for(principal.roles)
+    by_people, by_datasets, by_cases = await _belonging_by_unit(
+        principal, across, people, datasets, investigations
+    )
+    rows = [
+        UnitRow(
+            name=name,
+            people=by_people.get(name, 0),
+            datasets=by_datasets.get(name, 0),
+            cases=by_cases.get(name, 0),
+        )
+        if across or unit_among(name, principal)
+        else UnitRow(name=name, people=None, datasets=None, cases=None)
+        for name in names
+    ]
+    unknown = sorted(
+        (
+            PersonNotOnTheList(id=p.id, name=p.name, unit=p.org_unit or None)
+            for p in people
+            if not any(unit_among(name, p) for name in names)
+        ),
+        key=lambda p: (p.name.casefold(), p.id),
+    )
+    await audit.record(principal=principal, action="list_units", resolved_query={},
+                       result_cardinality=len(rows))  # fmt: skip
+    return UnitsView(units=rows, not_on_the_list=unknown)
+
+
+@app.post(
+    "/v1/admin/units",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+)
+async def add_unit_route(
+    body: UnitInput, principal: PrincipalDep, units: OrgUnitsDep, audit: AuditDep
+) -> org_units_module.OrgUnit:
+    """A unit added to the list: a blank or too-long name is 422 `unit_name`, one already listed
+    (ignoring case and spacing) 409 `unit_taken`, each in words with nothing added. Audited as
+    `unit_added` in the same transaction."""
     try:
-        hidden = await store.change(body.hidden, principal, audit)
-    except places_shown_module.AdminAlwaysShownError:
+        return await units.add(body.name, principal, audit)
+    except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "error": "admin_always_shown",
-                "message": "Admin is always shown: it is where this choice is made and undone.",
-            },
+            detail={"error": "unit_name", "message": str(error)},
         ) from None
-    except places_shown_module.UnknownPlaceError as unknown:
+    except org_units_module.UnitTakenError as error:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error": "unknown_place", "message": f"No such place or view: {unknown}."},
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "unit_taken", "message": str(error)},
         ) from None
-    return places_shown_module.answer(hidden)
+
+
+@app.delete(
+    "/v1/admin/units/{name}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    # C3 (R101): unit removal only for holders of Manage the organisation, among the administrators
+    # who manage people (whose Admin › Organisation and units offers it).
+    dependencies=[
+        Depends(require_right(Right.MANAGE_ORGANISATION)),
+        Depends(require_right(Right.MANAGE_PEOPLE)),
+    ],
+)
+async def remove_unit_route(
+    name: str,
+    principal: PrincipalDep,
+    units: OrgUnitsDep,
+    identity_admin: IdentityAdminDep,
+    datasets: DatasetsDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> None:
+    """A unit taken off the list, only when no person, dataset or live case belongs to it (409
+    `unit_not_empty`, in words); a unit not on the list is 404 `unit_not_found`. Audited as
+    `unit_removed` in the same transaction."""
+    # Only a holder of Manage the organisation removes a unit (the route's own right), and whether a
+    # unit is empty is asked of every unit: the count is not the reader's view, it is the guard.
+    by_people, by_datasets, by_cases = await _belonging_by_unit(
+        principal, True, await identity_admin.list_people(), datasets, investigations
+    )
+    belonging = by_people.get(name, 0) + by_datasets.get(name, 0) + by_cases.get(name, 0)
+    try:
+        await units.remove(name, principal, audit, belonging=belonging)
+    except org_units_module.UnitNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": "unit_not_found", "message": f"{name} is not on the list"},
+        ) from None
+    except org_units_module.UnitNotEmptyError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": "unit_not_empty", "message": str(error)},
+        ) from None
 
 
 @app.get("/v1/admin/connections", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
@@ -16550,6 +16877,7 @@ async def read_alert_queue(
     ],
 )
 async def read_alert_assignees(
+    request: Request,
     investigation: InvestigationEditorDep,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
@@ -16558,24 +16886,56 @@ async def read_alert_assignees(
     """ADR-133 stage (a): whom an alert may be given to — the case's Editors and Authors by grant,
     by name. Read at Editor, by those who triage; a Viewer is not shown the case's member list.
     People only (build order step 15): never a seed's own principal or a service account."""
-    ids = await _alert_assignee_ids(investigations, investigation.id, principal, principal_names)
+    ids = await _alert_assignee_ids(
+        request, investigations, investigation, principal, principal_names
+    )
     names = await principal_names.display_names(sorted(ids))
     return [AlertAssignee(id=i, name=names.get(i)) for i in sorted(ids)]
 
 
+async def _case_workers(
+    request: Request, investigations: InvestigationStore, case: Investigation
+) -> set[str]:
+    """Who works the case at Editor or above, as the case store itself decides it (R90: its unit's
+    people holding `work_cases`, and its Author, in their own name or a team's): each enabled
+    person the directory holds (never a service account), asked as the principal they sign in as,
+    their custom roles' current rights included. A deployment whose directory can't be read names
+    no one."""
+    try:
+        people = await get_identity_admin(request).list_people()
+    except Exception:  # no directory: no one can be told apart, so no one is offered
+        return set()
+    store = getattr(request.app.state, "custom_roles", None)
+    custom = await store.current_rights() if store is not None else {}
+    workers: set[str] = set()
+    for person in people:
+        if not person.enabled or person.system_account or not unit_among(case.owning_unit, person):
+            continue
+        rights = rights_for(person.roles, custom)
+        principal = Principal(
+            id=person.id,
+            clearance=getattr(person, "clearance", None) or "",
+            org_unit=person.org_unit or "",
+            roles=[*person.roles, *(f"{SINGLE_RIGHT_PREFIX}{r.value}" for r in rights)],
+        )
+        level = await investigations.effective_level(case.id, principal)
+        if level is not None and level.rank >= AccessLevel.EDITOR.rank:
+            workers.add(person.id)
+    return workers
+
+
 async def _alert_assignee_ids(
+    request: Request,
     investigations: InvestigationStore,
-    investigation_id: str,
+    case: Investigation,
     principal: Principal,
     principal_names: PrincipalNameDirectory,
 ) -> set[str]:
-    """The case's Editors and Authors, and the caller, that the identity provider holds as people:
-    a grant held by a seed's own principal (the account that made the case) or by a service
-    account is no one to give an alert to. A deployment with no directory cannot tell, and keeps
-    them all."""
-    grants = await investigations.list_grants(investigation_id)
-    ids = {i for i, level in grants.items() if level.rank >= AccessLevel.EDITOR.rank}
-    ids |= {principal.id}
+    """The case's Editors and Authors (R90: its unit's people holding `work_cases`, and its
+    Author), and the caller, that the identity provider holds as people: a grant held by a seed's
+    own principal (the account that made the case) or by a service account is no one to give an
+    alert to. A deployment with no directory cannot tell, and keeps them all."""
+    ids = await _case_workers(request, investigations, case) | {principal.id}
     people = await principal_names.people(sorted(ids))
     return ids if people is None else ids & people
 
@@ -16921,7 +17281,7 @@ async def assign_alert(
     person (never a service account). Only a case (typology) alert is given to someone else; one
     shared with a team is claimed."""
     allowed = await _alert_assignee_ids(
-        investigations, investigation.id, principal, principal_names
+        request, investigations, investigation, principal, principal_names
     )
     # ADR-146 Amendment 1: the lead's hand-off, to a member of a team they lead today.
     lead_of = await _leads_today(request, principal)
@@ -16945,20 +17305,17 @@ async def _team_members_in_case(
     request: Request, investigations: InvestigationStore, investigation_id: str, team_id: str
 ) -> set[str]:
     """Whom a lead may give one of the team's alerts to: the team's enabled members (its role's
-    holders, ADR-145 Amendment 5 point 5, never a service account) who hold the case at Editor or
-    above, in their own name or through the team's own grant."""
+    holders, ADR-145 Amendment 5 point 5, never a service account) who work the case at Editor or
+    above: through their role in its unit (R90), as its Author, or through the team's Author
+    grant."""
     try:
         people = await get_identity_admin(request).list_people()
     except Exception:  # no directory: no one can be told apart, so no one is offered
         return set()
     role = f"{CUSTOM_ROLE_PREFIX}{team_id}"
     holders = {p.id for p in people if role in p.roles and p.enabled and not p.system_account}
-    grants = await investigations.list_grants(investigation_id)
-    team_level = grants.get(f"{TEAM_GRANT_PREFIX}{team_id}")
-    if team_level is not None and team_level.rank >= AccessLevel.EDITOR.rank:
-        return holders
-    editor = AccessLevel.EDITOR.rank
-    return {h for h in holders if (g := grants.get(h)) is not None and g.rank >= editor}
+    case = await investigations.get(investigation_id)
+    return holders & await _case_workers(request, investigations, case)
 
 
 @app.post(
@@ -17353,7 +17710,7 @@ async def send_back_strength_influencers_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/strength-influencers",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_strength_influencers_route(
     investigation: InvestigationViewerDep,
@@ -17425,7 +17782,7 @@ async def set_case_strength_influencers_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/connection-strength",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def connection_strength_route(
     body: ConnectionStrengthRequest,
@@ -17447,7 +17804,7 @@ async def connection_strength_route(
 
 @app.post(
     "/v1/investigations/{investigation_id}/rarity",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def rarity_route(
     body: RarityRequest,
@@ -18981,6 +19338,7 @@ async def set_person_roles_route(
             after = [p.model_copy(update={"roles": list(body.roles)}) if p.id == user_id else p
                      for p in people]  # fmt: skip
             leaves_no_people_manager(after, current)
+            leaves_no_organisation_manager(people, current, after, current)
         except RoleRefused as error:
             raise _role_refused(error) from None
         person = await identity_admin.set_roles(user_id, body.roles)
@@ -19101,9 +19459,10 @@ async def change_role_route(
                 names_taken=await custom_roles.names(except_id=role_id),
             )
             current = await custom_roles.current_rights()
-            leaves_no_people_manager(
-                await identity_admin.list_people(), {**current, role_id: frozenset(rights)}
-            )
+            everyone = await identity_admin.list_people()
+            changed_to = {**current, role_id: frozenset(rights)}
+            leaves_no_people_manager(everyone, changed_to)
+            leaves_no_organisation_manager(everyone, current, everyone, changed_to)
             before, after = await custom_roles.update(role_id, body.name, rights, by=principal.id)
         except RoleRefused as error:
             raise _role_refused(error) from None
@@ -19119,6 +19478,171 @@ async def change_role_route(
         },
     )
     return after
+
+
+# ---------------------------------------------------------------------------------------------
+# Admin › Menu (B2 FC13; R101)
+
+
+async def _menu_answer(custom_roles: Any, places: Any) -> admin_menu.MenuAnswer:
+    """Each row, each role's level (built-in roles first, in the catalogue's order, then the custom
+    roles), and the order.
+    """
+    # The prototype's order and words for the built-in roles (FC13 review S2): the refusal names
+    # the Administrator, so does the column.
+    built = {role.id: role for role in _built_in_roles() if not role.gives}
+    roles = [
+        admin_menu.role_answer(
+            rid,
+            admin_menu.MENU_ROLE_NAMES.get(rid, built[rid].label),
+            frozenset(built[rid].rights),
+            built_in=True,
+        )
+        for rid in sorted(
+            built,
+            key=lambda i: (
+                admin_menu.MENU_ROLE_ORDER.index(i) if i in admin_menu.MENU_ROLE_ORDER else 99
+            ),
+        )
+    ]
+    for role in await custom_roles.all(_today()):
+        roles.append(
+            admin_menu.role_answer(role.id, role.name, frozenset(role.rights), built_in=False)
+        )
+    order = await places.order()
+    return admin_menu.MenuAnswer(
+        rows=admin_menu.rows_answer(),
+        roles=roles,
+        order=list(order or places_shown_module.PLACE_ORDER),
+    )
+
+
+@app.get("/v1/admin/menu", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
+async def menu_route(custom_roles: CustomRolesDep, places: PlacesShownDep) -> admin_menu.MenuAnswer:
+    """Admin › Menu (R101): the rights by place. Worked out from the roles' rights; nothing of its
+    own is stored.
+    """
+    return await _menu_answer(custom_roles, places)
+
+
+def _menu_refused(error: admin_menu.MenuRefused, status_code: int = 409) -> HTTPException:
+    return HTTPException(
+        status_code=status_code, detail={"error": error.error, "message": error.message}
+    )
+
+
+@app.put("/v1/admin/menu", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
+async def change_menu_route(
+    body: admin_menu.MenuChanges,
+    principal: PrincipalDep,
+    custom_roles: CustomRolesDep,
+    identity_admin: IdentityAdminDep,
+    places: PlacesShownDep,
+    audit: AuditDep,
+) -> admin_menu.MenuSaved:
+    """Custom roles' levels, each role's change its next version (as `PUT /v1/admin/roles/{id}`
+    writes it), **refused all or nothing** (FC13 review S4: each role is then written with its own
+    audit row, so a store that fails part way leaves the roles before it changed, each with its
+    audit row, as single-role changes would): every change is checked first (a built-in role, an
+    unknown role or row, a level the row does not offer, Admin's Work to a role that is not for
+    administrators, and every refusal of making a role, the last people manager among them), and
+    only then
+    is any role written, each audited as `change_custom_role` with `via: menu`."""
+    built_in = {role.id for role in _built_in_roles()}
+    for change in body.changes:
+        if change.role in built_in:
+            raise _menu_refused(
+                admin_menu.MenuRefused(
+                    "built_in_role",
+                    "Built-in roles are fixed. To change one, make a new role based on it.",
+                )
+            )
+        if change.row not in admin_menu.ROWS_BY_ID:
+            raise _menu_refused(
+                admin_menu.MenuRefused("no_such_row", f"there is no row {change.row}"), 422
+            )
+    async with custom_roles.people_lock():
+        current = {role.id: role for role in await custom_roles.all(_today())}
+        wanted: dict[str, frozenset[Right]] = {}
+        for change in body.changes:
+            role = current.get(change.role)
+            if role is None:
+                raise HTTPException(status_code=404, detail={"error": "no_such_role"})
+            row = admin_menu.ROWS_BY_ID[change.row]
+            before = wanted.get(change.role, frozenset(role.rights))
+            try:
+                admin_menu.admin_refusal(frozenset(role.rights), row, change.level)
+                wanted[change.role] = admin_menu.rights_with(before, row, change.level)
+            except admin_menu.MenuRefused as error:
+                raise _menu_refused(
+                    error, 422 if error.error == "level_not_offered" else 409
+                ) from None
+        changed = {
+            rid: rights
+            for rid, rights in wanted.items()
+            if rights != frozenset(current[rid].rights)
+        }
+        checked: dict[str, list[Right]] = {}
+        try:
+            names = await custom_roles.names()
+            for rid, rights in changed.items():
+                checked[rid] = role_refusal(
+                    current[rid].name,
+                    sorted(rights, key=lambda r: r.value),
+                    giver_rights=rights_for(principal.roles),
+                    names_taken=[n for n in names if n != current[rid].name],
+                )
+            held = await custom_roles.current_rights()
+            everyone = await identity_admin.list_people()
+            changed_to = {**held, **{rid: frozenset(r) for rid, r in checked.items()}}
+            leaves_no_people_manager(everyone, changed_to)
+            leaves_no_organisation_manager(everyone, held, everyone, changed_to)
+        except RoleRefused as error:
+            raise _role_refused(error) from None
+        for rid, rights in checked.items():
+            before_role, after_role = await custom_roles.update(
+                rid, current[rid].name, rights, by=principal.id
+            )
+            await audit.record(
+                principal=principal,
+                action="change_custom_role",
+                result_cardinality=1,
+                resolved_query={
+                    "role_id": rid,
+                    "version": after_role.version,
+                    "via": "menu",
+                    "before": {
+                        "name": before_role.name,
+                        "rights": sorted(r.value for r in before_role.rights),
+                    },
+                    "after": {
+                        "name": after_role.name,
+                        "rights": sorted(r.value for r in after_role.rights),
+                    },
+                },
+            )
+    saved = sum(1 for change in body.changes if change.role in checked)
+    return admin_menu.MenuSaved(saved=saved, menu=await _menu_answer(custom_roles, places))
+
+
+@app.put("/v1/admin/menu/order", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def menu_order_route(
+    body: admin_menu.MenuOrder, principal: PrincipalDep, places: PlacesShownDep, audit: AuditDep
+) -> admin_menu.MenuOrder:
+    """The order everyone sees the places in (R101: "order but not names"): the four places, each
+    once; Help is always last.
+    """
+    try:
+        order = await places.set_order(body.order, principal, audit)
+    except places_shown_module.UnknownOrderError:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "not_the_places",
+                "message": "The order must name each of the four places once.",
+            },
+        ) from None
+    return admin_menu.MenuOrder(order=order)
 
 
 @app.get(
@@ -19282,92 +19806,60 @@ async def people_rows_route(
     return rows
 
 
+@app.get(
+    "/v1/admin/cases/{case_id}/author-candidates",
+    dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))],
+)
+async def admin_author_candidates_route(
+    case_id: str, request: Request, principal: PrincipalDep, investigations: InvestigationsDep
+) -> list[AuthorCandidate]:
+    """Change Author's choice (the access pages review M1): the people who may be the Author of a
+    case of the administrator's own unit, by account id and name, other than its Author; another
+    unit's case is the missing case's 404. Reads nothing of the case."""
+    try:
+        case = await investigations.get_for_access_admin(case_id, principal)
+    except InvestigationNotFoundError:
+        raise HTTPException(status_code=404, detail={"error": "case_not_found"}) from None
+    return await _candidates_besides_the_authors(request, investigations, case)
+
+
 @app.put(
     "/v1/admin/cases/{case_id}/authors/{account_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))],
+    dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))],
 )
 async def name_an_author_route(
     case_id: str,
     account_id: str,
     request: Request,
     principal: PrincipalDep,
-    principal_names: PrincipalNamesDep,
     investigations: InvestigationsDep,
-    identity_admin: IdentityAdminDep,
-    custom_roles: CustomRolesDep,
+    datasets: DatasetsDep,
     audit: AuditDep,
 ) -> None:
-    """*Name an Author* (ADR-145 decision 6, R1): a case of the administrator's own unit with no
-    Author an enabled person holds, in their own name or through a team, is given one. Another
-    unit's case, or one that does not exist, is 404 alike (ADR-052 §4's reach); a case that has an
-    Author is 409 `has_an_author`, since naming one is then its Authors' to do; the person is held
-    to who may hold a level (`_may_hold_a_level`). It reads nothing of the case. Audited as
-    name_an_author."""
+    """*Change Author* (R90, Admin › Cases, behind `administer_system` as Admin › Datasets' *Change
+    owner* was, the owner's answer of 5 December 12:20; ADR-145 decision 6's *Name an Author* before
+    it): a case
+    of the administrator's own unit is given a new, single Author, whether it has one or not (a
+    case whose Author left shows "No Author"). Another unit's case, or one that does not exist, is
+    404 alike (ADR-052 §4's reach); the person is held to who may be an Author
+    (`_may_be_the_author`); a dataset's home case is refused (`_not_a_home_case`). It reads nothing
+    of the case. Audited as name_an_author, and in the case's history as `change_author`."""
     try:
         case = await investigations.get_for_access_admin(case_id, principal)
     except InvestigationNotFoundError:
         raise HTTPException(status_code=404, detail={"error": "case_not_found"}) from None
-    people = {p.id: p for p in await identity_admin.list_people()}
-    teams = {t.role_id for t in await custom_roles.teams(_today())}
-
-    def answers(account: str) -> bool:
-        if account.startswith(TEAM_GRANT_PREFIX):
-            team = account[len(TEAM_GRANT_PREFIX) :]
-            return team in teams and any(
-                f"{CUSTOM_ROLE_PREFIX}{team}" in p.roles
-                and p.enabled
-                and not p.system_account
-                and p.org_unit == case.owning_unit
-                for p in people.values()
-            )
-        person = people.get(account)
-        return (
-            person is not None
-            and person.enabled
-            and not person.system_account
-            and person.org_unit == case.owning_unit
-        )
-
-    grants = await investigations.list_grants(case.id)
-    if any(answers(a) for a, level in grants.items() if level is AccessLevel.AUTHOR):
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "has_an_author",
-                "message": (
-                    f"{case.name or case.id} has an Author already: its Authors name another"
-                ),
-            },
-        )
     grantee = _grantee(account_id)
-    await _may_hold_a_level(request, grantee, AccessLevel.AUTHOR, principal_names)
-    named = people.get(grantee)
-    if named is not None and not access_current(named):
-        # ADR-148 Amendment 8: a unit read from Entra ID over a day ago is not trusted to place
-        # them in the case's unit (the orchestrator's second review, note 13; as a transfer).
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "access_out_of_date",
-                "message": f"{named.name}: {STALE_ACCESS_WORDS}",
-            },
-        )
-    if named is not None and named.org_unit != case.owning_unit:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "error": "other_unit",
-                "message": f"{named.name} is of another unit: a case's level is held only within "
-                "its unit",
-            },
-        )
-    await investigations.set_grant(case.id, grantee, AccessLevel.AUTHOR, by=principal)
+    await _not_a_home_case(datasets, case)
+    await _may_be_the_author(request, case, grantee)
+    before = await investigations.set_author(
+        case.id, grantee, by=principal, action="change_author"
+    )
     await audit.record(
         principal=principal,
         action="name_an_author",
         investigation_id=case.id,
-        resolved_query={"account": grantee},
+        resolved_query={"account": grantee, "before": before},
         result_cardinality=1,
     )
 
@@ -19431,6 +19923,22 @@ async def person_ownership_route(
         result_cardinality=len(owned.items),
     )
     return owned
+
+
+async def _unit_on_the_list(unit: str | None, units: org_units_module.OrgUnits) -> None:
+    """R89 (ADR-145 Amendment 21): a person is given only a unit on the organisation's list,
+    exactly as listed, refused in words (422 `unit_not_on_the_list`) before the identity provider
+    is asked. A unit not given (ADR-148 Amendment 15: one Entra sends) is not being given."""
+    if unit is None or await units.is_declared(unit):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail={
+            "error": "unit_not_on_the_list",
+            "message": f"{unit} is not one of the organisation's units: choose one from the "
+            "list, or add it in Admin › Organisation and units",
+        },
+    )
 
 
 def _within_your_reach(
@@ -19498,12 +20006,15 @@ async def invite_person_route(
     identity_admin: IdentityAdminDep,
     custom_roles: CustomRolesDep,
     handling_scheme: HandlingSchemeDep,
+    units: OrgUnitsDep,
     audit: AuditDep,
 ) -> SignInDelivery:
     """A new person (ADR-114 Amendment 5). The one-time code, when there is one, is in this answer
     only — never in the audit record, never stored. ADR-145 Amendment 5: no role whose rights the
-    inviter may not give (`_may_give`), before the identity provider is asked."""
+    inviter may not give (`_may_give`), before the identity provider is asked. R89: their unit is
+    one on the organisation's list (`_unit_on_the_list`)."""
     _within_your_reach(principal, body, handling_scheme)
+    await _unit_on_the_list(body.org_unit, units)
     try:
         _may_give(principal, body.roles, [], await custom_roles.current_rights())
     except RoleRefused as error:
@@ -19565,9 +20076,10 @@ async def set_guest_sign_in_route(
         current = await custom_roles.current_rights()  # fresh under the lock, as disabling reads it
         if not body.admitted:
             try:
-                leaves_no_people_manager(
-                    [p for p in await admin.list_people() if not p.guest], current
-                )
+                everyone = await admin.list_people()
+                members = [p for p in everyone if not p.guest]
+                leaves_no_people_manager(members, current)
+                leaves_no_organisation_manager(everyone, current, members, current)
             except RoleRefused as error:
                 raise _role_refused(error) from None
         before = await admin.set_guests_admitted(body.admitted, principal.id)
@@ -19623,9 +20135,12 @@ async def set_person_access_route(
     principal: PrincipalDep,
     identity_admin: IdentityAdminDep,
     handling_scheme: HandlingSchemeDep,
+    units: OrgUnitsDep,
     audit: AuditDep,
 ) -> PersonAccount:
-    """A person's clearance, unit and receivable handling codes — none above the administrator's."""
+    """A person's clearance, unit and receivable handling codes — none above the administrator's,
+    and the unit one on the organisation's list (R89, `_unit_on_the_list`)."""
+    await _unit_on_the_list(body.org_unit, units)
     if isinstance(identity_admin, EntraPeopleAdmin):
         # ADR-148 Amendment 15: on Entra ID, only the values the claim mapping sources from the
         # administrator, within the setter's own as the people store holds them (rule 3), audited
@@ -19684,10 +20199,11 @@ async def disable_person_route(
         current = await custom_roles.current_rights()
         # The lock-out, read fresh under the lock (the caller's own token may be stale).
         try:
-            leaves_no_people_manager(
-                [p.model_copy(update={"enabled": False}) if p.id == user_id else p for p in people],
-                current,
-            )
+            disabled = [
+                p.model_copy(update={"enabled": False}) if p.id == user_id else p for p in people
+            ]
+            leaves_no_people_manager(disabled, current)
+            leaves_no_organisation_manager(people, current, disabled, current)
         except RoleRefused as error:
             raise _role_refused(error) from None
         holders = {
@@ -19821,9 +20337,10 @@ async def remove_person_route(
     async with custom_roles.people_lock():
         current = await custom_roles.current_rights()
         try:
-            leaves_no_people_manager(
-                [p for p in await identity_admin.list_people() if p.id != user_id], current
-            )
+            everyone = await identity_admin.list_people()
+            remaining = [p for p in everyone if p.id != user_id]
+            leaves_no_people_manager(remaining, current)
+            leaves_no_organisation_manager(everyone, current, remaining, current)
             teams_now = await custom_roles.teams(_today())
             if led := [t for t in teams_now if user_id in (t.lead, t.cover)]:
                 raise RoleRefused(
@@ -19909,20 +20426,151 @@ async def list_demo_packs_route(
     return listed
 
 
+class DashboardCaseChoice(BaseModel):
+    """A case of the dashboard's unit, and whether it is chosen for the dashboard to pull: its name
+    and nothing inside it (ADR-052 Amendment 14)."""
+
+    id: str
+    name: str
+    chosen: bool
+
+
+class DashboardCasesInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    case_ids: list[str] = Field(max_length=500)
+
+
+async def _dashboard_of_your_unit(
+    client_id: str, principal: Principal, identity_admin: PeopleDirectory
+) -> DashboardIdentity:
+    """The dashboard identity named, when it is of the administrator's own unit; another unit's,
+    and one that is not registered, are the same 404 (rule 3)."""
+    found = next((d for d in await identity_admin.list_dashboards() if d.client_id == client_id),
+                 None)  # fmt: skip
+    if found is None or not unit_among(found.org_unit, principal):
+        raise HTTPException(status_code=404, detail={"error": "dashboard_not_found"})
+    return found
+
+
+async def _cases_read(
+    dashboard: DashboardIdentity, principal: Principal, investigations: InvestigationStore
+) -> list[str] | None:
+    """The live cases chosen for a dashboard, by name, newest first, when it is of the reader's own
+    unit (the cases route's gate, `_dashboard_of_your_unit`); None for another unit's, so that the
+    list says neither its cases nor how many (FE10; rules 3 and 7)."""
+    if not unit_among(dashboard.org_unit, principal):
+        return None
+    return await investigations.dashboard_cases_read(dashboard.account_id, principal)
+
+
+@app.get(
+    "/v1/admin/dashboards/{client_id}",
+    dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))],
+)
+async def read_dashboard_route(
+    client_id: str,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> DashboardIdentity:
+    """One dashboard of the administrator's own unit: its clearance, its unit and the cases it reads
+    (FE10, for the page that chooses them). Another unit's, and one that is not registered, are the
+    same 404 (rule 3)."""
+    dashboard = await _dashboard_of_your_unit(client_id, principal, identity_admin)
+    read = dashboard.model_copy(
+        update={"cases_read": await _cases_read(dashboard, principal, investigations)}
+    )
+    await audit.record(principal=principal, action="read_dashboard",
+                       resolved_query={"client_id": client_id}, result_cardinality=1)  # fmt: skip
+    return read
+
+
+@app.get(
+    "/v1/admin/dashboards/{client_id}/cases",
+    dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))],
+)
+async def dashboard_cases_route(
+    client_id: str,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> list[DashboardCaseChoice]:
+    """Admin › Dashboards (the owner's answer to Q2, ADR-052 Amendment 14): every live case of the
+    dashboard's unit, newest first, each chosen or not for it to pull."""
+    dashboard = await _dashboard_of_your_unit(client_id, principal, identity_admin)
+    chosen = await investigations.dashboard_choices(dashboard.account_id)
+    unit = [dashboard.org_unit] if dashboard.org_unit else []
+    rows = [
+        DashboardCaseChoice(id=case.id, name=case.name, chosen=case.id in chosen)
+        for case, _ in await investigations.admin_cases_of(unit)
+    ]
+    await audit.record(principal=principal, action="read_dashboard_cases",
+                       resolved_query={"client_id": client_id},
+                       result_cardinality=len(rows))  # fmt: skip
+    return rows
+
+
+@app.put(
+    "/v1/admin/dashboards/{client_id}/cases",
+    dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))],
+)
+async def choose_dashboard_cases_route(
+    client_id: str,
+    body: DashboardCasesInput,
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+) -> list[DashboardCaseChoice]:
+    """The cases a dashboard pulls, set whole by an administrator of its unit: each a live case of
+    its unit, or the whole choice is refused (422 `case_refused`, one answer for another unit's, a
+    removed one and one that does not exist) with nothing changed. The dashboard then lists and
+    opens exactly those, at Viewer, and report-sync pulls them. Audited as
+    `choose_dashboard_cases`."""
+    dashboard = await _dashboard_of_your_unit(client_id, principal, identity_admin)
+    unit = [dashboard.org_unit] if dashboard.org_unit else []
+    try:
+        chosen = await investigations.choose_dashboard_cases(
+            dashboard.account_id, body.case_ids, unit, by=principal
+        )
+    except DashboardCaseRefusedError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "case_refused",
+                "message": "a dashboard pulls only open cases of its own unit",
+            },
+        ) from None
+    await audit.record(principal=principal, action="choose_dashboard_cases",
+                       resolved_query={"client_id": client_id, "case_ids": chosen},
+                       result_cardinality=len(chosen))  # fmt: skip
+    return [
+        DashboardCaseChoice(id=case.id, name=case.name, chosen=case.id in set(chosen))
+        for case, _ in await investigations.admin_cases_of(unit)
+    ]
+
+
 @app.get("/v1/admin/dashboards", dependencies=[Depends(require_right(Right.MANAGE_DASHBOARDS))])
 async def list_dashboards_route(
     principal: PrincipalDep,
     identity_admin: IdentityAdminDep,
     freshness: ReportFreshnessDep,
+    investigations: InvestigationsDep,
     audit: AuditDep,
 ) -> list[DashboardIdentity]:
     """Each dashboard identity, with how fresh its figures are in the reporting mart (aggregates
-    only: never which cases it reads)."""
+    only), and for a dashboard of the reader's own unit the cases chosen for it, by name (FE10:
+    another unit's says neither which nor how many; never a case id)."""
     pulled = await freshness.by_dashboard()
-    dashboards = [
-        d.model_copy(update=pulled[d.client_id].model_dump()) if d.client_id in pulled else d
-        for d in await identity_admin.list_dashboards()
-    ]
+    dashboards = []
+    for d in await identity_admin.list_dashboards():
+        fresh = d.model_copy(update=pulled[d.client_id].model_dump()) if d.client_id in pulled else d
+        dashboards.append(fresh.model_copy(
+            update={"cases_read": await _cases_read(d, principal, investigations)}
+        ))  # fmt: skip
     await audit.record(principal=principal, action="list_dashboards", resolved_query={},
                        result_cardinality=len(dashboards))  # fmt: skip
     return dashboards
@@ -19962,6 +20610,14 @@ async def register_dashboard_route(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"error": "dashboard_above_your_clearance", "clearance": body.clearance},
+        )
+    # Only for one of the administrator's own units (rule 3; the conductor, 6 December 2026): an
+    # identity in another unit is one they could then neither choose cases for nor remove.
+    # Refused before the identity provider is asked.
+    if not unit_among(body.org_unit, principal):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"error": "dashboard_outside_your_unit", "org_unit": body.org_unit},
         )
     made = await identity_admin.create_dashboard(
         body.name, clearance=body.clearance, org_unit=body.org_unit,
@@ -20045,6 +20701,11 @@ async def remove_dashboard_route(
     Whichever step fails after the stamp, the removal is audited once, and the row names what
     completed."""
     registered = [d for d in await identity_admin.list_dashboards() if d.client_id == client_id]
+    # Another unit's dashboard is the cases route's 404, before anything is revoked or stamped (rule
+    # 3). One with no unit is nobody's and any holder of the right may remove it, so that a legacy
+    # identity is never left that nobody can remove.
+    if any(d.org_unit is not None and not unit_among(d.org_unit, principal) for d in registered):
+        raise HTTPException(status_code=404, detail={"error": "dashboard_not_found"})
     revoked = [
         case
         for d in registered
@@ -21111,7 +21772,7 @@ async def system_status_route(
 
 @app.get(
     "/v1/investigations/{investigation_id}/events/holders",
-    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+    dependencies=[Depends(require_case_read())],
 )
 async def case_event_holders_route(
     investigation: InvestigationViewerDep,
@@ -22201,7 +22862,10 @@ async def _dashboard_exists(request: Request, exc: DashboardExistsError) -> JSON
 
 
 @app.get("/v1/me")
-async def me_route(principal: PrincipalDep) -> MeResponse:
+async def me_route(
+    principal: PrincipalDep,
+    welcome: Annotated[welcome_module.WelcomeStore | None, Depends(get_welcome)],
+) -> MeResponse:
     """ADR-148 Amendment 8: the signed-in person's own principal, as `principal_auth` resolved it,
     which the Glass shows and gates its places on, never a claim of the token (on Entra ID a token's
     `roles` are app roles, not ours). Their own fields only: no other person's, and no count."""
@@ -22211,6 +22875,8 @@ async def me_route(principal: PrincipalDep) -> MeResponse:
         org_unit=principal.org_unit,
         roles=list(principal.roles),
         receivable_handling_codes=list(principal.receivable_handling_codes),
+        # FC16: their own Welcome flag, so the home page needs no read of its own.
+        welcome_seen=None if welcome is None else await welcome.seen_at(principal.id) is not None,
     )
 
 
@@ -22260,11 +22926,56 @@ async def record_session_event(
     return SessionEventResponse(recorded=recorded)
 
 
+WELCOME_UNAVAILABLE = {"error": "welcome_unavailable"}
+
+
+@app.get("/v1/me/welcome", response_model=WelcomeState)
+async def my_welcome_route(
+    principal: PrincipalDep,
+    store: Annotated[welcome_module.WelcomeStore | None, Depends(get_welcome)],
+) -> Any:
+    """FC16 (R100: "a Welcome page for a first sign-in, by role, reopened from Help"): whether
+    the signed-in person has seen the Welcome page, and when they first did. Their own flag
+    alone, by the principal's id; every signed-in person reaches it, whatever their rights. 503
+    `welcome_unavailable` when the store cannot be read: the page service then sends no one to
+    it."""
+    if store is None:
+        return JSONResponse(status_code=503, content=WELCOME_UNAVAILABLE)
+    seen_at = await store.seen_at(principal.id)
+    return WelcomeState(seen=seen_at is not None, seen_at=seen_at)
+
+
+@app.post("/v1/me/welcome/seen", response_model=WelcomeState)
+async def mark_my_welcome_seen_route(
+    principal: PrincipalDep,
+    store: Annotated[welcome_module.WelcomeStore | None, Depends(get_welcome)],
+) -> Any:
+    """FC16: marks the Welcome page seen for the signed-in person, once (a second mark keeps the
+    first time). It takes no body: whom it marks is the principal, never a field a request
+    names (rule 3)."""
+    if store is None:
+        return JSONResponse(status_code=503, content=WELCOME_UNAVAILABLE)
+    seen_at = await store.mark_seen(principal.id)
+    return WelcomeState(seen=True, seen_at=seen_at)
+
+
 @app.get("/v1/me/rights")
 async def my_rights_route(principal: PrincipalDep) -> RightsResponse:
     """ADR-112: what the signed-in person may do, so the Glass and the Studio leave out what they
     would only refuse. Not a gate — every route still checks its own right."""
-    return RightsResponse(rights=sorted(rights_for(principal.roles)))
+    # B2 FC13 (R101): the menu's order, for the frame; a store that cannot be read leaves the
+    # default order. A person who holds no right is offered no place, and is sent no order either.
+    held = sorted(rights_for(principal.roles))
+    if not held:
+        return RightsResponse(rights=held)
+    places = getattr(app.state, "places_shown", None)
+    try:
+        # Never held up by it: every page reads the rights, so a store slow to answer leaves the
+        # default order at once.
+        order = await asyncio.wait_for(places.order(), timeout=1.0) if places is not None else None
+    except Exception:
+        order = None
+    return RightsResponse(rights=held, place_order=list(order or places_shown_module.PLACE_ORDER))
 
 
 async def require_guide_place(guide: str, principal: PrincipalDep) -> guide_files.Guide:
@@ -23081,7 +23792,7 @@ async def _admin_dataset_of_own_unit(
     dataset for an administrator with no unit, is answered exactly as for no dataset (the same 404),
     so its existence is not told (rule 3); the caller reads and changes nothing before this."""
     dataset = await _admin_dataset_of(datasets, dataset_id)
-    if principal.org_unit is None or dataset.owning_unit != principal.org_unit:
+    if not unit_among(dataset.owning_unit, principal):
         raise UnknownDatasetEgressError(dataset_id)
     return dataset
 

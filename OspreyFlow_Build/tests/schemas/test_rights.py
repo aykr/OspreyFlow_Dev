@@ -21,7 +21,9 @@ U = "rule_author"
 
 #: ADR-112's rights table, by right: which of the four roles hold it.
 TABLE: dict[str, set[str]] = {
-    "create_case": {A, D}, "share_case": {A, D, M}, "remove_case": {A, M},
+    # R90 (ADR-112 Amendment 9): `share_case` is gone; an Analyst and a Data engineer work every
+    # case of their unit, a Reports viewer reads every one.
+    "create_case": {A, D}, "work_cases": {A, D}, "read_cases": {R}, "remove_case": {A, M},
     "export": {A}, "export_override": {A},
     "investigate": {A, D}, "edit_graph": {A}, "confirm_inferred": {A}, "extract_files": {A},
     "resolve_entities": {A}, "record_assessment": {A}, "ask_model": {A}, "run_analysis": {A, D},
@@ -47,6 +49,8 @@ TABLE: dict[str, set[str]] = {
     "read_store_commands": set(),
     "read_reports": {A, D, R}, "read_report_feed": {R}, "read_data_feeds": {A, D, R},
     "administer_system": {M}, "manage_people": {M}, "manage_dashboards": {M},
+    # C3 (R101): no built-in role holds it; the first administrator is given it at install.
+    "manage_organisation": set(),
     "operate_schedules": {D, M}, "manage_ontology": {M}, "manage_geospatial": {M},
     "read_audit": {M}, "read_export_ledger": {M},
     # ADR-112 Amendment 7 (A9): model engines, each job's model and their keys.
@@ -54,11 +58,13 @@ TABLE: dict[str, set[str]] = {
 }  # fmt: skip
 
 
-def test_there_are_fifty_three_rights_and_the_table_names_each_once() -> None:
+def test_there_are_fifty_five_rights_and_the_table_names_each_once() -> None:
     """Fifty-two until L3.2 removed `branch_case` with its routes (ADR-144 Amendment 1); fifty-two
     again with `write_sql_transforms` (ADR-112 Amendment 8, phase 8); fifty-three with
-    `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5)."""
-    assert len(Right) == 53
+    `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5); fifty-four with R90's
+    `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9); fifty-five with
+    C3's `manage_organisation` (the owner's ruling R101)."""
+    assert len(Right) == 55
     assert set(TABLE) == {r.value for r in Right}
 
 
@@ -70,8 +76,17 @@ def test_each_role_holds_exactly_its_column_of_the_table() -> None:
 
 
 def test_a_reports_viewer_can_change_nothing() -> None:
-    assert {r.value for r in rights_for([R])} == {"read_alert_queue", "read_reports", "read_report_feed",
-                                                   "read_data_feeds"}  # fmt: skip
+    """R90: a Reports viewer reads cases (`read_cases`) and reports, and holds no right that changes
+    anything."""
+    assert {r.value for r in rights_for([R])} == {"read_cases", "read_alert_queue", "read_reports",
+                                                   "read_report_feed", "read_data_feeds"}  # fmt: skip
+
+
+def test_nobody_shares_a_case_one_person_at_a_time() -> None:
+    """R90: no right shares a case; a stored custom role or single grant naming `share_case`
+    confers nothing."""
+    assert "share_case" not in {r.value for r in Right}
+    assert rights_for(["right:share_case"]) == frozenset()
 
 
 def test_an_administrator_holds_no_right_to_investigate() -> None:
@@ -143,5 +158,5 @@ def test_the_administration_rights_are_the_a_rights() -> None:
     from schemas.rights import ADMINISTRATION_RIGHTS
 
     assert {r.value for r in ADMINISTRATION_RIGHTS} == {
-        "administer_system", "manage_people", "manage_dashboards", "operate_schedules",
+        "administer_system", "manage_people", "manage_organisation", "manage_dashboards", "operate_schedules",
         "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"}  # fmt: skip

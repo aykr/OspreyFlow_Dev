@@ -1,0 +1,21 @@
+{#- radioCards (0.7.5, the C3 review's M3; FE8's map choice): radios drawn as cards, each a picture and words in its label, so a page
+    writes no raw <input> (REQ-001, REQ-011; seam S2e). One choice per name, chosen by its label or the arrow keys, sent with the form
+    and needing no script.
+    name; legend (a legend of the fieldset's own) or labelledBy (the id of the page's heading that names the choice); error and errorId
+    (the problem, said in the fieldset and tied to it, after a visually hidden "Error:" as GOV.UK's radios say it); block (the page's own class for the cards, which its stylesheet draws:
+    `<block>s` on the fieldset, `<block>` on each card, `<block>__input` and `<block>__label`); items [{ value, id, checked, html (the
+    label's content, the page's own markup, already escaped) }]. -#}
+{% macro radioCards(p) -%}
+{#- N3: a fieldset with no name is not drawn at all: a legend of its own or a heading that labels it is required. -#}
+{% if p.legend or p.labelledBy %}
+{% set block = p.block or "radio-card" %}
+<fieldset class="{{ block }}s"{% if p.labelledBy and not p.legend %} aria-labelledby="{{ p.labelledBy }}"{% endif %}{% if p.error %} aria-describedby="{{ p.errorId or (p.name + '-error') }}"{% endif %}>
+{% if p.legend %}<legend>{{ p.legend }}</legend>
+{% endif %}{% if p.error %}<p class="{{ block }}s__error" id="{{ p.errorId or (p.name + '-error') }}"><span class="govuk-visually-hidden">Error:</span> {{ p.error }}</p>
+{% endif %}{% for i in p.items %}<div class="{{ block }}">
+<input class="{{ block }}__input" type="radio" id="{{ i.id }}" name="{{ p.name }}" value="{{ i.value }}"{% if i.checked %} checked{% endif %}>
+<label class="{{ block }}__label" for="{{ i.id }}">{{ i.html | safe }}</label>
+</div>
+{% endfor %}</fieldset>
+{% endif %}
+{%- endmacro %}

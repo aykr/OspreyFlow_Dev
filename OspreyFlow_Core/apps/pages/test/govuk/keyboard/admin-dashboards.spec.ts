@@ -64,10 +64,10 @@ async function openDashboards(page: import("@playwright/test").Page, base: strin
 }
 
 test.describe("Admin › Dashboard identities with scripts", () => {
-  test("DI11: Register a dashboard by keyboard: the link by Enter, its fields typed, a clearance by the arrow keys, Register by Enter, its secret's page shown", async ({ page }) => {
+  test("DI11: Register a dashboard by keyboard: its green button (a link) by Enter, its fields typed, a clearance by the arrow keys, Register by Enter, its secret's page shown", async ({ page }) => {
     await withDashboards(async (base) => {
       await openDashboards(page, base);
-      await page.getByRole("link", { name: "Register a dashboard" }).focus();
+      await page.getByRole("button", { name: "Register a dashboard" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Register a dashboard");
       await page.getByRole("textbox", { name: "Name" }).focus();

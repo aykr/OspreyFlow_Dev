@@ -4,6 +4,7 @@
  * public read's answer is read strictly, key by key, and anything else in it is never drawn. Plain words, British English.
  */
 
+import { SERVICE } from "../serviceName.js";
 import { readWider } from "../appearance.js";
 
 export const PHASES = [
@@ -17,7 +18,7 @@ export const ADMIN_THEMES_WORDS = {
   title: "Admin: Themes",
   facts: "Set when the deployment is set up",
   brand: (brand: "ospreyflow" | "govuk"): string =>
-    `${brand === "govuk" ? "The look is the GOV.UK theme." : "The look is the OspreyFlow theme."} It is changed when the deployment is set up again.`,
+    `${brand === "govuk" ? "The look is the GOV.UK theme." : `The look is the ${SERVICE} theme.`} It is changed when the deployment is set up again.`,
   identity: (on: boolean): string =>
     `${on ? "The GOV.UK identity is on." : "The GOV.UK identity is off."} It is changed when the deployment is set up again.`,
   names: "Names and wording",
@@ -48,6 +49,9 @@ export const ADMIN_THEMES_WORDS = {
   save: "Save",
   signInNote: "The sign-in page shows this after the deployment is next restarted.",
   saved: "Themes saved.",
+  // The adviser's answer (b), 6 December 2026 (FC17 part 3): the Conduit holds no right over the sign-in realm, so a new name reaches
+  // the sign-in page and the emails when an operator runs the command that writes them from the setting in force.
+  signInLater: "The sign-in page and the emails take the new name when an operator runs ospreyflow repair-sign-in.",
   logo: "Logo",
   logoNone: "No logo is set.",
   logoInUse: (kind: "png" | "svg"): string => `${kind === "png" ? "A PNG" : "An SVG"} logo is in use.`,

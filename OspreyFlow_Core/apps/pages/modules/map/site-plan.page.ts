@@ -15,18 +15,24 @@
 // `data-pitch`). A turn moves the camera alone: the picture's corners are its source's, never recomputed from the screen. MapLibre's own
 // keys (Shift and the arrows) turn and tilt the focused map as well.
 //
+// ADD A SITE'S MAPS (0.7.5 group 4, task FE8; the final prototype's `mapx`), loaded by `maps-sites.njk` with scripts on. Step 3 (`site-pin`):
+// the map beside the plan, centred on the points placed so far or on the archive's own centre; a click places the next point with no
+// place on the map yet, writing its latitude and longitude into that point's field (the field a keyboard reader types), and the counts
+// and a status line say so. The container says the points shown (`data-pins`) and, once idle, its centre (`data-centre`). Step 4
+// (`site-check`): the site page's own drawing above, at the four corners the fit worked out from the three points.
+//
 // No inline style attribute and no markup written as a string (decision 3): the one CSSOM write is `setMapHeight`, the named helper.
 import type { StyleSpecification } from "maplibre-gl";
 import { computeGridCells } from "@ospreyflow/glass-shared";
 import type { ControlQuad } from "@ospreyflow/glass-shared";
 
-import { BASEMAP_SOURCE, basemapLayers } from "./caseMapLogic.js";
+import { BASEMAP_SOURCE, archiveCentre, basemapLayers } from "./caseMapLogic.js";
 import { ERROR_VALUE, READY_ATTRIBUTE, mountMap } from "./index.js";
 import { TURN_STEP, withTurn, wrap360 } from "./siteTurn.js";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 interface PageData {
-  page: string;
+  page: "site-plan" | "site-check";
   basemap: string | null;
   worker: string;
   image: string;
@@ -40,17 +46,41 @@ interface PageData {
   words: { mapLabel: string; mapFailed: string };
 }
 
+/** Step 3's map (B2 FE8): the points placed on the map so far, by number. */
+interface PinData {
+  page: "site-pin";
+  basemap: string | null;
+  worker: string;
+  placed: { n: number; lat: number; lon: number }[];
+  /** `placed` holds `{n}`, the point's number. */
+  words: { mapLabel: string; mapFailed: string; placed: string; allPlaced: string };
+}
+
+/** Each page's region, map container and status line. */
+const ELEMENTS = {
+  "site-plan": { region: "site-plan-map", container: "site-map", status: "site-plan-status" },
+  "site-check": { region: "site-check-map", container: "site-check-canvas", status: "site-check-status" },
+  "site-pin": { region: "site-pin-map", container: "site-pin-canvas", status: "site-pin-status" },
+} as const;
+
 const MAP_HEIGHT_PX = 480;
+/** Add a site's maps sit beside the plan, at about its height (B2 FE8). */
+const STEP_MAP_HEIGHT_PX = 320;
+/** The points a site is placed by (step 3), and how a place on the map is written into a point's field. */
+const POINT_COUNT = 3;
+const DECIMALS = 6;
+const PIN_ZOOM = 15;
 function setMapHeight(element: HTMLElement, pixels: number): void {
   element.style.height = `${pixels}px`;
 }
 
-function pageData(): PageData | undefined {
+function pageData(): PageData | PinData | undefined {
   const block = document.getElementById("page-data");
   if (!block) return undefined;
   try {
-    const data = JSON.parse(block.textContent ?? "") as PageData;
-    return data.page === "site-plan" && Array.isArray(data.points) && data.points.length === 4 ? data : undefined;
+    const data = JSON.parse(block.textContent ?? "") as PageData | PinData;
+    if (data.page === "site-pin") return Array.isArray(data.placed) ? data : undefined;
+    return (data.page === "site-plan" || data.page === "site-check") && Array.isArray(data.points) && data.points.length === 4 ? data : undefined;
   } catch {
     return undefined;
   }
@@ -131,14 +161,151 @@ function wireTurns(region: HTMLElement, container: HTMLElement, map: MapLibreMap
   }
 }
 
-async function start(): Promise<void> {
-  const data = pageData();
-  const region = document.getElementById("site-plan-map");
-  const container = document.getElementById("site-map");
-  const status = document.getElementById("site-plan-status");
-  if (!data || !region || !container || !status) return;
+// ------------------------------------------------------------------------------------------------ step 3: a click places a point
+
+/** A point's field for its place on the map, `p<n>where`, in step 3's form. */
+function whereField(n: number): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>(`#site-pin input[name="p${n}where"]`);
+}
+
+/** A field's place, read as the server reads it ("51.4416, -1.1612"); `undefined` for one that does not read as a place. */
+function placeOf(text: string): { lat: number; lon: number } | undefined {
+  const match = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
+  if (!match) return undefined;
+  const lat = Number(match[1]);
+  const lon = Number(match[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : undefined;
+}
+
+/** The points with a place on the map, read from the fields as they stand: what is typed is what is shown. */
+function placedNow(): { n: number; lat: number; lon: number }[] {
+  const placed: { n: number; lat: number; lon: number }[] = [];
+  for (let n = 1; n <= POINT_COUNT; n += 1) {
+    const at = placeOf(whereField(n)?.value ?? "");
+    if (at) placed.push({ n, ...at });
+  }
+  return placed;
+}
+
+function pinsOf(placed: { n: number; lat: number; lon: number }[]): GeoJSON.FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: placed.map((p) => ({ type: "Feature", properties: { n: p.n }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })),
+  };
+}
+
+function pinStyle(data: PinData, origin: string, hasBasemap: boolean): StyleSpecification {
+  const layers = hasBasemap ? basemapLayers(tokenValue) : basemapLayers(tokenValue).slice(0, 1);
+  return {
+    version: 8,
+    sources: {
+      ...(hasBasemap ? { [BASEMAP_SOURCE]: { type: "vector", url: `pmtiles://${origin}${data.basemap}` } } : {}),
+      pins: { type: "geojson", data: pinsOf(data.placed) },
+    },
+    layers: [
+      ...layers,
+      {
+        id: "site-pin-points",
+        type: "circle",
+        source: "pins",
+        paint: { "circle-radius": 7, "circle-color": tokenValue("ch-rose"), "circle-stroke-color": tokenValue("map-place-edge"), "circle-stroke-width": 2 },
+      },
+    ] as StyleSpecification["layers"],
+  } as StyleSpecification;
+}
+
+/** The step's counts, as the server writes them, from the fields as they stand. */
+function sayCounts(): void {
+  const counts = document.getElementById("site-pin-counts");
+  if (!counts) return;
+  let onPlan = 0;
+  for (let n = 1; n <= POINT_COUNT; n += 1) {
+    const x = document.querySelector<HTMLInputElement>(`#site-pin input[name="p${n}x"]`)?.value.trim() ?? "";
+    const y = document.querySelector<HTMLInputElement>(`#site-pin input[name="p${n}y"]`)?.value.trim() ?? "";
+    if (x !== "" && y !== "") onPlan += 1;
+  }
+  counts.textContent = `${onPlan} of ${POINT_COUNT} on the plan, ${placedNow().length} of ${POINT_COUNT} on the map.`;
+}
+
+async function startPin(data: PinData): Promise<void> {
+  const ids = ELEMENTS["site-pin"];
+  const region = document.getElementById(ids.region);
+  const container = document.getElementById(ids.container);
+  const status = document.getElementById(ids.status);
+  if (!region || !container || !status) return;
   region.hidden = false;
-  setMapHeight(container, MAP_HEIGHT_PX);
+  setMapHeight(container, STEP_MAP_HEIGHT_PX);
+  const header = data.basemap ? await basemapHeader(data.basemap) : undefined;
+  try {
+    const handle = mountMap(container, pinStyle(data, window.location.origin, header !== undefined), { workerUrl: data.worker });
+    const map = handle.map;
+    map.getCanvas().setAttribute("aria-label", data.words.mapLabel);
+    const show = (): void => {
+      const placed = placedNow();
+      const source = map.getSource("pins") as unknown as { setData?: (d: GeoJSON.FeatureCollection) => void } | undefined;
+      source?.setData?.(pinsOf(placed));
+      container.setAttribute("data-pins", String(placed.length));
+      sayCounts();
+    };
+    const recordCentre = (): void => {
+      const centre = map.getCenter();
+      container.setAttribute("data-centre", `${centre.lng.toFixed(DECIMALS)},${centre.lat.toFixed(DECIMALS)}`);
+    };
+    map.once("load", () => {
+      // The points placed so far, else the archive's own centre: where the site is likely to be.
+      if (data.placed.length > 0) {
+        const lons = data.placed.map((p) => p.lon);
+        const lats = data.placed.map((p) => p.lat);
+        map.jumpTo({ center: [(Math.min(...lons) + Math.max(...lons)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2], zoom: PIN_ZOOM });
+      } else {
+        const archive = header ? archiveCentre(header) : undefined;
+        if (archive) map.jumpTo({ center: [archive.lng, archive.lat], zoom: Math.max(archive.zoom, PIN_ZOOM) });
+      }
+      show();
+    });
+    map.on("idle", recordCentre);
+    map.on("moveend", recordCentre);
+    map.on("click", (event) => {
+      let next = 0;
+      for (let n = 1; n <= POINT_COUNT && next === 0; n += 1) if (placeOf(whereField(n)?.value ?? "") === undefined) next = n;
+      if (next === 0) {
+        status.textContent = data.words.allPlaced;
+        return;
+      }
+      const field = whereField(next);
+      if (!field) return;
+      field.value = `${event.lngLat.lat.toFixed(DECIMALS)}, ${event.lngLat.lng.toFixed(DECIMALS)}`;
+      status.textContent = data.words.placed.replace("{n}", String(next));
+      show();
+    });
+    // What is typed is shown as well: a field changed by hand moves its point.
+    for (let n = 1; n <= POINT_COUNT; n += 1) whereField(n)?.addEventListener("change", show);
+    new MutationObserver(() => {
+      if (container.getAttribute(READY_ATTRIBUTE) === ERROR_VALUE) {
+        status.textContent = data.words.mapFailed;
+        status.setAttribute("role", "alert");
+      }
+    }).observe(container, { attributes: true, attributeFilter: [READY_ATTRIBUTE] });
+  } catch {
+    status.textContent = data.words.mapFailed;
+    status.setAttribute("role", "alert");
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ the plan over the map
+
+async function start(): Promise<void> {
+  const found = pageData();
+  if (!found) return;
+  if (found.page === "site-pin") return startPin(found);
+  const data = found;
+  const ids = ELEMENTS[data.page];
+  const region = document.getElementById(ids.region);
+  const container = document.getElementById(ids.container);
+  const status = document.getElementById(ids.status);
+  if (!region || !container || !status) return;
+  region.hidden = false;
+  setMapHeight(container, data.page === "site-check" ? STEP_MAP_HEIGHT_PX : MAP_HEIGHT_PX);
   const header = data.basemap ? await basemapHeader(data.basemap) : undefined;
   try {
     const handle = mountMap(container, styleOf(data, window.location.origin, header !== undefined), { workerUrl: data.worker });

@@ -127,7 +127,8 @@ class SignInDelivery(BaseModel):
 
 class DashboardIdentity(BaseModel):
     client_id: str
-    #: The identity's account id — what a case Author grants Viewer to.
+    #: The identity's account id — what Admin › Dashboards chooses cases for (ADR-052 Amendment
+    #: 14).
     account_id: str
     #: Its name, a slug: on Keycloak what follows `osprey-dashboard-` in its client id; on Entra ID
     #: the name it was registered by, one a tenant (ADR-148 Amendment 10). Superset's embedding
@@ -149,6 +150,10 @@ class DashboardIdentity(BaseModel):
     #: has not yet finished deleting it, so the four figures above are left out (they would be
     #: worked out from rows the stamp hides). Removing it again finishes it.
     removal_pending: bool = False
+    #: The live cases chosen for it to read (ADR-052 Amendment 14), by name only, newest first, for
+    #: an administrator of its own unit; None for another unit's dashboard, which says neither which
+    #: cases it reads nor how many (FE10; rules 3 and 7). Never a case id.
+    cases_read: list[str] | None = None
 
 
 class RegisteredDashboard(BaseModel):

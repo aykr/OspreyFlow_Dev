@@ -47,7 +47,7 @@ from ontology.handling import load_uk_le_scheme
 from ontology.loader import load_default_ontology
 from schemas.domain import Handling, NodeWrite, Principal, Provenance, ProvenanceState, SourceRef
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import post_new_case
 
 UNIT = Principal(id="loader-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 #: This run's own names, identifiers and dataset, so a search finds this run's place alone and its
@@ -200,7 +200,7 @@ def world(
     try:
         place_id = _run(_plant())
         with TestClient(app) as client:
-            made = client.post("/v1/investigations", headers=headers, json=new_case())
+            made = post_new_case(client, headers)
             cases.append(made.json()["id"])
             _run(_give_case(cases[0]))
         yield {"app": app, "headers": headers, "case": cases[0], "place": place_id}

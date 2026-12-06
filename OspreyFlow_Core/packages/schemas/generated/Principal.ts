@@ -7,6 +7,7 @@ export type ReceivableHandlingCodes = string[];
 export type Roles = string[];
 export type Datasets = string[] | null;
 export type Routes = string[] | null;
+export type OrgUnitDeclared = boolean;
 
 /**
  * Resolved by the Conduit from the session token and passed into every
@@ -29,5 +30,6 @@ export interface Principal {
   roles?: Roles;
   datasets?: Datasets;
   routes?: Routes;
+  org_unit_declared?: OrgUnitDeclared;
   [k: string]: unknown;
 }

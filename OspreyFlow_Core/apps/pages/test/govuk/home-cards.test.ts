@@ -33,7 +33,7 @@ import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
 import { KEYBOARD_CASES } from "./casesServer.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 
 interface Stoppable {
   url: string;
@@ -226,10 +226,10 @@ describe("Home's cards (ruling R18)", () => {
 describe("Analyse networks' Continue (ruling R18)", () => {
   async function casesWorld() {
     const token = bearer();
-    const conduit = await casesConduit({
+    const conduit = await casesConduit(byRole({
       readers: [{ token, unit: "keyboard-unit", rights: ["investigate"], levels: { "k-harbour": "author", "k-ferry": "viewer" }, account: "acct-reader" }],
       cases: KEYBOARD_CASES,
-    });
+    }));
     fixtures.push(conduit);
     const { app, cookie } = await appOn(conduit.url, token);
     const glass = async (): Promise<Card | undefined> =>

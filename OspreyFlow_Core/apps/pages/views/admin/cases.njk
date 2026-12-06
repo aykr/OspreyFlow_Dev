@@ -1,0 +1,55 @@
+{#- Admin › Cases (the owner's ruling R90; ADR-052 Amendment 13; the prototype's screen, wave 2f): every case of the administrator's unit
+    as a table, with the dataset it reads, its unit and its Author ("No Author" flagged), each case a link to its page; a case's page says
+    who can work it and offers Change Author, a plain form choosing an Analyst of the unit who can sign in. Never anything inside a case.
+    Complete without a script; a refusal is said in the error summary and at the choice; a change done is said once. The words are
+    `server/views/adminCasesWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% from "ui/table.njk" import table %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/tag.njk" import tag %}
+{% from "ui/warning.njk" import warning %}
+{% block section %}
+{% if view.kind == "list" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<p>{{ words.lede }}</p>
+{% if view.rows.length %}
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for r in view.rows %}{% set rows = (rows.push([{ html: '<a href="' + (r.href | escape) + '">' + (r.name | escape) + '</a>' }, { text: r.dataset }, { text: r.unit }, { html: tag({ text: r.author, kind: "warning" }) if r.noAuthor else (r.author | escape) }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}
+<p>{{ words.noCaseYet }}</p>
+{% endif %}
+{% elif view.kind == "case" %}
+{% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem, href: "#account" }] }) }}
+{% endif %}<h2 id="case">{{ view.row.name }}</h2>
+{{ summaryList({ rows: [
+  { key: words.unit, value: view.row.unit },
+  { key: words.readsDataset, value: view.row.dataset },
+  { key: words.author, value: view.row.author },
+  { key: words.whoCanWork, value: words.who(view.row.unit) }
+] }) }}
+{% if view.row.noAuthor %}{{ warning({ text: words.stranded }) }}
+{% endif %}<h2 id="change">{{ words.changeHeading }}</h2>
+<form method="post" action="{{ sectionHref }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="author">
+<input type="hidden" name="case" value="{{ view.row.id }}">
+{% if view.candidates.length %}
+{{ radios({ name: "account", id: "account", legend: words.newAuthor, hint: words.changeHint(view.row.unit), items: view.candidates, error: view.problem }) }}
+{{ button({ text: words.change }) }}
+{% else %}
+<p>{{ words.noCandidate(view.row.unit) }}</p>
+{% endif %}
+</form>
+<p><a href="{{ sectionHref }}">{{ words.toCases }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+<p><a href="/admin">{{ words.back }}</a></p>
+{% endblock %}

@@ -10,7 +10,7 @@ import type { Page } from "@playwright/test";
 
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions } from "./askConduit.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { CasesConduit } from "./casesConduit.js";
 import type { Assets } from "./helpServer.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -116,13 +116,13 @@ async function oneConduit(conversation: string, rest: string): Promise<{ url: st
 export async function askConduits(token: string, key = "senior", options: Omit<AskConduitOptions, "readers"> = {}): Promise<{ url: string; ask: AskConduit; cases: CasesConduit; stop(): Promise<void> }> {
   const reader = WORLD.readers[key];
   const conversation = await askConduit({ ...options, readers: [{ token, key }] });
-  const cases = await casesConduit({
+  const cases = await casesConduit(byRole({
     // The reader's own account, so that the case's page offers share and delete on their own saved views (slice GA1d).
     readers: [{ token, unit: reader?.unit ?? WORLD.unit, rights: ["investigate"], levels: reader?.level ? { [WORLD.case_id]: reader.level } : {}, account: reader?.id ?? "" }],
     cases: [
       { id: WORLD.case_id, name: "Harbour watch", created_at: "2026-08-01T09:00:00Z", created_by: "acct-senior", owning_unit: WORLD.unit, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
     ],
-  });
+  }));
   const one = await oneConduit(conversation.url, cases.url);
   return {
     url: one.url,

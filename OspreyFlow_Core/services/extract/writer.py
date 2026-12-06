@@ -107,7 +107,9 @@ async def write_candidate(
         created_by=created_by,
         created_at=now,
     )
-    (node_id,) = await graph.upsert_nodes([write], tx)
+    # Created, never merged (the owner's A12 ruling of 5 December 2026): an accepted finding is a
+    # new node, and `insert_nodes` refuses an id already held, so an accept cannot change one.
+    (node_id,) = await graph.insert_nodes([write], tx)
     return node_id
 
 

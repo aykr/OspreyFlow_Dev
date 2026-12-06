@@ -81,6 +81,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "add_ingest_files",
           "ask_model",
@@ -108,9 +114,9 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       },
       "method": "GET",
@@ -716,6 +722,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "add_ingest_files",
           "ask_model",
@@ -743,9 +755,9 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       },
       "method": "GET",

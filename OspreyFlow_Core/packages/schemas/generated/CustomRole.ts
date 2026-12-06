@@ -5,7 +5,8 @@ export type Name = string;
 export type Version = number;
 export type Right =
   | "create_case"
-  | "share_case"
+  | "work_cases"
+  | "read_cases"
   | "remove_case"
   | "export"
   | "export_override"
@@ -50,6 +51,7 @@ export type Right =
   | "read_data_feeds"
   | "administer_system"
   | "manage_people"
+  | "manage_organisation"
   | "manage_dashboards"
   | "operate_schedules"
   | "manage_ontology"

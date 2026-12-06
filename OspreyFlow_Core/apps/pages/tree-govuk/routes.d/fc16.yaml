@@ -1,0 +1,3 @@
+# FC16's GOV.UK path (0.7.5 group 4, the Welcome page by role), read after `../routes.yaml` (`server/gathered.ts`).
+routes:
+  - /start

@@ -72,6 +72,7 @@ from schemas.admin import DatasetEgress, PromotionPolicy
 from schemas.dataset_model import DatasetOwnersMayBe, HomeCase
 from schemas.domain import Principal
 from schemas.rights import rights_for
+from schemas.units import unit_among, units_of
 
 MAX_DATASET_NAME = 200
 #: A composite names at least two datasets (one would be the dataset itself) and a bounded number.
@@ -265,6 +266,9 @@ class DatasetStore(Protocol):
     ) -> Dataset: ...
     # ADR-136 decision 2: every dataset, for the Admin area; the egress of some; setting it.
     async def list_all(self) -> list[Dataset]: ...
+    #: Admin › Organisation and units (R89, C3): how many datasets each unit holds, of the reader's
+    #: units, or of every unit for a holder of Manage the organisation (`every_unit`).
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]: ...
     #: The security batch's S8 (AD3h): the datasets one unit holds, the unit asked in the read.
     async def list_of_unit(self, unit: str) -> list[Dataset]: ...
     async def egress_of(self, dataset_ids: Sequence[str]) -> dict[str, Dataset]: ...
@@ -505,9 +509,11 @@ class InMemoryDatasetStore:
             )
         )
 
-    def _choosable(self, dataset_id: str, unit: str, *, kinds: Sequence[DatasetKind]) -> Dataset:
+    def _choosable(
+        self, dataset_id: str, principal: Principal, *, kinds: Sequence[DatasetKind]
+    ) -> Dataset:
         held = self.datasets.get(dataset_id)
-        if held is None or held.owning_unit != unit or held.kind not in kinds:
+        if held is None or not unit_among(held.owning_unit, principal) or held.kind not in kinds:
             raise DatasetRefusedError(dataset_id)
         return held
 
@@ -521,7 +527,7 @@ class InMemoryDatasetStore:
     ) -> Dataset:
         members = _members(member_ids)
         for member in members:
-            self._choosable(member, principal.org_unit, kinds=(SOURCE,))
+            self._choosable(member, principal, kinds=(SOURCE,))
         cleaned = self._free_name(principal.org_unit, _clean(name), suffix_if_taken=suffix_if_taken)
         return self.add(
             Dataset(
@@ -568,7 +574,7 @@ class InMemoryDatasetStore:
             (
                 d
                 for d in self._offered()
-                if named and d.owning_unit == reader.org_unit and d.kind != DRAWN
+                if named and unit_among(d.owning_unit, reader) and d.kind != DRAWN
             ),
             key=lambda d: d.name,
         )
@@ -688,7 +694,7 @@ class InMemoryDatasetStore:
         case_name: str | None = None,
     ) -> list[Dataset]:
         chosen = _one(dataset_ids)
-        self._choosable(chosen, principal.org_unit, kinds=(SOURCE, COMPOSITE))
+        self._choosable(chosen, principal, kinds=(SOURCE, COMPOSITE))
         self.cases[investigation_id] = [chosen]
         if investigation_id not in self.layer_reads:  # an unconverted case holds none
             await self.ensure_layer(
@@ -721,6 +727,14 @@ class InMemoryDatasetStore:
 
     async def list_all(self) -> list[Dataset]:
         return sorted(self._offered(), key=lambda d: (d.owning_unit, d.name))
+
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
+        units = set(principal.units)
+        counted: dict[str, int] = {}
+        for d in self._offered():
+            if every_unit or d.owning_unit in units:
+                counted[d.owning_unit] = counted.get(d.owning_unit, 0) + 1
+        return counted
 
     async def list_of_unit(self, unit: str) -> list[Dataset]:
         return sorted((d for d in self._offered() if d.owning_unit == unit), key=lambda d: d.name)
@@ -1033,9 +1047,9 @@ class PostgresDatasetStore:
     async def list_for(self, reader: Principal) -> list[Dataset]:
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                f"SELECT {_COLUMNS} FROM datasets d WHERE d.owning_unit = $1 AND $2::boolean "
-                f"AND {_OFFERED} AND d.kind <> 'drawn' ORDER BY d.name",
-                reader.org_unit,
+                f"SELECT {_COLUMNS} FROM datasets d WHERE d.owning_unit = ANY($1::text[]) "
+                f"AND $2::boolean AND {_OFFERED} AND d.kind <> 'drawn' ORDER BY d.name",
+                units_of(reader),
                 reads_dataset_names(reader),
             )
         return [_row(r) for r in rows]
@@ -1253,10 +1267,10 @@ class PostgresDatasetStore:
         members = _members(member_ids)
         async with self._pool.acquire() as conn:
             held = await conn.fetch(
-                "SELECT id FROM datasets WHERE id = ANY($1::text[]) AND owning_unit = $2 "
-                "AND kind = 'source'",
+                "SELECT id FROM datasets WHERE id = ANY($1::text[]) "
+                "AND owning_unit = ANY($2::text[]) AND kind = 'source'",
                 members,
-                principal.org_unit,
+                units_of(principal),
             )
         if {r["id"] for r in held} != set(members):
             raise DatasetRefusedError("not every member is one of this unit's datasets")
@@ -1305,10 +1319,10 @@ class PostgresDatasetStore:
         chosen = _one(dataset_ids)
         async with self._pool.acquire() as conn, conn.transaction():
             held = await conn.fetchval(
-                "SELECT 1 FROM datasets WHERE id = $1 AND owning_unit = $2 "
+                "SELECT 1 FROM datasets WHERE id = $1 AND owning_unit = ANY($2::text[]) "
                 "AND kind IN ('source', 'composite')",
                 chosen,
-                principal.org_unit,
+                units_of(principal),
             )
             if not held:
                 raise DatasetRefusedError("not one of this unit's datasets")
@@ -1337,14 +1351,28 @@ class PostgresDatasetStore:
             )
         return [_row(r) for r in rows]
 
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
+        """How many datasets (never an analyst layer) each unit holds, of the reader's units, or of
+        every unit for a holder of Manage the organisation: the units asked in the query's own
+        `WHERE` (rule 3; the C3 review's M1). A dataset carries a unit, and its highest marking is a
+        summary of its elements, not a gate on counting it."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT d.owning_unit, count(*) AS n FROM datasets d WHERE {_OFFERED} "
+                "AND ($2::boolean OR d.owning_unit = ANY($1::text[])) GROUP BY d.owning_unit",
+                principal.units,
+                every_unit,
+            )
+        return {r["owning_unit"]: int(r["n"]) for r in rows}
+
     async def list_of_unit(self, unit: str) -> list[Dataset]:
         """`list_all`, of one unit: the unit asked in the query's own `WHERE` (rule 3), so another
         unit's dataset is never read (the security batch's S8, AD3h)."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                f"SELECT {_COLUMNS} FROM datasets d WHERE d.owning_unit = $1 AND {_OFFERED} "
-                "ORDER BY d.name",
-                unit,
+                f"SELECT {_COLUMNS} FROM datasets d WHERE d.owning_unit = ANY($1::text[]) "
+                f"AND {_OFFERED} ORDER BY d.name",
+                [unit],
             )
         return [_row(r) for r in rows]
 

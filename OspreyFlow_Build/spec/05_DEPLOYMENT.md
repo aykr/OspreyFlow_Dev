@@ -213,10 +213,17 @@ asked for with no mail server ends on Keycloak's error page. Keycloak says "Inva
 password." for a locked account too, so the sign-in page's words name the rule. Registration
 writes these each time, since a kept realm never re-reads the file.
 
-**`unmanagedAttributePolicy` set to `ENABLED`.** Keycloak 26 discards user attributes it does not
+**`unmanagedAttributePolicy` set to `ADMIN_EDIT`.** Keycloak 26 discards user attributes it does not
 recognise, by default and **without reporting it**: the attributes are accepted on write, stored
 nowhere, and absent from the token, with no error at any point. A realm that looks correctly
-configured produces principals with no clearance.
+configured produces principals with no clearance. `ADMIN_EDIT` keeps them, and lets only an
+administrator see or change them. **Never `ENABLED`**, which also keeps them but lets each person
+edit their own through the Account Console's REST API: measured on 6 December 2026 (X1, Keycloak
+26.0.8), a person invited through Admin › People wrote `roles: osprey-admin` and `clearance:
+SECRET` for themselves and their next token carried both
+(`tests/harness/test_account_console_attributes.py`). Registration sets the policy each time it
+runs, so a deployment installed before this change takes it at its next `ospreyflow
+repair-sign-in`.
 
 **A view-users grant separate from the impersonation grant.** The Conduit checks that a principal
 is still enabled before exchanging for them, and it must do so with an authority other than the one

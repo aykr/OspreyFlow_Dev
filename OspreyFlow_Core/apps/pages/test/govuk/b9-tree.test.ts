@@ -6,8 +6,8 @@
  * Which test fails if the tree is broken (rule 12):
  *  - the component links its current leaf, drops a leaf with no address, or puts the page beside nothing   -> B9T1, B9T2
  *  - a page of the place without the tree, a leaf out of order or without its case, the wrong current leaf -> B9T3 to B9T12
- *  - a page of the place that reads no rights drawing fewer Reports leaves for a person lacking a right     -> B9T13
- *  - a Reports page drawing a Reports leaf the person's rights do not hold (batch 4's rule, kept)          -> B9T14
+ *  - a page of the place that reads no rights drawing a tree its reader's analyst rights do not give      -> B9T13
+ *  - a Reports page drawing the Rules and alerts tree, or a tab its person's rights do not hold (owner, 14:55) -> B9T11, B9T14
  *  - the screening lists not a view of their own, read with the rules, or repeated under All alert rules   -> B9T15 to B9T18
  *  - "What raises alerts" naming the place's list, or REQ-057's explanation missing or repeated          -> B9T19 to B9T22
  *
@@ -155,14 +155,28 @@ function expected(k: string, current: string | null, reports: string[] = EVERY_R
         leaf("rules-all", "All alert rules", `/rules?case=${k}`),
       ]),
       group("Alerts", [leaf("alerts-open", "Open alerts", `/alert-queue?case=${k}`), leaf("alerts-closed", "Closed alerts", `/alert-queue?case=${k}&status=closed`)]),
-      group(
-        "Reports",
-        REPORTS.filter(([id]) => reports.includes(id) || id === current).map(([id, text, path]) => leaf(id, text, `${path}?case=${k}`)),
-      ),
+      // Reports left the tree: it belongs to the case, under Analyse networks, as its own tab row (owner, 5 December 2026, 14:55).
     ],
   };
+  void reports;
   return { groups: drawn.groups.filter((g) => g.items.length > 0) };
 }
+
+/** A Reports page's tab row (`server/views/reportsNav.ts`): each tab's words and address, the current one said and not linked. */
+function tabsOf(html: string): Item[] | null {
+  const dom = new JSDOM(html);
+  try {
+    const nav = dom.window.document.querySelector("main nav.app-sub-tabs[aria-label='Reports']");
+    if (!nav) return null;
+    return Array.from(nav.querySelectorAll("li")).map((li) => [(li.textContent ?? "").replace(/\s+/g, " ").trim(), li.querySelector("a")?.getAttribute("href") ?? null]);
+  } finally {
+    dom.window.close();
+  }
+}
+
+/** The tab row expected on a Reports page in case `k`: Figures, then each page whose right the reader holds, `current` with no address. */
+const expectedTabs = (k: string, current: string, rights: readonly string[]): Item[] =>
+  REPORTS.filter(([id]) => id === "figures" || id === current || opensLeaf(id, rights)).map(([id, text, path]) => [text, id === current ? null : `${path}?case=${k}`]);
 
 /** The reader's rights as the recording says them. */
 const rightsIn = (name: string): string[] => ((recording(name).answers.find((a) => a.request === "GET /v1/me/rights")?.body as { rights?: string[] } | undefined)?.rights ?? []);
@@ -268,23 +282,25 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
     expect(page.html).not.toContain("Held rows");
   });
 
-  it("B9T11: each Reports page draws the whole tree, its own leaf current, the Reports leaves as the person's rights hold them", async () => {
+  it("B9T11: each Reports page draws no Rules and alerts tree but its own tab row, its page current, the tabs as the person's rights hold them (owner, 14:55)", async () => {
     const pages: [string, string, string, string[]][] = [
-      ["/reports?case=case-wing", "reports-figures", "figures", EVERY_REPORT],
-      ["/reports/trends?case=case-estuary", "reports-trends", "trends", EVERY_REPORT],
-      ["/packs?case=case-estuary", "reports-packs", "packs", EVERY_REPORT],
-      ["/packs?case=case-estuary&pack=pack-kinds", "reports-packs", "packs", EVERY_REPORT],
-      ["/packs/trends?case=case-estuary&pack=pack-order", "reports-pack-trends", "packs", EVERY_REPORT],
-      ["/reports/published?case=case-estuary", "reports-published", "published", EVERY_REPORT],
-      ["/reports/data-feeds?case=case-wing", "reports-data-feeds", "feeds", EVERY_REPORT],
+      // Dashboards' page is served in a tree only where its route is (`reports-dashboards-two`); the others' rights hold the rest.
+      ["/reports?case=case-wing", "reports-figures", "figures", ["trends", "packs", "published", "feeds"]],
+      ["/reports/trends?case=case-estuary", "reports-trends", "trends", ["packs", "published", "feeds"]],
+      ["/packs?case=case-estuary", "reports-packs", "packs", ["trends", "published", "feeds"]],
+      ["/packs?case=case-estuary&pack=pack-kinds", "reports-packs", "packs", ["trends", "published", "feeds"]],
+      ["/packs/trends?case=case-estuary&pack=pack-order", "reports-pack-trends", "packs", ["trends", "published", "feeds"]],
+      ["/reports/published?case=case-estuary", "reports-published", "published", ["trends", "packs", "feeds"]],
+      ["/reports/data-feeds?case=case-wing", "reports-data-feeds", "feeds", ["trends", "packs", "published"]],
       ["/reports/dashboards?case=case-harbour", "reports-dashboards-two", "dashboards", ["figures", "published", "dashboards"]],
     ];
     for (const [path, rec, current, reports] of pages) {
       const page = await openPage(path, { recording: rec });
       expect(page.status, path).toBe(200);
       const k = new URL(path, "http://x").searchParams.get("case") as string;
-      expect(treeOf(page.html), path).toEqual(expected(k, current, reports, rightsIn(rec)));
-      expect(besideTheTree(page.html), path).not.toBeNull();
+      expect(treeOf(page.html), path).toBeNull();
+      expect(tabsOf(page.html), path).toEqual(expectedTabs(k, current, rightsIn(rec)));
+      void reports;
       await checkPage(page);
     }
   }, 60_000);
@@ -292,11 +308,12 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
   it("B9T12: every leaf's address carries the case", async () => {
     const page = await openPage(`/alert-queue?case=${B4}`, { recording: "b4-queue-one-alert" });
     const hrefs = (treeOf(page.html)?.groups ?? []).flatMap((g) => g.items.map(([, href]) => href)).filter((h): h is string => h !== null);
-    expect(hrefs.length).toBe(12);
+    // Seven leaves (Alert rules' five, Alerts' two), the current one not linked.
+    expect(hrefs.length).toBe(6);
     for (const href of hrefs) expect(new URL(href, "http://x").searchParams.get("case")).toBe(B4);
   });
 
-  it("B9T13: a person lacking every Reports right still gets the tree, with every Reports leaf, on a page that reads no rights (R25)", async () => {
+  it("B9T13: a page of the place that reads no rights draws the tree for an analyst, Alert rules and Alerts, Hotlists current (R25)", async () => {
     // b4-watches' person: an analyst (the recording corrected to its role's real rights: review should-fix 1).
     const page = await openPage(`/watches?case=${B4}`, { recording: "b4-watches" });
     expect(page.status).toBe(200);
@@ -304,12 +321,10 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
     await checkPage(page);
   });
 
-  it("B9T14: on a Reports page, a person who holds read_reports alone is drawn Figures, Published and Dashboards, and the rest of the tree", async () => {
+  it("B9T14: on a Reports page, a person who holds read_reports alone is drawn the tabs Figures, Published and Dashboards, and no tree", async () => {
     const page = await openPage("/reports/dashboards?case=case-harbour", { recording: "reports-dashboards-two" });
-    const tree = treeOf(page.html);
-    // This reader holds no gate: Alert rules' and Alerts' pages refuse them, so only Reports is drawn (review should-fix 2).
-    expect(tree?.groups.map((g) => g.heading)).toEqual(["Reports"]);
-    expect(tree?.groups.find((g) => g.heading === "Reports")?.items.map(([text]) => text)).toEqual(["Figures", "Published", "Dashboards"]);
+    expect(treeOf(page.html)).toBeNull();
+    expect(tabsOf(page.html)?.map(([text]) => text)).toEqual(["Figures", "Published", "Dashboards"]);
   });
 });
 
@@ -353,7 +368,7 @@ describe("batch 9, part T: Screening lists is a view of its own", () => {
     expect(Array.from(main.querySelectorAll("caption")).map((c) => c.textContent?.trim())).not.toContain("Screening lists and their versions");
     // The link in the page itself, not only the tree's leaf.
     const links = Array.from(main.querySelectorAll("a")).filter((a) => !a.closest("nav")).map((a) => [a.textContent?.trim(), a.getAttribute("href")]);
-    expect(links).toContainEqual(["See the screening lists", "/rules?case=case-rules&part=screening"]);
+    expect(links).toContainEqual(["Screening lists", "/rules?case=case-rules&part=screening"]);
     dom.window.close();
   });
 
@@ -393,15 +408,16 @@ describe("batch 9, part T: the place's words", () => {
       const h1 = dom.window.document.querySelector("main h1") as Element;
       const said = (h1.nextElementSibling?.textContent ?? "").replace(/\s+/g, " ");
       dom.window.close();
-      expect(said, rec).toMatch(/^An alert rule raises an alert when /);
+      // The final prototype's words (Rules and alerts, step 1).
+      expect(said, rec).toMatch(/^A rule raises an alert when /);
       expect(said, rec).toMatch(/A hotlist raises an alert when a value you are watching appears/);
-      expect(page.text.split("An alert rule raises an alert when").length - 1, rec).toBe(1);
+      expect(page.text.split("A rule raises an alert when").length - 1, rec).toBe(1);
     }
   });
 
   it("B9T22 (REQ-057): the explanation is said once, on the queue: All alert rules does not repeat it", async () => {
     const page = await openPage(`/rules?case=${B4}`, { recording: "b4-queue-one-alert" });
-    expect(page.text).not.toContain("An alert rule raises an alert when");
+    expect(page.text).not.toContain("A rule raises an alert when");
     expect(page.text).not.toContain("A hotlist raises an alert when");
   });
 });

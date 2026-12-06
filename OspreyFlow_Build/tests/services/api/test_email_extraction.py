@@ -42,6 +42,7 @@ from services.api.working_set.service import WorkingSetService
 
 from ontology.loader import load_default_ontology
 from ontology.validation import validate_properties
+from ports.graph import NodeIdHeld
 from ports.recognise import RecognisedEntity, RecogniseResult, RecogniserRefusedError
 from schemas.analytics import EventListRequest, EventListResult, EventRecord
 from schemas.domain import (
@@ -147,6 +148,15 @@ class WritingGraph(FakeGraphPort):
             validate_properties(entity_type, n.properties)
         self._pending_nodes[tx].extend(nodes)
         return [n.id for n in nodes]
+
+    async def insert_nodes(self, nodes: Sequence[NodeWrite], tx: TxId) -> list[NodeId]:
+        """The create-only write, refusing what the adapter refuses (rule 15): an id already held,
+        written or pending, or one id given twice (`NodeIdHeld`)."""
+        held = set(self.nodes) | {n.id for pending in self._pending_nodes.values() for n in pending}
+        ids = [n.id for n in nodes]
+        if len(set(ids)) != len(ids) or held & set(ids):
+            raise NodeIdHeld
+        return await self.upsert_nodes(nodes, tx)
 
     async def upsert_edges(self, edges: Sequence[EdgeWrite], tx: TxId) -> list[EdgeId]:
         for e in edges:

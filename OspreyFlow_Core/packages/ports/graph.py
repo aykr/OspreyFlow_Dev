@@ -182,6 +182,15 @@ class AmbiguousElementId(Exception):
         self.count = count
 
 
+class NodeIdHeld(Exception):
+    """`GraphPort.insert_nodes` was given an id a node already holds, or one id twice. The call is
+    refused whole and writes nothing. The words name no id and no type and read the same whatever
+    holds the id, since the holder may be a node the writer cannot read (rule 3)."""
+
+    def __init__(self) -> None:
+        super().__init__("this is already recorded")
+
+
 class GraphPort(Protocol):
     #: Query dialects this adapter can render — `{"gremlin"}`,
     #: `{"gremlin", "opencypher"}`, `{"gql"}` — ADR-003's amendment. The
@@ -199,6 +208,14 @@ class GraphPort(Protocol):
     async def rollback_transaction(self, tx: TxId) -> None: ...
 
     async def upsert_nodes(self, nodes: Sequence[NodeWrite], tx: TxId) -> list[NodeId]: ...
+    async def insert_nodes(self, nodes: Sequence[NodeWrite], tx: TxId) -> list[NodeId]:
+        """Create each node, never merging (the owner's A12 ruling of 5 December 2026). An id
+        already held by any node, whatever the caller may read and whatever its state (superseded
+        or reverted included, since an id names one node for good), or one id given twice,
+        refuses the whole call with `NodeIdHeld` before anything is written. Otherwise exactly
+        `upsert_nodes` creating each one: the given ids, in order, each at revision 1. For a
+        writer whose ids come from elsewhere and must never change a node already recorded."""
+        ...
     async def upsert_edges(self, edges: Sequence[EdgeWrite], tx: TxId) -> list[EdgeId]:
         """Write each link, merging into the stored link of its own audience (ADR-102 Amendment 3).
         `EdgeWrite.writes` is how many writes one stands for (ADR-127 Amendment 19): a new link is

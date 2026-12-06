@@ -17,8 +17,15 @@ import { formsASimpleQuadrilateral, planBearing } from "@ospreyflow/glass-shared
 /** The page's own keyboard actions (rule 13), each proved by `test/govuk/keyboard/sites.spec.ts`. A list of the page service's own, not a
  * `glass-shared` registry: every registry there must be proved by a workspace keyboard spec, and the workspace has no route for these. */
 export const SITE_PLAN_ACTIONS = [
+  // B2 FE8 (the final prototype's `mapx`): Add a site's four steps, and Choose a map.
+  "name-a-site-by-keyboard",
   "upload-a-site-plan-by-keyboard",
-  "place-a-control-point-by-keyboard",
+  "place-the-points-by-keyboard",
+  "place-the-corners-for-me-by-keyboard",
+  "check-the-fit-by-keyboard",
+  "choose-the-points-again-by-keyboard",
+  "save-the-site-by-keyboard",
+  "choose-a-map-by-keyboard",
   "draw-the-grid-by-keyboard",
   // GG5e2: the map's turn and tilt.
   "turn-to-the-plan-by-keyboard",

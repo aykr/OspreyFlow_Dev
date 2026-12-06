@@ -45,6 +45,7 @@ from schemas.rights import (
     Right,
     rights_for,
 )
+from schemas.units import held_to_one
 
 DASHBOARD_PREFIX = "osprey-dashboard-"
 _RIGHT_VALUES = {r.value for r in Right}
@@ -439,7 +440,7 @@ class IdentityAdmin:
             )
         attributes = {
             "clearance": [invite.clearance],
-            "org_unit": [invite.org_unit],
+            "org_unit": held_to_one([invite.org_unit]),
             "receivable_handling_codes": list(dict.fromkeys(invite.receivable_handling_codes)),
             "roles": list(dict.fromkeys(invite.roles)),
         }
@@ -497,7 +498,7 @@ class IdentityAdmin:
         attributes = {
             **attributes,
             "clearance": [access.clearance],
-            "org_unit": [access.org_unit],
+            "org_unit": held_to_one([access.org_unit]),
             "receivable_handling_codes": codes,
         }
         user = {**user, "attributes": attributes}
@@ -554,7 +555,7 @@ class IdentityAdmin:
         if _system(user):
             raise PersonActionRefused(
                 "not_a_person",
-                f"{person.username} is an account OspreyFlow itself uses, not a person's; it "
+                f"{person.username} is an account the service itself uses, not a person's; it "
                 "cannot be removed.",
             )
         if person.enabled and Right.MANAGE_PEOPLE in rights_for(person.roles, custom):
@@ -648,15 +649,15 @@ class IdentityAdmin:
         if _system(user):
             raise PersonActionRefused(
                 "not_a_person",
-                f"{person.username} is an account OspreyFlow itself uses, not a person's; it "
+                f"{person.username} is an account the service itself uses, not a person's; it "
                 "cannot be joined to an organisation account.",
             )
         links = await self._call("GET", f"/users/{user_id}/federated-identity")
         if any(link.get("identityProvider") == alias for link in links.json() or []):
             raise PersonActionRefused(
                 "already_linked",
-                f"{person.username} is already joined to an organisation account. One OspreyFlow "
-                "account is joined to one organisation account.",
+                f"{person.username} is already joined to an organisation account. One account "
+                "on this service is joined to one organisation account.",
             )
         arrival = next((a for a in await self.list_arrivals() if a.subject == subject), None)
         if arrival is None:
@@ -758,7 +759,7 @@ class IdentityAdmin:
         if application_id is not None:
             raise UnknownRoleError(
                 "an application id names an Entra ID app registration; on this deployment "
-                "OspreyFlow creates the dashboard's own client: leave it out"
+                "the service creates the dashboard's own client: leave it out"
             )
         client_id = f"{DASHBOARD_PREFIX}{dashboard_slug(name)}"
         made = await self._call(

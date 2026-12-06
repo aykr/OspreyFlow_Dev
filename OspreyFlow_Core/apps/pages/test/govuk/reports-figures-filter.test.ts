@@ -86,10 +86,13 @@ function optionsOf(html: string): string[] {
   return [...options, ...radios];
 }
 
-/** The newest alerts as `href words · age`, in the page's order; and the link to the rest. */
+/** The newest alerts as `href words · age` (`words words · age` for an alert drawn as words: a reader the alert pages refuse, hold review
+ * S3), in the page's order; and the link to the rest. */
 function newestOf(html: string): { rows: string[]; rest: string | undefined } {
   const list = /<ul aria-label="Newest alerts"[^>]*>([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] ?? "";
-  const rows = [...list.matchAll(/<li>\s*<a\b([^>]*)>([^<]*)<\/a>\s*<span[^>]*>([^<]*)<\/span>\s*<\/li>/g)].map((m) => `${attr(m[1] as string, "href") ?? ""} ${textOf(m[2] as string)} · ${m[3] as string}`);
+  const rows = [...list.matchAll(/<li>\s*(?:<a\b([^>]*)>([^<]*)<\/a>|([^<]*?))\s*<span[^>]*>([^<]*)<\/span>\s*<\/li>/g)].map(
+    (m) => `${m[1] === undefined ? "words" : (attr(m[1], "href") ?? "")} ${textOf((m[2] ?? m[3]) as string)} · ${m[4] as string}`,
+  );
   const rest = [...mainOf(html).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "See every alert in the queue");
   return { rows, rest: rest === undefined ? undefined : attr(rest[1] as string, "href") };
 }
@@ -103,6 +106,7 @@ const TYPOLOGIES: Record<string, string> = { structuring: "Structuring", rapid_m
 const GROUPS: Record<string, string> = { hotlist: "Hotlists", monitor: "Monitors" };
 
 /** What the newest few should be, from the queue's own golden, by React's rule (`fetchNewestAlerts`, `AlertsPanel`): still in the queue, newest first, of the group, five. */
+/** The goldens' readers hold the queue's read but no Rules and alerts gate: their newest alerts are words (hold review S3). */
 function expectedNewest(reader: GoldenReader, group: string | null, now: string): string[] {
   const rows = goldenOf("alert-queue", "main", reader, "").body as Queued[];
   const key = (q: Queued): string => (q.kind === "typology" ? `typology:${q.alert.typology ?? ""}` : `${q.kind === "hotlist" ? "hotlists" : q.kind === "monitor" ? "monitors" : q.kind}:`);
@@ -115,7 +119,7 @@ function expectedNewest(reader: GoldenReader, group: string | null, now: string)
       const days = Math.floor((Date.parse(now) - Date.parse(q.alert.created_at)) / 86_400_000);
       const age = days < 1 ? "today" : days === 1 ? "1 day old" : `${days} days old`;
       const name = q.kind === "typology" ? (TYPOLOGIES[q.alert.typology ?? ""] ?? "Alert") : (GROUPS[q.kind] ?? q.kind);
-      return `/alerts?alert=${q.alert.id} ${name}: ${q.summary} · ${age}`;
+      return `words ${name}: ${q.summary} · ${age}`;
     });
 }
 const generatedAt = (reader: GoldenReader): string => (goldenOf("report-route", "main", reader, "weeks=12").body as { generated_at: string }).generated_at;
@@ -201,14 +205,14 @@ describe("opened from an alert (the govuk tree)", () => {
 // ------------------------------------------------------------------------------------------------ the newest alerts
 
 describe("the newest open alerts (the govuk tree)", () => {
-  it("AM21: the five newest still in the queue, newest first, each a link to its page, then a link to every alert in the queue", async () => {
+  it("AM21: the five newest still in the queue, newest first; for this reader, who holds no gate, words, and no way to the queue (S3)", async () => {
     const v = await visit("secret-editor");
     const html = (await v.get(`/reports?case=${MAIN}`)).text;
     const newest = newestOf(html);
     expect(newest.rows).toEqual(expectedNewest("secret-editor", null, generatedAt("secret-editor")));
     expect(newest.rows.length).toBe(5);
     expect((goldenOf("alert-queue", "main", "secret-editor", "").body as unknown[]).length).toBeGreaterThan(5);
-    expect(newest.rest).toBe(`/alert-queue?case=${MAIN}`);
+    expect(newest.rest).toBeUndefined();
     // One read of the queue, as the person, with no query: the route's own active alerts.
     expect(v.conduit.calls.filter((c) => c.path.endsWith("/alert-queue")).map((c) => `${c.authorization === `Bearer ${v.token}`} ${c.query.toString()}`)).toEqual(["true "]);
   });

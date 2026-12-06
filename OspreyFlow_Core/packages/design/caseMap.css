@@ -16,7 +16,8 @@
 }
 .case-map[hidden] { display: none; }
 .case-map > * { grid-column: 1 / -1; min-width: 0; }
-.case-map > .case-map__map { height: max(30rem, calc(100vh - 12rem)); }
+/* The map's floor, 30rem (480px), the stylesheet's like its size: the module writes no style of its own (glass-shared's CSSOM rule). */
+.case-map > .case-map__map { height: max(30rem, calc(100vh - 12rem)); min-height: 30rem; }
 @media (min-width: 60rem) {
   .case-map { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
   .case-map > .case-map__map { grid-column: 1; }

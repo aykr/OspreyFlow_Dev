@@ -534,7 +534,7 @@ async def test_an_owner_out_of_date_on_entra_is_refused_in_its_words_and_never_p
     assert [r.outcome for r in rows] == ["refused"] * 4
     assert all(f"{ACCESS_OUT_OF_DATE_WORDS}: {NEXT_SLOT_WORDS}" in (r.failure or "") for r in rows)
     assert all("could not be reached" not in (r.failure or "") for r in rows)
-    assert all("has not signed in to OspreyFlow within the last 24 hours" in words
+    assert all("has not signed in to the service within the last 24 hours" in words
                for _, _, words in edges.notices)  # fmt: skip
     edges.owner = OWNER
     await executor.tick(FIRST_SLOT + timedelta(days=4))

@@ -10,6 +10,7 @@
  *  - a table drawn from a failed or partial read                                                                        -> GD5
  *  - a script or a handler                                                                                              -> GD6
  */
+import { withService } from "../../server/serviceName.js";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -88,7 +89,7 @@ describe("Admin › Grading scheme (the govuk tree)", () => {
       ["Intelligence", "1, 2, 3, 4, 5"],
       ["Handling", "P, C, H, M, L"],
     ]);
-    expect(textOf(mainOf(res.text))).toContain(ADMIN_GRADING_WORDS.lede("5x5x5"));
+    expect(textOf(mainOf(res.text))).toContain(withService(ADMIN_GRADING_WORDS.lede("5x5x5"), "OspreyFlow"));
     expect(w.conduit.calls).toEqual(["GET /v1/grading-scheme", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
@@ -97,7 +98,7 @@ describe("Admin › Grading scheme (the govuk tree)", () => {
     const main = mainOf(res.text);
     expect(textOf(/<code\b[^>]*>([\s\S]*?)<\/code>/.exec(main)?.[1] ?? "")).toBe(COMMAND);
     expect(main).not.toMatch(/<(form|input|button|select|textarea)\b/);
-    expect(textOf(main)).toContain(ADMIN_GRADING_WORDS.changeNote);
+    expect(textOf(main)).toContain(withService(ADMIN_GRADING_WORDS.changeNote, "OspreyFlow"));
   });
 
   it("GD3: the Conduit serves the scheme to any signed-in person, and the page adds no rule; the side navigation offers it to a holder only", async () => {

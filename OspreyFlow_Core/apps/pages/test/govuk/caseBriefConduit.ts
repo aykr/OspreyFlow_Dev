@@ -8,7 +8,7 @@
  *  - `GET …/brief` (`investigate`, then any level), and its five writes: `PUT …/brief/priority`, `POST …/brief/requirements` (201),
  *    `PUT …/brief/requirements/{id}`, `DELETE` of it and `PUT …/requirements/{id}/status`.
  * What it refuses, in the routes' order: the router on the decoded path (another method 405; any other case path 500, recorded; any
- * other path 404); no bearer 401; an unknown one 401; **the right first** (`share_case` for a write, `investigate` for the brief's read:
+ * other path 404); no bearer 401; an unknown one 401; **the right first** (`work_cases` for a write, `investigate` for the brief's read:
  * 403 `right_required`, before the case's gate); then the case's gate: no such case, another unit and no level one 404
  * `investigation_not_found`, and a write below Author the gate's 403 (`InsufficientAccessError`'s words); then the body as FastAPI reads
  * `BriefTextBody` and `BriefStatusBody`, **`extra="forbid"`**: a key the model does not have (a `status` on an add, a `_csrf`) is 422
@@ -35,8 +35,21 @@ export interface BriefReader {
   id: string;
   unit: string;
   rights: string[];
-  /** The reader's level on each case, by id; a case not named is one they hold no level on. */
-  levels: Record<string, "viewer" | "editor" | "author">;
+  /**
+   * The case's Author grants to this reader, by case id (R90): the only level a world states. Every other level is derived, as
+   * `InvestigationStore` derives it, by `briefLevelOf`.
+   */
+  levels: Record<string, "author">;
+}
+
+/** The reader's level on a case as R90 derives it: none for another unit's case; Author by the grant; Editor for `work_cases`, Viewer for
+ * `read_cases`, in the case's unit; none otherwise (the missing case's 404). */
+export function briefLevelOf(reader: BriefReader, c: { id: string; owning_unit: string }): "viewer" | "editor" | "author" | undefined {
+  if (c.owning_unit !== reader.unit) return undefined;
+  if (reader.levels[c.id] === "author") return "author";
+  if (reader.rights.includes("work_cases")) return "editor";
+  if (reader.rights.includes("read_cases")) return "viewer";
+  return undefined;
 }
 
 export type Kind = "trend" | "pattern" | "assessment" | "view";
@@ -76,13 +89,15 @@ const AT = "2026-11-03T08:30:00Z";
 export function briefWorld(): BriefWorld {
   return {
     readers: {
-      author: { id: "acct-author", unit: "u-docks", rights: ["investigate", "share_case", "run_analysis"], levels: { "c-pier": "author", "c-quay": "author" } },
+      author: { id: "acct-author", unit: "u-docks", rights: ["investigate", "work_cases", "run_analysis"], levels: { "c-pier": "author", "c-quay": "author" } },
       authorNoRight: { id: "acct-author2", unit: "u-docks", rights: ["investigate"], levels: { "c-pier": "author" } },
-      editor: { id: "acct-editor", unit: "u-docks", rights: ["investigate", "share_case"], levels: { "c-pier": "editor" } },
-      viewer: { id: "acct-viewer", unit: "u-docks", rights: ["investigate", "share_case"], levels: { "c-pier": "viewer" } },
-      outsider: { id: "acct-outsider", unit: "u-docks", rights: ["investigate", "share_case"], levels: {} },
-      elsewhere: { id: "acct-elsewhere", unit: "u-other", rights: ["investigate", "share_case"], levels: { "c-pier": "author" } },
-      noInvestigate: { id: "acct-noinv", unit: "u-docks", rights: ["share_case"], levels: { "c-pier": "author" } },
+      // R90: an Editor by their role in the case's unit, a Viewer by theirs; an outsider is another unit's (a same-unit holder of
+      // work_cases is an Editor of every case of the unit, so the real Conduit has no such outsider).
+      editor: { id: "acct-editor", unit: "u-docks", rights: ["investigate", "work_cases"], levels: {} },
+      viewer: { id: "acct-viewer", unit: "u-docks", rights: ["investigate", "read_cases"], levels: {} },
+      outsider: { id: "acct-outsider", unit: "u-other", rights: ["investigate", "work_cases"], levels: {} },
+      elsewhere: { id: "acct-elsewhere", unit: "u-other", rights: ["investigate", "read_cases"], levels: {} },
+      noInvestigate: { id: "acct-noinv", unit: "u-docks", rights: ["work_cases"], levels: { "c-pier": "author" } },
     },
     cases: [
       {
@@ -96,7 +111,8 @@ export function briefWorld(): BriefWorld {
         ],
       },
       { id: "c-quay", name: "Quay stores", owning_unit: "u-docks", priority: "", requirements: [{ id: "r-quay", text: "Where are the stores kept?", status: "open", answered_at: null }] },
-      { id: "c-sealed", name: "Sealed yard", owning_unit: "u-docks", priority: "", requirements: [] },
+      // R90: a case none of the readers holds a level on is a third unit's (any u-docks case is a u-docks role's level).
+      { id: "c-sealed", name: "Sealed yard", owning_unit: "u-yard", priority: "", requirements: [] },
     ],
     things: [
       { kind: "trend", id: "t-night", title: "Night arrivals", readers: ["author", "editor", "viewer"] },
@@ -161,7 +177,7 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
     const reader = world.readers[key];
     if (kind === "view") {
       const found = world.cases.find((c) => c.id === id);
-      return found !== undefined && reader !== undefined && found.owning_unit === reader.unit && reader.levels[found.id] !== undefined ? found.name : undefined;
+      return found !== undefined && reader !== undefined && briefLevelOf(reader, found) !== undefined ? found.name : undefined;
     }
     return world.things.find((t) => t.kind === kind && t.id === id && t.readers.includes(key))?.title;
   };
@@ -255,7 +271,7 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
     asKey = key as string;
 
     if (route === "rights") return send(200, { rights: reader.rights });
-    const levelOf = (c: BriefCase): string | undefined => (c.owning_unit === reader.unit ? reader.levels[c.id] : undefined);
+    const levelOf = (c: BriefCase): string | undefined => briefLevelOf(reader, c);
     const listKind: Kind | undefined = route === "list" ? "view" : route === "trends" ? "trend" : route === "patterns" ? "pattern" : route === "judgements" ? "assessment" : undefined;
     if (listKind !== undefined && options.listAnswer?.kind === listKind) {
       if (options.listAnswer.answer === "no-answer") return void req.socket.destroy();
@@ -270,7 +286,7 @@ export async function briefConduit(options: BriefConduitOptions): Promise<BriefC
       return send(options.writeAnswer.status, options.writeAnswer.body);
     }
     // The route's right, before the case's gate.
-    const needs = writing ? "share_case" : route === "trends" ? "run_analysis" : route === "brief" || route === "patterns" || route === "judgements" ? "investigate" : undefined;
+    const needs = writing ? "work_cases" : route === "trends" ? "run_analysis" : route === "brief" || route === "patterns" || route === "judgements" ? "investigate" : undefined;
     if (needs !== undefined && !reader.rights.includes(needs)) return send(403, { detail: { error: "right_required", right: needs } });
     const found = world.cases.find((c) => c.id === caseId);
     const level = found === undefined ? undefined : levelOf(found);

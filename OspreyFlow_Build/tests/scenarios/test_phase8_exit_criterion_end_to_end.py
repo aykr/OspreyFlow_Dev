@@ -74,7 +74,7 @@ from services.resolve.projection import THRESHOLD_BALANCED, THRESHOLD_STRICT
 from services.resolve.resolver import resolve_entity_type
 from services.resolve.same_as_writer import write_same_as_edges
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, new_case
+from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, post_new_case
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -751,7 +751,7 @@ def test_phase8_exit_criterion_end_to_end(
     b_graph = asyncio.run(_build_b_graph())
 
     with TestClient(app) as client:
-        investigation_b = client.post("/v1/investigations", headers=headers, json=new_case())
+        investigation_b = post_new_case(client, headers)
         assert investigation_b.status_code == 201, investigation_b.text
         inv_b_id = investigation_b.json()["id"]
         asyncio.run(give_case_its_dataset(inv_b_id, PRINCIPAL))
@@ -794,7 +794,7 @@ def test_phase8_exit_criterion_end_to_end(
         assert cdr_ids["b_party_endpoint_id"] in expanded_node_ids
 
         # === B7: repeat for the second cohort — a shared messaging handle common to it.
-        investigation_b2 = client.post("/v1/investigations", headers=headers, json=new_case())
+        investigation_b2 = post_new_case(client, headers)
         assert investigation_b2.status_code == 201, investigation_b2.text
         inv_b2_id = investigation_b2.json()["id"]
         asyncio.run(give_case_its_dataset(inv_b2_id, PRINCIPAL))
@@ -1201,7 +1201,7 @@ def test_phase8_exit_criterion_end_to_end(
     a_result = asyncio.run(_build_a_graph())
 
     with TestClient(app) as client:
-        investigation_a = client.post("/v1/investigations", headers=headers, json=new_case())
+        investigation_a = post_new_case(client, headers)
         assert investigation_a.status_code == 201, investigation_a.text
         inv_a_id = investigation_a.json()["id"]
         asyncio.run(give_case_its_dataset(inv_a_id, PRINCIPAL))

@@ -8,7 +8,7 @@ realm-import document, plus the client secret that must never be in the reposito
 
 **In:** the Conduit's confidential client; the impersonation grant it exchanges with; a **separate**
 view-users grant for the pre-check; protocol mappers for the four custom claims a `Principal` is
-built from; `unmanagedAttributePolicy: ENABLED`; a disposable verify-only subject; a deliberately
+built from; `unmanagedAttributePolicy: ADMIN_EDIT`; a disposable verify-only subject; a deliberately
 disabled subject; an unprivileged client that holds neither grant; and, since `06_DECISIONS.md`
 ADR-050, the Glass's own **public** client (authorization code with PKCE, no secret) carrying an
 audience mapper that names the Conduit as its token's audience, plus an optional disposable
@@ -110,17 +110,34 @@ REQUIRED_SERVICE_ACCOUNT_ROLES = ("impersonation", "view-users", "manage-users",
 #: succeeds, the attribute is stored nowhere, and the token arrives without it, so a realm that
 #: looks correct produces principals with no clearance (`05_DEPLOYMENT.md` §2.1.1).
 #:
+#: **`ADMIN_EDIT`, never `ENABLED`** (X1, measured 6 December 2026 on Keycloak 26.0.8). Both keep
+#: the attributes; `ENABLED` also lets each person edit their own through the Account Console's REST
+#: API, and a person invited through Admin › People wrote `roles: osprey-admin` and `clearance:
+#: SECRET` for themselves (204) and their next token carried both. `ADMIN_EDIT` keeps them, shows
+#: them to administrators alone, and lets only administrators change them
+#: (`tests/harness/test_account_console_attributes.py`).
+#:
 #: **Set after import, not in the realm document.** It belongs to the *user profile* configuration
 #: (`/admin/realms/{realm}/users/profile`), not to `RealmRepresentation`; putting it in the realm
 #: JSON makes the whole import fail with `Unrecognized field "unmanagedAttributePolicy"` and
 #: Keycloak never becomes healthy. Found running the golden path — twice, once for this field and
 #: once for a note-to-self left in the same document.
-UNMANAGED_ATTRIBUTE_POLICY = "ENABLED"
+UNMANAGED_ATTRIBUTE_POLICY = "ADMIN_EDIT"
 
 #: The sign-in page's look (`harness/keycloak_theme.py` renders the theme these name). Held here,
 #: not imported from there: that module imports the renderer, and this one must not.
 LOGIN_THEME_NAME = "osprey"
+#: The product's own name: the realm's display name when the deployment names no service.
 REALM_DISPLAY_NAME = "OspreyFlow"
+
+
+def realm_display_name(config: OspreyConfig, themes_name: str | None = None) -> str:
+    """The realm's display name (FC17 part 3; R102: the service name is "used for every name a
+    person sees", and Keycloak names the realm's display name in its emails and the sign-in page's
+    title): the name *Admin › Themes* keeps, when given, else the deployment's
+    `appearance.service_name`, else the product's own."""
+    return themes_name or config.appearance.service_name or REALM_DISPLAY_NAME
+
 
 #: The claims `services/api/auth.py` builds a `Principal` from. A mapper is rendered for each:
 #: without one, an exchanged token verifies as a token and then fails as a principal, and the error
@@ -132,11 +149,18 @@ PRINCIPAL_CLAIMS: tuple[tuple[str, bool], ...] = (
     ("roles", True),
 )
 
+#: The verify subject's roles (C2, R101: the Analyst's, and `edit_pipelines`, since the seed
+#: makes its case's dataset first), named once so the seed's test stand-in holds what the realm
+#: gives (`tests/harness/test_seed_case_names_a_dataset.py`).
+SUBJECT_ROLES: tuple[str, ...] = ("analyst", "right:edit_pipelines")
+
 _SUBJECT_ATTRIBUTES = {
     "clearance": ["OFFICIAL"],
     "org_unit": ["verify"],
     "receivable_handling_codes": ["R"],
-    "roles": ["analyst"],
+    # C2 (R101): the seed makes its case's dataset first, which is Load data's right alone, so the
+    # verify subject holds `edit_pipelines` beside the Analyst's role.
+    "roles": list(SUBJECT_ROLES),
 }
 
 #: `06_DECISIONS.md` ADR-050 objection 4's own reasoning, applied literally: the demo analyst is a
@@ -465,6 +489,14 @@ ORGANISATION_ARRIVAL_ATTRIBUTES: dict[str, str] = {
     "org_unit": "unassigned",
 }
 
+#: The units a fresh install declares (R89; the conductor's ruling of 5 December 2026, 20:43): the
+#: units its own accounts are given, the verify and demo subjects' (`_SUBJECT_ATTRIBUTES` and the
+#: demo analyst's and engineer's) and the first administrator's (`harness.first_admin`), so each
+#: opens its unit's data from the first start. Never the arrivals' unit
+#: (`ORGANISATION_ARRIVAL_ATTRIBUTES`): a person arriving opens nothing until given a unit.
+#: `tests/harness/test_starting_units_render.py` holds this to those accounts.
+STARTING_UNITS: tuple[str, ...] = ("administration", "verify")
+
 #: The realm every deployment's people sign in to (`harness.site.REALM`, held here too: that
 #: module imports the renderer).
 _REALM = "osprey"
@@ -764,7 +796,7 @@ def render_realm(
         )
     return {
         "realm": realm_name,
-        "displayName": REALM_DISPLAY_NAME,
+        "displayName": realm_display_name(config),
         "loginTheme": LOGIN_THEME_NAME,
         "enabled": True,
         **sign_in_rules(config),

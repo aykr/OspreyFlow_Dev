@@ -408,7 +408,8 @@ describe("the alert queue page (the govuk tree)", () => {
       ["A dataset alert: Jordan Reed", ["Dataset alert", "Open", when]],
       ["A hotlisted identifier appeared: Avery Lane", ["Hotlist", "Open", when]],
       // Claimed by someone the identity provider gives no name for: the state alone, never an id.
-      ["A watched pattern matched: Avery Lane", ["Watched pattern", "Claimed", when]],
+      // R52: a rule over several items, as the tree names it.
+      ["A watched pattern matched: Avery Lane", ["Several items", "Claimed", when]],
       ["Raised by hand: Avery Lane", ["Raised by an analyst", "Closing", when]],
       ["Held by someone", ["Structuring", "Claimed by Sam Example", when]],
       ["Suppressed one", ["Structuring", "Open, suppressed", when]],

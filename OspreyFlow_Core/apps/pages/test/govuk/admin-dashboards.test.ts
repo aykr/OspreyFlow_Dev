@@ -83,7 +83,7 @@ interface World {
 async function world(options: Partial<Omit<DashboardsConduitOptions, "readers" | "dashboards">> & { rights?: string[]; clearance?: string } = {}): Promise<World> {
   const token = bearer();
   const { rights, clearance, ...rest } = options;
-  const conduit = await dashboardsConduit({ readers: [{ token, rights: rights ?? [MANAGE_DASHBOARDS], clearance: clearance ?? "SECRET" }], dashboards: WORLD, ...rest });
+  const conduit = await dashboardsConduit({ readers: [{ token, rights: rights ?? [MANAGE_DASHBOARDS], clearance: clearance ?? "SECRET", unit: "North unit" }], dashboards: WORLD, ...rest });
   conduits.push(conduit);
   const logs: string[] = [];
   const store = new MemorySessionStore({ clock: testClock() });
@@ -120,14 +120,14 @@ const register = (w: World, fields: Record<string, string> = {}) => post(w, { ac
 const REMOVE_ORDERS = `${LIST}&remove=osprey-dashboard-orders`;
 
 describe("Admin › Dashboard identities (the govuk tree)", () => {
-  it("DI1: the table: every identity in the order sent, its account to give a case's Author, what it reads at, its figures' freshness in React's words, and a Remove link", async () => {
+  it("DI1: the table: every identity in the order sent, its account, what it reads at, the cases it reads (another unit's not said), its figures' freshness, Choose cases and a Remove link", async () => {
     const w = await world();
     const res = await getAs(w, LIST);
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Dashboard identities");
     expect(rowsOf(res.text)).toEqual([
-      ["osprey-dashboard-orders", "svc-orders-0001", "OFFICIAL · North unit", "Pulled 2026-11-28 09:15 UTC · 2 cases", "Remove osprey-dashboard-orders"],
-      ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", "Remove osprey-dashboard-deliveries"],
+      ["osprey-dashboard-orders", "svc-orders-0001", "OFFICIAL · North unit", "None yet", "Pulled 2026-11-28 09:15 UTC · 2 cases", "Choose cases for osprey-dashboard-orders Remove osprey-dashboard-orders"],
+      ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Another unit's", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", ""],
     ]);
     expect(mainOf(res.text)).toContain("<code>svc-orders-0001</code>");
     expect(mainOf(res.text)).toContain(`<a href="/admin?section=dashboards&amp;remove=osprey-dashboard-orders">Remove osprey-dashboard-orders</a>`);
@@ -196,10 +196,12 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(writes(w.conduit)).toEqual([]);
   });
 
-  it("DI6: above one's own clearance, a name held, the provider's refusal and the mart unreachable are each the Conduit's or React's words, the answers kept, never a code or a secret", async () => {
+  it("DI6: above one's own clearance, outside one's own unit, a name held, the provider's refusal and the mart unreachable are each the Conduit's or React's words, the answers kept, never a code or a secret", async () => {
     const cases: [Partial<DashboardsConduitOptions> & { clearance?: string }, Record<string, string>, string, string][] = [
       [{ clearance: "OFFICIAL" }, { clearance: "SECRET" }, W.aboveClearance("SECRET"), "dashboard_above_your_clearance"],
       [{}, { name: "Orders" }, W.exists, "dashboard_exists"],
+      // The conductor, 6 December 2026: only one of the administrator's own units (rule 3).
+      [{}, { unit: "South unit" }, "You can register a dashboard only for your own unit (South unit asked).", "dashboard_outside_your_unit"],
       [{ idp_refuses: true }, {}, "The identity provider did not register the dashboard (500).", "identity_provider_refused"],
       [{ mart_unreachable: true }, {}, "The reporting mart could not be reached, so osprey-dashboard-supplier-figures was not registered. Nothing was changed: register it again when the mart is back.", "reporting_mart_unreachable"],
     ];
@@ -211,7 +213,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
       expect(textOf(mainOf(res.text)), code).toContain(words);
       expect(res.text, code).not.toContain(code);
       expect(res.text, code).not.toContain(FAKE_DASHBOARD_SECRET);
-      expect(mainOf(res.text), code).toContain('value="North unit"');
+      expect(mainOf(res.text), code).toContain(`value="${fields["unit"] ?? "North unit"}"`);
     }
   });
 
@@ -264,8 +266,10 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     const place = JSON.parse(readFileSync(join(PAGES_DIR, "test", "react-record", "admin-sections.json"), "utf8")) as { groups: { sections: { id: string; coming?: string }[] }[] };
     const built = place.groups.flatMap((g) => g.sections).filter((s) => s.coming === undefined).map((s) => s.id);
     // Themes (slice AD4b) is the GOV.UK tree's own section, with no React twin (T-5 (a)): the one section here that the place does not hold.
-    // Places and views (0.7.5 batch 5, slice A13; REQ-075) is the GOV.UK tree's own too, with no React twin, as Themes is.
-    expect([...SECTIONS.map((s) => s.id)].filter((id) => id !== "themes" && id !== "places").sort()).toEqual([...built].sort());
+    // Menu (0.7.5 lane B2, FC13; R101, which retired Places and views), Organisation and units (R89) and Cases (R90) are the GOV.UK
+    // tree's own, with no React twin, as Themes is.
+    const govukOnly = ["themes", "menu", "units", "cases"];
+    expect([...SECTIONS.map((s) => s.id)].filter((id) => !govukOnly.includes(id)).sort()).toEqual([...built].sort());
     expect(SECTIONS.map((s) => s.id)).toContain("themes");
   });
 

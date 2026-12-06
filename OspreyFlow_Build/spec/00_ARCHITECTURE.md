@@ -566,7 +566,7 @@ ADR-052 Amendment 12). Each interface below has one owner and one direction:
 | Bearer token | Glass → Conduit | subject, clearance, unit, roles, handling codes | signature against the realm's keys |
 | `GET /v1/me/rights` | Conduit → Glass | the caller's rights, from their roles | — (the Glass only hides; the Conduit refuses) |
 | `/v1/admin/*` | Glass's Admin area → Conduit → identity provider's admin API | people's `roles`, dashboard identities, component health, feed freshness | `manage_people` / `manage_dashboards` / `administer_system`; only `osprey-dashboard-*` clients; a dashboard's clearance capped at its registrar's |
-| `…/access` (the Share panel) | Glass → Conduit | who holds which level on a case, by account id | the case's Author (or the administrator's safety net) and `share_case` |
+| `…/access` (Case settings) | Glass → Conduit | the reader's level, the case's unit and Author; to its Author the dashboards granted it (ADR-052 Amendment 13) | anyone who opens the case; a dashboard's grant, its Author holding `work_cases` |
 | `…/reports/feed` | report-sync → Conduit | figures only (CSV/JSON), counted as the dashboard | the dashboard's own token (client credentials), its clearance and its case grants; each read in the export ledger |
 | Reporting mart | report-sync → Postgres `osprey_reports` | the feed's rows, upserted; per-case pull times and failures | owned by report-sync; never the Conduit's tables |
 | Mart reader | Superset / a BI tool → `osprey_reports` | `SELECT` only | the read-only login `osprey_reports_reader` |

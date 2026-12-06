@@ -1,7 +1,7 @@
 {#- The GOV.UK pack's page frame (0.7.5 foundation, F4; the frame every page stands in, through `apps/pages/views/layout.njk`).
 
     What a pack's frame provides (the contract, `apps/pages/ui-contract/README.md`): the blocks `title`, `content`, `page_data` and
-    `scripts`, and the frame around them. Since 0.7.5 group 4 (the owner's frame ruling of 5 December 2026; `OspreyFlow_Build/design/
+    `scripts`, and the frame around them. Since 0.7.5 group 4 (the owner's frame ruling of 5 December 2026; `design/
     FRAME_SKETCH_v3_2026-12-05.html`, sections 1 and 2) every page has the same seven layers, in this order and these colours, and
     only the page itself changes (`test/kit/frame-layers.test.ts` holds each, on every page of its route table):
 
@@ -54,8 +54,8 @@
     works with scripts off) whose button is drawn as a link. -#}
 {%- set account -%}{% if csrfToken %}<div class="app-account"><a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a>
 <form class="app-account__sign-out" method="post" action="/session/sign-out"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button type="submit" class="app-account__button">Sign out</button></form></div>{% endif %}{%- endset -%}
-{#- The Generic header's words (layer 2): the appearance's logo (slice AD4c: decorative, since the name is the text beside it; never with
-    the GOV.UK identity) and the organisation's name. With no organisation set, the service's name, so the home link always has words. -#}
+{#- The Generic header's words (layer 2): the appearance's logo (slice AD4c: decorative (the name is the text beside it, so its text
+    alternative is empty); never with the GOV.UK identity) and the organisation's name. With no organisation set, the service's name, so the home link always has words. -#}
 {%- set homeWords -%}{% if frame.logo and not frame.identity %}<img class="app-header__logo" src="{{ frame.logo }}" alt="">{% endif %}<span class="app-generic-header__name">{{ frame.organisation or frame.headerName or "Home" }}</span>{%- endset -%}
 {#- One banner landmark holds layers 2 and 3. The mobile menu button is left out: it needs a script, and the places are drawn whole
     without one. -#}

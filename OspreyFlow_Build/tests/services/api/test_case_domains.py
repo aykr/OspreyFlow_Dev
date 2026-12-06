@@ -64,7 +64,7 @@ from services.api.investigations import (
 from services.api.working_set.models import DeltaAdd, ExpansionOutcome
 
 from schemas.domain import Alert, AlertMode, Principal
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import post_new_case
 
 ALICE = Principal(id="alice", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 BOB = Principal(id="bob", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
@@ -259,9 +259,7 @@ def test_a_case_made_with_packs_keeps_them_sorted_and_without_repeats(
 ) -> None:
     client = _as(ALICE, cases, audit)
 
-    made = client.post(
-        "/v1/investigations", json=new_case("Mixed", domains=["niem", "fibo", "niem"])
-    )
+    made = post_new_case(client, None, "Mixed", domains=["niem", "fibo", "niem"])
 
     assert made.status_code == 201, made.text
     assert made.json()["domains"] == ["fibo", "niem"]
@@ -276,7 +274,7 @@ def test_an_unknown_pack_is_refused_at_the_post_and_no_case_is_made(
 ) -> None:
     client = _as(ALICE, cases, audit)
 
-    refused = client.post("/v1/investigations", json=new_case("X", domains=["fibo", "gone"]))
+    refused = post_new_case(client, None, "X", domains=["fibo", "gone"])
 
     assert refused.status_code == 422
     assert cases.asked_domains == []
@@ -288,9 +286,9 @@ def test_a_case_made_without_a_choice_is_never_chosen_and_one_made_with_none_is(
 ) -> None:
     client = _as(ALICE, cases, audit)
 
-    unchosen = client.post("/v1/investigations", json=new_case("A"))
-    bare = client.post("/v1/investigations", json=new_case())
-    pole = client.post("/v1/investigations", json=new_case("B", domains=[]))
+    unchosen = post_new_case(client, None, "A")
+    bare = post_new_case(client, None)
+    pole = post_new_case(client, None, "B", domains=[])
 
     assert [unchosen.status_code, bare.status_code, pole.status_code] == [201, 201, 201]
     assert unchosen.json()["domains"] == [] and pole.json()["domains"] == []
@@ -507,6 +505,11 @@ class _Valkey:
 # --- the store's read side, without Postgres ---------------------------------------------------
 
 
+#: Who the row is parsed for: a person whose role opens no case, so the row's Author grant is
+#: their level.
+ROW_READER = Principal(id="alice", clearance="OFFICIAL", org_unit="unit-1")
+
+
 def _row(domains: list[str] | None, **extra: object) -> dict[str, object]:
     """A row as every column list in the store returns it."""
     return {
@@ -523,13 +526,13 @@ def _row(domains: list[str] | None, **extra: object) -> dict[str, object]:
 
 
 def test_a_row_with_null_reads_as_the_empty_list() -> None:
-    found = InvestigationStore._parse_level_row(_row(None))
+    found = InvestigationStore._parse_level_row(_row(None), ROW_READER)
 
     assert found is not None and found[0].domains == []
 
 
 def test_a_row_with_packs_reads_them_sorted_and_without_repeats() -> None:
-    found = InvestigationStore._parse_level_row(_row(["niem", "fibo", "niem"]))
+    found = InvestigationStore._parse_level_row(_row(["niem", "fibo", "niem"]), ROW_READER)
 
     assert found is not None and found[0].domains == ["fibo", "niem"]
 
@@ -540,7 +543,7 @@ def test_a_stored_pack_the_model_does_not_know_is_dropped_with_a_warning_not_an_
     """Written by hand, or left by a removed pack. A strict read would make the case unreadable by
     every route, since each reads it through `get_authorized`."""
     with caplog.at_level(logging.WARNING, logger="services.api.investigations"):
-        found = InvestigationStore._parse_level_row(_row(["fibo", "gone"]))
+        found = InvestigationStore._parse_level_row(_row(["fibo", "gone"]), ROW_READER)
 
     assert found is not None
     assert found[0].domains == ["fibo"]
@@ -549,7 +552,7 @@ def test_a_stored_pack_the_model_does_not_know_is_dropped_with_a_warning_not_an_
 
 
 def test_a_case_whose_every_stored_pack_is_unknown_reads_as_the_core_model() -> None:
-    found = InvestigationStore._parse_level_row(_row(["gone", "also-gone"]))
+    found = InvestigationStore._parse_level_row(_row(["gone", "also-gone"]), ROW_READER)
 
     assert found is not None and found[0].domains == []
 
@@ -557,9 +560,9 @@ def test_a_case_whose_every_stored_pack_is_unknown_reads_as_the_core_model() -> 
 def test_a_row_says_whether_anyone_chose_and_a_branch_inherits_the_stored_value() -> None:
     """NULL and `{}` both read as `[]`; only the flag tells them apart, and
     `domains_to_inherit` is what a branch is created with."""
-    never = InvestigationStore._parse_level_row(_row(None))
-    pole = InvestigationStore._parse_level_row(_row([]))
-    mixed = InvestigationStore._parse_level_row(_row(["niem"]))
+    never = InvestigationStore._parse_level_row(_row(None), ROW_READER)
+    pole = InvestigationStore._parse_level_row(_row([]), ROW_READER)
+    mixed = InvestigationStore._parse_level_row(_row(["niem"]), ROW_READER)
 
     assert never is not None and pole is not None and mixed is not None
     assert never[0].domains == pole[0].domains == []
@@ -616,7 +619,8 @@ def test_every_column_list_on_the_cases_table_carries_domains() -> None:
     record_reads = [c for c in selects if c not in NO_RECORD_READS]
     assert [c for c in selects if c in NO_RECORD_READS] == list(NO_RECORD_READS)
 
-    assert len(record_reads) == 5, f"expected the five case reads; found {record_reads}"
+    # Six since R90: Admin › Cases' read (`admin_cases_of`) builds records too.
+    assert len(record_reads) == 6, f"expected the six case reads; found {record_reads}"
     assert len(inserts) == 1
     for columns in [*record_reads, *inserts]:
         assert "domains" in columns, columns

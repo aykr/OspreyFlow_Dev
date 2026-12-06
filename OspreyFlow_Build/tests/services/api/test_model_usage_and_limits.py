@@ -451,9 +451,10 @@ ANALYST = Principal(id="analyst-PERSON-PLANT-2", clearance="OFFICIAL", org_unit=
 
 
 def _extract_as_analyst(client: TestClient) -> httpx.Response:
+    # A12 (5 December 2026): the held Document `SOURCE_ID` (`analyst_route`), its text the file.
     return client.post("/v1/investigations/inv-1/ingest/extract", json={
-        "document_id": SOURCE_ID, "text": f"{PROMPT}: {SOURCE_ID}",
-        "profile": {"entity_types": ["Person"]}, "model": "qwen2.5:7b-instruct",
+        "document_id": SOURCE_ID, "profile": {"entity_types": ["Person"]},
+        "model": "qwen2.5:7b-instruct",
     })  # fmt: skip
 
 
@@ -463,19 +464,41 @@ def analyst_route(client: TestClient, world: World) -> Iterator[TestClient]:
     `test_review_routes.py` stands them in, its model the real routing over the stand-in gateway,
     and Gemini the extraction default."""
     from services.api.app import (
+        get_analytics,
         get_audit,
         get_extraction_candidates,
+        get_graph,
         get_investigations,
+        get_media,
         get_model,
         get_ontology,
     )  # fmt: skip
 
+    from adapters.media_objectstore import reference_for
+    from adapters.media_objectstore.testing import InMemoryMediaStore
     from tests.services.api.test_review_routes import (
         ONTOLOGY,
         _FakeAudit,
         _FakeExtractionCandidates,
+        _FakeGraphPort,
         _FakeInvestigations,
+        _held_document,
     )  # fmt: skip
+
+    # The document the analyst extracts, held by the server (A12): its text carries the prompt and
+    # the source system's id the gateway must never be sent alongside the person.
+    text = f"{PROMPT}: {SOURCE_ID}".encode()
+    media = InMemoryMediaStore()
+    media.files[reference_for(text, "text/plain")] = text
+    held = _held_document(reference_for(text, "text/plain"))
+    # Marked O, a code the deployment sends to a hosted engine, as the request was before A12, and
+    # in the analyst's case's dataset `open`, which may go to one: the Document's own datasets are
+    # what the extraction now names (ADR-136), as the case's were.
+    marking = held.handling.model_copy(update={"handling_code": "O"})
+    held = held.model_copy(update={"id": SOURCE_ID, "handling": marking, "datasets": ["open"]})
+    app.dependency_overrides[get_graph] = lambda: _FakeGraphPort({SOURCE_ID: held})
+    app.dependency_overrides[get_media] = lambda: media
+    app.dependency_overrides[get_analytics] = lambda: None  # a text upload reads no event
 
     assert client.put("/v1/admin/models/defaults",
                       json={"defaults": {"extraction": "gemini"}}).status_code == 200  # fmt: skip
@@ -486,16 +509,6 @@ def analyst_route(client: TestClient, world: World) -> Iterator[TestClient]:
     app.dependency_overrides[get_ontology] = lambda: ONTOLOGY
     app.dependency_overrides[get_audit] = _FakeAudit
     app.dependency_overrides[get_investigations] = _FakeInvestigations
-    # The document the analyst extracts, a Document of the case (the review of 5 December 2026 on
-    # group 3's gate): marked O, a code the deployment sends to a hosted engine, as the request was.
-    from services.api.app import get_graph
-
-    from tests.services.api.test_review_routes import _FakeGraphPort, _held_document
-
-    held = _held_document()
-    held = held.model_copy(update={"id": SOURCE_ID, "handling": held.handling.model_copy(
-        update={"handling_code": "O", "originator": "u"})})  # fmt: skip
-    app.dependency_overrides[get_graph] = lambda: _FakeGraphPort({SOURCE_ID: held})
     yield client
 
 

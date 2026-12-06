@@ -41,7 +41,7 @@ from tests.conftest import (
     default_claims,
     sign_token,
 )
-from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, new_case
+from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, post_new_case
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -94,7 +94,7 @@ def _bearer(private_key: rsa.RSAPrivateKey) -> dict[str, str]:
 def _case(client: TestClient, headers: dict[str, str]) -> str:
     """ADR-099 Amendment 3: watches and alerts are asked of a case, and read its datasets; the case
     reads the dataset the nodes below are written in, as a load into it would put them."""
-    created = client.post("/v1/investigations", headers=headers, json=new_case())
+    created = post_new_case(client, headers)
     assert created.status_code == 201, created.text
     case_id = str(created.json()["id"])
     asyncio.run(give_case_its_dataset(case_id, PRINCIPAL))
@@ -733,11 +733,7 @@ def test_a_hotlist_owned_by_one_analyst_fires_from_a_different_analysts_own_inge
     token_b = sign_token(private_key, default_claims(sub="analyst-b", roles=["data_engineer"]))
     try:
         with TestClient(app) as client:
-            inv_response = client.post(
-                "/v1/investigations",
-                headers={"Authorization": f"Bearer {token_b}"},
-                json=new_case(),
-            )
+            inv_response = post_new_case(client, {"Authorization": f"Bearer {token_b}"})
             assert inv_response.status_code == 201, inv_response.text
             investigation_id = inv_response.json()["id"]
             # ADR-140 Amendment 25: the run is the dataset's, through the one the new case loads into.
@@ -849,7 +845,7 @@ def _run_through_the_route(
     try:
         with TestClient(app) as client:
             headers = {"Authorization": f"Bearer {token}"}
-            created = client.post("/v1/investigations", headers=headers, json=new_case())
+            created = post_new_case(client, headers)
             assert created.status_code == 201, created.text
             case = str(created.json()["id"])
             asyncio.run(give_case_its_dataset(case, loader))

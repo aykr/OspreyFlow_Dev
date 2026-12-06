@@ -17,13 +17,16 @@
    "unit": "harbour-unit",
    "clearance": "OFFICIAL",
    "roles": [
-    "analyst"
+    "reports_viewer",
+    "right:ask_model",
+    "right:extract_files",
+    "right:investigate"
    ],
    "level": "viewer"
   },
   "unshared": {
    "id": "acct-unshared",
-   "unit": "harbour-unit",
+   "unit": "third-unit",
    "clearance": "SECRET",
    "roles": [
     "analyst"
@@ -37,7 +40,7 @@
    "roles": [
     "analyst"
    ],
-   "level": "author"
+   "level": null
   },
   "no-right": {
    "id": "acct-noright",

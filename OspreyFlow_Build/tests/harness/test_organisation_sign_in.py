@@ -726,7 +726,7 @@ def test_an_arrival_whose_email_an_invited_account_holds_is_told_in_words_and_no
         refused = sign_in(stack)
         assert refused.tokens is None, refused.visited
         said = _said(refused)
-        assert "already belongs to an OspreyFlow account" in said, said
+        assert "already belongs to an account" in said, said
         assert "Account already exists" not in said, said
         token = _admin(stack.deployment)
         status, found = keycloak_admin._call(
@@ -928,7 +928,7 @@ def test_joining_by_email_joins_an_arrival_when_on_and_refuses_again_when_off(st
         _invite(stack, "pat.local", PERSON["email"])
         refused = sign_in(stack)
         assert refused.tokens is None
-        assert "already belongs to an OspreyFlow account" in _said(refused)
+        assert "already belongs to an account" in _said(refused)
     finally:
         register(stack.config)
         _forget(stack, "pat.local")

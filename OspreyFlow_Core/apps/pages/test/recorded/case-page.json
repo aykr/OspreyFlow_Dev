@@ -1,5 +1,5 @@
 {
-  "about": "One case's page for its Author, who holds create_case, extract_files, investigate, share_case and trace_ownership: a brief, no history, one saved view of their own; the unit's two datasets and the case's access, for New case and the settings page. Synthetic.",
+  "about": "One case's page for its Author, who holds create_case, extract_files, investigate, work_cases and trace_ownership: a brief, no history, one saved view of their own; the unit's two datasets and the case's access (R90's shape) and its history, for New case and the settings page. Synthetic.",
   "answers": [
     {
       "request": "GET /v1/investigations/c-quay",
@@ -111,7 +111,7 @@
           "create_case",
           "extract_files",
           "investigate",
-          "share_case",
+          "work_cases",
           "trace_ownership"
         ]
       }
@@ -184,14 +184,28 @@
       "status": 200,
       "body": {
         "your_level": "author",
-        "unit_level": "viewer",
-        "grants": {
-          "sub-kit-case": "author"
-        },
+        "unit": "unit-1",
+        "authors": [
+          "sub-kit-case"
+        ],
         "names": {
           "sub-kit-case": "Kit Case"
-        }
+        },
+        "dashboards": []
       }
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/access/history",
+      "status": 200,
+      "body": [
+        {
+          "changed_at": "2026-11-20T09:00:00Z",
+          "changed_by": "sub-kit-case",
+          "action": "create",
+          "subject": "sub-kit-case",
+          "level": null
+        }
+      ]
     }
   ]
 }

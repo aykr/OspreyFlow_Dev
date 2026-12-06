@@ -18,6 +18,7 @@ from typing import cast
 from ontology.errors import HandlingSchemeError
 from ontology.handling import HandlingScheme, merge_handling
 from schemas.domain import Handling, Principal
+from schemas.units import units_of
 
 
 @dataclass(frozen=True)
@@ -82,17 +83,20 @@ class AccessFilter:
             f"{prefix}{column} IS NOT NULL"
             for column in ("handling_classification", "handling_code", "owning_unit", "originator")
         )
+        # R89: the record's unit among the person's units (`schemas.units`), never one unit by hand.
+        owning_sql, owning_params = _in_clause(f"{prefix}owning_unit", units_of(principal))
+        originator_sql, originator_params = _in_clause(f"{prefix}originator", units_of(principal))
         where = (
             f"{known} AND ({classification_sql})"
             f" AND (({non_restricted_sql}) OR (({receivable_sql}) AND"
-            f" ({prefix}owning_unit = ? OR {prefix}originator = ?)))"
+            f" (({owning_sql}) OR ({originator_sql}))))"
         )
         params = [
             *classification_params,
             *non_restricted_params,
             *receivable_params,
-            principal.org_unit,
-            principal.org_unit,
+            *owning_params,
+            *originator_params,
         ]
         return SqlPredicate(where, params)
 

@@ -2,8 +2,8 @@
 
 **A right is a named action, never a licence to see.** What a person sees when they act is still
 decided by their clearance and the case's datasets, in the adapter (rule 3); inside a case a right
-also needs the case grant (ADR-052). Every right is checked in the Conduit (`require_right`), never
-only in the interface.
+also needs the case level, which comes from the person's unit and role (ADR-052 Amendment 13).
+Every right is checked in the Conduit (`require_right`), never only in the interface.
 
 **A role is a bundle of rights,** arriving in the token's `roles` claim from the identity provider:
 `analyst`, `data_engineer`, `osprey-admin` (the realm's administrator role keeps the name the
@@ -16,15 +16,22 @@ ledger.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Right(StrEnum):
     # Cases
     CREATE_CASE = "create_case"  # C1
-    SHARE_CASE = "share_case"  # C2, Author (the administrator's safety net: an orphaned case)
+    # C2 (the owner's ruling R90, 5 December 2026; ADR-112 Amendment 9): access is by unit and
+    # role, never one person at a time, so `share_case` is gone. A holder of `work_cases` works
+    # every case of their unit at Editor, and with the Author level renames it, changes what it
+    # reads, edits its brief and hands it over; a holder of `read_cases` reads every case of their
+    # unit at Viewer: its views and reports, and nothing it does changes the case.
+    WORK_CASES = "work_cases"  # C2
+    READ_CASES = "read_cases"  # C4, Viewer
     REMOVE_CASE = "remove_case"  # C3, Author
     EXPORT = "export"  # C5, Editor, through the export gate
     EXPORT_OVERRIDE = "export_override"  # C6, Editor: a consult-originator item, justified
@@ -101,6 +108,13 @@ class Right(StrEnum):
     # Administration
     ADMINISTER_SYSTEM = "administer_system"  # A1
     MANAGE_PEOPLE = "manage_people"  # A2
+    # C3 (the owner's ruling R101, 5 December 2026): removes a unit from the organisation's list,
+    # and sees every unit's people, datasets and live cases counted, where any other
+    # administrator sees their own unit's alone (review S1). No built-in role holds it: the
+    # installer's first administrator holds it as a single grant (`harness/first_admin.py`), and
+    # a holder gives it on, as a single grant or through a custom role (ADR-145 Amendment 24).
+    # Adding a unit stays Manage people's until the owner rules (the review's S1).
+    MANAGE_ORGANISATION = "manage_organisation"
     MANAGE_DASHBOARDS = "manage_dashboards"  # A3
     OPERATE_SCHEDULES = "operate_schedules"  # A4
     MANAGE_ONTOLOGY = "manage_ontology"  # A5
@@ -113,7 +127,7 @@ class Right(StrEnum):
 
 R = Right
 ANALYST = frozenset({
-    R.CREATE_CASE, R.SHARE_CASE, R.REMOVE_CASE, R.EXPORT, R.EXPORT_OVERRIDE,
+    R.CREATE_CASE, R.WORK_CASES, R.REMOVE_CASE, R.EXPORT, R.EXPORT_OVERRIDE,
     R.INVESTIGATE, R.EDIT_GRAPH, R.CONFIRM_INFERRED, R.EXTRACT_FILES, R.RESOLVE_ENTITIES,
     R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
     R.DRAW_ON_BOARDS, R.PROMOTE_TO_DATASET, R.PROPOSE_TYPES,
@@ -122,7 +136,7 @@ ANALYST = frozenset({
     R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS,
 })  # fmt: skip
 DATA_ENGINEER = frozenset({
-    R.CREATE_CASE, R.SHARE_CASE, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
+    R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
     R.READ_ALERT_QUEUE, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS, R.DECIDE_HELD_ROWS,
     R.LOAD_SCREENING_LISTS,
     R.EDIT_PIPELINES, R.VERIFY_PIPELINES, R.PUBLISH_PIPELINES, R.RUN_PIPELINES,
@@ -131,13 +145,14 @@ DATA_ENGINEER = frozenset({
     R.OPERATE_SCHEDULES,
 })  # fmt: skip
 ADMIN = frozenset({
-    R.SHARE_CASE, R.REMOVE_CASE, R.READ_RULE_AUDIT, R.LOAD_SCREENING_LISTS, R.SCHEDULE_PIPELINES,
+    R.REMOVE_CASE, R.READ_RULE_AUDIT, R.LOAD_SCREENING_LISTS, R.SCHEDULE_PIPELINES,
     R.REVERT_LOADS, R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_DASHBOARDS, R.OPERATE_SCHEDULES,
     R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER,
     R.MANAGE_STRENGTH_INFLUENCERS, R.MANAGE_MODELS,
 })  # fmt: skip
+#: R90: a Reports viewer reads every case of their unit (`read_cases`), its views and reports.
 REPORTS_VIEWER = frozenset(
-    {R.READ_ALERT_QUEUE, R.READ_REPORTS, R.READ_REPORT_FEED, R.READ_DATA_FEEDS}
+    {R.READ_CASES, R.READ_ALERT_QUEUE, R.READ_REPORTS, R.READ_REPORT_FEED, R.READ_DATA_FEEDS}
 )
 
 #: ADR-112 Amendment 5 decision 2: works alerts and writes rules; holds no Studio right. It reads
@@ -181,13 +196,17 @@ LEGACY_ROLE_RIGHTS: dict[str, frozenset[Right]] = {
 #: by someone who holds it, so that a holder of `manage_people` alone cannot give themselves
 #: `administer_system` (ADR-145 Amendment 5, pending the owner's answer to L2.5 Q3b).
 ADMINISTRATION_RIGHTS = frozenset({
-    R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_DASHBOARDS, R.OPERATE_SCHEDULES,
-    R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER, R.MANAGE_MODELS,
+    R.ADMINISTER_SYSTEM, R.MANAGE_PEOPLE, R.MANAGE_ORGANISATION, R.MANAGE_DASHBOARDS,
+    R.OPERATE_SCHEDULES, R.MANAGE_ONTOLOGY, R.MANAGE_GEOSPATIAL, R.READ_AUDIT, R.READ_EXPORT_LEDGER,
+    R.MANAGE_MODELS,
 })  # fmt: skip
 
 #: A right whose name on screen is not its id with spaces (RIGHT_NAMES in the Glass's
 #: `packages/glass-shared/src/help/roles.ts`).
-RIGHT_NAMES: dict[str, str] = {"edit_target_model": "Edit domain model"}
+RIGHT_NAMES: dict[str, str] = {
+    "edit_target_model": "Edit domain model",
+    "manage_organisation": "Manage the organisation",  # C3 (R101), as the prototype names it
+}
 
 
 def right_name(right: Right | str) -> str:
@@ -256,6 +275,9 @@ class MeResponse(BaseModel):
     org_unit: str
     roles: list[str]
     receivable_handling_codes: list[str]
+    #: FC16 (R100): whether they have seen the Welcome page; `None` when it cannot be read, and the
+    #: home page then sends no one to it.
+    welcome_seen: bool | None = None
 
 
 class RightsResponse(BaseModel):
@@ -263,6 +285,19 @@ class RightsResponse(BaseModel):
     out what they would only refuse. The Conduit still refuses it (decision 1)."""
 
     rights: list[Right]
+    #: Admin › Menu's order of the four places (0.7.5 lane B2, FC13; R101), for the frame to draw
+    #: them in; Help is always last. Empty for a person who holds no right (they are offered no
+    #: place, and read nothing: rule 3's no-role test).
+    place_order: list[str] = Field(default_factory=list)
 
 
-ALL_MODELS: list[type[BaseModel]] = [RightsResponse, MeResponse]
+class WelcomeState(BaseModel):
+    """`GET /v1/me/welcome` and `POST /v1/me/welcome/seen` (0.7.5 group 4, task FC16; R100):
+    whether the signed-in person has
+    seen the Welcome page, and when they first did. Their own flag alone."""
+
+    seen: bool
+    seen_at: datetime | None = None
+
+
+ALL_MODELS: list[type[BaseModel]] = [RightsResponse, MeResponse, WelcomeState]

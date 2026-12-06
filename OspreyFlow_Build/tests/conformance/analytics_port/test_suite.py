@@ -1365,6 +1365,29 @@ async def test_restricted_event_visible_only_to_the_owning_unit_and_receivable_s
         assert (await adapter.histogram(req, OFFICIAL)).total == 0
 
 
+async def test_a_restricted_event_is_counted_for_its_originating_unit_too(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """The access lane's review S5: a restricted event owned by one unit and originated by another
+    is counted for the originating unit's receiver of its code, and for no third unit's. Red with
+    either half of the filter's unit clause dropped."""
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    events = [_event(occurred_at=now, classification="OFFICIAL", handling_code="R",
+                     owning_unit="unit-owner", originator="unit-origin")]  # fmt: skip
+    req = HistogramRequest(
+        filter=_filter(), bucketing=HistogramBucketing.FIXED_INTERVAL, interval_seconds=3600
+    )
+
+    def receiver(unit: str) -> Principal:
+        return Principal(id=f"r-{unit}", clearance="OFFICIAL", org_unit=unit,
+                         receivable_handling_codes=["R"])  # fmt: skip
+
+    async with factory.context(events) as adapter:
+        assert (await adapter.histogram(req, receiver("unit-owner"))).total == 1
+        assert (await adapter.histogram(req, receiver("unit-origin"))).total == 1
+        assert (await adapter.histogram(req, receiver("unit-third"))).total == 0
+
+
 async def test_an_unrecognised_clearance_sees_nothing_rather_than_everything(
     factory: AnalyticsAdapterFactory,
 ) -> None:

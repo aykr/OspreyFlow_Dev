@@ -71,7 +71,7 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
     heading: "Rules, alerts and reports",
     parts: [
       { path: "/rules", text: "What raises alerts", hint: "The rules and screening lists that raise this case's alerts." },
-      { path: "/watches", text: "Watches", hint: "Patterns and numbers you are watching, and how often they are checked." },
+      { path: "/watches", text: "Several items and hotlists", hint: "Alert rules over several linked items, and the values you are watching, with how often each is checked." },
       { path: "/reports", text: "Alert monitoring", hint: "How many alerts were raised each week." },
       { path: "/reports/trends", text: "Trends", hint: "Saved counts over time." },
       { path: "/packs", text: "Packs", hint: "Collections of findings to share." },
@@ -107,6 +107,7 @@ export const ONE_THING_PAGES: readonly OneThingPage[] = [
 export const OTHER_PLACES: readonly OtherPlace[] = [
   { path: "/cases", reachedFrom: "the navigation's Analyse networks: the case list, and the case page itself" },
   { path: "/help", reachedFrom: "the footer" },
+  { path: "/start", reachedFrom: "home, after a first sign-in, and Help (FC16: the Welcome page)" },
   { path: "/accessibility-statement", reachedFrom: "the footer" },
   { path: "/account", reachedFrom: "the header" },
   { path: "/admin", reachedFrom: "the navigation's Admin" },

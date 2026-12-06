@@ -24,7 +24,7 @@
 {% if made %}
 <div role="alert" aria-labelledby="cases-banner-title">
 <h2 id="cases-banner-title">{{ words.bannerTitle }}</h2>
-<div><p>{{ words.caseMade }}</p>{% if made.studio %}<p><a href="{{ made.studio }}">{{ words.openStudio }}</a></p>{% endif %}</div>
+<div><p>{{ words.caseMade }}</p></div>
 </div>
 {% endif %}
 {% if view.kind == "table" %}
@@ -109,6 +109,8 @@
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "settings" %}
 {% include "case-settings.njk" %}
+{% elif view.kind == "settings-name" or view.kind == "settings-author" %}
+{% include "case-settings-edit.njk" %}
 {% elif view.kind == "change-failed" %}
 <h1>{{ title }}</h1>
 <p role="alert">{{ settingsWords.writeFailed }}</p>

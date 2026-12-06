@@ -17,6 +17,12 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "administer_system",
           "load_screening_lists",
@@ -32,8 +38,7 @@
           "read_rule_audit",
           "remove_case",
           "revert_loads",
-          "schedule_pipelines",
-          "share_case"
+          "schedule_pipelines"
         ]
       },
       "method": "GET",

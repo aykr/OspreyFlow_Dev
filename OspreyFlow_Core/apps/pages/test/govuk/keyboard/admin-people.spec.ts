@@ -18,7 +18,7 @@ import { bearer } from "../../support/studioWorld.js";
 
 /** The stops of the People page, in the page's own order: the skip link, the frame's sign-out and account link, the Admin side
  * navigation (slice AD3c), the link to Help, the way back, the footer. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: People and roles", "a: Roles", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Organisation and units", "a: People and roles", "a: Roles", "a: Menu", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -28,16 +28,23 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-async function withPeople(run: (base: string) => Promise<void>, more: ReturnType<typeof account>[] = [], extra: Partial<AdminConduitOptions> = {}): Promise<void> {
+async function withPeople(
+  run: (base: string) => Promise<void>,
+  more: ReturnType<typeof account>[] = [],
+  extra: Partial<AdminConduitOptions> & { readers_rights?: string[] } = {},
+): Promise<void> {
   const token = bearer();
+  const { readers_rights, ...options } = extra;
   const conduit = await adminConduit({
-    readers: [{ token, rights: [MANAGE_PEOPLE] }],
+    readers: [{ token, rights: readers_rights ?? [MANAGE_PEOPLE] }],
     people: [
-      account({ id: "k-alex", username: "alex.example", name: "Alex Example", roles: ["analyst"] }),
+      account({ id: "k-alex", username: "alex.example", name: "Alex Example", roles: ["analyst"], org_unit: "unit-north" }),
       account({ id: "k-blake", username: "blake.sample", name: "Blake Sample", roles: ["osprey-admin"], enabled: false }),
       ...more,
     ],
-    ...extra,
+    // R89: the organisation's declared units, which Invite and a person's access choose from.
+    units: ["unit-north", "unit-south"],
+    ...options,
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
@@ -134,8 +141,10 @@ test.describe("the Admin People page with scripts", () => {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("radio", { name: "OFFICIAL", exact: true })).toBeFocused();
       await page.keyboard.press("Space");
-      await page.getByRole("textbox", { name: "Unit" }).focus();
-      await page.keyboard.type("unit-north");
+      // R89: the unit is chosen from the organisation's list, by Space on its radio, never typed.
+      await page.getByRole("radio", { name: "unit-north", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("radio", { name: "unit-north", exact: true })).toBeChecked();
       await page.getByRole("checkbox", { name: "Analyst" }).focus();
       await page.keyboard.press("Space");
       await expect(page.getByRole("checkbox", { name: "Analyst" })).toBeChecked();
@@ -162,9 +171,10 @@ test.describe("the Admin People page with scripts", () => {
       await page.getByRole("button", { name: "Save roles" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert").filter({ hasText: "Saved." })).toHaveCount(1);
-      await page.getByRole("textbox", { name: "Unit" }).focus();
-      await page.keyboard.press("ControlOrMeta+a");
-      await page.keyboard.type("unit-south");
+      // R89: another unit on the list, chosen by the arrow keys from the checked one.
+      await page.getByRole("radio", { name: "unit-north", exact: true }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "unit-south", exact: true })).toBeChecked();
       await page.getByRole("radio", { name: "OFFICIAL", exact: true }).focus();
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Save access" }).focus();
@@ -213,22 +223,33 @@ test.describe("the Admin People page with scripts", () => {
     );
   });
 
-  test("AP50: Name an Author by keyboard: the person chosen by the arrow keys, the button by Enter, said once", async ({ page }) => {
+  test("AP50: Change Author by keyboard (R90): People's link to Admin › Cases, the person chosen by the arrow keys among who may be the Author, the button by Enter, said once", async ({ page }) => {
     await withPeople(
       async (base) => {
         await page.goto(`${base}/session/sign-in`);
         await page.goto(`${base}/admin?section=people`);
-        const choice = page.getByRole("group", { name: "Author for Moorland" }).getByRole("radio").first();
-        await choice.focus();
-        await page.keyboard.press("Space");
-        await expect(choice).toBeChecked();
-        await page.keyboard.press("Tab");
-        await expect(page.getByRole("button", { name: "Name an Author of Moorland" })).toBeFocused();
+        await page.getByRole("link", { name: "Name an Author in Admin › Cases" }).focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("alert").filter({ hasText: "is now an Author of Moorland." })).toHaveCount(1);
+        await expect(page).toHaveURL(new RegExp(`^${base}/admin\\?section=cases`));
+        await page.getByRole("link", { name: "Moorland" }).focus();
+        await page.keyboard.press("Enter");
+        const first = page.getByRole("radio", { name: "Alex Example" });
+        await first.focus();
+        await page.keyboard.press("ArrowDown");
+        const second = page.getByRole("radio", { name: "Morgan Analyst" });
+        await expect(second).toBeChecked();
+        await expect(second).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Change Author" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert").filter({ hasText: "Morgan Analyst is now the Author of Moorland." })).toHaveCount(1);
       },
-      [],
-      { without_author: [{ investigation_id: "case-moorland", name: "Moorland" }] },
+      [account({ id: "k-morgan-a", username: "morgan.analyst", name: "Morgan Analyst", roles: ["analyst"], org_unit: "unit-north" })],
+      {
+        readers_rights: [MANAGE_PEOPLE, "administer_system"],
+        without_author: [{ investigation_id: "case-moorland", name: "Moorland" }],
+        cases: [{ id: "case-moorland", name: "Moorland", unit: "unit-north", dataset: null, authors: [], no_author: true }],
+      },
     );
   });
 

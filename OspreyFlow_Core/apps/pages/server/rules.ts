@@ -133,7 +133,10 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   if (rows === undefined) return unreadable(res, settings);
   // Batch 9 (R52): what each row is about, from the reads the person may make; a refused one leaves its rows' words saying so.
   const about = await aboutOf(conduit, caseId, rows);
-  rows.forEach((row, at) => (row.about = about[at]));
+  rows.forEach((row, at) => {
+    row.about = about[at];
+    row.cells.about = about[at] ?? "";
+  });
   const filters = filtersOf(req);
   const watches = servedPaths(req).has("/watches") ? `/watches?case=${encodeURIComponent(caseId)}` : undefined;
   const shown = filtered(rows, filters).map((row) => ({ ...row, href: row.isWatch ? watches : ruleHref(caseId, row.id) }));
@@ -149,6 +152,8 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
     shown: RULES_WORDS.shown(shown.length, rows.length),
     rows: shown,
     screeningHref: `${rulesHref(caseId)}&part=screening`,
+    changesHref: `${rulesHref(caseId)}&changes=1`,
+    heldHref: `${rulesHref(caseId)}&held=1`,
   });
 }
 

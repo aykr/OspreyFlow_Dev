@@ -669,7 +669,7 @@ class ScheduleExecutor:
             # log keeps it (Amendment 19 point 5; the studio lane's review of 531aa24).
             log.exception("could not act as the schedule's owner, %s", owner_id)
             raise _Refused(
-                f"OspreyFlow could not act as the schedule's owner, {owner_id}",
+                f"The service could not act as the schedule's owner, {owner_id}",
                 kind="failed",  # a store's fault or a bug, not the owner's rights (Admin's review)
                 about_the_owner=False,  # nothing about the owner, so never counted (Amendment 19)
             ) from error

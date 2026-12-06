@@ -99,7 +99,8 @@ export const patternsWorld = (): World => JSON.parse(readFileSync(new URL("./pat
 export const ROLE_RIGHTS: Record<string, string[]> = {
   analyst: ["ask_model", "investigate"],
   data_engineer: ["investigate"],
-  reports_viewer: [],
+  // R90: the reader with no right to read the case (a reports_viewer now reads every case of its unit).
+  rule_author: [],
 };
 
 /** The resolver's reason for a bearer it does not know: one of its own sentences, standing for all. */

@@ -275,6 +275,7 @@ export type { ProfileZoom } from "./ProfileZoom";
 export type { ProviderProfile } from "./ProviderProfile";
 export type { RightsResponse } from "./RightsResponse";
 export type { MeResponse } from "./MeResponse";
+export type { WelcomeState } from "./WelcomeState";
 export type { PersonAccount } from "./PersonAccount";
 export type { DashboardIdentity } from "./DashboardIdentity";
 export type { RegisteredDashboard } from "./RegisteredDashboard";

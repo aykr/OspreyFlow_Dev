@@ -45,6 +45,11 @@ def _config(*, superset: bool = False) -> OspreyConfig:
     return OspreyConfig.model_validate(yaml.safe_load(text))
 
 
+#: The policies under which Keycloak 26 keeps an unmanaged attribute an administrator writes (rule
+#: 15: the fake refuses what the real one refuses, and keeps what it keeps). `ENABLED` keeps them
+#: too, but the realm never sets it (X1).
+KEPT = ("ADMIN_EDIT", "ENABLED")
+
 class FakeKeycloak:
     """Just enough of the admin API, with its refusals."""
 
@@ -205,14 +210,14 @@ class FakeKeycloak:
                 return 409, {"errorMessage": "User exists with same username"}
             identifier = f"uid-{len(self.users) + 1}"
             stored = {**data, "id": identifier}
-            if self.unmanaged_attributes != "ENABLED":
+            if self.unmanaged_attributes not in KEPT:
                 stored.pop("attributes", None)
             self.users[identifier] = stored
             return 201, ""
         identifier = route.removeprefix("/users/")
         if route.startswith("/users/uid-") and "/" not in identifier and verb == "PUT":
             merged = {**self.users[identifier], **data}
-            if self.unmanaged_attributes != "ENABLED":
+            if self.unmanaged_attributes not in KEPT:
                 merged.pop("attributes", None)
             self.users[identifier] = merged
             return 204, ""
@@ -520,7 +525,7 @@ def test_a_demo_admin_that_holds_only_the_admin_role_is_brought_up_to_the_curren
     """The state on the owner's Keycloak after the first ruling: the account exists with
     `osprey-admin` alone. Registering again must add the analyst and Studio roles, or the ruling
     would only ever apply to a deployment applied from scratch."""
-    keycloak.unmanaged_attributes = "ENABLED"
+    keycloak.unmanaged_attributes = "ADMIN_EDIT"
     keycloak.users["uid-1"] = {
         "id": "uid-1",
         "username": DEMO_ADMIN_SUBJECT,
@@ -629,7 +634,7 @@ def test_a_role_an_administrator_set_survives_registration_again(keycloak: FakeK
     registration put the rendered attributes back whenever the stored ones differed — so a role
     an administrator set in the Admin area's People and roles was silently reset by the next
     refresh. Registration now restores only an attribute that is missing."""
-    keycloak.unmanaged_attributes = "ENABLED"
+    keycloak.unmanaged_attributes = "ADMIN_EDIT"
     rendered = {"username": DEMO_ANALYST_SUBJECT, "attributes": {"roles": ["analyst"], "clearance": ["OFFICIAL"]}}
     assert keycloak_admin.ensure_user(issuer=ISSUER, realm="osprey", token="admin-token", user=rendered) == "created"
     (stored,) = keycloak.users.values()
@@ -700,7 +705,7 @@ def test_a_demonstration_deployment_gets_the_engineer_and_the_report_viewer_with
 ) -> None:
     from harness.realm import DEMO_ENGINEER_SUBJECT, DEMO_REPORT_VIEWER_SUBJECT
 
-    keycloak.unmanaged_attributes = "ENABLED"
+    keycloak.unmanaged_attributes = "ADMIN_EDIT"
     env = _env(tmp_path, "OSPREY_DEMO_ANALYST_PASSWORD=analyst-pass")
     _register(env)
     values = _env_values(env)
@@ -723,7 +728,7 @@ def test_a_deployment_without_a_demo_analyst_gets_no_further_personas(keycloak: 
 def test_the_analysts_data_engineer_role_is_withdrawn_and_nothing_else_is(keycloak: FakeKeycloak, tmp_path: Path) -> None:
     """The one removal registration makes is a ruling's; a role an administrator added in the Admin
     area stays, so a refresh still never undoes their change."""
-    keycloak.unmanaged_attributes = "ENABLED"
+    keycloak.unmanaged_attributes = "ADMIN_EDIT"
     keycloak.users["uid-a"] = {"id": "uid-a", "username": DEMO_ANALYST_SUBJECT,
                                "attributes": {"roles": ["analyst", "data_engineer", "right:read_export_ledger"],
                                               "clearance": ["OFFICIAL"]}}  # fmt: skip
@@ -815,7 +820,7 @@ def test_a_cloud_deployments_identity_is_configured_without_demo_accounts(
     assert "osprey-superset" in clients
     assert "osprey-harness" not in clients
     assert keycloak.users.keys() <= {"service-account-osprey-conduit"}
-    assert keycloak.unmanaged_attributes == "ENABLED"
+    assert keycloak.unmanaged_attributes == "ADMIN_EDIT"
     assert any("osprey-superset" in line for line in lines)
 
 
@@ -1008,3 +1013,17 @@ def test_turning_off_the_glass_refresh_token_is_safe_to_repeat_and_reaches_a_sma
     lines = identity()
     assert puts() == before
     assert "sign-in client osprey-glass: already registered" in lines
+
+
+def test_repair_names_the_realm_by_the_service_name(tmp_path: Path, keycloak: FakeKeycloak) -> None:
+    """FC17 part 3 (R102): `repair-sign-in` writes the realm's display name from the setting in
+    force, so Keycloak's emails and the sign-in page's title say the service's name. Red with the
+    product's name written whatever the setting."""
+    named = OspreyConfig.model_validate(
+        yaml.safe_load(
+            "network:\n  public_origin: http://localhost:9999\n"
+            "appearance:\n  service_name: Prison Intelligence App\n"
+        )
+    )
+    _register(_env(tmp_path), named)
+    assert keycloak.realm["displayName"] == "Prison Intelligence App"

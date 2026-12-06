@@ -44,7 +44,7 @@ AUTHOR = Principal(id="author-1", clearance="OFFICIAL", org_unit="unit-1", roles
 EDITOR = Principal(id="editor-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 VIEWER = Principal(id="viewer-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 STRANGER = Principal(id="stranger-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
-#: The Author's account, but a role that holds no `share_case`: the right is refused on its own.
+#: The Author's account, but a role that holds no `work_cases`: the right is refused on its own.
 AUTHOR_WITHOUT_THE_RIGHT = Principal(
     id="author-1", clearance="OFFICIAL", org_unit="unit-1", roles=["reports_viewer"]
 )
@@ -255,7 +255,7 @@ def test_someone_with_no_level_cannot_read_the_brief_either(rig: _Rig) -> None:
 
 
 @pytest.mark.parametrize(("method", "path", "body"), WRITES)
-def test_an_author_without_the_share_case_right_is_refused_on_every_edit(
+def test_an_author_without_the_work_cases_right_is_refused_on_every_edit(
     rig: _Rig, method: str, path: str, body: object
 ) -> None:
     response = _send(rig.as_(AUTHOR_WITHOUT_THE_RIGHT).client, method, path, body)

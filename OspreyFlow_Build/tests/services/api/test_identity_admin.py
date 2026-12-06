@@ -41,6 +41,21 @@ from principal_auth import OidcResolverSettings
 from schemas.admin import AccessInput, InviteInput
 from schemas.domain import Principal
 
+
+@pytest.fixture(autouse=True)
+def _units_on_the_list() -> Iterator[None]:
+    """R89 (ADR-145 Amendment 21): a person is given only a unit on the organisation's list; these
+    are the units this file gives."""
+    from services.api.org_units import InMemoryOrgUnitStore
+
+    before = getattr(app.state, "org_units", None)
+    app.state.org_units = InMemoryOrgUnitStore(
+        ["unit-1", "unit-2", "unit-3", "u", "intel", "verify", "x"]
+    )
+    yield
+    app.state.org_units = before
+
+
 CLIENT_ID, CLIENT_SECRET, BEARER = "osprey-conduit", "conduit-secret", "fixture-issued-token"
 
 

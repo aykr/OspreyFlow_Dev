@@ -2,8 +2,15 @@
   "answers": [
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "read_alert_queue",
+          "read_cases",
           "read_data_feeds",
           "read_report_feed",
           "read_reports"

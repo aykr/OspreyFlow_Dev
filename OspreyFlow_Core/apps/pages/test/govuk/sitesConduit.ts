@@ -183,6 +183,15 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           if (!found || found.owning_unit !== reader.unit) return "none";
           return reader.levels[caseId] ?? "none";
         };
+        // One case (`GET /v1/investigations/{id}`), read by Choose a map before it draws (B2 FE8): the case to a reader holding a level on
+        // it; for any other case, of another unit, held at no level or missing, the one 404 the real route gives (rule 3).
+        const opened = /^\/v1\/investigations\/([^/]+)$/.exec(path);
+        if (opened && method === "GET") {
+          const caseId = opened[1] as string;
+          const level = caseGate(caseId);
+          if (level === "none") return send(res, 404, { error: "investigation_not_found" });
+          return send(res, 200, { id: caseId, name: caseId, level, created_at: "2026-08-01T09:00:00Z", created_by: "acct-senior", domains: [], tab_hidden: false, datasets: [], dataset_ids: [] });
+        }
         const list = /^\/v1\/investigations\/([^/]+)\/sites$/.exec(path);
         if (list) {
           const caseId = list[1] as string;

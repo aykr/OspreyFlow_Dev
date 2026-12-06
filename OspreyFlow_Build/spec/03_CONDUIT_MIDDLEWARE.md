@@ -110,11 +110,10 @@ POST   /v1/investigations/{id}/history/{step}  restore to a step; a step marked 
 GET    /v1/investigations                      the cases the caller holds a level on
 PATCH  /v1/investigations/{id}                 rename and/or set the case's domain packs, atomically and audited (Author; ADR-126)
 DELETE /v1/investigations/{id}                 remove, softly (Author, or the unit's osprey-admin)
-GET    /v1/investigations/{id}/access          the caller's level; an Author sees every grant; audited as get_investigation_access, as GET the case is (no grantee, level or name in the row), a refusal as access_denied, the want of share_case among them (`needed`)
-PUT    /v1/investigations/{id}/access          the unit-wide level (Author)
-PUT    /v1/investigations/{id}/access/grants/{account}     grant a level to one account, or to a team as `team:<role id>` (Author); 409 service_account for an account the directory holds that is no enabled person, or a dashboard identity above Viewer (ADR-145 Amendment 5 point 7); 409 no_such_team
-DELETE /v1/investigations/{id}/access/grants/{account}     withdraw it (Author)
-GET    /v1/investigations/{id}/access/history  who was granted what, and when (Author)
+GET    /v1/investigations/{id}/access          anyone who opens the case: their level, the case's unit and Author by name; to its Author holding work_cases, the dashboards granted it (ADR-052 Amendment 13); audited as get_investigation_access, naming no account or level
+GET    /v1/investigations/{id}/access/history  who made, renamed, handed over and removed the case, and when (Viewer)
+GET    /v1/investigations/{id}/author-candidates  Hand over's choice: who may be the case's Author besides its Author, as {id, name} sorted by name (enabled, not a system account, of the case's unit, holding work_cases; the same list the PUT checks); to its Author holding work_cases
+PUT    /v1/investigations/{id}/author/{account}  Hand over: another Analyst of the case's unit who can sign in (work_cases) becomes its one Author (Author, work_cases); 409 cannot_be_the_author, 409 home_case_kept; audited as hand_over_case (ADR-052 Amendment 13)
 ```
 
 **Case views (ADR-144; `01_DOMAIN_MODEL.md` §2.2c).** A view holds no data, and every route below
@@ -398,21 +397,28 @@ handling filter). A principal in the wrong unit gets the same 404 an unknown inv
 would — never a 403 — extending the existence-leak discipline `00_ARCHITECTURE.md` §5 already
 requires at node/edge level up to the investigation id itself.
 
-**Access by level (ADR-052).** The unit check above stays. On top of
-it a principal must hold a level on the case: their own grant (Viewer, Editor or Author) or the
-case's unit-wide level, whichever is higher. Each route declares the level it needs
+**Access by level (ADR-052; by unit and role since Amendment 13, R90).** The unit check above stays
+(the case's unit among the person's units, ADR-145 Amendment 21's one helper, in the query). On top
+of it a principal must hold a level on the case, which comes from their role: a holder of
+`work_cases` (Analyst, Data engineer) is an Editor of every case of their unit, a holder of
+`read_cases` (Reports viewer) a Viewer, and the case's Author grant gives Author. Person and team
+grants at Editor or Viewer and the unit-wide level are no longer read; a dashboard identity takes no
+level from its role, only the cases Admin › Dashboards chose for it (ADR-052 Amendment 14). A person
+whose unit is not on the declared list opens nothing. Each route declares the level it needs
 (`_authorized_at` in `services/api/app.py`), and `tests/services/api/test_investigation_levels.py`
 holds the table below and fails any route that is missing from it or declares a different level. No
 level at all is the same 404 as an unknown case; a level that is too low is a 403. A grant never
-widens what the unit, clearance and handling rules allow. Cases have a name; the creator is the first
-Author; a new case is visible to nobody else until shared; cases that existed before were migrated once
-(creator Author, unit Viewer).
+widens what the unit, clearance and handling rules allow. Cases have a name; the creator is the one
+Author, who hands the case over (`PUT …/author/{account}`), and Admin › Cases changes it (ADR-052
+Amendment 13); every Analyst and Reports viewer of the unit reaches a new case at once, with no
+sharing to set up. A Reports viewer opens the case reads marked `require_case_read` and no write
+(ADR-112 Amendment 9; `test_reports_viewer_case_reads.py` classes and calls every case route).
 
 | Level | Routes under `/v1/investigations/{id}` |
 |---|---|
-| Viewer | `GET` the case; `access` (GET: the caller's own level); `tab` (PUT: the caller's own flag, ADR-084); `working-set/members` (GET; the owner's ruling R68: the level alone, no right), `views` (GET, POST), `views/{view}` (GET, DELETE), `views/{view}/share` (POST; ADR-144: saving, sharing and deleting also need `investigate`, and only a view's creator shares or deletes it); `batch-expansions/{job}` (GET; ADR-151: the requester's own job alone, any other not found); `boards` (GET), `boards/{board}` (GET), its `matches` and `pictures` (GET), a node's `picture` (GET), `drawn-watches` (GET) (ADR-143: also `investigate`); `datasets` (GET, ADR-099); `search`, `suggest`, `paths` (POST, ADR-099); `explore/counts`, `explore/most-connected`, `explore/busiest-links`, `explore/busiest-days`, `explore/groups`, `explore/whats-new`, `explore/starter-questions`, `nodes/{node}/shared-contacts` (GET, ADR-100); `expand/preview`; `patterns/preview`, `patterns/run`, `patterns/ask` (POST), `patterns`, `patterns/{pattern}` (GET); `compute/{metric}`; `connection-strength`, `rarity` (POST) and `strength-influencers` (GET; ADR-139); `resolution/threshold` (GET); `resolution/explain/{cluster}`; `hotlists`, `monitors`, `alerts`, `alerts/{alert}` (GET, ADR-099 Amendment 3); `rules`, `alert-queue`, `alert-queue/counts`, `alert-queue/{alert}`, `ownership/{node}`, `kyc/{node}`, `risk/{node}` (GET, ADR-109); `questions` (GET, ADR-098); `ingest/candidates` (GET); `dossier/documents/{doc}`; `documents/{doc}/reader`, `documents/{doc}/file` (GET); `history` (GET); `brief` (GET, ADR-128); `judgements`, `gaps`, `assumptions` (GET); `links/{edge}/notes`, `links/{edge}/history`, `links/{edge}/events` (GET); `link-types` (GET, ADR-090) and `link-types/promotable` (POST, ADR-143 decision 9); `sites/{site}` and its `image` (GET); `events/holders` (GET, ADR-099 Amendment 9); `trends`, `trends/options`, `trends/{trend}/figures` (GET) and `trends/preview` (POST); `packs`, `packs/{pack}`, its `history` and `published`, and the case's `published` (GET; ADR-113); the delta stream |
+| Viewer | `GET` the case; `access` and `access/history` (GET: the reader's level, the case's unit and Author, its history; ADR-052 Amendment 13); `tab` (PUT: the caller's own flag, ADR-084); `working-set/members` (GET; the owner's ruling R68: the level alone, no right), `views` (GET, POST), `views/{view}` (GET, DELETE), `views/{view}/share` (POST; ADR-144: saving, sharing and deleting also need `investigate`, and only a view's creator shares or deletes it); `batch-expansions/{job}` (GET; ADR-151: the requester's own job alone, any other not found); `boards` (GET), `boards/{board}` (GET), its `matches` and `pictures` (GET), a node's `picture` (GET), `drawn-watches` (GET) (ADR-143: also `investigate`); `datasets` (GET, ADR-099); `search`, `suggest`, `paths` (POST, ADR-099); `explore/counts`, `explore/most-connected`, `explore/busiest-links`, `explore/busiest-days`, `explore/groups`, `explore/whats-new`, `explore/starter-questions`, `nodes/{node}/shared-contacts` (GET, ADR-100); `expand/preview`; `patterns/preview`, `patterns/run`, `patterns/ask` (POST), `patterns`, `patterns/{pattern}` (GET); `compute/{metric}`; `connection-strength`, `rarity` (POST) and `strength-influencers` (GET; ADR-139); `resolution/threshold` (GET); `resolution/explain/{cluster}`; `hotlists`, `monitors`, `alerts`, `alerts/{alert}` (GET, ADR-099 Amendment 3); `rules`, `alert-queue`, `alert-queue/counts`, `alert-queue/{alert}`, `ownership/{node}`, `kyc/{node}`, `risk/{node}` (GET, ADR-109); `questions` (GET, ADR-098); `ingest/candidates` (GET); `dossier/documents/{doc}`; `documents/{doc}/reader`, `documents/{doc}/file` (GET); `history` (GET); `brief` (GET, ADR-128); `judgements`, `gaps`, `assumptions` (GET); `links/{edge}/notes`, `links/{edge}/history`, `links/{edge}/events` (GET); `link-types` (GET, ADR-090) and `link-types/promotable` (POST, ADR-143 decision 9); `sites/{site}` and its `image` (GET); `events/holders` (GET, ADR-099 Amendment 9); `trends`, `trends/options`, `trends/{trend}/figures` (GET) and `trends/preview` (POST); `packs`, `packs/{pack}`, its `history` and `published`, and the case's `published` (GET; ADR-113); the delta stream |
 | Editor | `boards` (POST), `boards/{board}` (DELETE), its `share`, `items`, `links`, `matches` (POST), `layout` (PUT), a node's `picture` (PUT, POST), `board-items/{item}` (PATCH) and its `withdraw` (ADR-143: also `draw_on_boards`, and the board's creator alone); `seed`; `expand`; `batch-expansions` (POST; ADR-151: also `investigate`, re-checked when the job runs); `working-set/add-by-identifiers` (ADR-128); `working-set/add-by-ids` (v0.6.0 #5); `nodes` (DELETE); `nodes/{node}/confirm`, `retract`, `suppression-mark` (POST, DELETE; ADR-099 Amendment 1); `links-among` (ADR-098); `explore/starter-questions/{question}/run`, `nodes/{node}/shared-contacts/{other}/canvas` (ADR-100); `resolution/threshold` (PUT), `link`, `split`; `patterns/save`; `hotlists`, `monitors` (POST); `hotlists/{hotlist}/audience` (PUT, ADR-133); `alert-queue/{alert}/claim`, `release`, `disposition`, `canvas`, `assign`, `alert-assignees` (GET, ADR-133), `ownership/{node}/canvas` (ADR-109); `questions` and `questions/will-read` (POST) and `questions/candidates/{candidate}/accept`, `reject` (ADR-098); `documents` (POST), `documents/{doc}/extract`, `designations`, and its candidate `accept`, `reject`; `ingest/extract`, its candidate `accept` and `reject`; `links/{edge}/events/documents`, `links/{edge}/events/{event}/extract` and its candidate `accept`, `reject`; `history/{step}` (restore); `judgements`, `gaps`, `assumptions` (POST); `links/{edge}/notes` (POST), `links/{edge}/notes/{note}` (PUT, DELETE), `links/{edge}/change` (POST); `link-types` (POST), `link-types/{proposal}/withdraw` (the proposer or an Author, ADR-090); `export`; `sites` (POST), `control-points`, `grid`; `trends` (POST), `trends/{trend}` (DELETE); `packs` (POST), `packs/{pack}/items` (POST) and `items/{item}` (DELETE), its `order`, an item's `refresh`, `publish`, `versions/{v}/withdraw` and `export` (ADR-113) |
-| Author | `PATCH` the case (rename); `DELETE` the case (a soft remove: it then reads as not found to everyone, nothing is deleted, ADR-052 Amendment 7; the unit's `osprey-admin` may too, through the same safety net); `datasets` (PUT: what the case reads, ADR-099 decision 3); `access` (PUT: the unit-wide level, which is none, Viewer or Editor, never Author); `access/grants/{account}` (PUT, DELETE); `access/history`; the case brief's writes (`brief/priority`, `brief/requirements` and each requirement's text, `status`, removal and `attachments`, ADR-128); `rules` (POST), `rules/{rule}/retire`, `rules/audit` (GET; the admin's safety net reaches this one too) (ADR-109); `strength-influencers` (PUT: the case's own influencers, ADR-139). An `osprey-admin` in the case's own unit may also use these without holding a level (the safety net, audited as `access_admin_override`); that gives no other access. |
+| Author | `PATCH` the case (rename); `DELETE` the case (a soft remove: it then reads as not found to everyone, nothing is deleted, ADR-052 Amendment 7; the unit's `osprey-admin` may too, through the same safety net); `datasets` (PUT: what the case reads, ADR-099 decision 3); `author/{account}` (PUT: Hand over, `work_cases`); the case brief's writes (`brief/priority`, `brief/requirements` and each requirement's text, `status`, removal and `attachments`, ADR-128); `rules` (POST), `rules/{rule}/retire`, `rules/audit` (GET; the admin's safety net reaches this one too) (ADR-109); `strength-influencers` (PUT: the case's own influencers, ADR-139). An `osprey-admin` in the case's own unit may also use these without holding a level (the safety net, audited as `access_admin_override`); that gives no other access. |
 
 `GET /v1/investigations` lists the cases the caller holds a level on (id, name, their level, created,
 created by, whether the caller has closed the case's tab, and the names of the
@@ -421,10 +427,10 @@ name holds the words, letter case aside (0.7.5 group 4, the owner's ruling of 5 
 person's own cases outside a case, `FRAME_SKETCH_v3` layer 5). It narrows the caller's own list and never widens it: the list is the
 adapter's (`list_for`), so a case the caller holds no level on changes nothing, whatever its name, and no count moves (rule 3;
 `tests/services/api/test_investigation_list_search.py`). `q` is named once, 1 to 200 characters once trimmed, else 422 `q_refused`.
-`POST /v1/investigations` takes either `dataset_ids`, exactly
-one source or composite dataset of the caller's unit, or `new_dataset_name`, an empty dataset of the
-caller's unit made first; neither, both, or two ids is 422 `dataset_refused` and no case is made (ADR-099
-Amendment 12 item 6: the Conduit no longer makes a case a dataset of its own). The case's analyst layer
+`POST /v1/investigations` takes `dataset_ids`, exactly
+one existing source or composite dataset of the caller's unit; none, two, another unit's, or a
+`new_dataset_name` is 422 `dataset_refused` and nothing is made (ADR-099 Amendment 12 item 6 and
+Amendment 17, R86: a new case never makes a dataset; datasets are made only through Load data). The case's analyst layer
 is made with it (ADR-143 decision 1; `01_DOMAIN_MODEL.md` §2.2a). No case is made from another
 since L3.2; one made so since L3.1, until the upgrade turns it into a view, reads its original's chosen
 dataset and layer, read-only, holding none of its own: a mark or link made in it is 409
@@ -436,11 +442,11 @@ writes nothing but into its layer: every other write is 409 `composite_read_only
 case that reads that dataset"), and so is any write into a composite's id (ADR-099 Amendments 14
 and 15; the Studio's routes of a composite too). Its monitors keep working, their alerts raised into
 its layer, and its scheduled loads are refused, each slot in words. No case is made from another
-(ADR-144 Amendment 1): a smaller part of a case is a case view (above). `GET .../access` shows anyone their own level, and shows an Author the
-unit-wide level, every grant and the grantees' display names (`names`, ADR-106: only ids already in
-the grants served). A grantee is named by account id — the token's `sub`, which the Admin area shows
-for a person or a dashboard identity; any other string grants nothing to anyone (ADR-052 P3, as
-corrected by Amendment 12).
+(ADR-144 Amendment 1): a smaller part of a case is a case view (above). `GET .../access` shows anyone
+who opens the case their own level, the case's unit and its Author, with display names (`names`,
+ADR-106: only ids the answer carries), and to its Author holding `work_cases` the dashboard
+identities chosen to pull it (ADR-052 Amendments 13 and 14). The one grant left to give is a dashboard identity's,
+named by account id, at Viewer; anyone else is 409 `not_shared_one_at_a_time`.
 
 `POST /v1/investigations` needs no grant. The Glass's case picker and the demo seeds' grants
 (`scripts/case_seed.py`) are built; a Share panel in the Glass is not, so a grant is made through the
@@ -538,8 +544,8 @@ in the store) is left out of every read.
 ```
 POST   /v1/investigations/{id}/search      federated search across graph, documents, index, within the case's datasets (ADR-099)
 GET    /v1/datasets                     the source and composite datasets of the caller's unit, for a new case to name (ADR-099); never an analyst layer, for any role (ADR-143 decision 1); none to a caller holding no right (Amendment 11)
-POST   /v1/datasets                     a new, empty source dataset of the caller's unit (`{"name": ...}`), audited (ADR-099)
-POST   /v1/datasets/composites          a composite of two or more of the caller's unit's source datasets (`{"name", "member_ids"}`), audited; a member of another unit, a missing one, a composite or an analyst layer is 422 `dataset_refused`, one answer for all (ADR-099 Amendment 12 item 2)
+POST   /v1/datasets                     a new, empty source dataset of the caller's unit (`{"name": ...}`), audited (ADR-099); Load data's alone, `edit_pipelines` (C2, R101, R86); 422 unit_not_on_the_list for an undeclared unit
+POST   /v1/datasets/composites          a composite of two or more of the caller's unit's source datasets (`{"name", "member_ids"}`), audited; a member of another unit, a missing one, a composite or an analyst layer is 422 `dataset_refused`, one answer for all (ADR-099 Amendment 12 item 2); `edit_pipelines` (C2)
 POST   /v1/datasets/drawn              *New drawing board* with no case (`{"name", "pack", "highest_marking"}`, create_case): a drawn dataset, its domain model live at version 1 and its home case, the maker its Author, audited; a highest marking above the maker's clearance is 409 `above_your_clearance`, one not of the scheme 422 (ADR-143 Amendment 2 decisions 3 and 5)
 POST   /v1/investigations/{id}/suggest     type-ahead: nodes whose identifiers start with what is typed (ADR-059), within the case's datasets (ADR-099)
 GET    /v1/investigations/{id}/explore/counts          nodes per entity type and links per link type the analyst can see, within the case's datasets (ADR-100)
@@ -716,7 +722,7 @@ GET    /v1/investigations/{id}/links/{edge}/history  every earlier version of on
 GET    /v1/investigations/{id}/links/{edge}/ends     the entity types of the link's two ends, `{link_id, from_type, to_type}`, and nothing else (not the link's type, its ends' ids, names or markings), for the link-type page to choose them; investigate (403 `right_required`), Viewer; 404 `link_not_found` alike for a link not in the case, one above the caller and one with an end above the caller, judged as `visible_edge` judges it (security batch S5; ruling R23; ADR-152 decision 11 row X11, proposed)
 POST   /v1/investigations/{id}/export    runs the handling gate; may return 409 with blockers
 GET    /v1/exports                       the compliance-facing export ledger (ADR-047's own Gap 2) — role-gated, not per-investigation
-GET    /v1/investigations/{id}/ingest/candidates   extraction candidates for one document (?document_id=); the unit's, less those kept in another case's analyst layer (a mark made by hand there, ADR-143 Amendment 1 item 5)
+GET    /v1/investigations/{id}/ingest/candidates   extraction candidates for one document (?document_id=); the unit's, less those kept in another case's analyst layer (a mark made by hand there, ADR-143 Amendment 1 item 5); only for a Document node the caller can read in the case, read through the graph adapter as the caller before any candidate is read, otherwise the 404 of a document that does not exist (the owner's ruling (b) of 5 December 2026)
 ```
 
 **The block above illustrates an earlier, abandoned ingest design — `09_INGEST_STUDIO.md`'s own
@@ -730,8 +736,9 @@ GET    /v1/ingest/connectors                               the connector catalog
 GET    /v1/ingest/packs                                    the domain packs a pipeline's root may name (09 §1.1)
 GET    /v1/ingest/connections                              the connections a source is registered on (ADR-140 Amendment 4; SOURCE_AUTHOR)
 GET    /v1/admin/connections                               the deployment's connections (administer_system)
-GET    /v1/admin/places-shown                              which places and views this deployment shows, `{places: [{id, shown}], views: [{id, shown}]}`: the places `glass`, `ingest`, `rules`, `reports` and the views `map`, `timeline`, `matrix`, `documents`, in that order; Admin is never among them (administer_system; REQ-075, ruling R27; the security batch's S4). A place or view not shown is hidden from everyone; no role or right changes. Hiding it in the frame and on Home is a later change
-PUT    /v1/admin/places-shown                              exactly `{"hidden": [ids]}`, the rest shown; answers as the GET; 422 `admin_always_shown` for `admin`, `unknown_place` for an id not named above, nothing changed; each change audited (`places_shown_change`, with what was hidden before and after) in the change's own transaction (administer_system)
+GET    /v1/admin/menu                                      Admin › Menu (0.7.5 lane B2, FC13; the owner's ruling R101, which retired Places and views and its `places-shown` routes): the roles' rights shown place by place, `{rows: [{id, name, levels}], roles: [{id, name, built_in, levels: {row: hidden|read|work}}], order}`. Nine rows, each right in exactly one (`services/api/admin_menu.py`); a role's level is worked out from its rights alone, never stored (manage_people)
+PUT    /v1/admin/menu                                      `{changes: [{role, row, level}]}`: custom roles' levels, all or nothing, each changed role written as its next version with every refusal of making a role (a right the giver does not hold, a forbidden pair, the last people manager), audited `change_custom_role` with `via: menu`; 409 `built_in_role` for a built-in role, 409 `admin_needs_an_administrators_role` for Admin's Work to a role holding no Admin right, 422 for a row or level not offered; answers `{saved, menu}` (manage_people)
+PUT    /v1/admin/menu/order                                `{order: [the four places]}`: the menu's order, never the names; Help is always last and not stored; 422 `not_the_places` unless the four places each once; kept in `places_order` and audited `menu_order_change` in one transaction (administer_system). Everyone reads it with their rights, as `GET /v1/me/rights`'s `place_order` (none for a person holding no right)
 POST   /v1/admin/connections                               an administrator names a connection, audited: files, or sql, api and json with their settings and a secret's name, never its value (ADR-140 Amendment 13)
 POST   /v1/admin/connections/{connection_id}/test          Test connection: a SQL login over TLS found read-only, an API's host allowed and its secret set; nothing read (administer_system)
 GET    /v1/datasets/{dataset_id}/source-files              the register wizard's files: the dataset's own, as Connect lists them
@@ -862,16 +869,17 @@ under an investigation for audit-context consistency with `run_studio_recipe` ab
 reasoning:**
 
 ```
-POST   /v1/investigations/{id}/ingest/extract                          run extraction over a document's text
-POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/accept accept one candidate into the graph
-POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/reject reject one candidate
+POST   /v1/investigations/{id}/ingest/extract                          run extraction over a Document the server holds, named by `document_id` (`{document_id, profile, model}`): an upload's stored text file or an email's event, read in the case as the caller; the findings and the stored text take its id and marking, never the request's, each finding is kept in the Document's dataset the case reads, and the model request names the Document's datasets (ADR-136); `text` or `handling` in the body 422; one the caller cannot read the 404 of one that does not exist; an image or a video 422 `document_has_no_text` (§3.6, A12; `test_dossier_access_control.py`)
+POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/accept accept one candidate into the graph, only one of a Document the caller can read in the case (otherwise the 404 of a candidate that does not exist): a new inferred node, created through `GraphPort.insert_nodes`, never merged into one already held, written into the case's dataset; no Document written (§3.6, A12)
+POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/reject reject one candidate, only one of a Document node the caller can read in the case, read as the caller before anything is written (otherwise the 404 of a candidate that does not exist; the review of 5 December 2026)
 ```
 
 The path's case scopes what the principal reads to its datasets, and an accepted candidate's minted
 node is written into the case's first dataset (ADR-099 decision 6, Amendment 1 decisions 1 and 2),
 so `investigation_id` is no longer audit attribution only. `POST .../extract` calls the configured extraction model against
-the given text under the requesting principal's own handling marking and returns the raw
-candidates for review (`GET .../ingest/candidates`, above, lists them back). Accept and reject are
+the text of a Document the server holds, under that Document's own marking (§3.6, A12), and returns
+the raw candidates for review (`GET .../ingest/candidates`, above, lists them back, only for a
+Document the caller can read in the case). Accept and reject are
 single-candidate on these routes. The one bulk operation is the document reader's *Accept all
 pending* (ADR-108 ruling Q1): `POST /v1/investigations/{id}/documents/{document_id}/candidates/accept`
 takes an enumerated list of `candidate_ids` — the findings the analyst has on screen — never a
@@ -944,17 +952,61 @@ type.
 ### 3.6 Dossier
 
 ```
-GET    /v1/investigations/{id}/dossier/documents/{document_id}   a message, with its entity spans
+GET    /v1/investigations/{id}/dossier/documents/{document_id}   a message, with its entity spans; investigate, Viewer; only where the caller can read a Document node of that id in this case, read through the graph adapter as the caller (the owner's ruling A12 (a) of 5 December 2026: `dossier.readable_document_view`); otherwise, and for a document with no Document node in the case, the same 404 as a document that does not exist
 GET    /v1/investigations/{id}/nodes/{node_id}/documents        one item's documents (the dossier page, scenario DS): {node: {id, label, entity_type}, sources_withheld, documents: [{document_id, title, text, spans}], more}; investigate, Viewer; an item the caller may not see is the same 404 as one that is not there; only documents the caller may read in this case, spans narrowed as dossier/documents's; at most 20 documents, `more` counting the rest the caller may read (batch 3's shape of 2 December 2026, built by the security batch's S6: the item and every document it cites are read through the graph adapter as the caller, never by the text store alone)
 ```
 
 (B6) The Dossier's own read, backing `apps/workspace/src/dossier/` — "the
-shared endpoint's messages... rendered with the entity spans highlighted in place." A document's
+shared endpoint's messages... rendered with the entity spans highlighted in place." **Only whoever
+can read a Document node of that `document_id` in the case, and holds the text's unit, may read
+it** (the owner's ruling A12 (a) of 5 December 2026). The Document node is decided first, in the
+graph adapter with the caller's case-scoped principal (rule 3), before any text is read: a
+Document above the caller, one in data the case does not read, an id with no node in the case and
+a node that is not a Document all answer the 404 of a document that never existed
+(`test_dossier_access_control.py`'s A12 cases). Then the document's
 raw text (persisted once, at extraction time, keyed by `document_id` and scoped to the extracting
 principal's own `owning_unit` — the same `WHERE owning_unit = $2` shape `get_authorized` already
-uses for a candidate, so an unauthorised principal gets the same 404 whether the document never
-existed or simply isn't theirs) plus the subset of its **accepted** extraction candidates whose
-minted node the requesting principal can currently see:
+uses for a candidate, a second guard beneath the first: a caller of another unit who can read the
+node is answered the same 404) plus the subset of its **accepted** extraction candidates whose
+minted node the requesting principal can currently see.
+
+**The review queue reads only a document the server holds** (the owner's A12 rulings of 5 December
+2026, about 08:40). `POST .../ingest/extract` names, by `document_id`, a Document the caller can read
+in the case, read through the graph adapter as the caller (`document_reader.held_document_text`):
+- **What it reads:** an upload's text is its stored file (`content:` and the file's hash; a text
+  file only, an image or a video 422 `document_has_no_text`, read from the document itself); an
+  email's is the excerpt of the event it was made from, read in the case.
+- **What it takes from the server, never the request:** the id the findings and the stored text
+  carry, their marking and the text. Each finding is kept in the Document's dataset the case reads
+  (`document_reader.held_in`), and the model request names the Document's datasets (ADR-136); an
+  accepted finding's node is written into the case's dataset, as every analyst's write is. A body
+  still giving `text` or `handling` is refused (422), so no caller believes the text they sent is
+  the text read.
+- **A document the caller cannot read**, or an id naming no Document, is the 404 of one that does
+  not exist, before anything is read or stored. So no caller stores text under, or moves the unit
+  of, another's document by naming its id (the older `store_document_text` overwrite, closed).
+- **The queue's list and accept read the Document first:** `GET .../ingest/candidates` and
+  `POST .../ingest/candidates/{candidate_id}/accept` read the finding's Document as the caller in
+  the case (`document_reader.held_document`) before any finding is read or anything written; one
+  the caller cannot read is answered as a document, or a finding, that does not exist (the review
+  of 5 December 2026, M1).
+- **Nor does the Studio pipeline's extract stage** (output `review_queue`) queue a finding above
+  its Document: a `handling_override` above the Document's own marking (a higher classification, a
+  narrower handling code, or a restricted code kept for another unit or originator; a code the
+  scheme does not define) is refused for that Document in the run's own words, and nothing of it is
+  queued. For output `inferred_graph` a raising override stands, where the adapter's own access
+  reads each node written (`pipeline_run.queues_above`; the recheck of 5 December 2026).
+- **The accept writes no Document:** the node already exists. It writes only the finding, a new
+  inferred node, through the port's create-only write (`GraphPort.insert_nodes`,
+  `04_VAULT_BACKEND.md` §6), which refuses an id already held, so an accept never changes a node
+  already recorded.
+- Tests: `test_dossier_access_control.py`'s A12 cases (a held upload and an email extracted under
+  their own ids and markings; the old body refused; another unit's text and Documents the caller
+  cannot read left as they were; extract, preview and two accepts writing nothing new; the list
+  and the accept refusing a reader without the Document's code and one in another case alike), and
+  `tests/extract/test_writer.py`'s `…through_the_create_only_write`.
+
+The answer:
 
 ```json
 {
@@ -1445,16 +1497,27 @@ blank map.
 ### 3.11 Node provenance actions
 
 ```
-GET    /v1/me                                              the signed-in person's own principal as the Conduit resolved it (ADR-148 Amendment 8): id, clearance, unit, roles and handling codes, which the Glass shows and gates on, never a claim of the token; nothing of anyone else's and no count; any signed-in person
-GET    /v1/me/rights                                       the signed-in person's rights (ADR-112), so the Glass leaves out what it would be refused; any signed-in person
+GET    /v1/me                                              the signed-in person's own principal as the Conduit resolved it (ADR-148 Amendment 8): id, clearance, unit, roles and handling codes, which the Glass shows and gates on, never a claim of the token; nothing of anyone else's and no count; any signed-in person. Also `welcome_seen` (FC16; R100): whether they have seen the Welcome page, their own flag, `null` when it cannot be read; the home page sends a person who has not to it
+GET    /v1/me/rights                                       the signed-in person's rights (ADR-112), so the Glass leaves out what it would be refused; any signed-in person. Also `place_order`, Admin › Menu's order of the four places (B2 FC13; R101), empty for a person holding no right
 GET    /v1/guides/{guide}                                  the user, developer or administration guide's PDF, the deployment's own (ADR-145 Amendment 10), to a principal whose rights open the guide's place (the Glass, the Ingest Studio, Admin); 403 `place_required` in words otherwise, 404 `no_such_guide` for any other guide, 503 `guide_not_carried`; names no single right
+GET    /v1/me/welcome                                      whether the signed-in person has seen the Welcome page, and when they first did (FC16; the owner's ruling R100: a Welcome page for a first sign-in, by role, reopened from Help); their own flag alone, by the principal's id; any signed-in person; 503 welcome_unavailable when the store cannot be read, and the page service then sends no one to the Welcome page (services/api/welcome.py)
+POST   /v1/me/welcome/seen                                 marks the Welcome page seen for the signed-in person, once (a second mark keeps the first time); no body: whom it marks is the principal, never a field a request names; any signed-in person; not audited (a lost row only shows the page once more)
 GET    /v1/me/needs-you                                    the reader's Needs you (ADR-145 decision 11, A2; L2.7): their Promotions overdue, each served only while they are still a recipient (alerts_for, asking _promotion_recipients now), and, for a holder of accept_types, each dataset their own cases load into whose proposals they may read, with how many they may decide (a count from LinkTypeService.open_proposal_count; a dataset above their clearance is not asked of or listed); any signed-in person, each half gated by what it lists (services/api/needs_you.py)
 GET    /v1/models/engines                                  the model engines an analyst may choose for Ask the case and Ask to search (ADR-135): the local engine and each enabled provider with a key, its label, roles and the roles it is the default for; nothing about a key; any signed-in person
 GET    /v1/investigations/{id}/models/engines              the same within a case (ADR-136 decision 3): each engine's privacy-contract mark, and an engine the case's datasets may not reach (a dataset at egress none, or contracted and the provider has no contract) listed available: false with the reason in words; Viewer
 GET    /v1/admin/people                                    every person in the realm with roles, clearance and unit, no service account (ADR-112); manage_people
 PUT    /v1/admin/people/{user_id}/roles                    a person's roles set whole — the built-in roles, custom roles (role:<id>, 422 for one that does not exist), right:<name>, the old role names; anything else 422; 409 in words (ADR-145 Amendment 5): an administration right newly given by someone who does not hold it (beyond_your_rights), a team's role given to a service account (service_account), or a change leaving no enabled person holding manage_people (locks_out_administrators); manage_people
 GET    /v1/admin/people/rows                               Admin › People's row (R3, R1): each person's level in each open case of the administrator's own unit, their own or through a team (`through`), and the unit's cases no enabled person is Author of; never another unit's case; manage_people
-PUT    /v1/admin/cases/{case_id}/authors/{account_id}   *Name an Author* (R1): a case of the administrator's own unit that no enabled person is Author of, in their own name or through a team, is given one; another unit's case or none 404 alike; 409 has_an_author otherwise; the account held as the case grant route holds it (409 service_account, no_such_team); reads nothing of the case; audited as name_an_author; manage_people
+GET    /v1/admin/cases/{case_id}/author-candidates   *Change Author*'s choice: who may be the Author of a case of the administrator's own unit, as {id, name}; another unit's case is the missing case's 404; administer_system
+PUT    /v1/admin/cases/{case_id}/authors/{account_id}   *Change Author* (R90, Admin › Cases): a case of the administrator's own unit gets one new Author, with or without one now, held as Hand over is; another unit's case is the missing case's 404; administer_system
+GET    /v1/admin/cases                                     Admin › Cases (R90): every live case of the administrator's unit with the dataset it reads, its unit, its Authors by name and no_author; never its contents; administer_system
+GET    /v1/admin/people/{user_id}/reach                    "What <name> can reach" (R90): unit and whether it is on the list, the unit's datasets, works/reads/none, clearance, codes; never a list of cases; another unit's person 404; manage_people
+GET    /v1/admin/units                                     Admin › Organisation and units (R89): each declared unit, the reader's own with people, datasets and live cases counted and another unit's uncounted (review S1), every unit counted for a holder of manage_organisation (ADR-145 Amendment 24, R101; asked in the store's query), and the people whose directory unit is not on the list; manage_people
+POST   /v1/admin/units                                     a unit added (`{name}`); 422 unit_name, 409 unit_taken (ignoring case and spacing); audited unit_added; manage_people
+DELETE /v1/admin/units/{name}                              a unit taken off the list only when no person, dataset or live case belongs to it (409 unit_not_empty); 404 unit_not_found; audited unit_removed; manage_organisation and manage_people (ADR-145 Amendment 24, the owner's ruling R101: unit removal only for holders of Manage the organisation, which no built-in role holds and the installer's first administrator is given)
+GET    /v1/admin/dashboards/{client_id}                   one dashboard of the administrator's own unit: its clearance, unit and `cases_read` (FE10, the page that chooses its cases); another unit's and one not registered the same 404; audited read_dashboard; manage_dashboards
+GET    /v1/admin/dashboards/{client_id}/cases              the live cases of the dashboard's unit, each chosen or not for it to pull (ADR-052 Amendment 14); another unit's dashboard 404; manage_dashboards
+PUT    /v1/admin/dashboards/{client_id}/cases              the cases it pulls, set whole (`{case_ids}`); any not a live case of its unit refuses the whole (422 case_refused); audited choose_dashboard_cases; manage_dashboards
 GET    /v1/admin/people/{user_id}/disable-plan             *Disable…* (ADR-145 decision 6, Amendment 5 point 8): everything the person owns today, each with what it is in words (only cases, rules and lists of the administrator's unit are named; never a hotlist's identifier), with L3.8's views, boards, proposed types and drawn watches read by its own SQL in the administrator's unit and clearance, each with its `investigation_id` (L2.5b, ADR-145 Amendment 8); an item they may not see is never listed; `not_yet_listed` names L3.4's promotions; manage_people
 GET    /v1/admin/people/{user_id}/ownership                *Disable…*'s second list (ADR-145 decision 6 and A4; L3.8): the views and boards the person made, their link-type proposals waiting for a decision and their drawn-item watches not ended, read in the SQL in the administrator's own unit (through the item's case, and for a proposal its own unit too; a removed case's left out) and, for a proposal or a watch, at its dataset's highest marking (none set, or no dataset, reads as the scheme's highest); each by kind, the Conduit's id and the case's name, never a view's, board's or type's own name (rule 7); `counts` by kind; `withheld` when they own items of these kinds the administrator may not see, never how many or where, and `person_ownership.refuse_if_withheld` is for L2.5b's *Transfer and disable* to call, after the visible transfers commit, which stand, refusing while any remain (`admin_people.DisableRefused`, which the disable route answers 409 withheld_items, words naming nothing of them; the owner's ruling of 9 November: until an administrator of that unit cleared to the item's marking, or its case's Authors, transfers it); `not_yet_listed` names L3.4's promotions; audited as read_person_ownership; manage_people
 GET    /v1/admin/roles                                     the built-in roles and the Super user preset (`gives`: the three roles it gives together), never editable, and every custom role at its current version with how many hold it and its team; manage_people
@@ -1468,8 +1531,8 @@ GET    /v1/admin/sign-in                                   how this deployment's
 GET    /v1/admin/sign-in/guests                            whether guest (B2B) accounts are admitted on Entra ID, off until set, who last changed it and when (ADR-148 Amendment 17); 409 not_entra on Keycloak; manage_people
 PUT    /v1/admin/sign-in/guests                            admit guests, or no longer (`{"admitted"}`): audited as set_guest_sign_in with before and after; turning it off refused (409 locks_out_administrators) while every people manager is a guest; manage_people
 POST   /v1/admin/people/by-object-id                       on Entra ID sign-in, a person added by their Entra object id ahead of their first sign-in, with no roles (ADR-148 Amendment 8): the id checked as an object id (422), one already recorded 409 naming it, refused 409 not_entra elsewhere; audited as add_person_by_object_id; manage_people
-POST   /v1/admin/people                                    invite a person (ADR-114 Amendment 5): sign-in by the identity provider's emailed link when the deployment has a mail server and the person an address, else a one-time code in the answer only; clearance and handling codes no higher than the administrator's (403), a name or address already held 409; audited without the code; manage_people
-PUT    /v1/admin/people/{user_id}/access                   clearance, unit and receivable handling codes, the person's other attributes kept; same ceiling; manage_people
+POST   /v1/admin/people                                    invite a person (ADR-114 Amendment 5): sign-in by the identity provider's emailed link when the deployment has a mail server and the person an address, else a one-time code in the answer only; clearance and handling codes no higher than the administrator's (403), the unit one on the organisation's list (422 unit_not_on_the_list, R89), a name or address already held 409; audited without the code; manage_people
+PUT    /v1/admin/people/{user_id}/access                   clearance, unit and receivable handling codes, the person's other attributes kept; same ceiling; the unit one on the organisation's list (422 unit_not_on_the_list, R89); each handling code the person holds that the giver cannot give is kept as they hold it, never dropped, and the giver changes only their own (the owner's ruling AD3e1 point 1 (a) of 5 December 2026: `identity_admin.codes_kept`, on Keycloak and in the Entra people store alike); manage_people
 POST   /v1/admin/people/{user_id}/disable                  *Transfer and disable* (`{"transfers": [{"kind", "id", "to"}]}`, ADR-145 decision 6): every item of the disable plan given to its recipient, in one transaction with an audit entry each (transfer_owned_item), then the account disabled and its sessions ended; 409 in words, nothing changed, while any item has no recipient (untransferred, naming them) or one who cannot take it (recipient_refused: the person, a disabled or unknown account, a service account, a lead who is not a member, someone without the right the item's runs need; for a view, board, proposal or watch, someone of another unit, without the rights its own route asks (investigate; draw_on_boards and investigate; propose_types), without a Viewer level on its case for a view or Editor otherwise, or, for a proposal or watch, not cleared to its dataset's marking, an unmarked one read at the scheme's highest); then, after the transfers commit, which stand, 409 other_unit, or 409 withheld_items while the person owns anything this administrator may not see (`person_ownership.refuse_if_withheld`, words naming nothing; a team cover ends only with the disable itself; L2.5b); never one's own account (409); manage_people
 POST   /v1/admin/people/{user_id}/enable                   enabled again; manage_people
 POST   /v1/admin/people/{user_id}/reset-sign-in            sessions ended and a new password required at next sign-in — emailed link or one-time code, as for an invitation; manage_people
@@ -1478,9 +1541,9 @@ GET    /v1/admin/organisation-arrivals                     who the organisation'
 POST   /v1/admin/people/{user_id}/organisation-link        a refused arrival (by the organisation's id for them, which must be on that list) joined to this account with Keycloak's federated identity link; audited; an account already joined, or one OspreyFlow itself uses, refused (409, in words); manage_people
 GET    /v1/admin/demo-packs                                each shipped demo pack (ADR-114 Amendment 5, "Show and explain"): what it shows, licence and credit, the command that adds it on the host (PaySim's with `--file`), and the case it is loaded in only when the administrator can open that case; the Conduit runs nothing; audited; administer_system
 GET    /v1/admin/dashboards/sign-in                        how this deployment's dashboards sign in, keycloak or entra (ADR-148 Amendment 10), so Dashboards offers a client or an application id; manage_dashboards
-GET    /v1/admin/dashboards                                the registered dashboard identities (ADR-111 decision 7), each with how fresh its figures are in the reporting mart — last pulled, standing failure and when, cases pulled; aggregates only, never a case id; manage_dashboards
-POST   /v1/admin/dashboards                                register one: its secret in this answer only; clearance capped at the registrar's (403); manage_dashboards
-DELETE /v1/admin/dashboards/{client_id}                    remove one — only an osprey-dashboard-* client; manage_dashboards
+GET    /v1/admin/dashboards                                the registered dashboard identities (ADR-111 decision 7), each with how fresh its figures are in the reporting mart — last pulled, standing failure and when, cases pulled; aggregates only, never a case id — and `cases_read`, the live cases chosen for it by name, for a dashboard of the reader's own unit only (None for another unit's: neither which nor how many; FE10); manage_dashboards
+POST   /v1/admin/dashboards                                register one: its secret in this answer only; clearance capped at the registrar's (403); its unit one of the registrar's own (403 dashboard_outside_your_unit, before the identity provider is asked: the conductor, 6 December 2026; whether a holder of manage_organisation registers for every unit waits on C3's M2); manage_dashboards
+DELETE /v1/admin/dashboards/{client_id}                    remove one — only an osprey-dashboard-* client; another unit's dashboard is the cases route's 404 (dashboard_not_found), refused before any grant is revoked or the mart stamped (rule 3; FE10 review), and one with no unit is nobody's, removable by any holder of the right; manage_dashboards
 GET    /v1/admin/system                                    each component asked now: graph, Postgres, Valkey, models, identity provider, and whether the Conduit can act for people (its own credential, kept 30 s; ADR-114 Amendment 36); each model engine, its role defaults and whether its key is present (ADR-135), and its privacy-contract mark and reference (ADR-136); `converted_views` (ADR-144 decision 6): how many views were made from cases made from another, in how many cases, counted in the administrator's own unit's open cases only (none when Postgres does not answer); administer_system
 GET    /v1/admin/datasets                                  every dataset of the administrator's own unit (the unit asked in the store's read; an administrator with no unit is listed none; another unit's dataset is never listed, as SE4c answers it on every route on one dataset: the security batch's S8, AD3h), with its unit and its egress — none, contracted or any (ADR-136 decision 2), its kind (source, composite, drawn; never a layer) and promotion policy (ADR-145 decision 8 and Amendment 4 decision 6); names and settings only, no content and no count; administer_system
 PUT    /v1/admin/datasets/{dataset_id}/egress              set one dataset's egress (`{"egress": "none"|"contracted"|"any"}`); audited as set_dataset_egress with who, from what and to what; 404 for a dataset that does not exist; administer_system

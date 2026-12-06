@@ -37,12 +37,14 @@ import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
     app,
+    get_analytics,
     get_audit,
     get_document_content,
     get_email_extraction,
     get_extraction_candidates,
     get_graph,
     get_investigations,
+    get_media,
     get_model,
     get_ontology,
     get_principal,
@@ -55,6 +57,7 @@ from services.api.investigations import Investigation, InvestigationNotFoundErro
 from services.api.review import CandidateStatus, ExtractionCandidate
 
 from adapters.media_objectstore import reference_for
+from adapters.media_objectstore.testing import InMemoryMediaStore
 from conduit_common.identity import new_id
 from ontology.validation import validate_properties
 from schemas.domain import (
@@ -192,6 +195,8 @@ class _App:
             "documents": get_document_content,
             "emails": get_email_extraction,
             "questions": get_questions,
+            "media": get_media,
+            "analytics": get_analytics,
         }
         for name, value in dependencies.items():
             app.dependency_overrides[keys[name]] = _giving(value)
@@ -248,9 +253,7 @@ def _extract_a_document(served: _App, model_says: dict[str, Any]) -> str:
         f"{BASE}/ingest/extract",
         json={
             "document_id": "doc-1",
-            "text": TEXT,
             "profile": {"entity_types": ["Document"]},
-            "handling": HANDLING.model_dump(),
             "model": "local-model",
         },
     )
@@ -261,11 +264,14 @@ def _extract_a_document(served: _App, model_says: dict[str, Any]) -> str:
     return str(finding["id"])
 
 
-def _held() -> Node:
-    """`doc-1` as a Document node of the case: the review queue lists and accepts only findings of
-    a Document the caller can read in the case (the owner's ruling (b) of 5 December 2026)."""
+def _held(media: InMemoryMediaStore) -> Node:
+    """`doc-1`, a text file the server holds, as an upload keeps it (A12, 5 December 2026: the
+    review queue extracts only a document the server holds, its text the stored file)."""
+    ref = reference_for(TEXT.encode(), "text/plain")
+    media.files[ref] = TEXT.encode()
     return Node(
-        id="doc-1", type="Document", properties={"title": "Statement"},
+        id="doc-1", type="Document",
+        properties={"title": "Statement.txt", "media_kind": "text", "object_ref": ref},
         provenance=Provenance(
             state=ProvenanceState.ASSERTED, first_seen=datetime(2026, 1, 1, tzinfo=UTC),
             sources=[SourceRef(document_id="upload:Statement.txt", locator="whole file", excerpt_hash="")],
@@ -277,11 +283,11 @@ def _held() -> Node:
 def _review_queue(
     served: _App, monkeypatch: pytest.MonkeyPatch
 ) -> tuple[InMemoryCandidates, WritingGraph, _Writes]:
-    candidates, graph = InMemoryCandidates(), WritingGraph()
+    candidates, graph, media = InMemoryCandidates(), WritingGraph(), InMemoryMediaStore()
     # The held Document is in the fake's world (what `get_nodes` reads), not among the writes.
-    graph.expand_result = Subgraph(nodes=[_held()], edges=[])
+    graph.expand_result = Subgraph(nodes=[_held(media)], edges=[])
     asked = _watch(graph, monkeypatch)
-    served.serve(candidates=candidates, graph=stamping(graph))
+    served.serve(candidates=candidates, graph=stamping(graph), media=media, analytics=None)
     return candidates, graph, asked
 
 
@@ -416,7 +422,9 @@ class _GraphOf(WritingGraph):
 async def test_another_entity_types_properties_are_accepted_as_before(served: _App) -> None:
     candidates = InMemoryCandidates()
     graph = _GraphOf(_where_a_person_has_those_properties_too())
-    graph.expand_result = Subgraph(nodes=[_held()], edges=[])
+    # The review queue accepts only a finding of a Document the reader can read (the review of 5
+    # December 2026, M1): `doc-1`, held, in the fake's world.
+    graph.expand_result = Subgraph(nodes=[_held(InMemoryMediaStore())], edges=[])
     served.serve(candidates=candidates, graph=stamping(graph))
     finding = await _pending(
         candidates, "Person", {"family_name": "MERCER", "media_kind": "text"}, "doc-1"

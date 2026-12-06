@@ -78,7 +78,7 @@ const PEOPLE = [
 
 /** Each section, and how to start its fixture for `token`. */
 const SECTIONS: Record<string, (token: string) => Promise<Fixture>> = {
-  people: (token) => adminConduit({ readers: [{ token, rights: EVERY_RIGHT }], people: PEOPLE }),
+  people: (token) => adminConduit({ readers: [{ token, rights: EVERY_RIGHT }], people: PEOPLE, units: ["unit-north", "unit-south"] }),
   roles: (token) => rolesConduit({ readers: [{ token, rights: EVERY_RIGHT }], custom: [{ id: "role-north", name: "Northern desk", rights: ["create_case", "read_reports"], holders: 3 }] } as Parameters<typeof rolesConduit>[0]),
   datasets: (token) => datasetsConduit({ readers: [{ token, rights: EVERY_RIGHT, unit: "North unit" }], datasets: DATASETS }),
   connections: (token) => connectionsConduit({ readers: [{ token, rights: EVERY_RIGHT }], connections: CONNECTIONS, datasets: [{ id: "ds-suppliers", name: "Suppliers", owning_unit: "North unit" }] } as Parameters<typeof connectionsConduit>[0]),

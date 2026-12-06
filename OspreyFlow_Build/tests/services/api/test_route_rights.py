@@ -29,8 +29,8 @@ from tests.services.api.case_dataset import give_case_its_dataset
 ROUTE_RIGHTS = {
     "create_investigation": "create_case",
     "list_datasets_route": None,
-    "create_dataset_route": "create_case",
-    "create_composite_route": "create_case",
+    "create_dataset_route": "edit_pipelines",
+    "create_composite_route": "edit_pipelines",
     # ADR-143 Amendment 2 decision 5: a drawn dataset, made with its case.
     "make_drawn_dataset": "create_case",
     # A dataset's domain model (ADR-112 Amendment 6, L3.1b), behind the dataset's own gate.
@@ -76,16 +76,13 @@ ROUTE_RIGHTS = {
     "operations_runs": "operate_schedules",
     "set_run_quota": "administer_system",
     "case_datasets_route": None,
-    "set_case_datasets_route": "share_case",
+    "set_case_datasets_route": "work_cases",
     "list_investigations": None,
     "set_tab_state": None,
-    "rename_investigation": "share_case",
+    "rename_investigation": "work_cases",
     "remove_investigation": "remove_case",
-    "get_investigation_access": "share_case",
-    "set_investigation_unit_level": "share_case",
-    "set_investigation_grant": "share_case",
-    "remove_investigation_grant": "share_case",
-    "get_investigation_access_history": "share_case",
+    "get_investigation_access": None,
+    "get_investigation_access_history": None,
     "get_investigation": None,
     # ADR-144: case views, behind the case's level; saving, sharing and deleting work the case.
     "list_case_views": None,
@@ -241,13 +238,13 @@ ROUTE_RIGHTS = {
     "remove_link_note_route": "edit_graph",
     # ADR-128 decision 3: the brief is read by anyone who may read the case, edited by its Author.
     "get_case_brief_route": "investigate",
-    "set_brief_priority_route": "share_case",
-    "add_brief_requirement_route": "share_case",
-    "edit_brief_requirement_route": "share_case",
-    "remove_brief_requirement_route": "share_case",
-    "set_brief_requirement_status_route": "share_case",
-    "attach_to_brief_requirement_route": "share_case",
-    "detach_from_brief_requirement_route": "share_case",
+    "set_brief_priority_route": "work_cases",
+    "add_brief_requirement_route": "work_cases",
+    "edit_brief_requirement_route": "work_cases",
+    "remove_brief_requirement_route": "work_cases",
+    "set_brief_requirement_status_route": "work_cases",
+    "attach_to_brief_requirement_route": "work_cases",
+    "detach_from_brief_requirement_route": "work_cases",
     "save_gap_route": "record_assessment",
     "list_gaps_route": "investigate",
     "save_assumption_route": "record_assessment",
@@ -309,8 +306,21 @@ ROUTE_RIGHTS = {
     # ADR-140 Amendment 4: connections and registered sources, on dataset routes.
     "list_ingest_connections": "add_ingest_files",
     "list_admin_connections": "administer_system",
-    "get_places_shown_route": "administer_system",
-    "put_places_shown_route": "administer_system",
+    # 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place (Manage people), and its order (Administer system).
+    "menu_route": "manage_people",
+    "change_menu_route": "manage_people",
+    "menu_order_route": "administer_system",
+    # R89 (ADR-145 Amendment 21): Admin › Organisation and units.
+    "list_units_route": "manage_people",
+    "add_unit_route": "manage_people",
+    "remove_unit_route": "manage_organisation",  # C3 (R101)
+    # R90: Admin › Cases, and a person's "What <name> can reach".
+    "admin_cases_route": "administer_system",
+    "person_reach_route": "manage_people",
+    # The owner's answer to Q2 (ADR-052 Amendment 14): Admin › Dashboards chooses each one's cases.
+    "read_dashboard_route": "manage_dashboards",
+    "dashboard_cases_route": "manage_dashboards",
+    "choose_dashboard_cases_route": "manage_dashboards",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",
     "list_dataset_sources": "add_ingest_files",
@@ -468,6 +478,10 @@ ROUTE_RIGHTS = {
     "my_rights_route": None,
     # ADR-148 Amendment 8: the caller's own principal as resolved, which the Glass shows.
     "me_route": None,
+    # FC16 (R100): the caller's own Welcome flag, read and marked by the principal's id alone; every signed-in person's, its
+    # access cases in `test_welcome_seen_route_store.py`.
+    "my_welcome_route": None,
+    "mark_my_welcome_seen_route": None,
     # L2.7 (ADR-145 decision 11, A2): the reader's own Needs you; each half gated by what it lists
     # (`needs_you.py`), its access cases in `test_needs_you.py`.
     "my_needs_you_route": None,
@@ -566,7 +580,13 @@ ROUTE_RIGHTS = {
     "disable_plan_route": "manage_people",
     # L3.8: what a person owns that the case lane keeps, which Disable… lists (ADR-145 A4).
     "person_ownership_route": "manage_people",
-    "name_an_author_route": "manage_people",
+    # R90: Admin › Cases' Change Author, on administer_system (the owner's answer, 5 December).
+    "name_an_author_route": "administer_system",
+    # R90: the case's Author hands it over from Case settings.
+    "hand_over_case_route": "work_cases",
+    # The access pages review M1: who may be the Author, for Hand over and Change Author.
+    "author_candidates_route": "work_cases",
+    "admin_author_candidates_route": "administer_system",
     "list_schedules_route": "operate_schedules",
     "schedule_runs_route": "operate_schedules",
     "pause_schedule_route": "operate_schedules",
@@ -647,7 +667,10 @@ def test_every_right_guards_at_least_one_route() -> None:
                # import since L2.11a.
                # Superseded at L3.5 by `propose_types` (ADR-112 Amendment 4); its removal from
                # the rights and the role screens is the orchestrator's (case-b's report).
-               "propose_link_type"}  # fmt: skip
+               "propose_link_type",
+               # R90: `read_cases` opens the case reads `require_case_read` marks, beside
+               # `investigate` (their `required_right`); `test_reports_viewer_case_reads.py`.
+               "read_cases"}  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet
 
@@ -748,6 +771,8 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
     assert answered["me_route"] == {
         "id": "from-the-organisation", "clearance": claims["clearance"],
         "org_unit": claims["org_unit"], "roles": [], "receivable_handling_codes": [],
+        # FC16: their own Welcome flag, nobody else's.
+        "welcome_seen": False,
     }  # fmt: skip
 
 
@@ -765,7 +790,7 @@ REFERENCE_CATALOGUES = frozenset({
 })  # fmt: skip
 #: Read routes that answer the caller's own principal as resolved (ADR-148 Amendment 8), never
 #: another person's.
-OWN_PRINCIPAL = frozenset({"me_route"})
+OWN_PRINCIPAL = frozenset({"me_route", "my_welcome_route"})
 #: Read routes any signed-in person may call that hold the deployment's data — its cases, its
 #: datasets and the person's own rights — and answer this person with none.
 EMPTY_FOR_NO_ROLE = frozenset({

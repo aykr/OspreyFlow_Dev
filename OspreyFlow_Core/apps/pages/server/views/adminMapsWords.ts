@@ -6,6 +6,7 @@
  * the address its tiles come from, not the installer's variable name. Who set a key and who made a change are left out for 0.7.0, as
  * "who made it" is. A body that is not the shape the page draws from is not a view (rule 2).
  */
+import { SERVICE } from "../serviceName.js";
 import { MAP_KEY_WORDS, MAP_SCHEDULES, MAP_TIER_WORDS, formatNumber, utcStampOf } from "@ospreyflow/glass-shared";
 
 export const ADMIN_MAPS_WORDS = {
@@ -84,8 +85,8 @@ export const ADMIN_MAPS_WORDS = {
   styleLabel: "Map style",
   styles: [
     { value: "", label: "None (an image or raster layer)" },
-    { value: "bundled:osprey-dark", label: "OspreyFlow dark" },
-    { value: "bundled:osprey-light", label: "OspreyFlow light" },
+    { value: "bundled:osprey-dark", label: `${SERVICE} dark` },
+    { value: "bundled:osprey-light", label: `${SERVICE} light` },
   ],
   attributionField: "Attribution shown on the map",
   licenceLabel: "Licence",

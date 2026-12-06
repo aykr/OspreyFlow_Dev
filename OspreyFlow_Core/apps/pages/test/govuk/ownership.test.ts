@@ -57,7 +57,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { CasesConduit } from "./casesConduit.js";
 import { ROLE_RIGHTS, UNKNOWN_BEARER, ownershipConduit, ownershipWorld, traceKey } from "./ownershipConduit.js";
 import type { Canned, Json, OwnershipConduit, Route, World } from "./ownershipConduit.js";
@@ -730,11 +730,11 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     // The case's page, read from GR1a's fixture: the link for a reader who holds the right, none for one who does not.
     const caseWorld = async (rights: string[], over: { rights_answer?: Canned; rights_no_answer?: boolean } = {}): Promise<{ text: string; cases: CasesConduit }> => {
       const token = bearer();
-      const cases = await casesConduit({
+      const cases = await casesConduit(byRole({
         readers: [{ token, unit: WORLD.unit, rights, levels: { [CASE]: "viewer" } }],
         cases: [{ id: CASE, name: "Harbour watch", created_at: "2026-08-01T09:00:00Z", created_by: "acct-analyst", owning_unit: WORLD.unit, domains: [], datasets: [], brief: { priority: "", requirements: [] } }],
         ...over,
-      });
+      }));
       servers.push(cases);
       const app = createApp({ store: new MemorySessionStore({ clock: testClock() }), identityProvider: providerFor(token), sessionSecret: generateSecret(48), pages: PAGES, tree: "govuk", forward: { conduitUrl: cases.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 } });
       const cookie = cookieFrom(await request(app).get("/session/sign-in"));

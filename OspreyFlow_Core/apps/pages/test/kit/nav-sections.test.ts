@@ -1,7 +1,7 @@
 /**
  * The service navigation shows a section to a person who can open at least one page in it, and leads to the first such page (0.7.5
  * group 4; the owner's answer of 5 December 2026, 12:21, point 3). The sections' pages and each page's checks are
- * `server/navSections.json` (held to the Conduit's routes by `OspreyFlow_Build/tests/services/api/test_nav_sections_routes.py`); the
+ * `server/navSections.json` (held to the Conduit's routes by `tests/services/api/test_nav_sections_routes.py`); the
  * places' own entries are `places.json`'s. Which test fails if it is broken (rule 12):
  *  - a reader who can open a page of a section is drawn no link to it (the Figures reader, an alert's reader)      -> NS1
  *  - a reader who can open no page of a section is drawn its link (the queue's read alone; a watch keeper with no gate) -> NS2
@@ -45,12 +45,11 @@ describe("the service navigation: a section for whoever can open a page in it (o
     expect(linkOf(["investigate", "read_alert_queue", "triage_alerts"], RULES)?.href).toBe("/alert-queue");
   });
 
-  it("NS1: the Figures reader, who holds no gate but can read Figures, has Rules and alerts, leading to Figures", () => {
-    expect(linkOf(["read_alert_queue", "read_reports"], RULES)?.href).toBe("/reports");
-  });
-
-  it("NS1: an analyst who can make trends but holds no gate has Rules and alerts, leading to Trends", () => {
-    expect(linkOf(["investigate", "run_analysis"], RULES)?.href).toBe("/reports/trends");
+  it("NS1: Reports is the case's, under Analyse networks (owner, 14:55): a Figures reader or a Trends maker with no gate has no Rules and alerts", () => {
+    expect(linkOf(["read_alert_queue", "read_reports"], RULES)).toBeUndefined();
+    expect(linkOf(["investigate", "run_analysis"], RULES)).toBeUndefined();
+    expect(linkOf(["read_alert_queue", "read_reports"], "glass")?.href).toBe("/cases");
+    expect(TABLE.sections.find((s) => s.place === RULES)?.pages.map((p) => p.path)).toEqual(["/alert-queue", "/alerts", "/rules", "/watches"]);
   });
 
   it("NS2: a reader who can open no page of Rules and alerts sees no link to it: the queue's read alone, or a watch keeper with no gate", () => {

@@ -10,5 +10,8 @@ export default defineConfig({
     // 16,384 local ports and holds a closed one for 30 seconds, so the whole suite run in parallel uses them all and fails
     // with `EADDRNOTAVAIL`. Linux does not run out, and keeps vitest's own default.
     ...(process.platform === "darwin" ? { maxWorkers: 1 } : {}),
+    // CI only: the shared runner machine is slower than a builder's, and run 2 of the self-hosted trial timed tests out at vitest's
+    // default 5,000 ms (graph-timeline.test.ts:81 and others). Locally, with CI unset, the default stays 5,000 ms.
+    testTimeout: process.env["CI"] ? 20_000 : 5_000,
   },
 });

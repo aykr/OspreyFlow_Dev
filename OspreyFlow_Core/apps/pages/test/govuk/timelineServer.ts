@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import { timelineConduit } from "./timelineConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -51,10 +51,10 @@ export async function withTimeline(assets: Assets, run: (base: string) => Promis
     ],
   });
   const caseOf = (id: string, name: string) => ({ id, name, created_at: "2026-10-02T09:05:00Z", created_by: "acct-k", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } });
-  const cases = await casesConduit({
+  const cases = await casesConduit(byRole({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels }],
     cases: [caseOf(CASE_ID, "Harbour watch"), caseOf(EMPTY_ID, "Harbour reader")],
-  });
+  }));
   // One front: the analytics and the holders to the timeline's fixture, every other path to the cases fixture.
   const front: Server = createServer((req, res) => {
     const ours = /^\/v1\/(?:analytics\/|investigations\/[^/]+\/events\/holders)/.test(req.url ?? "");

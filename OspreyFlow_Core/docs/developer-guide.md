@@ -1,21 +1,21 @@
 # OspreyFlow — Developer Guide
 
-OspreyFlow is an open-source intelligence mapping platform for crime analysis, anti-money-laundering,
+The service is an open-source intelligence mapping platform for crime analysis, anti-money-laundering,
 fraud detection, and event monitoring and alerting.
 
-For data engineers: the people who bring data into OspreyFlow. It covers the Ingest Studio from a
+For data engineers: the people who bring data into the service. It covers the Ingest Studio from a
 first pipeline to a scheduled one, the domain model data is mapped into, the rules a load must
 pass, and the interfaces a data engineer uses beyond the screens. It describes what is built, and
 says plainly where something is not yet.
 
 The other guides in this folder are the [administration guide](administration-guide.md), for
-whoever installs and runs OspreyFlow, and the [user guide](user-guide.md), for analysts.
+whoever installs and runs the service, and the [user guide](user-guide.md), for analysts.
 
-## Why OspreyFlow is built this way
+## Why the service is built this way
 
-You bring data into a platform that people will rely on for judgements, so here is what OspreyFlow is built
+You bring data into a platform that people will rely on for judgements, so here is what the service is built
 to and what each part means for a pipeline. The [architecture guide](architecture-guide.md) (its section
-"Why OspreyFlow is built this way") gives the fullest account, with what holds each constraint today and
+"Why the service is built this way") gives the fullest account, with what holds each constraint today and
 what is "coming".
 
 - **Software sovereignty.** You can inspect, modify, host and replace what you work with. The software
@@ -37,11 +37,13 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.47** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
+**Version 1.49** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 1.47 | 2026-12-05 | §9.1: Load data's routes (the ingest folder, pipelines, their runs and schedules, a dataset's loads) are under `/v1/datasets/{dataset_id}`, behind the dataset's own gate in place of a case level (ADR-140 Amendment 25, the owner's ruling of 5 December 2026). Version set at merge. |
+| 1.49 | 2026-12-06 | §9.1: Load data's routes (the ingest folder, pipelines, their runs and schedules, a dataset's loads) are under `/v1/datasets/{dataset_id}`, behind the dataset's own gate in place of a case level (ADR-140 Amendment 25, the owner's ruling of 5 December 2026). Version set at merge. |
+| 1.48 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
+| 1.47 | 2026-12-05 | The rights a developer holds: `work_cases` in place of `share_case` (the owner's ruling R90). |
 | 1.46 | 2026-12-02 | §9: an `osprey.yaml` saved whole is one the guided page of a release before 0.7.5 wrote; 0.7.5 has no guided page (R12, the owner's ruling of 2 December 2026). Version set at merge. |
 | 1.45 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 1.44 | 2026-11-21 | §1: the lead-in to the tiers and ports no longer says everything between the tiers crosses one of four ports. It says what crosses the four ports, that three narrower ports sit beside them, and that the relational store, the working-set store and the search index are not behind a port (DC1c round 7). PDF made again. |
@@ -94,9 +96,9 @@ what is "coming".
 
 ---
 
-## 1. How OspreyFlow is built, for a data engineer
+## 1. How the service is built, for a data engineer
 
-![Level 0: the people who use OspreyFlow, its three tiers joined by four ports, and the identity provider, reporting, data in and the optional outside services beside it](images/architecture/level-0.svg)
+![Level 0: the people who use the service, its three tiers joined by four ports, and the identity provider, reporting, data in and the optional outside services beside it](images/architecture/level-0.svg)
 
 The [architecture guide](architecture-guide.md) has the level 1 diagram, with the technology in each
 component, and every interface with what crosses it.
@@ -139,7 +141,7 @@ act), and their **rights** (what they may do). A right never widens what a perso
 | `read_held_rows`, `decide_held_rows` | See, release and reject rows a rule held |
 | `read_data_feeds`, `operate_schedules` | See what feeds a case; Admin → Operations |
 | `load_screening_lists`, `deploy_rules`, `read_rule_audit`, `read_alert_queue` | Screening lists and the rules that judge loads |
-| `create_case`, `share_case`, `investigate`, `run_analysis`, `read_reports` | Work in cases alongside analysts |
+| `create_case`, `work_cases`, `investigate`, `run_analysis`, `read_reports` | Work in cases alongside analysts |
 
 It also carries `revert_loads`, for reverting a load (section 6.4). It attaches rules to a pipeline (section 3.8a) but does not write them: a rule written as a
 sentence needs the analyst's `keep_watches` as well as `deploy_rules`, so an analyst writes it in
@@ -251,7 +253,7 @@ network in `osprey.yaml`'s `connectors.private_hosts` (administration guide, app
 refresh can be paused and resumed. Admin → Connections names a connection of each kind: *Files*,
 *SQL database*, *HTTP API* or *JSON files*, with its read-only login and the name of its secret.
 
-**File connectors.** The catalogue lists every kind of source OspreyFlow is designed for —
+**File connectors.** The catalogue lists every kind of source the service is designed for —
 communications records, mobile-device extractions, financial records, vehicle and movement data,
 generic files, documents and media — and marks each as available or not. Available among them: generic
 CSV, call records (day-first dates), cell sites (WGS 84 co-ordinates) and seizure records. A connector
@@ -331,7 +333,7 @@ mark text a model may later read. A link type is named by its label ("Held at") 
 the form that makes one, the link's settings and on the canvas; the ontology's key (`HELD_AT`) is what
 the recipe stores, never what the Map shows.
 
-**Transforms are Knowledge Adapters, never expressions.** OspreyFlow has no expression or scripting
+**Transforms are Knowledge Adapters, never expressions.** The service has no expression or scripting
 language. A transform is one of a fixed set of tested adapters: `msisdn`, `imei`, `imsi`, `email`,
 `datetime`, `person_name`, `address`, `iban`, `card`, `coordinate_lon`, `coordinate_lat`,
 `geometry_ref`, `polygon_ref`, `grid_ref` and `postcode`. Some take more than one column
@@ -446,14 +448,14 @@ analyst adds them, or an administrator grants the right.
 ## 5. The ingest folder
 
 The source files a pipeline reads live in the deployment's **ingest folder**
-(`components.storage.ingest`). OspreyFlow only ever **reads** it, except for its `uploaded/` folder,
+(`components.storage.ingest`). The service only ever **reads** it, except for its `uploaded/` folder,
 where files uploaded through the Studio land, under the case's dataset. The Studio lists files
 directly in the folder, in `uploaded/`, and in each of the case's dataset folders — never anything
 outside the folder, in deeper folders, or hidden.
 
 An upload is refused, in words, if its name has a folder in it, starts with a dot or is over 200
 characters; if it is empty, or over the size limit (512 MiB by default); if its kind is not one
-OspreyFlow takes; or if a file of that name is already there — **nothing is ever overwritten**.
+the service takes; or if a file of that name is already there — **nothing is ever overwritten**.
 
 ## 6. After the load
 
@@ -498,7 +500,7 @@ are cleared below the source — tells them on their alerts; **three refusals in
 Admin → Operations lists every one, and 4 Runs every one of the dataset's.
 
 **Where people sign in with Entra ID** (a deployment on a shared platform), a schedule or watched
-folder runs as the person who set it only while they have used OspreyFlow within the last 24 hours.
+folder runs as the person who set it only while they have used the service within the last 24 hours.
 Otherwise each slot is refused, in those words, and runs at its next slot after they sign in; such a
 refusal never counts toward the three that pause a schedule (administration guide, §6a.7).
 
@@ -734,13 +736,13 @@ default rule's heavy count, 10, to 20) moves its pre-logistic score, α·(ln 21 
 `test_influencers.py` holds the shipped sizes to it, and the loader refuses a malformed influencer by
 its position and id.
 
-### 7.7 The client's code and OspreyFlow's equivalent
+### 7.7 The client's code and the service's equivalent
 
 The client supplied the R function their pipeline uses (ADR-139 Amendment 2). It is called once per
-dataset's link table; `the_col` holds the shared value itself. Line by line, with what OspreyFlow does
+dataset's link table; `the_col` holds the shared value itself. Line by line, with what the service does
 in its place:
 
-| The client's R | What it does | OspreyFlow's equivalent |
+| The client's R | What it does | The service's equivalent |
 | --- | --- | --- |
 | `shared_values_table_1 <- edges_dt[, .(shared_values=get(the_col))][, .N, by = shared_values]` | `N`: how many rows of the table carry each value | A value is an attribute node; the `dup_*` rows through it are its pairs of visible holders, `C(k, 2)` (`pair_links`), `k` counted by the adapter under access |
 | `shared_values_table_1[, edge_strength_1 := (1 - (N / sum(N)))]` | `1 − N/ΣN`, `ΣN` being every row of the table | `share_rarity(C(k,2), Σ_b C(k_b,2))`, the sum over the visible values of the same kind in the dataset (`ShareTotals`) |
@@ -756,7 +758,7 @@ shows `raw_sum` to four places.
 **A worked example** (synthetic; the developer repository's `tests/ontology/client_r_function.py`). Three tables, each called with
 its own `abs_add` and a `non_dup_add` of 0.2:
 
-| Dataset | Rows | `abs_add` | The client's figures | OspreyFlow's figures |
+| Dataset | Rows | `abs_add` | The client's figures | The service's figures |
 | --- | --- | --- | --- | --- |
 | phones | `dup_phone`: P1–P2 (ph1); P3–P4, P3–P5, P4–P5 (ph2); P1–P6 (ph3); P2–P6 (ph4) | 0.05 | ΣN = 6; ph1, ph3, ph4: 1 − 1/6 + 0.05 = **0.8833**; ph2: 1 − 3/6 + 0.05 = **0.5500** | holders 2, 3, 2, 2: Σ C(k,2) = 1 + 3 + 1 + 1 = 6; the same two figures, as `parity_raw` |
 | calls | `call`: X1–X2, X2–X3, X3–X4, X4–X5, each its own value | 0.1 | ΣN = 4; 1 − 1/4 + 0.1 + 0.2 = **1.0500** | four visible `COMMUNICATED_WITH` links: 1 − 1/4, plus the dataset and direct adds: **1.0500** as `raw_sum` |
@@ -770,13 +772,13 @@ add off the shared values) turns it red.
 
 **How a direct row's term arises in their code, and where the mapping stops.** The R function adds
 `edge_strength_1` to every row, a direct row included: its `the_col` holds that row's own value, so its
-term is `1 − N(v)/ΣN`, with `ΣN` every row of the table of every type. OspreyFlow reads a stored link as
+term is `1 − N(v)/ΣN`, with `ΣN` every row of the table of every type. The service reads a stored link as
 a value of its own among the links of its type in the dataset. The two agree exactly when one call of
 the function holds **one kind**: `dup_*` rows through values of one kind, or direct rows of one type,
 each carrying its own value. They do **not** agree when one call mixes kinds (`dup_*` and direct rows
 together, two shared-value kinds, or two direct types: the client's `ΣN` then counts every row,
-OspreyFlow's one kind; `test_a_table_mixing_kinds_is_the_shape_that_does_not_map_exactly` shows it as
-a figure), nor when several direct rows carry one value (OspreyFlow stores one link per pair and type).
+the service's one kind; `test_a_table_mixing_kinds_is_the_shape_that_does_not_map_exactly` shows it as
+a figure), nor when several direct rows carry one value (the service stores one link per pair and type).
 Both are open questions for the client (ADR-139 Amendment 3).
 
 ### 7.8 A case's analyst layer, drawn datasets and promotion
@@ -930,7 +932,7 @@ signed in like every other route. Its `info.version` is the release the deployme
 
 | Where | What |
 | --- | --- |
-| The ingest folder (`components.storage.ingest`) | Source files, read-only to OspreyFlow; `uploaded/` beneath it is where uploads land |
+| The ingest folder (`components.storage.ingest`) | Source files, read-only to the service; `uploaded/` beneath it is where uploads land |
 | `recipes/<id>.yaml` | Each published recipe |
 | `connectors/<id>.yaml` | Each available connector's profile |
 | `packages/ontology/default.yaml`, `packs/` | The ontology and its domain packs |
@@ -948,7 +950,7 @@ signed in like every other route. Its `info.version` is the release the deployme
 
 ### 9.4 The local engine on an NVIDIA GPU
 
-For whoever works on OspreyFlow itself. The decision is ADR-135 Amendment 1; the administration
+For whoever works on the service itself. The decision is ADR-135 Amendment 1; the administration
 guide's §5a.4 says how an administrator turns it on.
 
 **The setting.** `resources.gpu` in `osprey.yaml` is `none` (the default) or `nvidia`. The answers
@@ -997,7 +999,7 @@ before the harness runs:
 | `gpu-docker` | `docker info`: `Runtimes` and `DiscoveredDevices` | Neither the `nvidia` runtime nor a CDI device whose id begins `nvidia.com/gpu` is listed |
 | `gpu-memory` | The total memory of every GPU listed | Under 14 GiB with the 14b (the measured need at 32k with q8_0): a warning naming the 7b, which does not stop an install |
 
-OspreyFlow installs neither the NVIDIA driver nor the Container Toolkit.
+The service installs neither the NVIDIA driver nor the Container Toolkit.
 
 **Its tests** are in the developer repository: `tests/harness/test_gpu_render.py` (the refusals,
 the reservation on `ollama` alone, the two KV-cache settings on `ollama` with a GPU and on nothing
@@ -1014,7 +1016,7 @@ removed.
 
 ### 9.5 Where the stores keep their data
 
-For whoever works on OspreyFlow itself. The decision is ADR-114 Amendment 35; the administration
+For whoever works on the service itself. The decision is ADR-114 Amendment 35; the administration
 guide's §13 and §14 say what an administrator sees.
 
 **The volumes.** `harness.render` gives each store of a Lite or Small `compose.yaml` a named volume,

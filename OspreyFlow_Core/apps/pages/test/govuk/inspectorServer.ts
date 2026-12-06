@@ -17,7 +17,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader } from "./casesConduit.js";
 import { inspectorFixture } from "./inspectorConduit.js";
 import type { InspectorReader, InspectorWorld, Recorded, Written } from "./inspectorConduit.js";
@@ -49,7 +49,7 @@ export async function signedIn(world: InspectorWorld, specs: ReaderSpec[] = [{ l
   const tokens = specs.map(() => bearer());
   const readers: InspectorReader[] = specs.map((s, i) => ({ token: tokens[i] as string, ...(s.level === null ? {} : { level: s.level ?? "editor" }), rights: s.rights ?? ["investigate", "edit_graph"] }));
   const caseReaders: Reader[] = readers.map((r) => ({ token: r.token, unit: UNIT, rights: r.rights ?? [], levels: (r.level ? { [CASE]: r.level } : {}) as Reader["levels"] }));
-  const conduit: CasesConduit = await casesConduit({ readers: caseReaders, cases: CASES, views: [] });
+  const conduit: CasesConduit = await casesConduit(byRole({ readers: caseReaders, cases: CASES, views: [] }));
   const fixture = inspectorFixture({ caseId: CASE, readers, world });
   const front: Server = createServer((req, res) => {
     if (fixture.handle(req, res)) return;

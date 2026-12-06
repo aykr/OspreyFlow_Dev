@@ -56,8 +56,9 @@ const PLACE_OF_PATH: readonly [string, PlaceId][] = [
   ["/alerts", "rules"],
   ["/rules", "rules"],
   ["/watches", "rules"],
-  ["/reports", "rules"],
-  ["/packs", "rules"],
+  // Reports belongs to a case, under Analyse networks (owner, 5 December 2026, 14:55).
+  ["/reports", "glass"],
+  ["/packs", "glass"],
   ["/admin", "admin"],
 ];
 
@@ -78,6 +79,9 @@ export interface WhereView {
   /** Whether the page is a case's (its query names `case`): the place is then a parent crumb, a link. */
   inCase: boolean;
   caseName: string | null;
+  /** The page's own leaf in its place's side tree (Rules and alerts' current leaf), the last crumb after the place: the final prototype's
+   * "Where you are: Rules and alerts › Open alerts" (hold review S2). `undefined` on a page that is no leaf. */
+  here?: string;
 }
 
 export interface PlacesView {
@@ -87,9 +91,12 @@ export interface PlacesView {
 
 /** The links for these rights (`null`: unread): each section the person can open a page of, linked to the first such page the tree serves
  * (the owner's answer of 5 December 2026, 12:21, point 3; `navSections.ts`). */
-export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlySet<string>, current: PlaceId | null): PlaceLink[] {
+export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlySet<string>, current: PlaceId | null, order: readonly PlaceId[] = []): PlaceLink[] {
   if (rights === null) return [];
-  return sectionsFor(rights, served).map(({ place, href }) => ({ name: PLACE_NAME[place], href, current: place === current }));
+  // B2 FC13 (R101): in the menu's order, as Admin › Menu keeps it and the rights answer gives it; a place it does not name keeps its own.
+  const rank = (place: PlaceId): number => (order.includes(place) ? order.indexOf(place) : order.length);
+  const sections = [...sectionsFor(rights, served)].sort((a, b) => rank(a.place) - rank(b.place));
+  return sections.map(({ place, href }) => ({ name: PLACE_NAME[place], href, current: place === current }));
 }
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
@@ -131,8 +138,16 @@ export function caseNameIn(body: unknown, caseId: string): string | null {
   return typeof found?.name === "string" && found.name !== "" ? found.name : null;
 }
 
+/** The menu's order the rights answer gives (B2 FC13; `place_order`), the places it names alone; none for an answer without it. */
+function orderOf(body: unknown): PlaceId[] {
+  const said = (body as { place_order?: unknown } | null)?.place_order;
+  const known: readonly string[] = ["glass", "ingest", "rules", "admin"];
+  return Array.isArray(said) ? (said.filter((p) => typeof p === "string" && known.includes(p)) as PlaceId[]) : [];
+}
+
 function rightsOf(body: unknown): Set<string> | null {
   const rights = (body as { rights?: unknown } | null)?.rights;
+
   return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? new Set(rights as string[]) : null;
 }
 
@@ -173,11 +188,15 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       );
       void (async () => {
         let rights: Set<string> | null = null;
+        let order: PlaceId[] = [];
         let named = where;
         try {
           const conduit = await conduitFor(forward, auth);
           const reply = await conduit({ path: v1("me", "rights") });
-          if (reply.status === 200) rights = rightsOf(reply.json);
+          if (reply.status === 200) {
+            rights = rightsOf(reply.json);
+            order = orderOf(reply.json);
+          }
           // The case's name, the last crumb on every case's page (S2 (ii)), where neither the page's view nor its render named it: from
           // the person's own case list, read only once the rights are (the crumb is drawn only then). Its own failure names nothing.
           if (rights !== null && where.inCase && where.caseName === null && where.place !== null && typeof caseQuery === "string") {
@@ -195,11 +214,17 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
           rights = null;
         }
         // With the rights unread the frame is as it was before this part: no places, and the context bar says the page's title alone.
-        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current), where: named };
+        const places: PlacesView | undefined = rights === null ? undefined : { links: placeLinks(rights, settings.served, current, order), where: named };
         // A section's side tree (Rules and alerts'), its leaves drawn only where the reader can open the page (review should-fix 2).
-        const tree = res.locals["placeTree"] as Parameters<typeof treeFor>[0] | undefined;
+        const tree = res.locals["placeTree"] as (Parameters<typeof treeFor>[0] & { groups: { items: { text?: string; current: boolean }[] }[] }) | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
-        render(view, places === undefined ? (opts as object) : { ...(opts as object), framePlaces: places }, cb);
+        // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
+        const leaf = (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text;
+        if (places !== undefined && leaf !== undefined && places.where.place !== null) places.where = { ...places.where, here: leaf };
+        // A page of a side tree is drawn the window's width, the tree at its edge (the final prototype's Rules and alerts). Only here, on
+        // a page's own render below 400, so a refusal stays the unknown path's page byte for byte.
+        const width = tree !== undefined && (tree as { layout?: string }).layout === undefined ? { frameWidth: "full" } : {};
+        render(view, places === undefined ? { ...(opts as object), ...width } : { ...(opts as object), ...width, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;
     next();

@@ -19,7 +19,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import { PNG, documentConduit } from "./documentConduit.js";
 import type { Doc } from "./documentConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -93,10 +93,10 @@ export async function withDocuments(assets: Assets, run: (base: string) => Promi
   const token = bearer();
   const reader = { token, unit: UNIT, rights: ["investigate", "extract_files"], levels: { [CASE_ID]: "editor" as const } };
   const documents = await documentConduit({ readers: [{ ...reader, clearance: 0 }], cases: [{ id: CASE_ID, owning_unit: UNIT }], documents: KEYBOARD_DOCUMENTS });
-  const cases = await casesConduit({
+  const cases = await casesConduit(byRole({
     readers: [reader],
     cases: [{ id: CASE_ID, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-k", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }],
-  });
+  }));
   // One front: a document's path, the upload and the scheme to the reader's fixture, every other path to the cases fixture.
   const front: Server = createServer((req, res) => {
     // (A document's findings, slice GG3f2, are the reader's fixture's too.)

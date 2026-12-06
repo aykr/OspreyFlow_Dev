@@ -1,0 +1,18 @@
+/* The Welcome page after a first sign-in (0.7.5 group 4, task FC16; R100; the final prototype's `welcome`): the intro in a box with a
+   strong left edge, the start heading beside the way home, and each role's three starting points as numbered cards in a row of three
+   (one column on a narrow screen). Tokens only. */
+.welcome-intro { margin: 0 0 var(--sp-24); padding: var(--sp-12) var(--sp-16); border-left: 10px solid var(--brass); background: var(--surface-panel); }
+.welcome-intro p { margin: 0 0 var(--sp-8); }
+.welcome-intro p:last-child { margin: 0; }
+.welcome-intro__purpose { font-size: var(--fs-19); }
+.welcome-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-16); margin: 0 0 var(--sp-12); }
+.welcome-start__heading { margin: 0; }
+.welcome-start__home { margin: 0 0 0 auto; }
+.welcome-role__heading { margin: var(--sp-16) 0 var(--sp-8); }
+.welcome-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-16); margin: 0; padding: 0; list-style: none; }
+.welcome-step { padding: var(--sp-12) var(--sp-16); border-top: 5px solid var(--text-primary); background: var(--surface-panel); }
+.welcome-step p { margin: 0 0 var(--sp-8); }
+.welcome-step__title { display: flex; align-items: center; gap: var(--sp-8); margin: 0 0 var(--sp-8); font-size: var(--fs-19); }
+.welcome-step__number { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--text-primary); color: var(--surface-app); font-size: var(--fs-16); }
+.welcome-reopen { margin: var(--sp-16) 0 0; font-size: var(--fs-16); }
+@media (max-width: 40rem) { .welcome-steps { grid-template-columns: 1fr; } .welcome-start__home { margin: 0; } }

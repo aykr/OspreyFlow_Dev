@@ -77,7 +77,8 @@ export const TREE: readonly LeafGroup[] = [
     heading: "Alerts",
     leaves: [leaf("alerts-open", "Open alerts", "/alert-queue"), leaf("alerts-closed", "Closed alerts", "/alert-queue", "&status=closed")],
   },
-  { heading: "Reports", leaves: REPORTS_LEAVES },
+  // Reports was the tree's third group (R52) until the owner's word of 5 December 2026, 14:55: Reports belongs to a case, under Analyse
+  // networks (the final prototype's `reports` screen), drawn as its own tab row (`reportsNav.ts`).
 ];
 
 export interface TreeItem {
@@ -90,6 +91,8 @@ export interface TreeItem {
 /** What the pack's side navigation draws (`ui/sideNav.njk`): its name and its groups, each with a heading and its leaves. */
 export interface PlaceTree {
   label: string;
+  /** `tabs`: drawn as a tab row over the page (a case's Reports pages), not a side tree. */
+  layout?: "tabs";
   /** Over the tree, and over the page's heading (the walkthrough v0.4, step 1; gap row 13). */
   title: string;
   caption: string;
@@ -116,6 +119,8 @@ const caselessHref = (l: Leaf): string | null => (l.id === "alerts-open" ? "/ale
 export function placeTree(served: ReadonlySet<string>, caseId: string | null, current: LeafId | null, reports: ReportsRights = "every-served"): PlaceTree {
   const drawn = (l: Leaf, inReports: boolean): boolean => {
     if (l.id === current) return true;
+    // With no case chosen, a leaf whose page needs a case is left out, not drawn as words that look like a destination (hold review S2).
+    if (caseId === null && caselessHref(l) === null) return false;
     // On a page that read the rights (the Reports pages), Alert rules' and Alerts' leaves too only where the reader can open the page,
     // by the navigation's own table (the frame answers review, should-fix 2); the frame does the same for a page that reads none.
     if (!inReports && reports !== "every-served" && reports.rights !== undefined) return served.has(l.path) && pageOpens(reports.rights, l.path) !== false;
@@ -129,5 +134,7 @@ export function placeTree(served: ReadonlySet<string>, caseId: string | null, cu
       .filter((l) => drawn(l, group.leaves === REPORTS_LEAVES))
       .map((l) => ({ text: l.text, href: l.id === current ? null : caseId === null ? caselessHref(l) : leafHref(l, caseId), current: l.id === current })),
   })).filter((group) => group.items.length > 0);
-  return { label: RULES_AND_ALERTS_LABEL, title: RULES_AND_ALERTS_LABEL, caption: RULES_AND_ALERTS_LABEL, groups };
+  // The caption over the heading is the queue's alone, as the final prototype draws it (step 1; the G4-RA review's S-a).
+  const queue = current === "alerts-open" || current === "alerts-closed";
+  return { label: RULES_AND_ALERTS_LABEL, title: RULES_AND_ALERTS_LABEL, caption: queue ? RULES_AND_ALERTS_LABEL : "", groups };
 }

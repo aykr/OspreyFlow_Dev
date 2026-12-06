@@ -851,12 +851,12 @@ class OrganisationProvider(BaseModel):
     )
     client_id: str = Field(
         min_length=1,
-        description="The application (client) id the organisation registered for OspreyFlow.",
+        description="The application (client) id the organisation registered for the service.",
     )
     trust_email: bool = Field(
         default=False,
         description="ADR-114 Amendment 33, 'Step 33': true joins a person arriving through the "
-        "organisation to the OspreyFlow account holding the same email address, automatically, "
+        "organisation to the service's account holding the same email address, automatically, "
         "with its roles and clearance. Off by default: a person whose email an account holds is "
         "refused in words, and an administrator joins them in Admin, People and roles. Turn it on "
         "only with the organisation's security officer's written sign-off that every address its "
@@ -911,7 +911,7 @@ class GovernanceConfig(BaseModel):
             "The alias of an organisation's own identity provider brokered by Keycloak. When set, "
             "the welcome page offers *Continue with organisation sign-in* (*Continue with "
             "<label>* when `organisation_provider` names one), which goes straight to it (ADR-115 "
-            "decision 3, Amendment 5). Default: none — one *Sign in* to the OspreyFlow form."
+            "decision 3, Amendment 5). Default: none — one *Sign in* to the service's own form."
         ),
     )
     organisation_provider: OrganisationProvider | None = Field(
@@ -2432,7 +2432,7 @@ class OspreyConfig(BaseModel):
             return self
         raise ValueError(
             f"resources.postgres_max_connections is not for {where}: this profile's database is "
-            "not rendered by OspreyFlow: set max_connections where the database is run"
+            "not rendered by the service: set max_connections where the database is run"
         )
 
     @model_validator(mode="after")

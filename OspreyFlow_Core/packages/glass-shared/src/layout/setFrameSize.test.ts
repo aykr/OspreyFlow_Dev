@@ -99,7 +99,8 @@ const sources = (folder: string) =>
  * in each of its modules (Verify's graph, slice IS5g2, the canvas's third since the ASM1 merge). */
 const CANVAS_MODULES = ["live-graph.page.ts", "saved-view.page.ts", "studio-verify.page.ts"].map((name) => join(MODULES, "graph", name));
 const CANVAS_HELPER = "function setCanvasHeight(element: HTMLElement, pixels: number): void {\n  element.style.height = `${pixels}px`;\n}\n";
-const MAP_MODULES = ["case-map.page.ts", "site-plan.page.ts"].map((name) => join(MODULES, "map", name));
+// The site plan's map alone: the case map writes no style (its size and floor are the stylesheet's, `packages/design/caseMap.css`).
+const MAP_MODULES = ["site-plan.page.ts"].map((name) => join(MODULES, "map", name));
 const MAP_HELPER = "function setMapHeight(element: HTMLElement, pixels: number): void {\n  element.style.height = `${pixels}px`;\n}\n";
 const LISTED = [
   { modules: CANVAS_MODULES, helper: CANVAS_HELPER },

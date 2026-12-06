@@ -38551,6 +38551,9 @@ By platform-b. An access step: two review rounds, listed for the owner (round 1'
    what the setter holds **as the store holds them**, whatever their token or the route says (403
    `above_your_clearance`, `handling_code_you_do_not_hold`); a person not here is a 404 (`no_such_person`). The
    route's own check stays, on the values given alone, so a partial fallback is not refused for what Entra sends.
+   Handling codes given: each code the person holds here that the setter cannot give (the setter's as the store
+   holds them) is kept, never dropped (the owner's ruling AD3e1 point 1 (a) of 5 December 2026, `codes_kept`;
+   `test_entra_people_live.py` "keeps the codes the setter cannot give").
    Keycloak's Access is unchanged (clearance and unit together). An open delta socket closes (1008) when a value set
    here no longer matches the principal it opened with. Tests: `test_entra_people_administrator_access.py` (the
    route over a store keeping the real table's rows and the real decision; plant (a) shows a route-only check would
@@ -40829,6 +40832,40 @@ page: decision 5), the sentence in its point 5 and its Tests that *Ask the model
 The red record is `process/lanes/case-b/v061p-ask-drawer/`: the new keyboard cases red on 236e31e, and the plants at the
 branch's head.
 
+### ADR-145, Amendment 22 (5 December 2026) — the service navigation shows a section to whoever can open a page in it; the frame names the case from the person's own case list
+
+The owner's answers of 5 December 2026, 12:21 UTC, to group 4's frame report (0.7.5; the frame of `design/FRAME_SKETCH_v3_2026-12-05.html`).
+Built on `away/v075-g4-frame`.
+
+1. **A section is shown to a person who can open at least one page in it** (the owner's point 3). The GOV.UK frame's service navigation
+   draws a section's link when the person can open at least one of its pages, and the link leads to the first such page the tree serves.
+   The pages of each section, and the checks each page's first Conduit read declares, are `apps/pages/server/navSections.json`. Rules and
+   alerts lists its pages one by one, because its Reports pages (Figures, Trends, Packs, Published, Data feeds, Dashboards, placed there by
+   the frame review's M1) open for rights its gate does not hold. The other three sections keep their place's entry as `places.json`
+   records it. **This amends decision 3 and Amendment 4 for the GOV.UK frame's navigation alone.** `places.json`, `placesFor`, the Rules
+   and Monitoring gate (`require_rules_place`, ADR-146 decision 2 and Amendment 2 point 1) and `placesByRole.json` are unchanged: a place
+   is still *offered* (its gate passed) as before. A section's link may now be drawn to a person the gate refuses, because a page in it
+   (Figures, say) does not ask the gate. Hiding is still never the control: each page's own read decides, and the Conduit refuses what it
+   refuses.
+   *Tests:* `test/kit/nav-sections.test.ts` holds the rule at the table (an alert's reader and the Figures reader get the link; a reader
+   with the queue's read alone, or a watch keeper with no gate, does not; every reader, every section). It is shown red on the code before
+   and on a plant that ignores the gate. `OspreyFlow_Build/tests/services/api/test_nav_sections_routes.py` holds each listed page's checks
+   to exactly its route's declared checks, with planted tables refused. `test/batch8/places.test.ts` B8A3 adds Rules and alerts to a
+   role's places where its rights open a page there.
+
+2. **"Where you are" names the case on every case page** (the owner's answer to the frame review's S2: (ii)). Where neither the page's
+   view nor its render names the case, the frame reads the person's own case list (`GET /v1/investigations`, no filter) once and takes the
+   name from it. A page that read that list in the same request is not read again: a per-request store, `apps/pages/server/requestReads.ts`,
+   keeps the one answer. The list holds only the cases the person holds a level on, so a case they cannot open is never named (rule 3). A
+   list refused or unreadable names nothing and leaves the frame drawn. **This replaces HM2's question 2 (a)** ("the frame reads nothing
+   for Where you are") for the case's name.
+   *Tests:* `test/kit/frame-layers.test.ts` S2a to S2c and the route table's case names; N1 (a page's own thing never named as its case).
+
+3. **The sentence that answers are suggested by AI is off the context bar** (the owner's point 2). Where the Ask panel is open on the page
+   (the graph's), the panel's own drawn sentence is the Ask link's description. Elsewhere the frame says it at the start of the main
+   landmark, for a screen reader alone. Ask's server and behaviour are unchanged (Ask & Chat is 0.7.6's).
+   *Tests:* `test/batch8/case-bar.test.ts` (each case page), `test/batch8/graph-ask.test.ts` B8G-AI.
+
 ### ADR-150, Amendment 4 (16 November 2026) — The Conduit feeds the search index where no worker is rendered
 
 *v0.6.1 patch, item B (the owner's ruling of 16 November 2026, `process/lanes/v061patch/PATCH_BRIEF.md`). By rules-b. Amends
@@ -42878,3 +42915,181 @@ chose the core (R48) over the prison dataset's own model.
   (`test_no_path_between_two_cast_members_changes_after_chapter_12`).
 - A vehicle's plate is personal data in a real deployment; this ADR changes no handling rule, and
   every element is marked as its source marks it.
+
+### ADR-052, Amendment 13 (5 December 2026) — access by unit and role; one Author; Hand over — ACCEPTED (the owner's ruling R90 of 5 December 2026, and his answers of 12:20 the same day)
+
+**Context.** ADR-052 gave each case its own grants: an Author named people (or teams, ADR-112
+Amendment 5 decision 3) as Editors or Viewers, or set a unit-wide level. The owner ruled (R90) that
+access is by unit and role, never one person at a time: "Every Analyst in a unit creates cases on
+the unit's datasets and works every case on them. Every Reports viewer there reads them."
+
+**Decision.**
+1. **A level comes from the person's unit and role.** In the case's unit (the case's unit among the
+   person's units, ADR-145 Amendment 21's one helper), a holder of `work_cases` (Analyst, Data
+   engineer) holds the case at Editor; a holder of `read_cases` (Reports viewer) at Viewer
+   (ADR-112 Amendment 9). The case's Author grant gives Author. The three levels, each route's
+   declared level and the route-coverage check are unchanged (§1, §7, §8).
+2. **No sharing.** Person and team grants at Editor or Viewer, and the unit-wide level (§5), are no
+   longer read; their rows stay for the history. The unit-wide level's route (`PUT …/access`) is
+   removed. A team's Author grant still counts: a dataset's owners may be a team (ADR-145
+   Amendment 4), which is held with everything about how analysts' additions reach a dataset.
+3. **Dashboards (the owner's answer to Q2).** For now, a dashboard identity (a principal whose routes
+   are limited, ADR-148 Amendment 10) takes no level from its role, and reads only the case its
+   Author granted it at Viewer (`PUT …/access/grants/{account}`, refused for anyone else: 409
+   `not_shared_one_at_a_time`). In 0.7.5, Admin › Dashboards chooses the cases each dashboard
+   pulls, as an administrator's choice; when that is built, the Author's grant goes (the access
+   lane's part 6).
+4. **One Author.** The creator is the case's Author. **Hand over** (Case settings,
+   `PUT /v1/investigations/{id}/author/{account}`, Author level and `work_cases`) makes another
+   Analyst of the unit its one Author; the one handing over keeps working it through their role.
+   **Change Author** (Admin › Cases, `PUT /v1/admin/cases/{case}/authors/{account}`,
+   `administer_system`) does the same for a case of the administrator's own unit, with or without
+   an Author. Either may name only an enabled person of the case's unit who can sign in and holds
+   `work_cases` (409 `cannot_be_the_author`, in words); a dataset's home case is refused (409
+   `home_case_kept`). A case with several Authors from before keeps them until one of these.
+5. **What every reader sees.** `GET …/access` answers anyone who opens the case: their level, the
+   case's unit and its Author, by name; to its Author holding `work_cases` only, the dashboards
+   granted it. The history (`GET …/access/history`) is read at Viewer. Case settings says who can
+   work the case in words, by role: "Every Analyst in <unit> can work it, and every Reports viewer
+   there can read it."
+6. **The administrator** holds no case level (§4's safety net is Change Author now). Admin › Cases
+   lists every case of the unit with its dataset, unit and Author, "No Author" flagged, and never
+   its contents.
+7. **Rule 3 holds.** Another unit's people, whatever their role, get exactly the answer a case that
+   does not exist gets, in the same query as the level.
+
+**Tests.** `test_investigation_access_store.py` (the level from unit and role, the grants no longer
+read, the dashboard, one Author), `test_case_author_routes_store.py` (Hand over and Change Author,
+on one store), `test_reports_viewer_case_reads.py` (every case route, for a Reports viewer),
+`test_investigation_access_routes.py`, `test_case_access_reads_audited.py`; plants A1–A10 of the
+access lane's part 2 shown red.
+
+### ADR-112, Amendment 9 (5 December 2026) — `work_cases` and `read_cases` in place of `share_case` — ACCEPTED (the owner's ruling R90 and his answer to Q1 of 5 December 2026)
+
+1. `share_case` (C2) is removed. A stored custom role or single grant naming it confers nothing.
+2. `work_cases` (C2; Analyst, Data engineer): the holder works every case of their unit at Editor
+   (ADR-052 Amendment 13), and with the Author level renames it, changes what it reads, edits its
+   brief and hands it over: the right those routes ask for.
+3. `read_cases` (C4; Reports viewer): the holder reads every case of their unit at Viewer, its views
+   and reports, and nothing it does changes the case. The case reads it opens are the Viewer routes
+   guarded by `investigate` and marked `require_case_read`; a drawing aid, a promotion (held), a
+   rule-writing aid and the Rules and Monitoring place's routes are not among them.
+4. Rule author and Administrator hold neither.
+
+### ADR-099, Amendment 17 (5 December 2026) — a new case names an existing dataset of the unit; datasets are made only through Load data — ACCEPTED (the owner's ruling R86 of 5 December 2026)
+
+Amends Amendment 12 item 6. New case asks only which existing dataset of the person's unit the case
+reads; "Make a new dataset" is removed. `POST /v1/investigations` takes exactly one existing dataset
+(a source or a composite) of the creator's unit and refuses `new_dataset_name` (422
+`dataset_refused`), making nothing. New datasets come only through Load data. The harness's seed
+makes its dataset first (`POST /v1/datasets`) and names it. Composites stay a Load data choice (the
+owner's answer to Q6). **Open, for the owner:** `POST /v1/datasets` and
+`POST /v1/datasets/composites` are still on `create_case`; moving them to a Load data right also
+moves the harness's verify account to that right.
+
+### ADR-143, Amendment 9 (5 December 2026) — a case belongs to its dataset's unit, has one Author, and is worked by its unit — ACCEPTED (the owner's rulings R86 and R90 of 5 December 2026)
+
+A case reads one dataset and belongs to that dataset's unit (they are the same unit: a case may name
+only a dataset of its creator's unit, Amendment 12 of ADR-099). Its creator is its one Author, who
+names it, hands it over and, when that is built, sends its additions (held). Every Analyst and Data
+engineer of the unit works it and every Reports viewer reads it (ADR-052 Amendment 13). The demo case
+is "Fenwick Moor throw-overs", reading "Prison Intelligence Dataset (synthetic demo)".
+
+### ADR-145, Amendment 21 (5 December 2026) — the organisation's units, a declared list; Admin › Organisation and units, Admin › Cases, and what a person can reach — ACCEPTED (the owner's rulings R89 and R90 of 5 December 2026)
+
+1. **Units are a declared, flat list, never free text** (`services/api/org_units.py`): held by name
+   (a rename waits for 0.7.6), unique ignoring case and spacing. A deployment from before the list
+   starts with the units its datasets and live cases belong to, never its people's directory units.
+2. **A person's units are a list held to exactly one** in 0.7.5 (people in several units are R92,
+   0.7.6). Every unit check goes through one helper, "the record's unit is among the person's
+   units" (`schemas.units.unit_among`, and `units_of` where the check is in a store's query),
+   including the ArcadeDB and DuckDB access filters and the alert facts' unit-wide audience.
+3. **Admin › Organisation and units** (People and access group, behind `manage_people`): the
+   organisation's name (kept where every page already reads it, Admin › Themes' `appearance`;
+   the owner's question Q7 is open), the units with their people, datasets and live cases counted,
+   Add a unit (a duplicate refused), a unit removed only when no person, dataset or case belongs to
+   it, and the people whose directory unit is not on the list named (they open nothing). Any
+   administrator adds and removes units; the right Manage the organisation, and moving people and
+   datasets between units, are 0.7.6.
+4. **A person's unit is chosen from the list** on their page and on Invite: `POST /v1/admin/people`
+   and `PUT /v1/admin/people/{id}/access` refuse any other (422 `unit_not_on_the_list`) before the
+   identity provider is asked. Every dataset shows its unit.
+5. **Admin › Cases** (Data group, `administer_system`): every live case of the unit with its dataset,
+   unit and Author, "No Author" where none can sign in, and Change Author (ADR-052 Amendment 13).
+   Never a case's contents. Admin › Datasets' Change owner (a home case's owners) is held.
+6. **Admin › a person: "What <name> can reach"** (`GET /v1/admin/people/{id}/reach`, `manage_people`):
+   their unit and whether it is on the list, the unit's datasets, what their role does with its
+   cases (works, reads or none), their clearance and codes; never a list of cases.
+
+**Tests.** `tests/schemas/test_units.py`, `test_org_units_route_store.py`,
+`test_admin_cases_and_reach_route_store.py`; the adapters' conformance cases; plants U1–U4 and
+N1–N10 shown red.
+
+### ADR-145, Amendment 24 (6 December 2026) — Manage the organisation: unit removal and every unit counted for its holders; the first administrator holds it; no change leaves nobody holding it; the counts asked in the store's query
+
+*Reserved by the conductor, 6 December 2026, 03:07 (Amendment 23 is FS1's). Written to the owner's
+ruling R101 of 5 December 2026: "S1 counts across units and unit removal only for Manage the
+organisation holders". **This amends Amendment 21 decision 3**, which stays as accepted; where the
+two differ, this one holds. Built by C3 on `away/v075-b2`, with the fixes of the C3 review of 6
+December 2026 (M1, M2(a)).*
+
+1. **A new administration right, Manage the organisation** (`manage_organisation`). It removes a
+   unit (`DELETE /v1/admin/units/{name}` needs it beside `manage_people`; a non-holder is refused
+   `right_required` whether or not the unit exists, before anything is read), and its holder sees
+   every unit's people, datasets and live cases counted on `GET /v1/admin/units`, where any other
+   administrator sees their own units' counted and every other unit's uncounted (`null`).
+2. **Adding a unit stays with any administrator holding `manage_people`, until the owner rules.**
+   Amendment 21 decision 3 let any administrator add units; R101 brought removal and counts forward
+   and said nothing of adding. R89 and the prototype say only holders add or remove. The owner's
+   question S1 (6 December 2026) asks which holds; if it is R89's, `POST /v1/admin/units` goes
+   behind `manage_organisation` too and a non-holder's page shows the list alone.
+3. **Who holds it.** No built-in role holds it. As an administration right it is given only by its
+   holder (`giver_may_give`), so the installer's first administrator holds it from the install as a
+   single grant (`harness/first_admin.py`, `right:manage_organisation`), so a Keycloak install
+   starts with one holder. An Entra ID deployment starts with none: its first administrators are
+   given the Admin role alone (`entra_people.py`), so there nobody can remove a unit, see every unit
+   counted or be given the right (the C3 recheck's E1). Demo accounts do not hold it either. Whether
+   Lite's demo administrator and Entra's first administrators should hold it is the owner's question
+   M2(b), with E1, open. Admin › Menu's grid never gives it (`ON_THE_ROLES_PAGE`): its Work
+   on Admin would otherwise hand it to any role.
+4. **No change leaves nobody holding it, where somebody held it before** (the review's M2(a)): a
+   person's roles, a custom role's version, Admin › Menu's grid, guest sign-in turned off, Transfer
+   and disable, and removing a person are each refused 409 `locks_out_organisation`, "this would
+   leave nobody able to manage the organisation", counted as the people managers' lock-out is
+   (enabled, signed in, never a system account). A deployment where nobody holds it yet is refused
+   nothing. Tests: `test_admin_roles_routes.py`, the M2(a) block.
+5. **The counts are asked in the store's own query** (rule 3; the review's M1):
+   `InvestigationStore.live_cases_by_unit` and `DatasetStore.datasets_by_unit` take the reader and
+   an every-unit flag, `WHERE ($every OR owning_unit = ANY($units))`. A case carries a unit and no
+   classification or handling codes (those are the graph elements'). A dataset carries a unit and
+   its highest marking, and a dataset's highest marking is a ceiling, not a gate on listing or
+   counting it (it is used for recipient checks: proposals, watches, a case's highest). So the unit
+   is the whole of the store-side filter. People come from the identity provider's directory, and
+   the `identity_admin` port has no query by unit; one is 0.7.6. Until then they are counted in the
+   Conduit, as Admin › People's own list is: a gap against rule 3, on record here. Removing a unit
+   asks emptiness of every unit: the count there is the guard, not the reader's view. Test:
+   `test_unit_counts_in_the_query_store.py`.
+6. **Still as Amendment 21 has it:** moving people and datasets between units is 0.7.6; the people
+   whose directory unit is not on the list are named to any administrator of people (the review's
+   S4 asks whether that should be holders only: open).
+
+### ADR-052, Amendment 14 (5 December 2026) — Admin › Dashboards chooses the cases each dashboard pulls; a person whose unit is not declared opens nothing — ACCEPTED (the owner's answers to the access lane's Q2 and Q5, 5 December 2026)
+
+1. **A dashboard's cases are an administrator's choice** (Q2 (c), in 0.7.5; it replaces Amendment
+   13 decision 3's Author grant). `GET` and `PUT /v1/admin/dashboards/{client_id}/cases`
+   (`manage_dashboards`) read and set, whole, the live cases of the dashboard's unit it pulls; a
+   case of another unit, a removed one and one that does not exist are refused alike (422
+   `case_refused`); another unit's dashboard is the missing dashboard's 404. A dashboard identity
+   then lists and opens exactly those cases, at Viewer, and report-sync pulls them; no grant and no
+   role gives it any other. The grants routes (`…/access/grants/{account}`) are removed; removing a
+   dashboard clears its choices. Case settings shows its Author the dashboards that pull the case.
+2. **A person whose unit is not on the declared list opens nothing** (Q5; ADR-145 Amendment 21):
+   `get_principal` marks them (`Principal.org_unit_declared`), and the one unit helper then gives
+   them no unit, so every case, dataset and record check through it answers them as for things that
+   do not exist, and nothing is made in their unit (422 `unit_not_on_the_list`). The units data
+   belongs to are declared at every start.
+3. **Admin › Organisation and units counts the administrator's own unit only**; another unit is
+   named, uncounted (the access lane's review S1; the owner may rule that every unit is counted).
+
+**Tests.** `test_dashboard_cases_route_store.py`, `test_undeclared_unit_opens_nothing_route_store.py`,
+`test_org_units_route_store.py`; plants M1a–M1c, S1, S2, S5a, S5b, C1 shown red.

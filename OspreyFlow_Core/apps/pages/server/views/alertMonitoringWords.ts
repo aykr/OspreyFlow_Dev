@@ -509,7 +509,8 @@ export interface NewestRow {
 }
 
 export interface NewestView {
-  rows: { href: string; words: string; age: string }[];
+  /** `href` `null`: an alert the reader cannot open, drawn as words (hold review S3). */
+  rows: { href: string | null; words: string; age: string }[];
   rest: string | null;
   unread: string | null;
 }
@@ -585,13 +586,14 @@ export function newestRowsOf(body: unknown, strict: (body: unknown) => unknown[]
 
 export const NEWEST_FEW = 5;
 
-function newestView(newest: Newest, chosen: RuleGroup | null, caseId: string, now: string): NewestView {
+function newestView(newest: Newest, chosen: RuleGroup | null, caseId: string, now: string, opens = true): NewestView {
   const words = ALERT_MONITORING_WORDS.newest;
   if (newest.kind === "refused") return { rows: [], rest: null, unread: null };
   if (newest.kind === "unread") return { rows: [], rest: null, unread: words.unread };
   const rows = newest.rows.filter((r) => chosen === null || r.group.key === chosen.key).slice(0, NEWEST_FEW);
   const age = (createdAt: string): string => words.age(Math.floor((Date.parse(now) - Date.parse(createdAt)) / 86_400_000));
-  return { rows: rows.map((r) => ({ href: alertHref(r.id), words: r.words, age: age(r.createdAt) })), rest: queueHref(caseId), unread: null };
+  // A reader the alert pages refuse is shown the alerts as words, and no way to a queue they cannot open (hold review S3).
+  return { rows: rows.map((r) => ({ href: opens ? alertHref(r.id) : null, words: r.words, age: age(r.createdAt) })), rest: opens ? queueHref(caseId) : null, unread: null };
 }
 
 /** A period asked for: one of the four, or the default. */
@@ -671,6 +673,9 @@ export interface Extras {
   /** The alert the page was opened from, a plain name already checked. */
   from?: string | null;
   newest?: Newest;
+  /** Whether the reader can open an alert and the queue (the Rules and alerts gate: `navSections.ts` `pageOpens`); `false` draws the newest
+   * alerts as words and no way to the queue (hold review S3). Left out: as before, links. */
+  opensAlerts?: boolean;
 }
 
 export function monitoringView(report: Report, caseId: string, extras: Extras = { download: false, places: null }): MonitoringView {
@@ -738,7 +743,7 @@ export function monitoringView(report: Report, caseId: string, extras: Extras = 
       empty: null,
       says: words.open.says(openTotal),
       // GR3d: the newest few of the group, from the queue's own rows, and always the way to the rest.
-      newest: extras.newest === undefined ? undefined : newestView(extras.newest, chosen, caseId, report.generatedAt),
+      newest: extras.newest === undefined ? undefined : newestView(extras.newest, chosen, caseId, report.generatedAt, extras.opensAlerts !== false),
     },
     ...(nothing === null ? [figureOf(words.bars.week, week, words.noAlerts), figureOf(words.bars.rule, byRule, words.noAlerts)] : []),
     // Closures and the time to close carry no rule group the board could filter by: drawn whole, and said to be, under a rule.

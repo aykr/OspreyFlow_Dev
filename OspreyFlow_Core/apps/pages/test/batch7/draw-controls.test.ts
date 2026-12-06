@@ -85,8 +85,9 @@ describe("drawing a boundary on the map with the pointer (batch 7, piece 4)", ()
     const plain = await openPage(MAP, { recording: "map-depots-heat" });
     const drawn = await openPage(`${MAP}&boundary=${encodeURIComponent("51.42, -1.142\n51.44, -1.142\n51.44, -1.13")}`, { recording: "map-depots-heat" });
     expect(drawn.calls).toEqual([...plain.calls]);
-    // The map's own reads, the heat layer's two since A1 among them; nothing the drawing part asks.
-    expect(plain.calls.filter((c) => !/geometries|geobins|histogram|views|ontology|providers|rights|gazetteers|datasets|handling-scheme/.test(c))).toEqual([]);
+    // The map's own reads, the heat layer's two since A1 among them, and the frame's read of the reader's own case list for the case's name
+    // (the owner's answer of 12:21, S2 (ii)); nothing the drawing part asks.
+    expect(plain.calls.filter((c) => c !== "GET /v1/investigations" && !/geometries|geobins|histogram|views|ontology|providers|rights|gazetteers|datasets|handling-scheme/.test(c))).toEqual([]);
   }, 30_000);
 
   it("DL1: finished corners are written 'latitude, longitude' one to a line at 6 decimal places, read back by the typed form's reader unchanged", () => {

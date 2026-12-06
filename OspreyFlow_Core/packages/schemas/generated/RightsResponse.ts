@@ -2,7 +2,8 @@
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
 export type Right =
   | "create_case"
-  | "share_case"
+  | "work_cases"
+  | "read_cases"
   | "remove_case"
   | "export"
   | "export_override"
@@ -47,6 +48,7 @@ export type Right =
   | "read_data_feeds"
   | "administer_system"
   | "manage_people"
+  | "manage_organisation"
   | "manage_dashboards"
   | "operate_schedules"
   | "manage_ontology"
@@ -55,6 +57,7 @@ export type Right =
   | "read_export_ledger"
   | "manage_models";
 export type Rights = Right[];
+export type PlaceOrder = string[];
 
 /**
  * `GET /v1/me/rights`: what the signed-in person may do, so the Glass and the Studio can leave
@@ -62,5 +65,6 @@ export type Rights = Right[];
  */
 export interface RightsResponse {
   rights: Rights;
+  place_order?: PlaceOrder;
   [k: string]: unknown;
 }

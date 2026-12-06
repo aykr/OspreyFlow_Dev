@@ -26,6 +26,7 @@ import type { DrawnPipeline } from "./views/datasetMapDrawing.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { PLACE_PAGES } from "./places.js";
+import { WELCOME_PATH, firstTimeOf } from "./welcomeFlag.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -370,6 +371,11 @@ export function homeHandler(served: ReadonlySet<string>) {
     const rights = rightsOf(await ask(v1("me", "rights")));
     if (ended !== null) {
       res.status(401).render("error", { title: HOME_WORDS.title, message: refusalWords(401, ended, "") });
+      return;
+    }
+    // FC16 (R100): a person who has not seen the Welcome page is sent to it, from the read just made (`welcomeFlag.ts`).
+    if (firstTimeOf(me)) {
+      res.redirect(303, WELCOME_PATH);
       return;
     }
     const clearance = typeof me?.clearance === "string" ? me.clearance : null;

@@ -49,8 +49,10 @@ export function opensLeaf(id: string, rights?: readonly string[]): boolean {
   return id === "rules-several" || id === "hotlists" ? gate && rights.includes("keep_watches") : gate;
 }
 
-export function treeLinks(caseId: string, current: string | null, reports?: readonly string[], rights?: readonly string[]): TreeLink[] {
-  return TREE_LEAVES.filter(([id]) => id !== current && opensLeaf(id, rights) && (!REPORTS.has(id) || reports === undefined || reports.includes(id))).map(([, text, path, tail]) => ({
+/** Rules and alerts' tree's links: Alert rules and Alerts. Reports left the tree for the case's own tab row (owner, 5 December 2026, 14:55):
+ * `reports` is kept for the callers' shape and draws nothing; a Reports page's tabs are `reportTabLinks`. */
+export function treeLinks(caseId: string, current: string | null, _reports?: readonly string[], rights?: readonly string[]): TreeLink[] {
+  return TREE_LEAVES.filter(([id]) => id !== current && !REPORTS.has(id) && opensLeaf(id, rights)).map(([, text, path, tail]) => ({
     text,
     href: `${path}?case=${encodeURIComponent(caseId)}${tail}`,
   }));
@@ -62,3 +64,15 @@ export const treeStops = (caseId: string, current: string | null, reports?: read
 
 /** A Reports reader who holds no Rules and alerts gate (the Reports pages' worlds): their tree is Reports alone (review should-fix 2). */
 export const NO_GATE: readonly string[] = ["read_alert_queue", "read_reports", "read_data_feeds", "run_analysis", "record_assessment"];
+
+/** A case's Reports pages as their tab row (`server/views/reportsNav.ts`): Figures, then each page in `reports`, the current one said and
+ * not linked (so not here). */
+export function reportTabLinks(caseId: string, current: string | null, reports: readonly string[]): TreeLink[] {
+  return TREE_LEAVES.filter(([id]) => REPORTS.has(id) && id !== current && (id === "figures" || reports.includes(id))).map(([, text, path, tail]) => ({
+    text,
+    href: `${path}?case=${encodeURIComponent(caseId)}${tail}`,
+  }));
+}
+
+export const reportTabStops = (caseId: string, current: string | null, reports: readonly string[]): string[] =>
+  reportTabLinks(caseId, current, reports).map((l) => `a: ${l.text}`);
