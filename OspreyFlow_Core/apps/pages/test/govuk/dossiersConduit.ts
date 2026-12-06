@@ -41,7 +41,7 @@ export const PEOPLE: Record<string, Person> = {
   priya: { id: "acct-priya", name: "Priya Shah", level: "author", rights: ["investigate", "record_assessment", "work_cases"], clearance: "SECRET" },
   alex: { id: "acct-alex", name: "Alex Morgan", level: "editor", rights: ["investigate", "record_assessment"], clearance: "OFFICIAL" },
   olu: { id: "acct-olu", name: "Olu Adeyemi", level: "viewer", rights: ["investigate"], clearance: "OFFICIAL" },
-  reports: { id: "acct-rv", name: "Rae Viewer", level: "viewer", rights: ["read_cases"], clearance: "OFFICIAL" },
+  reports: { id: "acct-rv", name: "Rae Viewer", level: "viewer", rights: ["read_cases", "read_reports"], clearance: "OFFICIAL" },
   stranger: { id: "acct-x", name: "Sam Stranger", level: undefined, rights: ["investigate", "record_assessment"], clearance: "OFFICIAL" },
   demo: { id: "acct-demo", name: "Demo Analyst", level: undefined, rights: [], clearance: "OFFICIAL" },
 };
@@ -105,6 +105,8 @@ export interface Dossier {
   versions: Version[];
   /** Versions published and not withdrawn (FS4). */
   published?: number[];
+  /** Who published each version and when, by version (FC12: Reports › Published lists them). */
+  publishedBy?: Record<string, { by: string; at: string }>;
 }
 
 export interface Question {
@@ -265,13 +267,20 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
     const marks = c.entries.map((e) => entryView(who, e)?.["marking"] as string | undefined).filter((m): m is string => m !== undefined);
     return marks.reduce((top, m) => (RANK(m) > RANK(top) ? m : top), "OFFICIAL");
   };
-  const view = (who: Person, d: Dossier, v: Version = latest(d)): Record<string, unknown> => ({
-    id: d.id, version: v.version, latest_version: latest(d).version, hypothesis: v.content.hypothesis, status: v.content.status,
+  const view = (who: Person, d: Dossier, v: Version = latest(d), frozen = false): Record<string, unknown> => ({
+    id: d.id, version: v.version, latest_version: frozen ? v.version : latest(d).version, hypothesis: v.content.hypothesis, status: v.content.status,
     question_id: v.content.question_id, marking: markingOf(who, v.content),
-    entries: v.content.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined), gaps: v.content.gaps, conclusion: v.content.conclusion,
+    entries: v.content.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined).map((e) => (frozen ? { ...e, latest_version: null } : e)), gaps: v.content.gaps, conclusion: v.content.conclusion,
     started_by: d.started_by, started_by_name: nameOf(d.started_by), started_at: d.started_at, made_by: v.made_by, made_by_name: nameOf(v.made_by),
     made_at: v.made_at, restored_from: v.restored_from, folded: false, published: d.published ?? [],
   });
+  /** `PublishedDossier`: one live publication as Reports › Published lists it. */
+  const publication = (who: Person, d: Dossier, version: number): Record<string, unknown> => {
+    const v = d.versions[version - 1]!;
+    const by = d.publishedBy?.[String(version)] ?? { by: PEOPLE.priya!.id, at: T(5) };
+    return { dossier_id: d.id, version, hypothesis: v.content.hypothesis, status: v.content.status, confidence: v.content.conclusion?.confidence ?? null,
+      marking: markingOf(who, v.content), published_by: by.by, published_by_name: nameOf(by.by), published_at: by.at };
+  };
   const summary = (who: Person, d: Dossier): Record<string, unknown> => {
     const v = latest(d);
     const shown = v.content.entries.map((e) => entryView(who, e)).filter((e): e is Record<string, unknown> => e !== undefined && e["kind"] !== "result");
@@ -334,6 +343,9 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         [/^\/results$/, "GET", "investigate", "viewer"],
         [/^\/case-history$/, "GET", "investigate", "viewer"],
         [/^\/results\/[^/]+$/, "GET", "investigate", "viewer"],
+        [/^\/published\/dossiers$/, "GET", "read_reports", "viewer"],
+        [/^\/published\/dossiers\/[^/]+$/, "GET", "read_reports", "viewer"],
+        [/^\/dossiers\/[^/]+\/publications\/\d+\/withdraw$/, "POST", "record_assessment", "editor"],
         [/^\/dossiers\/[^/]+\/(conclusion|question)$/, "PUT", "record_assessment", "editor"],
         [/^\/dossiers\/[^/]+\/entries\/[^/]+\/version$/, "PUT", "record_assessment", "editor"],
         [/^\/dossiers\/[^/]+\/entries\/[^/]+$/, "DELETE", "record_assessment", "editor"],
@@ -400,6 +412,20 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         const r = world.results.find((x) => x.id === rm[1]);
         return r !== undefined && resultReadable(who, r) ? send(200, resultView(r)) : send(404, NO_RESULT);
       }
+      // FC12: Reports › Published (`list_published_dossiers_route`, `read_published_dossier_route`): each live publication of a dossier
+      // this reader may read, newest first; one read at its newest live version, frozen. Never published, withdrawn, or hidden: one 404.
+      if (rest === "/published/dossiers")
+        return send(200, { published: world.dossiers.filter((d) => readable(world, who, d))
+          .flatMap((d) => (d.published ?? []).map((v) => publication(who, d, v)))
+          .sort((a, b) => String(b["published_at"]).localeCompare(String(a["published_at"]))) });
+      const pm = /^\/published\/dossiers\/([^/]+)$/.exec(rest);
+      if (pm !== null) {
+        const d = find(who, pm[1]!);
+        if (d === undefined) return send(404, NOT_IN_CASE);
+        const live = d.published ?? [];
+        if (live.length === 0) return send(404, { error: "publication_not_found", detail: "That version is not published, or was withdrawn already." });
+        return send(200, view(who, d, d.versions[Math.max(...live) - 1], true));
+      }
       if (rest === "/dossiers" && method === "GET") return send(200, { dossiers: world.dossiers.filter((d) => readable(world, who, d)).sort((a, b) => a.started_at.localeCompare(b.started_at)).map((d) => summary(who, d)) });
       const text = (value: unknown, what: string, empty = false): string | { error: string; detail: string } => {
         const t = typeof value === "string" ? value.trim() : "";
@@ -418,6 +444,17 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       const [, dossierId, tail = ""] = dm;
       const dossier = find(who, dossierId!);
       if (dossier === undefined) return send(404, NOT_IN_CASE);
+      const wm = /^\/publications\/(\d+)\/withdraw$/.exec(tail);
+      if (wm !== null) {
+        // `withdraw_dossier_version_route`: the reason is checked as every dossier word is; a version not live is the 404.
+        const reason = text(body?.["reason"], "reason");
+        if (typeof reason !== "string") return send(422, reason);
+        const version = Number(wm[1]);
+        if (!(dossier.published ?? []).includes(version)) return send(404, { error: "publication_not_found", detail: "That version is not published, or was withdrawn already." });
+        const row = publication(who, dossier, version);
+        dossier.published = (dossier.published ?? []).filter((v) => v !== version);
+        return send(200, row);
+      }
       const now = latest(dossier);
       if (method === "GET") {
         if (tail === "") {
@@ -443,6 +480,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         if (now.content.status === "working") return send(409, { error: "dossier_not_closed", detail: "Only a closed dossier's version can be published or reopened." });
         if ((dossier.published ?? []).includes(now.version)) return send(409, { error: "already_published", detail: "That version is already published." });
         dossier.published = [...(dossier.published ?? []), now.version];
+        dossier.publishedBy = { ...(dossier.publishedBy ?? {}), [String(now.version)]: { by: who.id, at: T(6) } };
         return send(201, { dossier_id: dossier.id, version: now.version, hypothesis: now.content.hypothesis, status: now.content.status,
           confidence: now.content.conclusion?.confidence ?? null, marking: markingOf(who, now.content), published_by: who.id,
           published_by_name: who.name, published_at: T(6) });
