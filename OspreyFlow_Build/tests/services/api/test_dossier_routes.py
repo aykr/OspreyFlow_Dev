@@ -263,3 +263,60 @@ def test_the_case_questions_resolve_dossiers_here(rig: _Rig) -> None:
         f"{C}/purpose/questions/{question}/status", json={"status": "answered", "dossiers": [hidden]}
     )
     assert (refused.status_code, refused.json()["error"]) == (404, "dossier_not_found")
+
+
+# --- publishing (FS4; R98) ----------------------------------------------------------------------------------------------------
+
+
+def _close(rig: _Rig, d: str) -> None:
+    rig.client.put(f"{C}/dossiers/{d}/conclusion", json={"text": "He runs it.", "confidence": "likely"})
+    assert rig.client.post(f"{C}/dossiers/{d}/close", json={"status": "supported"}).status_code == 200
+
+
+def test_a_closed_dossier_is_published_and_a_reports_viewer_reads_it(rig: _Rig) -> None:
+    d = rig.start()
+    early = rig.client.post(f"{C}/dossiers/{d}/publish")
+    assert (early.status_code, early.json()["error"]) == (409, "dossier_not_closed")
+    _close(rig, d)
+    published = rig.client.post(f"{C}/dossiers/{d}/publish")
+    assert published.status_code == 201, published.text
+    assert (published.json()["version"], published.json()["status"]) == (3, "supported")
+    assert rig.audit.actions[-1] == "dossier_publish"
+    rig.as_(REPORTS_VIEWER)
+    listed = rig.client.get(f"{C}/published/dossiers").json()["published"]
+    assert [(p["dossier_id"], p["version"]) for p in listed] == [(d, 3)]
+    read = rig.client.get(f"{C}/published/dossiers/{d}")
+    assert (read.status_code, read.json()["version"]) == (200, 3)
+    assert rig.client.get(f"{C}/dossiers/{d}").status_code == 403  # the draft is not theirs (R100)
+    rig.as_(EDITOR)
+    rig.client.post(f"{C}/dossiers/{d}/reopen")
+    rig.client.post(f"{C}/dossiers/{d}/gaps", json={"text": "A new gap"})
+    assert rig.as_(REPORTS_VIEWER).client.get(f"{C}/published/dossiers/{d}").json()["gaps"] == []
+    gone = rig.as_(EDITOR).client.post(f"{C}/dossiers/{d}/publications/3/withdraw", json={"reason": "Superseded."})
+    assert gone.status_code == 200 and rig.audit.actions[-1] == "dossier_withdraw"
+    assert rig.as_(REPORTS_VIEWER).client.get(f"{C}/published/dossiers").json()["published"] == []
+    unpublished = rig.client.get(f"{C}/published/dossiers/{d}")
+    assert (unpublished.status_code, unpublished.json()["error"]) == (404, "publication_not_found")
+
+
+def test_publishing_routes_keep_their_levels_rights_and_the_hidden_dossier_missing(rig: _Rig) -> None:
+    hidden = rig.start("A source names the supplier", who=CLEARED_EDITOR)
+    rig.client.post(f"{C}/dossiers/{hidden}/items", json={"node_id": "node-source", "side": "for"})
+    _close(rig, hidden)
+    assert rig.client.post(f"{C}/dossiers/{hidden}/publish").status_code == 201
+    absent = rig.as_(EDITOR).client.get(f"{C}/dossiers/no-such-dossier").json()
+    for method, path, body in [
+        ("GET", f"/published/dossiers/{hidden}", None),
+        ("POST", f"/dossiers/{hidden}/publish", None),
+        ("POST", f"/dossiers/{hidden}/reopen", None),
+        ("POST", f"/dossiers/{hidden}/publications/3/withdraw", {"reason": "No"}),
+    ]:
+        answer = _send(rig.client, method, path, body)
+        assert (answer.status_code, answer.json()) == (404, absent), path
+    assert rig.client.get(f"{C}/published/dossiers").json()["published"] == []
+    rig.as_(VIEWER)
+    for path in (f"/dossiers/{hidden}/publish", f"/dossiers/{hidden}/reopen"):
+        assert _send(rig.client, "POST", path, None).status_code == 403, path
+    rig.as_(STRANGER)
+    for path in ("/published/dossiers", f"/published/dossiers/{hidden}"):
+        assert _send(rig.client, "GET", path, None).status_code == 404, path

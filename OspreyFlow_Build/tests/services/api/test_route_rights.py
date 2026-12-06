@@ -277,6 +277,13 @@ ROUTE_RIGHTS = {
     "read_result_route": "investigate",
     "save_result_route": "record_assessment",
     "cite_result_route": "record_assessment",
+    # FS4 (R98): publishing a closed dossier's version, withdrawing it and reopening are record_assessment;
+    # reading what was published is read_reports, as packs' are.
+    "publish_dossier_route": "record_assessment",
+    "withdraw_dossier_version_route": "record_assessment",
+    "reopen_dossier_route": "record_assessment",
+    "list_published_dossiers_route": "read_reports",
+    "read_published_dossier_route": "read_reports",
     "set_brief_priority_route": "work_cases",
     "add_brief_requirement_route": "work_cases",
     "edit_brief_requirement_route": "work_cases",
