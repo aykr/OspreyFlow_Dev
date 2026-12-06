@@ -43,6 +43,9 @@ export const GROUPS: readonly LeafGroup[] = [
       { id: "studio-dataset-map", text: "The dataset map", tool: true },
       { id: "studio-connect", text: "Connect a source" },
       { id: "studio-runs-external-orchestration", text: "Cloud storage and other services" },
+      // R125 (B4): the prototype's two source leaves, views of one source's page (`&view=…`); with no source chosen each lists them.
+      { id: "studio-sources", text: "A source and its settings", view: "settings" },
+      { id: "studio-sources", text: "Profile of a source", view: "profile" },
     ],
   },
   {

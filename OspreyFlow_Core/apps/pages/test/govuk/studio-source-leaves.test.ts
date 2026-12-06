@@ -10,7 +10,7 @@
  *  - a field of the source shown to a refused reader, or the refusals told apart              -> LS3
  *  - a column of the profile left out, a share of empty rows wrong, a finding guessed         -> LP1
  *  - a sample value drawn                                                                     -> LP1
- *  - a leaf missing from the Sources group, or not on this dataset                            -> LN1
+ *  - a leaf missing from the Sources group, or not on this dataset   -> SF20 (`studio-frame.test.ts`, spec 08's Scenario S)
  * The fake Conduit refuses as the routes do, in their order (`./studioSourcesConduit.ts`, rule 15).
  */
 import { afterEach, describe, expect, it } from "vitest";
@@ -103,7 +103,7 @@ describe("A source and its settings, and its profile (R125; the prototype's Sour
       expect(res.status).toBe(200);
       const place = placeOf(res.text);
       expect(textOf(place)).toContain("Choose a source");
-      const listed = linksOf(place).filter((l) => l.href.includes("&view="));
+      const listed = linksOf(/<ul id="source-choices">([\s\S]*?)<\/ul>/.exec(place)?.[1] ?? "");
       expect(listed).toEqual([
         { text: "Call records 2026", href: view(v, "src-calls") },
         { text: "Exchange table", href: view(v, "src-sql") },
@@ -141,18 +141,5 @@ describe("A source and its settings, and its profile (R125; the prototype's Sour
     ]);
     for (const value of ["07700 900123", "2026-01-04T10:00:00Z", "mother"]) expect(res.text).not.toContain(value);
     expect(linksOf(place)).toContainEqual({ text: "Back to its settings", href: view("settings", "src-calls") });
-  });
-
-  it("LN1: the Sources group's leaves name A source and its settings and Profile of a source, each on this dataset", async () => {
-    const w = await make();
-    const res = await w.get(LIST);
-    const nav = /<nav[^>]*aria-label="Load data's pages"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text)?.[1] ?? "";
-    const leaves = linksOf(nav);
-    expect(leaves).toContainEqual({ text: "A source and its settings", href: view("settings") });
-    expect(leaves).toContainEqual({ text: "Profile of a source", href: view("profile") });
-    // The open leaf is marked on its own view.
-    const opened = await w.get(view("profile", "src-calls"));
-    const openNav = /<nav[^>]*aria-label="Load data's pages"[^>]*>([\s\S]*?)<\/nav>/.exec(opened.text)?.[1] ?? "";
-    expect(openNav).toMatch(/aria-current="page"[^>]*>\s*Profile of a source|Profile of a source[\s\S]{0,80}aria-current/);
   });
 });

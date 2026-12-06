@@ -37,6 +37,9 @@ export const LEAF_STOPS: readonly string[] = [
   "a: The dataset map ↗",
   "a: Connect a source",
   "a: Cloud storage and other services",
+  // R125: the prototype's two source leaves.
+  "a: A source and its settings",
+  "a: Profile of a source",
   "a: Pipeline editor ↗",
   "a: Test before loading",
   "a: Load rules",

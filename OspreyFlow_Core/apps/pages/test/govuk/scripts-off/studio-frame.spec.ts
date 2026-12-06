@@ -7,6 +7,13 @@ import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
 import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
+import { profile, seed, source } from "../studioSourcesConduit.js";
+/** R125's source leaves' world: two sources of the dataset, the first with a profile and a pipeline reading it. */
+const LEAF_SOURCES = [
+  seed(source(), { profile: profile(), lineage: [{ recipe_id: "r1", label: "Calls into events", version: 3, status: "published" }] }),
+  seed(source({ id: "src-sql", name: "Exchange table", location: "exchange_calls.csv", connection_id: "conn-sql", read: { kind: "sql", table: "calls", columns: [] } }), {}),
+];
+
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -70,5 +77,22 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await expect(nav.locator('[aria-current="page"]')).toHaveText("Load rules");
       await expect(nav.getByRole("link", { name: "Load rules" })).toHaveCount(0);
     });
+  });
+
+  test("GO5 (R125): Profile of a source by plain links: the leaf, a source chosen, its profile; then back to its settings", async ({ page }) => {
+    await withStudio(
+      assets,
+      async (base) => {
+        await openStudio(page, base);
+        await page.getByRole("navigation", { name: "Load data's pages" }).getByRole("link", { name: "Profile of a source" }).click();
+        await expect(page.getByRole("heading", { name: "Choose a source" })).toBeVisible();
+        await page.getByRole("link", { name: "Call records 2026" }).click();
+        await expect(page.getByRole("heading", { name: "Profile of Call records 2026" })).toBeVisible();
+        await expect(page.getByRole("table", { name: "Each column of the source" })).toContainText("caller");
+        await page.getByRole("link", { name: "Back to its settings" }).click();
+        await expect(page.locator("#source-settings")).toContainText("Calls into events");
+      },
+      { sources: LEAF_SOURCES },
+    );
   });
 });

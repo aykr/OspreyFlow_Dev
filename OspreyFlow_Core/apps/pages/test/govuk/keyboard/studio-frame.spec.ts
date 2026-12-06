@@ -9,6 +9,13 @@ import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
 import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
+import { profile, seed, source } from "../studioSourcesConduit.js";
+/** R125's source leaves' world: two sources of the dataset, the first with a profile and a pipeline reading it. */
+const LEAF_SOURCES = [
+  seed(source(), { profile: profile(), lineage: [{ recipe_id: "r1", label: "Calls into events", version: 3, status: "published" }] }),
+  seed(source({ id: "src-sql", name: "Exchange table", location: "exchange_calls.csv", connection_id: "conn-sql", read: { kind: "sql", table: "calls", columns: [] } }), {}),
+];
+
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -85,5 +92,31 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       await expect(nav.locator('[aria-current="page"]')).toHaveText("Load rules");
       await expect(nav.getByRole("link", { name: "Load rules" })).toHaveCount(0);
     });
+  });
+
+  test("GF6 (R125): Enter on A source and its settings opens Choose a source; a source by Enter opens its record; See its profile by Enter opens its profile", async ({ page }) => {
+    await withStudio(
+      assets,
+      async (base) => {
+        await openStudio(page, base);
+        const nav = page.getByRole("navigation", { name: "Load data's pages" });
+        await nav.getByRole("link", { name: "A source and its settings" }).focus();
+        await page.keyboard.press("Enter");
+        await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}&view=settings`);
+        await expect(page.getByRole("heading", { name: "Choose a source" })).toBeVisible();
+        await expect(nav.locator('[aria-current="page"]')).toHaveText("A source and its settings");
+        await page.getByRole("link", { name: "Call records 2026" }).focus();
+        await page.keyboard.press("Enter");
+        await page.waitForURL(/&source=src-calls&view=settings$/);
+        await expect(page.locator("#source-settings")).toContainText("A file you upload: calls_2026.csv");
+        await page.getByRole("link", { name: "See its profile" }).focus();
+        await page.keyboard.press("Enter");
+        await page.waitForURL(/&source=src-calls&view=profile$/);
+        await expect(page.getByRole("heading", { name: "Profile of Call records 2026" })).toBeVisible();
+        await expect(nav.locator('[aria-current="page"]')).toHaveText("Profile of a source");
+        await expect(page.getByRole("table", { name: "Each column of the source" })).toContainText("started_at");
+      },
+      { sources: LEAF_SOURCES },
+    );
   });
 });

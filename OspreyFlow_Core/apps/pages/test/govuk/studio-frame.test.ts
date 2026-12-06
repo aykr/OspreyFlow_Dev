@@ -292,6 +292,8 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(leaves.flatMap((g) => g.items.map((i) => i.text))).toEqual([
       "The model: draft and make live", "Proposals and versions",
       "Sources", "The dataset map", "Connect a source", "Cloud storage and other services",
+      // R125: the prototype's two source leaves, views of one source's page.
+      "A source and its settings", "Profile of a source",
       "Pipeline editor", "Test before loading", "Load rules", "Deploy and run now",
       "Runs", "Held rows",
       "Releases",
@@ -301,12 +303,23 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const all = leaves.flatMap((g) => g.items);
     expect(all.filter((i) => i.current).map((i) => i.text)).toEqual(["Runs"]);
     // Each on the same dataset; Reference lists the Model page's lists view (SF18).
-    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}(&view=lists)?$`));
+    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}(&view=(lists|settings|profile))?$`));
     // A page this tree does not serve has no leaf.
     const fewer = await make(person(), { pages: ALL_PAGES.filter((p) => p.id !== "studio-checks") });
     const names = leavesOf((await fewer.get(`/studio/runs?dataset=${DATASET}`)).text).flatMap((g) => g.items.map((i) => i.text));
     expect(names).not.toContain("Load rules");
     expect(names).toContain("Test before loading");
+  });
+
+  it("SF20: the Sources group holds A source and its settings and Profile of a source, each a view on the same dataset, the open one marked (R125)", async () => {
+    const w = await make(person(), { pages: ALL_PAGES });
+    const sources = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text).find((g) => g.heading === "Sources");
+    expect(sources?.items.slice(-2).map((i) => [i.text, i.href])).toEqual([
+      ["A source and its settings", `/studio/sources?dataset=${DATASET}&view=settings`],
+      ["Profile of a source", `/studio/sources?dataset=${DATASET}&view=profile`],
+    ]);
+    const open = leavesOf((await w.get(`/studio/sources?dataset=${DATASET}&view=profile`)).text).flatMap((g) => g.items).filter((i) => i.current);
+    expect(open.map((i) => i.text)).toEqual(["Profile of a source"]);
   });
 
   it("SF18: Reference lists is Lists' first leaf, the Model page's lists view on the same dataset, and is the open leaf there, the model's leaf not (the conductor's FE9 list)", async () => {
