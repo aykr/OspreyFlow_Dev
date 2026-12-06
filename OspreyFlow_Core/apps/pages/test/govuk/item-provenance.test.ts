@@ -5,7 +5,8 @@
 //  - a part of the prototype's drawer missing, or its words other than the page's own                         -> PV1
 //  - sources said per fact, as if stored so, rather than per item (as stored), or the sentence missing          -> PV2
 //  - a model-made item not said to stay inferred until a person confirms it (rule 5)                           -> PV3
-//  - a pipeline the reader cannot open named or hinted; an id, a count of cases, or an internal word on the page -> PV4
+//  - how the item was loaded said where the route says nothing of it (another unit's pipeline is not said to
+//    exist, M3: one sentence true of that and of no run on record); an id or an internal word on the page      -> PV4
 //  - the other cases cut by the cap and not said to be cut (rule 2), or said with a count                      -> PV5
 //  - the route's refusals said as anything but what they are: the right (403), the item or case (404), a fault  -> PV6
 //  - the address taking any other shape than one case and one item                                             -> PV7
@@ -55,7 +56,7 @@ describe("one item's provenance (FC4; C-2135)", () => {
       "Harbour log loader",
       "2 March 2026, 06:00 to 06:05 UTC",
       "3 March 2026",
-      "Same as Crane four (97% match)",
+      "Same as Crane four",
     ]);
     expect(Array.from(partOf(main, "case")?.querySelectorAll("li") ?? []).map(words)).toEqual([
       "Added to the case's graph: Seeded, 4 March 2026",
@@ -93,16 +94,18 @@ describe("one item's provenance (FC4; C-2135)", () => {
     for (const word of ["inferred", "asserted", "Inferred"]) expect(page.text, word).not.toContain(word);
   });
 
-  it("PV4: a pipeline the reader cannot open is said as one, never named; no id, no internal word", async () => {
+  it("PV4: where the route says nothing of how the item was loaded, one sentence true whatever the reason; no id, no internal word", async () => {
     const page = await openPage(PATH, {
       recording: withBody((b) => {
-        b["loaded"] = { pipeline: null, run_started_at: null, run_finished_at: null };
+        b["loaded"] = null;
       }),
     });
+    expect(page.status).toBe(200);
     const reached = partOf(mainOf(page.html), "reached");
-    expect(Array.from(reached?.querySelectorAll("dd") ?? []).map(words)).toContain("A pipeline you cannot open");
+    expect(words(reached)).toContain("How this item was loaded isn't shown to you.");
+    expect(Array.from(reached?.querySelectorAll("dt") ?? []).map(words)).not.toContain("Loaded by");
     expect(Array.from(reached?.querySelectorAll("dt") ?? []).map(words)).not.toContain("Run");
-    for (const word of ["n-crane", "load-", "recipe", "provenance", "sources_withheld"]) {
+    for (const word of ["n-crane", "load-", "recipe", "pipeline you cannot open", "sources_withheld", "inferred", "asserted"]) {
       expect(words(mainOf(page.html)).replace("Provenance: ", ""), word).not.toContain(word);
     }
   });

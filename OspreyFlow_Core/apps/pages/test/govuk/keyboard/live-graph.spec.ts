@@ -1126,7 +1126,7 @@ test("LF0: Provenance in the item's menu by Enter opens the item's Provenance pa
     {
       snapshots: [LINE],
       provenance: {
-        a: { ...{"node": {"id": "sup", "label": "Harbour Freight Ltd", "entity_type": "Organisation"}, "state": "asserted", "stays_inferred": false, "extracted_by": null, "extraction_confidence": null, "first_seen": "2026-03-03T00:00:00Z", "last_confirmed": null, "confirmed_by": null, "drawn": false, "sources_withheld": false, "sources_per_item": true, "facts": [{"name": "name", "value": "Harbour Freight Ltd"}], "loaded": {"pipeline": "Companies House loader", "run_started_at": "2026-03-02T06:00:00Z", "run_finished_at": "2026-03-02T06:05:00Z"}, "cluster": null, "in_this_case": [], "other_cases": [], "other_cases_limited": false}, node: { id: "a", label: "Hale, Rowan", entity_type: "Person" } },
+        a: { ...{"node": {"id": "sup", "label": "Harbour Freight Ltd", "entity_type": "Organisation"}, "state": "asserted", "stays_inferred": false, "extracted_by": null, "extraction_confidence": null, "first_seen": "2026-03-03T00:00:00Z", "last_confirmed": null, "drawn": false, "sources_withheld": false, "sources_per_item": true, "facts": [{"name": "name", "value": "Harbour Freight Ltd"}], "loaded": {"pipeline": "Companies House loader", "run_started_at": "2026-03-02T06:00:00Z", "run_finished_at": "2026-03-02T06:05:00Z"}, "cluster": null, "in_this_case": [], "other_cases": [], "other_cases_limited": false}, node: { id: "a", label: "Hale, Rowan", entity_type: "Person" } },
       },
     },
   );

@@ -263,6 +263,26 @@ async def _pipeline(world: World, owner: Principal, label: str, load_id: str) ->
     return draft.recipe_id
 
 
+def _same_as(a: str, b: str, *, classification: str | None = None) -> EdgeWrite:
+    """A resolution link, above the reader where it touches the ghost."""
+    return EdgeWrite(
+        id=f"e-{a}-{b}",
+        type=SAME_AS,
+        source=a,
+        target=b,
+        properties={"score": 0.97},
+        provenance=Provenance(
+            state=ProvenanceState.INFERRED,
+            sources=[SourceRef(document_id="splink-run-1", locator="pair", excerpt_hash="c" * 64)],
+            first_seen=WHEN,
+        ),
+        handling=_handling(classification or ("SECRET" if GHOST in (a, b) else "OFFICIAL")),
+        created_by="splink",
+        created_at=WHEN,
+        datasets=[HERE],
+    )
+
+
 async def seed(world: World, *, holders: dict[str, list[str]], same_as: list[tuple[str, str]]) -> None:
     """The world: the items, the pipelines that loaded them, this case's history (the crane seeded,
     the brief edited, the crane removed, then expanded back), and which cases hold which items."""
@@ -283,25 +303,7 @@ async def seed(world: World, *, holders: dict[str, list[str]], same_as: list[tup
             extraction_confidence=0.62,
         ),
     ]
-    links = [
-        EdgeWrite(
-            id=f"e-{a}-{b}",
-            type=SAME_AS,
-            source=a,
-            target=b,
-            properties={"score": 0.97},
-            provenance=Provenance(
-                state=ProvenanceState.INFERRED,
-                sources=[SourceRef(document_id="splink-run-1", locator="pair", excerpt_hash="c" * 64)],
-                first_seen=WHEN,
-            ),
-            handling=_handling("SECRET" if GHOST in (a, b) else "OFFICIAL"),
-            created_by="splink",
-            created_at=WHEN,
-            datasets=[HERE],
-        )
-        for a, b in same_as
-    ]
+    links = [_same_as(a, b) for a, b in same_as]
     tx = await world.graph.begin_transaction()
     await world.graph.upsert_nodes(items, tx)
     if links:
@@ -334,6 +336,13 @@ async def ask(world: World, principal: Principal = READER, *, node: str = CRANE,
         app.dependency_overrides.clear()
 
 
+async def _ids(world: World) -> dict[str, str]:
+    """The pipeline's id and its run's id, as the stores hold them: neither may reach the answer."""
+    async with world.pool.acquire() as conn:
+        row = await conn.fetchrow("SELECT recipe_id, run_id FROM recipe_runs WHERE load_id = $1", LOAD)
+    return {"recipe": str(row["recipe_id"]), "run": str(row["run_id"])}
+
+
 HOLDERS = {CASE: [CRANE, TWIN, MODEL_MADE], OTHER: [CRANE], IDLE: [TWIN]}
 
 
@@ -354,10 +363,13 @@ async def answer_in_a_world(
 
 
 async def test_an_items_provenance_reads_whole() -> None:
-    got = await answer_in_a_world()
+    async with stores([CASE, OTHER, IDLE]) as world:
+        await seed(world, holders=HOLDERS, same_as=[])
+        got = await ask(world)
+        world_ids = await _ids(world)
     assert got.status_code == 200, got.text
     body = got.json()
-    assert body["node"] == {"id": CRANE, "label": "Crane, Ada", "entity_type": "Person"}
+    assert body["node"] == {"id": CRANE, "label": "Ada Crane", "entity_type": "Person"}
     assert (body["state"], body["stays_inferred"], body["drawn"]) == ("asserted", False, False)
     assert body["first_seen"].startswith("2026-03-03")
     # Sources are kept per item: each fact is from the item's own sources, said once for them all.
@@ -379,42 +391,91 @@ async def test_an_items_provenance_reads_whole() -> None:
     assert body["other_cases"] == [{"name": "Quay review"}]
     assert body["other_cases_limited"] is False
     assert body["cluster"] is None
-    # Rule 7: no load, recipe or run id reaches the page; the pipeline is named, never numbered.
-    for raw in (LOAD, "recipe_id", "run_id", "load_id"):
-        assert raw not in got.text
+    # S2 (the review of the reds): the answer's keys exactly, so no count of any kind can appear.
+    assert set(body) == {
+        "node", "state", "stays_inferred", "extracted_by", "extraction_confidence", "first_seen",
+        "last_confirmed", "drawn", "sources_withheld", "sources_per_item", "facts", "loaded", "cluster",
+        "in_this_case", "other_cases", "other_cases_limited",
+    }
+    assert set(body["loaded"]) == {"pipeline", "run_started_at", "run_finished_at"}
+    assert all(set(step) == {"label", "created_at", "change"} for step in body["in_this_case"])
+    assert all(set(case) == {"name"} for case in body["other_cases"])
+    # S1, rule 7 by value: no recipe, run or load id, and none of the source's document id, locator or
+    # excerpt hash (documents are shown by title through the documents route alone).
+    for raw in (world_ids["recipe"], world_ids["run"], LOAD, "doc-log", "row 12", "a" * 64):
+        assert raw not in got.text, raw
 
 
 async def test_a_model_made_item_stays_inferred_until_a_person_confirms_it() -> None:
-    """Rule 5. Its pipeline is another unit's: not named, and nothing of it is said."""
+    """Rule 5."""
     got = await answer_in_a_world(node=MODEL_MADE)
     assert got.status_code == 200, got.text
     body = got.json()
     assert (body["state"], body["stays_inferred"]) == ("inferred", True)
     assert (body["extracted_by"], body["extraction_confidence"]) == ("model-x", 0.62)
-    assert body["loaded"] == {"pipeline": None, "run_started_at": None, "run_finished_at": None}
-    assert FOREIGN_PIPELINE not in got.text
+
+
+async def test_another_units_pipeline_is_not_said_to_exist() -> None:
+    """M3 (the review of the reds): the item another unit's pipeline loaded is answered byte for byte as
+    the same item with no run on record: the foreign run's row is taken out between two asks."""
+    async with stores([CASE, OTHER, IDLE]) as world:
+        await seed(world, holders=HOLDERS, same_as=[])
+        foreign = await ask(world, node=MODEL_MADE)
+        async with world.pool.acquire() as conn:
+            await conn.execute("DELETE FROM recipe_runs WHERE load_id = $1", FOREIGN_LOAD)
+        no_run = await ask(world, node=MODEL_MADE)
+    assert foreign.status_code == 200, foreign.text
+    assert (no_run.status_code, no_run.content) == (foreign.status_code, foreign.content)
+    assert foreign.json()["loaded"] is None
+    assert FOREIGN_PIPELINE not in foreign.text
 
 
 async def test_a_cluster_names_only_the_members_the_reader_may_see() -> None:
-    """The crane is the same as its twin, and as a person above the reader: the hidden one leaves
-    the answer exactly as if that link had never been written."""
-    seen = await answer_in_a_world(same_as=[(CRANE, TWIN)])
-    hidden = await answer_in_a_world(same_as=[(CRANE, TWIN), (CRANE, GHOST)])
-    assert seen.status_code == 200, seen.text
-    cluster = seen.json()["cluster"]
-    assert [m["label"] for m in cluster["members"]] == ["Crane-Twin, Ada"]
+    """The crane is the same as its twin; then also as a person above the reader. Asked again in the
+    same world, the hidden link leaves the answer exactly as it was."""
+    async with stores([CASE, OTHER, IDLE]) as world:
+        await seed(world, holders=HOLDERS, same_as=[(CRANE, TWIN)])
+        seen = await ask(world)
+        assert seen.status_code == 200, seen.text
+        assert [m["label"] for m in seen.json()["cluster"]["members"]] == ["Ada Crane-Twin"]
+        await world.working.add_nodes(CASE, [_stub(GHOST)])
+        tx = await world.graph.begin_transaction()
+        await world.graph.upsert_edges([_same_as(CRANE, GHOST)], tx)
+        await world.graph.commit_transaction(tx)
+        hidden = await ask(world)
     assert (hidden.status_code, hidden.content) == (seen.status_code, seen.content)
     assert "Ghost" not in hidden.text
+
+
+async def test_a_same_as_link_above_the_reader_joins_nothing() -> None:
+    """M2 (the review of the reds): the twin is visible, the link that says it is the same as the crane
+    is SECRET. The crane is in no cluster of the reader's, and the answer is byte for byte the one with
+    no such link: collapsed by the links the adapter gives the reader, never by a member list."""
+    async with stores([CASE, OTHER, IDLE]) as world:
+        await seed(world, holders=HOLDERS, same_as=[])
+        without = await ask(world)
+        tx = await world.graph.begin_transaction()
+        await world.graph.upsert_edges([_same_as(CRANE, TWIN, classification="SECRET")], tx)
+        await world.graph.commit_transaction(tx)
+        hidden = await ask(world)
+    assert without.status_code == 200, without.text
+    assert without.json()["cluster"] is None
+    assert (hidden.status_code, hidden.content) == (without.status_code, without.content)
+    assert "Crane-Twin" not in hidden.text
 
 
 # ADR-112 Amendment 15: the cross-case read.
 
 
 async def test_a_case_the_reader_cannot_open_changes_the_answer_by_not_one_byte() -> None:
-    without = await answer_in_a_world(cases=[CASE, OTHER, IDLE])
-    holding = await answer_in_a_world(
-        cases=[CASE, OTHER, IDLE, SHUT], holders={**HOLDERS, SHUT: [CRANE]}
-    )
+    """The conductor's extra red: a case the reader cannot open, holding the same item, added to the
+    same world between two asks, changes the answer by not one byte."""
+    async with stores([CASE, OTHER, IDLE]) as world:
+        await seed(world, holders=HOLDERS, same_as=[])
+        without = await ask(world)
+        world.cases.cases.append(SHUT)
+        await world.working.add_nodes(SHUT, [_stub(CRANE)])
+        holding = await ask(world)
     assert without.status_code == 200, without.text
     assert (holding.status_code, holding.content) == (without.status_code, without.content)
     assert "Sealed" not in holding.text
@@ -431,7 +492,24 @@ async def test_past_the_cap_the_other_cases_are_cut_and_said_to_be_cut_never_cou
     body = got.json()
     assert len(body["other_cases"]) == 1
     assert body["other_cases_limited"] is True
-    assert "2" not in str(body["other_cases"])
+
+
+async def test_a_hidden_holder_is_never_counted_against_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M1 (the review of the reds): at a cap of one, the case the reader may open and one they may not
+    both hold the item. The reader's cases are filtered before the cut: the one they may open is named,
+    nothing is said to be cut, and the answer is byte for byte the one with no such case."""
+    import services.api.item_provenance as module
+
+    monkeypatch.setattr(module, "OTHER_CASES_MOST", 1)
+    async with stores([CASE, OTHER, IDLE]) as world:
+        await seed(world, holders=HOLDERS, same_as=[])
+        without = await ask(world)
+        world.cases.cases.insert(1, SHUT)
+        await world.working.add_nodes(SHUT, [_stub(CRANE)])
+        holding = await ask(world)
+    assert without.status_code == 200, without.text
+    assert (without.json()["other_cases"], without.json()["other_cases_limited"]) == ([{"name": "Quay review"}], False)
+    assert (holding.status_code, holding.content) == (without.status_code, without.content)
 
 
 # Rule 3: hidden reads as never there.
