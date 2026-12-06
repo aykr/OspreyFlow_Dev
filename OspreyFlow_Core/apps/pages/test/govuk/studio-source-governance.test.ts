@@ -171,6 +171,24 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
   });
 
+  it("LM6 (R125; the leaves re-check's S1): a save refused from the leaf is said on the leaf, its heading and lede kept", async () => {
+    const w = await make({ clearance: "OFFICIAL-SENSITIVE" });
+    const leaf = placeOf((await w.get(`/studio/sources?dataset=${DATASET}&source=src-calls&view=markings`)).text);
+    // The leaf's form says where it was posted from, so its answer is drawn as the leaf.
+    expect(leaf).toMatch(/<input type="hidden" name="view" value="markings">/);
+    const res = await post(w, "governance", { ...FORM, classification: "SECRET", view: "markings" });
+    expect(res.status).toBe(422);
+    expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Markings and handling codes");
+    expect(res.text).not.toContain("Edit governance");
+    expect(textOf(placeOf(res.text))).toContain(
+      "Every item a pipeline loads gets a marking, and handling codes where needed. You can only set what is within your own clearance and codes.",
+    );
+    expect(summaryOf(res.text)).toBe("the marking is above your clearance: a source's rows are never marked higher than the person declaring it may read");
+    // From the edit page (no view posted), the edit page's own heading, as before.
+    const edit = await post(w, "governance", { ...FORM, classification: "SECRET" });
+    expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(edit.text)?.[1] ?? "")).toBe("Edit governance");
+  });
+
   it("LM3 (ADR-140 Amendment 28, C-2237): the form offers the open codes, the restricted codes the reader receives and the one the source keeps; a restricted code sent by hand is refused in the Conduit's words", async () => {
     const codesOf = (html: string): string[] =>
       [...(/<select[^>]*name="handling_code"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? "").matchAll(/<option value="([^"]+)"/g)].map((m) => m[1] as string);
