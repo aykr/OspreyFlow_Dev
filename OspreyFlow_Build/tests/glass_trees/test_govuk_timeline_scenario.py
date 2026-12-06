@@ -67,6 +67,7 @@ PAGE_MODULE = PAGES / "server" / "timeline.ts"
 WORDS = PAGES / "server" / "views" / "timelineWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 ANALYTICS = CORE / "packages" / "schemas" / "analytics.py"
+APP = CORE / "services" / "api" / "app.py"
 
 #: Each closed field's allowed values: the page's list (in `timelineWords.ts`) and where the model's own are defined (an enum's
 #: members' values), so a bucketing added to the model fails here first.
@@ -79,8 +80,8 @@ ID = re.compile(r"^TL\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TL\d+): """)
 PAGE_TEST_NAME = "timeline.test.ts"
 PATH = "/cases/timeline"
-#: GG3c's rows, then GG3h's window of dates (TL17 to TL21), each a case of the page test.
-EXPECTED_IDS = [f"TL{n}" for n in range(1, 22)]
+#: GG3c's rows, then GG3h's window of dates (TL17 to TL21), then FC6's list, week and event (TL22 to TL27), each a case of the page test.
+EXPECTED_IDS = [f"TL{n}" for n in range(1, 28)]
 JOURNEYS = ["A4", "A5", "A11", "B16", "B17", "B18"]
 ROW = "timeline-playback"
 ROW_NAME = "Timeline and playback"
@@ -91,6 +92,10 @@ MODELS: dict[str, Path] = {
     "HistogramBucket": ANALYTICS,
     "CaseEvents": ANALYTICS,
     "CaseEventHolder": ANALYTICS,
+    # FC6 part 2: the events route's page, its rows and their ends.
+    "CaseEventPage": APP,
+    "CaseEventRow": APP,
+    "CaseEventEnd": APP,
 }
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -116,6 +121,12 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "a wrong window said, nothing asked": ("TL19",),
     "the whole case, and the window carried to the graph": ("TL20",),
     "access control with a window (rule 4)": ("TL21",),
+    "the List view, a page at a time, the total said": ("TL22",),
+    "this week, and the weeks either side": ("TL23",),
+    "choosing an event: its items and the graph": ("TL24",),
+    "an event not given is the one 404": ("TL25",),
+    "the strict reader of the events' page": ("TL26",),
+    "access control on the list, a week and an event (rule 4)": ("TL27",),
 }
 
 #: What the scenario must say in its own words.
