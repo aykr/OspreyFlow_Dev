@@ -32,12 +32,15 @@ OSM = {
 
 
 async def _volume_with_a_key(folder: Path) -> None:
+    # R105: a hosted tile server is added from the deployment's approved list by its entry's id, as
+    # Admin › Maps' route does (`add_approved`), never by its address.
     admin = MapAdmin(
         installed=MapConfig.model_validate({"default": "osm-local", "providers": [OSM]}),
         settings_file=MapSettingsFile(folder), key_file=MapKeyFile(folder),
         audit=InMemoryMapAdminAudit(), tiles_root=folder,
+        approved=[MapProvider.model_validate(HOSTED)],
     )  # fmt: skip
-    await admin.add_provider("a", MapProvider.model_validate(HOSTED))
+    await admin.add_approved("a", "hosted-tiles")
     await admin.set_key("a", "hosted-tiles", SecretStr(PLANTED))
 
 
