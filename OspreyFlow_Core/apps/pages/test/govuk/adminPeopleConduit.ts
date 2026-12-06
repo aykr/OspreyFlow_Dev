@@ -385,7 +385,17 @@ export async function adminConduit(options: AdminConduitOptions): Promise<AdminC
         options.sign_in_answer ? send(options.sign_in_answer.status, options.sign_in_answer.body) : send(200, { kind: options.sign_in_kind ?? "keycloak", administrator_sets: options.administrator_sets ?? [] }),
       "/v1/me/rights": (reader) =>
         options.rights_no_answer === true ? req.socket.destroy() : send(options.rights_answer?.status ?? 200, options.rights_answer?.body ?? { rights: [...reader.rights].sort() }),
-      "/v1/admin/people": () => send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people),
+      // Admin › People's Filter and order (`list_people_route`): a status or an order the route does not take, or a value over 200
+      // characters, is its 422, as FastAPI's validation answers; the answer is the world's people as given (the test sets what comes back).
+      "/v1/admin/people": () => {
+        const query = new URLSearchParams(url.split("?")[1] ?? "");
+        const status = query.get("status");
+        const order = query.get("order");
+        const tooLong = [...query.values()].some((v) => v.length > 200);
+        if ((status !== null && !["active", "invited", "disabled"].includes(status)) || (order !== null && !["username", "name"].includes(order)) || tooLong)
+          return send(422, { detail: [{ type: "literal_error", loc: ["query", status !== null ? "status" : "order"], msg: "Input should be valid" }] });
+        return send(options.people_answer?.status ?? 200, options.people_answer?.body ?? options.people);
+      },
       "/v1/admin/people/rows": () => send(200, { rows: [], without_author: options.without_author ?? [] }),
       "/v1/admin/roles": () =>
         options.roles_no_answer === true

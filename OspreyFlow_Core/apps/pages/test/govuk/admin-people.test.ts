@@ -155,6 +155,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
     ...(options.people_answer ? { people_answer: options.people_answer } : {}),
     ...(options.roles_answer ? { roles_answer: options.roles_answer } : {}),
     ...(options.roles_no_answer ? { roles_no_answer: true } : {}),
+    ...(options.units ? { units: options.units } : {}),
   });
   conduits.push(conduit);
   const app = createApp({
@@ -241,7 +242,7 @@ const headings = (html: string): { level: number; text: string }[] =>
 interface Table {
   caption: string;
   columns: string[];
-  rows: { head: string; roles: string[]; state: string[] }[];
+  rows: { head: string; username: string; unit: string; roles: string[]; clearance: string; state: string[] }[];
 }
 
 /** The items of a cell: each `li` of a list in it, or the cell's own text. */
@@ -261,7 +262,15 @@ function tableOf(html: string): Table | undefined {
   const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(inner)?.[1] ?? "";
   const rows = [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => {
     const cells = [...(row[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => c[1] as string);
-    return { head: textOf(cells[0] ?? ""), roles: itemsOf(cells[1] ?? ""), state: itemsOf(cells[2] ?? "") };
+    // The 6 December prototype's columns: Name, Sign-in name, Units, Roles, Clearance, Status.
+    return {
+      head: textOf(cells[0] ?? ""),
+      username: textOf(cells[1] ?? ""),
+      unit: textOf(cells[2] ?? ""),
+      roles: itemsOf(cells[3] ?? ""),
+      clearance: textOf(cells[4] ?? ""),
+      state: itemsOf(cells[5] ?? ""),
+    };
   });
   return { caption, columns, rows };
 }
@@ -451,13 +460,15 @@ describe("the People list (the govuk tree)", () => {
     expect(res.type).toMatch(/html/);
     const table = tableOf(res.text);
     expect(table?.caption).toBe("People and their roles");
-    expect(table?.columns).toEqual(["Person", "Roles", "State"]);
+    expect(table?.columns).toEqual(["Name", "Sign-in name", "Units", "Roles", "Clearance", "Status"]);
     expect(table?.rows.map((r) => r.head)).toEqual(PEOPLE.map((p) => p.name));
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "People" });
     expect(/<title>Admin: People<\/title>/.test(res.text)).toBe(true);
     expect(structureProblems(res.text)).toEqual([]);
     // Slice AD3b: the list's three reads were the routes' own goldens, as this person, and nothing of the list was the hand fixture's.
     expect(w.golden?.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in"]);
+    // The list is asked in name order (the 6 December prototype): the Conduit's order, never the page's (decision 5).
+    expect(calls(w.conduit)[0]).toBe("GET /v1/admin/people?order=name");
     expect(w.golden?.calls.every((c) => c.authorization === `Bearer ${w.token}`)).toBe(true);
     expect(goldenOf("admin-people", "main", "administrator", "").writtenBy).toBe("python -m scripts.page_goldens --write admin-people");
   });
@@ -484,7 +495,7 @@ describe("the People list (the govuk tree)", () => {
     expect(BUILT_IN.map((r) => [r.id, routes.get(r.id)])).toEqual(BUILT_IN.map((r) => [r.id, r.label]));
   });
 
-  it("AP3: says each person's state in words: Enabled, Disabled, or Invited, and the organisation's sign-in beside it", async () => {
+  it("AP3: says each person's status in one word, Active, Invited or Disabled (the 6 December prototype), and the organisation's sign-in beside it", async () => {
     const states = [
       account({ id: "s1", username: "state.one", name: "State One" }),
       account({ id: "s2", username: "state.two", name: "State Two", enabled: false }),
@@ -495,15 +506,15 @@ describe("the People list (the govuk tree)", () => {
     const w = await world({ people: states });
     const rows = tableOf((await people(w)).text)?.rows ?? [];
     expect(rows.map((r) => r.state)).toEqual([
-      ["Enabled"],
+      ["Active"],
       ["Disabled"],
-      ["Invited — must set a password"],
-      ["Enabled", "Signs in through the organisation"],
+      ["Invited"],
+      ["Active", "Signs in through the organisation"],
       ["Disabled", "Signs in through the organisation"],
     ]);
   });
 
-  it("AP3: a guest account is marked as one, in the React section's words, whatever else its state says; a person who has not signed in yet is not a guest", async () => {
+  it("AP3: a guest account is marked as one, in the React section's words, whatever else its status says; a person who has not signed in yet is Invited, not a guest", async () => {
     const guestWords = "Guest: homed outside this organisation's Entra ID; signs in only while guest accounts are admitted";
     const states = [
       account({ id: "g1", username: "guest.one", name: "Guest One", guest: true }),
@@ -515,11 +526,11 @@ describe("the People list (the govuk tree)", () => {
     const w = await world({ people: states });
     const rows = tableOf((await people(w)).text)?.rows ?? [];
     expect(rows.map((r) => r.state)).toEqual([
-      ["Enabled", guestWords],
+      ["Active", guestWords],
       ["Disabled", guestWords],
-      ["Invited — must set a password", "Signs in through the organisation", guestWords],
-      ["Enabled"],
-      ["Enabled"],
+      ["Invited", "Signs in through the organisation", guestWords],
+      ["Invited"],
+      ["Active"],
     ]);
   });
 
@@ -647,7 +658,7 @@ describe("the People list (the govuk tree)", () => {
 
   it("AP7: asks the Conduit as the person and nothing of the browser's, for the people and the roles once each, and writes nothing", async () => {
     const w = await world();
-    const res = await getAs(w, `${PATH}&unit=another&limit=1&token=abc`)
+    const res = await getAs(w, `${PATH}&order=unit&limit=1&token=abc`)
       .set("Origin", "https://browser.example.test")
       .set("Referer", "https://browser.example.test/somewhere")
       .set("X-CSRF-Token", w.csrf)
@@ -656,7 +667,8 @@ describe("the People list (the govuk tree)", () => {
     // Then the Admin side navigation's one read (scenario AX10).
     // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
     // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights", ...FRAME_READS]);
+    // The Filter (the 6 December prototype): the list in name order, and the organisation's units for its Unit choice, after the arrivals.
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people?order=name", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/admin/units", "GET /v1/me/rights", ...FRAME_READS]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
@@ -681,7 +693,7 @@ describe("the People list (the govuk tree)", () => {
     expect(page?.methods).toEqual(["GET", "POST"]);
   });
 
-  it("AP8: has the structure a reader moves by, no control but the sign-out, no script, and the stops in the page's order: skip link, sign-out, Help, Home", async () => {
+  it("AP8: has the structure a reader moves by, no control but the sign-out and the Filter's own, no script, and the stops in the page's order: skip link, sign-out, Help, Home", async () => {
     const w = await world();
     const res = await people(w);
     expect(res.status).toBe(200);
@@ -691,8 +703,10 @@ describe("the People list (the govuk tree)", () => {
     const stops = focusable(res.text);
     // The Admin frame (the 6 December prototype): the crumb's Admin after the sign-out, then the way back to Admin before the page's own.
     // Each person's name is a link to their page since slice AD3e1, in the table's order.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "Admin", "", "Search", "Admin", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, "/admin", undefined, undefined, "/admin", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
+    // The 6 December prototype: Invite people, then the Filter (the name, the unit, the role, the status, and Show), then the table.
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "Admin", "", "Search", "Admin", "Invite people", "", "", "", "", "Show", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.tag).slice(10, 15)).toEqual(["input", "select", "select", "select", "button"]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, "/admin", undefined, undefined, "/admin", "/admin?section=people&amp;invite=1", undefined, undefined, undefined, undefined, undefined, ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/", ...FOOTER_HREFS]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));
@@ -934,5 +948,107 @@ describe("each check above is red against the real page, file or fixture with on
     expect(((await ask("/v1/admin/people", as(holder))).body as unknown[]).length).toBe(PEOPLE.length);
     // Every one of those calls was recorded, so that a page's test can say what it asked.
     expect(conduit.calls.length).toBeGreaterThan(30);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ People's own body (the 6 December prototype)
+
+const STAFF: Account[] = [
+  account({ id: "p-zoe", username: "zoe.north", name: "Zoe North", roles: ["analyst"], org_unit: "unit-north", clearance: "SECRET" }),
+  account({ id: "p-amir", username: "amir.north", name: "Amir North", roles: ["data_engineer", "role:night-desk"], org_unit: "unit-north", clearance: "OFFICIAL", signed_in: false }),
+  account({ id: "p-ben", username: "ben.south", name: "Ben South", roles: ["analyst"], org_unit: "unit-south", enabled: false }),
+];
+/** The Filter's form: its fields' names, each select's options as [value, text, chosen], and the text field's value. */
+function filterOf(html: string): { form: string; method: string; action: string; hidden: string[]; options: Record<string, [string, string, boolean][]>; name: string } {
+  const found = /<form\b([^>]*)>((?:(?!<\/form>)[\s\S])*?name="status"[\s\S]*?)<\/form>/.exec(mainOf(html));
+  const form = found?.[2] ?? "";
+  const options: Record<string, [string, string, boolean][]> = {};
+  for (const select of form.matchAll(/<select\b[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+    options[select[1] as string] = [...(select[2] as string).matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)].map((o) => [
+      attr(o[1] as string, "value") ?? "",
+      textOf(o[2] as string).trim(),
+      /\sselected\b/.test(o[1] as string),
+    ]);
+  }
+  return {
+    form,
+    method: attr(found?.[1] ?? "", "method") ?? "",
+    action: attr(found?.[1] ?? "", "action") ?? "",
+    hidden: [...form.matchAll(/<input\b(?=[^>]*type="hidden")[^>]*>/g)].map((m) => `${attr(m[0], "name")}=${attr(m[0], "value")}`),
+    options,
+    name: attr(/<input\b(?=[^>]*name="name")[^>]*>/.exec(form)?.[0] ?? "", "value") ?? "",
+  };
+}
+
+describe("People's own body as the 6 December prototype, asked of the Conduit", () => {
+  it("AP66: Invite people is the green button; a Filter beside the table offers the name, the organisation's units, the roles in words and the three statuses; the table has the prototype's columns, as the Conduit sent them, said to be sorted by name", async () => {
+    const w = await world({ people: STAFF, units: ["unit-north", "unit-south", "unit-east"] });
+    const res = await getAs(w, PATH);
+    expect(res.status).toBe(200);
+    expect(mainOf(res.text)).toMatch(/<a\b(?=[^>]*class="govuk-button")[^>]*href="\/admin\?section=people&amp;invite=1"[^>]*>\s*Invite people\s*<\/a>/);
+    const filter = filterOf(res.text);
+    expect([filter.method, filter.action, filter.hidden]).toEqual(["get", "/admin", ["section=people"]]);
+    for (const words of ["Filter", "Name or sign-in name", "Unit", "Role", "Status", "Show"]) expect(textOf(filter.form)).toContain(words);
+    expect(filter.options["unit"]).toEqual([["", "Any unit", true], ["unit-north", "unit-north", false], ["unit-south", "unit-south", false], ["unit-east", "unit-east", false]]);
+    expect(filter.options["status"]).toEqual([["", "Any status", true], ["active", "Active", false], ["invited", "Invited", false], ["disabled", "Disabled", false]]);
+    // A role by its words, never its identifier (AP2's rule): the built-in roles' labels, then the custom roles' names.
+    const roles = filter.options["role"] ?? [];
+    expect(roles[0]).toEqual(["", "Any role", true]);
+    expect(roles.map((r) => r[1])).toEqual(expect.arrayContaining(["Analyst", "Data engineer", "Night desk"]));
+    expect(roles.every(([value, text]) => value === "" || value === text)).toBe(true);
+    expect(identifierProblems(res.text)).toEqual([]);
+    expect(textOf(mainOf(res.text))).toContain("Sorted by name.");
+    expect(countProblems(res.text)).toEqual([]);
+    expect(tableOf(res.text)?.rows.map((r) => [r.head, r.username, r.unit, r.roles, r.clearance, r.state])).toEqual([
+      ["Zoe North", "zoe.north", "unit-north", ["Analyst"], "SECRET", ["Active"]],
+      ["Amir North", "amir.north", "unit-north", ["Data engineer", "Night desk"], "OFFICIAL", ["Invited"]],
+      ["Ben South", "ben.south", "unit-south", ["Analyst"], "Not set", ["Disabled"]],
+    ]);
+  });
+
+  it("AP67: the Filter's values go to the Conduit as the person, each kept in the form, and what comes back is drawn as it came; a filter that finds nobody says so beside the Filter", async () => {
+    const w = await world({ people: STAFF });
+    const res = await getAs(w, `${PATH}&name=+north+&unit=unit-north&role=Night+desk&status=invited`);
+    expect(res.status).toBe(200);
+    expect(calls(w.conduit)[0]).toBe("GET /v1/admin/people?name=north&unit=unit-north&role=role%3Anight-desk&status=invited&order=name");
+    expect(w.conduit.calls[0]?.headers["authorization"]).toBe(`Bearer ${w.token}`);
+    const filter = filterOf(res.text);
+    expect(filter.name).toBe("north");
+    expect(filter.options["unit"]?.find((o) => o[2])?.[0]).toBe("unit-north");
+    expect(filter.options["role"]?.find((o) => o[2])?.[0]).toBe("Night desk");
+    expect(filter.options["status"]?.find((o) => o[2])?.[0]).toBe("invited");
+    // What came back, in its order: the page narrows and sorts nothing (decision 5).
+    expect(tableOf(res.text)?.rows.map((r) => r.head)).toEqual(["Zoe North", "Amir North", "Ben South"]);
+    const built = await world({ people: STAFF });
+    await getAs(built, `${PATH}&role=Analyst`);
+    expect(calls(built.conduit)[0]).toBe("GET /v1/admin/people?role=analyst&order=name");
+    const none = await world({ people: [] });
+    const nobody = await getAs(none, `${PATH}&name=nobody`);
+    expect(nobody.status).toBe(200);
+    expect(textOf(mainOf(nobody.text))).toContain("No one matches these filters.");
+    expect(filterOf(nobody.text).name).toBe("nobody");
+    expect(tableOf(nobody.text)).toBeUndefined();
+    const empty = await getAs(none, PATH);
+    expect(textOf(mainOf(empty.text))).toContain("There are no people to list.");
+    expect(textOf(mainOf(empty.text))).not.toContain("No one matches these filters.");
+  });
+
+  it("AP68: nothing of the browser's but the Filter's four values reaches the Conduit; a value sent twice, or a role no role is called, is the page of a path nothing serves and nothing is asked; a status the Conduit refuses is its refusal", async () => {
+    const w = await world({ people: STAFF });
+    await getAs(w, `${PATH}&order=unit&limit=1&token=abc&name=`);
+    expect(calls(w.conduit)[0]).toBe("GET /v1/admin/people?order=name");
+    const unknown = await getAs(w, NOWHERE);
+    for (const query of ["unit=a&unit=b", "role=Nobody+at+all", "name[x]=y"]) {
+      w.conduit.calls.splice(0);
+      const refused = await getAs(w, `${PATH}&${query}`);
+      expect(refusalProblems(refused, unknown), query).toEqual([]);
+      expect(calls(w.conduit).filter((c) => c.startsWith("GET /v1/admin/people")), query).toEqual([]);
+    }
+    // The fixture refuses what the route refuses (rule 15): a status that is not one of the three is its 422, which the page says as a
+    // path nothing serves (any 4xx but a 401), with none of the Conduit's words.
+    w.conduit.calls.splice(0);
+    const sleeping = await getAs(w, `${PATH}&status=sleeping`);
+    expect(calls(w.conduit)[0]).toBe("GET /v1/admin/people?status=sleeping&order=name");
+    expect(refusalProblems(sleeping, unknown)).toEqual([]);
   });
 });
