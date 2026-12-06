@@ -123,6 +123,9 @@ export interface Person {
   datasetsDenied?: string[];
   /** What `GET /v1/datasets/{id}/provenance` answers this person (FC15), by period (`7d`, `30d`, `all`); an empty report when left out. */
   provenance?: Record<string, unknown>;
+  /** FC4's per-item history (`GET /v1/datasets/{dataset}/items/{item}/provenance`, B1's answer of 6 December 2026, 08:20), by the
+   * dataset that holds the item, then the item's id. Asked through any other dataset, or for an item not here, the route's one 404. */
+  itemHistories?: Record<string, Record<string, unknown>>;
   /**
    * Each dataset's own types (backlog B1; ADR-140 Amendment 24, draft): what `GET /v1/datasets/{id}/ontology` adds to the
    * deployment's ontology for that dataset, as the Conduit composes it from the live model. None when left out.
@@ -1162,6 +1165,16 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       const period = target.searchParams.get("period") ?? "30d";
       if (!["7d", "30d", "all"].includes(period)) return json(res, 422, { detail: [{ type: "literal_error", loc: ["query", "period"] }] });
       return json(res, 200, person.provenance?.[period] ?? { period, since: null, sources: [], total_items: 0, runs: [] });
+    }
+    // FC4's per-item history (B1's route, as agreed at 08:20): answered only when the dataset is one of the item's own and the reader
+    // may read it; a dataset the reader may not read, an item of another dataset and one that does not exist are one 404 no_such_item.
+    found = /^\/v1\/datasets\/([^/]+)\/items\/([^/]+)\/provenance$/.exec(path);
+    if (found && method === "GET") {
+      const dataset = decodeURIComponent(found[1] as string);
+      const item = decodeURIComponent(found[2] as string);
+      const history = visibleDataset(dataset) ? person.itemHistories?.[dataset]?.[item] : undefined;
+      if (history === undefined) return json(res, 404, { detail: "no_such_item" });
+      return json(res, 200, history);
     }
     found = /^\/v1\/datasets\/([^/]+)\/loads(?:\/([^/]+))?$/.exec(path);
     if (found && method === "GET") {
