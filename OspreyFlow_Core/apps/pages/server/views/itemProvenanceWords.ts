@@ -189,7 +189,8 @@ export function itemProvenanceView(body: unknown): ItemProvenanceView | undefine
     withheld: sources_withheld,
     reached,
     ...(stays_inferred ? { suggested: W.suggested(extracted_by, extraction_confidence) } : {}),
-    notLoaded: loaded === null,
+    // An item drawn by a person was never loaded, so nothing of its loading is withheld (the review of the page, S2).
+    notLoaded: loaded === null && !drawn,
     steps,
     others,
     othersCut: other_cases_limited,

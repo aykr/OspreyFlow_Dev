@@ -4581,7 +4581,7 @@ page's parts and words. The dossiers part waits for FS2's dossier store and its 
 | IP6 | The page: the item's heading and its five parts in the prototype's order, the run's times, the match, the steps, the other cases, the closing sentence and the way back | `apps/pages/test/govuk/item-provenance.test.ts` PV1 |
 | IP7 | Each fact with the item's own sources, and the sentence that sources are kept per item, not per fact | `item-provenance.test.ts` PV2 |
 | IP8 | A model's item says which model and how sure, and that it stays a suggestion until a person confirms it; no provenance word | `item-provenance.test.ts` PV3 |
-| IP9 | Where the route says nothing of how the item was loaded, one sentence and no Loaded-by or Run row; no id or internal word | `item-provenance.test.ts` PV4 |
+| IP9 | Where the route says nothing of how the item was loaded, one sentence and no Loaded-by or Run row; no id or internal word; an item drawn by a person, never loaded, is said as drawn and without that sentence (the review of the page, S2) | `item-provenance.test.ts` PV4, PV8 |
 | IP10 | The other cases cut by the cap are said to be cut, never counted; none is said as none | `item-provenance.test.ts` PV5 |
 | IP11 | The route's refusals: the right (403), the item or case (404), a fault (502), each in its own words and with nothing of the item | `item-provenance.test.ts` PV6 |
 | IP12 | Any address other than one case and one item is the one 404, and nothing is asked | `item-provenance.test.ts` PV7 |

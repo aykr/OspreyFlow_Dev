@@ -8,6 +8,7 @@
 //  - how the item was loaded said where the route says nothing of it (another unit's pipeline is not said to
 //    exist, M3: one sentence true of that and of no run on record); an id or an internal word on the page      -> PV4
 //  - the other cases cut by the cap and not said to be cut (rule 2), or said with a count                      -> PV5
+//  - an item drawn by a person said to have a loading not shown (it was never loaded)                         -> PV8
 //  - the route's refusals said as anything but what they are: the right (403), the item or case (404), a fault  -> PV6
 //  - the address taking any other shape than one case and one item                                             -> PV7
 import { afterEach, describe, expect, it } from "vitest";
@@ -108,6 +109,21 @@ describe("one item's provenance (FC4; C-2135)", () => {
     for (const word of ["n-crane", "load-", "recipe", "pipeline you cannot open", "sources_withheld", "inferred", "asserted"]) {
       expect(words(mainOf(page.html)).replace("Provenance: ", ""), word).not.toContain(word);
     }
+  });
+
+  it("PV8: an item drawn by a person was never loaded, so the sentence that its loading isn't shown is not said; its source is said as drawn (the review of the page, S2)", async () => {
+    const page = await openPage(PATH, {
+      recording: withBody((b) => {
+        Object.assign(b, { drawn: true, loaded: null });
+      }),
+    });
+    expect(page.status).toBe(200);
+    const reached = partOf(mainOf(page.html), "reached");
+    expect(words(reached)).not.toContain("How this item was loaded isn't shown to you.");
+    expect(Array.from(reached?.querySelectorAll("dd") ?? []).map(words)[0]).toBe("Drawn by a person");
+    // M3 still holds for an item not drawn: no run on record and another unit's pipeline are both `loaded: null`, said alike.
+    const loadedUnsaid = await openPage(PATH, { recording: withBody((b) => void (b["loaded"] = null)) });
+    expect(words(partOf(mainOf(loadedUnsaid.html), "reached"))).toContain("How this item was loaded isn't shown to you.");
   });
 
   it("PV5: the other cases cut by the cap are said to be cut, never counted; none is said as none", async () => {
