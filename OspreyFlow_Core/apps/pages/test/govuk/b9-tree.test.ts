@@ -275,11 +275,10 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
     }
   });
 
-  it("B9T10: held rows draw the tree, no leaf current", async () => {
-    const page = await golden(["held-routes"], "held-author", "/rules?case=case-held&held=1");
-    expect(page.status).toBe(200);
-    expect(treeOf(page.html)).toEqual(expected("case-held", null));
-    await checkPage(page);
+  it("B9T10: held rows are no view of Rules and alerts any more (WP-DS item 3, Q1: Load data's), so the old address serves nothing", async () => {
+    const page = await golden(["rule-routes"], "rule-author", "/rules?case=case-rulebook&held=1");
+    expect(page.status).toBe(404);
+    expect(page.html).not.toContain("Held rows");
   });
 
   it("B9T11: each Reports page draws no Rules and alerts tree but its own tab row, its page current, the tabs as the person's rights hold them (owner, 14:55)", async () => {

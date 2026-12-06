@@ -14,7 +14,7 @@ import { draft, seedPublish } from "./publishConduit.js";
 import { focusedName } from "./studioDatasetMapWalk.js";
 import { openStudio } from "./studioServer.js";
 
-export const PATH = `/studio/runs?case=${CASE_ID}`;
+export const PATH = `/studio/runs?dataset=${DATASET}`;
 
 const yesterday = (): Date => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() - 1, 6, 0, 0));
 const inWords = (when: Date): string =>
@@ -79,7 +79,7 @@ export async function runNowFromRuns(page: Page, base: string, conduit: FakeCond
   await openStudio(page, base, PATH);
   await tabTo(page, "a: Run now or schedule Subscribers (v2)");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(`${base}/studio/publish?case=${CASE_ID}&pipeline=r2`);
+  await expect(page).toHaveURL(`${base}/studio/publish?dataset=${DATASET}&pipeline=r2`);
   await tabTo(page, "button: Run now");
   await page.keyboard.press("Enter");
   await expect(page.locator("main .govuk-notification-banner__content")).toContainText("Ran: load load-7.");

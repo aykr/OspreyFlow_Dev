@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { request } from "../support/http.js";
-import { CASE_ID, world } from "../support/studioWorld.js";
+import { CASE_ID, DATASET, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 
 const open: World[] = [];
@@ -50,9 +50,9 @@ describe("an upload that is not proven", () => {
     const w = await world();
     open.push(w);
     for (const parts of [
-      [field("case", CASE_ID), field("_csrf", w.signed.csrf), file("folder", "b/release.yaml", "x")],
+      [field("dataset", DATASET), field("_csrf", w.signed.csrf), file("folder", "b/release.yaml", "x")],
       [file("folder", "b/release.yaml", "x"), field("_csrf", w.signed.csrf)],
-      [field("_csrf", "not-the-token"), field("case", CASE_ID), file("folder", "b/release.yaml", "x")],
+      [field("_csrf", "not-the-token"), field("dataset", DATASET), file("folder", "b/release.yaml", "x")],
     ]) {
       const res = await post(w, parts);
       expect(res.status).toBe(403);
@@ -65,12 +65,12 @@ describe("an upload that is not proven", () => {
   it("a proven form with no file reads as no folder chosen, and one with its fields after the file is refused", async () => {
     const w = await world();
     open.push(w);
-    const none = await post(w, [field("_csrf", w.signed.csrf), field("case", CASE_ID), field("action", "upload")]);
+    const none = await post(w, [field("_csrf", w.signed.csrf), field("dataset", DATASET), field("action", "upload")]);
     expect(none.status).toBe(200);
     expect(none.text).toContain("Choose the release&#39;s folder first.");
     const late = await post(w, [
       field("_csrf", w.signed.csrf),
-      field("case", CASE_ID),
+      field("dataset", DATASET),
       file("folder", "b/release.yaml", "x"),
       field("action", "upload"),
     ]);

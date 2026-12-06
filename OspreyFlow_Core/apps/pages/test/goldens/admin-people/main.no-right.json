@@ -11,6 +11,20 @@
       "path": "/v1/admin/people",
       "query": {},
       "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "manage_people"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/admin/people",
+      "query": {
+        "order": "name"
+      },
+      "status": 403
     }
   ],
   "clearance": "SECRET",

@@ -28,7 +28,7 @@ import type { Request } from "express";
 import { entraRegistered, feedFreshness } from "@ospreyflow/glass-shared";
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
-import { ADMIN_DASHBOARDS_WORDS as W, identitiesOf, registeredOf } from "../views/adminDashboardsWords.js";
+import { ADMIN_DASHBOARDS_WORDS as W, identitiesOf, identityOf, registeredOf } from "../views/adminDashboardsWords.js";
 import type { Identity } from "../views/adminDashboardsWords.js";
 import { sentence } from "../views/adminDatasetsWords.js";
 import { refusalWords } from "../views/studioWords.js";
@@ -57,7 +57,9 @@ interface Kept {
 }
 
 function page(status: number, title: string, view: Record<string, unknown>, frame: boolean): SectionOutcome {
-  const context = { title, page: "admin-dashboards", words: W, view, action: DASHBOARDS_HREF, listHref: DASHBOARDS_HREF };
+  // One level down (a dashboard's cases, registering, removing): the way back is to Dashboards, its name the caption (the prototype).
+  const parent = view["kind"] === "table" || view["kind"] === "message" ? undefined : { label: W.parent, href: DASHBOARDS_HREF };
+  const context = { title, page: "admin-dashboards", words: W, view, action: DASHBOARDS_HREF, listHref: DASHBOARDS_HREF, parent };
   return { kind: "page", status, template: "admin/dashboards", context, frame };
 }
 const message = (status: number, words: string): SectionOutcome => page(status, W.title, { kind: "message", words }, false);
@@ -106,6 +108,10 @@ async function levelsFor(conduit: Conduit): Promise<SectionOutcome | { levels: s
 
 // ------------------------------------------------------------------------------------------------ the table
 
+/** The reader's own unit's dashboard (the list says the cases it reads), or one of no unit, which is nobody's: the removal route's
+ * own rule. */
+const removable = (d: Identity): boolean => d.casesRead !== null || d.unit === null;
+
 function tableView(req: Request, identities: Identity[]): SectionOutcome {
   const said = req.session.dashboardsSaid;
   if (said !== undefined) delete req.session.dashboardsSaid;
@@ -115,10 +121,13 @@ function tableView(req: Request, identities: Identity[]): SectionOutcome {
       clientId: d.clientId,
       accountId: d.accountId,
       readsAt: W.readsAt(d.clearance, d.unit),
+      casesRead: d.casesRead === null ? null : d.casesRead.length ? d.casesRead : null,
+      casesWords: d.casesRead === null ? W.casesElsewhere : W.casesNone,
       figures: fresh.text,
       failing: fresh.failing,
-      remove: { href: `${DASHBOARDS_HREF}&remove=${encodeURIComponent(d.clientId)}`, words: W.removeLink(d.clientId) },
-      cases: { href: `${DASHBOARDS_HREF}&cases=${encodeURIComponent(d.clientId)}`, words: W.casesLink(d.clientId) },
+      // Only an action the Conduit would not refuse (the conductor's FE10 review): another unit's dashboard is its routes' 404.
+      remove: removable(d) ? { href: `${DASHBOARDS_HREF}&remove=${encodeURIComponent(d.clientId)}`, words: W.removeLink(d.clientId) } : null,
+      cases: d.casesRead !== null ? { href: `${DASHBOARDS_HREF}&cases=${encodeURIComponent(d.clientId)}`, words: W.casesLink(d.clientId) } : null,
     };
   });
   return page(200, W.title, { kind: "table", said: said ?? null, rows, newHref: `${DASHBOARDS_HREF}&new=1` }, true);
@@ -154,8 +163,9 @@ const field = (body: Record<string, unknown>, name: string): string => (typeof b
 /** What the Conduit's refusal of a registration says, in React's words or its own; `undefined` for an answer it has no words for. */
 function registerRefusal(reply: Reply): string | undefined {
   const body = reply.json as { error?: unknown; detail?: unknown } | null;
-  const detail = body?.detail as { error?: unknown; clearance?: unknown; message?: unknown } | string | undefined;
+  const detail = body?.detail as { error?: unknown; clearance?: unknown; org_unit?: unknown; message?: unknown } | string | undefined;
   if (typeof detail === "object" && detail !== null && detail.error === "dashboard_above_your_clearance" && typeof detail.clearance === "string") return W.aboveClearance(detail.clearance);
+  if (typeof detail === "object" && detail !== null && detail.error === "dashboard_outside_your_unit" && typeof detail.org_unit === "string") return W.outsideUnit(detail.org_unit);
   if (body?.error === "dashboard_exists") return W.exists;
   if ((body?.error === "not_allowed" || body?.error === "identity_provider_refused") && typeof detail === "string" && detail.trim() !== "") return sentence(detail);
   if (typeof detail === "object" && detail !== null && typeof detail.message === "string" && detail.message.trim() !== "") return detail.message.trim();
@@ -211,7 +221,7 @@ function confirmPage(status: number, id: string, errors: Errors): SectionOutcome
 async function removeGet(conduit: Conduit, id: string): Promise<SectionOutcome> {
   const read = await listFor(conduit);
   if (stops(read)) return read;
-  return read.identities.some((d) => d.clientId === id) ? confirmPage(200, id, []) : { kind: "not-found" };
+  return read.identities.some((d) => d.clientId === id && removable(d)) ? confirmPage(200, id, []) : { kind: "not-found" };
 }
 
 async function removePost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
@@ -220,7 +230,7 @@ async function removePost(req: Request, conduit: Conduit, body: Record<string, u
   // The list first, as the person: a refusal, or an identity it does not list, removes nothing.
   const read = await listFor(conduit);
   if (stops(read)) return read.kind === "page" ? notDone() : read;
-  if (!read.identities.some((d) => d.clientId === id)) return { kind: "not-found" };
+  if (!read.identities.some((d) => d.clientId === id && removable(d))) return { kind: "not-found" };
   const reply = await write(conduit, { method: "DELETE", path: v1("admin", "dashboards", id) });
   if (reply === undefined) return notDone();
   if (reply.status === 401) return ended();
@@ -251,14 +261,16 @@ function casesOf(body: unknown): { value: string; text: string; checked: boolean
 /** A dashboard's page (ADR-052 Amendment 14, the owner's answer to the access lane's Q2 (c)): the cases of the unit it may pull, as
  * checkboxes ticked as the Conduit holds them, and Save. Another unit's dashboard, or one not held, is the route's 404: not there. */
 async function casesPage(conduit: Conduit, clientId: string, status = 200, problem?: string, ticked?: string[]): Promise<SectionOutcome> {
-  const reply = await ask(conduit, v1("admin", "dashboards", clientId, "cases"));
-  if (reply === undefined) return message(502, W.casesUnread);
-  if (reply.status === 401) return ended();
-  if (refused(reply)) return { kind: "not-found" };
+  // The dashboard itself, through the same unit gate as its cases (FE10: the hint names its unit and clearance).
+  const [one, reply] = await Promise.all([ask(conduit, v1("admin", "dashboards", clientId)), ask(conduit, v1("admin", "dashboards", clientId, "cases"))]);
+  if (reply === undefined || one === undefined) return message(502, W.casesUnread);
+  if (reply.status === 401 || one.status === 401) return ended();
+  if (refused(reply) || refused(one)) return { kind: "not-found" };
   const items = reply.status === 200 ? casesOf(reply.json) : undefined;
-  if (items === undefined) return message(502, W.casesUnread);
+  const dashboard = one.status === 200 ? identityOf(one.json) : undefined;
+  if (items === undefined || dashboard === undefined) return message(502, W.casesUnread);
   const shown = ticked === undefined ? items : items.map((i) => ({ ...i, checked: ticked.includes(i.value) }));
-  return page(status, problem ? `${W.errorPrefix} ${W.casesTitle(clientId)}` : W.casesTitle(clientId), { kind: "cases", clientId, items: shown, problem: problem ?? null }, true);
+  return page(status, problem ? `${W.errorPrefix} ${W.casesTitle(clientId)}` : W.casesTitle(clientId), { kind: "cases", clientId, items: shown, problem: problem ?? null, hint: W.casesHint(dashboard.unit, dashboard.clearance) }, true);
 }
 
 async function casesPost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {
@@ -322,9 +334,9 @@ async function dashboardsPost(req: Request, access: Access): Promise<SectionOutc
 
 export const dashboards: AdminSection = {
   id: "dashboards",
-  label: "Dashboard identities",
-  group: "People",
-  order: 3,
+  label: "Dashboards",
+  group: "What people see",
+  order: 1,
   right: "manage_dashboards",
   get: dashboardsGet,
   post: dashboardsPost,

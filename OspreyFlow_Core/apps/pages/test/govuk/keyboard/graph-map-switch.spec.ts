@@ -57,7 +57,10 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   throw new Error("Tab never reached the target");
 }
 
-const switchLink = (page: Page, name: "Graph" | "Map"): Locator => page.getByRole("navigation", { name: "Show this case as" }).getByRole("link", { name, exact: true });
+// The switch is the case's views' tabs since FE2 (the frame's `views/case-tabs.njk`): each view a link, the page's own said and not linked.
+const views = (page: Page): Locator => page.getByRole("navigation", { name: "Views of this case" });
+const switchLink = (page: Page, name: "Graph" | "Map"): Locator => views(page).getByRole("link", { name, exact: true });
+const currentView = (page: Page, name: "Graph" | "Map"): Locator => views(page).getByText(name, { exact: true });
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
 const run = (body: (page: Page, base: string) => Promise<void>) => async ({ page }: { page: Page }) =>
   withLive(assets, async ({ base }) => body(page, base), { snapshots: [SNAPSHOT], answer: ANSWERS });
@@ -73,8 +76,9 @@ test.describe("the Graph | Map switch and Play on the map by keyboard (R68, R62)
     await tabTo(page, switchLink(page, "Map"));
     await page.keyboard.press("Enter");
     await page.waitForURL(`**${MAP_PATH}`);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("the graph now");
-    await expect(switchLink(page, "Map")).toHaveAttribute("aria-current", "page");
+    // FE1 (the owner's ruling (b)): the case's name is the view's h1; the map's own title its h2.
+    await expect(page.locator("main .app-case-header ~ h2").first()).toContainText("the graph now");
+    await expect(currentView(page, "Map")).toHaveAttribute("aria-current", "page");
     expect(await itemsOnTheMap(page)).toEqual(NAMES);
     registerCovered(REGISTRY, "graph-to-map-by-keyboard");
   }));
@@ -88,7 +92,7 @@ test.describe("the Graph | Map switch and Play on the map by keyboard (R68, R62)
     await page.waitForSelector(READY);
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", String(ITEMS.length));
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-links", String(LINKS.length));
-    await expect(switchLink(page, "Graph")).toHaveAttribute("aria-current", "page");
+    await expect(currentView(page, "Graph")).toHaveAttribute("aria-current", "page");
     registerCovered(REGISTRY, "map-to-graph-by-keyboard");
   }));
 

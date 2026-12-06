@@ -1106,7 +1106,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       const real = (await getAs(w, pageOf("c-harbour"))).text;
       expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace('<form method="post" action="/cases">', '<form method="get" action="/cases">'))).not.toEqual([]);
-      expect(scriptsOffProblems(real.replace("<button ", '<button onclick="x()" '))).not.toEqual([]);
+      // The page's own first button (the frame's Search, before the main landmark since FE1, is the frame's).
+      expect(scriptsOffProblems(real.replace(/(<main\b[\s\S]*?)<button /, '$1<button onclick="x()" '))).not.toEqual([]);
       expect(structureProblems(real.replace(/<label\b[^>]*for="view-name"[^>]*>[\s\S]*?<\/label>/, ""))).not.toEqual([]);
       expect(structureProblems(real.replace("<h3", "<h4").replace("</h3>", "</h4>"))).not.toEqual([]);
       // A form out of the tab order, or a stop moved: the stops' order is compared whole, as CS60 compares it.

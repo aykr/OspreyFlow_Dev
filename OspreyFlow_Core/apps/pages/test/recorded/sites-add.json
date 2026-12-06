@@ -19,7 +19,8 @@
       "body": {
         "rights": [
           "investigate",
-          "edit_graph"
+          "edit_graph",
+          "add_site_plans"
         ]
       }
     },

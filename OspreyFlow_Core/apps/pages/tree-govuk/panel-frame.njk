@@ -37,8 +37,9 @@
 <div class="panel-frames__side" data-panel-frame="side" role="region" aria-label="{{ sideName | capitalize }}"
   data-label-full="Full width" data-name-full="Open the {{ sideName }} to the full width"
   data-label-normal="Normal width" data-name-normal="Return the {{ sideName }} to its normal width"
+  data-label-narrow="Narrow" data-name-narrow="Narrow the {{ sideName }}"
   data-label-hide="Hide" data-name-hide="Hide the {{ sideName }}"
-  data-label-show="Show" data-name-show="Show the {{ sideName }}"
+  data-label-show="Show the {{ sideName }}" data-name-show="Show the {{ sideName }}"
   data-name-resize="Resize the {{ sideName }}">
 <div class="panel-frames__controls" data-panel-controls="side"></div>
 {%- for id in ids %}{% for panel in frame.side.panels %}{% if panel.id == id %}

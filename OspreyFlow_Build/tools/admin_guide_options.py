@@ -118,6 +118,10 @@ SECTIONS = {
     "map.providers": "One basemap.",
     "map.providers.licence": "The basemap's licence.",
     "map.providers.cache": "Keeping fetched tiles a while (online providers only).",
+    "map_approved_servers": "The tile servers Admin › Maps may add a base map from, chosen by name: "
+    "the owner's list, kept here and never by the page. Empty in this release, whose map is its tile pack.",
+    "map_approved_servers.licence": "The tile server's licence.",
+    "map_approved_servers.cache": "Keeping fetched tiles a while.",
     "reporting": "Dashboards for the business: report sync and Superset.",
     "monitoring": "Monitoring and alerts: whom a new hotlist's alerts reach, and who changes it.",
     "connectors": "The Studio's SQL and API connectors: the private hosts an operator admits them to.",

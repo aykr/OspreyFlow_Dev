@@ -291,7 +291,7 @@ export async function withLive(
       return;
     }
     // The conversation and an answer's add are the ask fixture's (GA1e), when the case gave it a world.
-    if (asking && new RegExp(`^/v1/investigations/${CASE}/(questions|working-set/add-by-ids)$`).test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+    if (asking && new RegExp(`^/v1/investigations/${CASE}/(questions|working-set/add-by-ids|models/engines)$`).test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const target = new URL(asking.url);
       const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
         res.writeHead(answer.statusCode ?? 502, answer.headers);

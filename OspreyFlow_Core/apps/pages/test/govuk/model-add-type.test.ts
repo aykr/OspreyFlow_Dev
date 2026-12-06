@@ -27,7 +27,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PATH = `/studio/model?case=${CASE_ID}`;
+const PATH = `/studio/model?dataset=${DATASET}`;
 const ME = "alice-1";
 const REV = "rev-seed";
 const BUTTON = "Add the entity type";
@@ -97,12 +97,12 @@ describe("adding an entity type on the Model step (slice 1)", () => {
     expect(form?.fields.get("pole_class")).toEqual(["person", "object", "location", "event", "organisation"]);
     expect(form?.fields.get("on_match")).toEqual(["reference", "create"]);
     expect([...(form?.fields.keys() ?? [])]).toEqual(["type_name", "pole_class", "identifiers", "match_on", "on_match"]);
-    expect(form?.hidden).toMatchObject({ case: CASE_ID, action: "add-entity-type", expected_version: "2", expected_revision: REV });
+    expect(form?.hidden).toMatchObject({ dataset: DATASET, action: "add-entity-type", expected_version: "2", expected_revision: REV });
   });
 
   it("AT2: the type is added to the draft's extensions in the draft's own version, the rest of the draft kept, and the result announced", async () => {
     const w = await make();
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE });
     expect(res.status).toBe(200);
     const sent = puts(w);
     expect(sent).toHaveLength(1);
@@ -119,7 +119,7 @@ describe("adding an entity type on the Model step (slice 1)", () => {
 
   it("AT3: a missing name or class is said in the summary and at its own field, and nothing is sent", async () => {
     const w = await make();
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-entity-type", expected_version: "2", expected_revision: REV, type_name: " ", identifiers: "", match_on: "", on_match: "reference" });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "add-entity-type", expected_version: "2", expected_revision: REV, type_name: " ", identifiers: "", match_on: "", on_match: "reference" });
     expect(res.status).toBe(422);
     expect(puts(w)).toEqual([]);
     await checkPage({ html: res.text, url: PATH });
@@ -133,10 +133,10 @@ describe("adding an entity type on the Model step (slice 1)", () => {
 
   it("AT4: a name already in the draft, or a matching field that is not one of its identifiers, is refused at its field and nothing is sent", async () => {
     const w = await make();
-    const twice = await w.post("/studio/model", { case: CASE_ID, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE, type_name: "Vessel" });
+    const twice = await w.post("/studio/model", { dataset: DATASET, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE, type_name: "Vessel" });
     expect(twice.status).toBe(422);
     expect(textOf(twice.text)).toContain("Vessel is already in the draft: choose another name");
-    const unfindable = await w.post("/studio/model", { case: CASE_ID, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE, match_on: "colour" });
+    const unfindable = await w.post("/studio/model", { dataset: DATASET, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE, match_on: "colour" });
     expect(unfindable.status).toBe(422);
     expect(textOf(unfindable.text)).toContain("A record can only be found by one of its identifiers: name one of registration, vin, or leave this empty");
     expect(puts(w)).toEqual([]);
@@ -152,7 +152,7 @@ describe("adding an entity type on the Model step (slice 1)", () => {
   it("AT6: the Conduit's refusal is said in its words, and what was typed stays in the form", async () => {
     const w = await make();
     w.conduit.nextModelRefusal = "Vehicle is a POLE core type: the core is always on and cannot be extended, removed or renamed";
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE });
     expect(res.status).toBe(409);
 
     expect(textOf(res.text)).toContain("Vehicle is a POLE core type");
@@ -187,7 +187,7 @@ describe("adding a link type on the Model step (slice 1; ruling R9: its name and
 
   it("AT9: the link type is added with its ends, named as the store keeps a link (REGISTERED_TO), and the result announced", async () => {
     const w = await make();
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: REV, ...LINK });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "add-link-type", expected_version: "2", expected_revision: REV, ...LINK });
     expect(res.status).toBe(200);
     const sent = puts(w);
     expect(sent).toHaveLength(1);
@@ -199,7 +199,7 @@ describe("adding a link type on the Model step (slice 1; ruling R9: its name and
 
   it("AT10: a missing name or end is said at its own field and in the summary, and nothing is sent", async () => {
     const w = await make();
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: REV, link_name: "", from_type: "", to_type: "" });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "add-link-type", expected_version: "2", expected_revision: REV, link_name: "", from_type: "", to_type: "" });
     expect(res.status).toBe(422);
     expect(puts(w)).toEqual([]);
     await checkPage({ html: res.text, url: PATH });
@@ -213,7 +213,7 @@ describe("adding a link type on the Model step (slice 1; ruling R9: its name and
 
   it("AT11: an end the store does not know is refused in the store's words, and what was typed is kept", async () => {
     const w = await make();
-    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: REV, ...LINK, to_type: "Quay" });
+    const res = await w.post("/studio/model", { dataset: DATASET, action: "add-link-type", expected_version: "2", expected_revision: REV, ...LINK, to_type: "Quay" });
     expect(res.status).toBe(409);
     expect(textOf(res.text)).toContain("REGISTERED_TO goes to Quay, which is no entity type in the core, the packs or this draft");
     expect(new JSDOM(res.text).window.document.querySelector<HTMLInputElement>("input[name='link_name']")?.getAttribute("value")).toBe("Registered to");
@@ -225,7 +225,7 @@ describe("adding a link type on the Model step (slice 1; ruling R9: its name and
     const after = await submit(page, { button: "Add the link type" }, LINK);
     expect(after.status).toBe(200);
     expect(puts(w)).toHaveLength(1);
-    const twice = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: String(w.conduit.models.get(DATASET)?.draft?.revision), ...LINK });
+    const twice = await w.post("/studio/model", { dataset: DATASET, action: "add-link-type", expected_version: "2", expected_revision: String(w.conduit.models.get(DATASET)?.draft?.revision), ...LINK });
     expect(twice.status).toBe(422);
     expect(textOf(twice.text)).toContain("REGISTERED_TO is already in the draft: choose another name");
   });

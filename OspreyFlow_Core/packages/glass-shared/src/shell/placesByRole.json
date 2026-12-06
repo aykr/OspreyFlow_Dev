@@ -3,10 +3,10 @@
   "analyst": {
    "rights": [
     "add_ingest_files",
+    "add_site_plans",
     "ask_model",
     "confirm_inferred",
     "create_case",
-    "decide_held_rows",
     "deploy_rules",
     "draw_on_boards",
     "edit_graph",
@@ -21,7 +21,6 @@
     "propose_types",
     "read_alert_queue",
     "read_data_feeds",
-    "read_held_rows",
     "read_reports",
     "read_rule_audit",
     "record_assessment",
@@ -57,6 +56,7 @@
    "rights": [
     "accept_types",
     "add_ingest_files",
+    "add_site_plans",
     "create_case",
     "decide_held_rows",
     "deploy_rules",
@@ -170,6 +170,15 @@
    "places": [],
    "answered_hidden": []
   },
+  "right:add_site_plans": {
+   "rights": [
+    "add_site_plans"
+   ],
+   "places": [
+    "glass"
+   ],
+   "answered_hidden": []
+  },
   "right:administer_system": {
    "rights": [
     "administer_system"
@@ -218,7 +227,9 @@
     "decide_held_rows"
    ],
    "places": [],
-   "answered_hidden": []
+   "answered_hidden": [
+    "reject_held_rows"
+   ]
   },
   "right:deploy_rules": {
    "rights": [
@@ -345,6 +356,9 @@
    ],
    "places": [],
    "answered_hidden": [
+    "admin_remove_site_plan_route",
+    "admin_site_plans_route",
+    "maps_admin_add_approved_route",
     "maps_admin_add_provider_route",
     "maps_admin_areas_route",
     "maps_admin_default_route",
@@ -382,6 +396,13 @@
   "right:manage_ontology": {
    "rights": [
     "manage_ontology"
+   ],
+   "places": [],
+   "answered_hidden": []
+  },
+  "right:manage_organisation": {
+   "rights": [
+    "manage_organisation"
    ],
    "places": [],
    "answered_hidden": []
@@ -513,7 +534,9 @@
     "read_held_rows"
    ],
    "places": [],
-   "answered_hidden": []
+   "answered_hidden": [
+    "list_held_rows"
+   ]
   },
   "right:read_report_feed": {
    "rights": [
@@ -725,6 +748,7 @@
    "rights": [
     "accept_types",
     "add_ingest_files",
+    "add_site_plans",
     "ask_model",
     "author_rules",
     "confirm_inferred",

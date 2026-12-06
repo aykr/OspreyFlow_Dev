@@ -4,9 +4,11 @@
  * Conduit's own, drawn as sent and never rebuilt; a case is named only where the Conduit says the reader can open it, and its id is never
  * shown. A body that is not a list of packs is not a view (rule 2).
  */
+
+import { SERVICE } from "../serviceName.js";
 export const ADMIN_DEMO_PACKS_WORDS = {
   title: "Admin: Demo packs",
-  lede: "A demo pack is added on the machine OspreyFlow runs on, with the command shown — this page never runs it. Each loads into a case of its own, with whoever adds it as its Author.",
+  lede: `A demo pack is added on the machine ${SERVICE} runs on, with the command shown — this page never runs it. Each loads into a case of its own, with whoever adds it as its Author.`,
   realData: "Real personal data. Real people's email, not made up. The command shows what it is and asks you to accept it before anything is loaded.",
   licence: (licence: string, credit: string | null): string => `Licence: ${licence}${credit ? ` · Credit: ${credit}` : ""}`,
   loaded: (caseName: string): string => `Loaded, in “${caseName}”.`,

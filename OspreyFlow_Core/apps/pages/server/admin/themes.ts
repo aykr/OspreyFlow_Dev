@@ -232,6 +232,11 @@ async function save(req: Request, conduit: Conduit, fields: Record<string, strin
     privacy_notice: orNone(values.privacy_notice),
     cookies: orNone(values.cookies),
   };
+  // The name in force before the save, to say when it changes that the sign-in page and the emails take it later (the adviser's answer
+  // (b)). A name that cannot be read is said as changed: the sentence is then said rather than left out.
+  const before = await ask(conduit, v1("appearance"));
+  const priorName = before?.status === 200 ? (before.json as { service_name?: unknown } | null)?.service_name : undefined;
+  const renamed = priorName === undefined || (priorName ?? null) !== json.service_name;
   const reply = await write(conduit, { method: "PUT", path: v1("appearance"), json });
   const stop = settled(reply);
   if (stop) return stop;
@@ -242,7 +247,7 @@ async function save(req: Request, conduit: Conduit, fields: Record<string, strin
   }
   if (reply?.status !== 200) return message(502, ADMIN_THEMES_WORDS.notDone);
   forgetAppearance(req);
-  req.session.themesSaid = ADMIN_THEMES_WORDS.saved;
+  req.session.themesSaid = renamed ? `${ADMIN_THEMES_WORDS.saved} ${ADMIN_THEMES_WORDS.signInLater}` : ADMIN_THEMES_WORDS.saved;
   return { kind: "see-other", location: SECTION_HREF };
 }
 
@@ -329,8 +334,8 @@ async function themesPost(req: Request, access: Access): Promise<SectionOutcome>
 export const themes: AdminSection = {
   id: "themes",
   label: "Themes",
-  group: "Running",
-  order: 5,
+  group: "What people see",
+  order: 2,
   right: "administer_system",
   get: themesGet,
   post: themesPost,

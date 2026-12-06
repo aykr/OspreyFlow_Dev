@@ -47,12 +47,12 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const page = (id: string): string => `/studio/publish?case=${CASE_ID}&pipeline=${id}`;
+const page = (id: string): string => `/studio/publish?dataset=${DATASET}&pipeline=${id}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const reopens = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/versions"));
-const reopen = (w: World, pipeline: string, csrf?: string | false) => w.post("/studio/publish", { case: CASE_ID, pipeline, action: "reopen" }, csrf);
+const reopen = (w: World, pipeline: string, csrf?: string | false) => w.post("/studio/publish", { dataset: DATASET, pipeline, action: "reopen" }, csrf);
 const BUTTON = /<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="reopen"([^>]*)>Reopen for editing<\/button>/;
 const REFUSED = "Reopening this pipeline is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 
@@ -64,7 +64,7 @@ describe("Reopen for editing on the GOV.UK tree (Scenario PB)", () => {
     const done = await reopen(w, "r2");
     expect(done.status).toBe(303);
     expect(done.headers["location"]).toBe(page("r2"));
-    expect(reopens(w).map((c) => [c.path, c.body, c.headers["content-type"]])).toEqual([[`/v1/investigations/${CASE_ID}/ingest/recipes/r2/versions`, "", undefined]]);
+    expect(reopens(w).map((c) => [c.path, c.body, c.headers["content-type"]])).toEqual([[`/v1/datasets/${DATASET}/ingest/recipes/r2/versions`, "", undefined]]);
     expect(reopens(w)[0]?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
     const after = await w.get(page("r2"));
     // The store supersedes the deployed version and the new draft holds no schedule (`studio_recipes.py` `create_new_version`): the
@@ -100,15 +100,11 @@ describe("Reopen for editing on the GOV.UK tree (Scenario PB)", () => {
     expect(forged.status).toBe(403);
     expect(textOf(placeOf(forged.text))).toBe(REFUSED);
     expect(forged.text).not.toContain("Missing right");
-    // With rights unknown to the page but the right held: offered. With the right to read but at Viewer level: disabled, with the reason.
-    const viewer = await make({ cases: [caseRow({ level: "viewer" })] });
-    const v = placeOf((await viewer.get(page("r2"))).text);
-    expect(BUTTON.exec(v)?.[1]).toBe(' disabled aria-describedby="why-reopen"');
-    expect(v).toMatch(/<p id="why-reopen" class="govuk-hint" data-why-not>You can read this case but not change it: reopening a pipeline needs editor access to the case\.<\/p>/);
-    const asViewer = await reopen(viewer, "r2");
-    expect(reopens(viewer)).toHaveLength(1);
-    expect(asViewer.status).toBe(403);
-    expect(textOf(placeOf(asViewer.text))).toBe(REFUSED);
+    // With the right held: offered, with no reason, whatever a case's level was (R102, FC14: no case level is asked).
+    const holder = await make();
+    const h = placeOf((await holder.get(page("r2"))).text);
+    expect(BUTTON.exec(h)?.[1]).toBe("");
+    expect(h).not.toContain("why-reopen");
     // Another unit's pipeline and none: alike byte for byte but for the nonce, the token and the id.
     const both = await make();
     const elsewhere = await reopen(both, "r-elsewhere");
@@ -152,6 +148,6 @@ describe("Reopen for editing on the GOV.UK tree (Scenario PB)", () => {
     const routes = readFileSync(new URL("../../tree-govuk/routes.yaml", import.meta.url), "utf8");
     expect(routes.split("\n").filter((line) => line.trim() === "- /studio/publish")).toHaveLength(1);
     const w = await make();
-    expect((await w.get(`/studio/publish?case=${CASE_ID}`)).status).toBe(200);
+    expect((await w.get(`/studio/publish?dataset=${DATASET}`)).status).toBe(200);
   });
 });

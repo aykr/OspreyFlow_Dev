@@ -89,7 +89,7 @@ describe("the in-memory store's sweep", () => {
       staged: [] as string[],
     };
     const held = heldBy(store, session, clock);
-    await held.put({ v: 1, subject: "sub-a", caseId: "c", datasetId: "d", files: { "release.yaml": "x" } });
+    await held.put({ v: 1, subject: "sub-a", datasetId: "d", files: { "release.yaml": "x" } });
     expect(store.size()).toBe(1);
     clock.advance(STAGED_TTL_SECONDS + 1);
     await vi.advanceTimersByTimeAsync(SWEEP_MS);

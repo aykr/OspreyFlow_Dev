@@ -45,3 +45,114 @@
 /* The sections under the frame: each a fold; "Hide this section" before them. */
 .live-graph__below { padding: var(--sp-16) var(--sp-24); }
 .live-graph__below > details[hidden] { display: none; }
+
+/* 0.7.5 group 4, GRAPH (d): the page as the owner's ruling R79 and the agreed design have it (wave2f screen 2; the design-gap table's
+   rows 6 to 10). `test/govuk/graph-layout.spec.ts` measures it at 1280 and 1440. Text is 16px in these dense working parts, 19px for
+   reading (R79): no size here under `--fs-16`. Buttons are reached by element, never by a pack's class. */
+
+/* A: one title row: the case's title, the Graph | Map switch, and the jumps on one line, More tools opening over the page. */
+.live-graph__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-24); margin: 0 0 var(--sp-8); }
+.live-graph__title-row > h1, .live-graph__title-row > h2 { margin: 0; font-size: var(--fs-23); line-height: var(--lh-23); }
+.live-graph__title-row .app-graph-map-switch__list { margin: 0; }
+.live-graph__tools { flex: 1 1 24rem; font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__jumps-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-16); list-style: none; margin: 0; padding: 0; }
+.live-graph__jumps-line > li { margin: 0; }
+.live-graph__more { position: relative; }
+.live-graph__more > summary { cursor: pointer; color: var(--brass); text-decoration: underline; }
+.live-graph__more[open] > ul {
+  position: absolute; z-index: 30; left: 0; top: calc(100% + var(--sp-4)); min-width: 22rem; margin: 0; padding: var(--sp-8) var(--sp-16);
+  list-style: none; background: var(--surface-raised); border: 1px solid var(--border-subtle);
+}
+.live-graph__more[open] > ul > li { margin: var(--sp-4) 0; }
+.live-graph__tools-say { margin: var(--sp-4) 0 0; }
+.live-graph__lede { margin: 0 0 var(--sp-8); }
+
+/* The toolbar: one or two rows across the graph's column (the canvas column's own gutter given back), the main button first and the
+   canvas's controls beside it, wrapping as one row of buttons; at the dense size. */
+.live-graph__toolbar { align-items: center; margin: 0 calc(-1 * var(--sp-8)); padding: var(--sp-8) var(--sp-16); }
+.live-graph__toolbar-canvas { flex: 1 1 0; min-width: 0; align-items: center; }
+.live-graph__toolbar-canvas p { display: contents; }
+.live-graph__toolbar-canvas .live-graph__arrange { align-items: center; }
+.live-graph__toolbar :is(button, a[role="button"], select, label, legend) { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__toolbar :is(button, a[role="button"]) { padding: var(--sp-6) var(--sp-12) var(--sp-4); }
+.live-graph__toolbar fieldset { display: flex; align-items: center; gap: var(--sp-8); margin: 0; padding: 0; border: 0; }
+.live-graph__toolbar legend { float: left; padding: 0; }
+.live-graph__toolbar > a[role="button"] { align-self: flex-start; }
+.live-graph__toolbar select { width: auto; min-width: 0; max-width: 11rem; height: auto; padding: var(--sp-4) var(--sp-8); }
+.live-graph__toolbar + #graph-draw-hint { margin: var(--sp-4) var(--sp-16); font-size: var(--fs-16); line-height: var(--lh-16); }
+#live-graph-jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); list-style: none; margin: 0 var(--sp-8) var(--sp-4); padding: 0; font-size: var(--fs-16); }
+.live-graph__status { margin: 0 var(--sp-8); font-size: var(--fs-16); }
+.live-graph__status:empty { display: none; }
+
+/* The stage: the canvas, with the zoom (bottom left), the legend (a corner, top right at first) and the selection bar (bottom middle)
+   drawn on it; the Labels and Icons menus open above it, in the page's flow. */
+.live-graph__stage { position: relative; }
+.live-graph__stage > .live-graph__canvas { position: relative; display: block; width: 100%; }
+.live-graph__zoom { position: absolute; z-index: 10; left: var(--sp-16); bottom: 4.5rem; display: flex; flex-direction: column; gap: var(--sp-4); }
+.live-graph__zoom button { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); padding: var(--sp-6) var(--sp-12) var(--sp-4); }
+.live-graph__legend {
+  position: absolute; z-index: 10; top: var(--sp-16); right: var(--sp-16); box-sizing: border-box; width: 15rem;
+  max-height: calc(100% - 2 * var(--sp-16)); overflow: auto; padding: var(--sp-8) var(--sp-12);
+  background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
+}
+.live-graph__legend[data-position="bottom-right"] { top: auto; bottom: var(--sp-16); }
+.live-graph__legend[data-position="bottom-left"] { top: auto; right: auto; bottom: var(--sp-16); left: var(--sp-16); }
+.live-graph__legend[data-position="top-left"] { right: auto; left: var(--sp-16); }
+.live-graph__legend h2, .live-graph__legend h3 { margin: 0 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__legend ul { list-style: none; margin: 0; padding: 0; }
+.live-graph__legend li { font-size: var(--fs-16); line-height: var(--lh-16); display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-8); margin: var(--sp-2) 0; }
+.live-graph__legend-items:not(:empty) { padding-bottom: var(--sp-4); margin-bottom: var(--sp-4); border-bottom: 1px solid var(--border-subtle); }
+/* The legend's switches read as its rows: the type's words, crossed through when its links are left out. */
+.live-graph__legend button {
+  min-height: var(--h-control-24); margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; color: var(--text-primary);
+  font-size: var(--fs-16); line-height: var(--lh-16); font-weight: inherit; text-align: left;
+}
+.live-graph__legend h2 button { font-weight: 700; }
+.live-graph__legend button[aria-pressed="false"] { color: var(--text-secondary); text-decoration: line-through; }
+.live-graph__legend button[data-action="legend-move"] { margin-top: var(--sp-8); text-decoration: underline; color: var(--brass); }
+.live-graph__labels { margin: 0 0 var(--sp-8); padding: var(--sp-12); background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); }
+/* The bar takes its own width (the review's M1: an absolute box at left 50% shrank to half the stage, and its last action ran past it),
+   never wider than the canvas, its actions wrapping inside it. */
+.live-graph__selection {
+  position: absolute; z-index: 10; left: 50%; bottom: var(--sp-16); transform: translateX(-50%); box-sizing: border-box; width: max-content;
+  max-width: calc(100% - 2 * var(--sp-16)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-16);
+  padding: var(--sp-8) var(--sp-16); background: var(--text-primary); color: var(--surface-raised); font-size: var(--fs-16); line-height: var(--lh-16);
+}
+.live-graph__selection p { flex: none; display: flex; align-items: center; gap: var(--sp-4) var(--sp-16); margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 700; }
+.live-graph__selection #live-graph-selection-actions { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; font-weight: 400; }
+.live-graph__selection button { white-space: nowrap; }
+.live-graph__selection button {
+  margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; color: var(--surface-raised);
+  text-decoration: underline; font-size: var(--fs-16); line-height: var(--lh-16); min-height: var(--h-control-24);
+}
+p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); }
+/* Under the canvas: what the focus is on, then Communities and Ranking, at the dense size, side by side. */
+.live-graph__announce { margin: 0 var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__groups, .live-metrics { margin: var(--sp-4) var(--sp-8); }
+:is(.live-graph__groups, .live-metrics) button { margin: 0 var(--sp-8) var(--sp-4) 0; font-size: var(--fs-16); line-height: var(--lh-16); padding: var(--sp-6) var(--sp-12) var(--sp-4); }
+.live-metrics > h2 { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
+
+/* Row 8: the item chosen on the graph, at the top of the side column's Inspector, as compact as the inspector's own parts. */
+.live-graph__panel :is(h3, h4) { margin: var(--sp-8) 0 var(--sp-4); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__panel dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-2) var(--sp-12); margin: 0 0 var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__panel dd { margin: 0; }
+.live-graph__panel dd:empty::after { content: "–"; color: var(--text-secondary); }
+/* The Inspector's parts at the dense size, their facts in two compact columns. */
+.inspector :is(p, summary, dt, dd, li, a, button) { font-size: var(--fs-16); line-height: var(--lh-16); }
+.inspector details { margin-bottom: var(--sp-8); }
+.inspector details > div { padding: var(--sp-4) 0 var(--sp-4) var(--sp-12); }
+.inspector dl { margin: 0; }
+.inspector dl > div { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--sp-8); border: 0; }
+.inspector dl :is(dt, dd) { margin: 0; padding: var(--sp-2) 0; border: 0; width: auto; }
+/* Row 10: the Matrix view as a readable table at the dense size: rows of words on the light ground, left-aligned, a rule under each. */
+#live-matrix table { width: 100%; border-collapse: collapse; margin: 0 0 var(--sp-16); font-size: var(--fs-16); line-height: var(--lh-16); }
+#live-matrix caption { text-align: left; padding: 0 0 var(--sp-8); font-size: var(--fs-16); }
+#live-matrix :is(th, td) { padding: var(--sp-6) var(--sp-12) var(--sp-6) 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-subtle); color: var(--text-primary); }
+#live-matrix th { font-weight: 700; }
+#live-matrix :is(td, p) button { margin: 0; padding: var(--sp-2) var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); }
+/* The review's S5: the words on an empty canvas, in its middle. */
+.live-graph__empty {
+  position: absolute; z-index: 5; left: 50%; top: 40%; transform: translate(-50%, -50%); box-sizing: border-box; width: max-content;
+  max-width: min(32rem, calc(100% - 2 * var(--sp-16))); margin: 0; padding: var(--sp-12) var(--sp-16); text-align: center;
+  background: var(--surface-raised); border: 1px solid var(--border-subtle);
+}

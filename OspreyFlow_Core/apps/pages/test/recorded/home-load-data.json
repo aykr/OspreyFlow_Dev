@@ -73,12 +73,12 @@
       }
     },
     {
-      "request": "GET /v1/investigations/case-harbour/ingest/recipes",
+      "request": "GET /v1/datasets/d-harbour/ingest/recipes",
       "status": 200,
       "body": []
     },
     {
-      "request": "GET /v1/investigations/case-harbour/ingest/recipe-registry",
+      "request": "GET /v1/datasets/d-harbour/ingest/recipe-registry",
       "status": 200,
       "body": [
         {

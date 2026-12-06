@@ -802,10 +802,10 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       "/ Home",
       // The frame's place link for this reader (HM2), before the sign-out.
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
+      // The frame's Search (FE1, R96: in the service navigation row, before the account): outside a case, Search your cases.
+      "button Search",
       "/account Your account",
       "button Sign out",
-      // The context bar's Search (FRAME_SKETCH_v3, layer 5): outside a case, Search your cases.
-      "button Search",
       // The case's Reports tab row, Figures current (owner, 14:55: Reports is the case's, not Rules and alerts'); its tabs those this
       // reader's rights hold (GR6a1: Published, for the Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in
       // this app's page list).

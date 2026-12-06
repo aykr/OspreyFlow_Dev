@@ -15,7 +15,7 @@ export const SITE_LIST_WORDS = {
   toMap: "See this case's places on a map",
   unavailable: "This service cannot list a case's site plans yet. A plan you add is opened from its own page, whose address you can keep.",
   failed: "This case's site plans could not be read just now. Reload the page to try again.",
-  needsEdit: "You need the right “Edit graph” to add a site plan. Ask an administrator to give it to you.",
+  needsEdit: "You need the right “Add site plans” to add a site plan. Ask an administrator to give it to you.",
   rightNeeded: (right: string): string => `You need the right “${right}” to see this case's site plans.`,
   askAdmin: "Ask an administrator to give you the right, then try again.",
 } as const;
@@ -30,7 +30,7 @@ export const SITE_ADD_WORDS = {
   steps: STEPS,
   upload: "Upload and continue",
   nextStep: (n: 2 | 3): string => `Step ${n} of 3: ${(STEPS[n - 1] ?? "").toLowerCase()}.`,
-  needsEdit: "You need the right “Edit graph” to add a site plan.",
+  needsEdit: "You need the right “Add site plans” to add a site plan.",
   // Batch 7 (batch 6's review W3): the upload route also needs the case's Editor level, said before the form.
   needsEditor: "You need the Editor level on this case to add a site plan.",
   needsEditorTodo: "Ask the case's Author to give you the Editor level, then try again.",

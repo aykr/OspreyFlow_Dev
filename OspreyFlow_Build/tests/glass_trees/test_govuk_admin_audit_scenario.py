@@ -51,7 +51,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AU\d+): """)
 PAGE_TEST_NAME = "admin-audit.test.ts"
 EXPECTED_IDS = [f"AU{n}" for n in range(1, 13)]
 #: The ids before AU's in the `admin` row: AP's, AX's, OP's, SY's, MO's, MG's and GD's.
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 17)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 33)] + [f"GD{n}" for n in range(1, 7)]
+BEFORE = [f"AP{n}" for n in range(1, 69)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 43)] + [f"GD{n}" for n in range(1, 7)]
 
 
 def read(path: Path) -> str:
@@ -169,7 +169,7 @@ def section_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if not re.search(r"^  audit,$", data["sections"], flags=re.MULTILINE) or 'import { audit } from "./audit.js";' not in data["sections"]:
         found.append("the Admin section list (sections.ts) does not hold Audit")
-    for label, needle in (("its id", 'id: "audit"'), ("its label", 'label: "Audit"'), ("its group", 'group: "Audit"'), ("its order", "order: 1"), ("its right", 'right: "read_audit"')):
+    for label, needle in (("its id", 'id: "audit"'), ("its label", 'label: "Audit"'), ("its group", 'group: "Running the service"'), ("its order", "order: 2"), ("its right", 'right: "read_audit"')):
         if needle not in data["module"]:
             found.append(f"the Audit section does not name {label}: {needle!r}")
     code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["module"])

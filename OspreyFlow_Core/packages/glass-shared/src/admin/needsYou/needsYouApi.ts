@@ -69,9 +69,9 @@ export const NEEDS_YOU_WORDS = {
   promotionTip:
     "A promotion has waited past the days your administrator set. Review it, or ask its dataset's other reviewers. It stays here while it still waits and you may still review it.",
   reminder: (n: number) =>
-    `${plural(n, "proposed link type waits", "proposed link types wait")} for you on the Model tab.`,
+    `${plural(n, "proposed link type waits", "proposed link types wait")} for you in Proposals and versions.`,
   reminderTip:
-    "Analysts proposed new link types for this dataset. Decide them on 1 Model: added to the draft model, a type is made live with the next model version.",
+    "Analysts proposed new link types for this dataset. Decide them in Proposals and versions: added to the draft model, a type is made live with the next model version.",
   noticeTip:
     "A scheduled load of yours did not run as planned. Its pipeline's Runs, in the Ingest Studio, say what happened. This stays here for seven days.",
   moreNotices: (n: number) =>
@@ -79,5 +79,5 @@ export const NEEDS_YOU_WORDS = {
   moreNoticesTip:
     "Each pipeline's Runs, in the Ingest Studio, list every run of its schedule, the ones not shown here included.",
   unread: "Needs you could not be read",
-  unreadProposals: "The proposed link types waiting for you could not be counted; the Model tab lists them.",
+  unreadProposals: "The proposed link types waiting for you could not be counted; Proposals and versions lists them.",
 };

@@ -1035,7 +1035,8 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       expect(structureProblems(real.replace(/<th scope="row"[^>]*>A\. Petrov<\/th>/, "<td>A. Petrov</td>"))).not.toEqual([]);
       expect(scriptsOffProblems(real)).toEqual([]);
       expect(scriptsOffProblems(real.replace("</main>", "<script>1</script></main>"))).not.toEqual([]);
-      expect(scriptsOffProblems(real.replace(/<button type="submit"/, '<button tabindex="3" type="submit"'))).not.toEqual([]);
+      // The page's own first button (the frame's Search, before the main landmark since FE1, is the frame's).
+      expect(scriptsOffProblems(real.replace(/(<main\b[\s\S]*?)<button type="submit"/, '$1<button tabindex="3" type="submit"'))).not.toEqual([]);
       expect(idProblems(real)).toEqual([]);
       expect(idProblems(real.replace(/(<td\b[^>]*>)valid<\/td>/, "$1valid (n-doc-valid)</td>"))).not.toEqual([]);
     });

@@ -28,6 +28,7 @@
  * and on the real answer with one thing changed (where it must find the fault), so each check is shown red for the reason it claims
  * (rule 15).
  */
+import { withoutCaseBar } from "../support/caseBar.js";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -127,7 +128,8 @@ const JUDGEMENT = (supporting: string[], contradicting: string[] = [], statement
 
 /** AS1: what a reader's page holds of the judgements: the statements they were sent, and nothing that tells them of another. */
 function readsProblems(text: string, sent: string[], hidden: string[]): string[] {
-  const main = mainOf(text);
+  // The page's own words: the frame's parts (the case bar, the case's navigation: FE2) are not the page's.
+  const main = mainOf(withoutCaseBar(text));
   const found: string[] = [];
   for (const statement of sent) if (!main.includes(statement)) found.push(`the judgement "${statement}" the route sent is not drawn`);
   for (const statement of hidden) if (main.includes(statement)) found.push(`the judgement "${statement}" the route did not send is drawn`);

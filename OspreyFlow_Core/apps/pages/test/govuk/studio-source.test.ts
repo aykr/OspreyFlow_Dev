@@ -34,7 +34,7 @@ afterEach(async () => {
 });
 
 const RIGHTS = [...ALL_RIGHTS, "schedule_pipelines"];
-const LIST = `/studio/sources?case=${CASE_ID}`;
+const LIST = `/studio/sources?dataset=${DATASET}`;
 const page = (id: string): string => `${LIST}&source=${id}`;
 const WORKSPACE = `/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest`;
 const REFUSED_READ = "Reading the sources is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
@@ -73,18 +73,18 @@ const summaryList = (html: string, id: string): [string, string][] => {
 };
 const sourceCalls = (w: World, method = "GET") => w.conduit.calls.filter((c) => c.method === method && /^\/v1\/datasets\/[^/]+\/sources\/.+/.test(c.path));
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
-const act = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/sources", { case: CASE_ID, ...fields }, csrf);
+const act = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/sources", { dataset: DATASET, ...fields }, csrf);
 
 describe("one source's page on the GOV.UK tree (Scenario SN, IS5b2)", () => {
   it("SN11: opened from its name, the source's page shows its governance, default marking, profile and lineage", async () => {
     const w = await make();
     const list = await w.get(LIST);
-    expect(list.text).toContain(`<th scope="row" class="govuk-table__header"><a class="govuk-link" href="/studio/sources?case=${CASE_ID}&amp;source=src-calls">Call records 2026</a></th>`);
+    expect(list.text).toContain(`<th scope="row" class="govuk-table__header"><a class="govuk-link" href="/studio/sources?dataset=${DATASET}&amp;source=src-calls">Call records 2026</a></th>`);
     const res = await w.get(page("src-calls"));
     expect(res.status).toBe(200);
     const place = placeOf(res.text);
     expect(place).toMatch(/<h2 class="govuk-heading-l" id="source-heading">Call records 2026 <span class="govuk-caption-m">version 2<\/span><\/h2>/);
-    expect(place).toContain(`<a class="govuk-link" href="/studio/sources?case=${CASE_ID}">Back to sources</a>`);
+    expect(place).toContain(`<a class="govuk-link" href="/studio/sources?dataset=${DATASET}">Back to sources</a>`);
     expect(summaryList(place, "source-governance")).toEqual([
       ["Marking", "OFFICIAL · H1"],
       ["Legal basis", "Synthetic test basis"],
@@ -159,10 +159,10 @@ describe("one source's page on the GOV.UK tree (Scenario SN, IS5b2)", () => {
     const first = await w.get(page("src-calls"));
     const place = placeOf(first.text);
     expect(place).toMatch(
-      /<form method="get" action="\/studio\/sources" novalidate>\s*<input type="hidden" name="case" value="case-harbour">\s*<input type="hidden" name="source" value="src-calls">\s*<button type="submit" class="govuk-button govuk-button--secondary" name="reprofile" value="1">Re-profile<\/button>/,
+      /<form method="get" action="\/studio\/sources" novalidate>\s*<input type="hidden" name="dataset" value="harbour-extract">\s*<input type="hidden" name="source" value="src-calls">\s*<button type="submit" class="govuk-button govuk-button--secondary" name="reprofile" value="1">Re-profile<\/button>/,
     );
     // The Pipelines place is a page of the GOV.UK tree since IS4a, so the link opens it (EDIT1's catch-up, 30 November 2026).
-    expect(place).toContain(`<a class="govuk-link" href="/studio/pipelines?case=${CASE_ID}">Open in a pipeline</a>`);
+    expect(place).toContain(`<a class="govuk-link" href="/studio/pipelines?dataset=${DATASET}">Open in a pipeline</a>`);
     w.conduit.calls.length = 0;
     const again = await w.get(`${page("src-calls")}&reprofile=1`);
     expect(again.status).toBe(200);
@@ -182,7 +182,7 @@ describe("one source's page on the GOV.UK tree (Scenario SN, IS5b2)", () => {
     expect(placeOf(sql.text)).toMatch(/<button type="submit" class="govuk-button" name="action" value="read">Refresh now<\/button>/);
     const done = await act(w, { source: "src-sql", action: "read" });
     expect(done.status).toBe(303);
-    expect(done.headers["location"]).toBe(`/studio/sources?case=${CASE_ID}&source=src-sql`);
+    expect(done.headers["location"]).toBe(`/studio/sources?dataset=${DATASET}&source=src-sql`);
     const reads = sourceCalls(w, "POST");
     expect(reads.map((c) => c.path)).toEqual([`/v1/datasets/${DATASET}/sources/src-sql/read`]);
     expect(reads[0]?.body).toBe("");

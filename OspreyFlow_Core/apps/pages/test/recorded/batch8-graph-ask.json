@@ -1,5 +1,5 @@
 {
- "about": "Batch 8 (R50 B): Ask beside the graph on the graph page, from ask-editor.json (an Editor of 'c-harbour' holding ask_model, extract_files and investigate: the case's five answers, an ask, an add by ids); the timeline answered as a case with no dated events. Synthetic.",
+ "about": "Batch 8 (R50 B): Ask beside the graph on the graph page, from ask-editor.json (an Editor of 'c-harbour' holding ask_model, extract_files and investigate: the case's five answers, an ask, an add by ids); the timeline answered as a case with no dated events. Synthetic. Group 4 (f): the graph page reads the working set's members for its marking strip (an empty graph here: the strip is the floor). PV-ASK (6 December): the case's engines, one local engine for Ask (`extraction`).",
  "answers": [
   {
    "request": "GET /v1/investigations/c-harbour/questions",
@@ -308,6 +308,27 @@
      "dataset_ids": []
     }
    ]
+  },
+  {
+   "request": "GET /v1/investigations/c-harbour/models/engines",
+   "status": 200,
+   "body": {
+    "engines": [
+     {
+      "name": "local",
+      "label": "The deployment’s own model",
+      "roles": [
+       "extraction"
+      ],
+      "default_for": [
+       "extraction"
+      ],
+      "privacy_contract": false,
+      "available": true,
+      "reason": null
+     }
+    ]
+   }
   },
   {
    "request": "POST /v1/investigations/c-harbour/questions/will-read",
@@ -661,6 +682,14 @@
    "body": {
     "has_events": false,
     "held_by": []
+   }
+  },
+  {
+   "request": "GET /v1/investigations/c-harbour/working-set/members",
+   "status": 200,
+   "body": {
+    "nodes": [],
+    "edges": []
    }
   }
  ]

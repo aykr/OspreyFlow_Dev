@@ -27,7 +27,7 @@ test.describe("the Model step on the GOV.UK tree by keyboard", () => {
         await openModel(page, base);
         await proveTheTables(page);
         expect(await modelTabOrder(page)).toEqual(MODEL_TAB_ORDER);
-        await expect(page.getByRole("link", { name: "1 Model" })).toHaveAttribute("aria-current", "page");
+        await expect(page.getByRole("link", { name: "Domain model" })).toHaveAttribute("aria-current", "step");
       },
       MODEL_PERSON,
     );

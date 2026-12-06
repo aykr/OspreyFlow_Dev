@@ -19,7 +19,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, ORDERS_GRAPH, PIPELINE_ID, editor, editorConduit } from "../support/pipelineEditorConduit.js";
-import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
+import { ALL_RIGHTS, DATASET, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
 
@@ -34,8 +34,8 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const EDIT = `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`;
-const CHECK_PATH = `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}/sql-check`;
+const EDIT = `/studio/pipelines?dataset=${DATASET}&pipeline=${PIPELINE_ID}&view=edit`;
+const CHECK_PATH = `/v1/datasets/${DATASET}/ingest/recipes/${PIPELINE_ID}/sql-check`;
 type Graph = { nodes: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges: { source: string; target: string }[] };
 
 const decode = (s: string): string => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -43,7 +43,7 @@ const editorOf = (html: string): string => /<section class="pipeline-editor" id=
 const hidden = (html: string, name: string): string => decode(new RegExp(`<input type="hidden" name="${name}" value="([^"]*)">`).exec(editorOf(html))?.[1] ?? "");
 const workingOf = (html: string): Graph => JSON.parse(hidden(html, "working") || "null") as Graph;
 const carried = (html: string): Record<string, string> => ({
-  case: CASE_ID,
+  dataset: DATASET,
   pipeline: PIPELINE_ID,
   working: hidden(html, "working"),
   base: hidden(html, "base"),

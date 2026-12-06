@@ -310,7 +310,7 @@ def test_the_walks_open_the_place_by_keyboard_with_scripts_and_without() -> None
             assert step in text, step
     assert "javaScriptEnabled: false" in off and "javaScriptEnabled: false" not in keyboard
     walk = read(PAGES / "test" / "govuk" / "studioSourcesWalk.ts")
-    for needle in ('keyboard.press("Enter")', '"a: 2 Sources"', '"button: Re-profile"', '"a: Open in a pipeline"', '"button: Pause the refresh"',
+    for needle in ('keyboard.press("Enter")', '"a: Sources and pipelines"', '"button: Re-profile"', '"a: Open in a pipeline"', '"button: Pause the refresh"',
                    '"button: Resume the refresh"', '"button: Refresh now"', *[f"export async function {step}(" for step in steps]):
         assert needle in walk, needle
     assert ".click(" not in walk

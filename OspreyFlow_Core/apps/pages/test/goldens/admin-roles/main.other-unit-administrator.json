@@ -9,6 +9,7 @@
             "label": "Analyst",
             "rights": [
               "add_ingest_files",
+              "add_site_plans",
               "ask_model",
               "confirm_inferred",
               "create_case",
@@ -48,6 +49,7 @@
             "rights": [
               "accept_types",
               "add_ingest_files",
+              "add_site_plans",
               "create_case",
               "decide_held_rows",
               "deploy_rules",
@@ -129,6 +131,7 @@
             "rights": [
               "accept_types",
               "add_ingest_files",
+              "add_site_plans",
               "ask_model",
               "author_rules",
               "confirm_inferred",

@@ -25,7 +25,7 @@
 <h2 class="govuk-heading-l">{{ mw.importList }}</h2>
 {% if not mv.templateChosen %}
 <form method="get" action="/studio/screening-lists" novalidate>
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="import" value="1">
 <div class="govuk-form-group"><fieldset class="govuk-fieldset" aria-describedby="import-template-hint"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.template }}</legend>
 <div id="import-template-hint" class="govuk-hint">{{ mw.chooseTemplate }}</div>
@@ -37,7 +37,7 @@
 {% else %}
 <form method="post" action="/studio/screening-lists" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.template }}</legend>
 <div class="govuk-radios govuk-radios--small">{% for t in mv.templates %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ t.id }}" name="template" type="radio" value="{{ t.value }}"{% if t.checked %} checked{% endif %}>
 <label class="govuk-label govuk-radios__label" for="{{ t.id }}">{{ t.label }}</label></div>
@@ -58,7 +58,7 @@
 <h2 class="govuk-heading-l">{{ mw.scheduleHeading(mv.listName) }}</h2>
 <form method="post" action="/studio/screening-lists" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="list" value="{{ mv.listId }}">
 <div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.refresh }}</legend>
 <div class="govuk-radios govuk-radios--small govuk-radios--inline">
@@ -79,7 +79,7 @@
 {% endif %}
 <form method="post" action="/studio/screening-lists" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 {{ field("own-list-id", "list_id", mw.ownListId, mv.form.list_id) }}
 {% if mv.files | length %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.ownFile }}</legend>
 <div class="govuk-radios govuk-radios--small">{% for fl in mv.files %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="own-file-{{ loop.index }}" name="location" type="radio" value="{{ fl.value }}"{% if fl.value == mv.form.location %} checked{% endif %}>

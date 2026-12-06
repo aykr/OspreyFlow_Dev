@@ -470,15 +470,21 @@ def proxy_service(config: OspreyConfig) -> dict[str, Any]:
     return service
 
 
+#: ADR-115 Amendment 9 (the owner's R104, 6 December 2026): what a deployment that sets no marking
+#: shows outside a case. Its scheme's lowest (PUBLIC) said less than the pages hold.
+DEFAULT_MARKING = "OFFICIAL"
+
+
 def marking_floor(config: OspreyConfig) -> str:
-    """The marking a surface with no case data shows (ADR-115 decision 2): the deployment's own, or
-    its handling scheme's lowest. The scheme is the one the Conduit loads (UK law enforcement)."""
+    """The marking a surface with no case data shows (ADR-115 decision 2): the deployment's own, or,
+    when it sets none, OFFICIAL (Amendment 9), its scheme's lowest only for a scheme without OFFICIAL.
+    The scheme is the one the Conduit loads (UK law enforcement)."""
     from ontology.handling import load_uk_le_scheme
 
     known = load_uk_le_scheme().classification
     chosen = config.governance.marking
     if chosen is None:
-        return known[0]
+        return DEFAULT_MARKING if DEFAULT_MARKING in known else known[0]
     if chosen not in known:
         raise ValueError(
             f"governance.marking {chosen!r} is not a classification of the handling scheme: "

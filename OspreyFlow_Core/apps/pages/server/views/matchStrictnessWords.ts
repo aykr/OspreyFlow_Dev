@@ -88,6 +88,8 @@ export function strictnessView(s: Strictness): Json {
   return {
     kind: "read",
     now: MATCH_WORDS.now(at ? at.label : MATCH_WORDS.custom(s.value)),
+    // G4 GRAPH (d, E): the setting alone, for the fold's summary on the graph page.
+    setting: at ? at.label : MATCH_WORDS.custom(s.value),
     custom: at === undefined,
     edits: s.edits === true,
     why: s.edits === false ? MATCH_WORDS.editorNeeded : s.edits === undefined ? MATCH_WORDS.levelUnread : undefined,

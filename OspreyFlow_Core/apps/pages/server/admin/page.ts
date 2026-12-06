@@ -33,6 +33,7 @@ import { COMING } from "./coming.js";
 import { ask, refused } from "./section.js";
 import type { Access, AdminSection, ComingSection, SectionOutcome } from "./section.js";
 import { SECTIONS } from "./sections.js";
+import { summaryOf } from "./summaries.js";
 import { formKind } from "../csrf.js";
 import { drainBody } from "../upload.js";
 
@@ -59,6 +60,10 @@ checkSections(SECTIONS, COMING);
 
 export interface NavItem {
   label: string;
+  /** The section's id, for its card's line on the index (the 6 December prototype). */
+  id?: string;
+  /** The card's one line, a count or a state from the section's own route; none when it could not be read. */
+  line?: string;
   href?: string;
   current?: boolean;
   coming?: string;
@@ -81,7 +86,7 @@ export function navGroups(rights: readonly string[], current: string | undefined
       groups.push(group);
     }
     group.items.push(
-      "coming" in s ? { label: s.label, coming: s.coming } : { label: s.label, href: `/admin?section=${s.id}`, current: s.id === current },
+      "coming" in s ? { label: s.label, coming: s.coming } : { label: s.label, id: s.id, href: `/admin?section=${s.id}`, current: s.id === current },
     );
   }
   return groups;
@@ -217,25 +222,50 @@ async function index(req: Request, res: Response): Promise<void> {
   const groups = navGroups(rights.rights, undefined);
   // 0.7.5 batch 5 (slice A11; REQ-044): a person offered no section is told Admin needs an administration right, never "not found".
   if (groups.length === 0) return refusedIndex(req, res);
+  // Each offered section's one line, asked side by side, as the person (the 6 December prototype's cards).
+  const items = groups.flatMap((g) => g.items).filter((i) => i.id !== undefined);
+  const lines = await Promise.all(items.map((i) => summaryOf(access.conduit, i.id as string).catch(() => undefined)));
+  items.forEach((item, n) => {
+    const line = lines[n];
+    if (line !== undefined) item.line = line;
+  });
   res.render("admin/index", indexContext({ kind: "index" }, { nav: { kind: "sections", groups } }));
 }
 
 async function draw(res: Response, outcome: SectionOutcome, access: Access, current: string): Promise<void> {
   if (outcome.kind === "not-found") return notFound(res);
   if (outcome.kind === "see-other") return void res.redirect(303, outcome.location);
-  let nav: unknown;
   // The person's rights, for a section that offers a form only to the holders of a route's rights (an offer, never the control:
-  // the route refuses all the same). Read once, with the side navigation, unless the section read them itself (the invite form,
-  // slice AD3d): they are not asked a second time. None when they could not be read.
+  // the route refuses all the same). Read once, unless the section read them itself (the invite form, slice AD3d): they are not
+  // asked a second time. None when they could not be read. (The section list they once drew is the index's alone now.)
   let rights: readonly string[] | undefined = outcome.rights;
   if (outcome.frame && rights === undefined && "conduit" in access) {
     const read = await readRights(access.conduit);
     if ("rights" in read) rights = read.rights;
   }
-  if (outcome.frame && (rights !== undefined || "conduit" in access)) {
-    nav = rights !== undefined ? { kind: "sections", groups: navGroups(rights, current) } : { kind: "unreadable" };
+  // "Where you are: Admin › <section>": the section's own name, the last crumb after the place (the 6 December prototype).
+  const whereHere = SECTIONS.find((s) => s.id === current)?.label;
+  res.status(outcome.status).render(outcome.template, { ...outcome.context, adminWords: ADMIN_WORDS, rights: rights ?? [], adminFrame: frameOf(outcome, current), whereHere });
+}
+
+/**
+ * The Admin frame of the 6 December prototype (the adviser's NOTE_ADMIN_FRAME): the way back ("‹ Admin", or "‹ <parent>" one level
+ * down), a small caption naming the section's group (or, one level down, its parent's own caption), and the page's one heading (its
+ * title, without "Admin: "). A section names a page one level down by `parent` in its context. Never a list of the sections.
+ */
+function frameOf(outcome: Extract<SectionOutcome, { kind: "page" }>, current: string): { back: { href: string; text: string }; caption: string; heading: string } {
+  const section = SECTIONS.find((s) => s.id === current);
+  const parent = outcome.context["parent"] as { label: string; href: string; caption?: string } | undefined;
+  const title = typeof outcome.context["title"] === "string" ? (outcome.context["title"] as string) : (section?.label ?? ADMIN_WORDS.title);
+  const heading = title.startsWith(`${ADMIN_WORDS.title}: `) ? title.slice(ADMIN_WORDS.title.length + 2) : title;
+  if (parent !== undefined) return { back: { href: parent.href, text: parent.label }, caption: parent.caption ?? parent.label, heading };
+  // A page one level down (a dataset, a role, a person, a form): its heading is not the section's own name. Its way back is the
+  // section, its caption the section's name. A refused form's "Error: " is set aside first, so the section's own page stays itself.
+  const own = heading.replace(/^Error: /, "");
+  if (section !== undefined && own !== section.label) {
+    return { back: { href: `/admin?section=${section.id}`, text: section.label }, caption: section.label, heading };
   }
-  res.status(outcome.status).render(outcome.template, { ...outcome.context, adminWords: ADMIN_WORDS, nav, rights: rights ?? [] });
+  return { back: { href: "/admin", text: ADMIN_WORDS.backToIndex }, caption: section?.group ?? "", heading };
 }
 
 async function adminPage(req: Request, res: Response): Promise<void> {

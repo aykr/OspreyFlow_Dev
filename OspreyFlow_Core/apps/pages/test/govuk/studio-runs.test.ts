@@ -82,7 +82,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PAGE = `/studio/runs?case=${CASE_ID}`;
+const PAGE = `/studio/runs?dataset=${DATASET}`;
 const day = (pipeline: string, d: string): string => `${PAGE}&pipeline=${pipeline}&day=${d}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const tableOf = (html: string): string => /<table class="govuk-table"[\s\S]*?<\/table>/.exec(html)?.[0] ?? "";
@@ -132,15 +132,15 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     expect(rows[1]?.slice(7)).toEqual(["Subscribers, Tue 17 Nov: succeeded", "Subscribers, Wed 18 Nov: needs a person", "Subscribers, Thu 19 Nov: scheduled, not yet run"]);
     // Each cell is a link to its day, its state in words, the pipeline and the day for a screen reader.
     expect(table).toContain(
-      `<a class="govuk-link" href="/studio/runs?case=${CASE_ID}&amp;pipeline=r2&amp;day=2026-11-18"><span class="govuk-visually-hidden">Subscribers, Wed 18 Nov: </span>needs a person</a>`,
+      `<a class="govuk-link" href="/studio/runs?dataset=${DATASET}&amp;pipeline=r2&amp;day=2026-11-18"><span class="govuk-visually-hidden">Subscribers, Wed 18 Nov: </span>needs a person</a>`,
     );
     for (const mark of ["✓", "○", "…"]) expect(table).not.toContain(mark);
     // The legend in words; and Run now or schedule for each pipeline, to the Deploy page.
     expect(textOf(placeOf(res.text))).toContain(
       "needs a person: rows held, or a run failed, was refused or was blocked",
     );
-    expect(placeOf(res.text)).toContain(`<a class="govuk-link" href="/studio/publish?case=${CASE_ID}&amp;pipeline=r2">Run now or schedule Subscribers (v2)</a>`);
-    expect(res.text).toMatch(/aria-current="page">4 Runs<\/a>/);
+    expect(placeOf(res.text)).toContain(`<a class="govuk-link" href="/studio/publish?dataset=${DATASET}&amp;pipeline=r2">Run now or schedule Subscribers (v2)</a>`);
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Runs</strong>');
   });
 
   it("RN2: a failed run and a held run on one day need a person", async () => {
@@ -157,9 +157,12 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     expect(said).toContain("Subscribers · Wed 18 Nov");
     const items = [...(/<section class="studio-runs-day"[^>]*>([\s\S]*?)<\/section>/.exec(res.text)?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1] as string));
     expect(items).toEqual([
-      "07:00 UTC — manual, as analyst-1: Succeeded: 120 rows read, 40 created, 12 referenced, 1 rejected, 2 held",
+      "07:00 UTC — manual, as analyst-1: Succeeded: 120 rows read, 40 created, 12 referenced, 1 rejected, 2 held Review its held rows",
       "06:00 UTC — schedule, as analyst-1: Failed: the file was not there",
     ]);
+    // A run that held rows leads to them, in Load data on this dataset (WP-DS item 3, Q1); a run that held none does not.
+    expect([...said.matchAll(/Review its held rows/g)]).toHaveLength(1);
+    expect(res.text).toContain(`<a class="govuk-link" href="/studio/runs/held?dataset=${DATASET}">Review its held rows</a>`);
     // The chosen cell says so.
     expect(tableOf(res.text)).toMatch(/<a class="govuk-link" href="[^"]*pipeline=r2&amp;day=2026-11-18" aria-current="true">/);
     // A watched run names its file, and withheld counts are said to be.
@@ -200,7 +203,7 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     expect(textOf(placeOf(unread.text))).toContain("Reading the pipelines is not available to you");
     // A case the person cannot open: no table, no runs read.
     const other = await make();
-    const elsewhere = await other.get(`/studio/runs?case=case-not-mine`);
+    const elsewhere = await other.get(`/studio/runs?dataset=dataset-not-mine`);
     expect(tableOf(elsewhere.text)).toBe("");
     // A forged pipeline id (another unit's, another dataset's, a draft, none) is drawn as nothing, the same page as an unknown one.
     const w = await make();
@@ -231,23 +234,23 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     const none = await make({ pipelines: [PIPELINES[0] as (typeof PIPELINES)[number]] });
     const res = await none.get(PAGE);
     expect(tableOf(res.text)).toBe("");
-    expect(textOf(placeOf(res.text))).toContain("No pipeline of this dataset is deployed yet. Test one on the Pipelines tab, then deploy it.");
+    expect(textOf(placeOf(res.text))).toContain("No pipeline of this dataset is deployed yet. Test one in Test before loading, then deploy it in Deploy and run now.");
   });
 
   it("RN8: one render reads each deployed pipeline's runs once, the frame's reads only", async () => {
     const w = await make();
     await w.get(day("r2", "2026-11-18"));
     expect(runsCalls(w).map((c) => c.path).sort()).toEqual([
-      `/v1/investigations/${CASE_ID}/ingest/recipes/r2/runs`,
-      `/v1/investigations/${CASE_ID}/ingest/recipes/r3/runs`,
+      `/v1/datasets/${DATASET}/ingest/recipes/r2/runs`,
+      `/v1/datasets/${DATASET}/ingest/recipes/r3/runs`,
     ]);
     expect(runsCalls(w)[0]?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
   });
 
-  it("RN9: the GOV.UK Runs tab opens this page", async () => {
+  it("RN9: the strip's step 3 opens this page (FE9)", async () => {
     const w = await make();
-    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec((await w.get(`/studio?case=${CASE_ID}`)).text)?.[1] ?? "";
-    expect(nav).toContain(`href="/studio/runs?case=${CASE_ID}"`);
+    const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec((await w.get(`/studio?dataset=${DATASET}`)).text)?.[1] ?? "";
+    expect(nav).toContain(`href="/studio/runs?dataset=${DATASET}"`);
     expect(DATASET_NAME).toBe("Harbour prison extract (synthetic)");
   });
 });

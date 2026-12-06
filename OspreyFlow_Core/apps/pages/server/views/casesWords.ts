@@ -32,6 +32,8 @@ export { utcStampOf };
 export const CASES_WORDS = {
   listTitle: "Your cases",
   lede: "The cases you hold a level on. Open a case to work on it: its name opens its graph.",
+  // R121: for a reader whose cases open on their reports.
+  ledeReports: "The cases you hold a level on. Open a case to read its reports: its name opens them.",
   // Beside each case's name (R54): its own page, with its brief, history, saved views and settings. Its case is said to a screen reader.
   aboutLink: "About this case",
   // REQ-064 (slice C3): beside the name of the case the person last opened.
@@ -255,6 +257,16 @@ const isTime = (value: unknown): value is string => isText(value) && !Number.isN
 export const caseHref = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
 /** Where a case is opened (the owner's ruling R54, as in 0.7.0): its graph. The case's own page, `caseHref`, is About this case. */
 export const caseGraphHref = (id: string): string => `/cases/graph?case=${encodeURIComponent(id)}`;
+
+/** The owner's R121 (6 December 2026): a case opens on its reports for a reader who may read reports but not investigate (a Reports
+ * viewer: the graph asks investigate, R103). Rights that cannot be read (`null`), or any other reader: the graph, as R54 has it. */
+export function opensOnReports(rights: ReadonlySet<string> | null | undefined): boolean {
+  return rights !== null && rights !== undefined && !rights.has("investigate") && rights.has("read_reports");
+}
+
+/** Where opening a case goes for a reader with these rights: its reports (R121), else its graph (R54). */
+export const caseOpenHref = (id: string, rights: ReadonlySet<string> | null | undefined): string =>
+  opensOnReports(rights) ? `/reports?case=${encodeURIComponent(id)}` : caseGraphHref(id);
 /** The address of a case's drawing boards (slice GG4a): the boards page, under the cases page, in the same query form. */
 export const caseBoardsHref = (id: string): string => `/cases/boards?case=${encodeURIComponent(id)}`;
 /** The address of a case's timeline (slice GG3c): the timeline page, under the cases page, in the same query form. */
@@ -294,14 +306,14 @@ export function listingsOf(body: unknown): NonNullable<ReturnType<typeof listing
 }
 
 /** The list page's view, or `undefined` when the body is not the route's (said as a failure). */
-export function listView(body: unknown): ListView | undefined {
+export function listView(body: unknown, rights: ReadonlySet<string> | null = null): ListView | undefined {
   const listings = listingsOf(body);
   if (listings === undefined) return undefined;
   if (listings.length === 0) return { kind: "empty" };
   return {
     kind: "table",
     rows: listings.map((row) => ({
-      href: caseGraphHref(row.id),
+      href: caseOpenHref(row.id, rights),
       aboutHref: caseHref(row.id),
       name: caseLabel(row),
       closed: row.tab_hidden,

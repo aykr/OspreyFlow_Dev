@@ -187,7 +187,7 @@ async def test_the_collapsed_form_answers_none_for_an_out_of_date_owner() -> Non
 
 def _schedules(resolve: Any) -> ScheduleExecutor:
     return ScheduleExecutor(recipes=None, runs=None, valkey=None, scheme=None,  # type: ignore[arg-type]
-                            resolve_owner=resolve, check_case=None, run=None,  # type: ignore[arg-type]
+                            resolve_owner=resolve, check_dataset=None, run=None,  # type: ignore[arg-type]
                             notify=None)  # type: ignore[arg-type]  # fmt: skip
 
 
@@ -239,8 +239,7 @@ async def test_run_now_and_ospreyflow_run_say_to_run_it_again_once_the_owner_sig
     from services.api.scheduler import ScheduleRunRefused
 
     executor = _schedules(lambda _o: _raises(PrincipalAccessOutOfDate(OWNER, None)))
-    recipe = SimpleNamespace(recipe_id="r-1", schedule_owner=OWNER, schedule_case="case-1",
-                             datasets=["ds-1"], dataset_id="ds-1")  # fmt: skip
+    recipe = SimpleNamespace(recipe_id="r-1", schedule_owner=OWNER, dataset_id="ds-1")
     with pytest.raises(ScheduleRunRefused) as refused:
         await getattr(executor, asked)(recipe)
     assert str(refused.value) == f"the schedule's owner, {OWNER}, {ACCESS_OUT_OF_DATE_WORDS}: {RUN_AGAIN_WORDS}"

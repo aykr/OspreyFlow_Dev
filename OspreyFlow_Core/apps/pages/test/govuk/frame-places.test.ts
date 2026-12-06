@@ -272,7 +272,8 @@ describe("the places in the GOV.UK header", () => {
   it("FR33: the places come after the skip link and before the sign-out, plain links that need no script", async () => {
     const w = await world(["investigate", "manage_people"]);
     const html = (await get(w, "/help")).text;
-    expect(stops(html).slice(0, 5)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Admin", "a: Your account"]);
+    // Then the frame's Search (FE1, R96), before the account.
+    expect(stops(html).slice(0, 7)).toEqual(["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Admin", "button: Search", "a: Your account", "button: Sign out"]);
     expect(navOf(html)).not.toMatch(/<script|\son[a-z]+=/i);
   });
 

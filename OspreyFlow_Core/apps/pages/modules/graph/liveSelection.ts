@@ -36,6 +36,37 @@ export const SELECT_WORDS = {
   failed: "The view could not be saved just now. Nothing was saved. Try again in a few minutes.",
 } as const;
 
+/** FE4 (R97): how many items Shift-click chooses at most, for How are these connected (FC2): 2 to 25. */
+export const MAX_CHOSEN = 25;
+
+export const SHIFT_WORDS = {
+  atMost: `You can choose at most ${MAX_CHOSEN} items.`,
+} as const;
+
+/** A Shift-click on `node` (FE4, R97): it is added to what is chosen, or taken out if it was; a 26th is refused in words and the choice
+ * stays as it was, never cut. Ctrl-click and Space (GG2g1) are unchanged. */
+export function shiftChoice(ring: readonly string[], node: string): { ring: string[]; refused?: string } {
+  if (ring.includes(node)) return { ring: ring.filter((id) => id !== node) };
+  if (ring.length >= MAX_CHOSEN) return { ring: [...ring], refused: SHIFT_WORDS.atMost };
+  return { ring: [...ring, node] };
+}
+
+/** FE5 (R97): the words for what the case's search chose for How are these connected?, said once as the graph arrives. */
+export const CHOOSE_WORDS = {
+  chosen: (n: number): string => `${n} chosen from your search.`,
+  notOnGraph: (n: number): string => (n === 1 ? "1 of them is not on the graph." : `${n} of them are not on the graph.`),
+  noneOnGraph: (n: number): string => `None of the ${n} chosen from your search is on the graph.`,
+} as const;
+
+/** FE5 (R97): the selection made from the search's choice (`choose=` in the address, `server/searchConnect.ts`): those the graph holds,
+ * in the order chosen, and how many it does not, said. An id the person cannot read is not on their graph, as one that does not exist. */
+export function chosenFromSearch(chosen: readonly string[], holds: (id: string) => boolean): { ring: string[]; says: string } {
+  const ring = chosen.filter(holds);
+  const missing = chosen.length - ring.length;
+  if (ring.length === 0) return { ring, says: CHOOSE_WORDS.noneOnGraph(chosen.length) };
+  return { ring, says: missing === 0 ? CHOOSE_WORDS.chosen(ring.length) : `${CHOOSE_WORDS.chosen(ring.length)} ${CHOOSE_WORDS.notOnGraph(missing)}` };
+}
+
 /** `CaseViewInput.node_ids`' own limit. */
 export const MAX_VIEW_NODES = 10_000;
 

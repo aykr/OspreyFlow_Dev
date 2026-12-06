@@ -350,7 +350,7 @@ class RuleScheduleExecutor:
                 outcome="failed",
             ) from error
         except Exception as error:  # noqa: BLE001 - any other refusal of the exchange
-            raise _Refused(f"OspreyFlow could not act as the rule's author, {owner}") from error
+            raise _Refused(f"The service could not act as the rule's author, {owner}") from error
         if not holds_a_writing_right(author):
             raise _Refused(
                 f"the rule's author, {owner}, no longer holds author_rules or deploy_rules"

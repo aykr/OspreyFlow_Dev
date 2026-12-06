@@ -522,6 +522,13 @@ export const BOARD_ACTIONS = defineActionRegistry("BOARD_ACTIONS", [
   // ADR-143 decision 8 (L3.4).
   "promote-drawn-items-by-keyboard",
   "close-the-promotion-sheet-by-escape",
+  // FE3 (R94, "Board to be made easier to draw on"): N on an item is the keyboard's double-click to add, and Arrange is a form.
+  "add-an-item-beside-another-by-the-n-key",
+  "arrange-the-board-by-keyboard",
+  // The owner's ruling of 6 December 2026 ((a) and (b)): Ctrl+Z undoes the last Arrange or Add, one step; Delete on one's own item opens
+  // its Withdraw page.
+  "undo-the-last-arrange-or-add-by-ctrl-z",
+  "withdraw-an-own-item-by-the-delete-key",
 ] as const);
 
 /** The Ingest Studio's *Analyst promotions* (ADR-143 decision 10; Amendment 2 decision 1; L3.4):
@@ -853,6 +860,8 @@ export const INSPECTOR_ACTIONS = defineActionRegistry("INSPECTOR_ACTIONS", [
   "score-a-neighbourhoods-risk-by-keyboard",
   // ADR-115 E4: Expand from the Inspector, through the canvas's own preview.
   "expand-a-node-from-the-inspector-by-keyboard",
+  // FE4 (R97, 5 December 2026): the item's Provenance, a grey button beside Expand, opens its Provenance part.
+  "open-an-items-provenance-from-the-inspector-by-keyboard",
   // ADR-139 decision 9: a link's strength explained, and what its ends share ranked by rarity.
   "explain-a-links-strength-by-keyboard",
   // ADR-139 Amendment 2: under rarity plus adds, the composition and the raw sum on the raw-sum scale.

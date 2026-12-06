@@ -4,8 +4,8 @@
  * path (`studioDatasetMap` hands them here on the GOV.UK tree):
  *
  *   POST /studio/dataset-map  with action=load                                  the start: the case, the dataset, the order's number
- *   GET  /studio/dataset-map?case=<case>&dataset=<dataset>&load=<id>            one load's report (IS6b2's read)
- *   GET  /studio/dataset-map?case=<case>&dataset=<dataset>&view=loads[&before=]  the dataset's loads, newest first, 50 a page
+ *   GET  /studio/dataset-map?dataset=<dataset>&load=<id>            one load's report (IS6b2's read)
+ *   GET  /studio/dataset-map?dataset=<dataset>&view=loads[&before=]  the dataset's loads, newest first, 50 a page
  *
  * On the map's path, not a path of its own (the brief's question 3 proposed `/studio/dataset-load`): a page's id is its row of
  * `FUNCTIONS.yaml`, that file is the owner's inventory of 50 functions, and the load is the dataset map's own action, so it takes
@@ -52,7 +52,7 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
 const address = (query: Record<string, string>): string => `${PATH}?${new URLSearchParams(query).toString()}`;
 
 function render(req: Request, res: Response, frame: Frame, view: LoadPageView, status: number): void {
-  const mapHref = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: frame.datasetId ?? "" }).toString()}`;
+  const mapHref = `/studio/dataset-map?${new URLSearchParams({ dataset: frame.datasetId ?? "" }).toString()}`;
   res.status(status).render(
     "studio/dataset-load",
     context(req, frame, { title: DATASET_LOAD_WORDS.title, dl: view, loadWords: DATASET_LOAD_WORDS, mapHref, problem: null, notice: null }),
@@ -77,15 +77,14 @@ export async function loadGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "dataset-map",
-    caseId: one(req.query["case"]),
-    ...(wanted === undefined ? {} : { wantsDataset: wanted }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   frame.pipelinesProblem = null;
-  if (frame.casesProblem !== null) return render(req, res, frame, { kind: "none" }, 200);
+  if (frame.datasetsProblem !== null) return render(req, res, frame, { kind: "none" }, 200);
   const conduit = frame.conduit;
   const datasetId = frame.datasetId;
-  // A dataset no case of the person's reads, a case that is not theirs, or none named: the one sentence, nothing asked.
+  // A dataset that is not one of the unit's, or none named: the one sentence, nothing asked.
   if (frame.switchProblem !== null || datasetId === null || conduit === undefined || wanted !== datasetId) {
     return render(req, res, frame, { kind: "refused" }, 200);
   }
@@ -96,7 +95,7 @@ export async function loadGet(req: Request, res: Response): Promise<void> {
     if (reply?.status === 200) {
       const report = reportView(reply.json, frame.datasetName);
       if (report !== undefined) {
-        const checkAgainHref = address({ case: frame.caseId ?? "", dataset: datasetId, load: loadId });
+        const checkAgainHref = address({ dataset: datasetId, load: loadId });
         return render(req, res, frame, { kind: "report", report, checkAgainHref }, 200);
       }
       return render(req, res, frame, { kind: "unreadable" }, 502);
@@ -110,7 +109,7 @@ export async function loadGet(req: Request, res: Response): Promise<void> {
   if (reply?.status === 200) {
     const list = listView(reply.json, frame.datasetName);
     if (list !== undefined) {
-      const olderHref = list.next === null ? null : address({ case: frame.caseId ?? "", dataset: datasetId, view: "loads", before: list.next });
+      const olderHref = list.next === null ? null : address({ dataset: datasetId, view: "loads", before: list.next });
       return render(req, res, frame, { kind: "list", list, olderHref }, 200);
     }
     return render(req, res, frame, { kind: "unreadable" }, 502);
@@ -136,12 +135,11 @@ export async function loadPost(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: "/studio/dataset-map",
     place: "dataset-map",
-    caseId: fields["case"],
-    ...(wanted === undefined || wanted === "" ? {} : { wantsDataset: wanted }),
+    dataset: fields["dataset"],
   });
   if (frame === "sent") return;
   frame.pipelinesProblem = null;
-  if (frame.caseId === null || frame.casesProblem !== null) return render(req, res, frame, { kind: "none" }, frame.caseId === null ? 422 : 502);
+  if (frame.datasetId === null || frame.datasetsProblem !== null) return render(req, res, frame, { kind: "none" }, frame.datasetId === null ? 422 : 502);
   const conduit = frame.conduit;
   const datasetId = frame.datasetId;
   // A form for a dataset that is not one of the person's, or no dataset: the one sentence, and nothing is sent.
@@ -155,7 +153,7 @@ export async function loadPost(req: Request, res: Response): Promise<void> {
   }
   const reply = await ask(conduit, {
     method: "POST",
-    path: v1("investigations", frame.caseId, "datasets", datasetId, "loads"),
+    path: v1("datasets", datasetId, "loads"),
     json: { expected_order_version: Number(raw) },
   });
   if (reply === undefined || reply.status >= 500) {
@@ -165,7 +163,7 @@ export async function loadPost(req: Request, res: Response): Promise<void> {
   if (reply.status === 202) {
     const loadId = (reply.json as { load_id?: unknown } | undefined)?.load_id;
     if (isLoadId(loadId)) {
-      res.redirect(303, address({ case: frame.caseId, dataset: datasetId, load: loadId }));
+      res.redirect(303, address({ dataset: datasetId, load: loadId }));
       return;
     }
     await drawMap(req, res, frame, { status: 502, problem: DATASET_LOAD_WORDS.startFailed });

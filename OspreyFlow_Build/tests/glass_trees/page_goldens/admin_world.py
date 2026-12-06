@@ -41,6 +41,8 @@ from typing import Any
 
 import pytest
 
+from services.api.identity_admin import FindsPeople
+
 from schemas.domain import Principal
 
 from .shapes import Ask, Golden
@@ -82,8 +84,9 @@ CUSTOM: tuple[dict[str, Any], ...] = ({"id": "night-desk", "name": "Night desk",
 ENTRA_SETS = frozenset({"clearance", "org_unit"})
 
 
-class Directory:
-    """`IdentityAdmin.list_people` over the world's people: each call counted (`asked`), so a refusal can show nothing was asked."""
+class Directory(FindsPeople):
+    """`IdentityAdmin.list_people` over the world's people: each call counted (`asked`), so a refusal can show nothing was asked.
+    `find_people` (Admin › People's Filter) is the adapters' own, over this read."""
 
     def __init__(self, asked: list[str]) -> None:
         self.asked = asked

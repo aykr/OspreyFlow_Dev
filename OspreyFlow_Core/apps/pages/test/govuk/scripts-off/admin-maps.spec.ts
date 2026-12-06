@@ -22,9 +22,9 @@ test.beforeEach(async ({ context }) => {
 });
 test.use({ javaScriptEnabled: false });
 
-async function withMaps(run: (base: string) => Promise<void>): Promise<void> {
+async function withMaps(run: (base: string) => Promise<void>, more: Partial<Parameters<typeof mapsConduit>[0]> = {}): Promise<void> {
   const token = bearer();
-  const conduit = await mapsConduit({ readers: [{ token, rights: [MANAGE_GEOSPATIAL] }] });
+  const conduit = await mapsConduit({ readers: [{ token, rights: [MANAGE_GEOSPATIAL] }], ...more });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
@@ -58,35 +58,87 @@ async function withMaps(run: (base: string) => Promise<void>): Promise<void> {
 const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("Admin › Maps with scripts switched off", () => {
-  test("MG8: Tab reaches the skip link, the sign-out, the side navigation's link, each provider's link and Add a provider (AD3s), and the way back", async ({ page }) => {
+  test("MG8: Tab reaches the skip link, the sign-out, the way back to Admin, each provider's link and Add a provider (AD3s), and the way back", async ({ page }) => {
     await withMaps(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=maps`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Maps");
-      await expect(page.getByRole("table", { name: "Map providers", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Maps", "a: Local streets (local-streets)", "a: Hosted tiles (synthetic) (hosted-synthetic)", "a: OGC service (synthetic) (ogc-synthetic)", "a: Add a provider", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-      await page.getByRole("link", { name: "Maps", exact: true }).focus();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Maps");
+      await expect(page.getByRole("table", { name: "Base maps", exact: true })).toHaveCount(1);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: Local streets", "a: Hosted tiles (synthetic)", "a: OGC service (synthetic)", "a: Add a base map", "a: Add a site plan in a case", "a: Remove Fenwick Moor: the site plan", "a: Remove Harwood Grange: the site plan", "a: Verify the providers", "a: Add a prefetch area", "a: Remove the area Depot north", "a: Remove the area Supplier yard", "a: Change the schedule", "a: Fetch every area now", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
+      await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));
+      await page.getByRole("main").getByRole("link", { name: "Maps", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
     });
   });
 
-  test("MG20: by keyboard alone a key is set, the provider made the default, edited, and its key removed after its question", async ({ page }) => {
+  test("MG37: Add a base map by keyboard alone: the link by Enter, the name typed, the file by the arrow keys, the credit and licence typed, Check it and add it by Enter, the banner", async ({ page }) => {
     await withMaps(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=maps`);
-      await page.getByRole("link", { name: "Hosted tiles (synthetic) (hosted-synthetic)", exact: true }).focus();
+      await page.getByRole("link", { name: "Add a base map", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps&add=1$`));
+      await page.getByLabel("Name people see").focus();
+      await page.keyboard.type("Local map, detailed");
+      // The tile file: the first radio takes the focus, the arrow keys move among them without leaving the page.
+      await page.getByRole("radio").first().focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("radio").first()).toBeChecked();
+      await page.getByLabel("Credit shown on the map").focus();
+      await page.keyboard.type("© OpenStreetMap contributors");
+      await page.getByLabel("Licence").focus();
+      await page.keyboard.type("ODbL-1.0");
+      await page.getByRole("button", { name: "Check it and add it", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
+      await expect(page.getByRole("alert")).toContainText("Local map, detailed is checked and added.");
+    });
+  });
+
+  test("MG42: a site plan removed by keyboard alone: its Remove by Enter, the question's button by Enter, the banner", async ({ page }) => {
+    await withMaps(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=maps`);
+      await page.getByRole("link", { name: "Remove Fenwick Moor: the site plan", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Remove Fenwick Moor: the site plan?");
+      await page.getByRole("button", { name: "Remove the site plan", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
+      await expect(page.getByRole("alert")).toContainText("Fenwick Moor: the site plan is removed.");
+    });
+  });
+
+  test("MG15: a tile server added from the approved list by keyboard alone: Add a base map by Enter, the server by the arrow keys, Add the tile server by Enter, the banner", async ({ page }) => {
+    const listed = { id: "listed-synthetic", label: "Listed tiles (synthetic)", kind: "raster", source: "https://tiles.listed.test/{z}/{x}/{y}.png", proxy: "required", attribution: "Listed Synthetic Ltd", licence: { id: "Listed-Terms-1", redistributable: false, client_scope: "per-deployment" } };
+    const other = { ...listed, id: "other-synthetic", label: "Other tiles (synthetic)", source: "https://tiles.other.test/{z}/{x}/{y}.png" };
+    await withMaps(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=maps&add=1`);
+      await page.getByRole("radio", { name: /^Listed tiles \(synthetic\)/ }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: /^Other tiles \(synthetic\)/ })).toBeChecked();
+      await page.getByRole("button", { name: "Add the tile server", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
+      await expect(page.getByRole("alert")).toContainText("Other tiles (synthetic)");
+    }, { approvedServers: [listed, other] });
+  });
+
+  test("MG20: by keyboard alone the provider made the default, edited, and its key removed after its question; no key is entered here (R105)", async ({ page }) => {
+    await withMaps(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=maps`);
+      await page.getByRole("link", { name: "Hosted tiles (synthetic)", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps&provider=hosted-synthetic$`));
-      await page.locator("#key").focus();
-      await page.keyboard.type("sk-test-0000-synthetic");
-      // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Rotate the key", exact: true })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert")).toContainText("the key is set");
-      await expect(page.locator("#key")).toHaveValue("");
-      await page.getByRole("button", { name: "Make the default: Hosted tiles (synthetic)", exact: true }).focus();
+      // R105 (ADR-147 Amendment 7): the key was entered by the owner on the server; the page has no field for one.
+      await expect(page.locator("#key")).toHaveCount(0);
+      await page.getByRole("button", { name: "Make this the default map", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("The map now opens on Hosted tiles (synthetic).");
       await page.getByRole("link", { name: "Edit Hosted tiles (synthetic)", exact: true }).focus();

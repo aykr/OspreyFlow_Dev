@@ -210,6 +210,52 @@ def test_the_case_maps_heat_layer_counts_no_event_with_a_hidden_end() -> None:
     assert with_them == without
 
 
+# --- 0.7.5 group 4 (e, D): the case map's dates, as the page asks which places have events in them ---------------
+
+_CASE_MAP_DATES = _PAGES_SERVER / "caseMapDates.ts"
+#: 2 April 2026 alone, as `intervalOf` sends one day: its start to the start of the next.
+_ONE_DAY = {"valid_from": "2026-04-02T00:00:00Z", "valid_to": "2026-04-03T00:00:00Z"}
+
+
+def test_the_case_maps_dates_request_is_the_one_these_cases_send() -> None:
+    """The dates' read is the hotspot read with the window, over the same filter (rule 4: the access case below is
+    asked exactly as the page asks)."""
+    source = " ".join(_CASE_MAP_DATES.read_text(encoding="utf-8").split())
+    assert "const filter = { investigation_scope: caseId, node_ids: [...new Set(nodeIds)].sort() };" in source
+    dates = (
+        'path: v1("analytics", "histogram"), json: { filter: { ...filter, window: intervalOf(window) }, '
+        'bucketing: "categorical", field: "target_id" }'
+    )
+    assert dates in source
+
+
+def test_a_hidden_event_in_the_dates_lights_no_place_and_changes_no_count() -> None:
+    """Two OFFICIAL deliveries at `depot-official` on 2 April light it with 2. In the same day, a hidden person's
+    sighting there, and a delivery to the hidden depot, change nothing: no bucket for `depot-secret`, and the visible
+    depot's count is 2, as for a case without them. A delivery two days later is outside the dates."""
+    body = {"filter": {**_case_map_filter(["depot-official", SECRET_DEPOT]), "window": _ONE_DAY},
+            "bucketing": "categorical", "field": "target_id"}  # fmt: skip
+    later = _delivery(48, "van-1", "depot-official", "e-later")
+    without = _answer([*VISIBLE, later], "/v1/analytics/histogram", body)
+    with_them = _answer([*VISIBLE, later, _to_secret_depot(), _seen_at_the_depot_by_a_hidden_person()],
+                        "/v1/analytics/histogram", body)  # fmt: skip
+    assert without[0] == 200, without
+    assert {b["label"]: b["count"] for b in with_them[1]["buckets"]} == {"depot-official": 2}
+    assert with_them == without
+
+
+def test_a_place_with_only_hidden_events_in_the_dates_is_not_lit() -> None:
+    """A visible depot whose only event in the dates is a hidden person's sighting has no bucket: it stays dim, as it
+    would with no event at all (rule 3: the dimming tells nothing of a hidden event)."""
+    body = {"filter": {**_case_map_filter(["depot-official", "depot-other"]), "window": _ONE_DAY},
+            "bucketing": "categorical", "field": "target_id"}  # fmt: skip
+    hidden_only = _delivery(2, SECRET_PERSON, "depot-other", "e-hidden-only")
+    without = _answer(VISIBLE, "/v1/analytics/histogram", body)
+    with_it = _answer([*VISIBLE, hidden_only], "/v1/analytics/histogram", body)
+    assert "depot-other" not in {b["label"] for b in with_it[1]["buckets"]}
+    assert with_it == without
+
+
 # --- S1 (R41): the sightings route, read by the reader -------------------------------------------------------------
 
 

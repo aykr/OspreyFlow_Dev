@@ -48,7 +48,7 @@ function draw(res: Response, caseId: string, status: number, view: Record<string
   res.status(status).render("case-history-all", {
     title,
     page: "case-history-all",
-    here: W.title,
+    whereHere: W.title,
     words: W,
     caseHref: `/cases/graph?case=${encodeURIComponent(caseId)}`,
     view,

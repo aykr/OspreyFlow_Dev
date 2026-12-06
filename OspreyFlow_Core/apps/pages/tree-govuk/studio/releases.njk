@@ -19,7 +19,7 @@
 {% for caption in view.captions %}<p class="govuk-body">{{ caption }}</p>
 {% endfor %}</div>{% endmacro %}
 {% block place %}
-{% if f.casesProblem %}
+{% if f.datasetsProblem %}
 {% elif not f.datasetId %}
 <p class="govuk-body">{{ release.noDataset }}</p>
 {% else %}
@@ -31,7 +31,7 @@
 <h2 class="govuk-heading-m" id="release-export-title">Export</h2>
 {% if not rel.mayExport %}<p class="govuk-body">{{ release.noExport }}</p>{% endif %}
 <form method="get" action="/studio/releases" novalidate>
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <div class="govuk-form-group">
 <label class="govuk-label" for="release-name">Release name</label>
 <input class="govuk-input govuk-input--width-20" id="release-name" name="name" type="text" value="{{ rel.name }}"{% if not rel.mayExport %} disabled{% endif %}>
@@ -59,7 +59,7 @@
 {% if not rel.mayImport %}<p class="govuk-body">{{ release.noImport }}</p>{% endif %}
 <form method="post" action="/studio/releases" enctype="multipart/form-data">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="upload">
 <div class="govuk-form-group">
 <label class="govuk-label" for="release-folder">The release's folder</label>
@@ -73,7 +73,7 @@
 {% if not rel.written %}
 <form method="post" action="/studio/releases">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 {% if rel.token %}<input type="hidden" name="staged" value="{{ rel.token }}">
 {% endif %}{% if rel.check and rel.check.confirmed %}<input type="hidden" name="replace" value="1">
 {% endif %}{% if not rel.token %}<p class="govuk-hint" id="release-choose-first">{{ release.chooseFolder }}</p>
@@ -86,7 +86,7 @@
 {% if rel.check and rel.check.replacesOwn and not rel.written %}
 <form method="post" action="/studio/releases" id="studio-replace">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="staged" value="{{ rel.token }}">
 <div class="govuk-form-group">
 <div class="govuk-checkboxes govuk-checkboxes--small">

@@ -64,7 +64,7 @@ test.describe("Admin › Themes with scripts", () => {
     await withThemes(async (base, conduit) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=themes`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Themes");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Themes");
       await page.getByLabel("Organisation").focus();
       await page.keyboard.press("Control+A");
       await page.keyboard.type("Deliveries unit");

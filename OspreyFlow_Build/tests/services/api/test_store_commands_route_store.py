@@ -103,14 +103,19 @@ async def test_on_postgres_store_commands_are_refused_for_a_pipeline_of_a_datase
     assert (missing.status_code, missing.json()) == (elsewhere.status_code, elsewhere.json())
 
 
-async def test_on_postgres_store_commands_are_refused_to_a_reader_of_the_same_unit_whose_cases_do_not_read_the_dataset(
+async def test_on_postgres_store_commands_are_read_by_a_holder_of_the_datasets_unit_without_a_case_and_a_layer_is_refused(
     pg_world: SimpleNamespace,
 ) -> None:
-    """The review's M2 on the real store: the neighbour is in the pipeline's unit and holds the right; their cases read `ds-b`.
-    On Postgres the listing also keeps to the reader's datasets (`reach_clause`), so the gate is one of two refusals here."""
+    """The review's M2 on the real store, turned round by R90 and R102 (ADR-140 Amendment 25 draft, decision 1): the neighbour
+    is in the pipeline's unit and holds the right, and no case of theirs reads the dataset; Load data opens on a dataset of the
+    unit, so they read its pipeline's commands. A case's layer of the same unit is refused at the dataset's gate, in the words
+    a dataset that does not exist gets."""
     assert (await _get(pg_world, "neighbour", pg_world.recipes.elsewhere, dataset="ds-b")).status_code == 200
     near = await _get(pg_world, "neighbour", pg_world.recipes.here)
+    assert near.status_code == 200, near.text
+    assert near.json()["described"] is True
+    layer = await _get(pg_world, "neighbour", pg_world.recipes.here, dataset="ds-layer")
     nowhere = await _get(pg_world, "neighbour", pg_world.recipes.here, dataset="ds-none")
-    assert near.status_code == 404
-    assert "INSERT" not in near.text
-    assert (nowhere.status_code, nowhere.json()) == (near.status_code, near.json())
+    assert layer.status_code == 404
+    assert "INSERT" not in layer.text
+    assert (nowhere.status_code, nowhere.json()) == (layer.status_code, layer.json())

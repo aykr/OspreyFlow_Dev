@@ -29,7 +29,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const PAGE = `/studio/sources?case=${CASE_ID}`;
+const PAGE = `/studio/sources?dataset=${DATASET}`;
 const WORKSPACE = `/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest`;
 const REFUSED = "Reading the sources is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const NONE = "No source is registered for this dataset yet.";
@@ -73,13 +73,13 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     ]);
     expect(textOf(res.text)).toContain("Each source is registered once, with its marking, legal basis and refresh; every pipeline that reads it inherits them.");
     // Sources is the open place.
-    expect(res.text).toMatch(/<a href="\/studio\/sources\?case=case-harbour" aria-current="page">2 Sources<\/a>/);
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Sources</strong>');
     // Each name links to the source's own page (slice IS5b2); below the table, Register a source links to its first step (IS5b4).
     expect([...placeOf(res.text).matchAll(/<th scope="row" class="govuk-table__header"><a class="govuk-link" href="([^"]*)">/g)].map((m) => m[1])).toEqual([
-      "/studio/sources?case=case-harbour&amp;source=src-calls",
-      "/studio/sources?case=case-harbour&amp;source=src-subscribers",
+      "/studio/sources?dataset=harbour-extract&amp;source=src-calls",
+      "/studio/sources?dataset=harbour-extract&amp;source=src-subscribers",
     ]);
-    expect(placeOf(res.text)).toContain('<a class="govuk-link" href="/studio/sources?case=case-harbour&amp;register=1&amp;step=connection">Register a source</a>');
+    expect(placeOf(res.text)).toContain('<a class="govuk-link" href="/studio/sources?dataset=harbour-extract&amp;register=1&amp;step=connection">Register a source</a>');
   });
 
   it("SN2: a dataset with no source registered says so, with no table", async () => {
@@ -90,11 +90,11 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     expect(res.text).not.toContain("<table");
   });
 
-  it("SN3: a case that loads into no dataset says so, and the sources are never read", async () => {
+  it("SN3: a unit with no dataset says so, and the sources are never read", async () => {
     const w = await make(person({ cases: [caseRow({ datasets: [], dataset_ids: [] })], sources: SOURCES() }));
-    const res = await w.get(PAGE);
+    const res = await w.get("/studio/sources");
     expect(res.status).toBe(200);
-    expect(textOf(res.text)).toContain("This case loads into no dataset, so it has no sources.");
+    expect(textOf(res.text)).toContain("Your unit has no dataset to load data into yet.");
     expect(res.text).not.toContain("<table");
     expect(reads(w)).toEqual([]);
     expect(w.conduit.calls.some((c) => c.path.includes("/datasets/null") || c.path.includes("/datasets/undefined"))).toBe(false);
@@ -109,7 +109,8 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
       noRight: await noRight.get(PAGE),
       noRole: await noRole.get(PAGE),
       theirs: await denied.get(PAGE),
-      nowhere: await ghost.get(PAGE),
+      // A dataset its unit's list holds, which the Conduit refuses as one that does not exist (R102: one not in the list is the frame's).
+      nowhere: await ghost.get(PAGE.replace(DATASET, "no-such-ds")),
     };
     expect([pages.noRight.status, pages.noRole.status, pages.theirs.status, pages.nowhere.status]).toEqual([403, 403, 404, 404]);
     for (const page of Object.values(pages)) {
@@ -188,12 +189,14 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     }
   });
 
-  it("SN8: on the GOV.UK tree the Sources tab is this page, marked open", async () => {
+  it("SN8: on the GOV.UK tree the strip's step 2 and the Sources leaf are this page, marked open (FE9)", async () => {
     const govuk = await make();
-    const frame = await govuk.get(`/studio?case=${CASE_ID}`);
-    expect(frame.text).toMatch(/<a href="\/studio\/sources\?case=case-harbour">2 Sources<\/a>/);
+    const frame = await govuk.get(`/studio?dataset=${DATASET}`);
+    expect(frame.text).toMatch(/<a href="\/studio\/sources\?dataset=harbour-extract">Sources and pipelines<\/a>/);
+    expect(frame.text).toMatch(/<a class="govuk-link" href="\/studio\/sources\?dataset=harbour-extract">Sources<\/a>/);
     const own = await govuk.get(PAGE);
-    expect(own.text).toContain('href="/studio/sources?case=case-harbour" aria-current="page">2 Sources</a>');
+    expect(own.text).toContain('<strong class="app-side-nav__current" aria-current="page">Sources</strong>');
+    expect(own.text).toContain('href="/studio/sources?dataset=harbour-extract" aria-current="step">Sources and pipelines</a>');
     // In the page itself: the frame's header marks its own place, the Ingest Studio, as current too (FRM1: HM2).
     expect((own.text.slice(own.text.indexOf("<main")).match(/aria-current="page"/g) ?? []).length).toBe(1);
   });

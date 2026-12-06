@@ -6,11 +6,89 @@
  * the address its tiles come from, not the installer's variable name. Who set a key and who made a change are left out for 0.7.0, as
  * "who made it" is. A body that is not the shape the page draws from is not a view (rule 2).
  */
+import { SERVICE } from "../serviceName.js";
 import { MAP_KEY_WORDS, MAP_SCHEDULES, MAP_TIER_WORDS, formatNumber, utcStampOf } from "@ospreyflow/glass-shared";
 
 export const ADMIN_MAPS_WORDS = {
   title: "Admin: Maps",
-  lede: "The basemap providers analysts' maps are drawn from, each with its tier, attribution and licence, where its key is, and its state; the local basemap; and the areas whose tiles are fetched ahead of use. A key is kept by the Conduit alone: it is never shown again, never sent back and never in the audit log. Every change is recorded there.",
+  // The 6 December prototype's Maps (WP part A, M1a): the base maps people choose from, then the rest the section has kept.
+  lede: "The base maps people choose from in Maps and sites, and the site plans pinned onto them. Every change here is audited.",
+  baseMaps: "Base maps",
+  baseMapColumns: ["Map", "Source", "Detail", "Health", "State"],
+  defaultTag: "Default",
+  addBaseMap: "Add a base map",
+  sources: { file: "A tile file on this server", server: "A tile server", ogc: "An OGC map service" },
+  levels: (min: number, max: number): string => `Levels ${min} to ${max}`,
+  everyLevel: "Every level its source has",
+  live: "Live",
+  notLive: "Not live",
+  sourceLabel: "Source",
+  creditLabel: "Credit shown on the map",
+  detailLabel: "Detail",
+  healthLabel: "Health",
+  checkNow: "Check now",
+  defaultMapSaid: "This is the default map. People see it first; they can choose another in Maps and sites.",
+  defaultLater: "It can be made the default once it is live.",
+  makeDefaultMap: "Make this the default map",
+  keyPart: "Key",
+  keySetSaid: "A key is set. It is never shown again.",
+  keyNoneSaid: "No key is set. The map cannot be used until one is.",
+  keyFieldLabel: (set: boolean): string => (set ? "New key" : "Key"),
+  keyFieldHint: "Paste the key from the map provider. It takes effect straight away.",
+  keyButton: (set: boolean): string => (set ? "Replace the key" : "Save the key"),
+  removeKeyWords: "Remove the key",
+  // The second route (M1c): the command line, through the same code and audit.
+  // R105 (ADR-147 Amendment 7): no key is entered here; the deployment's owner enters it on the server.
+  keyCommand: (id: string): string => `A key is entered by the deployment's owner on the server, with the command ospreyflow map key ${id}.`,
+  approvedPart: "A tile server from the approved list",
+  approvedField: "Tile server",
+  approvedHint: "The deployment's owner keeps this list. A tile server is never added by its address.",
+  approvedItem: (label: string, credit: string, licence: string): string => `${label} (${credit}; ${licence})`,
+  addServer: "Add the tile server",
+  chooseServer: "Choose a tile server from the list",
+  noApproved: "No tile server is approved for this deployment, so its map is its tile pack. The deployment's owner keeps the list.",
+  removePart: "Remove this map",
+  removeSaid: "People who chose it see the default map instead. Site plans are pinned by their own points, so they stay on whichever map is open.",
+  removeMap: (label: string): string => `Remove ${label}`,
+  defaultKept: "The default map cannot be removed. Make another map the default first.",
+  mapsCaption: "Maps",
+  // Add a base map (M1b): a tile file on this server, checked before it is added.
+  addMapTitle: "Add a base map",
+  nameField: "Name people see",
+  fileField: "Tile file",
+  fileHint: "Files in the service's map folder. A server administrator puts a file there, or runs ospreyflow map add with it.",
+  fileUsed: (name: string, label: string): string => `${name} (used by ${label})`,
+  noFiles: "There is no tile file in the service's map folder yet. A server administrator puts one there.",
+  creditHint: "As the licence requires. For example “© OpenStreetMap contributors”.",
+  licenceField: "Licence",
+  licenceHint: "The licence's identifier, for example ODbL-1.0.",
+  checkAndAdd: "Check it and add it",
+  checkSaid: "Check it and add it reads the file first, and adds the map only if it holds tiles.",
+  addNeeds: {
+    label: "Enter the name people see",
+    file: "Choose a tile file",
+    attribution: "Enter the credit shown on the map",
+    licence_id: "Enter the licence",
+  } as Record<string, string>,
+  checkedAndAdded: (label: string): string => `${label} is checked and added.`,
+  // Site plans (M2): every plan of the reader's units, and a removal after its question.
+  plansHeading: "Site plans",
+  plansLede: "Plans of a site, pinned onto a base map by three points. People add them in a case, in Maps and sites, with the right Add site plans; here you can see them all and remove one.",
+  // Every column is named, its links' too (an empty header is no name to a screen reader).
+  plansColumns: ["Site plan", "Unit", "Added", "Fit", "Used in", "Remove"],
+  pinned: "Pinned by three points",
+  notPinned: "Not pinned yet",
+  caseNotHeld: "A case not in your list",
+  added: (by: string | null, day: string): string => (by === null ? day : `${by}, ${day}`),
+  removePlan: "Remove",
+  noPlans: "No site plan of your units yet.",
+  plansUnread: "The site plans could not be read just now. Try again in a few minutes.",
+  addPlan: "Add a site plan in a case",
+  removePlanTitle: (label: string): string => `Remove ${label}?`,
+  // The 6 December prototype's promise, kept by the Conduit's daily purge (`site_purge.py`: the row, then the file).
+  removePlanSaid: "It leaves its case at once. Its file is kept for 30 days, then deleted. The audit log records who removed it.",
+  removePlanButton: "Remove the site plan",
+  planRemoved: (label: string): string => `${label} is removed.`,
   providers: "Providers",
   providersCaption: "Map providers",
   providerColumns: ["Provider", "Tier", "Attribution and licence", "Key", "State"],
@@ -84,8 +162,8 @@ export const ADMIN_MAPS_WORDS = {
   styleLabel: "Map style",
   styles: [
     { value: "", label: "None (an image or raster layer)" },
-    { value: "bundled:osprey-dark", label: "OspreyFlow dark" },
-    { value: "bundled:osprey-light", label: "OspreyFlow light" },
+    { value: "bundled:osprey-dark", label: `${SERVICE} dark` },
+    { value: "bundled:osprey-light", label: `${SERVICE} light` },
   ],
   attributionField: "Attribution shown on the map",
   licenceLabel: "Licence",
@@ -265,7 +343,10 @@ export function providerView(body: unknown, id: string): ProviderView | null | u
   const raw = ((body as Record<string, unknown>)["providers"] as Record<string, unknown>[]).find((r) => (r["provider"] as Record<string, unknown>)["id"] === id);
   if (row === undefined || raw === undefined) return null;
   const held = raw["provider"] as Record<string, unknown>;
-  return { ...row, offersKey: row.needsKey && (held["proxy"] ?? "none") !== "none" && (held["profile"] ?? null) === null, held, draft: draftOf(held) };
+  // A map's own page names its file, for a tile file on this server (M1a); the section's view does not read the address.
+  const local = isString(held["source"]) && held["source"].startsWith("file://") ? held["source"].split("/").pop() : undefined;
+  const sourceSaid = local ? `${ADMIN_MAPS_WORDS.sources.file}: ${local}` : row.sourceSaid;
+  return { ...row, sourceSaid, offersKey: row.needsKey && (held["proxy"] ?? "none") !== "none" && (held["profile"] ?? null) === null, held, draft: draftOf(held) };
 }
 
 const text = (v: unknown): string => (isString(v) ? v : isNumber(v) ? String(v) : "");
@@ -324,6 +405,12 @@ export interface ProviderRow {
   state: string;
   /** For the write parts (AD3s): whether it needs a key, and where its key is now. */
   needsKey: boolean;
+  /** The 6 December prototype's columns: where its tiles come from (and, for a file, which), its detail levels, whether it is live. */
+  source: string;
+  sourceSaid: string;
+  detail: string;
+  live: string;
+  ready: boolean;
   keyState: keyof typeof MAP_KEY_WORDS;
 }
 
@@ -338,8 +425,30 @@ export interface MapsView {
   nextRun: string | null;
   /** For the write parts (AD3t): each area's name, the regions the map can be built for, and whether any provider can have an area. */
   areaNames: string[];
+  /** The map folder's tile files (M1b), each with the base map using it, by its label. */
+  files: { name: string; source: string; usedBy: string | null }[];
+  /** R105: the approved tile servers, by id, name, credit and licence; never an address. */
+  approved: { id: string; label: string; attribution: string; licenceId: string }[];
   regions: string[];
   fetchable: boolean;
+}
+
+/** Where a base map's tiles come from, in words, by the tier the Conduit sends (ADR-147): 1 and 2 a tile file on this server, 3 a tile
+ * server, 4 an OGC map service. The section's view reads no address (the key rules); a map's own page names its file. */
+function sourceOf(tier: number): { source: string; sourceSaid: string } {
+  const words = tier <= 2 ? ADMIN_MAPS_WORDS.sources.file : tier === 4 ? ADMIN_MAPS_WORDS.sources.ogc : ADMIN_MAPS_WORDS.sources.server;
+  return { source: words, sourceSaid: words };
+}
+
+/** The map folder's tile files (M1b; an older Conduit sends none), each with the base map using it, by its label. */
+function folderFiles(listed: unknown, providers: ProviderRow[]): MapsView["files"] | undefined {
+  const files: MapsView["files"] = [];
+  for (const f of (listed ?? []) as unknown[]) {
+    if (!isObject(f) || !isString(f["name"]) || !isString(f["source"]) || !optionalString(f["used_by"])) return undefined;
+    const used = isString(f["used_by"]) ? f["used_by"] : null;
+    files.push({ name: f["name"], source: f["source"], usedBy: used === null ? null : (providers.find((p) => p.id === used)?.label ?? used) });
+  }
+  return files;
 }
 
 export function mapsView(body: unknown): MapsView | undefined {
@@ -367,6 +476,10 @@ export function mapsView(body: unknown): MapsView | undefined {
       state: row["state"],
       needsKey: row["needs_key"],
       keyState,
+      ...sourceOf(row["tier"]),
+      detail: isNumber(p["zoom_min"]) && isNumber(p["zoom_max"]) ? ADMIN_MAPS_WORDS.levels(p["zoom_min"], p["zoom_max"]) : ADMIN_MAPS_WORDS.everyLevel,
+      live: row["ready"] === true ? ADMIN_MAPS_WORDS.live : ADMIN_MAPS_WORDS.notLive,
+      ready: row["ready"] === true,
     });
   }
   const basemap = body["basemap"];
@@ -400,7 +513,18 @@ export function mapsView(body: unknown): MapsView | undefined {
   const every = body["schedule"]["every_hours"] ?? 0;
   const schedule = MAP_SCHEDULES.find((s) => s.hours === every);
   if (schedule === undefined) return undefined;
+  const files = folderFiles(basemap["files"], providers);
+  if (files === undefined) return undefined;
+  // R105: the approved list, read strictly; a view from before it (no field) offers none.
+  const approved: MapsView["approved"] = [];
+  for (const a of (body["approved"] ?? []) as unknown[]) {
+    if (!isObject(a) || !isString(a["id"]) || !isString(a["label"]) || !isString(a["attribution"]) || !isString(a["licence_id"])) return undefined;
+    approved.push({ id: a["id"], label: a["label"], attribution: a["attribution"], licenceId: a["licence_id"] });
+  }
+  if (body["approved"] !== undefined && !Array.isArray(body["approved"])) return undefined;
   return {
+    files,
+    approved,
     changedHere: body["changed_in_admin"],
     providers,
     basemaps,
@@ -422,6 +546,43 @@ export function mapsHistoryView(body: unknown): string[][] | undefined {
   for (const e of body["entries"]) {
     if (!isObject(e) || !isString(e["at"]) || !isString(e["action"]) || !optionalString(e["provider"]) || !isString(e["outcome"])) return undefined;
     rows.push([utcStampOf(e["at"]), e["action"].replaceAll("_", " "), isString(e["provider"]) ? e["provider"] : "", e["outcome"]]);
+  }
+  return rows;
+}
+
+// ----------------------------------------------------------------------------------------------------------- site plans (M2)
+
+export interface SitePlanRow {
+  id: string;
+  label: string;
+  unit: string;
+  added: string;
+  fit: string;
+  usedIn: string;
+}
+
+const MONTH_WORDS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A day as the prototype says one, "20 Nov 2026"; what the server sent, if it is not a date. */
+function dayOf(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : `${at.getUTCDate()} ${MONTH_WORDS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+}
+
+/** `AdminSitePlans`, whole or not at all: who added a plan by name or not at all (never an id), its case by name or not at all. */
+export function sitePlansView(body: unknown): SitePlanRow[] | undefined {
+  if (!isObject(body) || !Array.isArray(body["plans"])) return undefined;
+  const rows: SitePlanRow[] = [];
+  for (const p of body["plans"] as unknown[]) {
+    if (!isObject(p) || !isString(p["id"]) || !isString(p["label"]) || !isString(p["unit"]) || !isString(p["added_at"]) || typeof p["pinned"] !== "boolean") return undefined;
+    if (!optionalString(p["added_by"]) || !optionalString(p["case"])) return undefined;
+    rows.push({
+      id: p["id"],
+      label: p["label"],
+      unit: p["unit"],
+      added: ADMIN_MAPS_WORDS.added(isString(p["added_by"]) ? p["added_by"] : null, dayOf(p["added_at"])),
+      fit: p["pinned"] ? ADMIN_MAPS_WORDS.pinned : ADMIN_MAPS_WORDS.notPinned,
+      usedIn: isString(p["case"]) ? p["case"] : ADMIN_MAPS_WORDS.caseNotHeld,
+    });
   }
   return rows;
 }

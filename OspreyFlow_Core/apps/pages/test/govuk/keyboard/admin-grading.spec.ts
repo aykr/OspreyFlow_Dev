@@ -57,14 +57,18 @@ async function withGrading(run: (base: string) => Promise<void>): Promise<void> 
 const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("Admin › Grading scheme with scripts on", () => {
-  test("GD6: Tab reaches the skip link, the sign-out, the side navigation's links and the way back; the command adds no stop", async ({ page }) => {
+  test("GD6: Tab reaches the skip link, the sign-out, the way back to Admin and the way home; the command adds no stop", async ({ page }) => {
     await withGrading(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=grading-scheme`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Grading scheme");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Grading scheme");
       await expect(page.getByRole("table", { name: "The grades of 5x5x5", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "input: ", "button: Search", "a: Datasets", "a: Cases", "a: Connections", "a: System", "a: Themes", "a: Places and views", "a: Grading scheme", "a: Demo packs", "a: Back to Home", ...FOOTER_TAB_STOPS]);
-      await page.getByRole("link", { name: "Grading scheme", exact: true }).focus();
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Home", "a: Admin", "input: ", "button: Search", "a: Your account", "button: Sign out", "a: Admin", "a: Admin", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
+      await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));
+      await page.getByRole("main").getByRole("link", { name: "Grading scheme", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=grading-scheme$`));
     });

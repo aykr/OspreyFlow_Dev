@@ -168,7 +168,8 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect((await putAs(w, { positions: { "n-trailer": { x: 0.3, y: 0.4 } } })).status).toBe(204);
     expect(w.options.boards[0]?.layout?.["n-trailer"]).toEqual({ x: 0.3, y: 0.4 });
     const again = await getAs(w, BOARD_PATH);
-    expect((dataOf(again.text)["items"] as { id: string; x: number; y: number }[]).find((i) => i.id === "n-trailer")).toEqual({ id: "n-trailer", x: 288, y: 192 });
+    // FE3: each item also says whether a dropped file may be its picture: a loaded item never.
+    expect((dataOf(again.text)["items"] as { id: string; x: number; y: number }[]).find((i) => i.id === "n-trailer")).toEqual({ id: "n-trailer", x: 288, y: 192, picture: false, withdraw: null });
   });
 
   it("BD103: a drag is sent on its drop, at once, and never before", async () => {

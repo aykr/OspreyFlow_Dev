@@ -396,13 +396,13 @@ table, this table wins (the owner: "spec/02 wins action by action").
 
 | Action id | Kept | Normal state | Scripts off |
 | --- | --- | --- | --- |
-| `hide-and-show-the-side-panel-by-keyboard` | tab only | Open and docked at a viewport of 1200px or wider; closed, opening over the canvas, below it | Open, as at a wide viewport, with no control |
+| `hide-and-show-the-side-panel-by-keyboard` | this browser | Under `ospreyflow.side-panel-hidden`: Open and docked at a viewport of 1200px or wider; closed, opening over the canvas, below it. Hidden, the column leaves a strip where it was with a visible *Show the side column* button (the owner, 5 December 2026: Hide is remembered per person; ADR-082 Amendment 1); a stored value that is not `true` or `false` is ignored | Open, as at a wide viewport, with no control |
 | `open-the-side-panel-to-the-full-width-and-return-by-keyboard` | tab only | Normal width (340px, or the width kept below), not full | Open at its normal width, with no control |
 | `hide-and-show-the-timeline-by-keyboard` | tab only | Folded: the 34px row alone | Open, its plot shown at 130px (the default), with no control |
 | `move-a-side-panel-up-and-down-by-keyboard` | this browser | Under `ospreyflow.side-panel-order`: The Inspector, Metrics, Query builder, then Find connections | Open in the default order, with no control |
 | `move-a-side-panel-with-alt-arrows-by-keyboard` | this browser | Under `ospreyflow.side-panel-order`: The same order and the same store as the menu's *Move up* and *Move down* | Open in the default order, with no control |
 | `fold-a-side-panel-by-keyboard` | this browser | Under `ospreyflow.side-panels-folded`: The Inspector open, the other panels folded beneath it (a value that is not a list of panels is ignored and this is used) | Every panel open (unfolded), since a folded panel could not be opened with no control |
-| `resize-the-side-panel-by-keyboard` | this browser | Under `ospreyflow.layout-sizes`: 340px wide, held between 300 and 480 (a width below 300 is raised to 300) and leaving the canvas 320 | Open at 340px, with no control |
+| `resize-the-side-panel-by-keyboard` | this browser | Under `ospreyflow.layout-sizes`: 340px wide, held between 300 and 480 (a width below 300 is raised to 300) and leaving the canvas 320. **Narrow** (a toggle beside Hide, pressed while the column is at its floor) sets it to 300px, and pressed again back to 340px, through the same writer, so it is remembered as the width is (the owner, 5 December 2026; ADR-082 Amendment 1) | Open at 340px, with no control |
 | `resize-a-stacked-panel-by-keyboard` | this browser | Under `ospreyflow.layout-sizes`: No height of its own: the open panels share the column; a height is at least 48px | Open, sharing the column, with no control |
 | `resize-the-timeline-by-keyboard` | this browser | Under `ospreyflow.layout-sizes`: 130px plot, held between 96px and seven tenths of the window | Open at 130px (the default), with no control |
 | `close-and-open-the-details-panel-by-keyboard` | tab only | The canvas toolbar's *Details* open when the side panel is open (docked or overlaid) | Open, with no control |
@@ -701,6 +701,32 @@ Under the GOV.UK brand the forms are GOV.UK fields and an error summary, statuse
 type choice and the link's type radios (decision 13). On the analysis canvas a drawn node and a
 drawn link are dashed amber too (decision 4).
 
+**Easier to draw on** (R94, 0.7.5 FE3; the GOV.UK pages' board). A double-click on an empty space
+opens the choice of type with that place (`&add=item&x=…&y=…`, fractions of the board), carried to
+the type's form; *N* on an item does the same a row below it. *Arrange* is a plain form above the
+picture for the board's creator: Tidy (a grid), Organic (linked items pull together), Hierarchy
+(from the chosen item down), Cluster by type, or Circle, worked out by the page's server
+(`apps/pages/server/views/boardArrange.ts`) and sent as one `PUT …/layout` of every item the picture shows. A
+file dropped on one of the creator's own drawn items fills and shows that item's picture form below
+the board, which still asks the marking and the source note; with no script, each item's picture
+page is the way. Drag from an item's handle to another to link them is GG4e2's. A place given in the
+address is kept where a box is whole (0.05 to 0.95). The item chosen on the board is Hierarchy's top
+item, and the form keeps the arrangement last used. *Undo* (the owner's ruling of 6 December 2026)
+takes back one step, the last Arrange (the places the picture had before it) or the last Add (the
+item, by its own withdrawal); every other write on the board forgets it (a link, a change, a
+withdrawal, a picture, a promotion, a match decided; a move by the module takes the Undo form off the
+page, as the move is then the last thing done), and there is no history. It is a plain form, offered
+while a step is kept in the session, never on the page; Ctrl+Z sends it, once however long the key is
+held, and never from a text field. It
+reads the board first, puts back only the places of items the picture still shows the reader (the
+layout route's own filter holds too), and withdraws an added item only while it is still the
+reader's own: no Conduit route is added. *Delete* on one of the reader's own items opens its
+Withdraw page, the confirmation its link opens; Backspace does the same (a Mac's delete key, as the
+prototype takes it). Their keyboard cases are in
+`keyboard/board-module.spec.ts` (BM5 to BM10: N, Arrange, a picture by its page, Ctrl+Z, Delete and Backspace, a move after Arrange),
+with the pointer's in `board-drag.spec.ts` (BP3, BP4) and Undo with no script in
+`scripts-off/boards.spec.ts` (BO8).
+
 Every action is proved by keyboard in `keyboard/boards.spec.ts` (`BOARD_ACTIONS`); the pointer
 gestures are cases of their own there. `a11y/every-harness.spec.ts` scans the board, its forms and its
 question in dark, light and GOV.UK.
@@ -872,6 +898,21 @@ The `pages` service (`apps/pages`) serves two trees of server-rendered pages fro
 **What the tree is checked by.** The gates that read the Default tree's templates read this tree's too (`tools/layout.py`, `PAGES_COPY_ROOTS`: the design detector, the colour-drift check, the words check, the no-branches check and the client-name and copy checks), and no React is in it (`scripts/no_react_check.mjs`, I1). The page tests are in `apps/pages/test/govuk/`, with a folder for each kind of gate: `keyboard/` for the Playwright walk of the tab order, `scripts-off/` for the same pages with scripts switched off (ADR-152 decision 6 and I4); the Default tree's keyboard walk stays where it was built (`apps/pages/keyboard/`) until it is moved with its workflow job.
 
 **The GOV.UK identity** stays off: the crown, the GOV.UK logotype and GDS Transport are shown only with `appearance.govuk_identity` on and on a gov.uk address (ADR-152 decision 14), and the tree has no such switch yet, so it draws none of them. `govuk-frontend` is in the licence register (`spec/LICENCE_REGISTER.yaml`, `00_ARCHITECTURE.md` section 7) and is not a dependency of the service until a page uses its macros or its styles.
+
+**The frame's Search, pinned, and the case's heading** (0.7.5 FE1; the owner's R96, and the ruling (b) of 6 December 2026 on the case's
+name). Search sits at the end of the service navigation row, before Your account and Sign out: a case's search on a case's page (`/cases/search`,
+its box `case-bar-q`), a search of the person's cases elsewhere (`/cases`). On the search page itself it holds the words searched and says a
+refusal of them; the page has no words box of its own, says "To search again, use the search bar at the top of the page", and has its
+filters beside the results, a GET form of their own that keeps the words (the governing prototype of 6 December 2026; `search-prototype.test.ts`
+SR1 to SR4, `keyboard/search.spec.ts` SR-K1, `scripts-off/search.spec.ts` SP14). The
+context bar keeps Where you are and Ask. The protective marking strip and the header with the service navigation row stay at the top
+of the window as the page scrolls (`position: sticky`, the stylesheet's alone, so the same with no script), and the page's scroll padding
+keeps a stop the keyboard reaches below them. On a view's own page (Graph, Map, Timeline, Board, and Submitted data when it is served)
+the case's name is the page's one main heading, in the case's header above the views' tabs, and the page's own name a second-level
+heading; every other case page (a board's forms and confirmations included) keeps its own main heading, and the browser's title is the
+page's own throughout. Where the case's name cannot be read, the view's page keeps its own main heading, never none. Tests:
+`test/kit/frame-layers.test.ts` (the frame checks C3, L and P, each shown red by a plant), `case-tabs.test.ts` CT6 and CT7,
+`boards-fe3.test.ts` BF15, and the walks `keyboard/frame-pin.spec.ts` and `scripts-off/frame-pin.spec.ts`.
 
 ### 2.0f Charts on the GOV.UK tree (ADR-152 decisions 8 and 10; the owner's ruling of 24 November 2026; slice GR3a)
 

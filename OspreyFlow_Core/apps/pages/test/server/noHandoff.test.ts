@@ -47,9 +47,10 @@ describe("no page hands off to the React workspace", () => {
     expect(found).toEqual([]);
   });
 
-  it("D5b: a place with no page of its own opens the GOV.UK Studio for the case", () => {
-    expect(studioHomeHref("c-harbour 1")).toBe("/studio?case=c-harbour%201");
-    expect(placeHref(undefined, "c-harbour")).toBe("/studio?case=c-harbour");
-    expect(placeHref("/studio/sources", "c-harbour")).toBe("/studio/sources?case=c-harbour");
+  it("D5b: a place with no page of its own opens the GOV.UK Studio on the dataset", () => {
+    // Keyed by the dataset, never a case (R102, FC14).
+    expect(studioHomeHref("ds-harbour 1")).toBe("/studio?dataset=ds-harbour%201");
+    expect(placeHref(undefined, "ds-harbour")).toBe("/studio?dataset=ds-harbour");
+    expect(placeHref("/studio/sources", "ds-harbour")).toBe("/studio/sources?dataset=ds-harbour");
   });
 });

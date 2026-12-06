@@ -1,15 +1,13 @@
 /**
  * The fake Conduit's answer to a pipeline's load rules (slice CK1; scenario CH), `GET` and `PUT
- * /v1/investigations/{id}/ingest/recipes/{recipe_id}/checks` as `read_load_checks` and `set_load_checks` (`services/api/app.py`) and
+ * /v1/datasets/{id}/ingest/recipes/{recipe_id}/checks` as `read_load_checks` and `set_load_checks` (`services/api/app.py`) and
  * `checks_view` and `check_choice` (`services/api/load_checks.py`) answer them. It refuses as the real routes do, in their order
  * (rule 15), which FastAPI fixes: the route's own `dependencies` in the order listed, then the handler's parameters as declared,
  * then the body, then the handler:
  *
  *  1. the right to edit pipelines (`require_right(Right.EDIT_PIPELINES)`): 403 `{"detail": "Missing right: edit_pipelines"}`;
- *  2. the case's gate at the editor's level (`InvestigationEditorDep`): 404 `{"error": "investigation_not_found"}` for a case the
- *     person may not open (none, another unit's, no level), 403 with words for a level too low (a viewer). For the `PUT` it runs
- *     inside `NoLoadingInACompositeCase`, which then refuses a case reading a composite (409 `composite_read_only`, the case's
- *     words) or a drawn dataset (409 `drawn_not_loaded`);
+ *  2. the dataset's own gate (`require_studio_dataset`; ADR-140 Amendment 25): 404 `{"detail": "not_found"}` for a dataset not the person's unit's, as for one that does not exist; it asks no case level. For the `PUT`, `NoLoadingAComposite` then refuses a composite (409
+ *     `composite_read_only`) or a drawn dataset (409 `drawn_not_loaded`);
  *  3. the recipe's gate (`AuthorizedStudioRecipeDep`): 404 `{"error": "studio_recipe_not_found"}`, alike for none and another
  *     unit's;
  *  4. the body, `LoadChecksInput` (`extra="forbid"`, at most 100 checks, each `LoadCheck` with `extra="forbid"`, `rule_id` of one
@@ -70,7 +68,6 @@ export function RULES(): FakeRule[] {
 /** `CompositeReadOnlyError(name, in_a_case=True)`'s words, as `services/api/dataset_scope.py` says them. */
 export const COMPOSITE_CASE_WORDS =
   "This case reads the composite “Harbour prison extract (synthetic)”, which is read-only for now: do this in a case that reads that dataset.";
-export const VIEWER_WORDS = "editor access is needed on this case; this account has viewer";
 
 const json = (res: ServerResponse, status: number, body: unknown): true => {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -107,10 +104,9 @@ export function answerLoadRules(res: ServerResponse, asked: LoadRulesAsked): boo
   if (method !== "GET" && method !== "PUT") return false;
   // 1. the right.
   if (!asked.has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });
-  // 2. the case's gate at the editor's level, and for the PUT the composite and drawn refusals after it.
+  // 2. the dataset's gate, and for the PUT the composite and drawn refusals after it.
   const opened = asked.visibleCase(asked.caseId);
-  if (opened === undefined || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { error: "investigation_not_found" });
-  if (opened.level === "viewer") return json(res, 403, { detail: VIEWER_WORDS });
+  if (opened === undefined || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "not_found" });
   if (method === "PUT") {
     if (person.datasetKind === "composite") return json(res, 409, { error: "composite_read_only", detail: COMPOSITE_CASE_WORDS });
     if (person.datasetKind === "drawn") {
@@ -152,7 +148,7 @@ export function answerLoadRules(res: ServerResponse, asked: LoadRulesAsked): boo
   const seen = new Set<string>();
   for (const check of checks) {
     const rule = byId.get(check.rule_id);
-    if (rule === undefined) return json(res, 422, { detail: { error: "checks_refused", message: `There is no rule “${check.rule_id}” in this case to attach.` } });
+    if (rule === undefined) return json(res, 422, { detail: { error: "checks_refused", message: `There is no rule “${check.rule_id}” to attach to this pipeline.` } });
     if (check.on_hit === "hold" && rule.trigger !== "pre_commit") {
       return json(res, 422, { detail: { error: "checks_refused", message: `“${rule.name}” runs after the load commits, so a hit cannot hold its rows.` } });
     }

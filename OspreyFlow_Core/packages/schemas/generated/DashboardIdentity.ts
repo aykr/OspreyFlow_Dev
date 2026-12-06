@@ -11,6 +11,7 @@ export type LastFailure = string | null;
 export type FailedAt = string | null;
 export type CasesPulled = number;
 export type RemovalPending = boolean;
+export type CasesRead = string[] | null;
 
 export interface DashboardIdentity {
   client_id: ClientId;
@@ -24,5 +25,6 @@ export interface DashboardIdentity {
   failed_at?: FailedAt;
   cases_pulled?: CasesPulled;
   removal_pending?: RemovalPending;
+  cases_read?: CasesRead;
   [k: string]: unknown;
 }

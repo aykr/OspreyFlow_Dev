@@ -34,6 +34,7 @@ import { SIDE_PANEL_IDS, SIDE_PANEL_ORDER_KEY, forgetSidePanelOrderForTest } fro
 import { attachPanelFrame, type PanelFrameRoot } from "./panelFrameAttach";
 import {
   FOLDED_PANELS_KEY,
+  SIDE_PANEL_HIDDEN_KEY,
   PANEL_ACTION_STORAGE,
   SIZE_WRITERS,
   SASH_LARGE_STEP,
@@ -261,11 +262,12 @@ describe("each of the ten actions changes the state as the spec table says", () 
 
 // ------------------------------------------------------------------------------------------------ a reload
 
-describe("a reload: what is kept in this browser survives, hide and show does not", () => {
-  it("the actions declared 'browser' are the order, the fold and the sizes, and the others are the hide and show", () => {
+describe("a reload: what is kept in this browser survives, the full width and the timeline's fold do not", () => {
+  it("the actions declared 'browser' are the side column's hide (the owner, 5 December 2026), the order, the fold and the sizes", () => {
     const browser = Object.entries(PANEL_ACTION_STORAGE).filter(([, kept]) => kept === "browser").map(([id]) => id);
     expect(browser.sort()).toEqual(
       [
+        "hide-and-show-the-side-panel-by-keyboard",
         "fold-a-side-panel-by-keyboard",
         "move-a-side-panel-up-and-down-by-keyboard",
         "move-a-side-panel-with-alt-arrows-by-keyboard",
@@ -303,15 +305,31 @@ describe("a reload: what is kept in this browser survives, hide and show does no
     expect([state.sideWidth, state.timelineHeight, state.panelHeights]).toEqual([420, 200, { metrics: 180 }]);
   });
 
-  it("hide and show is not stored: after a reload each panel is in its normal state, and nothing about it is in storage", () => {
+  it("the full width and the timeline's fold are not stored: after a reload they are in their normal state, and nothing about them is in storage", () => {
     const store = open();
-    store.actions.hideSidePanel();
     store.actions.showTimeline();
     store.actions.openSidePanelFullWidth();
     const written = [...(localStorage as unknown as MemoryStorage).items.entries()].map(([key, value]) => `${key}=${value}`).join("\n");
-    expect(written).not.toMatch(/collapsed|full|timelineOpen|sideMode|"open"/);
+    expect(written).not.toMatch(/full|timelineOpen|sideMode|"open"/);
     const state = reload().getState();
     expect([state.sideMode, state.timelineOpen]).toEqual(["normal", false]);
+  });
+
+  it("the side column's hide is kept in this browser (the owner, 5 December 2026): a reload opens it hidden, and Show is kept too", () => {
+    expect(SIDE_PANEL_HIDDEN_KEY).toBe("ospreyflow.side-panel-hidden");
+    const store = open();
+    store.actions.hideSidePanel();
+    expect(localStorage.getItem(SIDE_PANEL_HIDDEN_KEY)).toBe("true");
+    const hidden = reload();
+    expect(hidden.getState().sideMode).toBe("collapsed");
+    hidden.actions.showSidePanel();
+    expect(localStorage.getItem(SIDE_PANEL_HIDDEN_KEY)).toBe("false");
+    expect(reload().getState().sideMode).toBe("normal");
+  });
+
+  it("a stored hide that is not true or false is ignored: the column opens in its normal state", () => {
+    localStorage.setItem(SIDE_PANEL_HIDDEN_KEY, "collapsed please");
+    expect(reload().getState().sideMode).toBe("normal");
   });
 
   it("a hide and a reload do not lose the order, the fold or the sizes already kept", () => {
@@ -320,7 +338,17 @@ describe("a reload: what is kept in this browser survives, hide and show does no
     store.actions.setSideWidth(380);
     store.actions.hideSidePanel();
     const state = reload().getState();
-    expect([state.order[1], state.sideWidth, state.sideMode]).toEqual(["query-builder", 380, "normal"]);
+    expect([state.order[1], state.sideWidth, state.sideMode]).toEqual(["query-builder", 380, "collapsed"]);
+  });
+
+  it("Narrow sets the column to its 300px floor and back to its normal 340px, kept in this browser as a size", () => {
+    const store = open();
+    store.actions.toggleNarrow();
+    expect(store.getState().sideWidth).toBe(MIN_SIDE_WIDTH);
+    expect(reload().getState().sideWidth).toBe(MIN_SIDE_WIDTH);
+    const again = reload();
+    again.actions.toggleNarrow();
+    expect(again.getState().sideWidth).toBe(340);
   });
 });
 
@@ -1157,6 +1185,14 @@ describe("one writer: no entry point writes a size above the live limits, read s
       [`pointer: setSideWidth(${px})`, (s: Setup) => s.store.actions.setSideWidth(px)] as [string, (s: Setup) => void],
       [`pointer: setSideWidth(${px}, maxPx 9000)`, (s: Setup) => s.store.actions.setSideWidth(px, { maxPx: 9000 })],
     ]),
+    // ADR-082 Amendment 1: Narrow, once to the floor and once back; each call is a write held within the limits.
+    toggleNarrow: [
+      ["Narrow: to the floor", (s: Setup) => s.store.actions.toggleNarrow()],
+      ["Narrow: twice, back to the normal width", (s: Setup) => {
+        s.store.actions.toggleNarrow();
+        s.store.actions.toggleNarrow();
+      }],
+    ],
     setPanelHeight: [0, 120, 5000].flatMap((px) => [
       [`pointer: setPanelHeight(${px})`, (s: Setup) => s.store.actions.setPanelHeight("metrics", px)] as [string, (s: Setup) => void],
       [`pointer: setPanelHeight(${px}, maxPx 9000)`, (s: Setup) => s.store.actions.setPanelHeight("metrics", px, { maxPx: 9000 })],

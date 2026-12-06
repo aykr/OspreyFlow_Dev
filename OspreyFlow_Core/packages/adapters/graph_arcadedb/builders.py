@@ -1147,6 +1147,17 @@ def _audit_field(name: str, missing: str) -> str:
     )
 
 
+def render_items_by_load_gremlin(
+    access: AccessFilter, principal: Principal, dataset_id: str
+) -> str:
+    """`GraphPort.dataset_items_by_load` (FC15): the dataset's live nodes the reader may read, the
+    access step with the dataset asked as the reader's datasets (as `dataset_footprints` reads a
+    dataset), grouped by load in the store; nothing but each load's key and its count leaves it.
+    What no load wrote is the empty key."""
+    reader = principal.model_copy(update={"datasets": [dataset_id]})
+    return f"g.V().{access.gremlin_has_step(reader)}.group().by({_LOAD_KEY}).by(count())"
+
+
 def render_recent_loads_gremlin(access: AccessFilter, principal: Principal) -> tuple[str, str]:
     """`GraphPort.recent_loads` (ADR-100 Amendment 6): visible nodes, then visible links with both
     ends visible, each grouped by load with its count, newest `created_at` and recipe. The times are

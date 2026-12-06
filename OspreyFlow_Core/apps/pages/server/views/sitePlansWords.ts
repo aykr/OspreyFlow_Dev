@@ -17,8 +17,15 @@ import { formsASimpleQuadrilateral, planBearing } from "@ospreyflow/glass-shared
 /** The page's own keyboard actions (rule 13), each proved by `test/govuk/keyboard/sites.spec.ts`. A list of the page service's own, not a
  * `glass-shared` registry: every registry there must be proved by a workspace keyboard spec, and the workspace has no route for these. */
 export const SITE_PLAN_ACTIONS = [
+  // B2 FE8 (the final prototype's `mapx`): Add a site's four steps, and Choose a map.
+  "name-a-site-by-keyboard",
   "upload-a-site-plan-by-keyboard",
-  "place-a-control-point-by-keyboard",
+  "place-the-points-by-keyboard",
+  "place-the-corners-for-me-by-keyboard",
+  "check-the-fit-by-keyboard",
+  "choose-the-points-again-by-keyboard",
+  "save-the-site-by-keyboard",
+  "choose-a-map-by-keyboard",
   "draw-the-grid-by-keyboard",
   // GG5e2: the map's turn and tilt.
   "turn-to-the-plan-by-keyboard",
@@ -55,7 +62,8 @@ export const SITE_WORDS = {
   onlyPicture: "Only a PNG or JPEG picture can be a site plan.",
   tooLarge: (bytes: number): string => `The picture is too large: a site plan is at most ${(bytes / (1024 * 1024)).toLocaleString("en-GB", { maximumFractionDigits: 2 })} MB.`,
   tooMany: "Upload one picture at a time.",
-  noRight: "You may not change site plans: it needs the right to edit the graph.",
+  // ADR-112 Amendment 11: Add site plans, not Edit graph, adds and pins a site plan.
+  noRight: "You need the right “Add site plans” to add a site plan.",
   notEditor: "You may not change this case's site plans: it needs the case's Editor level.",
   uploadFailed: "The site plan could not be uploaded just now. Nothing was saved. Try again in a few minutes.",
   title: (label: string): string => `Site plan: ${label}`,

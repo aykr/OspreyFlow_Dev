@@ -42,7 +42,8 @@ describe("the way from a drawn boundary to who was near (batch 7, piece 4)", () 
     const near = await follow(drawn, DRAW_WORDS.near);
     expect(near.status).toBe(200);
     expect(near.url).toBe(NEAR_PATH);
-    expect(words(doc(near.html).querySelector("h1"))).toBe(NEAR_WORDS.title);
+    // FE1 (the owner's ruling (b)): the near page is the map's view, so its own heading is the h2 after the case's header.
+    expect(words(doc(near.html).querySelector("main .app-case-header ~ h2, main .app-case-header ~ * h2"))).toBe(NEAR_WORDS.title);
   }, 30_000);
 
   it("NL2: no boundary, or a boundary that is not one, offers no way on", async () => {

@@ -11,8 +11,8 @@
  *  - **C2 bands**: no `govuk-notification-banner` (it drew "Where you are" as a blue band); no element drawn in link blue (#1d70b8) wider
  *    than 200px, as a ground or as a rule of 4px or more on any side (a side stripe too).
  *  - **C3 primary**: at most one primary (green) GOV.UK button in each working area (the context bar, or the nearest `section`, `details`,
- *    `aside` or `[data-working-area]`, else `main`); the context bar's Search is secondary (on the case's search page, whose own form is
- *    the search, the bar draws none).
+ *    `aside` or `[data-working-area]`, else `main`); the Search is the service navigation's (FE1, R96) and secondary (on the case's
+ *    search page, whose own form is the search, the frame draws none).
  *  - **C4 text**: reading text (a paragraph, list item or label in `main`, outside a dense area) is 19px at 641px and wider; every text
  *    size drawn is 16px or a GOV.UK heading size (19, 24, 27, 36, 48). The AI mark is a mark, not text (the sketch draws it at 11px).
  *  - **C5 links**: every link is link blue, or the visited colour, except what the sketch draws otherwise (the Generic header's home link,
@@ -24,7 +24,10 @@
  *    light grey, the page's own place current (when the caller names it), bold and black with a 4px black underline, and first in "Where
  *    you are"; each box in the context bar labelled where it is seen; each layer at the sketch's height (strip 29, Generic header 40,
  *    navigation 49, phase banner 41, context bar 51, footer 51px, within 2px); the phase banner's own tag and no link; the context bar
- *    says "Where you are:"; the footer light grey with no blue rule.
+ *    says "Where you are:" and holds no search box (FE1); each search box of the frame labelled where it is seen; the footer light grey
+ *    with no blue rule.
+ *  - **P pinned (FE1; R96: "marking strip and that row pinned")**: the marking strip and the service navigation stay at the window's top
+ *    as the page scrolls, the navigation directly under the strip.
  *
  * The checks read only what the browser computed and the markup's own classes, so a planted page of a defect's shape fails them the
  * same way the real page would (`frame-layers.test.ts`, FX0: rule 15).
@@ -75,6 +78,13 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       const found: string[] = [];
       const say = (check: string, what: string): void => void found.push(`${check}: ${what}`);
       const text = (el: Element | null): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+      // What a screen reader says of an element: its words less any part hidden from it (the header's decorative initials box).
+      const spoken = (el: Element | null): string => {
+        if (el === null) return "";
+        const copy = el.cloneNode(true) as Element;
+        copy.querySelectorAll("[aria-hidden='true']").forEach((hidden) => hidden.remove());
+        return text(copy);
+      };
       const own = (el: Element): string =>
         Array.from(el.childNodes)
           .filter((n) => n.nodeType === Node.TEXT_NODE)
@@ -123,7 +133,7 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       const generic = document.querySelector(".govuk-generic-header");
       if (generic !== null) {
         const links = Array.from(generic.querySelectorAll("a, button"));
-        if (links.length !== 1 || links[0]?.getAttribute("href") !== "/") say("C1", `the Generic header holds ${links.map((l) => `"${text(l)}"`).join(", ") || "no link"}: it holds its one home link and nothing else`);
+        if (links.length !== 1 || links[0]?.getAttribute("href") !== "/") say("C1", `the Generic header holds ${links.map((l) => `"${spoken(l)}"`).join(", ") || "no link"}: it holds its one home link and nothing else`);
       }
       const nav = document.querySelector(".govuk-service-navigation");
       if (nav !== null) {
@@ -164,12 +174,13 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
         if (area.matches(".app-context-bar")) say("C3", `the context bar has a primary button: ${buttons.map((b) => `"${text(b)}"`).join(", ")}`);
         else if (buttons.length > 1) say("C3", `${where(area)} has ${buttons.length} primary buttons: ${buttons.map((b) => `"${text(b)}"`).join(", ")}`);
       }
-      // Inside a case the bar's Search is the case's search form's button; outside one, a link to the case list drawn as a button.
-      const search = document.querySelector(".app-context-bar form[role='search'] button, .app-context-bar a.app-context-bar__search");
-      // The case's search page is the one page whose own form is the search: the bar draws no second box there (no two fields share a label).
-      if (search === null && document.querySelector("main form[action='/cases/search']") === null) say("C3", "the context bar has no Search");
+      // FE1 (R96: "Search in the service navigation row"): the Search is the service navigation's, before Your account. Inside a case it
+      // is the case's search form's button; outside one, the search of your cases.
+      const search = document.querySelector(".govuk-service-navigation form[role='search'] button");
+      // The case's search page is the one page whose own form is the search: the frame draws no second box there (no two fields share a label).
+      if (search === null && document.querySelector("main form[action='/cases/search']") === null) say("C3", "the service navigation has no Search");
       else if (search === null) void 0;
-      else if (!search.matches(".govuk-button--secondary")) say("C3", "the context bar's Search is not secondary");
+      else if (!search.matches(".govuk-button--secondary")) say("C3", "the service navigation's Search is not secondary");
 
       // ------------------------------------------------------------------------------------------------ C4: text sizes
       const MARK = ".app-ai-mark, .ofx-ai";
@@ -271,11 +282,17 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
         const f = getComputedStyle(footer);
         if (f.backgroundColor !== a.GREY) say("L", `the footer's ground is ${f.backgroundColor}, not light grey`);
       }
-      // Each box in the context bar has a label a sighted person sees (review S1, WCAG 2.2 3.3.2): a visually hidden label is not one.
-      if (bar !== null) {
-        for (const box of Array.from(bar.querySelectorAll("input:not([type='hidden'])"))) {
-          const label = box.id === "" ? null : bar.querySelector(`label[for='${box.id}']`);
-          if (label === null || !seen(label) || label.matches(".govuk-visually-hidden")) say("L", `the context bar's box ${box.id || "(no id)"} has no label one can see`);
+      // FE1 (R96): no search in the context bar; it holds "Where you are" and, in a case, Ask AI.
+      if (bar !== null && bar.querySelector("form[role='search'], input:not([type='hidden'])") !== null) say("L", "the context bar has a search box: Search is the service navigation's (R96)");
+      // Each search box of the frame has a label a sighted person sees (review S1, WCAG 2.2 3.3.2): a visually hidden label is not one.
+      for (const [holder, said] of [
+        [bar, "the context bar"],
+        [nav, "the service navigation"],
+      ] as const) {
+        if (holder === null) continue;
+        for (const box of Array.from(holder.querySelectorAll("input:not([type='hidden'])"))) {
+          const label = box.id === "" ? null : holder.querySelector(`label[for='${box.id}']`);
+          if (label === null || !seen(label) || label.matches(".govuk-visually-hidden")) say("L", `${said}'s box ${box.id || "(no id)"} has no label one can see`);
         }
       }
       // Each layer at the sketch's height (FRAME_SKETCH_v3's drawn frames, measured at 1280 and 1440: review S7), within 2px.
@@ -292,6 +309,27 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
         if (el === null) continue;
         const h = Math.round(el.getBoundingClientRect().height);
         if (Math.abs(h - want) > 2) say("L", `${name} is ${h}px tall, not the sketch's ${want}px`);
+      }
+
+      // ------------------------------------------------------------------------------------------------ P: pinned (FE1, R96)
+      // The marking strip and the service navigation stay at the top of the window as the page scrolls; the black header goes under the
+      // strip. Read from the computed style, then, where the page is taller than the window, from where the two are once scrolled.
+      if (strip !== null && nav !== null) {
+        // Pinned is its region's, the strip's wrapper and a child of the body: a sticky strip inside a wrapper of its own height never sticks.
+        const region = strip.parentElement?.closest("[aria-label='Protective marking']") ?? strip;
+        const ss = getComputedStyle(region);
+        if (ss.position !== "sticky" || ss.top !== "0px") say("P", `the marking strip is ${ss.position} at top ${ss.top}, not pinned at the top`);
+        const holder = nav.closest("header") ?? nav;
+        if (!["sticky", "fixed"].includes(getComputedStyle(holder).position) && !["sticky", "fixed"].includes(getComputedStyle(nav).position)) say("P", "the service navigation is not pinned");
+        const room = document.documentElement.scrollHeight - window.innerHeight;
+        if (room > 200) {
+          window.scrollTo(0, room);
+          const s = strip.getBoundingClientRect();
+          const n = nav.getBoundingClientRect();
+          if (Math.abs(s.top) > 1) say("P", `scrolled, the marking strip is at ${Math.round(s.top)}px, not the window's top`);
+          if (Math.abs(n.top - s.bottom) > 1) say("P", `scrolled, the service navigation is at ${Math.round(n.top)}px, not under the strip (${Math.round(s.bottom)}px)`);
+          window.scrollTo(0, 0);
+        }
       }
       return found;
     }, args);

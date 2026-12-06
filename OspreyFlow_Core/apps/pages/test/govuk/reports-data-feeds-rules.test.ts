@@ -62,7 +62,7 @@ describe("Data feeds against the UX rows (batch 4, R1)", () => {
   it("RDF4: no feeds says what to do next, linked: load data for this case", async () => {
     const page = await openPage(at("case-quiet"), { recording: REC });
     expect(page.status).toBe(200);
-    expect(emptyNext(page.html, "No pipeline loads into this case's data yet.")).toBe("/studio?case=case-quiet");
+    expect(emptyNext(page.html, "No pipeline loads into this case's data yet.")).toBe("/studio"); // Load data carries no case (R102, FC14)
   });
 
   it("RDF5: the Reports places are drawn, Data feeds the place the person is on, and Figures and the way back work with scripts off", async () => {

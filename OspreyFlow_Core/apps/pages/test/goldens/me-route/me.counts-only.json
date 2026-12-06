@@ -8,7 +8,8 @@
         "receivable_handling_codes": [],
         "roles": [
           "data_engineer"
-        ]
+        ],
+        "welcome_seen": null
       },
       "method": "GET",
       "path": "/v1/me",
@@ -17,9 +18,16 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "accept_types",
           "add_ingest_files",
+          "add_site_plans",
           "create_case",
           "decide_held_rows",
           "deploy_rules",

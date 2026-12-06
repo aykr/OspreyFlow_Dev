@@ -6,9 +6,10 @@ The real app and the real `get_principal` run; the token resolver, the cases and
 in. What a mistake would do, and the case that catches it:
 - a person who may not load screening lists naming, importing, scheduling or reading the
   deployment's lists — `test_the_deployment_lists_are_for_whoever_may_load_screening_lists`;
-- a subscription made, read or withdrawn for a dataset none of the person's cases loads into, or
-  another unit's — told 404 as a missing dataset is —
-  `test_a_dataset_s_subscriptions_are_reached_only_through_its_own_gate`;
+- a subscription made, read or withdrawn for another unit's dataset — told 404 as a missing
+  dataset is — or refused to an engineer of the dataset's unit none of whose cases loads into it
+  (R90, R102) —
+  `test_a_dataset_s_subscriptions_are_reached_by_its_units_engineers_and_by_no_other_unit`;
 - a subscription by a list's name instead of its id —
   `test_a_subscription_names_a_list_by_its_id_never_its_name`;
 - a dataset offered a list it does not subscribe to, or another dataset's own list —
@@ -53,6 +54,7 @@ CASES = {
     "eng-1": {"case-a": ["ds-a"], "case-c": ["ds-c"]},
     "aut-1": {"case-n": ["ds-a"]},
     "ana-1": {"case-y": ["ds-a"]},
+    # Loads into ds-x, reads ds-a second: ds-a is theirs all the same, as of its unit (R90, R102).
     "read-1": {"case-r": ["ds-x", "ds-a"]},
     "str-1": {"case-s": ["ds-s"]},
     "adm-1": {},
@@ -194,21 +196,32 @@ def test_a_location_outside_the_ingest_folder_is_refused_on_naming(world: Simple
     assert missing.status_code == 404
 
 
-def test_a_dataset_s_subscriptions_are_reached_only_through_its_own_gate(
+def test_a_dataset_s_subscriptions_are_reached_by_its_units_engineers_and_by_no_other_unit(
     world: SimpleNamespace,
 ) -> None:
+    """Load data opens on a dataset of the person's unit, never through a case (R90, R102): the
+    reader, of ds-a's unit, whose one case loads into ds-x, reads and changes ds-a's subscriptions;
+    another unit's engineer is answered as a missing dataset is, and nothing changes."""
     list_id = _imported(world)
     url = f"/v1/datasets/ds-a/screening-subscriptions/{list_id}"
     assert world.client.put(url, headers=_as("engineer")).status_code == 200
-    for person, expected in (("stranger", 404), ("reader", 404), ("analyst", 403)):
+    for person, expected in (("stranger", 404), ("analyst", 403)):
         reads = world.client.get("/v1/datasets/ds-a/screening-subscriptions", headers=_as(person))
         puts = world.client.put(url, headers=_as(person))
         deletes = world.client.delete(url, headers=_as(person))
         assert (reads.status_code, puts.status_code, deletes.status_code) == (expected,) * 3, person
+    assert world.lists._subscriptions["ds-a"] == {list_id}
     missing = world.client.get("/v1/datasets/no-such/screening-subscriptions",
                                headers=_as("stranger"))  # fmt: skip
     other = world.client.get("/v1/datasets/ds-a/screening-subscriptions", headers=_as("stranger"))
-    assert missing.json() == other.json()
+    assert (missing.status_code, missing.json()) == (other.status_code, other.json())
+    # Of the unit, with no case loading into ds-a: reached (it was 404 under the case-only reach).
+    mine = world.client.get("/v1/datasets/ds-a/screening-subscriptions", headers=_as("reader"))
+    assert mine.status_code == 200 and mine.json()["subscribed"] == [list_id], mine.text
+    off = world.client.delete(url, headers=_as("reader"))
+    assert off.status_code == 200 and off.json()["subscribed"] == [], off.text
+    on = world.client.put(url, headers=_as("reader"))
+    assert on.status_code == 200 and on.json()["subscribed"] == [list_id], on.text
     held = world.client.get("/v1/datasets/ds-a/screening-subscriptions", headers=_as("author"))
     assert held.status_code == 200 and held.json()["subscribed"] == [list_id]
     gone = world.client.delete(url, headers=_as("author"))
@@ -246,7 +259,8 @@ def test_a_dataset_is_offered_only_its_own_and_its_subscribed_lists(world: Simpl
     offered_c = world.client.get("/v1/datasets/ds-c/reference-lists/offered",
                                  headers=_as("engineer"))  # fmt: skip
     assert [o["name"] for o in offered_c.json()] == ["number_owners"]
-    for person, expected in (("stranger", 404), ("reader", 404), ("analyst", 403)):
+    # The reader is of ds-a's unit, with no case loading into it: reached all the same (R90, R102).
+    for person, expected in (("stranger", 404), ("reader", 200), ("analyst", 403)):
         got = world.client.get("/v1/datasets/ds-a/reference-lists/offered", headers=_as(person))
         assert got.status_code == expected, person
     assert "offered_reference_lists" in world.audit.actions()
@@ -275,10 +289,15 @@ def test_a_dataset_s_own_list_is_imported_from_its_own_files(world: SimpleNamesp
     assert done.status_code == 200 and done.json()["version"] == 1, done.text
     again = world.client.post(url, json={"location": own}, headers=_as("author"))
     assert again.json()["outcome"] == "unchanged" and again.json()["version"] == 1
-    for person, expected in (("stranger", 404), ("reader", 404), ("analyst", 403)):
+    for person, expected in (("stranger", 404), ("analyst", 403)):
         got = world.client.post(url, json=first, headers=_as(person))
         assert got.status_code == expected, person
     assert world.audit.actions().count("import_dataset_own_list") == 2
+    # The reader is of ds-a's unit, with no case loading into it: reached all the same (R90, R102).
+    theirs_too = world.client.post(url, json={"location": own}, headers=_as("reader"))
+    assert theirs_too.status_code == 200, theirs_too.text
+    assert theirs_too.json()["outcome"] == "unchanged"
+    assert world.audit.actions().count("import_dataset_own_list") == 3
 
 
 def test_a_source_author_sees_what_a_list_is_never_where_or_whose_it_is(

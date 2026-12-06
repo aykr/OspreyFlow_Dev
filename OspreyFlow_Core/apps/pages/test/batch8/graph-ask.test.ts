@@ -11,6 +11,10 @@
  *  - the answer's "Show on the graph" not marking its items on the graph                                              -> B8G4
  *  - a person without ask_model offered the form, or not told which right it needs (REQ-044)                           -> B8G5
  *  - an address asking anything else of Ask (a typo, twice) quietly drawn                                              -> B8G6
+ *  PV-ASK (the owner, 6 December ~12:05; the conductor, 12:13):
+ *  - a question asked beside the graph reading the whole case's search, not what the graph holds (spec 08 GA1b)       -> B8G7
+ *  - the panel not marked for the frame to open, or its question box not taking focus with scripts off               -> B8G8
+ *  - the rights unread, or no model set up for the case, and the panel saying nothing about asking                   -> B8G9
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,6 +32,11 @@ const GRAPH = "/cases/graph?case=c-harbour";
 const OPEN = `${GRAPH}&ask=open`;
 const docOf = (html: string): Document => new JSDOM(html).window.document;
 const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const ENGINES = "GET /v1/investigations/c-harbour/models/engines";
+const answering = (request: string, status: number, body: unknown): Recording => {
+  const base = recording("batch8-graph-ask");
+  return { ...base, answers: base.answers.map((a) => (a.request === request ? { ...a, status, body } : a)) };
+};
 const withRights = (...held: string[]): Recording => {
   const base = recording("batch8-graph-ask");
   return { ...base, answers: base.answers.map((a) => (a.request === "GET /v1/me/rights" ? { ...a, body: { rights: held } } : a)) };
@@ -37,7 +46,8 @@ describe("Ask beside the graph (R50 B, F)", () => {
   it("B8G1: on the graph page, the bar's 'Ask AI about this case' opens Ask beside the graph", async () => {
     const page = await openPage(GRAPH, { recording: "batch8-graph-ask" });
     const ask = Array.from(docOf(page.html).querySelectorAll("a")).find((a) => words(a).endsWith("Ask AI about this case"));
-    expect(ask?.getAttribute("href")).toBe("/cases/graph?case=c-harbour&ask=open#graph-ask");
+    // PV-ASK: no fragment, which would stop the question's `autofocus` (B8G8; `scripts-off/graph-batch8.spec.ts` B8S-ASK).
+    expect(ask?.getAttribute("href")).toBe("/cases/graph?case=c-harbour&ask=open");
   });
 
   it("B8G-AI: opened, the panel draws the sentence that answers are suggested by AI, and the bar's Ask link is described by it (owner, 12:21, point 2)", async () => {
@@ -90,6 +100,45 @@ describe("Ask beside the graph (R50 B, F)", () => {
     expect(ask?.querySelector("textarea")).toBeNull();
     expect(words(ask)).toContain(rightName("ask_model"));
     await checkPage(page);
+  });
+
+  it("B8G7: a question asked beside the graph reads Everything on the graph (read_from graph); one asked on the Ask page, the whole case", async () => {
+    const beside = await openPage(OPEN, { recording: "batch8-graph-ask" });
+    await submit(beside, { button: "Ask" }, { question: "Who is connected to Fenwick Moor Prison?" });
+    const sent = beside.conduit.sent.filter((s) => s.request === "POST /v1/investigations/c-harbour/questions");
+    expect(sent.map((s) => JSON.parse(s.body))).toEqual([{ question: "Who is connected to Fenwick Moor Prison?", read_from: "graph" }]);
+    const own = await openPage("/cases/ask?case=c-harbour", { recording: "batch8-graph-ask" });
+    await submit(own, { button: "Ask" }, { question: "Who is connected to Fenwick Moor Prison?" });
+    const asked = own.conduit.sent.filter((s) => s.request === "POST /v1/investigations/c-harbour/questions");
+    expect(asked.map((s) => JSON.parse(s.body))).toEqual([{ question: "Who is connected to Fenwick Moor Prison?", read_from: "case" }]);
+  });
+
+  it("B8G8: opened, the panel is marked for the frame to open (data-open-asked) and its question box takes focus, scripts off too", async () => {
+    const page = await openPage(OPEN, { recording: "batch8-graph-ask" });
+    const doc = docOf(page.html);
+    expect(doc.querySelector("#graph-ask")?.hasAttribute("data-open-asked")).toBe(true);
+    expect(doc.querySelector("#graph-ask-question")?.hasAttribute("autofocus")).toBe(true);
+    expect(doc.querySelectorAll("[autofocus]")).toHaveLength(1);
+    // Closed, nothing is marked and nothing takes focus.
+    const closed = docOf((await openPage(GRAPH, { recording: "batch8-graph-ask" })).html);
+    expect(closed.querySelectorAll("[data-open-asked], [autofocus]")).toHaveLength(0);
+  });
+
+  it("B8G9: the rights unread, the case's models unread, or no model set up: the panel says so in words, never nothing, and offers no form", async () => {
+    const cases: [Recording, string][] = [
+      [answering("GET /v1/me/rights", 500, { detail: "down" }), ASK_BESIDE_WORDS.mayUnread],
+      [answering(ENGINES, 500, { detail: "down" }), ASK_BESIDE_WORDS.modelUnread],
+      [answering(ENGINES, 200, { engines: [] }), ASK_BESIDE_WORDS.noModel],
+      [answering(ENGINES, 200, { engines: [{ name: "gemini", label: "Gemini", roles: ["extraction"], default_for: [], privacy_contract: false, available: false, reason: "The case's data may not leave the deployment." }] }), ASK_BESIDE_WORDS.noModel],
+    ];
+    for (const [given, said] of cases) {
+      const page = await openPage(OPEN, { recording: given });
+      expect(page.status).toBe(200);
+      const ask = docOf(page.html).querySelector("#graph-ask");
+      expect(ask?.querySelector("textarea")).toBeNull();
+      expect(words(ask)).toContain(said);
+      await checkPage(page);
+    }
   });
 
   it("B8G6: any other ask of Ask (a typo, or twice) is the one 404, and nothing is opened", async () => {

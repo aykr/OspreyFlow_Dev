@@ -2,8 +2,8 @@
  * A source's governance and its default marking, edited by form on the GOV.UK tree's Sources place (slice IS5b3; ADR-140 decision 7,
  * Amendments 4 and 19, SE2's marking rule; FUNCTIONS row `studio-sources`; scenario SN23 to SN32). Part of `studioSources.ts`'s page:
  *
- *   GET  /studio/sources?case=<case>&source=<id>&edit=governance        the governance form, filled as stored
- *   GET  /studio/sources?case=<case>&source=<id>&edit=default-marking   the default marking's radios
+ *   GET  /studio/sources?dataset=<dataset>&source=<id>&edit=governance        the governance form, filled as stored
+ *   GET  /studio/sources?dataset=<dataset>&source=<id>&edit=default-marking   the default marking's radios
  *   POST /studio/sources   `action` governance or default-marking       the edit: `PATCH …/governance` or `PUT …/default-marking`
  *
  * Every read and write is made as the person and the Conduit authorises each (rules 3 and 4); the rights the words say are the route's,
@@ -52,7 +52,7 @@ interface EditView {
   yours: string[];
 }
 
-const sourceHref = (caseId: string, sourceId: string): string => `/studio/sources?${new URLSearchParams({ case: caseId, source: sourceId }).toString()}`;
+const sourceHref = (datasetId: string, sourceId: string): string => `/studio/sources?${new URLSearchParams({ dataset: datasetId, source: sourceId }).toString()}`;
 
 async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Reply | undefined> {
   try {
@@ -64,7 +64,7 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
 }
 
 function bare(frame: Frame, kind: EditView["kind"], sourceId: string, problem: string[] | null): EditView {
-  return { kind, problem, sourceId, name: "", back: sourceHref(frame.caseId ?? "", sourceId), form: null, markings: [], codes: [], why: null, yours: [] };
+  return { kind, problem, sourceId, name: "", back: sourceHref(frame.datasetId ?? "", sourceId), form: null, markings: [], codes: [], why: null, yours: [] };
 }
 
 function render(req: Request, res: Response, frame: Frame, view: EditView, status = 200): void {
@@ -115,9 +115,8 @@ export async function showEdit(
   }
   const clearance = meReply?.status === 200 && typeof (meReply.json as { clearance?: unknown })?.clearance === "string" ? ((meReply.json as { clearance: string }).clearance) : null;
   const current = typeof s.handling["classification"] === "string" ? (s.handling["classification"] as string) : null;
-  const caseId = frame.caseId as string;
   const stored = governanceFormOf(s.handling, s.legal_basis, s.refresh as unknown as Record<string, unknown>);
-  const base = { ...bare(frame, what, sourceId, over.problem ?? null), name: s.name, back: sourceHref(caseId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
+  const base = { ...bare(frame, what, sourceId, over.problem ?? null), name: s.name, back: sourceHref(datasetId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
   if (what === "governance") {
     const form = over.form ?? stored;
     render(
@@ -170,7 +169,6 @@ function yoursOf(form: GovernanceForm, stored: GovernanceForm): string[] {
 export async function editPost(req: Request, res: Response, frame: Frame, sourceId: string, what: EditWhat, fields: Record<string, string>): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const datasetId = frame.datasetId as string;
-  const caseId = frame.caseId as string;
   const base = v1("datasets", datasetId, "sources", sourceId);
   const form = governanceFormFrom(fields);
   let reply: Reply | undefined;
@@ -198,7 +196,7 @@ export async function editPost(req: Request, res: Response, frame: Frame, source
   if (edited !== undefined && typeof edited.source?.version === "number") {
     const flagged = Array.isArray(edited.needs_attention) ? edited.needs_attention.filter((x): x is string => typeof x === "string") : [];
     req.session.sourceChanged = { datasetId, sourceId, words: GOVERNANCE_WORDS.saved(edited.source.version, flagged) };
-    res.redirect(303, sourceHref(caseId, sourceId));
+    res.redirect(303, sourceHref(datasetId, sourceId));
     return;
   }
   const said = reply?.json as { error?: unknown; problems?: unknown; detail?: unknown } | undefined;

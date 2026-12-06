@@ -20,7 +20,7 @@ export const SUPER_USER = ["analyst", "data_engineer", "rule_author"];
 /** The rights only their holder may give (`schemas.rights.ADMINISTRATION_RIGHTS`, ADR-145 Amendment 5;
  * `test_admin_giver_rights.py` holds this list to it). Every other right is given freely. */
 export const ADMINISTRATION_RIGHTS = [
-  "administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology",
+  "administer_system", "manage_people", "manage_organisation", "manage_dashboards", "operate_schedules", "manage_ontology",
   "manage_geospatial", "read_audit", "read_export_ledger", "manage_models",
 ] as const;  // prettier-ignore
 const ADMINISTRATION = new Set<string>(ADMINISTRATION_RIGHTS);

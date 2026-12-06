@@ -341,7 +341,7 @@ def test_what_is_not_a_whole_number_above_zero_is_refused_in_words(value: Any) -
 def test_the_setting_is_refused_where_the_database_is_not_rendered(raw: dict[str, Any]) -> None:
     said = _refusal(_with(raw, postgres_max_connections=900))
     assert (
-        "this profile's database is not rendered by OspreyFlow: set max_connections where the "
+        "this profile's database is not rendered by the service: set max_connections where the "
         "database is run"
     ) in said
     assert "resources.postgres_max_connections" in said
@@ -352,7 +352,7 @@ def test_the_setting_is_refused_where_the_database_is_not_rendered(raw: dict[str
 def test_a_small_on_a_managed_database_is_refused_too() -> None:
     managed = {**SMALL, "external": {"postgres": {"host": "db.example.org"}}}
     said = _refusal(_with(managed, postgres_max_connections=900))
-    assert "not rendered by OspreyFlow" in said and "where the database is run" in said
+    assert "not rendered by the service" in said and "where the database is run" in said
 
 
 # ---- the floor follows what it is made of -----------------------------------------------------

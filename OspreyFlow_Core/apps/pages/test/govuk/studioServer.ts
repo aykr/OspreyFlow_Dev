@@ -18,27 +18,64 @@ import type { Assets } from "./helpServer.js";
 
 export const OTHER_CASE = "case-other";
 export const OTHER_DATASET_NAME = "Second dataset (synthetic)";
+export const OTHER_DATASET = "second-ds";
 
-/** The frame's stops, in the page's own order: the skip link, the sign-out, the switch, the help, the reminder, the five places. */
+/** The strip's stops (FE9): the five steps, the fifth the provenance report's page (FC15). */
+export const STRIP_STOPS: readonly string[] = [
+  "a: Domain model",
+  "a: Sources and pipelines",
+  "a: Runs, releases and lists",
+  "a: Review submitted data",
+  "a: Provenance report",
+];
+
+/** The side navigation's stops (FE9): the pages this tree serves, in the prototype's groups. */
+export const LEAF_STOPS: readonly string[] = [
+  "a: The model: draft and make live ↗",
+  "a: Proposals and versions",
+  "a: Sources",
+  "a: The dataset map ↗",
+  "a: Connect a source",
+  "a: Cloud storage and other services",
+  "a: Pipeline editor ↗",
+  "a: Test before loading",
+  "a: Load rules",
+  "a: Deploy and run now",
+  "a: Runs",
+  "a: Held rows",
+  "a: Releases",
+  "a: Reference lists",
+  "a: Screening lists",
+  "a: Promotions from cases",
+  "a: Drawn merges",
+];
+
+/** The side navigation's stops on a page that is one of its leaves: the open one is marked and not a link, so not a stop. */
+export const leafStopsBut = (open: string): string[] => LEAF_STOPS.filter((stop) => stop.replace(" ↗", "") !== `a: ${open}`);
+
+/** The frame's stops, in the page's own order: the skip link, the sign-out, the strip's steps (FE9), the switch, the help, the
+ * reminder, then the side navigation's leaves (FE9: the pages served; the strip's fifth step has no page yet). */
 export const FRAME_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
+  // The frame's search of your cases, in the service navigation row before the account (FE1, R96): `helpServer.ts`'s `tabOrder` names
+  // a field by its aria-label or text, so none.
+  "input: ", "button: Search",
   "a: Your account",
-  // The context bar's search of your cases: `helpServer.ts`'s `tabOrder` names a field by its aria-label or text, so none.
-  "button: Sign out", "input: ", "button: Search",
+  "button: Sign out", "a: Load data",
+  // The strip (FE9), first in the main landmark.
+  ...STRIP_STOPS,
+  // The side navigation (FE9), the pages this tree serves, in the prototype's groups.
+  ...LEAF_STOPS,
+  // FE9: the frame's own parts, beside the side navigation, after it.
   // Two datasets: the switch's radios (batch 1, slice 14; REQ-006), one stop at the chosen one (named by its text, which an input
   // has none of: its label is proved by `studio-frame.test.ts` SF2), and its grey button.
   "input: ",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
-  "a: 2 proposed link types wait for you on the Model tab.",
-  "a: 1 Model · 2 proposed",
-  "a: 2 Sources",
-  "a: 3 Pipelines",
-  "a: 4 Runs",
-  "a: 5 Releases",
+  "a: 2 proposed link types wait for you in Proposals and versions.",
   ...FOOTER_TAB_STOPS,
 ];
 
@@ -52,7 +89,7 @@ export async function withStudio(
   over: Partial<Person> = {},
 ): Promise<void> {
   const me = person({
-    cases: [caseRow(), caseRow({ id: OTHER_CASE, name: "Other work", datasets: [OTHER_DATASET_NAME], dataset_ids: ["second-ds"] })],
+    cases: [caseRow(), caseRow({ id: OTHER_CASE, name: "Other work", datasets: [OTHER_DATASET_NAME], dataset_ids: [OTHER_DATASET] })],
     proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }],
     roles: ["data_engineer"],
     ...over,
@@ -88,9 +125,9 @@ export async function withStudio(
   }
 }
 
-export async function openStudio(page: Page, base: string, path = `/studio?case=${CASE_ID}`): Promise<void> {
+export async function openStudio(page: Page, base: string, path = `/studio?dataset=${DATASET}`): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}${path}`);
 }
 
-export { CASE_ID };
+export { CASE_ID, DATASET };

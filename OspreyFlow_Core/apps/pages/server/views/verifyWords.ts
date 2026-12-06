@@ -108,10 +108,10 @@ export const VERIFY_WORDS = {
   run: "Run the test",
   choose: "Choose a pipeline to test:",
   noPipelines: "No pipeline loads into this dataset yet.",
-  noDataset: "This case loads into no dataset, so it has no pipelines.",
+  noDataset: "No dataset is open, so there are no pipelines to show.",
   rowsRead: (n: number, whole: boolean) => `${n} row(s) read${whole ? " — the whole source." : " — the source has more rows than were verified."}`,
   deduplicated: (n: number) => `${n} deduplicated`,
-  alreadyLoaded: (n: number) => `${n} ${n === 1 ? "row" : "rows"} already loaded into this case, would be skipped`,
+  alreadyLoaded: (n: number) => `${n} ${n === 1 ? "row" : "rows"} already loaded into this dataset, would be skipped`,
   masked:
     "You aren't cleared for this source's handling marking, so every value this run would create is shown shape-masked — a referenced existing node's own values are unaffected, since your clearance already governs whether you can see it at all.",
   entities: "Entities",

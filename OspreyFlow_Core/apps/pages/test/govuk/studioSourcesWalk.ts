@@ -14,10 +14,10 @@ import { ALL_RIGHTS, CASE_ID, DATASET, caseRow } from "../support/studioWorld.js
 import { focusedName, mapTabOrder } from "./studioDatasetMapWalk.js";
 import { seedGovernance } from "./sourceGovernanceConduit.js";
 import { FILES_CONNECTION, seedRegister } from "./sourceRegisterConduit.js";
-import { openStudio } from "./studioServer.js";
+import { STRIP_STOPS, leafStopsBut, openStudio } from "./studioServer.js";
 import { SOURCES, seed, source } from "./studioSourcesConduit.js";
 
-export const PATH = `/studio/sources?case=${CASE_ID}`;
+export const PATH = `/studio/sources?dataset=${DATASET}`;
 
 /** One case, no proposals (so no reminder), and two registered sources of its dataset. */
 export const SOURCES_PERSON: Partial<Person> = { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES() };
@@ -52,21 +52,22 @@ export const SOURCES_TAB_ORDER = [
   "a: Home",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
+  "input: Search your cases", "button: Search",
   "a: Your account",
-  "button: Sign out", "input: Search your cases", "button: Search",
+  "button: Sign out", "a: Load data",
+  // The strip (FE9), first in the main landmark.
+  ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).
+  // The side navigation (FE9), this page its open leaf.
+  ...leafStopsBut("Sources"),
+  // FE9: the frame's own parts, beside the side navigation, after it.
   "summary: Roles, teams and Authors",
-  "a: 1 Model",
-  "a: 2 Sources",
-  "a: 3 Pipelines",
-  "a: 4 Runs",
-  "a: 5 Releases",
   "a: Call records 2026",
   "a: Subscribers",
   "a: Register a source",
   "a: Screening lists",
   "a: Start a pipeline from a file",
-  "a: Add files",
+  // (No "Add files": that form is a case's, and Load data reads no case: R102, FC14.)
   ...FOOTER_TAB_STOPS,
 ];
 
@@ -85,14 +86,14 @@ const banner = (page: Page) => page.locator("main .govuk-notification-banner__co
 /** From the frame, Tab to the Sources tab and press Enter: the page opens with the table, and its stops are in order. */
 export async function opensSourcesByKeyboard(page: Page, base: string): Promise<void> {
   await openStudio(page, base);
-  await tabTo(page, "a: 2 Sources");
+  await tabTo(page, "a: Sources and pipelines");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${base}${PATH}`);
   const table = page.getByRole("table", { name: "Source tables" });
   await expect(table).toBeVisible();
   await expect(table.getByRole("rowheader")).toHaveText(["Call records 2026", "Subscribers"]);
   await expect(table.getByRole("columnheader")).toHaveText(["Source", "File", "Marking", "Legal basis", "Version", "Refresh"]); // Refresh: batch 1, slice 7
-  await expect(page.getByRole("link", { name: "2 Sources" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Load data's pages" }).locator('[aria-current="page"]')).toHaveText("Sources");
   expect(await mapTabOrder(page)).toEqual(SOURCES_TAB_ORDER);
 }
 
@@ -115,7 +116,7 @@ export async function reprofilesAndOpensInAPipeline(page: Page, base: string, co
   await tabTo(page, "a: Open in a pipeline");
   await page.keyboard.press("Enter");
   // The Pipelines place is a page of the GOV.UK tree since IS4a, and its tab since the owner's ruling of 30 November 2026 (STU1).
-  await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?dataset=${DATASET}$`));
 }
 
 /** A watched refresh paused with why, then resumed, by keyboard; each says so in a banner. */

@@ -2,8 +2,8 @@
  * Verify (a pipeline's Test), as a page of the GOV.UK tree, as tables (slice IS5g1; `spec/09_INGEST_STUDIO.md` §5, "Stage 4 — Verify";
  * ADR-133 decision 6 stage (d); ADR-152 decisions 6, 7 and 12; FUNCTIONS row `studio-verify`; scenario VF). The route, and what it draws:
  *
- *   GET  /studio/verify?case=<case>[&pipeline=<id>]   the dataset's pipelines as links; for one, its Test's heading and Run the test
- *   POST /studio/verify                               the Test run: `case`, `pipeline`, `action` test; the report drawn in the response
+ *   GET  /studio/verify?dataset=<dataset>[&pipeline=<id>]   the dataset's pipelines as links; for one, its Test's heading and Run the test
+ *   POST /studio/verify                               the Test run: `dataset`, `pipeline`, `action` test; the report drawn in the response
  *
  * In the Studio's frame with Pipelines as the open place; it names no place of its own. **The Test is a POST, never a GET**: the route
  * marks the pipeline verified (`mark_verified`), which Deploy gates on, so nothing but the button's own post runs it. The report is drawn
@@ -44,13 +44,13 @@ interface View {
   action: string;
 }
 
-const pageHref = (caseId: string, pipeline?: string): string =>
-  `${PATH}?${new URLSearchParams(pipeline === undefined ? { case: caseId } : { case: caseId, pipeline }).toString()}`;
+const pageHref = (datasetId: string, pipeline?: string): string =>
+  `${PATH}?${new URLSearchParams(pipeline === undefined ? { dataset: datasetId } : { dataset: datasetId, pipeline }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
 function bare(frame: Frame, kind: View["kind"], problem: string | null = null): View {
-  return { kind, problem, links: [], pipelineId: null, label: "", why: null, report: null, graph: null, back: pageHref(frame.caseId ?? ""), action: PATH };
+  return { kind, problem, links: [], pipelineId: null, label: "", why: null, report: null, graph: null, back: pageHref(frame.datasetId ?? ""), action: PATH };
 }
 
 function render(req: Request, res: Response, frame: Frame, view: View, status = 200): void {
@@ -67,7 +67,7 @@ function pipelinesOf(frame: Frame): { id: string; name: string }[] | null {
 }
 
 async function show(req: Request, res: Response, frame: Frame, asked: string | null, over: { problem?: string; status?: number; report?: Report; graph?: View["graph"] } = {}): Promise<void> {
-  if (frame.caseId === null) {
+  if (frame.datasetId === null) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -82,11 +82,11 @@ async function show(req: Request, res: Response, frame: Frame, asked: string | n
     render(req, res, frame, bare(frame, "refused", refusalWords(refused ? status : 502, undefined, VERIFY_WORDS.readWhat)), refused ? status : 502);
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   if (asked === null) {
     render(req, res, frame, {
       ...bare(frame, pipelines.length === 0 ? "none" : "list", pipelines.length === 0 ? VERIFY_WORDS.noPipelines : null),
-      links: pipelines.map((p) => ({ text: p.name, href: pageHref(caseId, p.id) })),
+      links: pipelines.map((p) => ({ text: p.name, href: pageHref(datasetId, p.id) })),
     });
     return;
   }
@@ -116,8 +116,7 @@ async function verifyGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "pipelines",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   const asked = req.query["pipeline"];
@@ -130,10 +129,10 @@ async function verifyGet(req: Request, res: Response): Promise<void> {
  * as the person, read as a report, or what refused it. Posted whatever a page guesses of the person's rights: the Conduit decides.
  */
 export type Tested = { kind: "report"; report: Report; json?: unknown } | { kind: "gate"; words: string; status: number } | { kind: "refused"; words: string; status: number };
-export async function testPipeline(conduit: Conduit, caseId: string, pipeline: string): Promise<Tested> {
+export async function testPipeline(conduit: Conduit, datasetId: string, pipeline: string): Promise<Tested> {
   let reply: Reply | undefined;
   try {
-    reply = await conduit({ method: "POST", path: `${v1("investigations", caseId, "ingest", "recipes", pipeline)}/verify` });
+    reply = await conduit({ method: "POST", path: `${v1("datasets", datasetId, "ingest", "recipes", pipeline)}/verify` });
   } catch (error) {
     if (!(error instanceof ConduitUnreachable)) throw error;
   }
@@ -150,15 +149,15 @@ export async function testPipeline(conduit: Conduit, caseId: string, pipeline: s
 async function verifyPost(req: Request, res: Response): Promise<void> {
   const fields: Record<string, string> = {};
   for (const [key, value] of Object.entries((req.body ?? {}) as Record<string, unknown>)) if (typeof value === "string") fields[key] = value;
-  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", dataset: fields["dataset"] });
   if (frame === "sent") return;
   const pipeline = plainId(fields["pipeline"]);
-  if (frame.caseId === null || frame.conduit === undefined || pipeline === null || fields["action"] !== "test") {
+  if (frame.datasetId === null || frame.conduit === undefined || pipeline === null || fields["action"] !== "test") {
     await show(req, res, frame, pipeline ?? "\u0000");
     return;
   }
   // Posted whatever the page guesses of the person's rights: the Conduit decides.
-  const tested = await testPipeline(frame.conduit, frame.caseId, pipeline);
+  const tested = await testPipeline(frame.conduit, frame.datasetId, pipeline);
   if (tested.kind === "report") {
     // The sample's graph, from the same answer, for the graph module (slice IS5g2).
     const graph = graphOf(tested.json);

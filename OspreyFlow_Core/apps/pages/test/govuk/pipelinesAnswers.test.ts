@@ -38,11 +38,12 @@ afterEach(async () => {
 });
 
 const PATH = "/studio/pipelines";
-const LIST = `${PATH}?case=${CASE_ID}`;
+const LIST = `${PATH}?dataset=${DATASET}`;
 const ONE = `${LIST}&pipeline=r-visits`;
-const REGISTRY = `/v1/investigations/${CASE_ID}/ingest/recipe-registry`;
-const OWN = `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`;
-const CASES = "/v1/investigations";
+const REGISTRY = `/v1/datasets/${DATASET}/ingest/recipe-registry`;
+const OWN = `/v1/datasets/${DATASET}/ingest/recipes/r-visits`;
+/** The unit's datasets (`GET /v1/datasets`): what the page reads first, in place of the person's cases (R102, FC14). */
+const CASES = "/v1/datasets";
 
 const LIST_UNREADABLE = "The pipelines of this dataset could not be read just now. Try again in a few minutes.";
 const ONE_UNREADABLE = "This pipeline could not be read just now. Try again in a few minutes.";
@@ -50,8 +51,8 @@ const ENDED = "Your session has ended, or your access could not be checked. Sign
 const NOT_FOUND = "That page could not be found.";
 const EMPTY = "No pipeline loads this dataset yet.";
 const NO_STEPS = "This pipeline has no steps yet.";
-const CASES_UNREADABLE = "The list of your cases could not be read. Try again in a few minutes.";
-const NO_CASES = "You do not hold any case yet.";
+const CASES_UNREADABLE = "Your unit's datasets could not be read. Try again in a few minutes.";
+const NO_CASES = "Your unit has no dataset to load data into yet.";
 const NOT_AVAILABLE = "The pipelines cannot reach the service just now. Nothing has changed. Try again in a few minutes.";
 
 const node = (id: string, kind: string, label: string) => ({ id, kind, label, config: {} });
@@ -189,23 +190,23 @@ describe("an answer the page must not draw", () => {
     });
   }
 
-  it("AN6: govuk: a pipeline asked for in a case that loads into no dataset is a path nothing serves", async () => {
+  it("AN6: govuk: a pipeline asked for in a dataset not of the unit's is refused in one sentence, and nothing of it is asked", async () => {
     const w = await make("govuk", person({ cases: [caseRow({ datasets: [], dataset_ids: [] })], pipelines: [VISITS] }));
     // Signing in loads `/`, which on this tree is Home and makes its own reads: only the request's are counted.
     w.conduit.calls.length = 0;
     const res = await w.get(ONE);
     expect(res.status).toBe(404);
-    expect(textOf(res.text)).toContain(NOT_FOUND);
+    expect(textOf(res.text)).toContain("You can't open that dataset, or it does not exist.");
     expect(paths(w)).toEqual([CASES]);
   });
 
-  it("AN7: govuk: a list of cases that cannot be read is never said as no case, a refusal is a path nothing serves, and an ended session says so", async () => {
+  it("AN7: govuk: a list of the unit's datasets that cannot be read is never said as none, a refusal is a path nothing serves, and an ended session says so", async () => {
     const w = await make("govuk", person({ pipelines: [VISITS] }));
     expect((await w.get(PATH)).status).toBe(200);
     const answers: [string, { status: number; body: unknown } | "dropped", number, string][] = [
       ["not a list", { status: 200, body: {} }, 502, CASES_UNREADABLE],
-      ["a row that is no case", { status: 200, body: [{ id: 7, name: "Wing review" }] }, 502, CASES_UNREADABLE],
-      ["datasets that are not words", { status: 200, body: [{ ...caseRow(), dataset_ids: [7] }] }, 502, CASES_UNREADABLE],
+      ["a row that is no dataset", { status: 200, body: [{ id: 7, name: "Harbour" }] }, 502, CASES_UNREADABLE],
+      ["a row with no id", { status: 200, body: [{ name: "Harbour" }] }, 502, CASES_UNREADABLE],
       ["failing", { status: 500, body: {} }, 502, CASES_UNREADABLE],
       ["no answer", "dropped", 502, CASES_UNREADABLE],
       ["ended", { status: 401, body: {} }, 401, ENDED],

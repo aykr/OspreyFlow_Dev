@@ -330,6 +330,11 @@ OPEN_TO_ANY_SIGNED_IN = {
     # who made, renamed, handed over and removed it, to anyone who can open the case. Each asks the case's Viewer level
     # (`InvestigationViewerDep`) and no right; another unit's reader gets the missing case's answer.
     "get_investigation_access",
+} | {
+    # FC16 (R100), weighed at landing A's assembly on 6 December 2026: the Welcome page's flag, the signed-in person's own,
+    # read and marked by the principal's id alone (no body names anyone), nothing of any case or of the deployment. A Reports
+    # Viewer is shown the Welcome page as every role is (`test_welcome_seen_route_store.py`).
+    "my_welcome_route", "mark_my_welcome_seen_route",
 }  # fmt: skip
 
 #: L1.7 (ADR-141 decision 10), weighed at its rebase on 10 November: the run API names no right
@@ -383,9 +388,9 @@ def test_every_route_naming_no_right_is_one_weighed_for_the_viewer() -> None:
         for name, (method, _, right) in _routes_by_right().items()
         if right is None and method != "GET" and name not in SERVICE_IDENTITY_ONLY
     }
-    # The two of the reader's own, and the page service's report (SE8c, weighed in the list above:
-    # refused to every client but the page service's own, and it writes only the caller's own session).
-    assert writes == {"set_tab_state", "issue_ws_ticket", "record_session_event"}
+    # The three of the reader's own (FC16's Welcome flag the third), and the page service's report (SE8c, weighed in the
+    # list above: refused to every client but the page service's own, and it writes only the caller's own session).
+    assert writes == {"set_tab_state", "issue_ws_ticket", "record_session_event", "mark_my_welcome_seen_route"}
 
 
 def _answered_beyond(client: TestClient) -> dict[str, int]:

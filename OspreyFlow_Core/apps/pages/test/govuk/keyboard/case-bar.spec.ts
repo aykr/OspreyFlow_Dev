@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import { ASK_PATH, CASE_PATH, askTabOrder, withAsk } from "../askServer.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_BAR_STOPS } from "../../support/caseBar.js";
+import { CASE_BAR_STOPS, NAV_SEARCH_STOPS } from "../../support/caseBar.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -26,7 +26,10 @@ for (const javaScriptEnabled of [true, false]) {
         await page.goto(`${base}/session/sign-in`);
         await page.goto(`${base}${ASK_PATH}`);
         const stops = await askTabOrder(page);
-        // The bar follows the header's last stop: Your account, then Sign out (the sketches' order, R79 point 1).
+        // The frame's Search ends the service navigation row before Your account and Sign out (FE1, R96); the bar follows the header's
+        // last stop, Sign out (the sketches' order, R79 point 1).
+        const account = stops.indexOf("a: Your account");
+        expect(stops.slice(account - NAV_SEARCH_STOPS.length, account)).toEqual(NAV_SEARCH_STOPS);
         const after = stops.indexOf("button: Sign out") + 1;
         expect(stops.slice(after, after + CASE_BAR_STOPS.length)).toEqual(CASE_BAR_STOPS);
         await page.getByRole("textbox", { name: "Search this case" }).focus();
@@ -43,7 +46,8 @@ for (const javaScriptEnabled of [true, false]) {
       await withAsk(assets, async (base) => {
         await page.goto(`${base}/session/sign-in`);
         await page.goto(`${base}${CASE_PATH}`);
-        await page.getByRole("textbox", { name: "Search this case" }).focus();
+        // From the header's last stop, Sign out: the crumb, then Ask (FE1: Search is the service navigation's, before the account).
+        await page.getByRole("button", { name: "Sign out" }).focus();
         await page.keyboard.press("Tab");
         await page.keyboard.press("Tab");
         // A link drawn as a button (the pack's button, GOV.UK's link-as-button): announced as a button, opened by Enter.

@@ -16,16 +16,21 @@
 {% from "ui/textarea.njk" import textarea %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
-{% from "graph-map-switch.njk" import graphMapSwitch %}
 {% from "ui/problem.njk" import problem %}
 {% block content %}
 {% if view.kind == "map" %}
 {% set bw = view.boundaryWords %}
 {% if view.boundary.problem %}<div tabindex="-1" autofocus>{{ errorSummary({ title: bw.problemTitle, errors: [{ text: view.boundary.problem, href: "#case-map-boundary" }] }) }}</div>{% endif %}
-<h1>{{ view.heading }}</h1>
+<{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ view.heading }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 {#- Batch 7 (R68): the Graph | Map switch, under the case's title. -#}
-{{ graphMapSwitch(view.graphSwitch) }}
+{#- The Graph | Map switch is the case's views' tabs now (FE2: the frame's `views/case-tabs.njk`). -#}
+{#- B2 FE8: Maps and sites, where the map under the places is chosen and the case's sites are kept. -#}
+{% if view.maps %}<p class="case-map__maps"><a href="{{ view.maps.href }}" id="case-map-maps">{{ view.maps.text }}</a></p>{% endif %}
 {% if view.noPlaces %}<div id="case-map-no-places">{{ inset({ text: view.noPlaces }) }}</div>{% endif %}
+{#- 0.7.5 group 4 (e, D): the dates, shared with the graph: a pair the page could not take is said, and dims nothing; a read that failed is
+    said too, and every place is shown in full. -#}
+{% if view.datesRefused %}<div id="case-map-dates-refused">{{ inset({ text: view.datesRefused }) }}</div>{% endif %}
+{% if view.dates and view.dates.problem %}<div id="case-map-dates-problem">{{ inset({ text: view.dates.problem }) }}</div>{% endif %}
 {#- A drawn boundary (0.7.5 batch 6, slice M4, REQ-023): the count of places inside, said as the page arrives, above the map, with the
     actions on them. -#}
 {% if view.boundary and not view.boundary.problem %}<div id="case-map-inside" role="status">
@@ -43,7 +48,7 @@
 <p><a href="{{ view.heat.chosen.allHref }}">{{ heatWords.showAll }}</a></p>{% endif %}
 <p><a href="#places-heading">{{ words.skip }}</a></p>
 <p>{{ view.lede }}</p>
-<div class="case-map" id="case-map" hidden>
+<div class="case-map" id="case-map"{% if view.basemapChoice %} data-basemap="{{ view.basemapChoice }}"{% endif %} hidden>
 <div class="case-map__zoom" role="group" aria-label="Zoom">
 {{ button({ text: words.zoomIn, type: "button", kind: "secondary", attributes: { "data-action": "zoom-in" } }) }}
 {{ button({ text: words.zoomOut, type: "button", kind: "secondary", attributes: { "data-action": "zoom-out" } }) }}
@@ -123,8 +128,9 @@
 {% if rp.detail.links.length %}<ul>{% for l in rp.detail.links %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ rp.words.noLinks }}</p>{% endif %}
 <p><a href="{{ rp.detail.closeHref }}" data-respond="close">{{ rp.words.close }}</a></p>{% endif %}
 </div>
-{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %}<span class="case-map__chosen"> {{ rp.words.chosen }}</span>{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
-<div id="case-map-places">{{ table({ caption: view.caption, head: [{ text: words.headers.name }, { text: words.headers.type }, { text: words.headers.where }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %}<span class="case-map__chosen"> {{ rp.words.chosen }}</span>{% endif %}{% endset %}{% set row = [{ html: nameCell }, { text: p.type }, { text: p.where }] %}{% if view.dates and not view.dates.problem %}{% set row = (row.push({ text: datesWords.hasEvents if view.dates.rows[loop.index0] else datesWords.noEvents }), row) %}{% endif %}{% set rows = (rows.push(row), rows) %}{% endfor %}
+{% set head = [{ text: words.headers.name }, { text: words.headers.type }, { text: words.headers.where }] %}{% if view.dates and not view.dates.problem %}{% set head = (head.push({ text: datesWords.header }), head) %}{% endif %}
+<div id="case-map-places">{{ table({ caption: view.caption, head: head, rows: rows, firstCellIsHeader: true }) }}</div>
 {% elif not view.noPlaces %}<p>{{ words.noPlaces }}</p>
 {% endif %}</section>
 {#- R68: on the graph's map, every item on the graph now, placed or not, by name: whole with scripts off, and for a reader whose places

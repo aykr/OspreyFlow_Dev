@@ -23,7 +23,7 @@
 {% if mv.noTarget %}<p class="govuk-body">{{ mw.noTarget }}</p>
 {% else %}<form method="post" action="{{ mv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.mergeInto }}</legend>
 <div class="govuk-radios">{% for t in mv.targets %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ t.id }}" name="target" type="radio" value="{{ t.value }}"{% if t.checked %} checked{% endif %}>
 <label class="govuk-label govuk-radios__label" for="{{ t.id }}">{{ t.label }}</label></div>
@@ -37,7 +37,7 @@
 {% endif %}
 <form method="post" action="{{ mv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="target" value="{{ s.target }}">
 <h3 class="govuk-heading-m" id="drawn-merge-map">{{ mw.mapHeading }}</h3>
 <table class="govuk-table">

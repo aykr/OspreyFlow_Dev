@@ -446,7 +446,7 @@ describe("an alert's own page (the govuk tree)", () => {
     const real = (await p.get(pageUrl(CITING))).text;
     expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
       // The frame (FRM1): this reader's two places (HM2), the account link (SI2) and the footer's links, around the page's own.
-      "a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Your account", "button: Sign out", "button: Search",
+      "a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "button: Search", "a: Your account", "button: Sign out",
       // Batch 9: Rules and alerts' tree, beside the alert, for its case; then (R52) Show on the graph, in What matched, before the
       // work forms.
       ...treeStops("case-wing", null, PAGES_REPORTS),

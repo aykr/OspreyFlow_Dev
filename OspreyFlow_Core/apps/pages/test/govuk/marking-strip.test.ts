@@ -131,7 +131,7 @@ describe("the protective marking strip", () => {
     expect(html.indexOf('class="classification-strip"')).toBeLessThan(html.indexOf("<header"));
     expect(html.indexOf('class="govuk-skip-link"')).toBeLessThan(html.indexOf('class="classification-strip"'));
     // In a region of its own, labelled Protective marking (0.7.5, S3), outside the banner landmark.
-    expect(html).toMatch(/<div role="region" aria-label="Protective marking"><div role="note" aria-label="Protective marking" class="classification-strip"[^>]*>/);
+    expect(html).toMatch(/<div class="app-marking-pin" role="region" aria-label="Protective marking"><div role="note" aria-label="Protective marking" class="classification-strip"[^>]*>/);
     // Planted: the strip only on case pages (the frame drawing it under a page's own block).
     const dir = mkdtempSync(join(tmpdir(), "sb2-plant-"));
     scratch.push(dir);

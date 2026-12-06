@@ -333,8 +333,16 @@ for (const tree of TREES) {
       await expect(page.getByLabel("Query", { exact: true })).toHaveValue("person where family_name = Volkov");
       await page.keyboard.press("Enter");
       await expect(side(page)).toHaveAttribute("data-panel-mode", "collapsed");
-      // This tab only: nothing is stored, and a reload opens the panel.
-      expect(await storedKeys(page)).toEqual([]);
+      // ADR-082 Amendment 1 (the owner, 5 December 2026): Hide is remembered in this browser, so a reload opens the panel hidden; Show is
+      // remembered too, and a reload then opens it at its width.
+      expect(await storedKeys(page)).toEqual(["ospreyflow.side-panel-hidden"]);
+      expect(await page.evaluate(() => localStorage.getItem("ospreyflow.side-panel-hidden"))).toBe("true");
+      await page.reload();
+      await expect(side(page)).toHaveAttribute("data-panel-mode", "collapsed");
+      await button(page, "Show the side panel").focus();
+      await page.keyboard.press("Enter");
+      await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
+      expect(await page.evaluate(() => localStorage.getItem("ospreyflow.side-panel-hidden"))).toBe("false");
       await page.reload();
       await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
       expect(await widthOf(side(page))).toBe(340);

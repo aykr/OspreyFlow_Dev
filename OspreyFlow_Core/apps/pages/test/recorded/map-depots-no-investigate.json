@@ -1,5 +1,5 @@
 {
-  "about": "Batch 6: the case map of twelve synthetic depots, recorded from the case map's fixture Conduit (test/govuk/caseMapConduit.ts), the reader's rights []. Since R103 (ADR-112 Amendment 10) the saved view's read itself asks investigate, so it is the route's 403 right_required.",
+  "about": "Batch 6: the case map of twelve synthetic depots, recorded from the case map's fixture Conduit (test/govuk/caseMapConduit.ts), the reader's rights []. Group 4 (f): the person's own record, which the marking strip reads when the page could not read what it draws (the owner, 5 December: never the floor). Since R103 (ADR-112 Amendment 10) the saved view's read itself asks investigate, so it is the route's 403 right_required.",
   "answers": [
     {
       "request": "GET /v1/handling-scheme",
@@ -143,6 +143,7 @@
           "dataset_ids": []
         }
       ]
-    }
+    },
+    { "request": "GET /v1/me", "status": 200, "body": { "id": "sub-kit-map", "clearance": "OFFICIAL", "org_unit": "supply-unit", "roles": [], "receivable_handling_codes": [] } }
   ]
 }

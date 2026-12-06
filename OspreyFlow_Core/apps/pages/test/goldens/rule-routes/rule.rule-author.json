@@ -171,8 +171,15 @@
     },
     {
       "body": {
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
+        ],
         "rights": [
           "add_ingest_files",
+          "add_site_plans",
           "ask_model",
           "confirm_inferred",
           "create_case",

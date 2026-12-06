@@ -38,8 +38,8 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const MAP = `/studio/dataset-map?case=${CASE_ID}&dataset=${DATASET}`;
-const RECIPES = `/v1/investigations/${CASE_ID}/ingest/recipes`;
+const MAP = `/studio/dataset-map?dataset=${DATASET}`;
+const RECIPES = `/v1/datasets/${DATASET}/ingest/recipes`;
 const RIGHTS = [...ALL_RIGHTS.filter((r) => r !== "add_ingest_files"), "verify_pipelines"];
 const actor = (over: Partial<Person> = {}): Person => reader({ rights: RIGHTS, ...over });
 
@@ -50,7 +50,7 @@ const factsOf = (html: string): Record<string, string> =>
   );
 const buttonsOf = (html: string): string[] => [...panelOf(html).matchAll(/<button[^>]*name="action" value="([^"]+)"/g)].map((m) => m[1] as string);
 const callsTo = (w: World, method: string, tail: string) => w.conduit.calls.filter((c) => c.method === method && c.path.endsWith(tail));
-const act = (w: World, pipeline: string, action: string) => w.post("/studio/dataset-map", { case: CASE_ID, dataset: DATASET, chosen: `pipeline:${pipeline}`, action });
+const act = (w: World, pipeline: string, action: string) => w.post("/studio/dataset-map", { dataset: DATASET, chosen: `pipeline:${pipeline}`, action });
 
 describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () => {
   it("DM39: Supplier orders chosen: its status, version, stages, reads, writes and last run, Open in the editor; no read of its own", async () => {
@@ -64,7 +64,7 @@ describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () =
     const facts = factsOf(html);
     expect(facts).toMatchObject({ Status: "deployed", Version: "v2", Reads: "orders.csv, suppliers.csv", Writes: "Organisation, Delivery, SUPPLIED_BY", "Last run": "Not run yet" });
     expect(facts["Stages"]).toContain("Source");
-    expect(panelOf(html)).toContain(`href="/studio/pipelines?case=${CASE_ID}&amp;pipeline=r-supplier-orders&amp;view=edit#editor"`);
+    expect(panelOf(html)).toContain(`href="/studio/pipelines?dataset=${DATASET}&amp;pipeline=r-supplier-orders&amp;view=edit#editor"`);
     expect(textOf(panelOf(html))).toContain("Uses the saved pipeline");
   });
 
@@ -125,13 +125,14 @@ describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () =
     expect(textOf(hidden).replace(/r-hidden-returns|r-no-such-pipeline/g, "")).toBe(textOf(none).replace(/r-hidden-returns|r-no-such-pipeline/g, ""));
   });
 
-  it("DM46: each action by its right; without it, at viewer level, in a composite case or forged, the post is sent and refused, nothing done", async () => {
+  it("DM46: each action by its right; without it, in a composite dataset or forged, the post is sent and refused, nothing done", async () => {
     const noTest = await make(actor({ rights: RIGHTS.filter((r) => r !== "verify_pipelines") }));
     expect(buttonsOf((await noTest.get(`${MAP}&chosen=pipeline:r-depot-visits`)).text)).toEqual(["deploy", "deploy-run"]);
     const forced = await act(noTest, "r-depot-visits", "test");
     expect(callsTo(noTest, "POST", "/r-depot-visits/verify")).toHaveLength(1);
     expect(panelOf(forced.text)).toMatch(/role="alert"/);
-    for (const over of [{ cases: [caseRow({ datasets: ["Supplier deliveries (synthetic)"], level: "viewer" })] }, { datasetKind: "composite" as const }]) {
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
+    for (const over of [{ datasetKind: "composite" as const }]) {
       const w = await make(actor(over));
       const res = await act(w, "r-depot-visits", "deploy-run");
       expect(res.status).not.toBe(200);
@@ -154,7 +155,7 @@ describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () =
     const w = await make(actor());
     await w.get(MAP);
     const before = w.conduit.calls.length;
-    const res = await w.post("/studio/dataset-map", { case: CASE_ID, dataset: DATASET, chosen: "pipeline:r-depot-visits", action: "test" }, false);
+    const res = await w.post("/studio/dataset-map", { dataset: DATASET, chosen: "pipeline:r-depot-visits", action: "test" }, false);
     expect(res.status).toBe(403);
     expect(w.conduit.calls.length).toBe(before);
     expect(callsTo(w, "POST", "/verify")).toHaveLength(0);
@@ -197,8 +198,8 @@ describe("the chosen pipeline's tabs on the map (batch 1, slice 5; gaps row 22)"
   it("DM63: the Checks tab leads to the pipeline's load rules, and the Definition tab to its definition", async () => {
     const w = await make(actor());
     const html = (await w.get(CHOSEN)).text;
-    expect(tabPanel(html, "pipeline-checks")).toContain(`href="/studio/load-rules?case=${CASE_ID}&amp;pipeline=r-supplier-orders"`);
-    expect(tabPanel(html, "pipeline-definition")).toContain(`href="/studio/pipelines?case=${CASE_ID}&amp;pipeline=r-supplier-orders&amp;view=definition"`);
+    expect(tabPanel(html, "pipeline-checks")).toContain(`href="/studio/load-rules?dataset=${DATASET}&amp;pipeline=r-supplier-orders"`);
+    expect(tabPanel(html, "pipeline-definition")).toContain(`href="/studio/pipelines?dataset=${DATASET}&amp;pipeline=r-supplier-orders&amp;view=definition"`);
   });
 });
 

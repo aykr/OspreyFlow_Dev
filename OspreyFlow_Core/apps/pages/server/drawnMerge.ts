@@ -2,7 +2,7 @@
  * Merge a drawn dataset, as a page of the GOV.UK tree (slice IS5d4; ADR-143 Amendment 2 decisions 6 and 7, Amendment 3 decision 2,
  * Amendment 7; ADR-152 decisions 6, 7 and 12; FUNCTIONS row `studio-runs-drawn-merge`; scenario DW). The route, and what it draws:
  *
- *   GET  /studio/runs/drawn-merge?case=<case>   the datasets this reader may merge the drawing into, as radios
+ *   GET  /studio/runs/drawn-merge?dataset=<dataset>   the datasets this reader may merge the drawing into, as radios
  *   POST /studio/runs/drawn-merge               a step: `action` open (Map and match), map (read the matches again), dry-run or merge,
  *                                               with the target, each drawn type's choice and place, the matches ticked and the items
  *
@@ -44,9 +44,9 @@ import { refusalWords } from "./views/studioWords.js";
 declare module "express-session" {
   interface SessionData {
     /** The last dry run's body, as a digest, with what the banner says after the merge (slice IS5d4). */
-    drawnMergeDry?: { caseId: string; datasetId: string; key: string; recordedAs: string };
-    /** A merge just sent: the page says so once, at its next view for that case (slice IS5d4). */
-    drawnMergeSaid?: { caseId: string; lines: string[] };
+    drawnMergeDry?: { datasetId: string; key: string; recordedAs: string };
+    /** A merge just sent: the page says so once, at its next view for that dataset (slice IS5d4). */
+    drawnMergeSaid?: { datasetId: string; lines: string[] };
   }
 }
 
@@ -91,7 +91,7 @@ interface View {
   action: string;
 }
 
-const pageHref = (caseId: string): string => `${PATH}?${new URLSearchParams({ case: caseId }).toString()}`;
+const pageHref = (datasetId: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
@@ -105,7 +105,7 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
 }
 
 function bare(frame: Frame, kind: View["kind"], problem: string | null = null): View {
-  return { kind, problem, banner: null, intro: "", targets: [], noTarget: false, sheet: null, cancel: pageHref(frame.caseId ?? ""), action: PATH };
+  return { kind, problem, banner: null, intro: "", targets: [], noTarget: false, sheet: null, cancel: pageHref(frame.datasetId ?? ""), action: PATH };
 }
 
 function render(req: Request, res: Response, frame: Frame, view: View, status = 200): void {
@@ -235,7 +235,7 @@ function sheetView(sheet: Sheet, choices: ReturnType<typeof choicesOf>, dry: Dry
 
 /** The targets, read as the person, drawn as the first step (with a problem, when a step refused). */
 async function showTargets(req: Request, res: Response, frame: Frame, over: { problem?: string; status?: number; chosen?: string } = {}): Promise<void> {
-  if (frame.caseId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -245,7 +245,7 @@ async function showTargets(req: Request, res: Response, frame: Frame, over: { pr
   }
   const held = req.session.drawnMergeSaid;
   if (held !== undefined) delete req.session.drawnMergeSaid;
-  const banner = held !== undefined && held.caseId === frame.caseId ? held.lines : null;
+  const banner = held !== undefined && held.datasetId === frame.datasetId ? held.lines : null;
   const reply = await ask(frame.conduit, { path: v1("datasets", frame.datasetId, "merge-targets") });
   const gate = gateRefusal(reply);
   if (gate !== null) {
@@ -282,19 +282,18 @@ async function mergeGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "runs",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   await showTargets(req, res, frame);
 }
 
 async function mergePost(req: Request, res: Response): Promise<void> {
-  const frame = await loadFrame(req, res, { path: PATH, place: "runs", caseId: oneOf(req, "case") });
+  const frame = await loadFrame(req, res, { path: PATH, place: "runs", dataset: oneOf(req, "dataset") });
   if (frame === "sent") return;
   const action = oneOf(req, "action") as Action | undefined;
   const target = plainId(oneOf(req, "target"));
-  if (frame.caseId === null || frame.conduit === undefined || frame.datasetId === null) {
+  if (frame.datasetId === null || frame.conduit === undefined || frame.datasetId === null) {
     await showTargets(req, res, frame);
     return;
   }
@@ -306,7 +305,6 @@ async function mergePost(req: Request, res: Response): Promise<void> {
     await showTargets(req, res, frame, { problem: DRAWN_MERGE_WORDS.noTarget, status: 400 });
     return;
   }
-  const caseId = frame.caseId;
   const datasetId = frame.datasetId;
   const conduit = frame.conduit;
   const opening = action === "open";
@@ -352,7 +350,7 @@ async function mergePost(req: Request, res: Response): Promise<void> {
   const body = bodyOf(sheet, choices);
   const key = bodyKey(body);
   const held = req.session.drawnMergeDry;
-  const ranThese = held !== undefined && held.caseId === caseId && held.datasetId === datasetId && held.key === key;
+  const ranThese = held !== undefined && held.datasetId === datasetId && held.datasetId === datasetId && held.key === key;
   const draw = (dry: DryRun | null, ready: boolean, said: string | null, code: number): void =>
     render(req, res, frame, { ...bare(frame, "sheet", said), sheet: sheetView(sheet as Sheet, choices, dry, ready) }, code);
 
@@ -368,7 +366,7 @@ async function mergePost(req: Request, res: Response): Promise<void> {
     const reply = await ask(conduit, { method: "POST", path: v1("datasets", datasetId, "merges", "dry-run"), json: body });
     const dry = reply?.status === 200 ? readDryRun(reply.json) : undefined;
     if (dry !== undefined) {
-      req.session.drawnMergeDry = { caseId, datasetId, key, recordedAs: dry.recorded_as };
+      req.session.drawnMergeDry = { datasetId, key, recordedAs: dry.recorded_as };
       draw(dry, true, null, 200);
       return;
     }
@@ -385,14 +383,14 @@ async function mergePost(req: Request, res: Response): Promise<void> {
   if (sent !== undefined && typeof sent.load_id === "string" && typeof sent.nodes === "number" && typeof sent.links === "number") {
     delete req.session.drawnMergeDry;
     req.session.drawnMergeSaid = {
-      caseId,
+      datasetId,
       lines: [
         DRAWN_MERGE_WORDS.sent(statusWords(String(sent.status)), addsInWords({ nodes: sent.nodes, links: sent.links }), sent.load_id),
         (held as { recordedAs: string }).recordedAs,
         ...(body.matches.length > 0 ? [DRAWN_MERGE_WORDS.matchesKept] : []),
       ],
     };
-    res.redirect(303, pageHref(caseId));
+    res.redirect(303, pageHref(datasetId));
     return;
   }
   await refused(req, res, frame, reply, (words, code) => draw(null, ranThese, words, code), DRAWN_MERGE_WORDS.failed, true);

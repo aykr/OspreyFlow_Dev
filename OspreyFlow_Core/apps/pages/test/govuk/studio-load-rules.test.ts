@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
-import { COMPOSITE_CASE_WORDS, RULES, VIEWER_WORDS, seedLoadRules } from "./loadRulesConduit.js";
+import { COMPOSITE_CASE_WORDS, RULES, seedLoadRules } from "./loadRulesConduit.js";
 import type { FakeRule } from "./loadRulesConduit.js";
 
 const PIPELINES = [
@@ -44,7 +44,7 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const LIST = `/studio/load-rules?case=${CASE_ID}`;
+const LIST = `/studio/load-rules?dataset=${DATASET}`;
 const PAGE = `${LIST}&pipeline=r1`;
 const REFUSED = "Reading the load rules is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const SAVED = (n: number): string => `Saved: ${n} rule(s) attached to this pipeline. Run Test to see the alerts its sample would raise.`;
@@ -55,7 +55,7 @@ const bannerOf = (html: string): string => textOf(/<div class="govuk-notificatio
 const puts = (w: World) => w.conduit.calls.filter((c) => c.method === "PUT" && c.path.endsWith("/checks"));
 const reads = (w: World) => w.conduit.calls.filter((c) => c.method === "GET" && c.path.endsWith("/checks"));
 const save = (w: World, pairs: [string, string][], csrf?: string | false) =>
-  w.postPairs("/studio/load-rules", [["case", CASE_ID], ["pipeline", "r1"], ...pairs], csrf);
+  w.postPairs("/studio/load-rules", [["dataset", DATASET], ["pipeline", "r1"], ...pairs], csrf);
 
 interface Row {
   html: string;
@@ -84,7 +84,7 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     const place = placeOf(res.text);
     expect(place).toMatch(/<h2 class="govuk-heading-l">Load rules <span class="govuk-caption-m">Calls into events<\/span><\/h2>/);
     expect(textOf(place)).toContain(
-      "Choose which rules judge this pipeline's loads and what a hit does here. Rules are written by analysts in Monitoring; here you attach them. A rule for the whole deployment applies to every pipeline. Nothing has been chosen yet, so every rule of the case judges these loads.",
+      "Choose which rules judge this pipeline's loads and what a hit does here. Rules are written by analysts in Monitoring; here you attach them. A rule for the whole deployment applies to every pipeline. Nothing has been chosen yet, so every rule offered here judges these loads.",
     );
     expect([...place.matchAll(/<th scope="col" class="govuk-table__header">([^<]*)<\/th>/g)].map((m) => m[1])).toEqual(["Apply", "Rule", "Runs", "A hit here"]);
     const rows = rowsOf(place);
@@ -117,7 +117,7 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     expect(done.status).toBe(303);
     expect(done.headers["location"]).toBe(PAGE);
     expect(puts(w).map((c) => [c.path, JSON.parse(c.body)])).toEqual([
-      [`/v1/investigations/${CASE_ID}/ingest/recipes/r1/checks`, { checks: [{ rule_id: "rule-dupe", on_hit: "hold" }] }],
+      [`/v1/datasets/${DATASET}/ingest/recipes/r1/checks`, { checks: [{ rule_id: "rule-dupe", on_hit: "hold" }] }],
     ]);
     expect(puts(w)[0]?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
     const after = await w.get(PAGE);
@@ -154,7 +154,7 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
   it("CH4: a pipeline no rule judges says so, with no table and no Save", async () => {
     const w = await make({}, []);
     const place = placeOf((await w.get(PAGE)).text);
-    expect(textOf(place)).toContain("No rule of this case or the deployment judges loads yet.");
+    expect(textOf(place)).toContain("No rule of the deployment judges loads yet.");
     expect(place).not.toContain("<table");
     expect(place).not.toContain("Save the load rules");
   });
@@ -165,7 +165,7 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     const refused = await save(racing, [["apply", "rule-dupe"], ["hit-rule-dupe", "hold"]]);
     expect(puts(racing)).toHaveLength(1);
     expect(refused.status).toBe(422);
-    expect(summaryOf(refused.text)).toBe("There is no rule “rule-dupe” in this case to attach.");
+    expect(summaryOf(refused.text)).toBe("There is no rule “rule-dupe” to attach to this pipeline.");
     expect(textOf(refused.text)).not.toContain("Try again");
     const kept = rowsOf(placeOf(refused.text));
     expect(kept.map((r) => box(r).includes(" checked"))).toEqual([true, false, true]);
@@ -184,23 +184,22 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     expect(rowsOf(placeOf(no.text)).map((r) => box(r).includes(" checked"))).toEqual([true, false, true]);
   });
 
-  it("CH6: without the right, at a viewer's level, for a case not theirs, another unit's pipeline and none, one sentence and no rule; a save posted is refused", async () => {
+  it("CH6: without the right, for a dataset the Conduit no longer opens, another unit's pipeline and none, one sentence and no rule; a save posted is refused", async () => {
     const noRight = await make({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") });
-    const viewer = await make({ cases: [caseRow({ level: "viewer" })] });
-    const denied = await make({ casesDenied: [CASE_ID] });
+    // Through the dataset's own route no case level is asked (R102, FC14): a viewer's level is not a refusal any more.
+    const denied = await make({ datasetsDenied: [DATASET] });
     const both = await make();
     const pages = {
       noRight: await noRight.get(PAGE),
-      viewer: await viewer.get(PAGE),
       theirs: await denied.get(PAGE),
       otherUnit: await both.get(`${LIST}&pipeline=r-elsewhere`),
       nowhere: await both.get(`${LIST}&pipeline=r-none`),
     };
-    expect(Object.values(pages).map((p) => p.status)).toEqual([403, 403, 404, 404, 404]);
+    expect(Object.values(pages).map((p) => p.status)).toEqual([403, 404, 404, 404]);
     for (const p of Object.values(pages)) {
       expect(textOf(placeOf(p.text))).toContain(REFUSED);
       expect(p.text).not.toContain("<table");
-      for (const word of ["Repeated caller", "Blocked numbers", "Missing right", "edit_pipelines", VIEWER_WORDS, "investigation_not_found", "studio_recipe_not_found"]) {
+      for (const word of ["Repeated caller", "Blocked numbers", "Missing right", "edit_pipelines", "not_found", "studio_recipe_not_found"]) {
         expect(p.text).not.toContain(word);
       }
     }
@@ -229,14 +228,14 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     expect(res.status).toBe(200);
     const links = [...placeOf(res.text).matchAll(/<li><a class="govuk-link" href="([^"]*)">([^<]*)<\/a><\/li>/g)].map((m) => [m[1], m[2]]);
     expect(links).toEqual([
-      [`/studio/load-rules?case=${CASE_ID}&amp;pipeline=r1`, "Calls into events"],
-      [`/studio/load-rules?case=${CASE_ID}&amp;pipeline=r2`, "Subscribers"],
+      [`/studio/load-rules?dataset=${DATASET}&amp;pipeline=r1`, "Calls into events"],
+      [`/studio/load-rules?dataset=${DATASET}&amp;pipeline=r2`, "Subscribers"],
     ]);
     expect(res.text).not.toContain("Another dataset's pipeline");
     expect(res.text).not.toContain("Calls, an older version");
     expect(reads(w)).toEqual([]);
     // Pipelines is the open place.
-    expect(res.text).toMatch(/aria-current="page">3 Pipelines<\/a>/);
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Load rules</strong>');
   });
 
   it("CH8: a save without its anti-forgery token is refused, and the Conduit is never asked", async () => {

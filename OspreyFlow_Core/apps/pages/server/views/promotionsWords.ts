@@ -163,7 +163,7 @@ export const PROMOTIONS_WORDS = {
   intro:
     "Drawn items promoted from a case's board into this dataset, each as one load. Under Second person reviews, one of the dataset's Authors who may review promotions approves or rejects it here; never the person who sent it.",
   noneYet: "No analyst promotion into this dataset yet.",
-  noDataset: "This case loads into no dataset, so it has no analyst promotions.",
+  noDataset: "No dataset is open, so there are no analyst promotions to show.",
   needRight: "You need Review promotions to see the analyst promotions into this dataset: they are reviewed by the dataset's Authors who hold it.",
   readWhat: "Reading the analyst promotions",
   unreadable: "The analyst promotions could not be read. Try again in a few minutes.",

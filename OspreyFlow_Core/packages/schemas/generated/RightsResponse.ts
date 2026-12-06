@@ -51,14 +51,17 @@ export type Right =
   | "read_data_feeds"
   | "administer_system"
   | "manage_people"
+  | "manage_organisation"
   | "manage_dashboards"
   | "operate_schedules"
   | "manage_ontology"
   | "manage_geospatial"
   | "read_audit"
   | "read_export_ledger"
-  | "manage_models";
+  | "manage_models"
+  | "add_site_plans";
 export type Rights = Right[];
+export type PlaceOrder = string[];
 
 /**
  * `GET /v1/me/rights`: what the signed-in person may do, so the Glass and the Studio can leave
@@ -66,5 +69,6 @@ export type Rights = Right[];
  */
 export interface RightsResponse {
   rights: Rights;
+  place_order?: PlaceOrder;
   [k: string]: unknown;
 }

@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE, startPipelinesService } from "../pipelinesServer.js";
+import { DATASET, startPipelinesService } from "../pipelinesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -22,7 +22,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
     const s = await startPipelinesService(assets);
     try {
       await page.goto(`${s.base}/session/sign-in`);
-      await page.goto(`${s.base}/studio/pipelines?case=${CASE}&pipeline=r1`);
+      await page.goto(`${s.base}/studio/pipelines?dataset=${DATASET}&pipeline=r1`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Visits");
       await expect(page.getByText("Fed by: step 1, Gate log; step 2, Officer list.")).toBeVisible();
       expect(await tabOrder(page)).toEqual([
@@ -30,8 +30,8 @@ test.describe("the Pipelines page with scripts switched off", () => {
         "a: Home",
         // The Load data place (HM2, named by its task since H1).
         "a: Load data",
-        "a: Your account",
-        "button: Sign out", "input: ", "button: Search",
+        "input: ", "button: Search",
+        "a: Your account", "button: Sign out",
         // Since slice IS4d the pipeline links to its definition, first. Its link to the workspace's Studio went with D5.
         "a: Definition",
         "a: Step 1 Source Gate log",
@@ -39,7 +39,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
         "a: Step 3 Join Visits with officers",
         "a: Step 4 Load Load",
         "a: All pipelines of this dataset",
-        "a: All cases",
+        "a: All datasets",
         "a: Back to Home",
         ...FOOTER_TAB_STOPS,
       ]);
@@ -54,7 +54,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
       await expect(page.locator("aside#drawer")).toBeFocused();
       await page.getByRole("link", { name: "All pipelines of this dataset" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE}$`));
+      await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?dataset=${DATASET}$`));
       await expect(page.getByRole("table")).toBeVisible();
     } finally {
       await s.stop();

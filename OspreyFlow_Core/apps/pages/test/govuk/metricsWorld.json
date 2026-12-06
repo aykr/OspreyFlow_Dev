@@ -576,6 +576,7 @@
    "analyst": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -606,11 +607,18 @@
      "triage_alerts",
      "verify_submitted",
      "work_cases"
+    ],
+    "place_order": [
+     "glass",
+     "ingest",
+     "rules",
+     "admin"
     ]
    },
    "cleared": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -641,11 +649,18 @@
      "triage_alerts",
      "verify_submitted",
      "work_cases"
+    ],
+    "place_order": [
+     "glass",
+     "ingest",
+     "rules",
+     "admin"
     ]
    },
    "viewer": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -676,11 +691,23 @@
      "triage_alerts",
      "verify_submitted",
      "work_cases"
+    ],
+    "place_order": [
+     "glass",
+     "ingest",
+     "rules",
+     "admin"
     ]
    },
    "investigator": {
     "rights": [
      "investigate"
+    ],
+    "place_order": [
+     "glass",
+     "ingest",
+     "rules",
+     "admin"
     ]
    },
    "no-right": {
@@ -688,11 +715,18 @@
      "author_rules",
      "read_alert_queue",
      "triage_alerts"
+    ],
+    "place_order": [
+     "glass",
+     "ingest",
+     "rules",
+     "admin"
     ]
    },
    "unshared": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -723,11 +757,18 @@
      "triage_alerts",
      "verify_submitted",
      "work_cases"
+    ],
+    "place_order": [
+     "glass",
+     "ingest",
+     "rules",
+     "admin"
     ]
    },
    "elsewhere": {
     "rights": [
      "add_ingest_files",
+     "add_site_plans",
      "ask_model",
      "confirm_inferred",
      "create_case",
@@ -758,6 +799,12 @@
      "triage_alerts",
      "verify_submitted",
      "work_cases"
+    ],
+    "place_order": [
+     "glass",
+     "ingest",
+     "rules",
+     "admin"
     ]
    }
   },

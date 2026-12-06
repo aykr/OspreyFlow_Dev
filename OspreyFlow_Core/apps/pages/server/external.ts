@@ -2,7 +2,7 @@
  * External orchestration and the dataset's quota, as a page of the GOV.UK tree (slice IS5d5; ADR-141 decisions 6, 9 and 11, Amendment 1;
  * ADR-152 decisions 6, 7 and 12; FUNCTIONS row `studio-runs-external-orchestration`; scenario XO). The route, and what it draws:
  *
- *   GET  /studio/runs/external?case=<case>[&pipeline=<id>]   the deployed pipelines; for one, its quota and whether it is owned externally
+ *   GET  /studio/runs/external?dataset=<dataset>[&pipeline=<id>]   the deployed pipelines; for one, its quota and whether it is owned externally
  *   POST /studio/runs/external                               `action` mark (with `client`) or clear, for `pipeline`
  *
  * In the Studio's frame with Runs as the open place; it names no place (the Runs place links here for each deployed pipeline). A pipeline
@@ -30,7 +30,7 @@ import type { Pipeline } from "./views/studioWords.js";
 declare module "express-session" {
   interface SessionData {
     /** A write just made: the page says so once, at its next view of that pipeline (slice IS5d5). */
-    externalSaid?: { caseId: string; pipeline: string; lines: string[] };
+    externalSaid?: { datasetId: string; pipeline: string; lines: string[] };
   }
 }
 
@@ -54,8 +54,8 @@ interface View {
   action: string;
 }
 
-const pageHref = (caseId: string, pipeline?: string): string =>
-  `${PATH}?${new URLSearchParams(pipeline === undefined ? { case: caseId } : { case: caseId, pipeline }).toString()}`;
+const pageHref = (datasetId: string, pipeline?: string): string =>
+  `${PATH}?${new URLSearchParams(pipeline === undefined ? { dataset: datasetId } : { dataset: datasetId, pipeline }).toString()}`;
 const plainId = (value: string | undefined): string | null =>
   value !== undefined && value !== "" && value.length <= MAX_ID_CHARS && /^[A-Za-z0-9._:-]+$/.test(value) && !/^\.+$/.test(value) ? value : null;
 
@@ -82,7 +82,7 @@ function bare(frame: Frame, kind: View["kind"], problem: string | null = null): 
     ownedProblem: null,
     why: null,
     client: "",
-    back: `/studio/runs?${new URLSearchParams({ case: frame.caseId ?? "" }).toString()}`,
+    back: `/studio/runs?${new URLSearchParams({ dataset: frame.datasetId ?? "" }).toString()}`,
     action: PATH,
   };
 }
@@ -101,7 +101,7 @@ function deployedOf(frame: Frame): { id: string; name: string; entry: Pipeline }
 }
 
 async function show(req: Request, res: Response, frame: Frame, asked: string | null, over: { problem?: string; status?: number; client?: string } = {}): Promise<void> {
-  if (frame.caseId === null || frame.conduit === undefined) {
+  if (frame.datasetId === null || frame.conduit === undefined) {
     render(req, res, frame, bare(frame, "none"));
     return;
   }
@@ -115,11 +115,11 @@ async function show(req: Request, res: Response, frame: Frame, asked: string | n
     render(req, res, frame, bare(frame, "refused", refusalWords(status >= 400 && status < 500 ? status : 502, undefined, EXTERNAL_WORDS.readWhat)), status >= 400 && status < 500 ? status : 502);
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   if (asked === null) {
     render(req, res, frame, {
       ...bare(frame, deployed.length === 0 ? "none" : "list", deployed.length === 0 ? EXTERNAL_WORDS.noneDeployed : null),
-      links: deployed.map((p) => ({ text: p.name, href: pageHref(caseId, p.id) })),
+      links: deployed.map((p) => ({ text: p.name, href: pageHref(datasetId, p.id) })),
     });
     return;
   }
@@ -129,7 +129,7 @@ async function show(req: Request, res: Response, frame: Frame, asked: string | n
     render(req, res, frame, bare(frame, "refused", refusalWords(404, undefined, EXTERNAL_WORDS.readWhat)), 404);
     return;
   }
-  const base = v1("investigations", caseId, "ingest", "recipes", pipeline.id);
+  const base = v1("datasets", datasetId, "ingest", "recipes", pipeline.id);
   const [quotaReply, ownedReply] = await Promise.all([
     ask(frame.conduit, { path: `${base}/quota` }),
     // Only a reader whose rights may hold the right to schedule is asked; the Conduit decides all the same.
@@ -151,7 +151,7 @@ async function show(req: Request, res: Response, frame: Frame, asked: string | n
     frame,
     {
       ...bare(frame, "pipeline", over.problem ?? null),
-      banner: held !== undefined && held.caseId === caseId && held.pipeline === pipeline.id ? held.lines : null,
+      banner: held !== undefined && held.datasetId === datasetId && held.pipeline === pipeline.id ? held.lines : null,
       pipelineId: pipeline.id,
       label: pipeline.name,
       quota,
@@ -171,8 +171,7 @@ async function externalGet(req: Request, res: Response): Promise<void> {
   const frame = await loadFrame(req, res, {
     path: PATH,
     place: "runs",
-    caseId: one(req.query["case"]),
-    ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
+    dataset: one(req.query["dataset"]),
   });
   if (frame === "sent") return;
   const asked = req.query["pipeline"];
@@ -182,26 +181,26 @@ async function externalGet(req: Request, res: Response): Promise<void> {
 async function externalPost(req: Request, res: Response): Promise<void> {
   const fields: Record<string, string> = {};
   for (const [key, value] of Object.entries((req.body ?? {}) as Record<string, unknown>)) if (typeof value === "string") fields[key] = value;
-  const frame = await loadFrame(req, res, { path: PATH, place: "runs", caseId: fields["case"] });
+  const frame = await loadFrame(req, res, { path: PATH, place: "runs", dataset: fields["dataset"] });
   if (frame === "sent") return;
   const pipeline = plainId(fields["pipeline"]);
   const action = fields["action"];
-  if (frame.caseId === null || frame.conduit === undefined || pipeline === null || (action !== "mark" && action !== "clear")) {
+  if (frame.datasetId === null || frame.conduit === undefined || pipeline === null || (action !== "mark" && action !== "clear")) {
     await show(req, res, frame, pipeline ?? "\u0000");
     return;
   }
-  const caseId = frame.caseId;
+  const datasetId = frame.datasetId;
   const client = (fields["client"] ?? "").trim();
   if (action === "mark" && !CLIENT_ID.test(client)) {
     await show(req, res, frame, pipeline, { problem: EXTERNAL_WORDS.badClient, status: 400, client: fields["client"] ?? "" });
     return;
   }
   const label = deployedOf(frame)?.find((p) => p.id === pipeline)?.name ?? pipeline;
-  const path = `${v1("investigations", caseId, "ingest", "recipes", pipeline)}/owned-externally`;
+  const path = `${v1("datasets", datasetId, "ingest", "recipes", pipeline)}/owned-externally`;
   const reply = await ask(frame.conduit, action === "mark" ? { method: "PUT", path, json: { client_id: client } } : { method: "DELETE", path });
   if ((action === "mark" && reply?.status === 200) || (action === "clear" && reply?.status === 204)) {
-    req.session.externalSaid = { caseId, pipeline, lines: [action === "mark" ? EXTERNAL_WORDS.marked(label, client) : EXTERNAL_WORDS.cleared(label)] };
-    res.redirect(303, pageHref(caseId, pipeline));
+    req.session.externalSaid = { datasetId, pipeline, lines: [action === "mark" ? EXTERNAL_WORDS.marked(label, client) : EXTERNAL_WORDS.cleared(label)] };
+    res.redirect(303, pageHref(datasetId, pipeline));
     return;
   }
   const detail = (reply?.json as { detail?: unknown } | undefined)?.detail;

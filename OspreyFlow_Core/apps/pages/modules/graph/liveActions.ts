@@ -188,7 +188,7 @@ export type LegendPosition = "top-right" | "bottom-right" | "bottom-left" | "top
 const POSITIONS: readonly LegendPosition[] = ["top-right", "bottom-right", "bottom-left", "top-left"];
 
 export interface Legend {
-  readonly types: readonly { type: string; label: string; shown: boolean }[];
+  readonly types: readonly { type: string; label: string; shown: boolean; count: number }[];
   readonly folded: boolean;
   readonly position: LegendPosition;
   fold(): Legend;
@@ -200,7 +200,8 @@ export interface Legend {
 /** The legend's state over the link types drawn: each type once, by its label, shown until left out. */
 export function legendOf(types: readonly string[], folded = false, position: LegendPosition = "top-right", leftOut: readonly string[] = []): Legend {
   const distinct = [...new Set(types)].sort((a, b) => linkTypeName(a, []).localeCompare(linkTypeName(b, []), "en-GB"));
-  const rows = distinct.map((type) => ({ type, label: linkTypeName(type, []), shown: !leftOut.includes(type) }));
+  // G4 GRAPH (d, row 7): each type with how many of its links are on the graph, as the design's legend shows it.
+  const rows = distinct.map((type) => ({ type, label: linkTypeName(type, []), shown: !leftOut.includes(type), count: types.filter((t) => t === type).length }));
   return {
     types: rows,
     folded,

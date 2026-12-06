@@ -41,7 +41,8 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
-import { GRAPH_MAP_WORDS, playOnGraphMapHref, switchOf } from "./views/batch7GraphMapWords.js";
+import { graphChoice } from "./searchConnect.js";
+import { GRAPH_MAP_WORDS, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { ASK_BESIDE_WORDS, ASK_FORM_WORDS, ASK_WORDS, askView, offers } from "./views/askWords.js";
@@ -54,6 +55,7 @@ import { readGraphTimeline } from "./graphTimeline.js";
 import { timelineAskOf } from "./views/graphTimelineWords.js";
 import type { TimelineAsk } from "./views/graphTimelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { markingsDrawn } from "./markingStrip.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import {
   CONTACTS_FIRST,
@@ -95,11 +97,11 @@ const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComp
  * (Where to start, the query builder, Explore, Find connections, Find paths, Add many items, Connection strength, History and restore)
  * is offered only when the rights read shows the right held (`investigates`); several of their pages answer anyone else with the 404
  * page (CS7). Saved views, the risk, and Define a new link type are answered on the case's level or their own right alone. */
-export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean; investigates?: boolean }): { text: string; href: string }[] {
+export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean; investigates?: boolean }): Tool[] {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
   const holder = may.investigates === true;
-  return [
+  return withShort([
     // REQ-035 (the owner's R24): Where to start, first, on every case (to a holder of the right).
     ...(holder ? [{ text: t.whereToStart, href: `/cases/explore${q}#starters` }, { text: t.patterns, href: `/cases/patterns${q}` }, { text: t.explore, href: `/cases/explore${q}` }] : []),
     ...(holder ? [{ text: t.connections, href: `/cases/connections${q}` }, { text: t.paths, href: `/cases/paths${q}` }, { text: t.add, href: `/cases/graph/add${q}` }] : []),
@@ -108,7 +110,19 @@ export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?:
     ...(holder ? [{ text: t.strength, href: `/connection-strength${q}` }] : []),
     ...(holder ? [{ text: t.history, href: historyHref(caseId) }] : []),
     ...(may.mayDefine ? [{ text: t.define, href: defineHref(caseId) }] : []),
-  ];
+  ]);
+}
+
+/** A tool's link: its whole words, and, for the four on the title row's line (G4 GRAPH d, A; wave2f screen 2), the words shown there, the
+ * rest said to a screen reader alone, so the link's name is still its whole words (the shown ones first: WCAG 2.5.3). */
+export type Tool = { text: string; href: string; short?: string; rest?: string };
+
+function withShort(tools: { text: string; href: string }[]): Tool[] {
+  const shorts = LIVE_WORDS.toolsShort;
+  return tools.map((tool) => {
+    const short = shorts.find((s) => tool.text.startsWith(s) && tool.text !== s);
+    return short === undefined ? tool : { ...tool, short, rest: tool.text.slice(short.length) };
+  });
 }
 
 /** What the address asks the inspector to draw (GG3d1 question 3 (a)): a link with its events' page, or an item with one link type's
@@ -238,9 +252,24 @@ async function askBeside(conduit: Conduit, caseId: string, rights: Reply | undef
   const cases = await ask(conduit, { path: v1("investigations") });
   if (cases?.status === 401) return "ended";
   const may = rights?.status === 200 && cases?.status === 200 ? offers(rights.json, cases.json, caseId) : undefined;
-  if (conversation === undefined) return { ...base, unread: true, may };
+  // PV-ASK (the owner, 6 December): where the form is not offered, why, in words; never nothing. Whether a model may answer is the
+  // case's engines (ADR-136 decision 3), read only where the person may ask.
+  const model = may?.ask === true ? await modelFor(conduit, caseId) : undefined;
+  if (model === "ended") return "ended";
+  const said = { may, mayUnread: may === undefined, model };
+  if (conversation === undefined) return { ...base, unread: true, ...said };
   const latest = conversation.kind === "conversation" ? conversation.entries[conversation.entries.length - 1] : undefined;
-  return { ...base, latest, may };
+  return { ...base, latest, ...said };
+}
+
+/** Whether an engine may answer Ask for this case: one offered for `extraction` and available to the case's data. */
+async function modelFor(conduit: Conduit, caseId: string): Promise<"ended" | "ready" | "none" | "unread"> {
+  const read = await ask(conduit, { path: v1("investigations", caseId, "models", "engines") });
+  if (read?.status === 401) return "ended";
+  if (read?.status !== 200 || typeof read.json !== "object" || read.json === null || !Array.isArray((read.json as { engines?: unknown }).engines)) return "unread";
+  const engines = (read.json as { engines: unknown[] }).engines;
+  const answers = engines.some((e) => typeof e === "object" && e !== null && (e as { available?: unknown }).available === true && Array.isArray((e as { roles?: unknown }).roles) && ((e as { roles: unknown[] }).roles).includes("extraction"));
+  return answers ? "ready" : "none";
 }
 
 interface Drawn {
@@ -378,6 +407,14 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const rights = await ask(conduit, { path: v1("me", "rights") });
   if (rights?.status === 401) return ended(res);
   const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+  // 0.7.5 group 4 (f): the strip says the highest marking of what the graph draws for this person (ADR-115 decision 2), read as they
+  // read it: the working set's members (R69 (b), the stream's own projection), so an item they are not sent moves nothing (rule 3).
+  // Past the cap (409), or on a read that fails, what the graph draws is unread, and the strip is never the floor (the owner, 5 December
+  // 2026): `markingsUnread`, which `markingInFrame` answers with the person's clearance, else the scheme's highest.
+  const members = await ask(conduit, { path: v1("investigations", caseId, "working-set", "members") });
+  if (members?.status === 401) return ended(res);
+  const markings = members?.status === 200 ? markingsDrawn(members.json) : [];
+  const markingsUnread = members?.status !== 200;
   // Defining a link type is offered to an Editor or Author holding `propose_types`, as its route takes it: their level read once, from
   // the case list, only for a holder of the right.
   // The level is the strictness section's when it read one (the case list, read once); else the list is read here, once.
@@ -401,20 +438,21 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), mayDefine, investigates });
   const toolsSay = investigates === true ? undefined : investigates === false ? LIVE_WORDS.toolsNeedRight : LIVE_WORDS.toolsUnread;
   // N2: the module is told whether the reader holds the right, which the expansion's routes need (absent when it could not be read).
-  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }) }).replace(/</g, "\\u003c");
+  // FE5 (R97): what was chosen on the case's search for How are these connected?, 2 to 25 ids, for the module to select those it holds.
+  const choose = graphChoice(req.query as Record<string, unknown>);
+  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(choose ? { choose } : {}), ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }) }).replace(/</g, "\\u003c");
   const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
   // Batch 7 (R68): the Graph | Map switch; (R32, R62) an item open in the inspector offers to play it on the graph's map. The page does
   // not read the item's type here: the map says when it is not one of the graph's vehicles or people.
-  const graphSwitch = switchOf(caseId, "graph");
   const playOnMap = inspect !== null && "node" in inspect ? { text: GRAPH_MAP_WORDS.playOnMap, href: playOnGraphMapHref(caseId, inspect.node) } : undefined;
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
-  const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), graphSwitch, playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  const view = { kind: "live", markings, markingsUnread, below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), playOnMap, name, views, toCase: investigates === true ? toCase : undefined, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, toolsSay, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   const status = drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200);
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.
   if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
-  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open#graph-ask`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, ...panels }));
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, ...panels }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {

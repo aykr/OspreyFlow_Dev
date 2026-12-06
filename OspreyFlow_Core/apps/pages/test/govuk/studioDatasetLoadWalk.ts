@@ -15,7 +15,7 @@ import { openStudio } from "./studioServer.js";
 export const LOAD_CASE = "case-depot-review";
 export const LOAD_DATASET = "ds-supplier-deliveries";
 export const LOAD_DATASET_NAME = "Supplier deliveries";
-const MAP = `/studio/dataset-map?case=${LOAD_CASE}`;
+const MAP = `/studio/dataset-map?dataset=${LOAD_DATASET}`;
 
 const graph = { nodes: [{ id: "s", kind: "source" }, { id: "l", kind: "load" }], edges: [{ source: "s", target: "l" }] };
 
@@ -41,7 +41,7 @@ async function focusedName(page: Page): Promise<string> {
 
 /** Tab from where focus is until `name` has focus, counting the stops; fails if it is never reached. */
 async function tabTo(page: Page, name: string): Promise<void> {
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     if ((await focusedName(page)) === name) return;
   }
@@ -54,7 +54,7 @@ export async function loadByKeyboard(page: Page, base: string, conduit: FakeCond
   await expect(page.getByRole("heading", { name: "Load this dataset" })).toBeVisible();
   await tabTo(page, "button: Load the dataset");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/studio/dataset-map\\?case=${LOAD_CASE}&dataset=${LOAD_DATASET}&load=load-1$`));
+  await expect(page).toHaveURL(new RegExp(`/studio/dataset-map\\?dataset=${LOAD_DATASET}&load=load-1$`));
   await expect(page.getByRole("heading", { level: 2, name: `Load of ${LOAD_DATASET_NAME}` })).toBeVisible();
   // The start was sent once, as the person, with the order's number the map drew.
   const starts = conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/loads"));

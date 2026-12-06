@@ -70,10 +70,10 @@ async function withDatasets(run: (base: string) => Promise<void>): Promise<void>
 async function openSuppliers(page: import("@playwright/test").Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/admin?section=datasets`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Datasets");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Datasets");
   await page.getByRole("link", { name: "Suppliers", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Suppliers");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Suppliers");
 }
 
 test.describe("Admin › Datasets with scripts off", () => {
@@ -109,7 +109,7 @@ test.describe("Admin › Datasets with scripts off", () => {
       await openSuppliers(page, base);
       await page.getByRole("link", { name: "Change owner of Suppliers" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Change owner of Suppliers");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change owner of Suppliers");
       await page.getByRole("textbox", { name: "New owners of Suppliers: people's account ids, separated by commas" }).focus();
       await page.keyboard.press("End");
       await page.keyboard.type(", acct-bo");
@@ -126,11 +126,11 @@ test.describe("Admin › Datasets with scripts off", () => {
       await openSuppliers(page, base);
       await page.getByRole("button", { name: "Merge Old orders review into the dataset (dry run)" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Merge Old orders review into the dataset (dry run)");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Merge Old orders review into the dataset (dry run)");
       await expect(page.getByRole("status").filter({ hasText: "Would merge 5 items and 2 links (700 bytes)" })).toHaveCount(1);
       await page.getByRole("link", { name: "Back to Suppliers" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Suppliers");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Suppliers");
     });
   });
 
@@ -139,10 +139,10 @@ test.describe("Admin › Datasets with scripts off", () => {
       await openSuppliers(page, base);
       await page.getByRole("button", { name: "Delete Old orders review's layer (dry run)" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Delete Old orders review's layer (dry run)");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete Old orders review's layer (dry run)");
       await page.getByRole("button", { name: "Delete Old orders review's layer now" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Suppliers");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Suppliers");
       await expect(page.getByRole("alert").filter({ hasText: "Old orders review: The layer was deleted" })).toHaveCount(1);
     });
   });

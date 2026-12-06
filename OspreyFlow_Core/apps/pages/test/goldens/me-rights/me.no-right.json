@@ -2,6 +2,7 @@
   "answers": [
     {
       "body": {
+        "place_order": [],
         "rights": []
       },
       "method": "GET",

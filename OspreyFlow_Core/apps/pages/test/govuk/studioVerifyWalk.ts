@@ -47,10 +47,10 @@ async function tabTo(page: Page, name: string): Promise<void> {
 
 /** From Deploy's draft, Test this pipeline followed, then Run the test by Enter: the tables read. */
 export async function runTheTest(page: Page, base: string, conduit: FakeConduit): Promise<void> {
-  await openStudio(page, base, `/studio/publish?case=${CASE_ID}&pipeline=r1`);
+  await openStudio(page, base, `/studio/publish?dataset=${DATASET}&pipeline=r1`);
   await tabTo(page, "a: Test this pipeline");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(`${base}/studio/verify?case=${CASE_ID}&pipeline=r1`);
+  await expect(page).toHaveURL(`${base}/studio/verify?dataset=${DATASET}&pipeline=r1`);
   await tabTo(page, "button: Run the test");
   await page.keyboard.press("Enter");
   await expect(page.getByText("120 row(s) read — the whole source. · 4 deduplicated")).toBeVisible();
@@ -61,7 +61,7 @@ export async function runTheTest(page: Page, base: string, conduit: FakeConduit)
 
 /** The would-be alerts read beside the rejections, after Run the test. */
 export async function readTheWouldBeAlerts(page: Page, base: string, conduit: FakeConduit): Promise<void> {
-  await openStudio(page, base, `/studio/verify?case=${CASE_ID}&pipeline=r1`);
+  await openStudio(page, base, `/studio/verify?dataset=${DATASET}&pipeline=r1`);
   await tabTo(page, "button: Run the test");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("table", { name: "Rejected rows, by cause" })).toContainText("a date it could not read");

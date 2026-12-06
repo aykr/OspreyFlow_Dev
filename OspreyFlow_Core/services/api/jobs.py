@@ -31,8 +31,8 @@ from conduit_common.valkey_compat import reply as _reply
 
 JobState = Literal["pending", "running", "done", "failed"]
 
-#: `03_CONDUIT_MIDDLEWARE.md` §4's own idle TTL, reused: a job record is
-#: no more entitled to live forever unwatched than a working set is.
+#: A day, as `03_CONDUIT_MIDDLEWARE.md` §4 once gave a working set (it no longer expires: a case's
+#: items stay until removed, R96): a job record is not the case's, and does not live on unwatched.
 JOB_TTL_SECONDS = 24 * 60 * 60
 
 

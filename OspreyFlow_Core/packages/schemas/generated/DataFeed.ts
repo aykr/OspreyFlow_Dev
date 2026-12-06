@@ -29,6 +29,8 @@ export type RowsStaged = number | null;
 export type ParquetBytes = number | null;
 export type ObjectStoreBytes = number | null;
 export type GraphWrites = number;
+export type LinksMerged = number | null;
+export type RowsWithdrawn = number | null;
 
 /**
  * A pipeline feeding a case's datasets, as the Glass's *Data feeds* shows it (ADR-110
@@ -69,6 +71,8 @@ export interface ScheduleRunView {
   failure?: Failure;
   file?: File;
   metering?: RunMetering | null;
+  links_merged?: LinksMerged;
+  rows_withdrawn?: RowsWithdrawn;
   [k: string]: unknown;
 }
 /**

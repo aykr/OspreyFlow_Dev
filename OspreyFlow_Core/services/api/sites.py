@@ -22,7 +22,7 @@ below it is answered as for a site that does not exist.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import asyncpg
 from pydantic import BaseModel, Field, model_validator
@@ -51,7 +51,14 @@ CREATE TABLE IF NOT EXISTS sites (
     grid_cols INTEGER
 );
 ALTER TABLE sites ADD COLUMN IF NOT EXISTS marking TEXT;
+-- Admin › Maps (WP part A, M2): a removed plan leaves every read; its file is kept 30 days, then
+-- purged with its row (`purge_removed`).
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
+ALTER TABLE sites ADD COLUMN IF NOT EXISTS removed_by TEXT;
 """
+
+#: How long a removed site plan's file is kept before the purge takes it (the prototype's words).
+KEEP_REMOVED_DAYS = 30
 
 
 class ControlPointRecord(BaseModel):
@@ -156,6 +163,9 @@ def cell_marking(site: Site, recipe_marking: str, scheme: HandlingScheme) -> str
 
 def _row_to_site(row: asyncpg.Record) -> Site:
     data = dict(row)
+    # The removal's own columns (M2) are the store's: a removed plan is never read as a site.
+    data.pop("removed_at", None)
+    data.pop("removed_by", None)
     control_points_raw = data.pop("control_points")
     control_points = (
         tuple(ControlPointRecord(**cp) for cp in json.loads(control_points_raw))
@@ -243,7 +253,9 @@ class SiteStore:
         `app.py`'s authorized dependency is what wraps this with the
         `owning_unit` check every route actually uses."""
         async with self._pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT * FROM sites WHERE id = $1", site_id)
+            row = await conn.fetchrow(
+                "SELECT * FROM sites WHERE id = $1 AND removed_at IS NULL", site_id
+            )
         if row is None:
             raise SiteNotFoundError(site_id)
         return _row_to_site(row)
@@ -263,7 +275,7 @@ class SiteStore:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
                 "SELECT * FROM sites WHERE id = $1 AND owning_unit = ANY($2::text[]) "
-                "AND COALESCE(marking, $3) = ANY($4::text[])",
+                "AND COALESCE(marking, $3) = ANY($4::text[]) AND removed_at IS NULL",
                 site_id,
                 principal.units,
                 unmarked_reads_as(self._scheme),
@@ -282,13 +294,64 @@ class SiteStore:
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 "SELECT * FROM sites WHERE investigation_id = $1 AND owning_unit = ANY($2::text[]) "
-                "AND COALESCE(marking, $3) = ANY($4::text[]) ORDER BY created_at, id",
+                "AND COALESCE(marking, $3) = ANY($4::text[]) AND removed_at IS NULL "
+                "ORDER BY created_at, id",
                 investigation_id,
                 principal.units,
                 unmarked_reads_as(self._scheme),
                 self._scheme.cleared_by(principal.clearance),
             )
         return [_row_to_site(row) for row in rows]
+
+    async def list_of_units(self, principal: Principal) -> list[Site]:
+        """Every site plan of `principal`'s units at or below their clearance, not removed, by
+        unit then age (Admin › Maps, WP part A, M2). The unit and the marking are asked in the
+        query's own `WHERE`, as `get_authorized` asks them (rule 3), so a plan of another unit, or
+        marked above the reader, is never fetched."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT * FROM sites WHERE owning_unit = ANY($1::text[]) "
+                "AND COALESCE(marking, $2) = ANY($3::text[]) AND removed_at IS NULL "
+                "ORDER BY owning_unit, created_at, id",
+                principal.units,
+                unmarked_reads_as(self._scheme),
+                self._scheme.cleared_by(principal.clearance),
+            )
+        return [_row_to_site(row) for row in rows]
+
+    async def remove(self, site_id: str, principal: Principal, *, now: datetime) -> Site:
+        """A plan removed by `principal` (Admin › Maps, M2): it leaves every read at once, and its
+        file is kept until `purge_removed` takes it. Only a plan `principal` may see is removed,
+        under the same `WHERE` as `get_authorized`; any other, and one already removed, is
+        `SiteNotFoundError`, the same answer as a plan that does not exist (rule 3)."""
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "UPDATE sites SET removed_at = $5, removed_by = $6 WHERE id = $1 "
+                "AND owning_unit = ANY($2::text[]) AND COALESCE(marking, $3) = ANY($4::text[]) "
+                "AND removed_at IS NULL RETURNING *",
+                site_id,
+                principal.units,
+                unmarked_reads_as(self._scheme),
+                self._scheme.cleared_by(principal.clearance),
+                now,
+                principal.id,
+            )
+        if row is None:
+            raise SiteNotFoundError(site_id)
+        return _row_to_site(row)
+
+    async def purge_removed(
+        self, *, now: datetime, keep_days: int = KEEP_REMOVED_DAYS
+    ) -> list[str]:
+        """The plans removed more than `keep_days` ago, deleted for good; answers their files'
+        object keys, for the caller to delete from the media store."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "DELETE FROM sites WHERE removed_at IS NOT NULL AND removed_at < $1 "
+                "RETURNING image_object_key",
+                now - timedelta(days=keep_days),
+            )
+        return [row["image_object_key"] for row in rows]
 
     async def summaries_of_case(
         self, investigation_id: str, principal: Principal

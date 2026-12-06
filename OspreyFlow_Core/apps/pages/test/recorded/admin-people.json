@@ -70,6 +70,69 @@
       ]
     },
     {
+      "request": "GET /v1/admin/people?order=name",
+      "status": 200,
+      "body": [
+        {
+          "enabled": true,
+          "roles": [
+            "analyst"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-alex",
+          "username": "alex.example",
+          "name": "Alex Example"
+        },
+        {
+          "enabled": true,
+          "roles": [
+            "osprey-admin"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-blake",
+          "username": "blake.sample",
+          "name": "Blake Sample"
+        },
+        {
+          "enabled": false,
+          "roles": [
+            "data_engineer"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-drew",
+          "username": "drew.placeholder",
+          "name": "Drew Placeholder"
+        }
+      ]
+    },
+    {
       "request": "GET /v1/admin/people/p-alex/disable-plan",
       "status": 200,
       "body": {

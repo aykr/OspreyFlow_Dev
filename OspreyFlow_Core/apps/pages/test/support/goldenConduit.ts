@@ -213,8 +213,18 @@ const REQUEST_ORDER_ROUTES = new Set(["alert-work-route"]);
 /** The reads the GOV.UK shell makes around every page (the frame, and Home at sign-in), never a page's own route. */
 const SHELL_READS: ReadonlySet<string> = new Set(["/v1/me", "/v1/me/rights", "/v1/me/needs-you", "/v1/investigations", "/v1/handling-scheme"]);
 
+/**
+ * What a page's frame reads beside its route's goldens (WP-DS item 3: Load data's frame, around the held rows' page): asked only for a
+ * request no golden answers, by the reader whose bearer it came with; `undefined` leaves it a miss.
+ */
+export type Beside = (method: string, path: string, reader: string) => { status: number; body: unknown } | undefined;
+
 /** A server over one route's goldens, or several routes' (a page that reads the figures and the person's rights asks both). */
-export async function goldenConduit(routeIds: string | readonly string[], tokens: Record<string, string>): Promise<GoldenConduit> {
+export async function goldenConduit(
+  routeIds: string | readonly string[],
+  tokens: Record<string, string>,
+  options: { beside?: Beside } = {},
+): Promise<GoldenConduit> {
   /** Each request's answers, with the golden file each is from and how many of that file's writes came before it. */
   const answers = new Map<string, { file: string; step: number; answer: Omit<GoldenAnswer, "writtenBy"> }[]>();
   const steps = new Map<string, number>();
@@ -301,6 +311,8 @@ export async function goldenConduit(routeIds: string | readonly string[], tokens
       if (target.pathname.includes(fragment)) return reply(res, 500, { detail: "Internal Server Error" });
     }
     const answer = answerFor(keyOf(reader, method, target.pathname, target.searchParams, sentKey(text)));
+    const besides = answer === undefined ? options.beside?.(method, target.pathname, reader) : undefined;
+    if (besides !== undefined) return reply(res, besides.status, besides.body);
     if (!answer) {
       conduit.misses.push(seen);
       return reply(res, 404, { detail: "Not Found" });

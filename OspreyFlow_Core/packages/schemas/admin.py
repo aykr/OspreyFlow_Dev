@@ -150,6 +150,10 @@ class DashboardIdentity(BaseModel):
     #: has not yet finished deleting it, so the four figures above are left out (they would be
     #: worked out from rows the stamp hides). Removing it again finishes it.
     removal_pending: bool = False
+    #: The live cases chosen for it to read (ADR-052 Amendment 14), by name only, newest first, for
+    #: an administrator of its own unit; None for another unit's dashboard, which says neither which
+    #: cases it reads nor how many (FE10; rules 3 and 7). Never a case id.
+    cases_read: list[str] | None = None
 
 
 class RegisteredDashboard(BaseModel):
@@ -509,6 +513,10 @@ class ScheduleRunView(BaseModel):
     file: str | None = None
     #: ADR-110 Amendment 6 point 9: what the run cost; withheld like the counts.
     metering: RunMetering | None = None
+    #: FC15 part 2: the links the run merged into and the rows a full snapshot withdrew; withheld
+    #: like the counts, and `None` for a run recorded before them (not recorded, never 0).
+    links_merged: int | None = None
+    rows_withdrawn: int | None = None
 
 
 class AdminSchedule(BaseModel):

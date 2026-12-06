@@ -13,6 +13,7 @@ import { generateSecret } from "../support/secret.js";
 import type { Assets, Govuk } from "./helpServer.js";
 
 export const CASE = "case-harbour";
+export const DATASET = "harbour-extract";
 export const DATASET_NAME = "Harbour prison extract (synthetic)";
 
 const node = (id: string, kind: string, label: string) => ({ id, kind, label, config: {} });
@@ -28,7 +29,7 @@ export async function startPipelinesService(assets: Assets): Promise<Govuk> {
     token,
     rights: ["edit_pipelines"],
     cases: [
-      { id: CASE, name: "Wing review", level: "author", created_at: "2026-11-01T09:00:00Z", created_by: "analyst-1", domains: [], datasets: [DATASET_NAME], dataset_ids: ["harbour-extract"] },
+      { id: CASE, name: "Wing review", level: "author", created_at: "2026-11-01T09:00:00Z", created_by: "analyst-1", domains: [], datasets: [DATASET_NAME], dataset_ids: [DATASET] },
     ],
     // Every required field of `StudioRecipeDraft`, as the real read sends it: since slice IS4b a step's drawer reads the pipeline
     // as a whole, and says one missing a field could not be read.

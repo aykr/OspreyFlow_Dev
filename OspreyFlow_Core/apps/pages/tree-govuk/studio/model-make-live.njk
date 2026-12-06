@@ -51,7 +51,7 @@
 <p class="govuk-body">{{ liveWords.never }}</p>
 {% if not lv.readOnly %}<form method="post" action="/studio/model" id="make-live" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="action" value="make-live">
 <input type="hidden" name="version" value="{{ lv.version }}">
 {% if lv.askOwners %}<input type="hidden" name="owners_asked" value="1">

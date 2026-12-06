@@ -1,0 +1,57 @@
+{#- Load data › Provenance report (FC15; the prototype of 5 December 2026, `provrep`; scenario PR): the period as a GET form; the report
+    as a file; where the items come from, each source's items, share and last load; what changed through submitted data, decided in the
+    period; the period's runs, a run's counts withheld where the reader may not see its source. On the pack's named components (the seam
+    check): no script, no handler, no inline style. The words are `server/views/provenanceWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "ui/radios.njk" import radios as pvRadios %}
+{% from "ui/button.njk" import button as pvButton %}
+{% from "ui/table.njk" import table as pvTable %}
+{% from "ui/textField.njk" import textField as pvText %}
+{% block place %}
+{% if pv.kind == "report" %}
+<p>{{ pw.lede }}</p>
+<form method="get" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="dataset" value="{{ pv.datasetId }}">
+{{ pvRadios({ name: "period", id: "provenance-period", legend: pw.periodLegend, items: pv.periods, inline: true }) }}
+{{ pvButton({ text: pw.show, kind: "secondary" }) }}
+</form>
+<p><a href="{{ pv.csvHref }}" download>{{ pw.download }}</a></p>
+{% if pv.sources.length %}{% set head = [] %}{% for h in pw.sourcesHead %}{% set head = (head.push({ text: h, numeric: loop.index0 == 1 or loop.index0 == 2 }), head) %}{% endfor %}
+{% set rows = [] %}{% for s in pv.sources %}{% set rows = (rows.push([{ text: s.name }, { text: s.items, numeric: true }, { text: s.share, numeric: true }, { text: s.last }]), rows) %}{% endfor %}
+{{ pvTable({ caption: pw.sourcesCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}<h2>{{ pw.sourcesCaption }}</h2>
+<p>{{ pw.noItems }}</p>
+{% endif %}
+<h2>{{ pw.submissionsCaption }}</h2>
+<p>{{ pv.submissionsSaid }}</p>
+{% if pv.submissions and pv.submissions.length %}{% set head = [] %}{% for h in pw.submissionsHead %}{% set head = (head.push({ text: h }), head) %}{% endfor %}
+{% set rows = [] %}{% for s in pv.submissions %}{% set rows = (rows.push([{ text: s.what }, { text: s.caseName }, { text: s.addedBy }, { text: s.verifiedBy }, { text: s.outcome }]), rows) %}{% endfor %}
+{{ pvTable({ caption: pw.submissionsCaption, head: head, rows: rows }) }}
+{% endif %}
+{% if pv.runs.length %}{% set head = [] %}{% for h in pw.runsHead %}{% set head = (head.push({ text: h, numeric: loop.index0 >= 3 and loop.index0 <= 7 }), head) %}{% endfor %}
+{% set rows = [] %}{% for r in pv.runs %}{% set rows = (rows.push([{ text: r.result }, { text: r.pipeline }, { text: r.when }, { text: r.added, numeric: true }, { text: r.matched, numeric: true }, { text: r.links, numeric: true }, { text: r.updated, numeric: true }, { text: r.withdrawn, numeric: true }, { text: r.by }]), rows) %}{% endfor %}
+{{ pvTable({ caption: pw.runsCaption, head: head, rows: rows }) }}
+<p>{{ pw.runsNote }}</p>
+{% else %}<h2>{{ pw.runsCaption }}</h2>
+<p>{{ pw.noRuns }}</p>
+{% endif %}
+{#- FC15 part 1, One item (FC4's route): drawn only while its switch is on; the box only with a finder. -#}
+{% if pv.one %}<h2>{{ pw.oneCaption }}</h2>
+{% if pv.one.box %}<form method="get" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="dataset" value="{{ pv.datasetId }}">
+<input type="hidden" name="period" value="{{ pv.one.box.period }}">
+{{ pvText({ name: "find", label: pw.findLabel, value: pv.one.box.value }) }}
+{{ pvButton({ text: pw.findButton, kind: "secondary" }) }}
+</form>
+{% endif %}{% if pv.one.said %}<p>{{ pv.one.said }}</p>
+{% endif %}{% if pv.one.matches %}<ul>{% for m in pv.one.matches %}<li><a href="{{ m.href }}">{{ m.label }}</a></li>{% endfor %}</ul>
+{% endif %}{% if pv.one.history %}{% set head = [] %}{% for h in pv.one.history.head %}{% set head = (head.push({ text: h, numeric: loop.index0 == 0 }), head) %}{% endfor %}
+{% set rows = [] %}{% for r in pv.one.history.rows %}{% set row = [] %}{% for c in r %}{% set row = (row.push({ text: c, numeric: loop.index0 == 0 }), row) %}{% endfor %}{% set rows = (rows.push(row), rows) %}{% endfor %}
+{{ pvTable({ caption: pv.one.history.caption, head: head, rows: rows }) }}
+{% if pv.one.history.withheld %}<p>{{ pw.historyWithheld }}</p>{% endif %}
+{% endif %}{% endif %}
+{% elif pv.kind == "none" %}
+{% else %}
+<p role="alert">{{ pv.message }}</p>
+{% endif %}
+{% endblock %}

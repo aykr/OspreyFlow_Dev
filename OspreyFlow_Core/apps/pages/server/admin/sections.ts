@@ -22,7 +22,7 @@ import { audit } from "./audit.js";
 import { demoPacks } from "./demoPacks.js";
 import { dashboards } from "./dashboards.js";
 import { themes } from "./themes.js";
-import { places } from "./places.js";
+import { menu } from "./menu.js";
 import { units } from "./units.js";
 import { cases } from "./cases.js";
 
@@ -42,7 +42,7 @@ export const SECTIONS: readonly AdminSection[] = [
   demoPacks,
   dashboards,
   themes,
-  places,
+  menu,
   units,
   cases,
 ];

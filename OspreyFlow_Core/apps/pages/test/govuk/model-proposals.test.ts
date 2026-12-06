@@ -32,7 +32,7 @@ afterEach(async () => {
 });
 
 const ME = "alice-1";
-const PAGE = `/studio/model/proposals?case=${CASE_ID}`;
+const PAGE = `/studio/model/proposals?dataset=${DATASET}`;
 const REFUSED = "Deciding the proposed link types is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const GONE = "That proposal is no longer there to decide.";
 
@@ -68,7 +68,7 @@ function cardsOf(html: string): Card[] {
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary" role="alert">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const decisions = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && /\/model\/proposals\/[^/]+\/(accept|decline)$/.test(c.path));
 const lists = (w: World) => w.conduit.calls.filter((c) => c.method === "GET" && c.path.endsWith("/model/proposals"));
-const decide = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/model/proposals", { case: CASE_ID, ...fields }, csrf);
+const decide = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/model/proposals", { dataset: DATASET, ...fields }, csrf);
 
 describe("the proposed link types on the GOV.UK tree (Scenario MP)", () => {
   it("MP1: the proposals are summary cards in the route's order, each with its words and its status tag, where an accepted one stands in the model", async () => {
@@ -96,7 +96,9 @@ describe("the proposed link types on the GOV.UK tree (Scenario MP)", () => {
     // The heading counts those still to decide: three (the withheld one is not this reader's to decide).
     expect(res.text).toContain('<h2 class="govuk-heading-m" id="proposals-heading">Proposed link types (3 to decide)</h2>');
     // Model is the open place.
-    expect(res.text).toMatch(/<a href="\/studio\/model\?case=case-harbour" aria-current="page">1 Model<\/a>/);
+    // FE9: the open page is its leaf in Load data's side navigation, and its step (Domain model) is marked in the strip.
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Proposals and versions</strong>');
+    expect(res.text).toMatch(/<a href="\/studio\/model\?dataset=harbour-extract" aria-current="step">Domain model<\/a>/);
   });
 
   it("MP2: a proposal above the reader's clearance is one line and its reason, with nothing of it in the page or an attribute, and no action", async () => {
@@ -124,7 +126,7 @@ describe("the proposed link types on the GOV.UK tree (Scenario MP)", () => {
     expect(card.html).toContain('<label class="govuk-label govuk-radios__label" for="decision-basis-direct">Direct: a loader backs its links, from now on (links drawn before stay probabilistic)</label>');
     expect(card.html).toContain('<label class="govuk-label govuk-radios__label" for="decision-basis-probabilistic">Probabilistic: declared by an analyst, or statistically derived</label>');
     expect(card.html).not.toMatch(/name="basis"[^>]*checked/);
-    expect(card.html).toContain(`<a class="govuk-link" href="/studio/model/proposals?case=${CASE_ID}#proposal-p-works">Cancel</a>`);
+    expect(card.html).toContain(`<a class="govuk-link" href="/studio/model/proposals?dataset=${DATASET}#proposal-p-works">Cancel</a>`);
     // Opening the form sent nothing.
     expect(decisions(w)).toEqual([]);
     const done = await decide(w, { proposal: "p-works", decide: "accept", basis: "direct", reason: "  Payroll shows it  " });
@@ -219,7 +221,8 @@ describe("the proposed link types' access control (rules 3 and 4)", () => {
     const denied = await make(person({ id: ME, datasetsDenied: [DATASET] }));
     const theirs = await denied.get(PAGE);
     const ghost = await make(person({ id: ME, cases: [caseRow({ dataset_ids: ["no-such-ds"], datasets: [DATASET_NAME] })], datasetsDenied: ["no-such-ds"] }));
-    const nowhere = await ghost.get(PAGE);
+    // (It asks for a dataset its unit's list holds, which the Conduit refuses: one not in the list is the frame's own refusal, R102.)
+    const nowhere = await ghost.get(PAGE.replace(DATASET, "no-such-ds"));
     for (const page of [theirs, nowhere]) {
       expect(page.status).toBe(404);
       expect(textOf(page.text)).toContain(REFUSED);
@@ -300,10 +303,10 @@ describe("the proposed link types' access control (rules 3 and 4)", () => {
   it("MP14: on the GOV.UK tree the reminder and the Model page's link go to this page, on the same case", async () => {
     const waiting = { proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }] };
     const g = await make(person({ id: ME, ...waiting }));
-    const frame = await g.get(`/studio?case=${CASE_ID}`);
-    expect(frame.text).toMatch(new RegExp(`<a href="/studio/model/proposals\\?case=${CASE_ID}" aria-describedby="studio-proposals-tip">2 proposed link types wait for you on the Model tab\\.</a>`));
-    const model = await g.get(`/studio/model?case=${CASE_ID}`);
-    expect(model.text).toContain(`<a class="govuk-link" href="/studio/model/proposals?case=${CASE_ID}">`);
+    const frame = await g.get(`/studio?dataset=${DATASET}`);
+    expect(frame.text).toMatch(new RegExp(`<a href="/studio/model/proposals\\?dataset=${DATASET}" aria-describedby="studio-proposals-tip">2 proposed link types wait for you in Proposals and versions\\.</a>`));
+    const model = await g.get(`/studio/model?dataset=${DATASET}`);
+    expect(model.text).toContain(`<a class="govuk-link" href="/studio/model/proposals?dataset=${DATASET}">`);
     expect(model.text).not.toContain("data-opens-model");
   });
 

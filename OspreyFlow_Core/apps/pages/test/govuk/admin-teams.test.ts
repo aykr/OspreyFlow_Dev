@@ -104,7 +104,8 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     expect(await isNotFound(holder, await getAs(holder, `${ROLES}&role=role-nowhere`))).toBe(true);
     const res = await getAs(holder, DESK);
     expect(res.status).toBe(200);
-    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Northern desk");
+    // The Admin frame's heading: the page's own name, no "Admin: " (the 6 December prototype).
+    expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Northern desk");
     expect(textOf(mainOf(res.text))).toContain("Lead: Ash Example; covering until 31 December 2026: Bo Sample. Acting today: Bo Sample.");
     // Who changed the role is sent and never drawn (the drafts' convention 3).
     expect(res.text).not.toContain(CHANGED_BY);

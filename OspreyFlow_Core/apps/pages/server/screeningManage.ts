@@ -2,9 +2,9 @@
  * Managing the screening lists on the GOV.UK tree's screening-lists page (slice IS5c2; ADR-140 Amendments 9 and 13; ADR-133 Amendment
  * 3; FUNCTIONS row `studio-screening-lists`; scenario SL, rows SL13 to SL25). Part of `screeningLists.ts`'s page:
  *
- *   GET  /studio/screening-lists?case=…&import=1[&template=…]   Import a list: the template first, then its fields
- *   GET  /studio/screening-lists?case=…&schedule=<id>           a list's schedule
- *   GET  /studio/screening-lists?case=…&own=1                   Import rows for one of this dataset's lists
+ *   GET  /studio/screening-lists?dataset=…&import=1[&template=…]   Import a list: the template first, then its fields
+ *   GET  /studio/screening-lists?dataset=…&schedule=<id>           a list's schedule
+ *   GET  /studio/screening-lists?dataset=…&own=1                   Import rows for one of this dataset's lists
  *   POST /studio/screening-lists   `action` import, refresh, schedule, schedule-off or own-import
  *
  * React's three forms (`ImportListForm`, `ScheduleForm`, `OwnListForm`) as GOV.UK forms. Import, refresh and schedule are offered only
@@ -67,13 +67,13 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
   }
 }
 
-const pageHref = (caseId: string): string => `${PATH}?case=${encodeURIComponent(caseId)}`;
+const pageHref = (datasetId: string): string => `${PATH}?dataset=${encodeURIComponent(datasetId)}`;
 
 function bare(frame: Frame, kind: ManageView["kind"], problem: string[] | null): ManageView {
   return {
     kind,
     problem,
-    back: pageHref(frame.caseId ?? ""),
+    back: pageHref(frame.datasetId ?? ""),
     form: importFormFrom({}),
     templates: [],
     templateChosen: false,
@@ -188,7 +188,7 @@ async function importPost(req: Request, res: Response, frame: Frame, fields: Rec
       words: outcome === undefined ? MANAGE_WORDS.addedNotImported(name) : outcome.through ? MANAGE_WORDS.added(outcome.words) : MANAGE_WORDS.addedNotLoaded(name, outcome.words),
       ...(outcome !== undefined && !outcome.through ? { problem: true as const } : {}),
     };
-    res.redirect(303, pageHref(frame.caseId as string));
+    res.redirect(303, pageHref(frame.datasetId as string));
     return;
   }
   const status = refusal(made);
@@ -214,7 +214,7 @@ async function refreshPost(req: Request, res: Response, frame: Frame, listId: st
   }
   if (outcome !== undefined) {
     req.session.screeningChanged = { datasetId: frame.datasetId as string, words: MANAGE_WORDS.refreshed(outcome.words) };
-    res.redirect(303, pageHref(frame.caseId as string));
+    res.redirect(303, pageHref(frame.datasetId as string));
     return;
   }
   if (isUnknownList(reply)) {
@@ -290,7 +290,7 @@ async function schedulePost(
   const saved = reply?.status === 200 ? (reply.json as { name?: unknown; schedule_words?: unknown } | undefined) : undefined;
   if (saved !== undefined && typeof saved.name === "string") {
     req.session.screeningChanged = { datasetId: frame.datasetId as string, words: MANAGE_WORDS.scheduled(saved.name, typeof saved.schedule_words === "string" ? saved.schedule_words : null) };
-    res.redirect(303, pageHref(frame.caseId as string));
+    res.redirect(303, pageHref(frame.datasetId as string));
     return;
   }
   if (isUnknownList(reply)) {
@@ -369,7 +369,7 @@ async function ownPost(req: Request, res: Response, frame: Frame, fields: Record
   const words = reply?.status === 200 ? (reply.json as { words?: unknown } | undefined)?.words : undefined;
   if (typeof words === "string") {
     req.session.screeningChanged = { datasetId: frame.datasetId as string, words: MANAGE_WORDS.ownDone(words) };
-    res.redirect(303, pageHref(frame.caseId as string));
+    res.redirect(303, pageHref(frame.datasetId as string));
     return;
   }
   const status = refusal(reply);

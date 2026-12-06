@@ -10,7 +10,9 @@
 import type { BuiltInRole } from "../../../schemas/generated";
 import BY_ROLE from "../shell/placesByRole.json" with { type: "json" };
 
-export type Right = BuiltInRole["rights"][number];
+/** Every right a role may hold: the built-in roles' rights, and C3's Manage the organisation, which no built-in role holds
+ * (the owner's ruling R101; a custom role gives it, and the first administrator holds it from the install). */
+export type Right = BuiltInRole["rights"][number] | "manage_organisation";
 
 /** The four places (ADR-145 Amendment 4 decision 1). */
 export const PLACE_WORDS = {
@@ -92,6 +94,7 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   read_data_feeds: "See the data feeds a case's pipelines send.",
   administer_system: "Change how the deployment runs.",
   manage_people: "Add people and give them roles.",
+  manage_organisation: "Add units to the organisation's list and remove them, and see every unit's people, datasets and cases counted.",
   manage_dashboards: "Register dashboards.",
   operate_schedules: "Pause and resume schedules.",
   manage_ontology: "Change the deployment's ontology.",
@@ -99,6 +102,7 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   read_audit: "Read the audit log.",
   read_export_ledger: "Read the record of what left the deployment.",
   manage_models: "Choose the models and their keys.",
+  add_site_plans: "Add a site plan to a case and pin it on the map.",
 };
 
 /** A right whose id is not its name on screen: the screens say "domain model", the code keeps
@@ -106,6 +110,9 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
  * to the screens' words. */
 const RIGHT_NAMES: Partial<Record<Right, string>> = {
   edit_target_model: "Edit domain model",
+  manage_organisation: "Manage the organisation",
+  // The 6 December prototype's names (WP part A, M3): the maps an administrator manages.
+  manage_geospatial: "Manage maps",
   // R94's own names for them.
   verify_submitted: "Verify submitted data",
   merge_submitted: "Merge submitted data",

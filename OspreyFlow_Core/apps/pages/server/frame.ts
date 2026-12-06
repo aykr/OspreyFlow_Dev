@@ -76,6 +76,8 @@ export const ABOUT_PATH = "/about";
 export interface FrameView {
   /** The header's first name: the organisation's, else the service's, else OspreyFlow. */
   name: string;
+  /** The service's name the pages' words say (B2 FC17; R102): the deployment's service name, else the product's own. */
+  service: string;
   /** The service's name after it, when it is set, the organisation is set, and the two differ. */
   serviceName: string | null;
   /** The page title's last part: the service's name, else the organisation's, else none. Never the product's (REQ-062). */
@@ -91,6 +93,9 @@ export interface FrameView {
   bannerWords: string | null;
   /** The footer's "Run by …", when the organisation is set. */
   organisation: string | null;
+  /** The organisation's initials, drawn in a box beside its name when no logo is uploaded (the governing prototype of 6 December
+   * 2026: "PO" beside "Preview organisation"); decorative. `null` with no organisation. */
+  initials: string | null;
   statementsPath: string;
   cookiesPath: string;
   /** The GOV.UK logotype in the first name's place (slice GF2): the switch on, the GOV.UK tree, a switch-on build. */
@@ -137,6 +142,19 @@ export function withWider(view: FrameView, wider: Wider): FrameView {
  * `identityStylesheet` is the build's identity stylesheet, given only on the GOV.UK tree and only when the build holds the files
  * (`app.ts`); without it the switch draws nothing, whatever the settings say.
  */
+/** Words a name's initials leave out ("Ministry of Justice" is MJ). */
+const MINOR_WORDS = new Set(["of", "the", "and", "for", "&"]);
+
+/** The first letters of a name's first two words that count, upper case: "Preview organisation" is PO, "Harbourside" H. */
+export function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter((word) => word !== "" && !MINOR_WORDS.has(word.toLowerCase()))
+    .slice(0, 2)
+    .map((word) => (Array.from(word)[0] ?? "").toLocaleUpperCase("en-GB"))
+    .join("");
+}
+
 export function frameView(settings: FrameSettings = { phase: "none" }, identityStylesheet?: string): FrameView {
   const identity = settings.govukIdentity !== undefined && identityStylesheet !== undefined;
   const crown = identity && isGovUkHost(settings.govukIdentity?.publicHost ?? "");
@@ -145,6 +163,7 @@ export function frameView(settings: FrameSettings = { phase: "none" }, identityS
   const phaseTag = settings.phase === "alpha" ? "Alpha" : settings.phase === "beta" ? "Beta" : null;
   return {
     name: organisation ?? service ?? PRODUCT_NAME,
+    service: service ?? PRODUCT_NAME,
     serviceName: organisation !== null && service !== null && service !== organisation ? service : null,
     titleName: service ?? organisation,
     headerName: service ?? organisation,
@@ -153,6 +172,7 @@ export function frameView(settings: FrameSettings = { phase: "none" }, identityS
     // The phase banner's words (FRAME_SKETCH_v3, layer 4): "This is a new service." under a phase, then the deployment's own words.
     bannerWords: phaseTag === null ? (settings.bannerText ?? null) : settings.bannerText ? `This is a new service. ${settings.bannerText}` : "This is a new service.",
     organisation,
+    initials: organisation === null ? null : initialsOf(organisation),
     statementsPath: STATEMENTS_PATH,
     cookiesPath: `${STATEMENTS_PATH}#${COOKIES_ANCHOR}`,
     identity,

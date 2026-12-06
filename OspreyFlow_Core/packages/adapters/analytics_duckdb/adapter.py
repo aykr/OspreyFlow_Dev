@@ -230,6 +230,13 @@ class AnalyticsDuckDBAdapter:
             params.extend(inherited.scopes)
             params.extend(inherited.edge_ids)
             params.extend(held_params)
+        if event_filter.dataset_scopes:
+            # WP-DS item 4 (ADR-140 Amendment 25): a load carries no case, its events are written
+            # under its dataset's scope, and a case reads those of the datasets it reads too, under
+            # every predicate below and the access filter. Its parameters follow the scope clause's.
+            datasets = ",".join("?" for _ in event_filter.dataset_scopes)
+            clauses[0] = f"({clauses[0]} OR investigation_scope IN ({datasets}))"
+            params.extend(event_filter.dataset_scopes)
         if event_filter.window is not None:
             clauses.append("occurred_at >= ?")
             params.append(event_filter.window.valid_from)

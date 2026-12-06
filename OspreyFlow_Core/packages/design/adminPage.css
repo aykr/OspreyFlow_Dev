@@ -1,0 +1,24 @@
+/* Admin's pages (0.7.5 lane B2). The pages' stylesheet alone takes this file, through `panelFrame.css`. Every colour is a token; no
+   rule names a pack's class. */
+
+/* Admin › Menu (FC13; R101; the final prototype's `admin` › Menu): a built-in role's level in words, Work in bold and Hidden in the
+   secondary colour; a custom role's choice as wide as its words; the order of the menu as one line per place, its moves beside it. */
+.admin-frame__caption { margin: 0 0 var(--sp-4); color: var(--text-secondary); font-size: var(--fs-19); }
+.admin-menu__lede { margin: 0 0 var(--sp-24); }
+.admin-menu__table table { font-size: var(--fs-16); line-height: var(--lh-16); }
+.admin-menu__table th { vertical-align: top; }
+.admin-menu__table select { width: auto; min-width: 0; font-size: var(--fs-16); }
+.admin-menu__level--work { font-weight: 700; }
+.admin-menu__level--hidden { color: var(--text-secondary); }
+.admin-menu__save { margin: var(--sp-16) 0 var(--sp-32); }
+.admin-menu__save button { margin: 0 var(--sp-16) 0 0; }
+.admin-menu__order { list-style: none; margin: 0 0 var(--sp-24); padding: 0; }
+.admin-menu__order > li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); margin: 0; padding: var(--sp-8) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.admin-menu__position { min-width: 2rem; }
+.admin-menu__place { min-width: 16rem; }
+.admin-menu__last { color: var(--text-secondary); }
+.admin-menu__move { display: inline; margin: 0; }
+.admin-menu__move button { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); padding: var(--sp-4) var(--sp-8); }

@@ -18,7 +18,7 @@ from principal_auth import (
 from schemas.domain import StoppedReason
 
 STOPPED_WHY: dict[str, str] = {
-    "revoked": "Its owner can no longer sign in to OspreyFlow.",
+    "revoked": "Its owner can no longer sign in to the service.",
     "out_of_date": (
         f"Its owner {ACCESS_OUT_OF_DATE_WORDS}. It is active again at the first load after they "
         "sign in."
@@ -36,7 +36,7 @@ STOPPED_WHY: dict[str, str] = {
     # R53: its kept value is one the matching no longer takes (`value_match`), never a silent
     # non-match.
     "value_refused": (
-        "Its value is no longer one OspreyFlow can match, so it finds nothing. "
+        "Its value is no longer one the service can match, so it finds nothing. "
         "Keep it again in a form that is taken."
     ),
 }

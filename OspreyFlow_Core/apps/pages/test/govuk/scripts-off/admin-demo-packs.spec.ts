@@ -1,5 +1,5 @@
 // Admin › Demo packs by keyboard alone, with scripts switched off (slice AD3w; `CLAUDE.md` rule 13; scenario DP6). The section is read-only, so
-// the case is its stops: the skip link, the sign-out, the side navigation's links, each pack's links, the way back; a command is text, not
+// the case is its stops: the skip link, the sign-out, the way back to Admin, each pack's links, the way back; a command is text, not
 // a stop. No `page.mouse`, no `.click()`. The service is started for the `govuk` tree against invented packs (`../adminDemoPacksConduit.ts`).
 import { expect, test } from "@playwright/test";
 
@@ -58,31 +58,28 @@ async function withPacks(run: (base: string) => Promise<void>): Promise<void> {
 const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("Admin › Demo packs with scripts switched off", () => {
-  test("DP6: Tab reaches the skip link, the sign-out, the side navigation's links, each pack's links and the way back", async ({ page }) => {
+  test("DP6: Tab reaches the skip link, the sign-out, the way back to Admin, each pack's links and the way back", async ({ page }) => {
     await withPacks(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=demo-packs`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Demo packs");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Demo packs");
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
         "a: Home",
         "a: Admin",
+        "input: ", "button: Search",
         "a: Your account",
-        "button: Sign out", "input: ", "button: Search",
-        "a: Datasets",
-        "a: Cases",
-        "a: Connections",
-        "a: System",
-        "a: Themes",
-        "a: Places and views",
-        "a: Grading scheme",
-        "a: Demo packs",
+        "button: Sign out", "a: Admin", "a: Admin",
         "a: Loaded, in “Supplier orders demo”.",
         "a: Download Depot's file (opens in a new tab), 12 MB, then give its path in the command",
         "a: Back to Home",
         ...FOOTER_TAB_STOPS,
       ]);
-      await page.getByRole("link", { name: "Demo packs", exact: true }).focus();
+      // The Admin frame's way back by Enter, then the section's card on the index by Enter (the 6 December prototype).
+      await page.getByRole("link", { name: "Admin", exact: true }).last().focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin$`));
+      await page.getByRole("main").getByRole("link", { name: "Demo packs", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=demo-packs$`));
     });

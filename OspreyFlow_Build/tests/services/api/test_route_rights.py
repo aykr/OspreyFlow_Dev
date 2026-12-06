@@ -62,6 +62,7 @@ ROUTE_RIGHTS = {
     "start_dataset_load": "run_pipelines",
     # IS6b2 (Amendment 4 item 8): its report, read under the dataset's own gate with the dataset map's right.
     "list_dataset_loads": "edit_pipelines",
+    "dataset_provenance_route": "edit_pipelines",
     "read_dataset_load": "edit_pipelines",
     # ADR-141 (phase 10): owned externally, the run API, the quota bar and Operations' figures.
     "read_pipeline_owned_externally": "schedule_pipelines",
@@ -354,11 +355,12 @@ ROUTE_RIGHTS = {
     "near_incidents_route": "investigate",
     "seen_together_route": "investigate",
     "geometries_route": "investigate",
-    "create_site": "edit_graph",
+    # ADR-112 Amendment 11 (WP part A, M3): a site plan is added and pinned with Add site plans; its grid writes the graph.
+    "create_site": "add_site_plans",
     "list_sites": "investigate",
     "get_site": "investigate",
     "get_site_image": "investigate",
-    "set_site_control_points": "edit_graph",
+    "set_site_control_points": "add_site_plans",
     "set_site_grid": "edit_graph",
     "list_connectors": None,
     "list_domain_packs": None,
@@ -370,18 +372,21 @@ ROUTE_RIGHTS = {
     # ADR-140 Amendment 4: connections and registered sources, on dataset routes.
     "list_ingest_connections": "add_ingest_files",
     "list_admin_connections": "administer_system",
-    "get_places_shown_route": "administer_system",
+    # 0.7.5 lane B2 (FC13; R101): Admin › Menu, the rights by place (Manage people), and its order (Administer system).
+    "menu_route": "manage_people",
+    "change_menu_route": "manage_people",
+    "menu_order_route": "administer_system",
     # R89 (ADR-145 Amendment 21): Admin › Organisation and units.
     "list_units_route": "manage_people",
-    "add_unit_route": "manage_people",
-    "remove_unit_route": "manage_people",
+    "add_unit_route": "manage_organisation",  # ADR-145 Amendment 25 (R126)
+    "remove_unit_route": "manage_organisation",  # C3 (R101)
     # R90: Admin › Cases, and a person's "What <name> can reach".
     "admin_cases_route": "administer_system",
     "person_reach_route": "manage_people",
     # The owner's answer to Q2 (ADR-052 Amendment 14): Admin › Dashboards chooses each one's cases.
+    "read_dashboard_route": "manage_dashboards",
     "dashboard_cases_route": "manage_dashboards",
     "choose_dashboard_cases_route": "manage_dashboards",
-    "put_places_shown_route": "administer_system",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",
     "list_dataset_sources": "add_ingest_files",
@@ -524,6 +529,10 @@ ROUTE_RIGHTS = {
     "my_rights_route": None,
     # ADR-148 Amendment 8: the caller's own principal as resolved, which the Glass shows.
     "me_route": None,
+    # FC16 (R100): the caller's own Welcome flag, read and marked by the principal's id alone; every signed-in person's, its
+    # access cases in `test_welcome_seen_route_store.py`.
+    "my_welcome_route": None,
+    "mark_my_welcome_seen_route": None,
     # L2.7 (ADR-145 decision 11, A2): the reader's own Needs you; each half gated by what it lists
     # (`needs_you.py`), its access cases in `test_needs_you.py`.
     "my_needs_you_route": None,
@@ -582,6 +591,9 @@ ROUTE_RIGHTS = {
     # ADR-147 (P3): Admin › Maps.
     "maps_admin_view_route": "manage_geospatial",
     "maps_admin_history_route": "manage_geospatial",
+    # Admin › Maps' site plans (WP part A, M2).
+    "admin_site_plans_route": "manage_geospatial",
+    "admin_remove_site_plan_route": "manage_geospatial",
     "maps_admin_add_provider_route": "manage_geospatial",
     "maps_admin_edit_provider_route": "manage_geospatial",
     "maps_admin_remove_provider_route": "manage_geospatial",
@@ -591,6 +603,8 @@ ROUTE_RIGHTS = {
     "maps_admin_areas_route": "manage_geospatial",
     "maps_admin_schedule_route": "manage_geospatial",
     "maps_admin_prefetch_route": "manage_geospatial",
+    # R105 (ADR-147 Amendment 7): a tile server added from osprey.yaml's approved list, by its id.
+    "maps_admin_add_approved_route": "manage_geospatial",
     # ADR-136 decision 2: every dataset's egress, set by an administrator alone, audited.
     "admin_datasets_route": "administer_system",
     # ADR-145 Amendment 4 decision 7: Admin › System's *Dataset owners may be*.
@@ -816,6 +830,8 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
     assert answered["me_route"] == {
         "id": "from-the-organisation", "clearance": claims["clearance"],
         "org_unit": claims["org_unit"], "roles": [], "receivable_handling_codes": [],
+        # FC16: their own Welcome flag, nobody else's.
+        "welcome_seen": False,
     }  # fmt: skip
 
 
@@ -833,7 +849,7 @@ REFERENCE_CATALOGUES = frozenset({
 })  # fmt: skip
 #: Read routes that answer the caller's own principal as resolved (ADR-148 Amendment 8), never
 #: another person's.
-OWN_PRINCIPAL = frozenset({"me_route"})
+OWN_PRINCIPAL = frozenset({"me_route", "my_welcome_route"})
 #: Read routes any signed-in person may call that hold the deployment's data — its cases, its
 #: datasets and the person's own rights — and answer this person with none.
 EMPTY_FOR_NO_ROLE = frozenset({

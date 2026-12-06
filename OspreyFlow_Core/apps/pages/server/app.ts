@@ -57,6 +57,7 @@ import { LOGO_PATH, settingsInForce } from "./appearance.js";
 import type { AppearanceAnswer, AppearanceSource } from "./appearance.js";
 import { SIGNIN_ASSETS_PREFIX, signinAssetsHandler } from "./signinAssets.js";
 import { markingInFrame } from "./markingStrip.js";
+import { serviceNameInPages } from "./serviceName.js";
 import { homeHandler } from "./home.js";
 import { placesInFrame, servedRoutes } from "./places.js";
 import { requestReads } from "./requestReads.js";
@@ -317,6 +318,8 @@ export function createApp(deps: AppDeps): Express {
   // The frame's settings (slice GF1), worked out once and the same for every request and every reader: the GOV.UK layout draws
   // them, so no page module does.
   const frame = frameView(deps.frame, identity?.stylesheet);
+  // B2 FC17 (R102): the service's name in each page's words, from the frame the page is drawn with (`serviceName.ts`).
+  app.use(serviceNameInPages());
   app.use((_req, res, next) => {
     res.locals["frame"] = frame;
     res.locals["stylesheet"] = manifest?.["pages.css"] === undefined ? undefined : assetUrl(manifest, "pages.css");

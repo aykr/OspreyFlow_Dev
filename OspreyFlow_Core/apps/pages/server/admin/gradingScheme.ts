@@ -44,8 +44,8 @@ async function gradingGet(req: Request, access: Access): Promise<SectionOutcome>
 export const gradingScheme: AdminSection = {
   id: "grading-scheme",
   label: "Grading scheme",
-  group: "Policies",
-  order: 1,
+  group: "People and access",
+  order: 3,
   right: "administer_system",
   get: gradingGet,
 };

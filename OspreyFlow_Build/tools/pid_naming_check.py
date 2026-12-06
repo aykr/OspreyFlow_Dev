@@ -390,7 +390,7 @@ def seed_lines() -> list[str]:
             world = World(resting)
             asyncio.run(
                 seed_pid.reset_live(
-                    case_id="c", root=scratch, ledger=world, graph=world,
+                    root=scratch, ledger=world, graph=world,
                     worker=seed_pid.engineer(),
                     revert=world.refuse if refusing else world.revert, deps=None,
                     now=datetime(2026, 10, 26, tzinfo=UTC), restore_draft=nothing,

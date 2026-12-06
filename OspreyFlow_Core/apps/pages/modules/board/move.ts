@@ -10,7 +10,16 @@ export const BIG_STEP = 40;
 export const PAUSE_MS = 400;
 
 export const MOVE_WORDS = {
-  keys: "Move it with the arrow keys, or press Enter to draw a link from it",
+  keys: "Move it with the arrow keys, press Enter to draw a link from it, or N to add an item beside it",
+  // The owner's ruling (a) of 6 December: Ctrl+Z with no step kept (the server's own words, `BOARDS_WORDS.nothingToUndo`).
+  nothingToUndo: "There is nothing to undo.",
+  // The owner's ruling (b): added to an own item's key words.
+  deleteKey: ". Delete opens its Withdraw page",
+  // FE3 (R94): a file dropped on the board.
+  dropFor: (file: string, label: string): string => `Attach ${file} to ${label}`,
+  dropNotYours: (label: string): string => `${label} is not one of your own drawn items, so it takes no picture here.`,
+  dropNoItem: "Drop the file on one of your own items to attach it.",
+  dropOpened: (label: string): string => `The form to attach a picture to ${label} is open below the board.`,
   linkFrom: (label: string): string => `Drawing a link from ${label}: move to the other item and press Enter, or press Escape to stop.`,
   linkStopped: "No link drawn.",
   notKept: (label: string): string => `${label} was not moved: the board did not keep it. It is back where it was.`,
@@ -127,6 +136,19 @@ export function moveQueue(given: {
   };
 }
 
+/** FE3 (R94): GG4d's choice of type with a place on the board, a fraction of each side to three places, kept where a box is whole. */
+export function quickAddHref(addForm: string, place: Place, surface: Surface): string {
+  const side = (n: number): number => Math.round(Math.min(0.95, Math.max(0.05, n)) * 1000) / 1000;
+  return `${addForm}&x=${side(place.x / surface.width)}&y=${side(place.y / surface.height)}`;
+}
+
+/** FE3: the place beside an item that N adds at: a row below it, or above it when that would leave the board. */
+export const BESIDE = 64;
+export function besidePlace(place: Place, surface: Surface): Place {
+  const below = place.y + BESIDE;
+  return { x: place.x, y: below <= surface.height * 0.95 ? below : place.y - BESIDE };
+}
+
 /** GG4d's *Draw a link* form with both ends chosen: the board's own form address and the two items. */
 export const linkFormHref = (formHref: string, source: string, target: string): string => `${formHref}&${new URLSearchParams({ source, target }).toString()}`;
 
@@ -140,4 +162,11 @@ export const OFFERED_BOARD_ACTIONS = [
   "go-back-to-the-boards-by-keyboard",
   "move-an-item-by-the-arrow-keys",
   "draw-a-link-from-the-selected-item-by-keyboard",
+  // FE3 (R94): `keyboard/board-module.spec.ts` BM5 to BM7.
+  "add-an-item-beside-another-by-the-n-key",
+  "arrange-the-board-by-keyboard",
+  "add-a-picture-to-a-drawn-item-by-keyboard",
+  // The owner's ruling of 6 December: BM8 and BM9.
+  "undo-the-last-arrange-or-add-by-ctrl-z",
+  "withdraw-an-own-item-by-the-delete-key",
 ] as const;

@@ -50,9 +50,9 @@ import { ConduitUnreachable, v1 } from "./conduit.js";
 import { readProfile } from "./views/sourcePageWords.js";
 
 /** The pipeline's own source's columns, from its own profile (`GET …/profile`) as the person may read it (slice 10); null when not read. */
-async function ownProfileColumns(conduit: Conduit, at: { caseId: string; pipelineId: string }): Promise<string[] | null> {
+async function ownProfileColumns(conduit: Conduit, at: { datasetId: string; pipelineId: string }): Promise<string[] | null> {
   try {
-    const reply = await conduit({ path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "profile") });
+    const reply = await conduit({ path: v1("datasets", at.datasetId, "ingest", "recipes", at.pipelineId, "profile") });
     const json = reply.json as { columns?: unknown } | undefined;
     if (reply.status !== 200 || !Array.isArray(json?.columns)) return null;
     const names = (json.columns as unknown[]).map((c) => (c as { name?: unknown } | null)?.name).filter((n): n is string => typeof n === "string");
@@ -351,9 +351,8 @@ function fieldsOf(node: NonNullable<Graph["nodes"]>[number], graph: Graph, lists
 
 interface At {
   conduit: Conduit;
-  caseId: string;
-  pipelineId: string;
   datasetId: string;
+  pipelineId: string;
   /** The pipeline as the Conduit's own read answered it: its name, status and graph. */
   body: Record<string, unknown>;
   name: string;
@@ -378,7 +377,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   const changesIn = posted ? Number(str(form["changes"])) : 0;
   const changes = Number.isInteger(changesIn) && changesIn >= 0 && changesIn < 100_000 ? changesIn : 0;
   const action = posted ? str(form["action"]) : "";
-  const where = { caseId: at.caseId, pipelineId: at.pipelineId };
+  const where = { datasetId: at.datasetId, pipelineId: at.pipelineId };
   // The template, carried beside the graph and re-read as it is (slice IS4c3).
   const storedTemplate = JSON.stringify(templateIn(at.body));
   const template = posted ? readTemplate(form["template"] ?? storedTemplate) : readTemplate(storedTemplate);
@@ -556,7 +555,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
         : fieldsOf(open, graph, lists, sides, targeted.template.entities.map((e) => e.ref));
   const view: EditView = {
     heading: EDIT_WORDS.heading(at.name),
-    backToMapHref: `/studio/dataset-map?${new URLSearchParams({ case: at.caseId, dataset: at.datasetId, chosen: `pipeline:${at.pipelineId}` }).toString()}#detail`,
+    backToMapHref: `/studio/dataset-map?${new URLSearchParams({ dataset: at.datasetId, chosen: `pipeline:${at.pipelineId}` }).toString()}#detail`,
     notSaved: EDIT_WORDS.notSaved(total),
     working: JSON.stringify(edited.graph),
     base: savedBase,
@@ -586,7 +585,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
             words: fields.words,
             lines: linesInto(edited.graph, open.id).map((l) => ({ ...l, action: `unline:${open.id}:${l.from}` })),
             preview: preview ?? { kind: "words", words: PREVIEW_WORDS.noPreview, alert: false },
-            definitionHref: `/studio/pipelines?${new URLSearchParams({ case: at.caseId, pipeline: at.pipelineId, view: "definition" }).toString()}`,
+            definitionHref: `/studio/pipelines?${new URLSearchParams({ dataset: at.datasetId, pipeline: at.pipelineId, view: "definition" }).toString()}`,
           },
     line: {
       from: boxes.map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),

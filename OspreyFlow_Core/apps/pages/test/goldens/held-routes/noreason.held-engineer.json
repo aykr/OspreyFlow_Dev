@@ -1,0 +1,42 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": "a rejection needs its reason",
+        "error": "release_refused"
+      },
+      "json": {
+        "ids": [
+          "held-b-1"
+        ],
+        "reason": null
+      },
+      "method": "POST",
+      "path": "/v1/datasets/harbour-extract/held-rows/reject",
+      "query": {},
+      "status": 422
+    },
+    {
+      "body": {
+        "detail": "a rejection needs its reason",
+        "error": "release_refused"
+      },
+      "json": {
+        "ids": [
+          "held-b-1"
+        ],
+        "reason": "  "
+      },
+      "method": "POST",
+      "path": "/v1/datasets/harbour-extract/held-rows/reject",
+      "query": {},
+      "status": 422
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {},
+  "reader": "held-engineer",
+  "route": "held-routes",
+  "world": "noreason",
+  "written_by": "python -m scripts.page_goldens --write held-routes"
+}

@@ -14,6 +14,7 @@
  * level, the board's creator or an item is the board's 404 page; the target's and the checks' refusals are the route's own words, written
  * for the person, with the deployment's highest marking never named (`unnamed`).
  */
+import { keepUndo } from "./boardsArrange.js";
 import { v1 } from "./conduit.js";
 import type { DrawContext } from "./boardsDraw.js";
 import { BOARDS_WORDS, boardHref, boardsHref, cannotView, promotedSaid, rightRequired, sheetView, unnamed } from "./views/boardsWords.js";
@@ -72,5 +73,7 @@ export async function promotePost(ctx: DrawContext): Promise<void> {
   if (reply.status !== 201) return ctx.unreadable();
   const said = promotedSaid(reply.json, ctx.boardId);
   ctx.req.session.boardSaid = said === undefined ? { board: `${ctx.caseId}\n${ctx.boardId}`, words: BOARDS_WORDS.promotedUnread } : { board: `${ctx.caseId}\n${ctx.boardId}`, words: said.words, more: said.more, list: said.list };
+  // The last thing done on the board: Undo's step is forgotten (the Undo review's S1).
+  keepUndo(ctx, undefined);
   ctx.res.redirect(303, boardHref(ctx.caseId, ctx.boardId));
 }

@@ -110,6 +110,7 @@ export const ONE_THING_PAGES: readonly OneThingPage[] = [
 export const OTHER_PLACES: readonly OtherPlace[] = [
   { path: "/cases", reachedFrom: "the navigation's Analyse networks: the case list, and the case page itself" },
   { path: "/help", reachedFrom: "the footer" },
+  { path: "/start", reachedFrom: "home, after a first sign-in, and Help (FC16: the Welcome page)" },
   { path: "/accessibility-statement", reachedFrom: "the footer" },
   { path: "/account", reachedFrom: "the header" },
   { path: "/admin", reachedFrom: "the navigation's Admin" },

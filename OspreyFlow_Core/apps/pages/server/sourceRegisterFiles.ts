@@ -2,8 +2,8 @@
  * The files loaded but not registered, offered for registration in one step (batch 1, slice 7b; the design of 16 November, §5.2;
  * gaps row 14a; scenario SN, rows SN47 to SN56). Part of `studioSources.ts`'s page:
  *
- *   GET  /studio/sources?case=<case>                    the list: a section naming the dataset's files no source reads (SN47)
- *   GET  /studio/sources?case=<case>&register=files     one form: each such file with its own governance, every file ticked
+ *   GET  /studio/sources?dataset=<dataset>                    the list: a section naming the dataset's files no source reads (SN47)
+ *   GET  /studio/sources?dataset=<dataset>&register=files     one form: each such file with its own governance, every file ticked
  *   POST /studio/sources   `action` register-files      one `POST /v1/datasets/{d}/sources` of exactly `RegisterSourceInput` per
  *                                                       ticked file, each judged by the Conduit as one registration is
  *
@@ -46,8 +46,8 @@ async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Repl
 
 const refusedStatus = (reply: Reply | undefined): number | null =>
   reply?.status === 401 || reply?.status === 403 || reply?.status === 404 ? reply.status : null;
-const listHref = (caseId: string): string => `${PATH}?${new URLSearchParams({ case: caseId }).toString()}`;
-export const filesHref = (caseId: string): string => `${PATH}?${new URLSearchParams({ case: caseId, register: "files" }).toString()}`;
+const listHref = (datasetId: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId }).toString()}`;
+export const filesHref = (datasetId: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId, register: "files" }).toString()}`;
 
 function readFiles(value: unknown): { name: string; location: string }[] | undefined {
   const files = (value as { files?: unknown } | undefined)?.files;
@@ -85,7 +85,7 @@ export interface Unregistered {
  * refusal says nothing more; a read that failed is said, never drawn as none (rule 2).
  */
 export async function unregisteredFor(frame: Frame, registered: readonly string[]): Promise<Unregistered | null> {
-  const caseId = frame.caseId as string;
+  const datasetId = frame.datasetId as string;
   if (frame.rights !== null) {
     if (REGISTER_NEEDS.some((right) => !frame.rights?.has(right))) return null;
   }
@@ -95,7 +95,7 @@ export async function unregisteredFor(frame: Frame, registered: readonly string[
   if (files === undefined) return { files: [], href: "", problem: REGISTER_FILES_WORDS.unreadable };
   const loose = files.filter((f) => !registered.includes(f.location));
   if (loose.length === 0) return null;
-  return { files: loose.map((f) => f.name), href: filesHref(caseId), problem: null };
+  return { files: loose.map((f) => f.name), href: filesHref(datasetId), problem: null };
 }
 
 /** The list's banner, said once: the files just registered in one step for this dataset. */
@@ -130,7 +130,7 @@ function render(req: Request, res: Response, frame: Frame, view: FilesView, stat
 }
 
 function bare(frame: Frame, kind: FilesView["kind"], problem: string | null): FilesView {
-  return { kind, problem, back: listHref(frame.caseId ?? ""), entries: [], codesAsSelect: false, errors: [], errorOf: {}, banner: null };
+  return { kind, problem, back: listHref(frame.datasetId ?? ""), entries: [], codesAsSelect: false, errors: [], errorOf: {}, banner: null };
 }
 
 /**
@@ -228,7 +228,6 @@ function refusalOf(reply: Reply | undefined): { code: string; words: string } {
 export async function filesPost(req: Request, res: Response, frame: Frame, fields: Record<string, string>): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const datasetId = frame.datasetId as string;
-  const caseId = frame.caseId as string;
   const entries = entriesFrom(fields);
   const ticked = entries.filter((e) => e.take);
   if (ticked.length === 0) {
@@ -274,7 +273,7 @@ export async function filesPost(req: Request, res: Response, frame: Frame, field
   const banner = taken.length > 0 ? REGISTER_FILES_WORDS.registered(taken) : null;
   if (refused.length === 0) {
     if (banner !== null) req.session.sourcesRegistered = { datasetId, words: banner };
-    res.redirect(303, listHref(caseId));
+    res.redirect(303, listHref(datasetId));
     return;
   }
   await drawForm(req, res, frame, entries.filter((e) => !takenNumbers.has(e.n)), { errors: refused, banner, status });

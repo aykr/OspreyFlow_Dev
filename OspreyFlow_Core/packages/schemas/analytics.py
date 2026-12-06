@@ -229,6 +229,11 @@ class EventFilter(BaseModel):
     than optional."""
 
     investigation_scope: str
+    #: WP-DS item 4 (ADR-140 Amendment 25, approved): a load carries no case, and its events are
+    #: written under its dataset's scope. A case reads its own events and those of these scopes,
+    #: the datasets it reads, under every other predicate here. Set by the Conduit from the case's
+    #: own datasets, never taken from a request (rule 3). Empty reads the scope alone.
+    dataset_scopes: list[str] = Field(default_factory=list)
     window: Interval | None = None
     node_ids: list[NodeId] = Field(default_factory=list)
     edge_types: list[str] = Field(default_factory=list)

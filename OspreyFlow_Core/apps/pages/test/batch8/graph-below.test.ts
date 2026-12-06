@@ -24,7 +24,8 @@ import { follow } from "../kit/scriptsOff.js";
 afterEach(closeAll);
 
 const GRAPH = "/cases/graph?case=c-harbour";
-const SECTIONS = ["Matrix view", "Match strictness", "Saved views of this case"];
+// G4 GRAPH (d, E): each fold says what it holds.
+const SECTIONS = ["Matrix view: the graph's items and links, as two tables", "Match strictness: Balanced", "Saved views of this case: 2 saved views"];
 
 const docOf = (html: string): Document => new JSDOM(html).window.document;
 const summaries = (doc: Document): string[] =>
@@ -78,7 +79,7 @@ describe("the sections under the graph fold (R50 E)", () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const doc = docOf(page.html);
     const matrix = doc.querySelector("#live-matrix");
-    expect(matrix?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view");
+    expect(matrix?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view: the graph's items and links, as two tables");
     expect(matrix?.closest("#live-graph")).toBeNull();
     const entry = Array.from(doc.querySelectorAll("#live-graph a")).find((a) => a.getAttribute("href") === "#live-matrix");
     expect(entry).toBeDefined();

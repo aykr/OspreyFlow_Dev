@@ -456,7 +456,7 @@ async def alerts() -> AsyncIterator[AlertStore]:
 
 def _row(load_id: str, index: int, status: str = "held") -> HeldRow:
     return HeldRow(
-        id=new_id(), investigation_id="case-1", recipe_id="r", recipe_version=1, load_id=load_id,
+        id=new_id(), dataset_id="ds-1", recipe_id="r", recipe_version=1, load_id=load_id,
         source="s.csv", row_index=index, row={"a": "1"}, rule_id="rule-1", reason="overran",
         handling=SOURCE, status=status, held_at=T0,  # type: ignore[arg-type]
     )  # fmt: skip

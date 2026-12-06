@@ -78,7 +78,8 @@ test.describe("the cases page with scripts switched off", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
-      await page.getByRole("link", { name: "History", exact: true }).focus();
+      // The contents' History, by its target: the case's parts also link "History", the whole case's History page (FS7).
+      await page.getByRole("link", { name: "History", exact: true }).and(page.locator('[href="#history"]')).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");
@@ -169,7 +170,7 @@ test.describe("the cases page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       // The way back opens the case's graph, which every reader of the case may open (the sweep, B8S1).
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
+      await expect(page.getByRole("heading", { level: 2, name: "Live graph: Harbour watch", exact: true })).toBeVisible();
     });
   });
   test("CO7 (CS84): with no script the change of what a case reads is chosen by Space and sent by Enter, and the page says what was done", async ({ page }) => {

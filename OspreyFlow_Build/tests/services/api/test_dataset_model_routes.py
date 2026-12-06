@@ -4,8 +4,9 @@ dataset's gate is what is tested, with only the token resolver and the stores st
 
 What a mistake would do, and the case that catches it:
 
-- a person reaching a dataset none of their cases loads into, or another unit's, told anything but
-  404 on any model route: `test_every_model_route_is_a_404_for_a_dataset_not_reached`;
+- a person reaching another unit's dataset or a case's layer, told anything but 404 on any model
+  route, or refused a dataset of their own unit none of their cases loads into (R90, R102):
+  `test_every_model_route_is_a_404_for_a_dataset_not_reached_and_reaches_the_units_own`;
 - someone without `edit_target_model` changing a model:
   `test_every_model_route_is_refused_without_the_right`;
 - a second draft, or making live a draft changed since it was read:
@@ -151,6 +152,8 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
     datasets = InMemoryDatasetStore()
     for d, unit in (("ds-a", "unit-1"), ("ds-x", "unit-1"), ("ds-s", "unit-2")):
         datasets.add(_dataset(d, unit))
+    # Of the unit, but never Load data's: a case's own layer.
+    datasets.add(_dataset("ds-layer", kind="analyst_layer"))
     datasets.add(_dataset("comp-seen", kind=COMPOSITE, members=["ds-a", "ds-x"]))
     datasets.add(_dataset("comp-hidden", kind=COMPOSITE, members=["ds-x", "ds-a"]))
     for person in (*CASES.values(), HIDDEN):
@@ -183,16 +186,21 @@ def _call(world: SimpleNamespace, method: str, path: str, body: Any, person: str
 
 
 @pytest.mark.parametrize(("method", "path", "body"), MODEL_ROUTES)
-def test_every_model_route_is_a_404_for_a_dataset_not_reached(
+def test_every_model_route_is_a_404_for_a_dataset_not_reached_and_reaches_the_units_own(
     world: SimpleNamespace, method: str, path: str, body: Any
 ) -> None:
-    """Another unit's dataset, a missing one, and one the engineer's cases only read through a
-    composite, answer alike, and nothing is written (rule 3)."""
-    for dataset in ("ds-s", "no-such", "ds-x"):
+    """Another unit's dataset, a missing one, and a case's own layer (of the unit, never Load
+    data's) answer alike, and nothing is written (rule 3). A dataset of the engineer's unit that
+    their cases only read through a composite (ds-x) is reached all the same: Load data opens on a
+    dataset of the person's unit, never through a case (R90, R102)."""
+    for dataset in ("ds-s", "no-such", "ds-layer"):
         answer = _call(world, method, f"/v1/datasets/{dataset}{path}", body, "engineer")
         assert answer.status_code == 404, (dataset, answer.text)
         assert answer.json() == {"detail": "not_found"}
     assert world.audit.entries == [] and world.recipes.flagged == []
+    if method == "GET":  # a read: reached, so answered as ds-x's (no model yet, for the impact)
+        reached = _call(world, method, f"/v1/datasets/ds-x{path}", body, "engineer")
+        assert reached.status_code in (200, 409), reached.text
 
 
 @pytest.mark.parametrize(("method", "path", "body"), MODEL_ROUTES)

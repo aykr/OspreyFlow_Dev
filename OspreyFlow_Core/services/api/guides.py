@@ -22,7 +22,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from schemas.rights import Right, rights_for
+from services.api import places_table
+
+from schemas.rights import rights_for
 
 
 @dataclass(frozen=True)
@@ -48,24 +50,11 @@ GUIDES: dict[str, Guide] = {
                             "administration-guide.md"),
 }  # fmt: skip
 
-#: The rights that open each place a guide belongs to, any one of them (`places.json`'s `rights`).
-PLACE_RIGHTS: dict[str, frozenset[Right]] = {
-    "glass": frozenset({
-        Right.ASK_MODEL, Right.CONFIRM_INFERRED, Right.CREATE_CASE, Right.EDIT_GRAPH, Right.EXPORT,
-        Right.EXTRACT_FILES, Right.INVESTIGATE, Right.MANAGE_STRENGTH_INFLUENCERS,
-        Right.PROPOSE_TYPES, Right.READ_ALERT_QUEUE, Right.READ_DATA_FEEDS, Right.READ_REPORT_FEED,
-        Right.READ_REPORTS, Right.RECORD_ASSESSMENT, Right.REMOVE_CASE, Right.RESOLVE_ENTITIES,
-        Right.RUN_ANALYSIS, Right.TRACE_OWNERSHIP, Right.WORK_CASES,
-    }),
-    "ingest": frozenset({Right.EDIT_PIPELINES}),
-    "admin": frozenset({
-        Right.ADMINISTER_SYSTEM, Right.MANAGE_DASHBOARDS, Right.MANAGE_PEOPLE,
-        Right.OPERATE_SCHEDULES, Right.READ_AUDIT,
-    }),
-}  # fmt: skip
-#: What each of those places needs as well (`places.json`'s `needs`): none of the three needs any.
-PLACE_NEEDS: dict[str, frozenset[Right]] = {"glass": frozenset(), "ingest": frozenset(),
-                                            "admin": frozenset()}  # fmt: skip
+#: The rights that open each place, and what each needs as well: the frame's table in the Conduit
+#: (`places_table.py`, held to `places.json` by `test_places_table.py`), one table with Admin ›
+#: Menu's (0.7.5 lane B2, FC13 review M1).
+PLACE_RIGHTS = places_table.PLACE_RIGHTS
+PLACE_NEEDS = places_table.PLACE_NEEDS
 
 #: Where the PDFs are: `/app/docs/pdf` in the Conduit's image (its Dockerfile copies them there),
 #: the checkout's `docs/pdf` in development. `OSPREY_GUIDES_DIR` overrides it, for a test.

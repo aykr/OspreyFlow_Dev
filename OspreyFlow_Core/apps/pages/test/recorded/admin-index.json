@@ -1,17 +1,1607 @@
 {
-  "about": "The Admin index (/admin) for an administrator holding every administration right: the rights alone, and the frame's two reads. Written by hand for batch 5 (0.7.5); the shapes are the Admin fixtures' (test/govuk/adminPeopleConduit.ts).",
+  "about": "The Admin index (/admin) for an administrator holding every administration right: the rights alone, and the frame's two reads. Written by hand for batch 5 (0.7.5); the shapes are the Admin fixtures' (test/govuk/adminPeopleConduit.ts). The cards' reads (AX20) are copied from each section's own recording; Organisation and units, Cases and Menu, which have none, are given synthetic answers here.",
   "answers": [
     {
-      "request": "GET /v1/me/rights",
+      "request": "GET /v1/admin/audit?offset=0&limit=50",
       "status": 200,
       "body": {
-        "rights": ["administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"]
+        "entries": [
+          {
+            "recorded_at": "2026-11-28T12:00:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "rows": 40,
+              "dataset": "orders-synthetic"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:59:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": null,
+            "words_withheld": true,
+            "result_cardinality": 7
+          },
+          {
+            "recorded_at": "2026-11-28T11:58:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 2"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:57:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 3"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:56:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 4"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:55:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 5"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:54:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 6"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:53:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 7"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:52:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 8"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:51:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 9"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:50:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 10"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:49:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 11"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:48:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 12"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:47:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 13"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:46:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 14"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:45:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 15"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:44:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 16"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:43:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 17"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:42:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 18"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:41:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 19"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:40:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 20"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:39:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 21"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:38:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 22"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:37:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 23"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:36:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 24"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:35:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 25"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:34:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 26"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:33:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 27"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:32:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 28"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:31:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 29"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:30:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 30"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:29:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 31"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:28:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 32"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:27:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 33"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:26:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 34"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:25:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 35"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:24:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 36"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:23:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 37"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:22:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 38"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:21:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 39"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:20:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 40"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:19:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 41"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:18:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 42"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:17:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 43"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:16:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 44"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:15:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 45"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:14:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 46"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:13:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "read_delivery",
+            "kind": "reads_and_other",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 47"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:12:00.000Z",
+            "who": "Ada Synthetic",
+            "action": "load_orders",
+            "kind": "loads_and_promotions",
+            "held_in": "case_and_admin",
+            "investigation_id": null,
+            "case_name": null,
+            "detail": {
+              "note": "entry 48"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          },
+          {
+            "recorded_at": "2026-11-28T11:11:00.000Z",
+            "who": "Ben Synthetic",
+            "action": "assert_supplier",
+            "kind": "assertions",
+            "held_in": "case_and_admin",
+            "investigation_id": "case-orders",
+            "case_name": "Late deliveries (synthetic)",
+            "detail": {
+              "note": "entry 49"
+            },
+            "words_withheld": false,
+            "result_cardinality": null
+          }
+        ],
+        "total": 120,
+        "offset": 0,
+        "limit": 50,
+        "note": "Entries about another unit's cases are not shown.",
+        "people": [
+          "Ada Synthetic",
+          "Ben Synthetic"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/cases",
+      "status": 200,
+      "body": [
+        {
+          "id": "c-1",
+          "name": "Fenwick Moor throw-overs",
+          "unit": "unit-north",
+          "dataset": null,
+          "authors": [
+            {
+              "id": "p-1",
+              "name": "Priya Shah"
+            }
+          ],
+          "no_author": false
+        },
+        {
+          "id": "c-2",
+          "name": "Quiet case",
+          "unit": "unit-north",
+          "dataset": null,
+          "authors": [],
+          "no_author": true
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/connections",
+      "status": 200,
+      "body": [
+        {
+          "id": "conn-files",
+          "kind": "files",
+          "name": "Files",
+          "created_by": "system",
+          "created_at": "2026-11-20T09:00:00Z",
+          "settings": null,
+          "datasets": []
+        },
+        {
+          "id": "conn-sql",
+          "kind": "sql",
+          "name": "Supplier database",
+          "created_by": "namer-0000-synthetic",
+          "created_at": "2026-11-20T09:00:00Z",
+          "settings": {
+            "kind": "sql",
+            "host": "db.example.org",
+            "port": 5432,
+            "database": "suppliers",
+            "user": "reader",
+            "secret": "READER_PASSWORD",
+            "tls": "verify-full",
+            "ca_certificate": "-----BEGIN CERTIFICATE-----SYNTHETIC",
+            "schemas": [
+              "public"
+            ]
+          },
+          "datasets": [
+            "ds-suppliers"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/dashboards",
+      "status": 200,
+      "body": [
+        {
+          "client_id": "osprey-dashboard-orders",
+          "account_id": "svc-orders-0001",
+          "name": "orders",
+          "clearance": "OFFICIAL",
+          "org_unit": "North unit",
+          "receivable_handling_codes": [
+            "P"
+          ],
+          "last_pulled": "2026-11-28T09:15:00Z",
+          "last_failure": null,
+          "failed_at": null,
+          "cases_pulled": 2,
+          "removal_pending": false,
+          "cases_read": []
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-suppliers",
+          "name": "Suppliers",
+          "owning_unit": "North unit",
+          "egress": "none",
+          "highest_marking": "OFFICIAL",
+          "kind": "source",
+          "promotion_policy": "author_promotes"
+        },
+        {
+          "id": "ds-orders",
+          "name": "Orders",
+          "owning_unit": "North unit",
+          "egress": "contracted",
+          "highest_marking": null,
+          "kind": "drawn",
+          "promotion_policy": "second_person_reviews"
+        },
+        {
+          "id": "ds-joined",
+          "name": "Joined orders",
+          "owning_unit": "North unit",
+          "egress": "any",
+          "highest_marking": null,
+          "kind": "composite",
+          "promotion_policy": "author_promotes"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/demo-packs",
+      "status": 200,
+      "body": [
+        {
+          "id": "supplier-orders",
+          "title": "Supplier orders (synthetic)",
+          "shows": "Orders and deliveries between invented suppliers, for a first look at the canvas.",
+          "delivery": "seed",
+          "licence": "CC0-1.0",
+          "attribution": null,
+          "case_name": "Supplier orders demo",
+          "loaded_case_id": "case-supplier-orders",
+          "command": "ospreyflow demo add supplier-orders",
+          "source_page": null,
+          "size_bytes": null,
+          "real_data": false
+        },
+        {
+          "id": "depot-mail",
+          "title": "Depot mail (synthetic, flagged as real)",
+          "shows": "A mailbox of invented depot staff, flagged as real data to show the warning.",
+          "delivery": "download",
+          "licence": "Synthetic-Licence-1",
+          "attribution": "Synthetic Archive",
+          "case_name": "Depot mail demo",
+          "loaded_case_id": null,
+          "command": "ospreyflow demo add depot-mail --file <the downloaded depot-mail-synthetic.tar.gz>",
+          "source_page": "https://archive.example.test/depot-mail",
+          "size_bytes": 12000000,
+          "real_data": true
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/maps",
+      "status": 200,
+      "body": {
+        "default": "local-streets",
+        "providers": [
+          {
+            "provider": {
+              "id": "local-streets",
+              "label": "Local streets",
+              "kind": "vector",
+              "licence": {
+                "id": "ODbL-1.0",
+                "redistributable": true,
+                "client_scope": "deployment",
+                "note": "© OpenStreetMap contributors"
+              },
+              "source": "file://basemap-synthetic.pmtiles",
+              "attribution": "© OpenStreetMap contributors",
+              "proxy": "none",
+              "style": "bundled:osprey-dark"
+            },
+            "tier": 1,
+            "key_state": "none",
+            "needs_key": false,
+            "key_set_at": null,
+            "key_set_by": null,
+            "state": "Ready",
+            "ready": true
+          },
+          {
+            "provider": {
+              "id": "hosted-synthetic",
+              "label": "Hosted tiles (synthetic)",
+              "kind": "raster",
+              "licence": {
+                "id": "Synthetic-Terms-1",
+                "redistributable": true,
+                "client_scope": "deployment",
+                "note": null
+              },
+              "source": "https://tiles.example.test/{z}/{x}/{y}.png?key={credential}",
+              "attribution": "Synthetic Tiles Ltd",
+              "proxy": "required",
+              "style": "bundled:osprey-light",
+              "cache": {
+                "ttl_days": 30,
+                "prefetch_areas": []
+              }
+            },
+            "tier": 3,
+            "key_state": "set",
+            "needs_key": true,
+            "key_set_at": "2026-11-21T08:00:00Z",
+            "key_set_by": "Keyholder Synthetic",
+            "state": "Ready",
+            "ready": true
+          },
+          {
+            "provider": {
+              "id": "ogc-synthetic",
+              "label": "OGC service (synthetic)",
+              "kind": "raster",
+              "licence": {
+                "id": "OGL-UK-3.0",
+                "redistributable": true,
+                "client_scope": "deployment",
+                "note": null
+              },
+              "service": "wmts",
+              "endpoint": "https://ogc.example.test/wmts",
+              "layer": "base",
+              "attribution": "Synthetic Survey",
+              "credential": "env:OGC_SYNTHETIC_KEY",
+              "proxy": "required",
+              "style": null
+            },
+            "tier": 4,
+            "key_state": "env",
+            "needs_key": true,
+            "key_set_at": null,
+            "key_set_by": null,
+            "state": "A key is named in osprey.yaml",
+            "ready": true
+          }
+        ],
+        "changed_in_admin": true,
+        "basemap": {
+          "basemaps": [
+            {
+              "provider_id": "local-streets",
+              "file": "basemap-synthetic.pmtiles",
+              "built": true,
+              "size_bytes": 52400000,
+              "built_at": "2026-11-20T06:00:00Z"
+            }
+          ],
+          "files": [
+            {
+              "name": "basemap-demo-region.pmtiles",
+              "source": "file:///tiles/built/basemap-demo-region.pmtiles",
+              "used_by": null
+            },
+            {
+              "name": "basemap-synthetic.pmtiles",
+              "source": "file:///tiles/built/basemap-synthetic.pmtiles",
+              "used_by": "local-streets"
+            }
+          ],
+          "glyphs_installed": true,
+          "glyph_fonts": [
+            "Noto Sans Regular"
+          ],
+          "builder_ready": true,
+          "builder_state": "The map builder is ready.",
+          "regions": [
+            "synthetic-county"
+          ]
+        },
+        "areas": [
+          {
+            "area": {
+              "name": "Depot north",
+              "provider_id": "hosted-synthetic",
+              "west": -1.5,
+              "south": 52.4,
+              "east": -1.4,
+              "north": 52.5,
+              "zoom_min": 10,
+              "zoom_max": 14
+            },
+            "tiles": 1234,
+            "last_run": {
+              "area": "Depot north",
+              "provider_id": "hosted-synthetic",
+              "at": "2026-11-28T02:00:00Z",
+              "tiles_fetched": 200,
+              "tiles_already_cached": 1034,
+              "failed": null
+            }
+          },
+          {
+            "area": {
+              "name": "Supplier yard",
+              "provider_id": "hosted-synthetic",
+              "west": -0.2,
+              "south": 51.4,
+              "east": -0.1,
+              "north": 51.5,
+              "zoom_min": 12,
+              "zoom_max": 13
+            },
+            "tiles": 96,
+            "last_run": null
+          }
+        ],
+        "schedule": {
+          "every_hours": 24
+        },
+        "next_run_at": "2026-11-30T02:00:00Z"
+      }
+    },
+    {
+      "request": "GET /v1/admin/maps/site-plans",
+      "status": 200,
+      "body": {
+        "plans": [
+          {
+            "id": "site-fenwick",
+            "label": "Fenwick Moor: the site plan",
+            "unit": "unit-north",
+            "added_by": "Priya Shah",
+            "added_at": "2026-11-20T10:00:00Z",
+            "pinned": true,
+            "case": "Fenwick Moor throw-overs"
+          },
+          {
+            "id": "site-harwood",
+            "label": "Harwood Grange: the site plan",
+            "unit": "unit-north",
+            "added_by": null,
+            "added_at": "2026-11-22T09:00:00Z",
+            "pinned": false,
+            "case": null
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/menu",
+      "status": 200,
+      "body": {
+        "rows": [],
+        "roles": [],
+        "order": [
+          "glass",
+          "rules",
+          "ingest",
+          "admin"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/models",
+      "status": 200,
+      "body": {
+        "engines": [
+          {
+            "provider": {
+              "name": "pr-alpha",
+              "label": "Provider Alpha",
+              "roles": {
+                "extraction": "pr-alpha-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": true,
+              "contract_reference": "DPA-0000-synthetic",
+              "kind": "provider",
+              "auth": "key",
+              "region": null
+            },
+            "key_state": "set",
+            "key_set_at": "2026-11-20T09:00:00Z",
+            "key_set_by": "Keyholder Synthetic",
+            "default_for": [
+              "extraction"
+            ],
+            "limits": {
+              "requests_per_minute": 60,
+              "tokens_per_minute": null,
+              "budget_tokens": 2000000,
+              "budget_period": "month"
+            },
+            "not_made": null
+          },
+          {
+            "provider": {
+              "name": "pr-beta",
+              "label": "Provider Beta",
+              "roles": {
+                "extraction": "pr-beta-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": true,
+              "contract_reference": null,
+              "kind": "provider",
+              "auth": "key",
+              "region": null
+            },
+            "key_state": "none",
+            "key_set_at": null,
+            "key_set_by": null,
+            "default_for": [],
+            "limits": {},
+            "not_made": null
+          },
+          {
+            "provider": {
+              "name": "pr-gamma",
+              "label": "Provider Gamma",
+              "roles": {
+                "extraction": "pr-gamma-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": true,
+              "contract_reference": null,
+              "kind": "provider",
+              "auth": "key",
+              "region": null
+            },
+            "key_state": "lost",
+            "key_set_at": null,
+            "key_set_by": null,
+            "default_for": [],
+            "limits": {},
+            "not_made": null
+          },
+          {
+            "provider": {
+              "name": "pr-bedrock",
+              "label": "Bedrock London",
+              "roles": {
+                "extraction": "pr-bedrock-model-synthetic"
+              },
+              "api_base": null,
+              "privacy_contract": false,
+              "contract_reference": null,
+              "kind": "bedrock",
+              "auth": "iam_role",
+              "region": "eu-west-2"
+            },
+            "key_state": "iam_role",
+            "key_set_at": null,
+            "key_set_by": null,
+            "default_for": [],
+            "limits": {},
+            "not_made": null
+          }
+        ],
+        "defaults": {
+          "extraction": "pr-alpha"
+        },
+        "local_models": {
+          "extraction": "local-extractor-synthetic",
+          "vision": null,
+          "transcription": "local-transcriber-synthetic",
+          "embedding": "local-embedder-synthetic"
+        },
+        "local_only": false,
+        "sendable_handling_codes": [
+          "OPEN"
+        ],
+        "source": "models file",
+        "engine_kinds": [
+          "provider",
+          "gateway",
+          "bedrock"
+        ],
+        "extraction_engine": "deep_read",
+        "providers": [
+          {
+            "id": "pr_epsilon",
+            "label": "Provider Epsilon",
+            "kind": "provider",
+            "address": "https://epsilon.example.test/v1",
+            "address_asked": false,
+            "key": true,
+            "example": "epsilon-model-synthetic",
+            "jobs": [
+              "extraction",
+              "vision"
+            ],
+            "prefix": "epsilon",
+            "note": ""
+          },
+          {
+            "id": "pr_gateway",
+            "label": "Your organisation's AI gateway",
+            "kind": "gateway",
+            "address": null,
+            "address_asked": true,
+            "key": true,
+            "example": null,
+            "jobs": [
+              "extraction"
+            ],
+            "prefix": "openai",
+            "note": ""
+          },
+          {
+            "id": "pr_iam",
+            "label": "Bedrock in London (synthetic)",
+            "kind": "bedrock",
+            "address": null,
+            "address_asked": false,
+            "key": false,
+            "example": "vendor.iam-model-synthetic",
+            "jobs": [
+              "extraction"
+            ],
+            "prefix": "bedrock",
+            "note": "Signs in by the gateway's own IAM role: no key is asked."
+          }
+        ],
+        "checks": [
+          {
+            "id": "chk-1",
+            "engine": "pr-delta",
+            "label": "Provider Delta",
+            "by": "Checker Synthetic",
+            "at": "2026-11-28T09:00:00Z",
+            "expires_at": "2026-11-28T09:15:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/people",
+      "status": 200,
+      "body": [
+        {
+          "enabled": true,
+          "roles": [
+            "analyst"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-alex",
+          "username": "alex.example",
+          "name": "Alex Example"
+        },
+        {
+          "enabled": true,
+          "roles": [
+            "osprey-admin"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-blake",
+          "username": "blake.sample",
+          "name": "Blake Sample"
+        },
+        {
+          "enabled": false,
+          "roles": [
+            "data_engineer"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-drew",
+          "username": "drew.placeholder",
+          "name": "Drew Placeholder"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/roles",
+      "status": 200,
+      "body": {
+        "built_in": [
+          {
+            "id": "analyst",
+            "label": "Analyst",
+            "rights": [
+              "create_case",
+              "promote_to_dataset",
+              "record_assessment"
+            ],
+            "gives": []
+          },
+          {
+            "id": "data_engineer",
+            "label": "Data Engineer",
+            "rights": [
+              "edit_pipelines",
+              "review_promotions",
+              "run_pipelines"
+            ],
+            "gives": []
+          },
+          {
+            "id": "osprey-admin",
+            "label": "Admin",
+            "rights": [
+              "administer_system",
+              "manage_people",
+              "read_audit"
+            ],
+            "gives": []
+          },
+          {
+            "id": "reports_viewer",
+            "label": "Reports Viewer",
+            "rights": [
+              "read_reports"
+            ],
+            "gives": []
+          },
+          {
+            "id": "rule_author",
+            "label": "Rule author",
+            "rights": [
+              "author_rules"
+            ],
+            "gives": []
+          },
+          {
+            "id": "super_user",
+            "label": "Super user",
+            "rights": [
+              "author_rules",
+              "create_case",
+              "edit_pipelines",
+              "run_pipelines"
+            ],
+            "gives": [
+              "analyst",
+              "data_engineer",
+              "rule_author"
+            ]
+          }
+        ],
+        "custom": [
+          {
+            "id": "role-north",
+            "name": "Northern desk",
+            "version": 1,
+            "rights": [
+              "create_case",
+              "read_reports"
+            ],
+            "changed_by": "changer-0000-synthetic",
+            "changed_at": "2026-11-20T09:00:00Z",
+            "holders": 3,
+            "team": null
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/admin/schedules",
+      "status": 200,
+      "body": [
+        {
+          "recipe_id": "pl-harbour",
+          "label": "Harbour nightly",
+          "case_id": "case-estuary",
+          "cron": "0 6 * * 1-5",
+          "watch": null,
+          "timezone": "Europe/London",
+          "schedule": "every weekday at 06:00 (Europe/London)",
+          "owner": "Owner Synthetic",
+          "next_run": "2026-11-30T06:00:00Z",
+          "paused": false,
+          "paused_reason": null,
+          "flagged": false,
+          "last_run": {
+            "run_id": "run-1",
+            "trigger": "schedule",
+            "slot": "2026-10-02T06:00:00Z",
+            "started_at": "2026-10-02T06:00:05Z",
+            "finished_at": "2026-10-02T06:01:00Z",
+            "outcome": "succeeded",
+            "run_as": "owner-synthetic",
+            "withheld": false,
+            "rows_read": 10,
+            "nodes_created": 2,
+            "nodes_referenced": 1,
+            "edges_created": 1,
+            "rows_rejected": 0,
+            "rows_held": 0,
+            "load_id": "load-1",
+            "failure": null,
+            "file": null,
+            "metering": null
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/system",
+      "status": 200,
+      "body": {
+        "version": "v0.7.0",
+        "components": [
+          {
+            "name": "Graph store",
+            "ok": true,
+            "millis": 12,
+            "detail": null,
+            "notice": null
+          },
+          {
+            "name": "Case store",
+            "ok": false,
+            "millis": 5000,
+            "detail": "connection to db-01.internal:5432 refused",
+            "notice": null
+          },
+          {
+            "name": "Identity provider",
+            "ok": false,
+            "millis": 30,
+            "detail": "401 from the token endpoint",
+            "notice": "The Conduit cannot act for people: run `ospreyflow repair-sign-in`"
+          }
+        ],
+        "models": [
+          {
+            "role": "extraction",
+            "model": "local-extractor-synthetic",
+            "runs_at": "this deployment",
+            "local_model": null
+          },
+          {
+            "role": "vision",
+            "model": "provider-vision-synthetic",
+            "runs_at": "Provider Synthetic",
+            "local_model": "local-vision-synthetic"
+          }
+        ],
+        "engines": [
+          {
+            "name": "local",
+            "label": "This deployment",
+            "models": {
+              "extraction": "local-extractor-synthetic"
+            },
+            "default_for": [
+              "extraction"
+            ],
+            "key_present": true,
+            "privacy_contract": false,
+            "contract_reference": null
+          },
+          {
+            "name": "provider-synthetic",
+            "label": "Provider Synthetic",
+            "models": {
+              "vision": "provider-vision-synthetic"
+            },
+            "default_for": [],
+            "key_present": false,
+            "privacy_contract": true,
+            "contract_reference": "DPA-0000-synthetic"
+          }
+        ],
+        "model_notice": "Pictures are sent to Provider Synthetic for reading.",
+        "update": {
+          "current": "v0.7.0",
+          "checked_at": "2026-11-27T09:00:00Z",
+          "latest": "v0.7.0",
+          "update_available": false,
+          "notes": null,
+          "url": null,
+          "problem": null
+        },
+        "converted_views": {
+          "views": 2,
+          "cases": 1,
+          "problem": null
+        },
+        "highest_marking": "OFFICIAL-SENSITIVE"
+      }
+    },
+    {
+      "request": "GET /v1/admin/units",
+      "status": 200,
+      "body": {
+        "units": [
+          {
+            "name": "unit-north",
+            "people": 4,
+            "datasets": 2,
+            "cases": 3
+          },
+          {
+            "name": "unit-south",
+            "people": null,
+            "datasets": null,
+            "cases": null
+          }
+        ],
+        "not_on_the_list": []
+      }
+    },
+    {
+      "request": "GET /v1/appearance",
+      "status": 200,
+      "body": {
+        "brand": "govuk",
+        "govuk_identity": false,
+        "service_name": "Supplier deliveries",
+        "organisation": "A UK government department",
+        "phase": "beta"
+      }
+    },
+    {
+      "request": "GET /v1/grading-scheme",
+      "status": 200,
+      "body": {
+        "scheme": "5x5x5",
+        "source": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E"
+        ],
+        "intelligence": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "handling": [
+          "P",
+          "C",
+          "H",
+          "M",
+          "L"
+        ]
       }
     },
     {
       "request": "GET /v1/handling-scheme",
       "status": 404,
-      "body": { "detail": "Not Found" }
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_people",
+          "manage_dashboards",
+          "operate_schedules",
+          "manage_ontology",
+          "manage_geospatial",
+          "read_audit",
+          "read_export_ledger",
+          "manage_models"
+        ]
+      }
     }
   ]
 }

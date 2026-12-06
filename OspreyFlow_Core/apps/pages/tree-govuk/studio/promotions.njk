@@ -38,7 +38,7 @@
 <tbody class="govuk-table__body">
 {% for l in pv.layers.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ l.name }}</th><td class="govuk-table__cell">{{ l.count }}</td><td class="govuk-table__cell"><form method="post" action="{{ pv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="removed" value="{{ l.id }}">
 <div class="govuk-button-group">
 {% if l.mergeable %}<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="layer-open">{{ pw.mergeLayer }}<span class="govuk-visually-hidden">{{ pw.fromCase(l.name) }}</span></button>
@@ -60,7 +60,7 @@
 <p class="govuk-body-s">{{ pw.grantCaption }}</p>
 <form method="post" action="{{ pv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="grant" value="{{ s.grant }}">
 <div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ pw.whatGoes }}</legend>
 <div class="govuk-checkboxes govuk-checkboxes--small">{% for it in s.items %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ it.id }}" name="item" type="checkbox" value="{{ it.value }}"{% if it.why %} disabled aria-describedby="{{ it.id }}-why"{% elif it.checked %} checked{% endif %}>
@@ -96,7 +96,7 @@
 {% endif %}
 {% if d.mayReview and not d.rejecting %}<form method="post" action="{{ pv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="promotion" value="{{ d.id }}">
 <div class="govuk-button-group">
 <button type="submit" class="govuk-button" name="action" value="approve"{% if d.withheld %} disabled aria-describedby="promotion-withheld"{% endif %}>{{ pw.approve }}</button>
@@ -105,7 +105,7 @@
 </form>
 {% elif d.rejecting %}<form method="post" action="{{ pv.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
 <input type="hidden" name="promotion" value="{{ d.id }}">
 <input type="hidden" name="action" value="reject">
 <div class="govuk-form-group{% if d.reasonError %} govuk-form-group--error{% endif %}">

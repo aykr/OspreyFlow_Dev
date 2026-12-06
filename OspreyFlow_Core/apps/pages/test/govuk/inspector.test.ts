@@ -59,7 +59,9 @@ export const STUB_CONFORMS_TO_THE_PACKAGE: [
   Conforms<Stub.InspectorView, ReturnType<typeof Real.linkInspection>>,
   Conforms<Parameters<typeof Stub.linkInspection>[0], Parameters<typeof Real.linkInspection>[0]>,
   Conforms<Parameters<typeof Stub.nodeInspection>[0], Parameters<typeof Real.nodeInspection>[0]>,
-] = [true, true, true, true, true, true, true, true, true, true];
+  // G4 GRAPH (d): the Matrix's Source words, shared with the Inspector's Provenance part.
+  Conforms<typeof Real.provenancePlain, typeof Stub.provenancePlain>,
+] = [true, true, true, true, true, true, true, true, true, true, true];
 
 const CASE = "c-depot";
 const UNIT = "depot-unit";

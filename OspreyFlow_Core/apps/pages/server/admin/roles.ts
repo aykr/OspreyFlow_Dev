@@ -401,8 +401,8 @@ async function rolesPost(req: Request, access: Access): Promise<SectionOutcome> 
 
 export const roles: AdminSection = {
   id: "roles",
-  label: "Roles",
-  group: "People",
+  label: "Roles and rights",
+  group: "People and access",
   order: 2,
   right: "manage_people",
   get: rolesGet,

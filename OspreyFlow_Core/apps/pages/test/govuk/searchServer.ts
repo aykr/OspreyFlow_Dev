@@ -14,7 +14,7 @@ import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { SEARCH_PAGE_BAR_STOPS, CRUMB_STOP } from "../support/caseBar.js";
+import { CRUMB_STOP, SEARCH_PAGE_BAR_STOPS, caseNavStops } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 
@@ -60,11 +60,14 @@ const DATE_STOPS = ["From date", "To date"].flatMap((legend) => ["Day", "Month",
 export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
-  "a: Your account",
-  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP),
-  "input: Words to search for",
-  ...DATE_STOPS,
+  // The governing prototype (6 December 2026): the words are the frame's Search's, in the service navigation row, on this page too.
+  "input: Search this case",
   "button: Search",
+  "a: Your account",
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
+  // The filters, beside the results: their own form, which keeps the words.
+  ...DATE_STOPS,
+  "button: Filter",
   "a: Back to this case",
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,
@@ -73,16 +76,19 @@ export const FIRST_TAB_ORDER = [
 export const RESULTS_TAB_ORDER = [
   "a: Skip to main content",
   "a: Home",
+  "input: Search this case",
+  "button: Search",
   "a: Your account",
-  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP),
-  "input: Words to search for",
+  "button: Sign out", ...SEARCH_PAGE_BAR_STOPS.filter((stop) => stop !== CRUMB_STOP), ...caseNavStops(null, { investigate: false }),
   "input: All (23)",
   "input: Quay ledger (12)",
   "input: Gate camera log (11)",
   ...DATE_STOPS,
-  "button: Search",
+  "button: Filter",
+  // FE5 (R97): How are these connected?, then each result's Choose box before its row's own stops.
+  "button: How are these connected?",
   // Slice DS: each result of the first page links to its item's documents.
-  ...Array.from({ length: 20 }, (_, i) => `a: Documents that mention Berth operator ${i + 1}`),
+  ...Array.from({ length: 20 }, (_, i) => [`input: Choose Berth operator ${i + 1}`, `a: Documents that mention Berth operator ${i + 1}`]).flat(),
   "a: Next page",
   "a: Back to this case",
   "a: Back to Home",
@@ -138,9 +144,10 @@ export const searches = (conduit: SearchConduit): string[] => conduit.calls.map(
 /** Tab through the whole page once, naming each stop by its label (a field) or its text, until focus leaves the last stop. */
 export async function fieldTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  // Room for the results page's every stop, the case bar's Ask among them (0.7.5 batch 8): forty was its count before.
+  // Room for the results page's every stop, the case bar's Ask among them (0.7.5 batch 8): forty was its count before; FE5's Choose
+  // boxes and its button add twenty-one.
   const walkToken = `walk-${Date.now()}-${Math.random()}`;
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 100; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
