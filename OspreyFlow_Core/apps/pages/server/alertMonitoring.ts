@@ -53,6 +53,7 @@ import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNee
 import { identifier } from "./plainName.js";
 import { queueRows } from "./views/alertQueueWords.js";
 import { newestRowsOf } from "./views/alertMonitoringWords.js";
+import { opensOnReports } from "./views/casesWords.js";
 import type { Newest } from "./views/alertMonitoringWords.js";
 
 const MAX_ID_CHARS = 200;
@@ -202,6 +203,8 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
       return;
     }
     const rights = await rightsFor(conduit);
+    // R121: a Reports viewer's case opens here, so drawing it counts as opening the case, as the graph does for anyone else (R54).
+    if (opensOnReports(rights ?? null)) req.session.lastCaseId = asked;
     const newest = await newestFor(conduit, asked);
     draw(res, 200, asked, monitoringView(report, asked, {
       download: rights?.has("read_report_feed") === true,

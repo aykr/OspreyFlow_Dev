@@ -89,6 +89,8 @@ import {
   CASES_WORDS,
   NEW_CASE_HREF,
   caseGraphHref,
+  caseOpenHref,
+  opensOnReports,
   caseHref,
   caseView,
   createCaseBody,
@@ -690,18 +692,21 @@ async function casesGet(req: Request, res: Response): Promise<void> {
     const list = await ask(conduit, { path: words === "" ? v1("investigations") : `${v1("investigations")}?q=${encodeURIComponent(words)}` });
     if (list === undefined) return unreadable();
     if (list.status === 401) return ended(res, title, list.json);
-    const view = list.status === 200 ? listView(list.json) : undefined;
-    if (view === undefined) return unreadable();
+    if (list.status === 200 && listView(list.json) === undefined) return unreadable();
     // Asked once the list is read. Rights that cannot be read offer nothing, and the page says so.
     const rights = await ask(conduit, { path: v1("me", "rights") });
     if (rights?.status === 401) return ended(res, title, rights.json);
+    // R121: a Reports viewer's case names open their reports; anyone else's, the graph (R54).
+    const heldRights = rights?.status === 200 && Array.isArray((rights.json as { rights?: unknown } | null)?.rights) ? new Set((rights.json as { rights: string[] }).rights) : null;
+    const view = list.status === 200 ? listView(list.json, heldRights) : undefined;
+    if (view === undefined) return unreadable();
     const may = rights?.status === 200 ? mayMakeCases(rights.json) : undefined;
     // The review's M1 (R54): About this case, beside each case, only for a holder of `investigate`, which its page's brief needs (its
     // refusal is the 404 page: CS7). Without it, or with rights that cannot be read, no Details column, and the list says why.
     const about = rights?.status === 200 ? investigates(rights.json) : undefined;
     // REQ-064 (slice C3): the case this person last opened is marked in words, the list keeping the Conduit's order.
     const last = req.session.lastCaseId;
-    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, offerAbout: about === true, aboutSays: about === false ? CASES_WORDS.aboutNeedsRight : about === undefined ? CASES_WORDS.aboutUnread : undefined, lastHref: last === undefined ? undefined : caseGraphHref(last), ...(words === "" ? {} : { searchedSaid: CASES_WORDS.searched(view.kind === "table" ? view.rows.length : 0, words), contextQ: words }) }));
+    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, offerAbout: about === true, aboutSays: about === false ? CASES_WORDS.aboutNeedsRight : about === undefined ? CASES_WORDS.aboutUnread : undefined, lastHref: last === undefined ? undefined : caseOpenHref(last, heldRights), ...(opensOnReports(heldRights) ? { words: { ...CASES_WORDS, lede: CASES_WORDS.ledeReports } } : {}), ...(words === "" ? {} : { searchedSaid: CASES_WORDS.searched(view.kind === "table" ? view.rows.length : 0, words), contextQ: words }) }));
     return;
   }
 

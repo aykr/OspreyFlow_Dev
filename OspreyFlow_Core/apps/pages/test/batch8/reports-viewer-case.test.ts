@@ -29,6 +29,8 @@ const words = (el: Element | null | undefined): string => (el?.textContent ?? ""
 /** The Reports viewer role's own rights, as `packages/schemas/rights.py` gives them. */
 export const REPORTS_VIEWER_RIGHTS = ["read_cases", "read_alert_queue", "read_reports", "read_report_feed", "read_data_feeds"];
 const VIEWER_RIGHTS: Answer = { request: "GET /v1/me/rights", status: 200, body: { rights: REPORTS_VIEWER_RIGHTS } };
+/** A holder of investigate who may read reports too: their cases still open on the graph (R54). */
+const HOLDER_RIGHTS: Answer = { request: "GET /v1/me/rights", status: 200, body: { rights: ["investigate", "read_reports"] } };
 
 /** The case list (`case-page`'s: Quay lights and Ferry routes), its figures (`reports-figures`'s case-wing and case-quiet, readdressed to Quay lights and Ferry routes),
  * then Home's and the sites list's own reads; the first answer for a request wins. `rights` first, when given. */
@@ -36,7 +38,10 @@ function world(rights?: Answer): Recording {
   const figures = JSON.parse(JSON.stringify(recording("reports-figures").answers).split("case-wing").join("c-quay").split("case-quiet").join("c-ferry")) as Answer[];
   const sites = JSON.parse(JSON.stringify(recording("sites-list").answers).split("c-harbour").join("c-quay")) as Answer[];
   const list = recording("case-page").answers.filter((a) => a.request === "GET /v1/investigations");
-  return { answers: [...(rights ? [rights] : []), ...list, ...figures, ...sites, ...recording("case-page").answers, ...recording("home").answers] };
+  // A holder of investigate's Home reads each case's counts: answered as b9-tree-walk records them, readdressed to each case.
+  const counts = recording("b9-tree-walk").answers.find((a) => a.request.endsWith("/explore/counts"));
+  const each = counts === undefined ? [] : ["c-quay", "c-ferry"].map((id) => ({ ...counts, request: `GET /v1/investigations/${id}/explore/counts` }));
+  return { answers: [...(rights ? [rights] : []), ...list, ...figures, ...sites, ...each, ...recording("case-page").answers, ...recording("home").answers] };
 }
 const reportsHref = (id: string): string => `/reports?case=${id}`;
 const graphHref = (id: string): string => `/cases/graph?case=${id}`;
@@ -53,8 +58,8 @@ describe("a Reports viewer's case opens on its reports (R121)", () => {
     expect(recent.length).toBeGreaterThan(0);
     for (const [, href] of recent) expect(href).toMatch(/^\/reports\?case=/);
     expect(hrefsIn(home.html).filter((h) => h.startsWith("/cases/graph"))).toEqual([]);
-    // A holder of investigate: the graph, as R54 has it.
-    const holder = await openPage("/", { recording: world() });
+    // A holder of investigate, who may read reports too: the graph, as R54 has it.
+    const holder = await openPage("/", { recording: world(HOLDER_RIGHTS) });
     for (const [, href] of recentOf(holder.html)) expect(href).toMatch(/^\/cases\/graph\?case=/);
   });
 
@@ -85,8 +90,8 @@ describe("a Reports viewer's case opens on its reports (R121)", () => {
     const again = await request(list.app).get("/cases").set("Cookie", list.cookie);
     expect(hrefsIn(again.text).filter((h) => h.startsWith("/cases/graph"))).toEqual([]);
     expect(hrefsIn(again.text)).toContain(reportsHref("c-quay"));
-    // A holder of investigate: names open the graph (R54).
-    const holder = await openPage("/cases", { recording: world() });
+    // A holder of investigate, who may read reports too: names open the graph (R54).
+    const holder = await openPage("/cases", { recording: world(HOLDER_RIGHTS) });
     expect(Array.from(doc(holder.html).querySelectorAll("main tbody th a")).map((a) => a.getAttribute("href"))).toEqual([graphHref("c-quay"), graphHref("c-ferry")]);
   });
 

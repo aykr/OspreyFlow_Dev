@@ -13,6 +13,6 @@
     here: Ask and About this case alone. The words are `server/views/caseBarWords.ts`'s. -#}
 {% from "ui/aiMark.njk" import aiMark %}
 <div class="app-context-bar__case" data-case-bar>
-{{ aiMark({ words: caseBar.words.ask, href: caseBar.askHref, attributes: { "aria-describedby": "ask-ai-said" } }) }}
+{% if caseBar.askOffered !== false %}{{ aiMark({ words: caseBar.words.ask, href: caseBar.askHref, attributes: { "aria-describedby": "ask-ai-said" } }) }}{% endif %}
 {% if caseBar.aboutOffered %}<a class="app-case-bar__about" href="{{ caseBar.aboutHref }}"{% if caseBar.aboutHere %} aria-current="page"{% endif %}>{{ caseBar.words.about }}</a>{% elif caseBar.aboutSays %}<span class="app-case-bar__about">{{ caseBar.aboutSays }}</span>{% endif %}
 </div>

@@ -26,6 +26,7 @@ import type { DrawnPipeline } from "./views/datasetMapDrawing.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { PLACE_PAGES } from "./places.js";
+import { caseOpenHref } from "./views/casesWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -200,12 +201,13 @@ const readable = <T>(value: T | "unreadable" | undefined): value is T => value !
 
 /** Analyse networks: the cases open to the person, drawn as the card's figure (one figure style on every card: R79 ruling 3, gap row 5),
  * and Continue: to their last case while their own list still has it (rule 3). */
-function glassSummary(inputs: HomeInputs, lastCaseId: string | null): { figure: HomeTile["figure"]; lines: SummaryLine[] } {
+function glassSummary(inputs: HomeInputs, lastCaseId: string | null, rights: ReadonlySet<string> | null = null): { figure: HomeTile["figure"]; lines: SummaryLine[] } {
   if (!readable(inputs.cases)) return { figure: null, lines: [{ text: CARD_WORDS.casesUnread }] };
   const figure = { value: String(inputs.cases.length), words: CARD_WORDS.casesOpen(inputs.cases.length) };
   const lines: SummaryLine[] = [];
   const last = lastCaseId === null ? undefined : inputs.cases.find((c) => c.id === lastCaseId);
-  if (last !== undefined) lines.push({ text: CARD_WORDS.continue, link: { text: last.name, href: `/cases/graph?case=${encodeURIComponent(last.id)}` } }); // Opening a case opens its graph (R54).
+  // Opening a case opens its graph (R54), or a Reports viewer's its reports (R121).
+  if (last !== undefined) lines.push({ text: CARD_WORDS.continue, link: { text: last.name, href: caseOpenHref(last.id, rights) } });
   return { figure, lines };
 }
 
@@ -305,14 +307,14 @@ function adminLines(summary: HomeSummary, inputs: HomeInputs): SummaryLine[] {
 
 /** Home's tiles (ruling R18): for each place the rights open, its task name, who it is for, its sentence, its live summary and its
  * guide, drawn by the pack's `tiles`. */
-export function homeTiles(places: PlaceId[], inputs: HomeInputs, summary: HomeSummary, served: ReadonlySet<string>, lastCaseId: string | null, mapped: TypesMapped = null): HomeTile[] {
+export function homeTiles(places: PlaceId[], inputs: HomeInputs, summary: HomeSummary, served: ReadonlySet<string>, lastCaseId: string | null, mapped: TypesMapped = null, rights: ReadonlySet<string> | null = null): HomeTile[] {
   return cardsFor(places, null, served).map((card, i) => {
     const place = places[i] as PlaceId;
     const rules =
       place === "rules"
         ? rulesSummary(inputs)
         : place === "glass"
-          ? glassSummary(inputs, lastCaseId)
+          ? glassSummary(inputs, lastCaseId, rights)
         : place === "ingest" && mapped !== null
           ? mapped === "unread"
             ? { figure: null, lines: [{ text: CARD_WORDS.mappedUnread }] }
@@ -391,7 +393,7 @@ export function homeHandler(served: ReadonlySet<string>) {
       inputs.cases === "unreadable"
         ? null
         : summary.recent.slice(0, 6).map((c) => ({
-            href: `/cases/graph?case=${encodeURIComponent(c.id)}`, // Opening a case opens its graph (R54).
+            href: caseOpenHref(c.id, rights), // Opening a case opens its graph (R54), or a Reports viewer's its reports (R121).
             name: c.name,
             level: c.level,
             entities: c.entities === null ? "—" : c.entities.toLocaleString("en-GB"),
@@ -405,7 +407,7 @@ export function homeHandler(served: ReadonlySet<string>) {
         // 0.7.5 (slice H2; ruling R18): the tiles the pack draws, one per place (REQ-060), each with its live summary and guide, and
         // where a first case is started (REQ-040).
         tiles: [
-          ...homeTiles(places, inputs, summary, served, req.session.lastCaseId ?? null, await typesMappedForHome(conduit, rights, inputs.cases, req.session.lastCaseId ?? null)),
+          ...homeTiles(places, inputs, summary, served, req.session.lastCaseId ?? null, await typesMappedForHome(conduit, rights, inputs.cases, req.session.lastCaseId ?? null), rights),
           ...[needsTile(needsYouView(needs, served))].filter((t): t is HomeTile => t !== null),
         ],
         newCaseHref: rights?.has("create_case") ? "/cases?new=1" : null,
