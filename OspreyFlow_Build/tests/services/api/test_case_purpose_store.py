@@ -20,8 +20,9 @@ Each invariant and the case that fails without it:
 - a brief becomes a purpose: the priority the purpose, each requirement a question with its status,
   an assessment attached the dossier it names, the other attachments carried for FS2
   (`test_a_brief_becomes_a_purpose`);
-- (Postgres) the briefs already held are migrated at the store's first start, once, and a case that
-  already has a purpose is left alone (`test_the_briefs_already_held_are_migrated_once`).
+- (Postgres) a start migrates nothing (the FS5 review, M3: FE11 runs the migration once, as it
+  removes the brief's writes); run, the migration takes each brief once, and a case that already
+  has a purpose is left alone (`test_the_briefs_already_held_are_migrated_once`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -337,29 +338,25 @@ async def test_the_briefs_already_held_are_migrated_once() -> None:
             )
         finally:
             await briefs.close()
-        # c-own already has its purpose, written before the migration first runs: it is left alone.
-        first = await CasePurposeStore.connect(url, migrate=False)
-        try:
-            await first.update(
-                "c-own", lambda p: with_purpose(p, "The purpose's own words", AUTHOR, NOW)
-            )
-        finally:
-            await first.close()
-
+        # A start migrates nothing (the FS5 review, M3, the conductor's option (b)): the brief stays
+        # the record until FE11 runs the migration once, as it removes the brief's writes.
         store = await CasePurposeStore.connect(url)
         try:
+            assert await store.get("c-brief") == StoredPurpose(investigation_id="c-brief")
+            # c-own has its purpose before the migration runs: it is left alone.
+            await store.update(
+                "c-own", lambda p: with_purpose(p, "The purpose's own words", AUTHOR, NOW)
+            )
+            assert await store.migrate_briefs() == 1
             migrated = await store.get("c-brief")
             assert migrated.purpose == "Who is orchestrating?"
             assert [(q.id, q.status, q.answered_by, q.dossiers) for q in migrated.questions] == [
                 ("r-1", "answered", OTHER, ["j-1"])
             ]
             assert (await store.get("c-own")).purpose == "The purpose's own words"
-            # The Author changes it after the migration: a second start migrates nothing twice.
+            # The Author changes it after the migration: run again, it migrates nothing twice.
             await store.update("c-brief", lambda p: with_purpose(p, "Changed since", AUTHOR, NOW))
+            assert await store.migrate_briefs() == 0
+            assert (await store.get("c-brief")).purpose == "Changed since"
         finally:
             await store.close()
-        again = await CasePurposeStore.connect(url)
-        try:
-            assert (await again.get("c-brief")).purpose == "Changed since"
-        finally:
-            await again.close()
