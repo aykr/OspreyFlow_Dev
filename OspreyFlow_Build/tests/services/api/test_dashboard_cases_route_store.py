@@ -14,6 +14,8 @@ Each invariant and the case that fails without it:
 - the Author's grant is gone: its route is refused and a grant row left from before opens nothing
   (`test_the_authors_grant_is_gone`);
 - a dashboard removed from Admin › Dashboards keeps no choice (`test_a_removed_dashboard_keeps_none`);
+- another unit's dashboard is not removed, nor its cases revoked: the same 404 (rule 3:
+  `test_another_units_dashboard_is_not_removed`);
 - the list names the live cases each dashboard of the reader's unit reads, by name only, and says
   nothing of another unit's dashboard's cases, neither names nor a count (FE10; rules 3, 4 and 7:
   `test_the_list_names_the_cases_only_for_your_units_dashboards`);
@@ -81,6 +83,12 @@ class _NoFeed:
 
     async def by_dashboard(self) -> dict[str, Any]:
         return {}
+
+    async def holds_rows(self, client_id: str) -> bool:
+        raise AssertionError(f"the removal went past the unit gate to the mart for {client_id}")
+
+    async def stamp(self, client_id: str) -> bool:
+        raise AssertionError(f"the removal stamped {client_id} past the unit gate")
 
 
 class _Audit:
@@ -251,3 +259,17 @@ async def test_one_dashboard_is_read_through_its_unit(world: SimpleNamespace) ->
     assert refused.status_code == 403
     assert refused.json()["detail"] == {"error": "right_required", "right": "manage_dashboards"}
     assert "read_dashboard" in [r["action"] for r in world.audit.rows]
+
+
+async def test_another_units_dashboard_is_not_removed(world: SimpleNamespace) -> None:
+    """Rule 3 (the conductor's FE10 review, 6 December 2026): Remove asked no unit, so an
+    administrator of another unit removed a dashboard and revoked every case it reads. Now it is the
+    cases route's 404, refused before anything is revoked or stamped."""
+    await call(world, ADMIN, "PUT", CASES, {"case_ids": [world.a]})
+    far = await call(world, FAR_ADMIN, "DELETE", "/v1/admin/dashboards/osprey-dashboard-north")
+    assert far.status_code == 404, far.text
+    assert far.json()["detail"] == {"error": "dashboard_not_found"}
+    assert [d.client_id for d in world.directory.dashboards] == [
+        "osprey-dashboard-north", "osprey-dashboard-south",
+    ]  # fmt: skip
+    assert [c.id for c, _ in await world.cases.list_for(DASH)] == [world.a], "nothing revoked"

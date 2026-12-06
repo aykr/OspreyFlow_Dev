@@ -339,6 +339,46 @@ describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendmen
     expect(unknown.status).toBe(404);
   });
 
+  async function twoUnits(): Promise<{ app: Express; conduit: DashboardsConduit; cookie: string; csrf: string }> {
+    const token = bearer();
+    const conduit = await dashboardsConduit({
+      readers: [{ token, rights: [MANAGE_DASHBOARDS], clearance: "SECRET", unit: NORTH }],
+      dashboards: [
+        { client_id: "osprey-dashboard-orders", account_id: "svc-1", name: "orders", clearance: "OFFICIAL", org_unit: NORTH, chosen: ["c-fm", "c-wf"] },
+        { client_id: "osprey-dashboard-south", account_id: "svc-2", name: "south", clearance: "OFFICIAL", org_unit: SOUTH, chosen: ["c-fm"] },
+      ],
+      cases: [{ id: "c-fm", name: "Fenwick Moor throw-overs" }, { id: "c-wf", name: "Wing F phones" }],
+    });
+    stops.push(conduit);
+    const app = createApp({
+      store: new MemorySessionStore({ clock: testClock() }),
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const home = await request(app).get("/").set("Cookie", cookie);
+    return { app, conduit, cookie, csrf: csrfFromPage(home.text) };
+  }
+
+  it("DC4: another unit's dashboard is offered no action the Conduit refuses; Figures follows the chosen cases; the last column is Actions (the conductor's FE10 review)", async () => {
+    const w = await twoUnits();
+    const list = mainOf((await getAs(w, DASHBOARDS)).text);
+    const heads = [...list.matchAll(/<th\b[^>]*scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map((h) => textOf(h[1] ?? "").trim());
+    expect(heads.at(-1)).toBe("Actions");
+    expect(list).not.toContain("cases=osprey-dashboard-south");
+    expect(list).not.toContain("remove=osprey-dashboard-south");
+    expect(list).toContain("cases=osprey-dashboard-orders");
+    const rows = [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(list)?.[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => r[1] ?? "");
+    expect(rows[0]).toContain("Never pulled yet");
+    expect(rows[0]).not.toContain("no case is chosen");
+    // The page asked for another unit's dashboard's removal draws the not-found page, and nothing is removed.
+    expect((await getAs(w, `${DASHBOARDS}&remove=osprey-dashboard-south`)).status).toBe(404);
+    expect(w.conduit.dashboards.map((d) => d.client_id)).toEqual(["osprey-dashboard-orders", "osprey-dashboard-south"]);
+  });
+
   it("DC3: the list says the cases each of the reader's unit's dashboards reads and nothing of another unit's; a dashboard's page says its unit and clearance; Register is the green button (FE10 gaps)", async () => {
     const token = bearer();
     const conduit = await dashboardsConduit({

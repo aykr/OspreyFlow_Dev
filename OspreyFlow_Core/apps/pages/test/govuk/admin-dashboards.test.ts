@@ -127,7 +127,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Dashboard identities");
     expect(rowsOf(res.text)).toEqual([
       ["osprey-dashboard-orders", "svc-orders-0001", "OFFICIAL · North unit", "None yet", "Pulled 2026-11-28 09:15 UTC · 2 cases", "Choose cases for osprey-dashboard-orders Remove osprey-dashboard-orders"],
-      ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Another unit's", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", "Choose cases for osprey-dashboard-deliveries Remove osprey-dashboard-deliveries"],
+      ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Another unit's", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", ""],
     ]);
     expect(mainOf(res.text)).toContain("<code>svc-orders-0001</code>");
     expect(mainOf(res.text)).toContain(`<a href="/admin?section=dashboards&amp;remove=osprey-dashboard-orders">Remove osprey-dashboard-orders</a>`);

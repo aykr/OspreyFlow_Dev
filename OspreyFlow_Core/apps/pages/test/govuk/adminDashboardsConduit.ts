@@ -169,6 +169,8 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
         return send(503, { detail: { error: "reporting_mart_unreachable", message: `The reporting mart could not be reached, so ${id} was not removed and its figures are still there. Its case grants have been revoked and it is still registered: removing it again will try again.` } });
       }
       const at = world.findIndex((d) => d.client_id === id);
+      // Another unit's dashboard: the removal route's 404, before anything is revoked or stamped (rule 3).
+      if (at !== -1 && !mine(world[at] as DashboardWorld)) return send(404, { detail: { error: "dashboard_not_found" } });
       if (at === -1 || options.idp_refuses === true) return send(502, { error: "identity_provider_refused", detail: "the identity provider holds no such dashboard" });
       world.splice(at, 1);
       return send(204);
