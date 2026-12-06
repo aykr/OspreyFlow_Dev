@@ -274,9 +274,16 @@ class _Seen:
     the graph gives them to the reader, each read once."""
 
     def __init__(
-        self, readable: set[str], nodes: dict[str, Node], results: dict[str, SavedResult]
+        self,
+        readable: set[str],
+        nodes: dict[str, Node],
+        results: dict[str, SavedResult],
+        through: dict[str, int] | None = None,
     ) -> None:
         self.readable = readable
+        #: R131 (S2): for each dossier, how many of its leading versions this reader may read; a
+        #: publication is theirs when its version is within the run.
+        self.through = through if through is not None else {}
         self.nodes = nodes
         #: The saved results cited, each as this reader may read it (FS3).
         self.results = results
@@ -320,8 +327,10 @@ class DossierService:
     async def _seen(self, case_id: str, reader: Principal) -> _Seen:
         """The store's query first, then each item every candidate version cites, read once
         through the graph as the reader."""
-        candidates = await self.store.readable_ids(case_id, reader, self._scheme)
-        histories = {d: await self.store.history(case_id, d) for d in candidates}
+        # R131 (S2): the store's query says how many leading versions each dossier gives this
+        # reader; a dossier is theirs to read whole when the run is every version it has.
+        runs = await self.store.readable_through(case_id, reader, self._scheme)
+        histories = {d: await self.store.history(case_id, d) for d in runs}
         refs = sorted(
             {
                 e.ref
@@ -350,17 +359,27 @@ class DossierService:
         for ref in cited:
             if (found_result := await self._results(case_id, ref, reader)) is not None:
                 results[ref] = found_result
-        readable = {
-            d
-            for d, held in histories.items()
-            if all(
+
+        def shown(v: StoredVersion) -> bool:
+            return all(
                 (e.ref in nodes) if e.kind == "item" else (e.ref in results)
-                for v in held
                 for e in v.content.entries
                 if e.kind in ("item", "result")
             )
+
+        through: dict[str, int] = {}
+        for d, held in histories.items():
+            run = 0
+            for v in held:
+                if v.version > runs[d] or not shown(v):
+                    break
+                run = v.version
+            if run:
+                through[d] = run
+        readable = {
+            d for d, held in histories.items() if held and through.get(d) == held[-1].version
         }
-        return _Seen(readable, nodes, results)
+        return _Seen(readable, nodes, results, through)
 
     async def seen_by(self, case_id: str, reader: Principal) -> _Seen:
         """What this reader may read in the case, worked out once for a caller reading many
@@ -834,25 +853,32 @@ class DossierService:
         return await self._change(case_id, dossier_id, principal, self._plain(reopened_content))
 
     async def published(self, case_id: str, reader: Principal) -> list[PublishedDossier]:
-        """Each live publication of a dossier this reader may read, newest first."""
+        """Each live publication this reader may read, newest first: R131 (S2), decided by the
+        published version and the versions before it, never a later one."""
         seen = await self._seen(case_id, reader)
         return [
             await self._published_row(case_id, p, seen)
             for p in await self.store.publications(case_id)
-            if p.withdrawn_at is None and p.dossier_id in seen.readable
+            if p.withdrawn_at is None and p.version <= seen.through.get(p.dossier_id, 0)
         ]
 
     async def read_published(self, case_id: str, dossier_id: str, reader: Principal) -> DossierView:
         """The newest published version not withdrawn, as this reader is shown it: nothing later
         (review S3, R100), so the published version is sent as the latest, and a cited dossier's
         entry carries no live latest version."""
-        _, seen = await self._readable_latest(case_id, dossier_id, reader)
+        seen = await self._seen(case_id, reader)
+        # R131 (S2): the newest live publication this reader may read, by its own version and those
+        # before it. None: the one not-found answer for a dossier not theirs, else not published.
         live = [
             p.version
             for p in await self.store.publications(case_id)
-            if p.dossier_id == dossier_id and p.withdrawn_at is None
+            if p.dossier_id == dossier_id
+            and p.withdrawn_at is None
+            and p.version <= seen.through.get(dossier_id, 0)
         ]
         if not live:
+            if dossier_id not in seen.readable:
+                raise DossierNotFoundError
             raise NotPublishedError
         held = await self.store.version(case_id, dossier_id, max(live))
         if held is None:

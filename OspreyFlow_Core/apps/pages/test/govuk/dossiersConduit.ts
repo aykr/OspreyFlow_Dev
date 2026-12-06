@@ -226,8 +226,10 @@ function resultReadable(who: Person, result: Result): boolean {
   return result.rests.every((id) => sees(who, ITEMS.find((i) => i.id === id)!));
 }
 
-function readable(world: World, who: Person, dossier: Dossier): boolean {
-  return dossier.versions.every((v) =>
+/** Every version this reader may read; with `through`, only the versions up to it (R131: who reads a publication is decided by
+ * the published version and those before it, as `DossierService.published` decides). */
+function readable(world: World, who: Person, dossier: Dossier, through = Infinity): boolean {
+  return dossier.versions.filter((v) => v.version <= through).every((v) =>
     v.content.entries.every((e) => {
       if (e.kind === "item") return sees(who, ITEMS.find((i) => i.id === e.ref)!);
       if (e.kind === "result") {
@@ -427,14 +429,14 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       // FC12: Reports › Published (`list_published_dossiers_route`, `read_published_dossier_route`): each live publication of a dossier
       // this reader may read, newest first; one read at its newest live version, frozen. Never published, withdrawn, or hidden: one 404.
       if (rest === "/published/dossiers")
-        return send(200, { published: world.dossiers.filter((d) => readable(world, who, d))
-          .flatMap((d) => (d.published ?? []).map((v) => publication(who, d, v)))
+        return send(200, { published: world.dossiers
+          .flatMap((d) => (d.published ?? []).filter((v) => readable(world, who, d, v)).map((v) => publication(who, d, v)))
           .sort((a, b) => String(b["published_at"]).localeCompare(String(a["published_at"]))) });
       const pm = /^\/published\/dossiers\/([^/]+)$/.exec(rest);
       if (pm !== null) {
-        const d = find(who, pm[1]!);
-        if (d === undefined) return send(404, NOT_IN_CASE);
-        const live = d.published ?? [];
+        const d = world.dossiers.find((x) => x.id === pm[1]);
+        const live = d === undefined ? [] : (d.published ?? []).filter((v) => readable(world, who, d, v));
+        if (d === undefined || (live.length === 0 && !readable(world, who, d))) return send(404, NOT_IN_CASE);
         if (live.length === 0) return send(404, { error: "publication_not_found", detail: "That version is not published, or was withdrawn already." });
         return send(200, view(who, d, d.versions[Math.max(...live) - 1], true));
       }

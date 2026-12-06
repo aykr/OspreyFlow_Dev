@@ -572,6 +572,15 @@ class DossierStorage(Protocol):
         handlings `reader` may view."""
         ...
 
+    async def readable_through(
+        self, case_id: str, reader: Principal, scheme: HandlingScheme
+    ) -> dict[str, int]:
+        """Rule 3, in the store, for publications (R131, the owner's ruling on the FS4 review's S2):
+        for each dossier of the case, how many of its leading versions rest only on handlings
+        `reader` may view. A version citing what they may not view ends the run; nothing after it
+        lengthens it. A dossier whose first version they may not read is left out."""
+        ...
+
 
 async def _restoring(
     held: StoredVersion, then: StoredVersion | None, lookup: Lookup
@@ -718,6 +727,22 @@ class InMemoryDossiers:
             if held[0].investigation_id == case_id
             and all(entry_viewable(e, reader, scheme) for v in held for e in v.content.entries)
         }
+
+    async def readable_through(
+        self, case_id: str, reader: Principal, scheme: HandlingScheme
+    ) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for dossier_id, held in self.versions.items():
+            if held[0].investigation_id != case_id:
+                continue
+            run = 0
+            for v in held:
+                if not all(entry_viewable(e, reader, scheme) for e in v.content.entries):
+                    break
+                run = v.version
+            if run > 0:
+                out[dossier_id] = run
+        return out
 
 
 def _publishable(held: StoredVersion | None) -> StoredVersion:
@@ -1030,6 +1055,23 @@ class DossierStore:
                 *params,
             )
         return {r["id"] for r in rows}
+
+    async def readable_through(
+        self, case_id: str, reader: Principal, scheme: HandlingScheme
+    ) -> dict[str, int]:
+        viewable, params = viewable_handlings_sql("e->'handlings'", reader, scheme, 2)
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT d.id, COALESCE(("
+                "SELECT MIN(v.version) - 1 FROM dossier_versions v, "
+                "jsonb_array_elements(v.content->'entries') AS e "
+                f"WHERE v.dossier_id = d.id AND NOT {viewable}), "
+                "(SELECT MAX(w.version) FROM dossier_versions w WHERE w.dossier_id = d.id)"
+                ") AS through FROM dossiers d WHERE d.investigation_id = $1",
+                case_id,
+                *params,
+            )
+        return {r["id"]: r["through"] for r in rows if r["through"]}
 
 
 __all__ = [
