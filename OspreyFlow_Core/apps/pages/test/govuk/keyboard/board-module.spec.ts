@@ -128,6 +128,11 @@ test.describe("the board module with scripts", () => {
       assets,
       async (base) => {
         await openBoards(page, base, QUAY_PATH);
+        // The item chosen on the board is Hierarchy's top item (the FE3 review's S6).
+        const topGroup = page.getByRole("group", { name: "Item at the top, for Hierarchy", exact: true });
+        await expect(topGroup.getByRole("radio", { name: "Evening Tide" })).toBeChecked();
+        await item(page, "Tall man").focus();
+        await expect(topGroup.getByRole("radio", { name: "Tall man" })).toBeChecked();
         const tidy = page.getByRole("group", { name: "Arrange", exact: true }).getByRole("radio", { name: "Tidy (a grid)" });
         await expect(tidy).toBeChecked();
         await tidy.focus();

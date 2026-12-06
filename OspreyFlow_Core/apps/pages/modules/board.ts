@@ -95,7 +95,16 @@ function start(): void {
     if (data.linkForm === null || a === undefined || b === undefined || from === to) return;
     window.location.assign(linkFormHref(data.linkForm, a, b));
   };
+  // FE3 (the review's S6): the item chosen on the board (focused, or pressed) is Hierarchy's top item in Arrange's form, as the
+  // prototype's "Arrange with Hierarchy after choosing an item". Its value is its place in the picture's order, as the form's own.
+  const chooseTop = (i: number): void => {
+    const radio = document.querySelector<HTMLInputElement>(`form.board-arrange input[name='top'][value='${i}']`);
+    if (radio) radio.checked = true;
+    const list = document.querySelector<HTMLSelectElement>("form.board-arrange select[name='top']");
+    if (list) list.value = String(i);
+  };
   boxes.forEach((box, i) => {
+    box.addEventListener("focus", () => chooseTop(i));
     box.setAttribute("tabindex", "0");
     box.setAttribute("role", "button");
     box.setAttribute("aria-label", `${names[i] ?? ""}. ${MOVE_WORDS.keys}`);
@@ -149,6 +158,7 @@ function start(): void {
     const at = pointOf(event);
     const i = itemAt(at);
     if (i === -1) return;
+    chooseTop(i);
     drag.now = { i, dx: (places[i] as Place).x - at.x, dy: (places[i] as Place).y - at.y };
     svg.setPointerCapture(event.pointerId);
     svg.classList.add("board-picture--dragging");

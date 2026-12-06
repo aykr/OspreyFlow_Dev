@@ -39,7 +39,7 @@
 <form method="post" action="{{ view.own.here }}" class="board-arrange" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="arrange">
-{% set ways = [] %}{% for l in arrangeLayouts %}{% set ways = (ways.push({ value: l.value, text: l.text, checked: loop.first }), ways) %}{% endfor %}
+{% set ways = [] %}{% for l in arrangeLayouts %}{% set ways = (ways.push({ value: l.value, text: l.text, checked: (l.value == arranged) if arranged else loop.first }), ways) %}{% endfor %}
 {{ radios({ name: "layout", id: "arrange-layout", legend: words.arrangeLabel, items: ways, inline: true }) }}
 {% if view.arrange.tops.length < 7 %}{% set tops = [] %}{% for t in view.arrange.tops %}{% set tops = (tops.push({ value: loop.index0 | string, text: t, checked: loop.first }), tops) %}{% endfor %}
 {{ radios({ name: "top", id: "arrange-top", legend: words.arrangeTopLabel, items: tops, inline: true }) }}
@@ -49,10 +49,11 @@
 {{ button({ text: words.arrangeButton, kind: "secondary" }) }}
 </form>
 {% endif %}
-{% include "board-picture.njk" %}
+{#- FE3: what the module adds, the prototype's tool-row line above the board (the FE3 review's S5), said only once the module runs (it
+    shows this); with no script none of it is true. -#}
+{% if moves %}<p class="board-hint" id="board-hint" hidden>{{ words.boardHint }}</p>
+{% endif %}{% include "board-picture.njk" %}
 {% if moves %}<p class="board-picture__said" id="board-moves" role="status" aria-live="polite"></p>
-{#- FE3: what the module adds, said only once it runs (it shows this); with no script none of it is true. -#}
-<p class="board-hint" id="board-hint" hidden>{{ words.boardHint }}</p>
 {#- FE3: a file dropped on one of the reader's own items opens this, its picture's upload (the picture page's own fields), filled with the
     file and the item by the module. Hidden, and so never a stop, until then; with no script each item's picture page is the way. -#}
 {% if view.draw and view.draw.mine.length %}

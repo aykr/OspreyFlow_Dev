@@ -202,7 +202,10 @@ export const BOARDS_WORDS = {
   arrangeTopLabel: "Item at the top, for Hierarchy",
   arrangeButton: "Arrange",
   arranged: (said: string): string => `The board is arranged: ${said}.`,
-  boardHint: "Double-click an empty space to add an item there, or press N on an item to add one beside it. Drag from the ● on an item to another to link them. Drop a picture on one of your own items to attach it.",
+  // The prototype's tool-row line (`final/board.html`), as far as the build does it: a picture, not any file; N adds beside the item; no
+  // Undo or Delete key (with the owner). The FE3 review's S5.
+  boardHint:
+    'Arrange with "Hierarchy" after choosing an item to put it at the top · Double-click to add an item · drag from the ● on an item to link it · drop a picture on one of your own items to attach it · N adds an item beside the one you are on',
   dropTitle: "Attach a picture",
   dropButton: "Attach the picture",
   /** The React editor's sentence (`BoardEditor.tsx`, `withdraw`): what the route's `Withdrawn` names, the links this board showed by name and

@@ -709,7 +709,11 @@ picture for the board's creator: Tidy (a grid), Organic (linked items pull toget
 (`apps/pages/server/views/boardArrange.ts`) and sent as one `PUT …/layout` of every item the picture shows. A
 file dropped on one of the creator's own drawn items fills and shows that item's picture form below
 the board, which still asks the marking and the source note; with no script, each item's picture
-page is the way. Drag from an item's handle to another to link them is GG4e2's.
+page is the way. Drag from an item's handle to another to link them is GG4e2's. A place given in the
+address is kept where a box is whole (0.05 to 0.95). The item chosen on the board is Hierarchy's top
+item, and the form keeps the arrangement last used. Their keyboard cases are in
+`keyboard/board-module.spec.ts` (BM5 to BM7: N, Arrange, a picture by its page), with the pointer's
+in `board-drag.spec.ts` (BP3, BP4).
 
 Every action is proved by keyboard in `keyboard/boards.spec.ts` (`BOARD_ACTIONS`); the pointer
 gestures are cases of their own there. `a11y/every-harness.spec.ts` scans the board, its forms and its

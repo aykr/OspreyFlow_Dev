@@ -71,6 +71,9 @@ export function drawingAsked(query: Request["query"]): Drawing | null | undefine
   if (x !== undefined || y !== undefined) {
     at = add === "item" && typeof x === "string" && typeof y === "string" ? placeOf(x, y) : undefined;
     if (at === undefined) return undefined;
+    // Kept where a box is whole on the board (0.05 to 0.95), as the module's double-click and Arrange keep it (the FE3 review's S3).
+    const whole = (n: number): number => Math.min(0.95, Math.max(0.05, n));
+    at = { x: whole(at.x), y: whole(at.y) };
   }
   const placed = at === undefined ? {} : { at };
   // GG4e2: the link form's two ends, chosen by the board module; only with `add=link`, each once and plain.

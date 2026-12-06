@@ -18,6 +18,13 @@ import type { DrawContext } from "./boardsDraw.js";
 import { ARRANGE_LAYOUTS, arrangeBoard } from "./views/boardArrange.js";
 import { BOARDS_WORDS, boardHref } from "./views/boardsWords.js";
 
+declare module "express-session" {
+  interface SessionData {
+    /** The arrangement last used on each board, by case and board: what Arrange's form keeps chosen (the FE3 review's S6). */
+    boardArranged?: Record<string, string>;
+  }
+}
+
 function field(body: unknown, name: string): string | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const value = (body as Record<string, unknown>)[name];
@@ -46,5 +53,6 @@ export async function arrangePost(ctx: DrawContext): Promise<void> {
   if (reply.status === 403 || reply.status === 404) return ctx.notFound();
   if (reply.status !== 204) return ctx.unreadable();
   ctx.req.session.boardSaid = { board: `${ctx.caseId}\n${ctx.boardId}`, words: BOARDS_WORDS.arranged(chosen.said) };
+  ctx.req.session.boardArranged = { ...ctx.req.session.boardArranged, [`${ctx.caseId}\n${ctx.boardId}`]: chosen.value };
   ctx.res.redirect(303, boardHref(ctx.caseId, ctx.boardId));
 }
