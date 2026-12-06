@@ -67,7 +67,7 @@ test.describe("Admin › Demo packs with scripts on", () => {
         "a: Home",
         "a: Admin",
         "a: Your account",
-        "button: Sign out", "input: ", "button: Search",
+        "button: Sign out", "a: Admin", "input: ", "button: Search",
         "a: Admin",
         "a: Loaded, in “Supplier orders demo”.",
         "a: Download Depot's file (opens in a new tab), 12 MB, then give its path in the command",

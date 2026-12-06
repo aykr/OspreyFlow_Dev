@@ -2,7 +2,7 @@
     `server/views/adminWords.ts`'s. -#}
 {% extends "admin/frame.njk" %}
 {% block section %}
-{% if view.kind == "index" %}<p>{{ adminWords.lede }}</p>
+{% if view.kind == "index" %}<p class="app-admin-lede">{{ adminWords.lede }}</p>
 {#- The 6 December prototype's index: each group a heading, its sections as cards, a section still coming its words with no link. -#}
 {% for group in nav.groups %}<h2>{{ group.label }}</h2>
 <div class="app-cards">{% for item in group.items %}<div class="app-card">

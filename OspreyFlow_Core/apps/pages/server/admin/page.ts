@@ -231,7 +231,9 @@ async function draw(res: Response, outcome: SectionOutcome, access: Access, curr
     const read = await readRights(access.conduit);
     if ("rights" in read) rights = read.rights;
   }
-  res.status(outcome.status).render(outcome.template, { ...outcome.context, adminWords: ADMIN_WORDS, rights: rights ?? [], adminFrame: frameOf(outcome, current) });
+  // "Where you are: Admin › <section>": the section's own name, the last crumb after the place (the 6 December prototype).
+  const whereHere = SECTIONS.find((s) => s.id === current)?.label;
+  res.status(outcome.status).render(outcome.template, { ...outcome.context, adminWords: ADMIN_WORDS, rights: rights ?? [], adminFrame: frameOf(outcome, current), whereHere });
 }
 
 /**

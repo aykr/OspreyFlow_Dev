@@ -483,7 +483,7 @@ describe("People inside the side navigation", () => {
     const index = await getAs(w, INDEX);
     expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, "/admin?section=units", PEOPLE, "/admin?section=roles", "/admin?section=menu", "/", ...FOOTER_HREFS]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "", "Search", "Admin", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "Admin", "", "Search", "Admin", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
   });
 });
 

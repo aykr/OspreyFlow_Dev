@@ -177,7 +177,7 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const caseQuery = req.query["case"];
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
       const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
-      const told = opts as { view?: unknown; caseName?: unknown; datasetName?: unknown };
+      const told = opts as { view?: unknown; caseName?: unknown; datasetName?: unknown; whereHere?: unknown };
       const where = whereFor(
         current,
         settings.served,
@@ -219,7 +219,10 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         const tree = res.locals["placeTree"] as (Parameters<typeof treeFor>[0] & { groups: { items: { text?: string; current: boolean }[] }[] }) | undefined;
         if (rights !== null && tree !== undefined) res.locals["placeTree"] = treeFor(tree, rights);
         // The page's own leaf, the crumb after the place (S2): the tree's current item, where the page is one.
-        const leaf = (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text;
+        // A page with no side tree may name its own (`whereHere`): an Admin section, "Admin › People" (the 6 December prototype).
+        const leaf =
+          (tree?.groups.flatMap((g) => g.items).find((i) => i.current) as { text?: string } | undefined)?.text ??
+          (typeof told.whereHere === "string" && told.whereHere !== "" ? told.whereHere : undefined);
         if (places !== undefined && leaf !== undefined && places.where.place !== null) places.where = { ...places.where, here: leaf };
         // A page of a side tree is drawn the window's width, the tree at its edge (the final prototype's Rules and alerts). Only here, on
         // a page's own render below 400, so a refusal stays the unknown path's page byte for byte.
