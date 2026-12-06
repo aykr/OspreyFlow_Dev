@@ -15,7 +15,10 @@ Each invariant and the case that fails without it:
 - what was found is never taken from the request: a body carrying it is refused (`test_the_answer_is_never_taken_from_the_request`);
 - each save is audited by id; a query answered as a job is 409 `result_too_large` and keeps nothing
   (`test_a_save_is_audited_by_id_and_a_job_is_refused`);
-- a result cited in a dossier shows as Analysis cited (`test_a_result_is_cited_in_a_dossier`).
+- a result cited in a dossier shows as Analysis cited (`test_a_result_is_cited_in_a_dossier`);
+- with the real runners (`get_result_runners`), a query too large to answer at once is refused 409 and NO pattern job is submitted,
+  so nothing is kept anywhere; one small enough is matched and kept (the FS3 review, M2; rule 15: the real call, not a fake that
+  submits nothing) (`test_the_real_runners_refuse_a_large_query_without_queuing_a_job`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -37,6 +40,9 @@ from services.api.app import (
     get_history,
     get_investigations,
     get_principal,
+    get_handling_scheme,
+    get_jobs,
+    get_ontology,
     get_result_runners,
     get_saved_results,
     get_valkey,
@@ -212,3 +218,56 @@ def test_a_result_is_cited_in_a_dossier(rig: _Rig) -> None:
     (entry,) = cited.json()["entries"]
     assert (entry["kind"], entry["title"], entry["comment"]) == ("result", "How are these connected? Vance, Ryan to Pryce, Jamie", "Close.")
     assert rig.audit.actions[-1] == "dossier_cite_result"
+
+
+class _Jobs:
+    """Records every job submitted, as the real queue would queue it."""
+
+    def __init__(self) -> None:
+        self.submitted: list[tuple[str, dict[str, Any]]] = []
+
+    async def submit(self, job_type: str, payload: dict[str, Any]) -> str:
+        self.submitted.append((job_type, payload))
+        return f"job-{len(self.submitted)}"
+
+
+class _MatchingGraph(_Graph):
+    """The adapter's two pattern reads: a count up to the ceiling, and the match itself."""
+
+    def __init__(self, count: int, *nodes) -> None:  # noqa: ANN002
+        super().__init__(*nodes)
+        self.count = count
+        self.matched = 0
+
+    async def match_count(self, pattern, principal, *, ceiling):  # noqa: ANN001, ANN201
+        return min(self.count, ceiling)
+
+    async def match(self, pattern, principal):  # noqa: ANN001, ANN201
+        from schemas.domain import Subgraph
+
+        self.matched += 1
+        return Subgraph(nodes=[VANCE], edges=[])
+
+
+def test_the_real_runners_refuse_a_large_query_without_queuing_a_job(rig: _Rig) -> None:
+    jobs = _Jobs()
+    large = _MatchingGraph(5000, VANCE)
+    del app.dependency_overrides[get_result_runners]  # the real runners from here on
+    app.dependency_overrides[get_jobs] = lambda: jobs
+    app.dependency_overrides[get_graph] = lambda: large
+    app.dependency_overrides[get_ontology] = lambda: object()
+    app.dependency_overrides[get_handling_scheme] = lambda: load_uk_le_scheme()
+    from services.api.app import get_analytics, get_trend_store, get_typology_rules
+
+    for dep in (get_analytics, get_trend_store, get_typology_rules):
+        app.dependency_overrides[dep] = lambda: object()
+    query = {**QUERY, "limit": 1000}
+    refused = rig.as_(EDITOR).client.post(f"{C}/results", json={"kind": "query", "query": query, "title": "Too much"})
+    assert (refused.status_code, refused.json()["error"]) == (409, "result_too_large")
+    assert jobs.submitted == [] and large.matched == 0
+    small = _MatchingGraph(3, VANCE)
+    app.dependency_overrides[get_graph] = lambda: small
+    kept = rig.client.post(f"{C}/results", json={"kind": "query", "query": query, "title": "Small"})
+    assert kept.status_code == 201, kept.text
+    assert jobs.submitted == [] and small.matched == 1
+
