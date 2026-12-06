@@ -43006,14 +43006,8 @@ is "Fenwick Moor throw-overs", reading "Prison Intelligence Dataset (synthetic d
    the owner's question Q7 is open), the units with their people, datasets and live cases counted,
    Add a unit (a duplicate refused), a unit removed only when no person, dataset or case belongs to
    it, and the people whose directory unit is not on the list named (they open nothing). Any
-   administrator adds units. *As built by C3 (the owner's ruling R101, 5 December 2026: "S1 counts
-   across units and unit removal only for Manage the organisation holders"):* the right Manage the
-   organisation (`manage_organisation`) removes a unit, beside Manage people, and sees every unit's
-   people, datasets and live cases counted, where any other administrator sees their own unit's
-   alone. No built-in role holds it; it is an administration right, given only by its holder, and
-   the installer's first administrator holds it from the install (`harness/first_admin.py`), so a
-   deployment starts with one holder. Admin › Menu's grid never gives it (`ON_THE_ROLES_PAGE`).
-   Moving people and datasets between units stays 0.7.6.
+   administrator adds and removes units; the right Manage the organisation, and moving people and
+   datasets between units, are 0.7.6.
 4. **A person's unit is chosen from the list** on their page and on Invite: `POST /v1/admin/people`
    and `PUT /v1/admin/people/{id}/access` refuse any other (422 `unit_not_on_the_list`) before the
    identity provider is asked. Every dataset shows its unit.
@@ -43027,6 +43021,48 @@ is "Fenwick Moor throw-overs", reading "Prison Intelligence Dataset (synthetic d
 **Tests.** `tests/schemas/test_units.py`, `test_org_units_route_store.py`,
 `test_admin_cases_and_reach_route_store.py`; the adapters' conformance cases; plants U1–U4 and
 N1–N10 shown red.
+
+### ADR-145, Amendment 24 (6 December 2026) — Manage the organisation: unit removal and every unit counted for its holders; the first administrator holds it; no change leaves nobody holding it; the counts asked in the store's query
+
+*Reserved by the conductor, 6 December 2026, 03:07 (Amendment 23 is FS1's). Written to the owner's
+ruling R101 of 5 December 2026: "S1 counts across units and unit removal only for Manage the
+organisation holders". **This amends Amendment 21 decision 3**, which stays as accepted; where the
+two differ, this one holds. Built by C3 on `away/v075-b2`, with the fixes of the C3 review of 6
+December 2026 (M1, M2(a)).*
+
+1. **A new administration right, Manage the organisation** (`manage_organisation`). It removes a
+   unit (`DELETE /v1/admin/units/{name}` needs it beside `manage_people`; a non-holder is refused
+   `right_required` whether or not the unit exists, before anything is read), and its holder sees
+   every unit's people, datasets and live cases counted on `GET /v1/admin/units`, where any other
+   administrator sees their own units' counted and every other unit's uncounted (`null`).
+2. **Adding a unit stays with any administrator holding `manage_people`, until the owner rules.**
+   Amendment 21 decision 3 let any administrator add units; R101 brought removal and counts forward
+   and said nothing of adding. R89 and the prototype say only holders add or remove. The owner's
+   question S1 (6 December 2026) asks which holds; if it is R89's, `POST /v1/admin/units` goes
+   behind `manage_organisation` too and a non-holder's page shows the list alone.
+3. **Who holds it.** No built-in role holds it. As an administration right it is given only by its
+   holder (`giver_may_give`), so the installer's first administrator holds it from the install as a
+   single grant (`harness/first_admin.py`, `right:manage_organisation`), and a deployment starts
+   with one holder. Demo accounts do not hold it; whether Lite's demo administrator should is the
+   owner's question M2(b), open. Admin › Menu's grid never gives it (`ON_THE_ROLES_PAGE`): its Work
+   on Admin would otherwise hand it to any role.
+4. **No change leaves nobody holding it, where somebody held it before** (the review's M2(a)): a
+   person's roles, a custom role's version, Admin › Menu's grid, guest sign-in turned off, Transfer
+   and disable, and removing a person are each refused 409 `locks_out_organisation`, "this would
+   leave nobody able to manage the organisation", counted as the people managers' lock-out is
+   (enabled, signed in, never a system account). A deployment where nobody holds it yet is refused
+   nothing. Tests: `test_admin_roles_routes.py`, the M2(a) block.
+5. **The counts are asked in the store's own query** (rule 3; the review's M1):
+   `InvestigationStore.live_cases_by_unit` and `DatasetStore.datasets_by_unit` take the reader and
+   an every-unit flag, `WHERE ($every OR owning_unit = ANY($units))`. Cases and datasets carry a unit
+   and no classification or handling codes (those are the graph elements'), so the unit is the
+   whole of the store-side filter. People come from the identity provider's directory, which has no
+   query by unit, and are counted in the Conduit, as Admin › People's own list is. Removing a unit
+   asks emptiness of every unit: the count there is the guard, not the reader's view. Test:
+   `test_unit_counts_in_the_query_store.py`.
+6. **Still as Amendment 21 has it:** moving people and datasets between units is 0.7.6; the people
+   whose directory unit is not on the list are named to any administrator of people (the review's
+   S4 asks whether that should be holders only: open).
 
 ### ADR-052, Amendment 14 (5 December 2026) — Admin › Dashboards chooses the cases each dashboard pulls; a person whose unit is not declared opens nothing — ACCEPTED (the owner's answers to the access lane's Q2 and Q5, 5 December 2026)
 
