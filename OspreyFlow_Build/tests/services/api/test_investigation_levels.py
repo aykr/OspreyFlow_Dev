@@ -177,6 +177,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/canvas-reports/{report_id}/blocks"): E,
     ("PUT", P + "/canvas-reports/{report_id}/blocks/{block_id}"): E,
     ("PUT", P + "/canvas-reports/{report_id}/blocks/{block_id}/place"): E,
+    ("POST", P + "/canvas-reports/{report_id}/blocks/{block_id}/order"): E,
     ("DELETE", P + "/canvas-reports/{report_id}/blocks/{block_id}"): E,
     ("POST", P + "/canvas-reports/{report_id}/tidy"): E,
     ("POST", P + "/canvas-reports/{report_id}/publish"): E,

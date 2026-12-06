@@ -18,6 +18,7 @@
  *  - a block's figures not this reader's own, or "withheld" said as zero (R99)                                           -> RC3
  *  - a form drawn for a Viewer, or a Viewer's hand-posted change drawn as done                                           -> RC4
  *  - a report started, a block added, moved, removed, the report tidied or published, needing a script or not done       -> RC5
+ *  - Move up or Move down leaving the blocks in the order they were (the block before at the top of the grid)              -> RC5
  *  - an empty title not refused at its field, with nothing sent (REQ-008)                                                -> RC6
  *  - a report not in the case read as anything but the one not-found page (rule 3)                                       -> RC7
  */
@@ -145,9 +146,15 @@ describe("Reports › Reports, the report canvas (FS6, FC12)", () => {
     expect(added.text).toContain("The block is on the report.");
     expect(Array.from(mainOf(added.html).querySelectorAll("h2")).map((h) => textIn(h))).toContain("CALLED: a count");
     const twice = await submit(added, { button: "Add the block" }, { source: "event", kind: "CALLED", view: "over_time" });
+    const heads = (p: OpenedPage): string[] => Array.from(mainOf(p.html).querySelectorAll("section.report-block h2")).map((h) => textIn(h));
+    expect(heads(twice)).toEqual(["CALLED: a count", "CALLED: over time, by week"]);
     const moved = await submit(twice, { button: "Move CALLED: over time, by week up" }, {});
     expect(moved.text).toContain("The block is moved.");
-    const removed = await submit(moved, { button: "Remove CALLED: a count" }, {});
+    // The order changes, though the block before sat at the top: the two change places (R99).
+    expect(heads(moved)).toEqual(["CALLED: over time, by week", "CALLED: a count"]);
+    const back = await submit(moved, { button: "Move CALLED: over time, by week down" }, {});
+    expect(heads(back)).toEqual(["CALLED: a count", "CALLED: over time, by week"]);
+    const removed = await submit(back, { button: "Remove CALLED: a count" }, {});
     expect(removed.text).toContain("The block is removed.");
     const tidied = await submit(removed, { button: "Tidy" }, {});
     expect(tidied.text).toContain("The blocks are laid out again.");
@@ -157,7 +164,8 @@ describe("Reports › Reports, the report canvas (FS6, FC12)", () => {
       `POST /v1/investigations/${CASE}/canvas-reports`,
       `POST /v1/investigations/${CASE}/canvas-reports/r/blocks`,
       `POST /v1/investigations/${CASE}/canvas-reports/r/blocks`,
-      `PUT /v1/investigations/${CASE}/canvas-reports/r/blocks/b/place`,
+      `POST /v1/investigations/${CASE}/canvas-reports/r/blocks/b/order`,
+      `POST /v1/investigations/${CASE}/canvas-reports/r/blocks/b/order`,
       `DELETE /v1/investigations/${CASE}/canvas-reports/r/blocks/b`,
       `POST /v1/investigations/${CASE}/canvas-reports/r/tidy`,
       `POST /v1/investigations/${CASE}/canvas-reports/r/publish`,

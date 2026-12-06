@@ -293,6 +293,7 @@ ROUTE_RIGHTS = {
     "add_report_block_route": "record_assessment",
     "change_report_block_route": "record_assessment",
     "move_report_block_route": "record_assessment",
+    "order_report_block_route": "record_assessment",
     "remove_report_block_route": "record_assessment",
     "tidy_report_route": "record_assessment",
     "publish_report_route": "record_assessment",

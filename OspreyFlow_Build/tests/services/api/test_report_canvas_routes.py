@@ -18,7 +18,10 @@ Each invariant and the case that fails without it:
 - a published read tells nothing of a later version (review S3's rule for dossiers, R100), and a withdrawal needs its reason
   (`test_a_published_report_is_frozen_and_withdrawn_with_a_reason`);
 - each block's figures are the reader's own, computed at read time: two readers of one report see their own counts
-  (`test_each_reader_is_shown_their_own_figures`).
+  (`test_each_reader_is_shown_their_own_figures`);
+- Move up and Move down (R99: every drag a button) change a block's place with the one before or after it in reading order, in one
+  version, even where the two sat at the same place or the one before is first; at an end it is refused, and nothing is written
+  (`test_move_up_and_down_change_places_with_the_neighbour_in_reading_order`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -88,6 +91,7 @@ def _writes(r: str, b: str = "b-1") -> list[tuple[str, str, Any]]:
         ("POST", f"/canvas-reports/{r}/blocks", BLOCK),
         ("PUT", f"/canvas-reports/{r}/blocks/{b}", {"view": "over_time"}),
         ("PUT", f"/canvas-reports/{r}/blocks/{b}/place", {"x": 0, "y": 4, "w": 6, "h": 4}),
+        ("POST", f"/canvas-reports/{r}/blocks/{b}/order", {"direction": "up"}),
         ("DELETE", f"/canvas-reports/{r}/blocks/{b}", None),
         ("POST", f"/canvas-reports/{r}/tidy", None),
         ("POST", f"/canvas-reports/{r}/publish", None),
@@ -178,3 +182,46 @@ def test_each_reader_is_shown_their_own_figures(rig: _Rig) -> None:
     cleared = rig.as_(CLEARED_EDITOR).client.get(f"{C}/canvas-reports/{r}").json()["blocks"][0]
     assert theirs != cleared
     assert theirs["withheld"] is True and cleared["withheld"] is False
+
+
+def _reading(view: dict[str, Any]) -> list[str]:
+    """The blocks in reading order, as a page draws them: top to bottom, then left to right, then as listed."""
+    held = [(b["block"]["y"], b["block"]["x"], n, b["block"]["id"]) for n, b in enumerate(view["blocks"])]
+    return [i for *_, i in sorted(held)]
+
+
+def test_move_up_and_down_change_places_with_the_neighbour_in_reading_order(rig: _Rig) -> None:
+    r = rig.start()
+    first, second, third = rig.block(r), rig.block(r), rig.block(r)
+    client = rig.as_(EDITOR).client
+    read = client.get(f"{C}/canvas-reports/{r}").json()
+    # Three blocks added at the same place: the order is the list's, and the first is the one at the top.
+    assert _reading(read) == [first, second, third]
+    version = read["version"]
+
+    up = client.post(f"{C}/canvas-reports/{r}/blocks/{second}/order", json={"direction": "up"})
+    assert up.status_code == 200, up.text
+    assert _reading(up.json()) == [second, first, third]
+    assert up.json()["version"] == version + 1
+
+    # Tidied two to a row, the one before shares the row: Move up still changes their order.
+    tidied = client.post(f"{C}/canvas-reports/{r}/tidy").json()
+    assert _reading(tidied) == [second, first, third]
+    assert _reading(client.post(f"{C}/canvas-reports/{r}/blocks/{first}/order", json={"direction": "up"}).json()) == [first, second, third]
+    down = client.post(f"{C}/canvas-reports/{r}/blocks/{second}/order", json={"direction": "down"}).json()
+    assert _reading(down) == [first, third, second]
+    # Each keeps to the grid, and the places held are the same places as before, exchanged.
+    assert sorted((b["block"]["x"], b["block"]["y"], b["block"]["w"], b["block"]["h"]) for b in down["blocks"]) == sorted(
+        (b["block"]["x"], b["block"]["y"], b["block"]["w"], b["block"]["h"]) for b in tidied["blocks"]
+    )
+
+    held = down["version"]
+    for block, direction in ((first, "up"), (second, "down")):
+        refused = client.post(f"{C}/canvas-reports/{r}/blocks/{block}/order", json={"direction": direction})
+        assert (refused.status_code, refused.json()["error"]) == (409, "block_at_end"), direction
+    assert client.post(f"{C}/canvas-reports/{r}/blocks/{first}/order", json={"direction": "left"}).status_code == 422
+    missing = client.post(f"{C}/canvas-reports/{r}/blocks/b-none/order", json={"direction": "up"})
+    assert (missing.status_code, missing.json()["error"]) == (404, "block_not_found")
+    assert client.get(f"{C}/canvas-reports/{r}").json()["version"] == held
+    assert rig.audit.actions.count("report_block_move") == 3
+    assert all(rec["resolved_query"].get("block_id") for rec in rig.audit.records if rec["action"] == "report_block_move")

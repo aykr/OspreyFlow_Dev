@@ -2,7 +2,7 @@
  * A Conduit for the report canvas's pages (FS6; R99, R100), refusing what the real routes refuse (rule 15): the route table's rights and
  * levels (`services/api/app.py`'s `…/canvas-reports` routes: a draft read with `investigate` at Viewer, changed with
  * `record_assessment` at Editor; `…/published/reports` with `read_reports`), the missing case's 404 for no level, a report not in the
- * case `report_not_found`, a block not on it `block_not_found`, an empty title or reason the dossiers' 422 `invalid_dossier_text`, a
+ * case `report_not_found`, a block not on it `block_not_found`, a Move past an end `block_at_end` (409), an empty title or reason the dossiers' 422 `invalid_dossier_text`, a
  * version published twice `already_published` (409), a withdrawn one `publication_not_found`.
  *
  * Figures are computed for each reader when read, as `ReportCanvasService` does: an event block counts the calls the reader may see and
@@ -139,6 +139,7 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         [/^\/canvas-reports\/[^/]+\/title$/, "PUT", "record_assessment", "editor"],
         [/^\/canvas-reports\/[^/]+\/(blocks|tidy|publish)$/, "POST", "record_assessment", "editor"],
         [/^\/canvas-reports\/[^/]+\/blocks\/[^/]+(\/place)?$/, "PUT", "record_assessment", "editor"],
+        [/^\/canvas-reports\/[^/]+\/blocks\/[^/]+\/order$/, "POST", "record_assessment", "editor"],
         [/^\/canvas-reports\/[^/]+\/blocks\/[^/]+$/, "DELETE", "record_assessment", "editor"],
         [/^\/canvas-reports\/[^/]+\/publications\/\d+\/withdraw$/, "POST", "record_assessment", "editor"],
         [/^\/published\/reports$/, "GET", "read_reports", "viewer"],
@@ -191,7 +192,7 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         report.versions.push({ ...change(structuredClone(now)), version: now.version + 1, made_by: who.id, made_at: T(6) });
         send(tail === "/blocks" ? 201 : 200, view(who, report, latest(report)));
       };
-      const bm = /^\/blocks\/([^/]+)(\/place)?$/.exec(tail);
+      const bm = /^\/blocks\/([^/]+)(\/place|\/order)?$/.exec(tail);
       if (bm !== null && !now.blocks.some((b) => b.id === bm[1])) return send(404, { error: "block_not_found", detail: "That block is not on this report." });
       if (tail === "/title") {
         const title = text(body?.["title"], "title");
@@ -204,6 +205,25 @@ export async function reportCanvasConduit(readers: { token: string; key: string 
         return next((v) => ({ ...v, blocks: [...v.blocks, b] }));
       }
       if (bm !== null && method === "DELETE") return next((v) => ({ ...v, blocks: v.blocks.filter((b) => b.id !== bm[1]) }));
+      if (bm !== null && bm[2] === "/order") {
+        // As `report_canvas.with_block_reordered`: a direction other than up or down is FastAPI's 422; at an end, 409 `block_at_end`;
+        // else the block and its neighbour in reading order exchange places (with sizes) and positions in the list, in one version.
+        const direction = body?.["direction"];
+        if (direction !== "up" && direction !== "down") return send(422, { detail: [{ loc: ["body", "direction"], msg: "Input should be 'up' or 'down'" }] });
+        const order = now.blocks.map((b, i) => ({ b, i })).sort((a, z) => a.b.y - z.b.y || a.b.x - z.b.x || a.i - z.i).map((e) => e.i);
+        const n = now.blocks.findIndex((b) => b.id === bm[1]);
+        const at = order.indexOf(n) + (direction === "up" ? -1 : 1);
+        if (at < 0 || at >= order.length) return send(409, { error: "block_at_end", detail: "That block is already at that end of the report." });
+        const m = order[at]!;
+        return next((v) => {
+          const blocks = [...v.blocks];
+          const mine = blocks[n]!, theirs = blocks[m]!;
+          const place = (b: CanvasBlock) => ({ x: b.x, y: b.y, w: b.w, h: b.h });
+          blocks[m] = { ...mine, ...place(theirs) };
+          blocks[n] = { ...theirs, ...place(mine) };
+          return { ...v, blocks };
+        });
+      }
       if (bm !== null && bm[2] === "/place")
         return next((v) => ({ ...v, blocks: v.blocks.map((b) => (b.id === bm[1] ? { ...b, x: Number(body?.["x"]), y: Number(body?.["y"]), w: Number(body?.["w"]), h: Number(body?.["h"]) } : b)) }));
       if (bm !== null) return next((v) => ({ ...v, blocks: v.blocks.map((b) => (b.id === bm[1] ? { ...b, ...(body ?? {}) } : b)) }));
