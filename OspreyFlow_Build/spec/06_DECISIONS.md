@@ -40829,6 +40829,40 @@ page: decision 5), the sentence in its point 5 and its Tests that *Ask the model
 The red record is `process/lanes/case-b/v061p-ask-drawer/`: the new keyboard cases red on 236e31e, and the plants at the
 branch's head.
 
+### ADR-145, Amendment 22 (5 December 2026) — the service navigation shows a section to whoever can open a page in it; the frame names the case from the person's own case list
+
+The owner's answers of 5 December 2026, 12:21 UTC, to group 4's frame report (0.7.5; the frame of `design/FRAME_SKETCH_v3_2026-12-05.html`).
+Built on `away/v075-g4-frame`.
+
+1. **A section is shown to a person who can open at least one page in it** (the owner's point 3). The GOV.UK frame's service navigation
+   draws a section's link when the person can open at least one of its pages, and the link leads to the first such page the tree serves.
+   The pages of each section, and the checks each page's first Conduit read declares, are `apps/pages/server/navSections.json`. Rules and
+   alerts lists its pages one by one, because its Reports pages (Figures, Trends, Packs, Published, Data feeds, Dashboards, placed there by
+   the frame review's M1) open for rights its gate does not hold. The other three sections keep their place's entry as `places.json`
+   records it. **This amends decision 3 and Amendment 4 for the GOV.UK frame's navigation alone.** `places.json`, `placesFor`, the Rules
+   and Monitoring gate (`require_rules_place`, ADR-146 decision 2 and Amendment 2 point 1) and `placesByRole.json` are unchanged: a place
+   is still *offered* (its gate passed) as before. A section's link may now be drawn to a person the gate refuses, because a page in it
+   (Figures, say) does not ask the gate. Hiding is still never the control: each page's own read decides, and the Conduit refuses what it
+   refuses.
+   *Tests:* `test/kit/nav-sections.test.ts` holds the rule at the table (an alert's reader and the Figures reader get the link; a reader
+   with the queue's read alone, or a watch keeper with no gate, does not; every reader, every section). It is shown red on the code before
+   and on a plant that ignores the gate. `OspreyFlow_Build/tests/services/api/test_nav_sections_routes.py` holds each listed page's checks
+   to exactly its route's declared checks, with planted tables refused. `test/batch8/places.test.ts` B8A3 adds Rules and alerts to a
+   role's places where its rights open a page there.
+
+2. **"Where you are" names the case on every case page** (the owner's answer to the frame review's S2: (ii)). Where neither the page's
+   view nor its render names the case, the frame reads the person's own case list (`GET /v1/investigations`, no filter) once and takes the
+   name from it. A page that read that list in the same request is not read again: a per-request store, `apps/pages/server/requestReads.ts`,
+   keeps the one answer. The list holds only the cases the person holds a level on, so a case they cannot open is never named (rule 3). A
+   list refused or unreadable names nothing and leaves the frame drawn. **This replaces HM2's question 2 (a)** ("the frame reads nothing
+   for Where you are") for the case's name.
+   *Tests:* `test/kit/frame-layers.test.ts` S2a to S2c and the route table's case names; N1 (a page's own thing never named as its case).
+
+3. **The sentence that answers are suggested by AI is off the context bar** (the owner's point 2). Where the Ask panel is open on the page
+   (the graph's), the panel's own drawn sentence is the Ask link's description. Elsewhere the frame says it at the start of the main
+   landmark, for a screen reader alone. Ask's server and behaviour are unchanged (Ask & Chat is 0.7.6's).
+   *Tests:* `test/batch8/case-bar.test.ts` (each case page), `test/batch8/graph-ask.test.ts` B8G-AI.
+
 ### ADR-150, Amendment 4 (16 November 2026) — The Conduit feeds the search index where no worker is rendered
 
 *v0.6.1 patch, item B (the owner's ruling of 16 November 2026, `process/lanes/v061patch/PATCH_BRIEF.md`). By rules-b. Amends
