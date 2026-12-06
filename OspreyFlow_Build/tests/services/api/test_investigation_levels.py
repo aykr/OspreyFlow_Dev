@@ -65,8 +65,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/submissions/{item_id}/reject"): E,
     # ADR-143 decision 8 (L3.4): promoting is the case's Author's (ADR-112 Amendment 4, I12, with
     # promote_to_dataset); the board's own promotions are read at Viewer.
-    ("GET", P + "/boards/{board_id}/promotion-sheet"): A,
-    ("POST", P + "/boards/{board_id}/promotions"): A,
+    # The Promote… sheet and its post went with `promote_to_dataset` (FC8; R127 Q3): the list stays.
     ("GET", P + "/boards/{board_id}/promotions"): V,
     # Closing or reopening a tab (ADR-084) changes only the caller's own strip, so Viewer suffices.
     ("PUT", P + "/tab"): V,

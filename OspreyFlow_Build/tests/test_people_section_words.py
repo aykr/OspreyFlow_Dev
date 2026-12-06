@@ -316,5 +316,5 @@ def test_a_right_the_giver_does_not_hold_is_refused_by_its_name() -> None:
     assert str(refused.value) == "you cannot give a right you do not hold: Administer system and Manage models"
     assert refused.value.detail["rights"] == ["administer_system", "manage_models"]  # the ids, for the Glass's code
     with pytest.raises(RoleRefused) as pair:
-        role_refusal("Desk", ["promote_to_dataset", "review_promotions"], giver_rights=list(Right), names_taken=[])
-    assert str(pair.value).startswith("a role cannot hold both Promote to dataset and Review promotions: ")
+        role_refusal("Desk", ["propose_types", "accept_types"], giver_rights=list(Right), names_taken=[])
+    assert str(pair.value).startswith("a role cannot hold both Propose types and Accept types: ")
