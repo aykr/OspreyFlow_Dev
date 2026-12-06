@@ -275,6 +275,45 @@ def test_verify_holds_to_a_links_ends_and_an_items_properties_as_read(
     assert status == 409, body
 
 
+def test_an_end_the_reader_may_not_read_never_moves_their_token(
+    subs: InMemorySubmissionStore, world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    # The FS1 recheck 4, S-J (rule 4 on M-5's read of a link's ends): Bob may read a link but not
+    # one of its ends. That end is a fixed marker in his token, so its change never moves his
+    # token, and the token holds neither its id nor its content. The adapter, as this world's
+    # graph, returns no link with an end its reader may not read; the read here returns a link by
+    # its own body alone, as one that did would, so the marker's branch is exercised.
+    import hashlib
+
+    from services.api.boards import UNREAD_END, content_token
+
+    graph = world.graph
+
+    async def by_body_alone(edge_ids: Any, principal: Principal) -> list[Any]:
+        edges = graph._world_edges()
+        held = [edges[i] for i in sorted(set(edge_ids)) if i in edges]
+        return [e for e in held if graph._edge_readable(principal, e)]
+
+    monkeypatch.setattr(graph, "get_edges", by_body_alone)
+    board = _board()
+    seen = _item(board)
+    hidden = _item(board, label="Source", marking="OFFICIAL-SENSITIVE")  # above Bob's OFFICIAL
+    made = _link(board, seen["element_id"], hidden["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    before = _content(link, "bob")
+    # What Bob reads: the link by its body, its readable end through the graph as him.
+    bob = PEOPLE["bob"]
+    (edge,) = asyncio.run(by_body_alone([made.json()["element_id"]], bob))
+    (end,) = asyncio.run(graph.get_nodes([seen["element_id"]], bob))
+    folded = [content_token(edge), content_token(end), UNREAD_END]
+    assert before == hashlib.sha256("|".join(folded).encode()).hexdigest()[:32]
+    assert _edit(hidden["item_id"], "A different source").status_code == 200
+    assert _content(link, "bob") == before
+    # Alice reads both ends: the same edit moves her token.
+    assert _content(link, "alice") != before
+
+
 def test_a_rejection_returns_the_item_with_its_reason(subs: InMemorySubmissionStore) -> None:
     item = _drawn()
     answer = _as("bob").post(f"/v1/investigations/{K}/submissions/{item}/reject", json={"reason": "The date is wrong"})
