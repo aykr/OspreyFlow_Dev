@@ -1281,7 +1281,8 @@ async def test_reverting_a_promotion_leaves_the_items_in_the_layer_and_clears_th
 
     boards = get_boards(SimpleNamespace(app=app), stamping(pw.graph, registry=pw.datasets),
                         pw.views, pw.items, pw.datasets, app.state.ontology,
-                        app.state.handling_scheme, pw.models)  # type: ignore[arg-type]  # fmt: skip
+                        app.state.handling_scheme, pw.models,
+                        InMemorySubmissionStore())  # type: ignore[arg-type]  # fmt: skip
     from scripts.revert_promotion import revert_promotion  # the operator module's own core
 
     async def revert(record: Any) -> Any:
