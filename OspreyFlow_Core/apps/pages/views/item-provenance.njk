@@ -5,48 +5,48 @@
 {% from "ui/problem.njk" import problem %}
 {% block content %}
 {% if view.kind == "item" %}
-<h1>{{ words.title(view.label) }}</h1>
+<h1 class="govuk-heading-l">{{ words.title(view.label) }}</h1>
 <section data-provenance-part="facts">
-<h2>{{ words.facts }}</h2>
-{% if view.withheld %}<p>{{ words.withheld }}</p>
+<h2 class="govuk-heading-m">{{ words.facts }}</h2>
+{% if view.withheld %}<p class="govuk-body">{{ words.withheld }}</p>
 {% endif %}{% if view.facts.length %}<table class="govuk-table">
 <thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ words.fact }}</th><th scope="col" class="govuk-table__header">{{ words.value }}</th><th scope="col" class="govuk-table__header">{{ words.source }}</th></tr></thead>
 <tbody class="govuk-table__body">
 {% for fact in view.facts %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ fact.name }}</th><td class="govuk-table__cell">{{ fact.value }}</td><td class="govuk-table__cell">{{ words.ownSources }}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% else %}<p>{{ words.noFacts }}</p>
-{% endif %}<p>{{ words.perItem }}</p>
+{% else %}<p class="govuk-body">{{ words.noFacts }}</p>
+{% endif %}<p class="govuk-body">{{ words.perItem }}</p>
 </section>
 <section data-provenance-part="reached">
-<h2>{{ words.reached }}</h2>
+<h2 class="govuk-heading-m">{{ words.reached }}</h2>
 <dl class="govuk-summary-list">
 {% for row in view.reached %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row.term }}</dt><dd class="govuk-summary-list__value">{{ row.value }}</dd></div>
 {% endfor %}</dl>
-{% if view.suggested %}<p>{{ view.suggested }}</p>
-{% endif %}{% if view.notLoaded %}<p>{{ words.notLoaded }}</p>
+{% if view.suggested %}<p class="govuk-body">{{ view.suggested }}</p>
+{% endif %}{% if view.notLoaded %}<p class="govuk-body">{{ words.notLoaded }}</p>
 {% endif %}</section>
 <section data-provenance-part="case">
-<h2>{{ words.inThisCase }}</h2>
-{% if view.steps.length %}<ul class="govuk-list">
+<h2 class="govuk-heading-m">{{ words.inThisCase }}</h2>
+{% if view.steps.length %}<ul class="govuk-list govuk-list--bullet">
 {% for step in view.steps %}<li>{{ step }}</li>
 {% endfor %}</ul>
-{% else %}<p>{{ words.noSteps }}</p>
+{% else %}<p class="govuk-body">{{ words.noSteps }}</p>
 {% endif %}</section>
 <section data-provenance-part="dossiers">
-<h2>{{ words.dossiers }}</h2>
-<p>{{ words.dossiersNotBuilt }}</p>
+<h2 class="govuk-heading-m">{{ words.dossiers }}</h2>
+<p class="govuk-body">{{ words.dossiersNotBuilt }}</p>
 </section>
 <section data-provenance-part="other">
-<h2>{{ words.other }}</h2>
-{% if view.others.length %}<p>{{ words.otherLede }}</p>
+<h2 class="govuk-heading-m">{{ words.other }}</h2>
+{% if view.others.length %}<p class="govuk-body">{{ words.otherLede }}</p>
 <ul class="govuk-list govuk-list--bullet">
 {% for name in view.others %}<li>{{ name }}</li>
 {% endfor %}</ul>
-{% if view.othersCut %}<p>{{ words.otherCut }}</p>
-{% endif %}{% else %}<p>{{ words.otherNone }}</p>
+{% if view.othersCut %}<p class="govuk-body">{{ words.otherCut }}</p>
+{% endif %}{% else %}<p class="govuk-body">{{ words.otherNone }}</p>
 {% endif %}</section>
-<p>{{ words.closing }}</p>
+<p class="govuk-body">{{ words.closing }}</p>
 {% elif view.kind == "right" %}
 <h1>{{ words.rightTitle }}</h1>
 {{ problem({ happened: view.said, todo: words.rightNext, next: { text: words.toGraph, href: graphHref } }) }}
@@ -60,5 +60,5 @@
 <h1>{{ words.unreadableTitle }}</h1>
 {{ problem({ happened: words.unreadable, todo: words.unreadableNext, next: { text: words.toGraph, href: graphHref } }) }}
 {% endif %}
-{% if view.kind != "right" and view.kind != "gone" and view.kind != "unreadable" %}<p><a class="govuk-link" href="{{ graphHref }}">{{ words.toGraph }}</a></p>
+{% if view.kind != "right" and view.kind != "gone" and view.kind != "unreadable" %}<p class="govuk-body"><a class="govuk-link" href="{{ graphHref }}">{{ words.toGraph }}</a></p>
 {% endif %}{% endblock %}
