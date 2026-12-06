@@ -548,7 +548,7 @@ as such. **Rules and Monitoring has a gate of its own**: its routes' own rights 
 ADR-146 decision 2 does not open it to (a Data Engineer's `deploy_rules`, an Administrator's
 `read_rule_audit`), so every route of the place asks, after its own right, for `triage_alerts` or
 `author_rules` (403 `place_required`), but the routes used outside it: the queue's list (Home, the
-switcher's count, a report pack's alert items) and the held rows' list, rejection and release (Home,
+switcher's count) and the held rows' list, rejection and release (Home,
 and the Studio's Runs). The Conduit's place-routes test
 (`test_place_routes.py`, in the build tree) assigns every route to the place whose screens call it
 (`/v1/admin/screening-lists` is Rules and Monitoring's, called by its screening lists); records what the routes answer each role, legacy role and right granted
@@ -1803,43 +1803,25 @@ every word from `packages/glass-shared/src/help/roles.ts`, which says every righ
 one missing). Admin's tips and its door to the page are held as a patch for the admin lane until the
 admin lane takes them; the Studio's door waits for its review, accept-type and merge screens.
 
-**Trends, report packs and their distribution (ADR-113, Amendments 1 to 3).** The Reports view's
-tabs are *Figures*, then — each only with its right (`rights/visibility.ts`) — *Trends*
-(run_analysis), *Packs* (record_assessment), *Published* (read_reports), then *Data feeds*
-(read_data_feeds); the *Dashboards* tab went with the second door (ADR-145 Amendment 4 decision 8).
-*Trends* builds a trend from `GET …/trends/options` only, which offers the core types and those of
-the case's own domain packs (ADR-126):
-- **Outside types.** A saved trend that uses a type outside them is marked "Uses link types outside
-  this case's domain models", and still runs.
-- **The domain sentence.** Unless the case holds all three packs, the form says which domain models
-  the case has and that an Author can change them in the Cases drawer, beside "Data this case
-  reads".
+**Trends, and what is published (ADR-113, Amendments 1 to 6).** The Reports view's tabs are *Figures*, then — each only with
+its right — *Trends* (run_analysis), *Published* (read_reports), then *Data feeds* (read_data_feeds) and *Dashboards*. Report packs
+and their *Packs* tab are gone (the owner's ruling R124, ADR-113 Amendment 6): what is published is a closed dossier's version (FS4).
+*Trends* builds a trend from `GET …/trends/options` only, which offers the core types and those of the case's own domain packs
+(ADR-126):
+- **Outside types.** A saved trend that uses a type outside them is marked "Uses link types outside this case's domain models", and
+  still runs.
+- **The domain sentence.** Unless the case holds all three packs, the form says which domain models the case has and that an Author
+  can change them.
 
-The form has event types as checkboxes, *Count* or
-*Sum* of a number property every chosen type declares, week or month, weeks back, a series by event
-type or a category, up to five filters from the declared values — with nothing typed as a formula;
-*Preview* draws a bar per period, stacked by series with a key naming every series, the sentence in
-words (the events counted, and those with no value left out of a sum) and the server's marking; past
-a bound it says the three choices in words. A saved trend is chosen from the list, deleted, or added
-to a pack. *Packs* lists the case's packs and creates one; the chosen pack shows its marking, its
-versions in words (withdrawn ones with who and why, live ones with *Withdraw version n* and a
-reason), "Some items of this pack are withheld from you." when any are — never how many or which (ADR-113 Amendment 5) — and its items in
-order, each under a banner with its own marking, with *Move up*, *Move down*, *Refresh* (trend
-snapshots only) and *Remove*; *Add an item* adds a saved trend, an assessment or a note with its
-required marking; *Publish*, refused in words while an item is withheld from the publisher; *Show
-history* shows the earlier snapshots. *Published* lists each pack's newest live publication and
-shows it read-only — the Reports Viewer's view of packs. *Export PDF* (export) asks the Conduit for
-the approved manifest, asks for a justification and originator reference when an item needs its
-originator consulted, and prints the manifest from a hidden frame: a cover with the mark, then a
-page per item under a top and bottom banner of that item's own marking (`reports/packExport.ts`,
-styled with the light-theme ramp restated, every string escaped); the PDF is saved from the
-browser's print dialogue. Whoever published, withdrew or exported is shown by name, the id only when the server had none
-(ADR-106; Am. 3); the printed cover carries the mark's banner top and bottom, and a trend's periods
-are said and printed as days, never timestamps; every period the trend's window touches is drawn
-(Monday weeks or calendar months, UTC), an empty one as an empty bar and a "No events" row in the
-PDF, never closed up (Am. 3). Entity items are drawn when present; adding
-one from the canvas is not yet built. Keyboard cases: `keyboard/trends.spec.ts` (`TRENDS_ACTIONS`) and `keyboard/packs.spec.ts`
-(`PACKS_ACTIONS`).
+The form has event types as checkboxes, *Count* or *Sum* of a number property every chosen type declares, week or month, weeks back,
+a series by event type or a category, up to five filters from the declared values — with nothing typed as a formula; *Preview* draws
+a bar per period with the table of the same figures, the sentence in words and the server's marking; past a bound it says the choices
+in words. A saved trend is chosen from the list, deleted ("Dossiers that cite it keep their copy."), or cited in a working dossier of
+the case, for or against (FC7, R98). *Published* (`/reports/published`, FC12; Scenario PB of `08_ACCEPTANCE_SCENARIOS.md`) lists the
+case's live publications of dossiers this reader may read, newest first — each read by its published version and the versions before
+it, never a later one (R131) — with its version, marking, conclusion, who published it and when; one is read frozen and read-only;
+*Withdraw*, offered at an Editor's level with record_assessment, asks for a reason and keeps it in the record. Both reads and the
+withdrawal are audited by id. Keyboard cases: `keyboard/trends.spec.ts` and `keyboard/published.spec.ts`.
 
 **The welcome page (ADR-115, E2).** Signed out, the Glass shows the welcome page of the design
 handoff: the deployment's marking, a 48px header (the mesh mark, *OspreyFlow*, About, the theme), the

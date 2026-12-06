@@ -1093,7 +1093,7 @@ GET    /v1/alerts/{alert_id}   an alert at its own address: the case it is worke
 §3.8a's queue, rules, rule audit, held rows and screening lists asks, after its own right, for
 `triage_alerts` or `author_rules`, with the `read_alert_queue` the place's entry needs
 (`services/api/rules_place.py`; 403 `place_required`), but the routes used outside the place: `GET
-…/alert-queue` (Home, a report pack's alert items), whose rows go only to a reader the place is offered
+…/alert-queue` (Home), whose rows go only to a reader the place is offered
 to and to the Reports Viewer (403 `queue_rows_not_offered` to anyone else); `GET …/alert-queue/counts`,
 the queue as counts alone (`AlertQueueCounts`) for any other reader of it, Viewer and `read_alert_queue`;
 and the held rows' `GET …/held-rows`, `POST …/held-rows/reject` and `POST
