@@ -99,24 +99,33 @@ class _NeverAsked:
 def client() -> Iterator[TestClient]:
     app.dependency_overrides[get_principal] = lambda: VIEWER
     app.dependency_overrides[get_investigations] = lambda: _NeverAsked()
+    # An audit writer that writes nothing: the case's own dependency takes one before it asks the case store, so a
+    # route that skips its right reaches the store, and the red says so (S3), rather than stopping at a missing writer.
+    saved = getattr(app.state, "audit", None)
+    app.state.audit = _Audit()
     try:
         yield TestClient(app, raise_server_exceptions=False)
     finally:
         app.dependency_overrides.clear()
+        app.state.audit = saved
 
 
 def _why(method: str, path: str) -> str:
     """S3 (the review of 09:39): a route that answered 500 is asked again with the server's exception raised, so the
-    failure says whether it looked for the case before the right or failed some other way."""
+    failure says whether it looked for the case before the right or failed some other way. The case store's own
+    assertion is looked for along the whole chain, as a route may fail again in handling it (its audit, say)."""
     try:
         TestClient(app, raise_server_exceptions=True).request(
             method, _url(path), json={}
         )
-    except AssertionError as error:
-        if "the case store was asked" in str(error):
-            return "it asked the case store before the right"
-        return f"failed: {error}"[:160]
-    except Exception as error:  # noqa: BLE001 - any other failure is named, not hidden
+    except Exception as error:  # noqa: BLE001 - any failure is named, not hidden
+        seen: BaseException | None = error
+        while seen is not None:
+            if isinstance(seen, AssertionError) and "the case store was asked" in str(
+                seen
+            ):
+                return f"it asked the case store before the right ({seen})"[:160]
+            seen = seen.__cause__ or seen.__context__
         return f"failed: {type(error).__name__}: {error}"[:160]
     return "a 500 that did not happen again"
 

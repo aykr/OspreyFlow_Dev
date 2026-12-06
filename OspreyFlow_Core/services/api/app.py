@@ -2948,6 +2948,15 @@ def require_right(right: Right) -> Any:
     return _dependency
 
 
+#: The G4 fixes' question M2 to the owner (ADR-112 Amendment 10): whether R100 ("viewers see
+#: published reports only") closes to a Reports viewer the four case reads open to them since
+#: group 3 that serve the case's graph: its saved views (the list and one view), its working set's
+#: members and a batch expansion. Until the owner rules, they ask what they asked at group 3, the
+#: case's Viewer level alone. A yes is this list made `[Depends(require_right(Right.INVESTIGATE))]`
+#: and the four dropped from `test_case_route_rights_sweep.OPENED_BY_REPORTS`.
+CASE_GRAPH_READS: list[Any] = []
+
+
 def require_case_read() -> Any:
     """R90 (ADR-112 Amendment 9): a case read a Reports viewer opens, the case's views and what
     they rest on: `investigate` (I1), or `read_cases`. The case's own level still applies, and
@@ -5136,7 +5145,10 @@ async def get_investigation(
 # `investigate`, the Viewer's right to work the case; listing and opening need only the level.
 
 
-@app.get("/v1/investigations/{investigation_id}/views")
+@app.get(
+    "/v1/investigations/{investigation_id}/views",
+    dependencies=CASE_GRAPH_READS,  # M2, ADR-112 Amendment 10: pending the owner
+)
 async def list_case_views(
     investigation: InvestigationViewerDep,
     principal: PrincipalDep,
@@ -5155,7 +5167,10 @@ async def list_case_views(
     ]
 
 
-@app.get("/v1/investigations/{investigation_id}/working-set/members")
+@app.get(
+    "/v1/investigations/{investigation_id}/working-set/members",
+    dependencies=CASE_GRAPH_READS,  # M2, ADR-112 Amendment 10: pending the owner
+)
 async def working_set_members(
     request: Request,
     investigation: InvestigationViewerDep,
@@ -5254,7 +5269,10 @@ async def start_batch_expansion(
     return started
 
 
-@app.get("/v1/investigations/{investigation_id}/batch-expansions/{job_id}")
+@app.get(
+    "/v1/investigations/{investigation_id}/batch-expansions/{job_id}",
+    dependencies=CASE_GRAPH_READS,  # M2, ADR-112 Amendment 10: pending the owner
+)
 async def get_batch_expansion(
     investigation: InvestigationViewerDep,
     job_id: str,
@@ -5267,7 +5285,10 @@ async def get_batch_expansion(
     return await read_batch_expansion(jobs, views, graph, investigation.id, job_id, principal)
 
 
-@app.get("/v1/investigations/{investigation_id}/views/{view_id}")
+@app.get(
+    "/v1/investigations/{investigation_id}/views/{view_id}",
+    dependencies=CASE_GRAPH_READS,  # M2, ADR-112 Amendment 10: pending the owner
+)
 async def open_case_view(
     request: Request,
     investigation: InvestigationViewerDep,
