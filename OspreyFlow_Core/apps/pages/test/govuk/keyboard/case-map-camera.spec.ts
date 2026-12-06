@@ -212,6 +212,10 @@ test.describe("the case map's camera (batch 7, piece 2)", () => {
     await withCaseMap(assets, async ({ base }) => {
       await openMap(page, base, TWELVE_PATH);
       await expect(page.locator("#case-map-status")).toHaveText("This map needs a browser with WebGL 2.");
+      // PV-MAP review S2: no map, so neither its key and layer switches nor its camera's buttons are offered.
+      await expect(page.locator("#case-map-side")).toBeHidden();
+      await expect(page.getByRole("button", { name: "Zoom in" })).toBeHidden();
+      await expect(page.getByRole("button", { name: "Fit to the places" })).toBeHidden();
       await page.locator("details:has(#links-heading) > summary").click();
       await expect(page.getByRole("table", { name: "Links between places" }).getByRole("row")).toHaveCount(11);
       await expect(page.locator(DRAWN)).toHaveCount(0);

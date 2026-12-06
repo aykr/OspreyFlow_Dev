@@ -34,7 +34,8 @@
 {#- A hotspot cell chosen (0.7.5 batch 6, slice M3, REQ-067): said as the page arrives, above the map, with the way back. -#}
 {% if view.heat.chosen %}<div role="status" id="case-map-chosen">{{ inset({ text: view.heat.chosen.says }) }}</div>
 <p><a href="{{ view.heat.chosen.allHref }}">{{ heatWords.showAll }}</a></p>{% endif %}
-<p class="case-map__skip"><a href="#places-heading">{{ words.skip }}</a></p>
+{#- PV-MAP review S1: the skip link lands on the places fold's summary, which is always seen, never on a heading inside the closed fold. -#}
+<p class="case-map__skip"><a href="#case-map-places-summary">{{ words.skip }}</a></p>
 {#- PV-MAP item 5: the map large on the left, its side panel on the right (`packages/design/caseMap.css`); with scripts off the map is not
     shown, and the panel takes the width. -#}
 <div class="case-map-layout" id="case-map-layout">
@@ -150,7 +151,8 @@
 <div id="case-map-places">{{ table({ caption: view.caption, head: head, rows: rows, firstCellIsHeader: true }) }}</div>
 {% elif not view.noPlaces %}<p>{{ words.noPlaces }}</p>
 {% endif %}</section>{% endset %}
-{{ details({ summary: words.tableHeading + ": " + fw.places(view.places.length), html: placesHtml, open: rp.detail or rp.problem, id: "case-map-fold-places" }) }}
+{% set placesSummary %}<span id="case-map-places-summary" tabindex="-1">{{ words.tableHeading }}: {{ fw.places(view.places.length) }}</span>{% endset %}
+{{ details({ summaryHtml: placesSummary, html: placesHtml, open: rp.detail or rp.problem, id: "case-map-fold-places" }) }}
 {#- R68: on the graph's map, every item on the graph now, placed or not, by name: whole with scripts off, and for a reader whose places
     are not drawn. -#}
 {% if view.items %}{% set gw = view.graphWords %}

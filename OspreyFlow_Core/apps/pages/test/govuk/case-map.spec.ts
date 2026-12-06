@@ -194,9 +194,12 @@ test.describe("the case map with scripts", () => {
       await page.getByRole("button", { name: "Zoom out" }).press("Enter");
       await expect.poll(async () => Number(await page.locator("#map").getAttribute("data-zoom"))).toBeLessThan(before + 0.5);
       // The skip link (the third stop above) takes focus to the table's heading.
+      // PV-MAP review S1: onto the places fold's summary, which is seen, so a sighted keyboard user sees where focus is.
       await page.getByRole("link", { name: "Skip to the table of places" }).focus();
       await page.keyboard.press("Enter");
-      expect(await focused(page)).toBe("h2: The places in this view");
+      expect(await focused(page)).toBe("span: The places in this view: 12 places");
+      await expect(page.locator("#case-map-places-summary")).toBeVisible();
+      await expect(page.locator("#case-map-places-summary")).toBeFocused();
     });
   });
 });

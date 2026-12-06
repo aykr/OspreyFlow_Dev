@@ -21,6 +21,8 @@
   position: absolute; top: var(--sp-8); right: var(--sp-8); z-index: 3;
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-8);
 }
+/* `hidden` restated, as for the region: the buttons go with the map where none is drawn (PV-MAP review S2). */
+.case-map__controls[hidden] { display: none; }
 .case-map__controls .case-map__zoom { display: flex; flex-direction: column; align-items: stretch; }
 .case-map__controls button { margin: 0; font-size: var(--fs-14); line-height: 1.2; padding: var(--sp-4) var(--sp-8); }
 .case-map__status, .case-map__keys, .case-map__place { margin: var(--sp-8) 0 0; font-size: var(--fs-14); color: var(--text-secondary); }
