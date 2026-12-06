@@ -62,7 +62,8 @@ export function connectOf(query: Record<string, unknown>, caseId: string): Conne
   if (given === undefined) return { kind: "notText" };
   const ids = graphChoice(query);
   if (ids === undefined) return { kind: "wrong", kept: given };
-  return { kind: "go", href: `/cases/graph?case=${encodeURIComponent(caseId)}&${ids.map((id) => `choose=${encodeURIComponent(id)}`).join("&")}` };
+  // FC2 (R97): the graph opens on its Analyse panel, How are these connected? for those chosen (`server/analyse.ts`).
+  return { kind: "go", href: `/cases/graph?case=${encodeURIComponent(caseId)}&analyse=connected&${ids.map((id) => `choose=${encodeURIComponent(id)}`).join("&")}#analyse` };
 }
 
 /** The search's own fields as the connect form carries them, hidden, so a refused choice draws the same search again. */

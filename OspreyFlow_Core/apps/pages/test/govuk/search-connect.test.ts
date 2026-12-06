@@ -90,7 +90,9 @@ describe("How are these connected? from a case's search (FE5, R97)", () => {
     const before = searchesOf(page);
     expect(before).toBe(1);
     const res = await submit(page, { button: CONNECT_WORDS.button }, { choose: [NODES[0] as string, NODES[1] as string] });
-    expect(res.url.startsWith(`/cases/graph?case=${CASE}&choose=nd-harbour-office&choose=nd-harbour-master`)).toBe(true);
+    // FC2 (R97): the graph opens on its Analyse panel, How are these connected? for those chosen (the kit's address leaves out the
+    // `#analyse` the redirect ends with).
+    expect(res.url).toBe(`/cases/graph?case=${CASE}&analyse=connected&choose=nd-harbour-office&choose=nd-harbour-master`);
     expect(searchesOf(page)).toBe(before);
   }, 30_000);
 
