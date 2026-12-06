@@ -159,6 +159,7 @@ from services.ingest.load_revert import (
 from services.ingest.pipeline import pipeline_run_violations
 from services.ingest.recipe_loader import load_recipe
 from services.ingest.recipe_rules import RecipeRuleError
+from valkey.asyncio import Valkey
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -2837,6 +2838,32 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
         await resources.close()
 
 
+class _WorkingSetResources:
+    """What `--starting-graph` opens: the graph (its schema taken in memory, as `--check` takes
+    it: no DDL), Valkey and the datasets store. Never the run's resources, whose analytics store a
+    running API holds locked (the conductor, 10:44)."""
+
+    def __init__(self, graph: Any, valkey: Any, datasets_store: Any) -> None:
+        self.graph = graph
+        self.valkey = valkey
+        self.datasets_store = datasets_store
+        self.handling_scheme = load_uk_le_scheme()
+
+    async def close(self) -> None:
+        await self.valkey.aclose()
+        await self.datasets_store.close()
+
+
+async def _working_set_resources(config: Any) -> _WorkingSetResources:
+    graph = GraphArcadeDBAdapter(
+        ArcadeDBClient(ArcadeDBConfig.from_env(database="ospreyflow")), load_uk_le_scheme()
+    )
+    graph.use_schema(load_deployment_ontology())
+    valkey = Valkey(**config.valkey.client_kwargs())
+    datasets = await PostgresDatasetStore.connect(config.postgres.dsn)
+    return _WorkingSetResources(graph, valkey, datasets)
+
+
 async def _starting(args: argparse.Namespace) -> int:
     """`--starting-graph` (6 December 2026): the case's starting graph alone (`STARTING_GRAPH`), for
     a deployment whose case's set
@@ -2852,7 +2879,7 @@ async def _starting(args: argparse.Namespace) -> int:
         print("There is no such case, so no graph was drawn.")
         return 1
     plan = pid_plan.build_plan("demo")
-    resources = await build_run_resources(config)
+    resources = await _working_set_resources(config)
     try:
         scoped = await scope_to_case(base, case_id, resources.datasets_store)
         starting = await seed_starting_graph(plan, **_starting_parts(resources, case_id, scoped))
