@@ -10,6 +10,7 @@
 {% block content %}
 <h1>{{ words.title }}</h1>
 <p>{{ words.lede }}</p>
+{% if welcome %}<p><a href="{{ welcome.href }}">{{ welcome.text }}</a></p>{% endif %}
 <nav aria-label="{{ words.contents }}">
 <ul>
 <li><a href="#{{ words.places.id }}">{{ words.places.heading }}</a></li>

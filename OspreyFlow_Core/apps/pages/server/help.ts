@@ -15,9 +15,12 @@ import type { Request, Response } from "express";
 
 import type { PageModule } from "./pages.js";
 import { HELP_WORDS, helpView } from "./views/helpWords.js";
+import { WELCOME_WORDS } from "./views/welcomeWords.js";
+import { WELCOME_PATH } from "./welcomeFlag.js";
 
 function helpGet(_req: Request, res: Response): void {
-  res.render("help", { title: HELP_WORDS.title, page: "help", words: HELP_WORDS, help: helpView() });
+  // FC16 (R100): the Welcome page, reopened from here.
+  res.render("help", { title: HELP_WORDS.title, page: "help", words: HELP_WORDS, help: helpView(), welcome: { href: WELCOME_PATH, text: WELCOME_WORDS.helpLink } });
 }
 
 export const help: PageModule = {
