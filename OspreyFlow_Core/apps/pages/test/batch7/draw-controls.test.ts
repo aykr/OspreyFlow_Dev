@@ -49,8 +49,8 @@ describe("drawing a boundary on the map with the pointer (batch 7, piece 4)", ()
     expect(page.status).toBe(200);
     await checkPage(page);
     const d = doc(page.html);
-    const region = d.getElementById("case-map");
-    const group = region?.querySelector("#case-map-draw");
+    // PV-MAP item 5: in the map's side panel, after the typed form, beside the map rather than inside its region.
+    const group = d.querySelector("#case-map-panel #case-map-draw");
     expect(group).not.toBeNull();
     // Hidden until the module has drawn the map and wired the buttons: with scripts off they would do nothing.
     expect(group?.hasAttribute("hidden")).toBe(true);

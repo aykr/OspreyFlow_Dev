@@ -67,6 +67,8 @@ describe("the case map laid out as the prototype's map screen (PV-MAP item 5)", 
     const [map, panel] = Array.from(layout?.children ?? []);
     expect(map?.id).toBe("case-map");
     expect(panel?.id).toBe("case-map-panel");
+    // R132: the panel takes the side column's smaller text by B1's class, whose 16 px B1's FL3b measures in a browser.
+    expect(panel?.classList.contains("app-side-type")).toBe(true);
     // In the panel, in this order: the layers and key, the trail, the boundary's typed form and its pointer group.
     const order = ["case-map-side", "case-map-trail", "case-map-boundary-form", "case-map-draw"].map((id) => d.getElementById(id));
     for (const el of order) expect(el && panel?.contains(el), el?.id).toBe(true);
@@ -125,7 +127,8 @@ describe("the case map laid out as the prototype's map screen (PV-MAP item 5)", 
     await checkPage(cell);
     expect(foldOf(doc(cell.html), "hotspots-heading")?.hasAttribute("open")).toBe(true);
 
-    const found = await openPage(`${MAP}&find=Depot`, { recording: "map-depots-heat" });
+    // A search the page itself refuses at its field (one letter): said in the fold, so the fold is open over it.
+    const found = await openPage(`${MAP}&find=D`, { recording: "map-depots-heat" });
     expect(found.status).toBe(200);
     expect(foldOf(doc(found.html), "find-heading")?.hasAttribute("open")).toBe(true);
   }, 30_000);

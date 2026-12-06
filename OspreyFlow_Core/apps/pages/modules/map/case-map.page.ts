@@ -364,6 +364,9 @@ async function start(): Promise<void> {
   const status = document.getElementById("case-map-status");
   if (!data || !region || !container || !status) return;
   region.hidden = false;
+  // PV-MAP item 5: the key and layers sit in the side panel, beside the map, and are shown with it: with scripts off neither is.
+  const side = document.getElementById("case-map-side");
+  if (side) side.hidden = false;
   if (!webgl2Available()) {
     container.hidden = true;
     say(status, data.words["noWebgl"] ?? "", true);

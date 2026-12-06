@@ -6,7 +6,7 @@
  * the map at once (`modules/map/caseMapRespond.ts`); the browser's `case-map-respond.spec.ts` RS7 proves that by keyboard.
  *
  * Which test fails if it is broken (rule 12):
- *  - no switches, switches outside the map region, or not the pack's component                               -> RL1
+ *  - no switches, switches outside the panel's script-only part (PV-MAP item 5), or not the pack's component                               -> RL1
  *  - a switch offered for a layer the map does not have (links, shapes, heat)                               -> RL1, RL2
  *  - the heat switch missing once the page has the heat layer                                               -> RL2
  *  - the page not saying what is shown                                                                      -> RL1
@@ -28,7 +28,8 @@ afterEach(async () => {
 const doc = (html: string): Document => new JSDOM(html).window.document;
 const text = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const switches = (d: Document): { value: string; label: string; checked: boolean }[] =>
-  Array.from(d.querySelectorAll<HTMLInputElement>('#case-map input[type="checkbox"][name="layer"]')).map((i) => ({
+  // PV-MAP item 5: in the map's side panel, in its script-only part (`#case-map-side`, hidden until the module shows the map).
+  Array.from(d.querySelectorAll<HTMLInputElement>('#case-map-panel #case-map-side input[type="checkbox"][name="layer"]')).map((i) => ({
     value: i.value,
     label: text(d.querySelector(`label[for="${i.id}"]`)),
     checked: i.checked,
@@ -41,6 +42,8 @@ describe("layers switched in place (batch 7, piece 3)", () => {
     const page = await openPage(MAP, { recording: prisonWorld() });
     await checkPage(page);
     const d = doc(page.html);
+    // Offered only with a script: with scripts off a switch would do nothing.
+    expect(d.getElementById("case-map-side")?.hasAttribute("hidden")).toBe(true);
     expect(switches(d)).toEqual([
       { value: "places", label: LAYER_WORDS.places, checked: true },
       { value: "links", label: LAYER_WORDS.links, checked: true },
