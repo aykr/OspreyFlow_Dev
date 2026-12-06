@@ -279,9 +279,10 @@ async def test_one_dashboard_is_read_through_its_unit(world: SimpleNamespace) ->
 
 
 async def test_another_units_dashboard_is_not_removed(world: SimpleNamespace) -> None:
-    """Rule 3 (the conductor's FE10 review, 6 December 2026): Remove asked no unit, so an
-    administrator of another unit removed a dashboard and revoked every case it reads. Now it is the
-    cases route's 404, refused before anything is revoked or stamped."""
+    """Rule 3 (found by B4 on FE10's list, 6 December 2026; carried onto landing G4 by the
+    conductor): Remove asked no unit, so an administrator of another unit removed a dashboard and
+    revoked every case it reads. Now it is the cases route's 404, refused before anything is revoked
+    or stamped."""
     await call(world, ADMIN, "PUT", CASES, {"case_ids": [world.a]})
     far = await call(world, FAR_ADMIN, "DELETE", "/v1/admin/dashboards/osprey-dashboard-north")
     assert far.status_code == 404, far.text

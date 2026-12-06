@@ -718,7 +718,7 @@ GET    /v1/investigations/{id}/links/{edge}/history  every earlier version of on
 GET    /v1/investigations/{id}/links/{edge}/ends     the entity types of the link's two ends, `{link_id, from_type, to_type}`, and nothing else (not the link's type, its ends' ids, names or markings), for the link-type page to choose them; investigate (403 `right_required`), Viewer; 404 `link_not_found` alike for a link not in the case, one above the caller and one with an end above the caller, judged as `visible_edge` judges it (security batch S5; ruling R23; ADR-152 decision 11 row X11, proposed)
 POST   /v1/investigations/{id}/export    runs the handling gate; may return 409 with blockers
 GET    /v1/exports                       the compliance-facing export ledger (ADR-047's own Gap 2) — role-gated, not per-investigation
-GET    /v1/investigations/{id}/ingest/candidates   extraction candidates for one document (?document_id=); the unit's, less those kept in another case's analyst layer (a mark made by hand there, ADR-143 Amendment 1 item 5)
+GET    /v1/investigations/{id}/ingest/candidates   extraction candidates for one document (?document_id=); the unit's, less those kept in another case's analyst layer (a mark made by hand there, ADR-143 Amendment 1 item 5); only for a Document node the caller can read in the case, read through the graph adapter as the caller before any candidate is read, otherwise the 404 of a document that does not exist (the owner's ruling (b) of 5 December 2026)
 ```
 
 **The block above illustrates an earlier, abandoned ingest design — `09_INGEST_STUDIO.md`'s own
@@ -863,16 +863,17 @@ under an investigation for audit-context consistency with `run_studio_recipe` ab
 reasoning:**
 
 ```
-POST   /v1/investigations/{id}/ingest/extract                          run extraction over a document's text
-POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/accept accept one candidate into the graph
-POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/reject reject one candidate
+POST   /v1/investigations/{id}/ingest/extract                          run extraction over a Document the server holds, named by `document_id` (`{document_id, profile, model}`): an upload's stored text file or an email's event, read in the case as the caller; the findings and the stored text take its id and marking, never the request's, each finding is kept in the Document's dataset the case reads, and the model request names the Document's datasets (ADR-136); `text` or `handling` in the body 422; one the caller cannot read the 404 of one that does not exist; an image or a video 422 `document_has_no_text` (§3.6, A12; `test_dossier_access_control.py`)
+POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/accept accept one candidate into the graph, only one of a Document the caller can read in the case (otherwise the 404 of a candidate that does not exist): a new inferred node, created through `GraphPort.insert_nodes`, never merged into one already held, written into the case's dataset; no Document written (§3.6, A12)
+POST   /v1/investigations/{id}/ingest/candidates/{candidate_id}/reject reject one candidate, only one of a Document node the caller can read in the case, read as the caller before anything is written (otherwise the 404 of a candidate that does not exist; the review of 5 December 2026)
 ```
 
 The path's case scopes what the principal reads to its datasets, and an accepted candidate's minted
 node is written into the case's first dataset (ADR-099 decision 6, Amendment 1 decisions 1 and 2),
 so `investigation_id` is no longer audit attribution only. `POST .../extract` calls the configured extraction model against
-the given text under the requesting principal's own handling marking and returns the raw
-candidates for review (`GET .../ingest/candidates`, above, lists them back). Accept and reject are
+the text of a Document the server holds, under that Document's own marking (§3.6, A12), and returns
+the raw candidates for review (`GET .../ingest/candidates`, above, lists them back, only for a
+Document the caller can read in the case). Accept and reject are
 single-candidate on these routes. The one bulk operation is the document reader's *Accept all
 pending* (ADR-108 ruling Q1): `POST /v1/investigations/{id}/documents/{document_id}/candidates/accept`
 takes an enumerated list of `candidate_ids` — the findings the analyst has on screen — never a
@@ -945,17 +946,61 @@ type.
 ### 3.6 Dossier
 
 ```
-GET    /v1/investigations/{id}/dossier/documents/{document_id}   a message, with its entity spans
+GET    /v1/investigations/{id}/dossier/documents/{document_id}   a message, with its entity spans; investigate, Viewer; only where the caller can read a Document node of that id in this case, read through the graph adapter as the caller (the owner's ruling A12 (a) of 5 December 2026: `dossier.readable_document_view`); otherwise, and for a document with no Document node in the case, the same 404 as a document that does not exist
 GET    /v1/investigations/{id}/nodes/{node_id}/documents        one item's documents (the dossier page, scenario DS): {node: {id, label, entity_type}, sources_withheld, documents: [{document_id, title, text, spans}], more}; investigate, Viewer; an item the caller may not see is the same 404 as one that is not there; only documents the caller may read in this case, spans narrowed as dossier/documents's; at most 20 documents, `more` counting the rest the caller may read (batch 3's shape of 2 December 2026, built by the security batch's S6: the item and every document it cites are read through the graph adapter as the caller, never by the text store alone)
 ```
 
 (B6) The Dossier's own read, backing `apps/workspace/src/dossier/` — "the
-shared endpoint's messages... rendered with the entity spans highlighted in place." A document's
+shared endpoint's messages... rendered with the entity spans highlighted in place." **Only whoever
+can read a Document node of that `document_id` in the case, and holds the text's unit, may read
+it** (the owner's ruling A12 (a) of 5 December 2026). The Document node is decided first, in the
+graph adapter with the caller's case-scoped principal (rule 3), before any text is read: a
+Document above the caller, one in data the case does not read, an id with no node in the case and
+a node that is not a Document all answer the 404 of a document that never existed
+(`test_dossier_access_control.py`'s A12 cases). Then the document's
 raw text (persisted once, at extraction time, keyed by `document_id` and scoped to the extracting
 principal's own `owning_unit` — the same `WHERE owning_unit = $2` shape `get_authorized` already
-uses for a candidate, so an unauthorised principal gets the same 404 whether the document never
-existed or simply isn't theirs) plus the subset of its **accepted** extraction candidates whose
-minted node the requesting principal can currently see:
+uses for a candidate, a second guard beneath the first: a caller of another unit who can read the
+node is answered the same 404) plus the subset of its **accepted** extraction candidates whose
+minted node the requesting principal can currently see.
+
+**The review queue reads only a document the server holds** (the owner's A12 rulings of 5 December
+2026, about 08:40). `POST .../ingest/extract` names, by `document_id`, a Document the caller can read
+in the case, read through the graph adapter as the caller (`document_reader.held_document_text`):
+- **What it reads:** an upload's text is its stored file (`content:` and the file's hash; a text
+  file only, an image or a video 422 `document_has_no_text`, read from the document itself); an
+  email's is the excerpt of the event it was made from, read in the case.
+- **What it takes from the server, never the request:** the id the findings and the stored text
+  carry, their marking and the text. Each finding is kept in the Document's dataset the case reads
+  (`document_reader.held_in`), and the model request names the Document's datasets (ADR-136); an
+  accepted finding's node is written into the case's dataset, as every analyst's write is. A body
+  still giving `text` or `handling` is refused (422), so no caller believes the text they sent is
+  the text read.
+- **A document the caller cannot read**, or an id naming no Document, is the 404 of one that does
+  not exist, before anything is read or stored. So no caller stores text under, or moves the unit
+  of, another's document by naming its id (the older `store_document_text` overwrite, closed).
+- **The queue's list and accept read the Document first:** `GET .../ingest/candidates` and
+  `POST .../ingest/candidates/{candidate_id}/accept` read the finding's Document as the caller in
+  the case (`document_reader.held_document`) before any finding is read or anything written; one
+  the caller cannot read is answered as a document, or a finding, that does not exist (the review
+  of 5 December 2026, M1).
+- **Nor does the Studio pipeline's extract stage** (output `review_queue`) queue a finding above
+  its Document: a `handling_override` above the Document's own marking (a higher classification, a
+  narrower handling code, or a restricted code kept for another unit or originator; a code the
+  scheme does not define) is refused for that Document in the run's own words, and nothing of it is
+  queued. For output `inferred_graph` a raising override stands, where the adapter's own access
+  reads each node written (`pipeline_run.queues_above`; the recheck of 5 December 2026).
+- **The accept writes no Document:** the node already exists. It writes only the finding, a new
+  inferred node, through the port's create-only write (`GraphPort.insert_nodes`,
+  `04_VAULT_BACKEND.md` §6), which refuses an id already held, so an accept never changes a node
+  already recorded.
+- Tests: `test_dossier_access_control.py`'s A12 cases (a held upload and an email extracted under
+  their own ids and markings; the old body refused; another unit's text and Documents the caller
+  cannot read left as they were; extract, preview and two accepts writing nothing new; the list
+  and the accept refusing a reader without the Document's code and one in another case alike), and
+  `tests/extract/test_writer.py`'s `…through_the_create_only_write`.
+
+The answer:
 
 ```json
 {
@@ -1484,7 +1529,7 @@ GET    /v1/admin/sign-in/guests                            whether guest (B2B) a
 PUT    /v1/admin/sign-in/guests                            admit guests, or no longer (`{"admitted"}`): audited as set_guest_sign_in with before and after; turning it off refused (409 locks_out_administrators) while every people manager is a guest; manage_people
 POST   /v1/admin/people/by-object-id                       on Entra ID sign-in, a person added by their Entra object id ahead of their first sign-in, with no roles (ADR-148 Amendment 8): the id checked as an object id (422), one already recorded 409 naming it, refused 409 not_entra elsewhere; audited as add_person_by_object_id; manage_people
 POST   /v1/admin/people                                    invite a person (ADR-114 Amendment 5): sign-in by the identity provider's emailed link when the deployment has a mail server and the person an address, else a one-time code in the answer only; clearance and handling codes no higher than the administrator's (403), the unit one on the organisation's list (422 unit_not_on_the_list, R89), a name or address already held 409; audited without the code; manage_people
-PUT    /v1/admin/people/{user_id}/access                   clearance, unit and receivable handling codes, the person's other attributes kept; same ceiling; the unit one on the organisation's list (422 unit_not_on_the_list, R89); manage_people
+PUT    /v1/admin/people/{user_id}/access                   clearance, unit and receivable handling codes, the person's other attributes kept; same ceiling; the unit one on the organisation's list (422 unit_not_on_the_list, R89); each handling code the person holds that the giver cannot give is kept as they hold it, never dropped, and the giver changes only their own (the owner's ruling AD3e1 point 1 (a) of 5 December 2026: `identity_admin.codes_kept`, on Keycloak and in the Entra people store alike); manage_people
 POST   /v1/admin/people/{user_id}/disable                  *Transfer and disable* (`{"transfers": [{"kind", "id", "to"}]}`, ADR-145 decision 6): every item of the disable plan given to its recipient, in one transaction with an audit entry each (transfer_owned_item), then the account disabled and its sessions ended; 409 in words, nothing changed, while any item has no recipient (untransferred, naming them) or one who cannot take it (recipient_refused: the person, a disabled or unknown account, a service account, a lead who is not a member, someone without the right the item's runs need; for a view, board, proposal or watch, someone of another unit, without the rights its own route asks (investigate; draw_on_boards and investigate; propose_types), without a Viewer level on its case for a view or Editor otherwise, or, for a proposal or watch, not cleared to its dataset's marking, an unmarked one read at the scheme's highest); then, after the transfers commit, which stand, 409 other_unit, or 409 withheld_items while the person owns anything this administrator may not see (`person_ownership.refuse_if_withheld`, words naming nothing; a team cover ends only with the disable itself; L2.5b); never one's own account (409); manage_people
 POST   /v1/admin/people/{user_id}/enable                   enabled again; manage_people
 POST   /v1/admin/people/{user_id}/reset-sign-in            sessions ended and a new password required at next sign-in — emailed link or one-time code, as for an invitation; manage_people
