@@ -281,6 +281,8 @@ describe("the sweep: nothing a reader without the right to investigate is offere
       [`/cases/graph?case=${CASE}`, "open the case's graph"],
       [`/cases/views?case=${CASE}`, "open the case's saved views"],
       [`/cases/map?case=${CASE}`, "open the case's map"],
+      // The case's Map tab (FE2) opens the graph now on the map (R68), whose working set asks the same right.
+      [`/cases/map?case=${CASE}&graph=now`, "open the case's map"],
     ] as const) {
       const page = await w.get(path);
       expect(page.status, path).toBe(403);
