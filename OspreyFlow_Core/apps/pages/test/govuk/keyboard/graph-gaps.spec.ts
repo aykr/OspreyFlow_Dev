@@ -62,3 +62,27 @@ test("GK4: Move the legend, whole in a legend taller than the canvas, is reached
     { snapshots: [GAPS_SNAPSHOT] },
   );
 });
+
+// The owner's look of 6 December 2026, 17:08, item 1: the item chosen by the keyboard is named once, by the Inspector's heading, with
+// no "Selected item" block above it; the next item by an arrow moves the name the canvas carries and the Inspector's heading together.
+test("GK8: an item chosen by Tab and an arrow is named by the Inspector alone, and the canvas carries its name", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base);
+      await expect(page.locator(READY)).toHaveCount(1);
+      const canvas = page.getByRole("application", { name: "The case's live graph" });
+      for (let i = 0; i < 200 && !(await canvas.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+      await expect(canvas).toBeFocused();
+      await expect(canvas).toHaveAttribute("data-selected-name", "Fenwick Moor Prison");
+      await expect(page.locator("#inspector-heading")).toHaveText("Establishment: Fenwick Moor Prison");
+      await page.keyboard.press("ArrowRight");
+      await expect(canvas).not.toHaveAttribute("data-selected-name", "Fenwick Moor Prison");
+      const name = (await canvas.getAttribute("data-selected-name")) ?? "";
+      expect(name).not.toBe("");
+      await expect(page.locator("#inspector-heading")).toHaveText(new RegExp(`: ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
+      await expect(page.locator('[data-panel-frame="side"]').getByText("Selected item", { exact: true })).toHaveCount(0);
+    },
+    { snapshots: [GAPS_SNAPSHOT] },
+  );
+});

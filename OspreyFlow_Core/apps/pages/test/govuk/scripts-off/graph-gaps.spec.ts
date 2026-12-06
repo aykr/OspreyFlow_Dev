@@ -72,3 +72,20 @@ test("GO7: printed with no script, no row is pinned and the side column comes af
     { snapshots: [GAPS_SNAPSHOT] },
   );
 });
+
+// The owner's look of 6 December 2026, 17:08, item 1: with no script nothing is chosen on a canvas, and no "Selected item" block or
+// "Item" row is shown; the server's Inspector for `&node=` is the one place an item is named.
+test("GO8: with no script no Selected item block is shown, with or without an item in the address", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      for (const path of [undefined, `${LIVE_PATH}&node=g-prison`]) {
+        await openLive(page, server.base, path);
+        await expect(page.getByText("Selected item", { exact: true }), String(path)).toHaveCount(0);
+        await expect(page.locator("dt", { hasText: /^Item$/ }), String(path)).toHaveCount(0);
+        await expect(page.locator("#inspector-heading"), String(path)).toBeVisible();
+      }
+    },
+    { snapshots: [GAPS_SNAPSHOT] },
+  );
+});

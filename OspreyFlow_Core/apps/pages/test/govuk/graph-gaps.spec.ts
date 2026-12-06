@@ -11,6 +11,8 @@
 //    without the row of Show on the map, Relationships and Neighbourhood risk under its heading                    -> GP5 (item 5)
 //  - the canvas a strip, not filling the window beside the column on a first view                                  -> GP6 (item 6)
 //  - a pinned row printed in place over the content; the side column printed beside the graph, not after it      -> GP7 (item 7)
+//  - the item chosen named twice in the column, by a "Selected item" block above the Inspector; Drawn or Group shown
+//    empty; the canvas not carrying the chosen item's name, or naming one before anything is chosen                  -> GP8 (17:08 item 1)
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -172,6 +174,37 @@ for (const width of [1280, 1440]) {
           expect(tops.size).toBeLessThanOrEqual(2);
         },
         { ...WORLD, rights: ["investigate", "trace_ownership"] },
+      );
+    });
+
+    test(`GP8: the item chosen is named once, by the Inspector; no "Selected item" block above it, Drawn and Group only when they hold something (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const canvas = page.getByRole("application", { name: "The case's live graph" });
+          // Before anything is chosen the canvas names nothing, and the Inspector says nothing is selected.
+          await expect(canvas).toHaveAttribute("data-selected-name", "");
+          await canvas.focus();
+          await expect(canvas).toHaveAttribute("data-selected", "1");
+          await expect(canvas).toHaveAttribute("data-selected-name", "Fenwick Moor Prison");
+          await expect(page.locator("#inspector-heading")).toHaveText("Establishment: Fenwick Moor Prison");
+          const side = page.locator('[data-panel-frame="side"]');
+          await expect(side.getByText("Selected item", { exact: true })).toHaveCount(0);
+          // The name is said once in the column's visible text before Details: in the Inspector's heading alone.
+          await expect(side.locator("dt:visible", { hasText: /^Item$/ })).toHaveCount(0);
+          // Fenwick Moor Prison is drawn on no board and in no group: neither row is shown.
+          for (const id of ["#live-graph-panel-drawn", "#live-graph-panel-group"]) await expect(page.locator(id), id).toBeHidden();
+          // What is left of the panel (the picture, Drawn, Group) comes after the Inspector's parts, never above its heading.
+          const after = await page.evaluate(() => {
+            const panel = document.getElementById("live-graph-panel");
+            const inspector = document.getElementById("inspector");
+            return panel !== null && inspector !== null && (inspector.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+          });
+          expect(after).toBe(true);
+        },
+        WORLD,
       );
     });
 
