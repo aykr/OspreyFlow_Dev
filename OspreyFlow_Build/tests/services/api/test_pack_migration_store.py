@@ -7,15 +7,14 @@ Each pack becomes one dossier, with the pack's id:
 - an entity an item; an assessment the folded assessment's dossier, cited at version 1; a trend a saved result built from the frozen
   snapshot, not recomputed; an alert an item per node it cites, its alert named in the comment (point 4);
 - the notes joined into the conclusion, in order, each keeping its marking, so the dossier rests on it (point 3);
-- **point 2 is the owner's:** a published version is either closed and published with no confidence (`close_without_confidence`), or
-  kept as a working version and not published (`not_published`). The step takes the choice as an argument with no default, so it
-  cannot run until he rules. Each way has its test.
+- **point 2, the owner's ruling R118 (6 December, ~15:00):** a published version is closed with no confidence, its conclusion
+  labelled "Converted from a pack: no confidence recorded", and published again, so old published packs stay published.
 
 Each invariant and the case that fails without it:
 - a pack becomes a dossier with its id, versions in order, its items mapped (`test_a_pack_becomes_a_dossier_with_its_versions`);
 - a note's marking still decides who reads the dossier (`test_a_notes_marking_still_decides_who_reads`);
-- the owner's two ways (`test_a_published_version_closed_without_confidence_stays_published`,
-  `test_a_published_version_not_published_stays_working`);
+- R118: a published version is closed with no confidence, labelled, and stays published
+  (`test_a_published_version_closed_without_confidence_stays_published`);
 - a second run migrates nothing, and an existing dossier with the pack's id is left alone (`test_the_migration_runs_once`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
@@ -103,7 +102,7 @@ async def _pack(packs: PackStore) -> str:
 async def test_a_pack_becomes_a_dossier_with_its_versions() -> None:
     async with _stores() as (packs, dossiers, results):
         pack_id = await _pack(packs)
-        assert await migrate_packs(packs, dossiers, results, published_versions="not_published") == 1
+        assert await migrate_packs(packs, dossiers, results) == 1
         history = await dossiers.history(CASE, pack_id)
         assert [v.version for v in history] == [1, 2]  # the published version, then the draft
         first, draft = history
@@ -113,7 +112,9 @@ async def test_a_pack_becomes_a_dossier_with_its_versions() -> None:
         ]  # fmt: skip
         assert first.content.entries[0].comment == "Found in his cell."
         assert first.content.entries[1].version == 1
-        assert first.content.conclusion is not None and first.content.conclusion.text == "(OFFICIAL) Seen at the fence twice."
+        assert first.content.conclusion is not None and first.content.conclusion.text == (
+            "Converted from a pack: no confidence recorded.\n\n(OFFICIAL) Seen at the fence twice."
+        )
         assert draft.content.conclusion is not None and draft.content.conclusion.text == (
             "(OFFICIAL) Seen at the fence twice.\n\n(SECRET) A source names the drop times."
         )
@@ -126,7 +127,7 @@ async def test_a_pack_becomes_a_dossier_with_its_versions() -> None:
 async def test_a_notes_marking_still_decides_who_reads() -> None:
     async with _stores() as (packs, dossiers, results):
         pack_id = await _pack(packs)
-        await migrate_packs(packs, dossiers, results, published_versions="not_published")
+        await migrate_packs(packs, dossiers, results)
         assert pack_id in await dossiers.readable_ids(CASE, PRIYA, SCHEME)
         assert pack_id not in await dossiers.readable_ids(CASE, OLU, SCHEME)
 
@@ -134,22 +135,14 @@ async def test_a_notes_marking_still_decides_who_reads() -> None:
 async def test_a_published_version_closed_without_confidence_stays_published() -> None:
     async with _stores() as (packs, dossiers, results):
         pack_id = await _pack(packs)
-        await migrate_packs(packs, dossiers, results, published_versions="close_without_confidence")
+        await migrate_packs(packs, dossiers, results)
         first = await dossiers.version(CASE, pack_id, 1)
         assert first is not None and first.content.status == "supported"
         assert first.content.conclusion is not None and first.content.conclusion.confidence is None
+        assert first.content.conclusion.text.startswith("Converted from a pack: no confidence recorded.")
         assert [(p.dossier_id, p.version, p.withdrawn_at) for p in await dossiers.publications(CASE)] == [(pack_id, 1, None)]
         draft = await dossiers.latest(CASE, pack_id)
         assert draft is not None and draft.content.status == "working"
-
-
-async def test_a_published_version_not_published_stays_working() -> None:
-    async with _stores() as (packs, dossiers, results):
-        pack_id = await _pack(packs)
-        await migrate_packs(packs, dossiers, results, published_versions="not_published")
-        first = await dossiers.version(CASE, pack_id, 1)
-        assert first is not None and first.content.status == "working"
-        assert await dossiers.publications(CASE) == []
 
 
 async def test_the_migration_runs_once() -> None:
@@ -157,7 +150,7 @@ async def test_the_migration_runs_once() -> None:
         await _pack(packs)
         taken = await packs.create(CASE, "Already a dossier", PRIYA)
         await dossiers.create(CASE, taken.id, PRIYA.id, NOW, started("An analyst's own dossier"))
-        assert await migrate_packs(packs, dossiers, results, published_versions="not_published") == 1
-        assert await migrate_packs(packs, dossiers, results, published_versions="not_published") == 0
+        assert await migrate_packs(packs, dossiers, results) == 1
+        assert await migrate_packs(packs, dossiers, results) == 0
         kept = await dossiers.latest(CASE, taken.id)
         assert kept is not None and kept.content.hypothesis == "An analyst's own dossier"
