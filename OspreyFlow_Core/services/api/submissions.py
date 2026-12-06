@@ -79,6 +79,13 @@ class SubmissionEvent:
 NEW_ITEMS_MAY_BE_PROMOTED = False
 
 
+def registers(kind: str) -> bool:
+    """The owner's R127, Q4 (R94, "each with its artefact"): whether a board item of this kind is
+    submitted data of its own. A picture is not: it goes with its drawn node, verified and merged
+    with it, and makes no submission. Every other kind, those to come included, is its own."""
+    return kind != "picture"
+
+
 def promotable(held: Submission | None) -> bool:
     """Whether the old promotion flow may take this item: any item while the switch is open; with
     it closed, only one held before submitted data began (the migration's). An item with no
@@ -352,6 +359,16 @@ UNION ALL
 SELECT item_id, 'merged', merged_by, merged_at FROM made WHERE state = 'merged'
 """
 
+#: R127 Q4: a picture makes no submission (`registers`). Run after the migration at every start,
+#: under the same lock, this is the one place that rule is held for the table: it removes the rows
+#: FS1 made for pictures before Q4, and any the migration just made, their events first.
+_DROP_PICTURE_SUBMISSIONS_SQL = """
+DELETE FROM submission_events
+    WHERE item_id IN (SELECT item_id FROM board_items WHERE kind = 'picture');
+DELETE FROM submission_states
+    WHERE item_id IN (SELECT item_id FROM board_items WHERE kind = 'picture');
+"""
+
 _COLUMNS = (
     "item_id, case_id, dataset_id, state, added_by, added_at, "
     "verified_by, verified_at, verified_comment, "
@@ -380,6 +397,7 @@ class PostgresSubmissionStore:
             await conn.execute(_BOOTSTRAP_SQL)
             if await conn.fetchval("SELECT to_regclass('board_items')") is not None:
                 await conn.execute(_MIGRATE_BOARD_ITEMS_SQL, first)
+                await conn.execute(_DROP_PICTURE_SUBMISSIONS_SQL)
         return cls(pool)
 
     async def close(self) -> None:

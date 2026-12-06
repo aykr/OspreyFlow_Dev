@@ -95,7 +95,7 @@ from .document_content import DOCUMENT_TYPE
 from .end_handling import request_after_write
 from .entity_pictures import DEPICTS, PICTURE_TYPES  # ADR-105's own names and formats
 from .evidence_brief import display_name
-from .submissions import SubmissionStore
+from .submissions import SubmissionStore, registers
 from .working_set.models import LimitExceededError
 
 #: Never drawn on a board: what the platform itself raises or holds as evidence.
@@ -211,7 +211,8 @@ class Boards:
         submission until the next start, whose migration gives it one, *Added* by its drawer, and
         not marked as held before submitted data began (`submissions.py`'s `connect`)."""
         await self.items.add(item, watch)
-        if self.submissions is not None:
+        # R127 Q4: a picture goes with its node, verified and merged with it (`registers`).
+        if self.submissions is not None and registers(item.kind):
             await self.submissions.add(
                 item.item_id, case_id=item.case_id, dataset_id=item.dataset_id, by=item.author
             )
@@ -248,10 +249,22 @@ class Boards:
         if ends:
             seen |= {n.id: n for n in await self.graph.get_nodes(sorted(ends), principal)}
 
+        # R127 Q4: a node's verifier verifies its pictures too (they make no submission of their
+        # own), so each live picture of the node this reader may read folds into the node's token:
+        # a picture added or replaced after the verifier read the node breaks the hold. One the
+        # reader may not read is not folded in, and tells them nothing.
+        pictures: dict[str, list[str]] = {}
+        for i in live:
+            if i.kind == "picture" and i.target is not None and i.element_id in seen:
+                pictures.setdefault(i.target, []).append(content_token(seen[i.element_id]))
+
         def token(element: Node | Edge) -> str:
             own = content_token(element)
             if not isinstance(element, Edge):
-                return own
+                shown = sorted(pictures.get(element.id, []))
+                return (
+                    own if not shown else sha256("|".join([own, *shown]).encode()).hexdigest()[:32]
+                )
             held = [
                 content_token(seen[end]) if end in seen else UNREAD_END
                 for end in (element.source, element.target)
@@ -1210,20 +1223,17 @@ class Boards:
     async def _no_verified_picture(
         self, case_id: str, subject: BoardItem, principal: Principal
     ) -> None:
-        """R94 (the FS1 recheck, S-A): a new picture supersedes the node's picture, so a *Verified*
-        one is not replaced until it is sent back, as an edit is refused (`_not_while_verified`).
-        Asked before the file is kept."""
+        """R94 (the FS1 recheck, S-A) and R127 Q4: a picture is part of its node, verified with it,
+        so a *Verified* node takes no picture, new or replacing one, until it is sent back, as an
+        edit of it is refused (`_not_while_verified`). Asked before the file is kept."""
         if self.submissions is None:
             return
-        current = await self._current_picture(case_id, subject.element_id, principal)
-        shown = await self.items.by_element(case_id, current) if current is not None else None
-        if shown is not None and (held := await self.submissions.get(shown.item_id)):
-            if held.state == "verified":
-                raise DrawingRefused(
-                    "sent_back_first",
-                    "this node's picture has been verified: ask for it to be sent back before "
-                    "replacing it",
-                )
+        if (held := await self.submissions.get(subject.item_id)) and held.state == "verified":
+            raise DrawingRefused(
+                "sent_back_first",
+                "this node has been verified, with its picture: ask for it to be sent back before "
+                "changing its picture",
+            )
 
     async def _current_picture(
         self, case_id: str, subject: str, principal: Principal
