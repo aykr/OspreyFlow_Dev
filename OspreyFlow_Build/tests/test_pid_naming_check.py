@@ -247,25 +247,23 @@ def test_the_brief_steps_lines_and_texts_are_among_the_seeds_scanned_lines() -> 
     from scripts import seed_pid
 
     text = "\n".join(gate.seed_lines())
-    assert "case brief: the priority requirement and 4 information requirements written" in text
-    assert "case brief: the case already holds a brief" in text
-    assert "check FAILED: the case holds a brief" in text
+    assert "case purpose: the purpose and 4 questions written" in text
+    assert "case purpose: the case already holds a purpose" in text
+    assert "check FAILED: the case holds a purpose" in text
     assert "is not the Author of case" in text, "the refusal of a persona who is not the Author"
-    assert seed_pid.BRIEF_PRIORITY in text
-    assert all(requirement in text for requirement in seed_pid.BRIEF_REQUIREMENTS)
+    assert seed_pid.PURPOSE in text
+    assert all(question in text for question in seed_pid.QUESTIONS)
 
 
-def test_a_word_in_the_brief_the_seed_writes_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rule 15: the scan of the brief's texts is shown able to fail. A banned word in the priority
-    requirement, in a requirement, or in the line the step prints is reported."""
+def test_a_word_in_the_purpose_the_seed_writes_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the scan of the purpose's texts is shown able to fail. A banned word in the purpose,
+    in a question, or in the line the step prints is reported."""
     from scripts import seed_pid
 
-    monkeypatch.setattr(seed_pid, "BRIEF_PRIORITY", f"Who is behind the {BANNED}?")
-    monkeypatch.setattr(
-        seed_pid, "BRIEF_REQUIREMENTS", (f"A {BANNED} requirement?", "Where and when?")
-    )
+    monkeypatch.setattr(seed_pid, "PURPOSE", f"Who is behind the {BANNED}?")
+    monkeypatch.setattr(seed_pid, "QUESTIONS", (f"A {BANNED} question?", "Where and when?"))
     hits = gate.scan_seed()
-    assert {h.where for h in hits} >= {"seed constant BRIEF_PRIORITY", "seed constant BRIEF_REQUIREMENTS"}
+    assert {h.where for h in hits} >= {"seed constant PURPOSE", "seed constant QUESTIONS"}
     assert any(h.where == "seed printed line" and BANNED in h.text for h in hits)
 
 

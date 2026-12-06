@@ -2481,20 +2481,23 @@ def _wire_the_seed(
             log.append(("picture", Right.EDIT_GRAPH in rights_for(principal.roles)))
             return True
 
-    # ADR-128: the brief step's own stores (Postgres) are replaced; its logic is `test_seed_pid_brief.py`.
-    brief_outcome: list[seed_pid.BriefSummary] = [
-        seed_pid.BriefSummary(written=True, requirements=4, ok=True)
+    # R97: the purpose step's own stores (Postgres) are replaced; its logic is
+    # `test_seed_pid_purpose.py`.
+    brief_outcome: list[seed_pid.PurposeSummary] = [
+        seed_pid.PurposeSummary(written=True, questions=4, ok=True)
     ]
 
     async def require_author_of(case_id: str, persona: Principal) -> None:
         log.append(("author", persona.id))
 
-    async def seed_brief_into(case_id: str, author: Principal, audit: Any) -> seed_pid.BriefSummary:
+    async def seed_purpose_into(
+        case_id: str, author: Principal, audit: Any
+    ) -> seed_pid.PurposeSummary:
         log.append(("brief", author.id))
         return brief_outcome[0]
 
     monkeypatch.setattr(seed_pid, "_require_author_of", require_author_of)
-    monkeypatch.setattr(seed_pid, "_seed_brief_into", seed_brief_into)
+    monkeypatch.setattr(seed_pid, "_seed_purpose_into", seed_purpose_into)
     monkeypatch.setattr(seed_pid, "scope_for", scope_for)
     monkeypatch.setattr(seed_pid, "scope_to_case", scope_to_case)
     monkeypatch.setattr(seed_pid, "write_listed_files", lambda plan, root: files)
@@ -2538,12 +2541,12 @@ async def test_the_seed_runs_end_to_end_over_fakes_and_prints_its_checks(
     assert f"as {seed_pid.ENGINEER_USERNAME}" in out
 
 
-async def test_the_seed_confirms_the_author_before_any_write_then_writes_the_brief_and_says_so(
+async def test_the_seed_confirms_the_author_before_any_write_then_writes_the_purpose_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """ADR-128 decision 3 and Amendment 4: the brief is written as the case's author, the account
+    """R97 (ADR-128 Amendment 7, Decision 4) and Amendment 4: the purpose is written as the case's author, the account
     the seed grants author. The author is confirmed first
-    (before a recipe is committed or a file run) and the brief is written once the loads are in."""
+    (before a recipe is committed or a file run) and the purpose is written once the loads are in."""
     resources, registry, log = _wire_the_seed(
         monkeypatch, tmp_path, PlanGraph(PLAN, "seed"), _RunLedger()
     )
@@ -2558,22 +2561,22 @@ async def test_the_seed_confirms_the_author_before_any_write_then_writes_the_bri
     # Amendment 4: as the account the seed's grants make Author (`a`), not the engineer who runs
     # it, whom the pack makes an Editor (ADR-113 decision 8).
     assert dict(log)["brief"] == "a" == dict(log)["author"]
-    assert "case brief: the priority requirement and 4 information requirements written" in out
-    assert "check ok: the case holds a brief" in out
+    assert "case purpose: the purpose and 4 questions written" in out
+    assert "check ok: the case holds a purpose" in out
 
 
-async def test_a_brief_that_is_not_there_makes_the_seed_exit_non_zero(
+async def test_a_purpose_that_is_not_there_makes_the_seed_exit_non_zero(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     resources, registry, _ = _wire_the_seed(
         monkeypatch, tmp_path, PlanGraph(PLAN, "seed"), _RunLedger()
     )
-    resources.brief_outcome[0] = seed_pid.BriefSummary(written=True, requirements=0, ok=False)
+    resources.brief_outcome[0] = seed_pid.PurposeSummary(written=True, questions=0, ok=False)
     code = await seed_pid._seed_into(
         _seed_args(), _root(tmp_path), resources, registry, tmp_path / "repo", seed_pid.engineer()
     )
     out = capsys.readouterr().out
-    assert code == 1 and "check FAILED: the case holds a brief" in out
+    assert code == 1 and "check FAILED: the case holds a purpose" in out
     assert "check ok: J2" in out, "the others are still said"
 
 
