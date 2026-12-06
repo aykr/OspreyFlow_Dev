@@ -55,6 +55,9 @@ def test_the_first_administrator_manages_the_organisation() -> None:
     holder (`ADMINISTRATION_RIGHTS`), so the installer's first administrator holds it from the start,
     as a single grant: without one holder nobody could ever be given it."""
     user = first_admin.first_administrator("admin", code="ABCD", scheme=load_uk_le_scheme())
+    # The string form first (the C3 review's M6): it fails on the roles themselves, never on the
+    # right's name being missing from `Right`.
+    assert "right:manage_organisation" in user["attributes"]["roles"]
     assert Right.MANAGE_ORGANISATION in rights_for(user["attributes"]["roles"])
     assert not any(Right.MANAGE_ORGANISATION in rights for rights in ROLE_RIGHTS.values())
 
