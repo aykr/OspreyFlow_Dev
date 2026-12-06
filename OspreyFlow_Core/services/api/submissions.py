@@ -152,6 +152,7 @@ class SubmissionStore(Protocol):
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int: ...
+    async def sent_back(self, item_id: str, *, by: str, words: str) -> bool: ...
     async def of_case(self, case_id: str) -> list[Submission]: ...
     async def history(self, item_id: str) -> list[SubmissionEvent]: ...
 
@@ -240,6 +241,20 @@ class InMemorySubmissionStore:
         self.items[item_id] = done
         self._record(item_id, "merged", by, now)
         return done
+
+    async def sent_back(self, item_id: str, *, by: str, words: str) -> bool:
+        """An edit by its adder that a verification landed under (the FS1 recheck, S-B): a
+        *Verified* item goes back to *Added*, its verification cleared, said in its history as a
+        rejection by the adder with `words`. Anything else is left as it is. Whether it moved."""
+        held = self.items.get(item_id)
+        if held is None or held.state != "verified":
+            return False
+        now = datetime.now(UTC)
+        self.items[item_id] = replace(
+            held, state="added", verified_by=None, verified_at=None, verified_comment=None
+        )
+        self._record(item_id, "rejected", by, now, words)
+        return True
 
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int:
         """The old flow's load (`promotions.py`): each item it wrote, not merged yet, is *Merged* by
@@ -512,6 +527,21 @@ class PostgresSubmissionStore:
             "merged",
             None,
         )
+
+    async def sent_back(self, item_id: str, *, by: str, words: str) -> bool:
+        """As the in-memory store's, in one transaction."""
+        now = datetime.now(UTC)
+        async with self._pool.acquire() as conn, conn.transaction():
+            moved = await conn.fetchval(
+                "UPDATE submission_states SET state = 'added', verified_by = NULL, "
+                "verified_at = NULL, verified_comment = NULL "
+                "WHERE item_id = $1 AND state = 'verified' RETURNING item_id",
+                item_id,
+            )
+            if moved is None:
+                return False
+            await self._record(conn, item_id, "rejected", by, now, words)
+        return True
 
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int:
         """As the in-memory store's, in one transaction."""

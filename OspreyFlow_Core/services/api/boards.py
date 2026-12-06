@@ -736,6 +736,29 @@ class Boards:
             )
         return item, element
 
+    async def _resting_on(self, case_id: str, item: BoardItem) -> list[BoardItem]:
+        """The live items with `item` as an end: links, "same as" and pictures."""
+        return [
+            other
+            for other in await self.items.in_case(case_id)
+            if other.withdrawn_at is None and item.element_id in (other.source, other.target)
+        ]
+
+    async def _sent_back_if_verified_meanwhile(
+        self, case_id: str, item: BoardItem, principal: Principal
+    ) -> None:
+        """The FS1 recheck, S-B: a verification that landed between the edit's check and its write
+        is of content its verifier never saw. The item, or what rests on it, goes back to *Added*,
+        said in its history; its verifier verifies it again."""
+        if self.submissions is None:
+            return
+        for each in [item, *await self._resting_on(case_id, item)]:
+            await self.submissions.sent_back(
+                each.item_id,
+                by=principal.id,
+                words="Changed while it was being verified: verify it again.",
+            )
+
     async def _not_while_verified(self, case_id: str, item: BoardItem) -> None:
         """R94 (the FS1 review, M1): what reaches the merger is what its verifier saw. An item
         *Verified* is not changed, nor is an item a *Verified* link, "same as" or picture rests on
@@ -748,10 +771,7 @@ class Boards:
                 "sent_back_first",
                 "this item has been verified: ask for it to be sent back before changing it",
             )
-        for other in await self.items.in_case(case_id):
-            ends = (other.source, other.target)
-            if other.withdrawn_at is not None or item.element_id not in ends:
-                continue
+        for other in await self._resting_on(case_id, item):
             if (held := await self.submissions.get(other.item_id)) and held.state == "verified":
                 raise DrawingRefused(
                     "sent_back_first",
@@ -849,6 +869,7 @@ class Boards:
                     created_at=now, datasets=[item.dataset_id],
                 )],
             )  # fmt: skip
+        await self._sent_back_if_verified_meanwhile(case_id, item, principal)
         return DrawnItemMade(element_id=element.id, item_id=item.item_id)
 
     async def withdraw(
