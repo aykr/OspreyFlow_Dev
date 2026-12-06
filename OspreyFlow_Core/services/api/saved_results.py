@@ -15,6 +15,14 @@ of everything it holds (each node and link of an answer, each event a trend coun
 is given it only when they may view every one. The service reads each node it holds again through
 the graph as the reader, as its second line. A dossier citing a result copies those handlings into
 its entry, so the dossier's own rule (`dossiers.py`) covers it too.
+
+**What the second line does not cover (the FS3 review, S3), said plainly.**
+- **Links.** Only a result's nodes are read again. `GraphPort` has no `get_edge` (a known gap), so
+  a link reclassified upwards since the save is caught only by the handling it was saved with.
+- **A trend's events.** A trend keeps no nodes, so it has no second line at all: an event
+  reclassified upwards after the save stays counted for a reader below its new level, until the
+  trend is saved again. Rechecking needs a count of the trend's own fixed window as the reader, and
+  the trend's function counts back from now; that recount is a follow-up, not built.
 """
 
 from __future__ import annotations
