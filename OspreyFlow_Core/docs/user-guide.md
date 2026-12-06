@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.86** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
+**Version 1.87** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.87 | 2026-12-06 | §5.14: what you draw on a board is submitted data, checked by another person; a board has no *Promote…* any more, and drawing needs the right to submit data (FC8; the owner's R94 and R127 Q3). |
 | 1.86 | 2026-12-05 | The domain packs' table: the demo case reading the crime pack is *Fenwick Moor throw-overs*, its new name. |
 | 1.85 | 2026-12-05 | The graph page, the map and the trail, Rules and alerts, and Load data, as 0.7.5's pages build them (`2627cd48a`): a new §6a, *Load data: sources, pipelines and held rows*; §7 is *Rules and alerts*, with *All alert rules*, *Hotlists, and rules over several items*, *Held rows* and *Alerts from the typologies*. The switch between Graph and Map and Play on the map (R62, R68; `7411e812e`) in §5.2, §5.3 and §5.6. PDF made again. |
 | 1.84 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
@@ -1021,24 +1022,10 @@ link**. A link may join a drawn item to a loaded one; the loaded item is untouch
 - **Looks like a loaded item.** Where a drawn item resembles something loaded, the board lists the
   pair: **Same: X is Y** keeps a link in this case ("Marked as the same: a link is kept in this
   case, nothing is merged"), and **Not the same** says the opposite. Neither changes the loaded item.
-- **Who may draw.** You need the rights to draw on boards and to investigate, and only a board's
+- **Who may draw.** You need the rights to submit data and to investigate, and only a board's
   creator draws on it.
 
-**Promote…** sends what you drew into the case's dataset (it is not chosen: it is the dataset the case
-reads). It is offered to a board's creator; promoting also needs the case's Author level and the right
-to promote (`promote_to_dataset`), and without them you are told "You do not have the right to do
-that here." The sheet, **Promote into ‹dataset›**, says the dataset's highest marking and its policy
-("you promote it", or "a second person reviews it first"), and lists **What goes**: each item, link,
-picture and match decision with its type and marking. Each is checked (its marking within the
-dataset's highest, its type in the dataset's model, its grading, and, for a link, both its ends going
-too), and one that cannot go says why. **Promote** (or **Send for review**) sends what you ticked as
-**one load**, and you are told, for example, "Waiting for review 3 items and 2 links into ‹dataset›,
-load ‹id›. A second person reviews it in the Ingest Studio; nothing of it is in the dataset until
-then." Each item stays marked as drawn, with its marking and grading. **Promotions from this board**
-lists each one as *Waiting for review*, *Committed*, *Rejected* or *Reverted*. A case reading no
-dataset, a case reading a composite, and a drawing that is its own dataset promote nothing, and say
-so. A promotion is reviewed by one of the dataset's Authors who may review promotions, never by you,
-and taken back like any load (the developer guide, section 7.8).
+**What you draw is submitted data.** Each item you draw on a board is submitted data: another person checks it, and it is merged into the dataset from Load data. A board has no **Promote…** any more. **Promotions from this board** still lists a promotion sent before submitted data began, as *Waiting for review*, *Committed*, *Rejected* or *Reverted*, and one waiting is still reviewed by one of the dataset's Authors who may review promotions, never by you.
 
 - **Alerts on a board.** A board shows an **Alerts** panel: the case's open alerts by source and age,
   and the newest, counted for you. Nothing is opened from it. On the canvas, an entity with open

@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.47** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
+**Version 1.48** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.48 | 2026-12-06 | §7.8 and the rights by route: a board's writes and a new drawing ask `submit_data` and `investigate`; the board's *Promote…* sheet and its post are gone, with `promote_to_dataset` (FC8; the owner's R94 and R127 Q3). |
 | 1.47 | 2026-12-05 | The rights a developer holds: `work_cases` in place of `share_case` (the owner's ruling R90). |
 | 1.46 | 2026-12-02 | §9: an `osprey.yaml` saved whole is one the guided page of a release before 0.7.5 wrote; 0.7.5 has no guided page (R12, the owner's ruling of 2 December 2026). Version set at merge. |
 | 1.45 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
@@ -798,11 +799,11 @@ and it goes live with the next *Make live*; **decline** ends it, with a reason. 
 ‹n› proposed** while proposals wait for you, and the top bar's **Needs you** lists them (user guide,
 section 3).
 
-**Promotion.** An Author of a case who holds `promote_to_dataset` sends items from their own board into
-the case's dataset with **Promote…** (user guide, section 5.14). A promotion is **one load**, all or
-nothing, into the dataset the case reads; each item is checked against the dataset's highest marking
-and its live model, its grading and, for a link, both its ends going too, on the sheet and again when
-it is sent. Each promoted item stays marked as drawn. Under the dataset's promotion policy (Admin →
+**Promotion.** A board's **Promote…** sheet is gone (FC8; the owner's R94 and R127 Q3): each item drawn
+on a board is submitted data, checked by another person and merged from Load data. A promotion already
+in flight when submitted data began is still one load, all or nothing, into the dataset the case reads,
+each item checked against the dataset's highest marking and its live model, its grading and, for a
+link, both its ends going too. Each promoted item stays marked as drawn. Under the dataset's promotion policy (Admin →
 Datasets) the load is committed at once (*Author promotes*) or waits (*Second person reviews*), and
 nothing of it is in the dataset until it is approved.
 
@@ -896,9 +897,8 @@ signed in like every other route. Its `info.version` is the release the deployme
 | `GET`, `POST /v1/strength-influencers`; `POST /v1/strength-influencers/{version}/approve`, `…/send-back` | `manage_strength_influencers`; never the proposer's approval |
 | `GET`, `POST …/views`; `GET …/views/{view_id}`; `POST …/views/{view_id}/share`; `DELETE …/views/{view_id}` | A level on the case to list and open; `investigate` to save, share or delete, and only the view's creator shares or deletes it |
 | `GET …/boards` and a board's reads, its matches, pictures and `…/drawn-watches` | `investigate` |
-| `POST …/boards`, a board's share and delete, `…/items`, `…/links`, `…/layout`, its matches and pictures | `draw_on_boards` and `investigate`; only the board's creator draws |
-| `POST /v1/drawings`; `POST /v1/datasets/drawn` | `create_case` (a drawing also `draw_on_boards` and `investigate`) |
-| `GET …/boards/{board_id}/promotion-sheet`; `POST …/boards/{board_id}/promotions` | `promote_to_dataset` and `investigate`, the case's Author level, and the board your own |
+| `POST …/boards`, a board's share and delete, `…/items`, `…/links`, `…/layout`, its matches and pictures | `submit_data` and `investigate`; only the board's creator draws |
+| `POST /v1/drawings`; `POST /v1/datasets/drawn` | `create_case` (a drawing also `submit_data` and `investigate`) |
 | `GET …/boards/{board_id}/promotions` | as a board's reads |
 | `GET /v1/datasets/{dataset_id}/promotions`, `…/promotions/{promotion_id}`; `POST …/promotions/{promotion_id}/decision` | `review_promotions`; deciding, one of the dataset's Authors, never the promotion's sender |
 | `GET /v1/datasets/{dataset_id}/removed-cases`; `GET …/layer-merges/{grant_id}` | one of the dataset's Authors (owning needs no right) |
