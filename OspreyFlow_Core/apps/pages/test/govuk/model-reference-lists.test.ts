@@ -95,6 +95,9 @@ describe("a dataset's reference lists on the GOV.UK Model page (Scenario ML)", (
     const res = await w.get(VIEW);
     expect(res.status).toBe(200);
     const place = placeOf(res.text);
+    // The leaf's own heading, as the prototype draws it (the leaves review's S1, found in the pairs): Reference lists, once.
+    expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Reference lists");
+    expect(res.text.match(/>\s*Reference lists\s*<\/h[1-6]>/g)).toHaveLength(1);
     const table = tableOf(place);
     expect(table?.caption).toBe("The dataset's own lists");
     // R125: the prototype's columns, List, Rows, Used by and Changed (the leaves review's S2).
