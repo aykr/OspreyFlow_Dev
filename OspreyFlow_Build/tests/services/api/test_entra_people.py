@@ -899,6 +899,23 @@ def test_turning_guests_off_is_refused_when_every_people_manager_is_a_guest(clie
     assert client.put("/v1/admin/sign-in/guests", json={"admitted": False}).status_code == 200
 
 
+def test_turning_guests_off_is_refused_when_the_last_organisation_holder_is_a_guest(
+    client: Any,
+) -> None:
+    """The C3 recheck's S-a: the people managers stay (a member), but the only holder of Manage the
+    organisation is a guest, so turning guests off would leave nobody able to manage it."""
+    _as(ADMIN)
+    client.store.guests = (True, ADMIN.id, None)
+    holder = "50000000-0000-4000-8000-0000000000aa"
+    client.store.people[(TENANT, holder)] = _row(holder, ["right:manage_organisation"]).model_copy(
+        update={"guest": True}
+    )
+    refused = client.put("/v1/admin/sign-in/guests", json={"admitted": False})
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"]["error"] == "locks_out_organisation"
+    assert client.store.guests[0] is True and client.audit.records == []
+
+
 def test_an_unknown_field_is_refused(client: Any) -> None:
     _as(ADMIN)
     assert client.put("/v1/admin/sign-in/guests", json={"admitted": True, "x": 1}).status_code == 422

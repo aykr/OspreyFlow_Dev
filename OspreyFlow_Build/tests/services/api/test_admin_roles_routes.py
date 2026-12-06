@@ -1071,6 +1071,15 @@ def test_disabling_the_last_holder_is_refused(world: SimpleNamespace) -> None:
     assert PEOPLE["org-1"].enabled
 
 
+def test_removing_the_last_holder_is_refused(world: SimpleNamespace) -> None:
+    """The C3 recheck's S-a: removing a person is a way to lose the last holder."""
+    _holder()
+    answer = world.client.delete("/v1/admin/people/org-1", headers=_as("adm-1"))
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["detail"]["error"] == "locks_out_organisation"
+    assert "org-1" in PEOPLE
+
+
 def test_nothing_is_refused_where_nobody_holds_it_yet(world: SimpleNamespace) -> None:
     assert _give(world, "adm-1", "eng-1", ["data_engineer", "analyst"]).status_code == 200
 
