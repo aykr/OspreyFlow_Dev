@@ -601,8 +601,10 @@
      "remove_case",
      "resolve_entities",
      "run_analysis",
+     "submit_data",
      "trace_ownership",
      "triage_alerts",
+     "verify_submitted",
      "work_cases"
     ]
    },
@@ -634,8 +636,10 @@
      "remove_case",
      "resolve_entities",
      "run_analysis",
+     "submit_data",
      "trace_ownership",
      "triage_alerts",
+     "verify_submitted",
      "work_cases"
     ]
    },
@@ -667,8 +671,10 @@
      "remove_case",
      "resolve_entities",
      "run_analysis",
+     "submit_data",
      "trace_ownership",
      "triage_alerts",
+     "verify_submitted",
      "work_cases"
     ]
    },
@@ -712,8 +718,10 @@
      "remove_case",
      "resolve_entities",
      "run_analysis",
+     "submit_data",
      "trace_ownership",
      "triage_alerts",
+     "verify_submitted",
      "work_cases"
     ]
    },
@@ -745,8 +753,10 @@
      "remove_case",
      "resolve_entities",
      "run_analysis",
+     "submit_data",
      "trace_ownership",
      "triage_alerts",
+     "verify_submitted",
      "work_cases"
     ]
    }
