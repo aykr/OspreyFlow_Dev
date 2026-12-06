@@ -48,6 +48,7 @@ import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixVi
 import type { MatrixQuery } from "./views/matrixWords.js";
 import { CASE_MAP_WORDS, caseMapHref } from "./views/caseMapWords.js";
 import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { PATH as RESOLVE_PATH, isResolutionPost, mayResolveIn, resolveForms, viewResolutionPost } from "./viewResolution.js";
 import { viewsListGet } from "./viewsList.js";
@@ -137,6 +138,12 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
     const form = smallerForm(caseId, capKind, `view:${viewId}`, await ontologyTypes(conduit));
     res.status(409).render("saved-view", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, form }, { overCap: OVER_CAP_WORDS }));
     return;
+  }
+  // R103 (REQ-044): the view asks the right to investigate; a reader without it is told the right, with the way Home (the G4 map fix).
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) {
+    const needed = rightNeeded(right, SAVED_VIEW_WORDS.rightDoing, { text: SAVED_VIEW_WORDS.back, href: "/" });
+    return void res.status(403).render("saved-view", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed }));
   }
   if (refused(reply)) return notFound(res);
   const opened = reply.status === 200 ? readOpened(caseId, viewId, reply.json) : undefined;
