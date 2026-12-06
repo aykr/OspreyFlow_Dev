@@ -674,9 +674,6 @@ def test_every_right_guards_at_least_one_route() -> None:
                # ADR-112 Amendment 5's rights came with their steps' routes: `merge_datasets`
                # guards the drawn-dataset merge's four routes since L3.9, `author_rules` the rule
                # import since L2.11a.
-               # Superseded at L3.5 by `propose_types` (ADR-112 Amendment 4); its removal from
-               # the rights and the role screens is the orchestrator's (case-b's report).
-               "propose_link_type",
                # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
                # no route names it: what it opens is by the case's level, not a route's right.
                "read_cases",

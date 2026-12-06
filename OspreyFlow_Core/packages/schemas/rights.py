@@ -47,7 +47,8 @@ class Right(StrEnum):
     # (ADR-129).
     ASK_MODEL = "ask_model"
     RUN_ANALYSIS = "run_analysis"  # I8, Viewer
-    PROPOSE_LINK_TYPE = "propose_link_type"  # I9, Editor
+    # `propose_link_type` (I9) is retired for `submit_data`: a new link type is a board submission (FC8 part 2;
+    # `RETIRED_RIGHTS`). It guarded no route: the proposal route asks `propose_types`.
     # ADR-112 Amendment 4 (ADR-145 decision 7): the Analyst's proposed types; a role holding
     # `propose_types` and `accept_types` is refused (`FORBIDDEN_PAIRS`). Its other two drawing
     # rights, `draw_on_boards` (I11) and `promote_to_dataset` (I12), are retired for `submit_data`
@@ -128,14 +129,14 @@ R = Right
 ANALYST = frozenset({
     R.CREATE_CASE, R.WORK_CASES, R.REMOVE_CASE, R.EXPORT, R.EXPORT_OVERRIDE,
     R.INVESTIGATE, R.EDIT_GRAPH, R.CONFIRM_INFERRED, R.EXTRACT_FILES, R.RESOLVE_ENTITIES,
-    R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
+    R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS,
     R.PROPOSE_TYPES,
     R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS,
     R.DECIDE_HELD_ROWS, R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
     R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS, R.SUBMIT_DATA, R.VERIFY_SUBMITTED,
 })  # fmt: skip
 DATA_ENGINEER = frozenset({
-    R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
+    R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS,
     R.READ_ALERT_QUEUE, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS, R.DECIDE_HELD_ROWS,
     R.LOAD_SCREENING_LISTS,
     R.EDIT_PIPELINES, R.VERIFY_PIPELINES, R.PUBLISH_PIPELINES, R.RUN_PIPELINES,
@@ -187,6 +188,8 @@ FORBIDDEN_PAIRS: tuple[tuple[Right, Right], ...] = ((R.PROPOSE_TYPES, R.ACCEPT_T
 RETIRED_RIGHTS: dict[str, Right] = {
     "draw_on_boards": R.SUBMIT_DATA,
     "promote_to_dataset": R.SUBMIT_DATA,
+    # FC8 part 2 (the conductor's answers, 15:27 and 22:21): a new link type is a board submission.
+    "propose_link_type": R.SUBMIT_DATA,
 }
 
 #: The roles before ADR-112, each kept to the rights it already conferred, for the transition.

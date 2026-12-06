@@ -15,7 +15,6 @@ export type Right =
   | "record_assessment"
   | "ask_model"
   | "run_analysis"
-  | "propose_link_type"
   | "propose_types"
   | "submit_data"
   | "verify_submitted"
