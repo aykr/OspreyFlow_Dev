@@ -74,7 +74,10 @@ def test_each_filter_narrows_by_its_own_rule() -> None:
 def test_the_name_order() -> None:
     by_name = people_matching(PEOPLE, PeopleQuery(order="name"))
     assert [p.name for p in by_name] == ["Admin", "Amir North", "Ben South", "cy West", "Zoe North"]
-    assert _ids(people_matching(PEOPLE, PeopleQuery(order="name", unit="unit-south"))) == ["p-ben", "p-cy"]
+    assert _ids(people_matching(PEOPLE, PeopleQuery(order="name", unit="unit-south"))) == [
+        "p-ben",
+        "p-cy",
+    ]
 
 
 class _Directory(FindsPeople):
@@ -111,13 +114,28 @@ def world() -> Any:
 
 def test_the_route_asks_the_adapter_with_the_filters(world: Any) -> None:
     client, directory, _ = world
-    response = client.get("/v1/admin/people", params={"unit": "unit-north", "status": "invited", "order": "name", "name": "a", "role": "data_engineer"})
+    response = client.get(
+        "/v1/admin/people",
+        params={
+            "unit": "unit-north",
+            "status": "invited",
+            "order": "name",
+            "name": "a",
+            "role": "data_engineer",
+        },
+    )
     assert response.status_code == 200
     assert [p["id"] for p in response.json()] == ["p-amir"]
-    assert directory.asked == [PeopleQuery(name="a", unit="unit-north", role="data_engineer", status="invited", order="name")]
+    assert directory.asked == [
+        PeopleQuery(
+            name="a", unit="unit-north", role="data_engineer", status="invited", order="name"
+        )
+    ]
     directory.asked.clear()
     assert [p["id"] for p in client.get("/v1/admin/people").json()] == _ids(PEOPLE)
-    assert directory.asked == [PeopleQuery()], "no filter: the adapter is asked for everyone it holds"
+    assert directory.asked == [PeopleQuery()], (
+        "no filter: the adapter is asked for everyone it holds"
+    )
 
 
 FILTERS = ["name=north", "unit=unit-north", "role=analyst", "status=active", "order=name"]
@@ -141,7 +159,12 @@ def test_a_filtered_answer_is_never_wider_than_the_readers_own(world: Any) -> No
         "status": ["active", "invited", "disabled"],
     }
     singles = [{k: v} for k, vs in values.items() for v in vs]
-    pairs = [{a: x, b: y} for a, b in itertools.combinations(values, 2) for x in values[a] for y in values[b]]
+    pairs = [
+        {a: x, b: y}
+        for a, b in itertools.combinations(values, 2)
+        for x in values[a]
+        for y in values[b]
+    ]
     for params in singles + pairs:
         answer = client.get("/v1/admin/people", params=params)
         assert answer.status_code == 200, params

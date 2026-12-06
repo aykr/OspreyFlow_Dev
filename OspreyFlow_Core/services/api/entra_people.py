@@ -73,6 +73,7 @@ from .custom_roles import PEOPLE_LOCK, people_managers, rights_on
 from .identity_admin import (
     CredentialCheck,
     DashboardExistsError,
+    FindsPeople,
     IdentityAdminRefused,
     PersonActionRefused,
     PersonExistsError,
@@ -902,7 +903,7 @@ class EntraPeopleStore:
         return _person(row, self.by_administrator)
 
 
-class EntraPeopleAdmin:
+class EntraPeopleAdmin(FindsPeople):
     """Admin › People's calls on Entra ID sign-in, answering what `IdentityAdmin` answers on
     Keycloak (the routes call either): roles and *Disable* written to the deployment's own store,
     everything Entra holds refused in words."""

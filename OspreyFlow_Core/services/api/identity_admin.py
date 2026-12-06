@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 import secrets
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
@@ -217,6 +217,61 @@ def codes_kept(asked: Iterable[str], held: Iterable[str], givable: Iterable[str]
     return list(dict.fromkeys([*asked, *(c for c in held if c not in mine)]))
 
 
+PersonStatus = Literal["active", "invited", "disabled"]
+PeopleOrder = Literal["username", "name"]
+
+
+@dataclass(frozen=True)
+class PeopleQuery:
+    """Admin › People's Filter and order (the conductor's ruling of 6 December 2026, 11:07; ADR-152
+    decision 5: the page filters and sorts nothing): a part of the name or sign-in name, a unit, a
+    role or grant the person holds, a status, and the order. Empty is no filter."""
+
+    name: str = ""
+    unit: str = ""
+    role: str = ""
+    status: PersonStatus | None = None
+    order: PeopleOrder = "username"
+
+
+def status_of(person: PersonAccount) -> PersonStatus:
+    """One word for an account: disabled whatever else; invited while a password is to be set or
+    they have not yet signed in; otherwise active."""
+    if not person.enabled:
+        return "disabled"
+    return "invited" if person.must_set_password or not person.signed_in else "active"
+
+
+def people_matching(people: Sequence[PersonAccount], query: PeopleQuery) -> list[PersonAccount]:
+    """The adapters' one rule for `PeopleQuery`, applied to what the adapter itself read, so it can
+    never name a person its read leaves out: the name in any case over the name or sign-in name,
+    the unit and the role exactly, the status by `status_of`; then the order asked."""
+    wanted = query.name.strip().casefold()
+    found = [
+        p
+        for p in people
+        if (not wanted or wanted in p.name.casefold() or wanted in p.username.casefold())
+        and (not query.unit or p.org_unit == query.unit)
+        and (not query.role or query.role in p.roles)
+        and (query.status is None or status_of(p) == query.status)
+    ]
+    if query.order == "name":
+        found.sort(key=lambda p: (p.name.casefold(), p.username))
+    return found
+
+
+class FindsPeople:
+    """`find_people`, for an adapter whose directory has no query of its own (Keycloak's users are
+    read whole, as the lock-out needs them; the Entra ID store's rows the same; a query by unit is
+    0.7.6, ADR-145 Amendment 24 point 5): the adapter narrows its own read."""
+
+    async def list_people(self) -> list[PersonAccount]:
+        raise NotImplementedError
+
+    async def find_people(self, query: PeopleQuery) -> list[PersonAccount]:
+        return people_matching(await self.list_people(), query)
+
+
 class PeopleDirectory(Protocol):
     """What Admin › People's routes call: `IdentityAdmin` on Keycloak, and
     `entra_people.EntraPeopleAdmin` on Entra ID sign-in (ADR-148 Amendment 8), which refuses in
@@ -226,6 +281,7 @@ class PeopleDirectory(Protocol):
     async def reachable(self) -> None: ...
     async def credential_check(self) -> CredentialCheck: ...
     async def list_people(self) -> list[PersonAccount]: ...
+    async def find_people(self, query: PeopleQuery) -> list[PersonAccount]: ...
     async def set_roles(self, user_id: str, roles: list[str]) -> PersonAccount: ...
     async def invite(self, invite: InviteInput) -> SignInDelivery: ...
     async def set_access(
@@ -247,7 +303,7 @@ class PeopleDirectory(Protocol):
     async def delete_dashboard(self, client_id: str) -> None: ...
 
 
-class IdentityAdmin:
+class IdentityAdmin(FindsPeople):
     """One per process, beside the `PrincipalResolver`; closed with it."""
 
     def __init__(

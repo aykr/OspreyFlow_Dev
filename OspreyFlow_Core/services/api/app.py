@@ -861,7 +861,10 @@ from .identity_admin import (
     IdentityAdminRefused,
     NoSuchDashboard,
     PeopleDirectory,
+    PeopleOrder,
+    PeopleQuery,
     PersonActionRefused,
+    PersonStatus,
     PersonExistsError,
     UnknownRoleError,
     allowed_role,
@@ -19336,11 +19339,25 @@ async def reject_held_rows(
 
 @app.get("/v1/admin/people", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
 async def list_people_route(
-    principal: PrincipalDep, identity_admin: IdentityAdminDep, audit: AuditDep
+    principal: PrincipalDep,
+    identity_admin: IdentityAdminDep,
+    audit: AuditDep,
+    name: Annotated[str, Query(max_length=200)] = "",
+    unit: Annotated[str, Query(max_length=200)] = "",
+    role: Annotated[str, Query(max_length=200)] = "",
+    status: PersonStatus | None = None,
+    order: PeopleOrder = "username",
 ) -> list[PersonAccount]:
-    """Every person in the realm with their roles, clearance and unit — never a service account."""
-    people = await identity_admin.list_people()
-    await audit.record(principal=principal, action="list_people", resolved_query={},
+    """Every person in the realm with their roles, clearance and unit — never a service account.
+    Admin › People's Filter and order (the conductor's ruling of 6 December 2026, 11:07; ADR-152
+    decision 5): a part of the name or sign-in name, a unit, a role, a status (active, invited,
+    disabled), and `order=name`, each narrowed by the identity adapter over its own read
+    (`find_people`), never here."""
+    query = PeopleQuery(name=name, unit=unit, role=role, status=status, order=order)
+    people = await identity_admin.find_people(query)
+    asked = {k: v for k, v in (("name", name), ("unit", unit), ("role", role), ("status", status),
+             ("order", order if order != "username" else None)) if v}  # fmt: skip
+    await audit.record(principal=principal, action="list_people", resolved_query=asked,
                        result_cardinality=len(people))  # fmt: skip
     return people
 
