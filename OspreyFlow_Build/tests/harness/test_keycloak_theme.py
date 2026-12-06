@@ -138,8 +138,10 @@ def test_the_card_uses_the_handoffs_words() -> None:
     assert messages["usernameOrEmail"] == "Email or username"
     assert messages["doForgotPassword"] == "Forgot password?"
     assert messages["emailForgotTitle"] == "Reset your password"
+    # FC17 part 3 (R102): no product named. The apostrophe is doubled as MessageFormat needs, and
+    # Keycloak shows one.
     assert messages["emailInstruction"] == (
-        "For OspreyFlow accounts only. If you sign in through your organisation, reset your password there instead."
+        "For this service''s accounts only. If you sign in through your organisation, reset your password there instead."
     )
     assert messages["backToLogin"] == "Back to sign in"
 
@@ -148,19 +150,19 @@ def test_a_refused_sign_in_names_the_lock_and_a_way_back_that_this_deployment_ha
     """ADR-115 decisions 5 and 6: the lock-out the copy names is the realm's (5 failures, 15
     minutes); "reset your password" only where a mail server can send the link."""
     assert _messages(reset_by_email=True)["invalidUserMessage"] == (
-        "That email or username and password do not match an OspreyFlow account. Check for typos, or "
+        "That email or username and password do not match an account. Check for typos, or "
         "reset your password. Five failed attempts lock the account for 15 minutes."
     )
     assert _messages(reset_by_email=False)["invalidUserMessage"] == (
-        "That email or username and password do not match an OspreyFlow account. Check for typos, or "
-        "ask your OspreyFlow administrator to reset your sign-in. Five failed attempts lock the account "
+        "That email or username and password do not match an account. Check for typos, or "
+        "ask your administrator to reset your sign-in. Five failed attempts lock the account "
         "for 15 minutes."
     )
 
 
 def test_check_your_email_never_says_whether_the_account_exists_and_names_the_expiry() -> None:
     sent = _messages(reset_by_email=True)["emailSentMessage"]
-    assert sent.startswith("If an OspreyFlow account matches what you entered, a reset link is on its way")
+    assert sent.startswith("If an account matches what you entered, a reset link is on its way")
     assert "It expires in 30 minutes." in sent
 
 
@@ -455,3 +457,14 @@ def test_the_wordmark_is_the_picture_and_the_realms_name_is_what_is_read() -> No
     title = match.group(1)
     assert '<span aria-hidden="true"><b>Osprey</b>Flow</span>' in title
     assert '<span class="osprey-visually-hidden">{0}</span>' in title
+
+
+def test_the_sign_in_words_name_no_product_under_either_brand() -> None:
+    """FC17 part 3 (R102: no hard-coded product name in what a person reads). The sign-in page's
+    messages say "this service", "an account" and "your administrator" under the OspreyFlow brand
+    as under GOV.UK's; the product's name is only the wordmark's picture, hidden from a screen
+    reader. Red with "For OspreyFlow accounts only." left in."""
+    messages = _theme()["login/messages/messages_en.properties"]
+    picture = '<span aria-hidden="true"><b>Osprey</b>Flow</span>'
+    assert "OspreyFlow" not in messages.replace(picture, "")
+
