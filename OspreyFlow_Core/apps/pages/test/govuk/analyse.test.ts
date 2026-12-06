@@ -349,8 +349,16 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
   // FC3 (R97; the conductor's C-2108): Ask AI's Try link opens this panel with `&via=ai`, and the tool's answer is labelled for where the
   // question came from. `via=ai` changes only the label: never the cap, the steps or a check.
   const VIA_LABEL = "Asked through AI. AI named these two items; the route below is worked out by the tool, not the model.";
+  // The FC3 review, S2: the label is true only for a pair among the latest answer's own Try pairs for this reader and case. This answer
+  // cites Ryan, the phone and Callum: its pairs are Ryan to the phone, Ryan to Callum, the phone to Callum.
+  const answerCiting = (ids: string[][]) => ({
+    id: "q-cites", author: "acct-reader", author_name: null, question: "Who called the phone?", answer: "Named [G-1].", citations: [], candidates: [], unplaced: 0,
+    created_at: "2026-11-05T09:00:00Z", graph_citations: ids.map((node_ids, i) => ({ number: i + 1, label: `[G-${i + 1}]`, node_ids, link_ids: [], about: "named" })),
+    engine: "local", model: "m", read: null, search_citations: [],
+  });
+  const ASKED = { questions: { [CASE]: [answerCiting([["n-ryan", "n-phone"], ["n-callum"]])] } };
   it("AN12: with via=ai the tool's answer is labelled Asked through AI, above it; the same address without it has no label; the call is the same", async () => {
-    const w = await world();
+    const w = await world(["investigate"], "viewer", ASKED);
     const via = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
     expect(words(via?.querySelector("[data-analyse-via]"))).toBe(VIA_LABEL);
     const label = via?.querySelector("[data-analyse-via]");
@@ -373,7 +381,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
   });
 
   it("AN13: with via=ai, a pair the reader cannot read, a step not offered or a refusal of the paths route gets the tool's own words, never the label", { timeout: 30_000 }, async () => {
-    const w = await world();
+    const w = await world(["investigate"], "viewer", ASKED);
     // An item not among the graph's members as this reader is sent them: the panel's own check, nothing asked.
     const unread = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-kestrel&steps=6&via=ai`)).d);
     expect(words(unread?.querySelector("[data-analyse-problem]"))).not.toBe("");
@@ -383,7 +391,7 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(pathCalls(w)).toEqual([]);
     // The route's own refusal (the reader without the right at the route, or the case gone): said as the tool says it, unlabelled.
     for (const status of [403, 404]) {
-      const refused = await world(["investigate"], "viewer", { paths_answer: { status, body: { detail: "refused" } } });
+      const refused = await world(["investigate"], "viewer", { ...ASKED, paths_answer: { status, body: { detail: "refused" } } });
       const panel = panelOf((await open(refused, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
       expect(words(panel?.querySelector("[data-analyse-problem]")), String(status)).not.toBe("");
       expect(panel?.querySelector("[data-analyse-via]"), String(status)).toBeNull();
@@ -391,5 +399,24 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     // A reader without investigate is told the right, as without via.
     const viewer = panelOf((await open(await world(["read_cases"]), `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
     expect(viewer?.querySelector("[data-analyse-via]")).toBeNull();
+  });
+
+  it("AN14: a hand-made via=ai address whose pair is not among the latest answer's own Try pairs gets the tool's answer unlabelled", { timeout: 30_000 }, async () => {
+    const w = await world(["investigate"], "viewer", ASKED);
+    // The handset is not cited; the phone to Ryan is not offered that way round: each answered by the tool, no label.
+    for (const pair of ["source=n-handset&target=n-phone", "source=n-phone&target=n-ryan"]) {
+      const panel = panelOf((await open(w, `${GRAPH}&analyse=connected&${pair}&steps=6&via=ai`)).d);
+      expect(words(panel?.querySelector("[data-analyse-said]")), pair).not.toBe("");
+      expect(panel?.querySelector("[data-analyse-via]") === null, pair).toBe(true);
+    }
+    // No conversation at all: no label.
+    const none = await world(["investigate"], "viewer");
+    const bare = panelOf((await open(none, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
+    expect(words(bare?.querySelector("[data-analyse-said]"))).toBe("2 steps, shown on the graph:");
+    expect(bare?.querySelector("[data-analyse-via]") === null, "no conversation").toBe(true);
+    // An older answer's pair is not the latest's: no label.
+    const older = await world(["investigate"], "viewer", { questions: { [CASE]: [answerCiting([["n-ryan", "n-phone"]]), answerCiting([["n-callum", "n-handset"]])] } });
+    const was = panelOf((await open(older, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
+    expect(was?.querySelector("[data-analyse-via]") === null, "an older answer's pair").toBe(true);
   });
 });

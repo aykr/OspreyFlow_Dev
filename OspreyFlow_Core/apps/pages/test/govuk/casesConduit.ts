@@ -235,6 +235,8 @@ export interface CasesConduitOptions {
   members?: Record<string, { nodes: unknown[]; edges: unknown[] }>;
   /** FC2: the routes `POST …/paths` finds, by `source>target`, each a `Path` (`nodes`, `edges`, `length`), shortest first. */
   paths?: Record<string, unknown[]>;
+  /** FC3 (the review's S2): each case's conversation as `GET …/questions` answers it (a list of `QuestionAnswer`). None: empty. */
+  questions?: Record<string, unknown[]>;
   /** FC2: each body the paths route was sent, as text. */
   paths_calls?: string[];
   /** The review of FC2 (M3, S2): an answer for the members route, or for the paths route, once its gates have passed. */
@@ -635,18 +637,22 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
     // `require_right(Right.INVESTIGATE)`; the review of FC2, M2: `read_cases` is refused, as the real routes refuse it), then the case
     // at Viewer, then, for paths, `PathRequest`: `max_hops` 1 to 8, `k` 1 to 10; a body FastAPI cannot read is its 422. Each answers
     // what the options hold, nothing invented.
-    const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths)$/.exec(path);
+    // FC3 (the review's S2): the case's conversation (`GET …/questions`), as `app.py`'s `list_questions_route` declares it:
+    // `investigate`, then the case at Viewer; its answers are the options', nothing invented.
+    const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths|questions)$/.exec(path);
     if (analyseRoute) {
       const caseId = analyseRoute[1] as string;
       const route = analyseRoute[2] as string;
       if (route === "working-set/members" && method !== "GET") return send(405, { detail: "Method Not Allowed" });
       if (route === "paths" && method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      if (route === "questions" && method !== "GET") return send(405, { detail: "Method Not Allowed" });
       const reader = bearerOf();
       if (reader === undefined) return;
       if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
       const found = cases.find((c) => c.id === caseId);
       if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
       if (route === "working-set/members") return canned(options.members_answer, false, () => send(200, options.members?.[caseId] ?? { nodes: [], edges: [] }));
+      if (route === "questions") return send(200, options.questions?.[caseId] ?? []);
       if (options.paths_answer) return send(options.paths_answer.status, options.paths_answer.body);
       let given: unknown;
       try {
