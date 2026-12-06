@@ -222,8 +222,35 @@ def test_the_app_walk_finds_a_second_caller_planted_in_another_route() -> None:
         "    await service.answer('i', 'q', p, ['d'])\n",
         "async def ask_model_route(purposes: 'CasePurposeService'):\n"
         "    await purposes.answer('i', 'q', p, ['d'])\n",
+        # The FS5 recheck, M2-R: the getter's own shape, and app.py's inline dependencies.
+        "async def ask_model_route(request):\n"
+        "    svc = getattr(request.app.state, \"case_purpose\", None)\n"
+        "    await svc.answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(request):\n"
+        "    await getattr(request.app.state, \"case_purpose\").answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(\n"
+        "    purposes: Annotated[CasePurposeService, Depends(get_case_purpose)],\n"
+        "):\n"
+        "    await purposes.answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(\n"
+        "    purposes: typing.Annotated['CasePurposeService', Depends(get_case_purpose)],\n"
+        "):\n"
+        "    await purposes.answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(purposes: CasePurposeService | None = None):\n"
+        "    await purposes.answer('i', 'q', p, ['d'])\n",
     ],
-    ids=["app-state", "dependency-named-otherwise", "get-call", "bound-local", "string-type"],
+    ids=[
+        "app-state",
+        "dependency-named-otherwise",
+        "get-call",
+        "bound-local",
+        "string-type",
+        "getattr-bound-local",
+        "getattr-inline",
+        "annotated",
+        "annotated-qualified-string",
+        "optional-union",
+    ],
 )
 def test_the_app_walk_finds_each_real_shape_of_a_second_caller(shape: str) -> None:
     """Rule 15's second paragraph: the plant takes the shapes the code really uses (the FS5 review,
@@ -240,8 +267,14 @@ def test_the_app_walk_finds_each_real_shape_of_a_second_caller(shape: str) -> No
     [
         "async def age(app):\n    await app.state.case_purpose.answer('i', 'q', p, ['d'])\n",
         "def wire(request):\n    return get_case_purpose(request)\n",
+        # The FS5 recheck, M2-R: the getter's own shape, from another module.
+        "async def age(app):\n"
+        "    await getattr(app.state, \"case_purpose\").answer('i', 'q', p, ['d'])\n",
+        "async def age(app):\n"
+        "    svc = getattr(app.state, \"case_purpose\", None)\n"
+        "    await svc.answer('i', 'q', p, ['d'])\n",
     ],
-    ids=["app-state", "dependency"],
+    ids=["app-state", "dependency", "getattr-inline", "getattr-bound-local"],
 )
 def test_the_reach_walk_finds_a_module_that_reaches_the_service_without_an_import(
     tmp_path: Path, source: str
