@@ -22301,7 +22301,10 @@ async def _dashboard_exists(request: Request, exc: DashboardExistsError) -> JSON
 
 
 @app.get("/v1/me")
-async def me_route(principal: PrincipalDep) -> MeResponse:
+async def me_route(
+    principal: PrincipalDep,
+    welcome: Annotated[welcome_module.WelcomeStore | None, Depends(get_welcome)],
+) -> MeResponse:
     """ADR-148 Amendment 8: the signed-in person's own principal, as `principal_auth` resolved it,
     which the Glass shows and gates its places on, never a claim of the token (on Entra ID a token's
     `roles` are app roles, not ours). Their own fields only: no other person's, and no count."""
@@ -22311,6 +22314,8 @@ async def me_route(principal: PrincipalDep) -> MeResponse:
         org_unit=principal.org_unit,
         roles=list(principal.roles),
         receivable_handling_codes=list(principal.receivable_handling_codes),
+        # FC16: their own Welcome flag, so the home page needs no read of its own.
+        welcome_seen=None if welcome is None else await welcome.seen_at(principal.id) is not None,
     )
 
 

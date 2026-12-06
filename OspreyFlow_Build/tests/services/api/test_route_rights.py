@@ -753,6 +753,8 @@ def test_a_person_from_the_organisation_with_no_role_reads_nothing_on_any_route(
     assert answered["me_route"] == {
         "id": "from-the-organisation", "clearance": claims["clearance"],
         "org_unit": claims["org_unit"], "roles": [], "receivable_handling_codes": [],
+        # FC16: their own Welcome flag, nobody else's.
+        "welcome_seen": False,
     }  # fmt: skip
 
 

@@ -257,6 +257,9 @@ class MeResponse(BaseModel):
     org_unit: str
     roles: list[str]
     receivable_handling_codes: list[str]
+    #: FC16 (R100): whether they have seen the Welcome page; `None` when it cannot be read, and the
+    #: home page then sends no one to it.
+    welcome_seen: bool | None = None
 
 
 class RightsResponse(BaseModel):
