@@ -61,6 +61,7 @@ from schemas.appearance import (
 )
 from schemas.domain import BUILT_IN_GRADING_SCHEMES, GradingSchemeAnswer
 from schemas.mapconfig import MapConfig, MapProvider
+from schemas.model_catalogue import Job, load_catalogue
 from schemas.sources import (
     ATHENA_NAME,
     AWS_REGION,
@@ -258,32 +259,32 @@ class ComponentsConfig(BaseModel):
     )
 
 
-#: `06_DECISIONS.md` ADR-095: the models a deployment may choose for analysts' work, each pinned to
-#: its Ollama manifest id (the first 12 hex characters `ollama list` shows), so the pull can
-#: verify it (ADR-020). A model is added by adding it here, with its pin, and to ADR-095's table.
-EXTRACTION_MODELS: dict[str, str] = {
-    "qwen2.5:7b-instruct": "845dbda0ea48",
-    "qwen2.5:14b-instruct": "7cdf5a0187d5",
-}
-VISION_MODELS: dict[str, str] = {"moondream:1.8b-v2-q4_K_M": "c865c80afc38"}
-EMBEDDING_MODELS: dict[str, str] = {"all-minilm:22m-l6-v2-fp16": "1b226e2802db"}
-#: Served by the whisper container, pinned by its image, not by Ollama.
-TRANSCRIPTION_MODELS: tuple[str, ...] = ("Systran/faster-whisper-tiny.en",)
-#: The Hugging Face commit each transcription model is fetched at (`06_DECISIONS.md` ADR-020's
-#: Stage 2 addendum names the same commit). The `whisper-models` job checks the snapshot it holds is
-#: this one and refuses to start otherwise, as the Ollama pull does with a manifest id
-#: (`harness/render.py`, `_whisper_download_script`). Held to the licence register's pin by
-#: `tests/licence_check/test_register.py`.
-TRANSCRIPTION_MODEL_REVISIONS: dict[str, str] = {
-    "Systran/faster-whisper-tiny.en": "0d3d19a32d3338f10357c0889762bd8d64bbdeba",
-}
+#: `06_DECISIONS.md` ADR-095 Amendment 3: the models a deployment may choose for analysts' work are
+#: the model catalogue's (`schemas/model_catalogue.yaml`), each pinned to its Ollama manifest id
+#: (the first 12 hex characters `ollama list` shows) or its Hugging Face commit, so the pull can
+#: verify it (ADR-020). A model is added by adding it to the catalogue, never here: these tables are
+#: the catalogue's, read once, by job.
+_CATALOGUE = load_catalogue()
+EXTRACTION_MODELS: dict[str, str] = _CATALOGUE.pins("extraction")
+VISION_MODELS: dict[str, str] = _CATALOGUE.pins("vision")
+EMBEDDING_MODELS: dict[str, str] = _CATALOGUE.pins("embedding")
+#: Served by the whisper container, pinned by its Hugging Face commit, not by Ollama.
+TRANSCRIPTION_MODELS: tuple[str, ...] = tuple(_CATALOGUE.pins("transcription"))
+#: The Hugging Face commit each transcription model is fetched at. The `whisper-models` job checks the
+#: snapshot it holds is this one and refuses to start otherwise, as the Ollama pull does with a
+#: manifest id (`harness/render.py`, `_whisper_download_script`). Held to the licence register's pin
+#: by `tests/licence_check/test_register.py` and `tests/schemas/test_model_catalogue.py`.
+TRANSCRIPTION_MODEL_REVISIONS: dict[str, str] = _CATALOGUE.pins("transcription")
 
-ExtractionModel = Literal["qwen2.5:7b-instruct", "qwen2.5:14b-instruct"]
-#: ADR-135 Amendment 1 decision 3: the extraction model on an NVIDIA GPU when none is named.
-GPU_EXTRACTION_MODEL: ExtractionModel = "qwen2.5:14b-instruct"
-VisionModel = Literal["moondream:1.8b-v2-q4_K_M"]
-EmbeddingModel = Literal["all-minilm:22m-l6-v2-fp16"]
-TranscriptionModel = Literal["Systran/faster-whisper-tiny.en"]
+#: A model's name, checked against the catalogue for its job where a setting names it
+#: (`ModelsConfig._in_the_catalogue`), not by a type: a catalogue change needs no code change.
+ExtractionModel = str
+VisionModel = str
+EmbeddingModel = str
+TranscriptionModel = str
+#: ADR-135 Amendment 1 decision 3: the extraction model on an NVIDIA GPU when none is named (the
+#: catalogue's `gpu_defaults`).
+GPU_EXTRACTION_MODEL: str = _CATALOGUE.gpu_defaults["extraction"]
 
 #: The context an extraction model is served with (ADR-095 decision 2), in tokens: room for a long
 #: email whole; a longer text is read in windows rather than cut inside the model.
@@ -722,22 +723,25 @@ class ModelsConfig(BaseModel):
         "A role not named runs on `local` (for the single `provider`, on it).",
     )
     extraction: ExtractionModel = Field(
-        default="qwen2.5:7b-instruct",
-        description="ADR-095: the local model that extracts entities from text. Default: "
-        "qwen2.5:7b-instruct, the model the product ships with; with resources.gpu: nvidia and "
-        "this not named, qwen2.5:14b-instruct (ADR-135 Amendment 1).",
+        default=_CATALOGUE.defaults["extraction"],
+        description="ADR-095: the local model that extracts entities from text, one the model "
+        "catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: "
+        "nvidia and this not named, the catalogue's GPU default (ADR-135 Amendment 1).",
     )
     vision: VisionModel = Field(
-        default="moondream:1.8b-v2-q4_K_M",
-        description="ADR-095: the local model that describes an image and reads its text.",
+        default=_CATALOGUE.defaults["vision"],
+        description="ADR-095: the local model that describes an image and reads its text, one the "
+        "model catalogue gives the job. Default: the catalogue's.",
     )
     transcription: TranscriptionModel = Field(
-        default="Systran/faster-whisper-tiny.en",
-        description="ADR-095: the local model that transcribes a video's speech.",
+        default=_CATALOGUE.defaults["transcription"],
+        description="ADR-095: the local model that transcribes a video's speech, one the model "
+        "catalogue gives the job. Default: the catalogue's.",
     )
     embedding: EmbeddingModel = Field(
-        default="all-minilm:22m-l6-v2-fp16",
-        description="ADR-095: the local model that turns text into vectors.",
+        default=_CATALOGUE.defaults["embedding"],
+        description="ADR-095: the local model that turns text into vectors, one the model "
+        "catalogue gives the job. Default: the catalogue's.",
     )
     #: ADR-135 Amendments 5 and 6 (P12 part 2): which engine runs `ModelPort.extract`. Deep read is
     #: the LiteLLM adapter; Laurium is its own service, rendered only when chosen, on
@@ -751,6 +755,17 @@ class ModelsConfig(BaseModel):
         "laurium (its own service, every call through the gateway). Left unset: laurium on "
         "cloud-platform (its preset), deep_read on every other profile.",
     )
+
+    @field_validator("extraction", "vision", "transcription", "embedding")
+    @classmethod
+    def _in_the_catalogue(cls, name: str, info: ValidationInfo) -> str:
+        """ADR-095 Amendment 3: a model the catalogue holds, for a job it can do; else refused in
+        words, naming the catalogue."""
+        job: Job = info.field_name  # type: ignore[assignment]
+        problem = _CATALOGUE.refusal(name, job)
+        if problem is not None:
+            raise ValueError(problem)
+        return name
 
     @property
     def enabled_providers(self) -> list[ModelProviderConfig]:
@@ -2465,8 +2480,8 @@ class OspreyConfig(BaseModel):
     @property
     def extraction_model(self) -> str:
         """ADR-135 Amendment 1 decision 3: the extraction model the deployment runs. Named in
-        `models.extraction`, that one always; else `qwen2.5:14b-instruct` on an NVIDIA GPU and the
-        shipped `qwen2.5:7b-instruct` without one. "Named" is the key being in the file
+        `models.extraction`, that one always; else the model catalogue's GPU default on an NVIDIA GPU
+        and its default without one (ADR-095 Amendment 3). "Named" is the key being in the file
         (`model_fields_set`), not its value, so a GPU deployment that names the 7b keeps it. The
         render, the pull and `start --build` read this, never `models.extraction` itself."""
         if "extraction" in self.models.model_fields_set or self.resources.gpu != "nvidia":

@@ -93,21 +93,21 @@ export type Region = string | null;
  */
 export type Providers = ModelProviderConfig[];
 /**
- * ADR-095: the local model that extracts entities from text. Default: qwen2.5:7b-instruct, the model the product ships with; with resources.gpu: nvidia and this not named, qwen2.5:14b-instruct (ADR-135 Amendment 1).
+ * ADR-095: the local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default (ADR-135 Amendment 1).
  */
-export type Extraction = "qwen2.5:7b-instruct" | "qwen2.5:14b-instruct";
+export type Extraction = string;
 /**
- * ADR-095: the local model that describes an image and reads its text.
+ * ADR-095: the local model that describes an image and reads its text, one the model catalogue gives the job. Default: the catalogue's.
  */
-export type Vision = "moondream:1.8b-v2-q4_K_M";
+export type Vision = string;
 /**
- * ADR-095: the local model that transcribes a video's speech.
+ * ADR-095: the local model that transcribes a video's speech, one the model catalogue gives the job. Default: the catalogue's.
  */
-export type Transcription = "Systran/faster-whisper-tiny.en";
+export type Transcription = string;
 /**
- * ADR-095: the local model that turns text into vectors.
+ * ADR-095: the local model that turns text into vectors, one the model catalogue gives the job. Default: the catalogue's.
  */
-export type Embedding = "all-minilm:22m-l6-v2-fp16";
+export type Embedding = string;
 /**
  * ADR-135 Amendments 5 and 6: deep_read or, at profile: cloud-platform only, laurium (its own service, every call through the gateway). Left unset: laurium on cloud-platform (its preset), deep_read on every other profile.
  */

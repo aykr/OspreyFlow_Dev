@@ -113,8 +113,10 @@ def test_every_model_is_in_the_register_at_its_pin() -> None:
 def test_the_shipped_defaults_are_the_catalogues() -> None:
     catalogue = load_catalogue()
     models = ModelsConfig()
-    # Step 1 changes no behaviour: Ask runs on the extraction model, as before (R129 moves it in the swap).
-    assert models.ask == catalogue.defaults["ask"] == catalogue.defaults["extraction"]
+    # Step 1 changes no behaviour: Ask runs on the extraction model, as before. `models.ask` comes with
+    # Ask's own route (M step 4); R129's micro for Ask with the swap.
+    assert catalogue.defaults["ask"] == catalogue.defaults["extraction"]
+    assert catalogue.gpu_defaults["ask"] == catalogue.gpu_defaults["extraction"]
     assert models.extraction == catalogue.defaults["extraction"]
     assert models.vision == catalogue.defaults["vision"]
     assert models.embedding == catalogue.defaults["embedding"]
@@ -122,7 +124,7 @@ def test_the_shipped_defaults_are_the_catalogues() -> None:
     assert GPU_EXTRACTION_MODEL == catalogue.gpu_defaults["extraction"]
 
 
-@pytest.mark.parametrize("field", ["ask", "extraction", "vision", "embedding", "transcription"])
+@pytest.mark.parametrize("field", ["extraction", "vision", "embedding", "transcription"])
 def test_a_setting_off_the_catalogue_is_refused(field: str) -> None:
     with pytest.raises(ValidationError, match="not in the model catalogue"):
         ModelsConfig(**{field: "llama3.1:8b"})
@@ -131,7 +133,8 @@ def test_a_setting_off_the_catalogue_is_refused(field: str) -> None:
 @pytest.mark.parametrize(
     ("field", "model"),
     [
-        ("ask", "all-minilm:22m-l6-v2-fp16"),
+        ("embedding", "qwen2.5:7b-instruct"),
+        ("transcription", "moondream:1.8b-v2-q4_K_M"),
         ("extraction", "moondream:1.8b-v2-q4_K_M"),
         ("vision", "qwen2.5:7b-instruct"),
         ("extraction", "qwen2.5:0.5b-instruct"),

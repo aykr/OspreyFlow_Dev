@@ -41,8 +41,8 @@ decides; a release is refused while any is left, as it is while a live test is o
 and any other folder count, `node_modules` and `.venv` left out); `harness/**/*.py` (the `ServiceImage`
 list, every `*_IMAGE` constant); `harness/`, `cli/**` and `scripts/*.py` for each `docker run` list
 that names an image literal (the disk probe's `alpine`); `providers/*.yaml`; and the named files
-(`NAMED_FILES`). Also read: the Ollama pull script in `harness/render.py`, the closed model
-lists in `packages/schemas/deployment.py`, CI's pipeline model in
+(`NAMED_FILES`). Also read: the Ollama pull script in `harness/render.py`, the model catalogue
+`packages/schemas/model_catalogue.yaml` (ADR-095 Amendment 3), CI's pipeline model in
 `packages/adapters/model_litellm/__init__.py`, the recogniser adapters' default models, the Stanza
 models' pin file, `packages/design/fonts.json`, the basemap build's regions and pinned planetiler,
 `osprey.yaml`'s map providers and `providers/*.yaml`. **Not read**, said here so it is not mistaken
@@ -235,7 +235,7 @@ def licence_passes(licence: str | None, test: str) -> bool:
 #: Named files, relative to the product folder. A missing one is an error, never an empty answer.
 NAMED_FILES = (
     "osprey.yaml",
-    "packages/schemas/deployment.py",
+    "packages/schemas/model_catalogue.yaml",
     "packages/adapters/model_litellm/__init__.py",
     "packages/design/fonts.json",
     "apps/pages/package.json",
@@ -433,13 +433,16 @@ def _weights(sources: dict[str, str]) -> list[tuple[str, str, str]]:
         r"pull_and_verify ([A-Za-z0-9_.:/-]+) ([0-9a-f]{12})\b", render
     ):
         found.append((model, manifest, "harness/render.py"))
-    deployment = "packages/schemas/deployment.py"
-    tree = ast.parse(sources[deployment])
-    for table in ("EXTRACTION_MODELS", "VISION_MODELS", "EMBEDDING_MODELS"):
-        found += [(m, i, deployment) for m, i in _dict_of_strings(tree, table).items()]
-    revisions = _dict_of_strings(tree, "TRANSCRIPTION_MODEL_REVISIONS")
-    for model in _strings_of(tree, "TRANSCRIPTION_MODELS"):
-        found.append((model, revisions.get(model, "none"), deployment))
+    # ADR-095 Amendment 3: every model a deployment may use, and the conformance and CI models, at
+    # its pin, from the one catalogue; read as plain YAML, so a malformed entry still names what it
+    # can (the schema's own reader refuses it elsewhere).
+    catalogue = "packages/schemas/model_catalogue.yaml"
+    document = yaml.safe_load(sources[catalogue]) or {}
+    for entry in document.get("models") or []:
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if isinstance(name, str):
+            pin = entry.get("digest")
+            found.append((name, pin if isinstance(pin, str) else "none", catalogue))
     # Stanza: the language the image's build downloads, pinned by the hash file it checks against.
     ner = sources["services/ner/Dockerfile"]
     for language in re.findall(r"stanza\.download\(\s*'(\w+)'", ner):

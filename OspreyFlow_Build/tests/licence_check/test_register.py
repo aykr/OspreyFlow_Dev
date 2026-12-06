@@ -210,12 +210,17 @@ def test_a_new_pulled_model_is_flagged(
 def test_a_new_model_in_a_closed_model_list_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
-    key = "packages/schemas/deployment.py"
+    # ADR-095 Amendment 3: the closed list is the model catalogue; a model added to it, in the shape
+    # the catalogue holds one, with no register row is flagged.
+    key = "packages/schemas/model_catalogue.yaml"
     sources[key] = sources[key].replace(
-        '"qwen2.5:14b-instruct": "7cdf5a0187d5",',
-        '"qwen2.5:14b-instruct": "7cdf5a0187d5",\n    "newmodel:72b": "feedfacecafe",',
+        "\nmodels:\n",
+        "\nmodels:\n  - name: newmodel:72b\n    source: ollama\n    digest: feedfacecafe\n"
+        "    download_bytes: 1\n    publisher: x\n    origin: x\n    licence: MIT\n"
+        "    jobs: [extraction]\n\n",
         1,
     )
+    assert "newmodel:72b" in sources[key], "the plant must land in the catalogue"
     found = _violations(reg, rows, sources)
     assert any("newmodel:72b" in v and "not in the register" in v for v in found), found
 

@@ -99,23 +99,22 @@ def test_no_service_uses_a_conformance_model() -> None:
 
 def test_the_choices_and_their_pins_are_one_list() -> None:
     """A model offered on the Models screen without a pin could not be verified, and a pin with no
-    choice is dead weight: the type and the table must agree."""
-    from typing import get_args
+    choice is dead weight. Since ADR-095 Amendment 3 both are the model catalogue's: a setting is
+    checked against the catalogue's models for its job (each with its pin), and the tables are read
+    from it (`tests/schemas/test_model_catalogue.py`). Here: a pinned choice is accepted, an unpinned
+    one refused, for every job."""
+    from schemas.deployment import EMBEDDING_MODELS, TRANSCRIPTION_MODELS, VISION_MODELS
 
-    from schemas.deployment import (
-        EMBEDDING_MODELS,
-        TRANSCRIPTION_MODELS,
-        VISION_MODELS,
-        EmbeddingModel,
-        ExtractionModel,
-        TranscriptionModel,
-        VisionModel,
-    )
-
-    assert set(get_args(ExtractionModel)) == set(EXTRACTION_MODELS)
-    assert set(get_args(VisionModel)) == set(VISION_MODELS)
-    assert set(get_args(TranscriptionModel)) == set(TRANSCRIPTION_MODELS)
-    assert set(get_args(EmbeddingModel)) == set(EMBEDDING_MODELS)
+    for field, table in (
+        ("extraction", EXTRACTION_MODELS),
+        ("vision", VISION_MODELS),
+        ("transcription", dict.fromkeys(TRANSCRIPTION_MODELS)),
+        ("embedding", EMBEDDING_MODELS),
+    ):
+        for name in table:
+            assert getattr(ModelsConfig(**{field: name}), field) == name
+        with pytest.raises(ValidationError):
+            ModelsConfig(**{field: "unpinned:1b"})
 
 
 def test_the_model_server_never_prunes_a_download_in_progress() -> None:
