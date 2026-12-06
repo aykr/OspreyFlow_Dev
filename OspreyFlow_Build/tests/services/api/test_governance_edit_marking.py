@@ -593,6 +593,28 @@ def test_a_restricted_code_for_another_units_rows_is_refused(world: SimpleNamesp
     _nothing_else_happened(world)
 
 
+def test_a_restricted_code_on_rows_a_column_may_put_in_another_unit_is_refused(
+    world: SimpleNamespace,
+) -> None:
+    """The M1 re-check's S1: the static unit is unit-1, but an owning-unit column may put a row in
+    any unit of `units`, here unit-2 as well, whose R rows the coded engineer could not read. Every
+    unit a cell may name must be theirs; with `units` theirs alone, R is taken."""
+    made = _register(world)
+    before = world.sources._sources[made["id"]]
+    columned = HANDLING | {
+        "handling_code": "R",
+        "units": ["unit-1", "unit-2"],
+        "handling_columns": {"owning_unit": "unit_col"},
+    }
+    response = _edit(world, made["id"], columned, who="coded")
+    assert response.status_code == 422, response.text
+    assert response.json()["problems"] == [RESTRICTED_WORDS]
+    assert world.sources._sources[made["id"]] == before
+    _nothing_else_happened(world)
+    own = _edit(world, made["id"], columned | {"units": ["unit-1"]}, who="coded")
+    assert own.status_code == 200, own.text
+
+
 def test_a_code_the_scheme_does_not_hold_is_refused(world: SimpleNamespace) -> None:
     made = _register(world)
     before = world.sources._sources[made["id"]]
