@@ -17,7 +17,8 @@
 {% else %}
 <h1>{{ words.title }}</h1>
 <p>{{ words.says }}</p>
-{% if view.rows.length == 0 %}{{ emptyState({ text: words.noFeeds, next: { text: words.noFeedsNext, href: view.loadHref } }) }}
+{% if view.rows.length == 0 and framePlaces and framePlaces.loadData %}{{ emptyState({ text: words.noFeeds, next: { text: words.noFeedsNext, href: view.loadHref } }) }}
+{% elif view.rows.length == 0 %}{{ emptyState({ text: words.noFeeds ~ " " ~ words.loadByEngineer }) }}
 {% else %}{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
 {% set rows = [] %}{% for row in view.rows %}{% set name %}{{ row.label }}{% if row.stopped %}<br><span>{{ row.stopped }}</span>{% endif %}{% endset %}
 {% set cells = [{ html: name }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}

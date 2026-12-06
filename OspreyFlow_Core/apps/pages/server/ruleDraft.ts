@@ -2,7 +2,8 @@
  * A new rule's frame, and its draft saved and reopened, on the Rules and Monitoring page of the GOV.UK tree (slice RM2b1; ADR-146
  * decisions 3 and 8; ADR-133 decision 1; ADR-152 decisions 5, 6, 7 and 12; FUNCTIONS row `alert-rules`; scenario RU from RU39):
  *
- *   GET  /rules?case={case}&new=1                  the dataset, chosen first (a GET form)
+ *   GET  /rules?case={case}&new=1                  the frame on the case's one dataset; with more than one, the dataset chosen
+ *                                                  first from the case's own (a GET form) (ADR-146 Amendment 8; the owner's R109)
  *   GET  /rules?case={case}&new=1&dataset={id}     the frame: name, subject, severity, who its alerts reach, how it runs, its scope
  *   POST /rules?case={case}&new=1                  saved as a draft (`POST …/rules/drafts`), then a 303 to the draft
  *   GET  /rules?case={case}&draft={rule id}        the draft reopened, its dataset fixed
@@ -149,13 +150,16 @@ export async function newRuleGet(req: Request, res: Response, caseId: string): P
   if (conduit === undefined) return;
   const form = await readForm(conduit, caseId, res, settings);
   if (form === undefined) return;
-  if (datasetId === undefined) {
+  // ADR-146 Amendment 8 (R109): a rule started from a case watches the case's dataset without asking. The route offers only the case's own
+  // sources and composites (`GET …/rules/datasets`), so with one there is nothing to ask; with more than one, the choice is those.
+  const only = datasetId === undefined && form.offers.length === 1 ? form.offers[0] : undefined;
+  if (datasetId === undefined && only === undefined) {
     return draw(res, 200, {
       kind: "choose", caseId, action: RULES_PATH, back: rulesHref(caseId),
       offers: form.offers.map((o) => ({ value: o.id, label: o.name, hint: o.secondPerson ? DRAFT_WORDS.secondPerson : undefined })),
     });
   }
-  const offer = form.offers.find((o) => o.id === datasetId);
+  const offer = only ?? form.offers.find((o) => o.id === datasetId);
   if (offer === undefined) return notFound(res);
   drawFrame(res, 200, caseId, newRuleHref(caseId), offer, form.teams, { ...EMPTY_FRAME, subject: offer.subjects[0] ?? "" }, { problem: problemWords(req), isNew: true });
 }

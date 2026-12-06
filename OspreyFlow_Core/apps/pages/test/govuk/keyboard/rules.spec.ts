@@ -71,10 +71,12 @@ test.describe("what raises alerts with scripts", () => {
       expect(await stops(page)).toEqual([
         "a: Skip to main content",
         "a: Home",
-        "input: Search your cases", "button: Search",
+        "input: Search this case", "button: Search",
         "a: Your account", "button: Sign out",
         // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
         // alert rules current.
+        // R109: with a case chosen, the tree begins with a plain Change case.
+        "a: Change case",
         ...treeStops("case-rules", "rules-all"),
         "a: Write a new rule",
         // The final prototype's All alert rules: the filters folded under their summary (gap row 15).
@@ -168,9 +170,10 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Home",
           "a: Analyse networks",
           "a: Rules and alerts",
-          "input: Search your cases", "button: Search",
+          "input: Search this case", "button: Search",
           "a: Your account", "button: Sign out",
           // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
+          "a: Change case",
           ...treeStops("case-rulebook", null),
           "a: Download as BPMN",
           "a: Download as DMN",
@@ -208,16 +211,17 @@ test.describe("held rows with scripts (RM6)", () => {
         const first = "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC";
         const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
         const tree = treeStops("case-held", null);
-        expect(order.slice(0, 16 + tree.length)).toEqual([
+        expect(order.slice(0, 17 + tree.length)).toEqual([
           "a: Skip to main content",
           "a: Home",
           "a: Analyse networks",
           "a: Load data",
           "a: Rules and alerts",
           "a: Admin",
-          "input: Search your cases", "button: Search",
+          "input: Search this case", "button: Search",
           "a: Your account", "button: Sign out",
-          // Batch 9: Rules and alerts' tree, beside the held rows, no leaf current.
+          // Batch 9: Rules and alerts' tree, beside the held rows, no leaf current; R109: Change case first.
+          "a: Change case",
           ...tree,
           `textarea: Reason (required to reject): ${first}`,
           `button: Release and load: ${first}`,

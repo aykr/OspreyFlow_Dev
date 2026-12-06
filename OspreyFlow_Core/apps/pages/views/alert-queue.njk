@@ -52,9 +52,8 @@
 {% elif q.kind != "wrong" %}
 <p>{{ q.message }}</p>
 {% endif %}
-{% if q.kind == "table" or q.kind == "empty" or q.kind == "unreadable" or q.kind == "wrong" %}
-<p><a href="/alert-queue">{{ words.allCases }}</a></p>
-{% endif %}
+{#- R109 (B6, CASE-FLOW): the way to another case is the tree's plain Change case (`views/rulesAndAlertsNav.ts`), drawn with a case chosen,
+    so the queue no longer ends with a link to all cases of its own. -#}
 <p><a href="/">{{ words.back }}</a></p>
 {% endcall %}
 {% endblock %}

@@ -98,6 +98,9 @@ export const TIMELINE_WORDS = {
   noEvents: "This case has no dated events.",
   // REQ-040: the next step for a case with no dated events: its events come from the data loaded for it.
   noEventsNext: "Load data for this case",
+  /** R109: said in the link's place to a person whose rights do not open Load data ("dataset level features are for the data
+   * engineers"). */
+  loadByEngineer: "A data engineer loads data for this case in Load data.",
   // REQ-044: what a person without the right to investigate was doing.
   rightDoing: "see a case's timeline",
   unreadable: "This timeline could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",

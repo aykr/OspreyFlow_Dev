@@ -96,8 +96,14 @@ export interface PlaceTree {
   /** Over the tree, and over the page's heading (the walkthrough v0.4, step 1; gap row 13). */
   title: string;
   caption: string;
+  /** With a case chosen, a plain way to another case (the owner's R109): the list of cases the place chooses from, keeping whether the
+   * open or the closed alerts were shown. Absent with none chosen, when the page is itself that choice. */
+  change?: { text: string; href: string };
   groups: { heading: string; items: TreeItem[] }[];
 }
+
+/** R109: the words of the way to another case, said only with a case chosen ("Choose a case" is said only with none). */
+export const CHANGE_CASE = "Change case";
 
 /**
  * Which Reports leaves to draw: every served one (`"every-served"`, a page that reads no rights), or, on a Reports page, those the
@@ -136,5 +142,6 @@ export function placeTree(served: ReadonlySet<string>, caseId: string | null, cu
   })).filter((group) => group.items.length > 0);
   // The caption over the heading is the queue's alone, as the final prototype draws it (step 1; the G4-RA review's S-a).
   const queue = current === "alerts-open" || current === "alerts-closed";
-  return { label: RULES_AND_ALERTS_LABEL, title: RULES_AND_ALERTS_LABEL, caption: queue ? RULES_AND_ALERTS_LABEL : "", groups };
+  const change = caseId === null ? {} : { change: { text: CHANGE_CASE, href: current === "alerts-closed" ? "/alert-queue?status=closed" : "/alert-queue" } };
+  return { label: RULES_AND_ALERTS_LABEL, title: RULES_AND_ALERTS_LABEL, caption: queue ? RULES_AND_ALERTS_LABEL : "", ...change, groups };
 }

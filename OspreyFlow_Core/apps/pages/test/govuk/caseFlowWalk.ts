@@ -57,7 +57,7 @@ export async function ruleFromTheCase(page: Page, reach: Reach, base: string): P
   await expect(page.getByText("Which dataset does this rule watch?", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("main").getByText(/^Watches Harbour calls/)).toBeVisible();
   await expect(page.locator("main input[type=hidden][name=dataset]")).toHaveValue("ds-b4");
-  await expect(page.getByRole("textbox", { name: /Name/ })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /^Rule name/ })).toBeVisible();
 }
 
 /** CF4: on the case's alert queue, the navigation's search searches the case. */

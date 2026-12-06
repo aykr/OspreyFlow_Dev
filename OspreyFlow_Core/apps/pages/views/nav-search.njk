@@ -11,9 +11,12 @@
     Search is a secondary button. A GET form needs no script and gives a search an address. Each form is the page's search landmark,
     and carries `data-frame-search`, so a page family's own checks set it aside as the frame's (`test/support/caseBar.ts`). -#}
 {% from "ui/barSearch.njk" import barSearch %}
-{% if caseBar and caseBar.caseId %}{% set navError = form.errors["case-bar-q"] if (caseBar.searchHere and form and form.errors) else none %}<form class="app-nav-search" data-frame-search data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ caseBar.words.landmark }}">
-<input type="hidden" name="case" value="{{ caseBar.caseId }}">
-{{ barSearch({ id: "case-bar-q", name: "q", label: caseBar.words.label, hint: caseBar.words.hint, value: caseBar.q, button: caseBar.words.search, place: "nav", error: navError }) }}
+{#- R109 (B6, CASE-FLOW): on a Rules and alerts page with a case chosen, the frame hands `frameCaseSearch` (`server/places.ts`), the same
+    case search with no case bar. -#}
+{% set searchCase = caseBar if (caseBar and caseBar.caseId) else frameCaseSearch %}
+{% if searchCase and searchCase.caseId %}{% set navError = form.errors["case-bar-q"] if (searchCase.searchHere and form and form.errors) else none %}<form class="app-nav-search" data-frame-search data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ searchCase.words.landmark }}">
+<input type="hidden" name="case" value="{{ searchCase.caseId }}">
+{{ barSearch({ id: "case-bar-q", name: "q", label: searchCase.words.label, hint: searchCase.words.hint, value: searchCase.q, button: searchCase.words.search, place: "nav", error: navError }) }}
 </form>
 {% else %}<form class="app-nav-search" data-frame-search method="get" action="/cases" role="search" aria-label="Your cases">
 {{ barSearch({ id: "context-bar-q", name: "q", label: "Search your cases", value: contextQ, button: "Search", place: "nav" }) }}

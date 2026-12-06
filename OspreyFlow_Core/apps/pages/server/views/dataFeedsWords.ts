@@ -16,6 +16,9 @@ export const DATA_FEEDS_WORDS = {
   noFeeds: "No pipeline loads into this case's data yet.",
   // REQ-040 (0.7.5 batch 4): the next step from no feeds, loading data for the case (the place's name, REQ-050).
   noFeedsNext: "Load data for this case",
+  /** R109: said in the link's place to a person whose rights do not open Load data ("dataset level features are for the data
+   * engineers"). */
+  loadByEngineer: "A data engineer loads data for this case in Load data.",
   caption: "Data feeds",
   columns: ["Pipeline", "Runs", "Next run", "Last run", "Finished"],
   byHand: "Run by hand",

@@ -34546,6 +34546,47 @@ point 3). **Logged:** a suppression (ADR-146 Amendment 1) is the alert's, and it
 reader of the alert, so a lead cleared for a list writes it for readers who may not be; a claim, likewise, names
 its person to every reader. Neither is a list, a match or a count.
 
+### ADR-146, Amendment 8 (6 December 2026) — the chosen case flows through; a rule started from a case watches the case's dataset without asking
+
+Status: accepted 6 December 2026, the owner's ruling R109 (~12:05, relayed by the adviser; the conductor's record), reserved
+by the conductor at 12:04. Built by B6 (Case flows) in `away/v075-b6-caseflow`. ADR-146, its decision 3 and Amendment 6 stand
+except where this says so.
+
+1. **Found first.** The owner, on the Preview (11:55–11:58): with a case open, *Rules and alerts* in the service navigation
+   opened the list of cases (`/alert-queue`) and asked for the case again, though the tree's own leaves and `/rules` carried
+   it; and *Write a new rule* asked "Which dataset does this rule watch?" of an analyst in a case that reads one dataset. His
+   words: "Given that i have already selected a case these should all flow through the rest of the features. All dataset level
+   features are for the data engineers."
+2. **The chosen case.** A case is chosen when the page's own address names it (`case`), or, on an alert's page, whose address
+   names the alert, when the page is the alert's case's. Every section reached from it opens on that case: Rules and alerts
+   (its alert queue, open and closed, its rules, a new rule, hotlists and watches), the case's Reports and its search. The
+   service navigation's *Rules and alerts* carries the case (`/alert-queue?case=…`); Analyse networks (whose first page is
+   where a case is chosen), Load data (dataset work) and Admin carry none. On a Rules and alerts page with a case chosen, the
+   navigation's search is the case's own search, as on the case's pages. The case is the reader's own address's, and every
+   page it opens asks the Conduit as the reader, so carrying it shows nothing (rules 3 and 7).
+3. **Choose a case, and Change case.** "Choose a case" is said only when no case is chosen: on `/alert-queue` with none, the
+   cases the person holds, each opening its queue. With a case chosen, every Rules and alerts page draws a plain *Change case*
+   under the tree's title, leading to that list (keeping whether the open or the closed alerts were shown), and the queue's own
+   "All cases" link at its foot goes.
+4. **A rule started from a case watches the case's dataset without asking.** Decision 3's "chosen first" now applies only
+   where there is a choice. `GET …/rules/datasets` already offers only the case's own sources and composites (Amendment 6,
+   decision 1, unchanged). With one offered, *Write a new rule* opens the rule's frame on it and asks nothing; the frame says
+   "Watches {dataset}, a dataset this case reads." With more than one, the first step offers those alone. A rule still watches
+   exactly one dataset, fixed at its first save (409 `rule_dataset_fixed`, unchanged), and the save is refused for any dataset
+   not offered (404, unchanged). The final prototype's "Which dataset is this about?" step is not drawn for a rule started from
+   a case: the ruling governs.
+5. **Dataset work is the data engineers'.** An analyst's screens do not offer dataset-level features; they belong to Load data
+   (rights as today: `edit_pipelines` opens it). A link into Load data from a case's pages ("Load data for this case" on the
+   case's own page, the timeline's and the graph timeline's empty state, and Data feeds' empty state) is drawn only for a person
+   whose rights open Load data; anyone else reads "A data engineer loads data for this case in Load data." Data feeds itself
+   stays a read-only Reports page, as the final prototype draws it. Three further screens were put to the adviser rather than
+   changed (`~/v075-reports/2026-12-06_1225_adviser-question.md`): Case settings' "Change the dataset" (R90), connection
+   strength's "Dataset it is in", and search's "Datasets" filter (FE5's).
+6. **Tests** (red first, `apps/pages`): the walks `test/govuk/keyboard/case-flow.spec.ts` and
+   `test/govuk/scripts-off/case-flow.spec.ts` (CF1 into Rules and alerts, CF2 open and closed with Change case, CF3 a rule from
+   the case, CF4 search), and `test/govuk/case-flow.test.ts` (CFU1 to CFU9). The route's "only the case's own" is held by the
+   Conduit's `test_a_rule_is_declared_only_on_the_cases_own_source_or_composite` (`tests/services/api/test_rule_editor.py`).
+
 ### ADR-142, Amendment 7 (10 November 2026) — a second merge session prepares merges; the orchestrator alone lands them
 
 *The owner's word, 10 November: "set up a second merge session", with some of today's merges handed over too.*

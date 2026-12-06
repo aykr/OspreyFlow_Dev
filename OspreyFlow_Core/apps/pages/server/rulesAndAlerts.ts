@@ -13,4 +13,6 @@ import type { LeafId } from "./views/rulesAndAlertsNav.js";
 export function showRulesAndAlerts(req: Request, res: Response, caseId: string | null, current: LeafId | null): void {
   const served = (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
   res.locals["placeTree"] = placeTree(served, caseId, current);
+  // R109: the case the page is in, for the frame (`places.ts`'s `chosenCaseOf`): an alert's page names the alert in its address, not the case.
+  if (caseId !== null) res.locals["frameCase"] = caseId;
 }

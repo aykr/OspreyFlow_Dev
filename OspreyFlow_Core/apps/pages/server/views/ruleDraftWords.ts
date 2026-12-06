@@ -39,11 +39,12 @@ export const DRAFT_WORDS = {
   // Batch 9 (R52): the Alert rules tree's "One kind of item" leaf, in the walkthrough v0.5's words (step 2).
   newTitle: "Write a new rule",
   chooseTitle: "Which dataset does this rule watch?",
-  chooseHint: "A rule watches one dataset, chosen first and never changed. Its conditions are offered from that dataset's model.",
+  // ADR-146 Amendment 8 (R109): asked only when the case reads more than one, and offering only the case's own.
+  chooseHint: "A rule watches one of this case's datasets, and its dataset never changes. Its conditions are offered from that dataset's model.",
   secondPerson: "Making a rule live on it waits for a second person's approval.",
   continue: "Continue",
   noDatasets: "This case has no dataset a rule can watch yet.",
-  watches: (name: string): string => `Watches ${name}. A rule's dataset is chosen first and never changed.`,
+  watches: (name: string): string => `Watches ${name}, a dataset this case reads. A rule's dataset never changes.`,
   draftTitle: (name: string): string => `Draft: ${name}`,
   name: "Rule name",
   nameHint: "Up to 120 characters. It names the rule and its alerts.",

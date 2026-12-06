@@ -120,7 +120,7 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
     expect(words(first.text)).toContain("Which dataset does this rule watch?");
     expect(choicesOf(first.text, "dataset")).toEqual(["ds-harbour", "ds-harbour-two"]);
     const form = await v.get(`${NEW_PAGE}&dataset=ds-harbour`);
-    expect(words(form.text)).toContain("Watches Harbour payments (synthetic). A rule's dataset is chosen first and never changed.");
+    expect(words(form.text)).toContain("Watches Harbour payments (synthetic), a dataset this case reads. A rule's dataset never changes.");
     expect(choicesOf(form.text, "subject")).toEqual(["Person", "Organisation", "Account"]);
     expect(writesOf(v)).toEqual([]);
     const saved = await v.post(NEW_PAGE, FRAME);
@@ -146,7 +146,7 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
     expect(checkedOf(opened.text, "severity")).toBe("medium");
     expect(checkedOf(opened.text, "team")).toBe("team:team-wing");
     expect(choicesOf(opened.text, "dataset")).toEqual([]);
-    expect(words(opened.text)).toContain("Watches Harbour payments (synthetic). A rule's dataset is chosen first and never changed.");
+    expect(words(opened.text)).toContain("Watches Harbour payments (synthetic), a dataset this case reads. A rule's dataset never changes.");
     // A dataset posted by hand is not sent: the rule's own is.
     const again = await v.post(draftPage(NEW), { ...FRAME, dataset: "ds-harbour-two", severity: "high" });
     expect(again.headers["location"]).toBe(draftPage(NEW, "&done=saved"));

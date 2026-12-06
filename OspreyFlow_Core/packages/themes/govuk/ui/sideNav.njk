@@ -1,5 +1,5 @@
 {#- sideNav (0.7.5 batch 9, part T; ruling R52): label (the navigation's accessible name); title (words over the tree, the walkthrough
-    v0.4's "Rules and alerts"); caption (the page's caption, drawn over its heading); groups [{ heading, items [{ text, href,
+    v0.4's "Rules and alerts"); caption (the page's caption, drawn over its heading); change (R109: { text, href }, a plain Change case under the title, or none); groups [{ heading, items [{ text, href,
     current }] }]. The current leaf is marked with a bar and a grey fill, and a rule stands between the tree and the page (group 4, gap
     row 13). Each group is its name, in bold, and the list of its leaves, which the name labels (aria-labelledby), in the order
     given. A group's name is not a heading: the page's own heading stays the first in the main landmark, and the page's outline its own.
@@ -12,6 +12,8 @@
 {% macro sideNavMenu(p) -%}
 <nav class="app-side-nav" aria-label="{{ p.label }}">
 {% if p.title %}<p class="govuk-body app-side-nav__title">{{ p.title }}</p>
+{% endif %}{#- R109: with a case chosen, a plain way to another case (`change`: { text, href }), outside the groups' leaves. -#}
+{% if p.change %}<p class="govuk-body-s app-side-nav__change"><a class="govuk-link" href="{{ p.change.href }}">{{ p.change.text }}</a></p>
 {% endif %}{% for group in p.groups %}<div class="app-side-nav__group govuk-!-font-weight-bold govuk-!-margin-bottom-2{% if not loop.first %} govuk-!-margin-top-6{% endif %}" id="side-nav-group-{{ loop.index }}">{{ group.heading }}</div>
 <ul class="govuk-list" aria-labelledby="side-nav-group-{{ loop.index }}">
 {% for item in group.items %}<li>{% if item.current %}<strong class="app-side-nav__current" aria-current="page">{{ item.text }}</strong>{% elif item.href %}<a class="govuk-link" href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>

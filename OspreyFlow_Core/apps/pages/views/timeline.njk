@@ -73,7 +73,8 @@
 {% elif body.kind == "elsewhere" %}
 <p>{{ body.lead }}{% for holder in body.cases %}<a href="{{ holder.href }}">{{ holder.name }}</a>{{ holder.after }}{% endfor %}</p>
 {% elif body.kind == "none" and body.sentence == words.noEvents %}
-{{ emptyState({ text: body.sentence, next: { text: words.noEventsNext, href: view.loadHref } }) }}
+{#- R109: the way into Load data only where the person's rights open it (`framePlaces.loadData`, `server/places.ts`). -#}
+{% if framePlaces and framePlaces.loadData %}{{ emptyState({ text: body.sentence, next: { text: words.noEventsNext, href: view.loadHref } }) }}{% else %}{{ emptyState({ text: body.sentence ~ " " ~ words.loadByEngineer }) }}{% endif %}
 {% elif body.kind == "none" %}
 {{ emptyState({ text: body.sentence }) }}
 {% endif %}
