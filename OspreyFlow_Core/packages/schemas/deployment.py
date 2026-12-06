@@ -2149,7 +2149,8 @@ class OspreyConfig(BaseModel):
     network: NetworkConfig = Field(default_factory=NetworkConfig)
     map: MapConfig | None = Field(default=None, description="Default: none declared")
     #: R105 (ADR-147 Amendment 7): the tile servers *Admin › Maps* may add, kept by the owner here
-    #: and never under `map:` (which the maps file replaces). Empty in 0.7.5: the map is the tile pack.
+    #: and never under `map:` (which the maps file replaces). Empty in 0.7.5: the map is the tile
+    #: pack.
     map_approved_servers: list[MapProvider] = Field(
         default_factory=list, description="Default: none (the map is the deployment's tile pack)"
     )
