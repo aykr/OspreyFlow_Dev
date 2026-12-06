@@ -129,10 +129,11 @@ test("B8S-G1: with scripts off, More tools opens and its tool is followed", asyn
     assets,
     async ({ base }) => {
       await openLive(page, base, GRAPH);
-      const more = page.locator("details.live-graph__more");
-      await expect(more.getByRole("link", { name: "Explore the case" })).toBeHidden();
+      // FC2: the case row's More tools, where the graph's tools are.
+      const more = page.locator("main nav[aria-label='This case'] details");
+      await expect(more.getByRole("link", { name: "Explore the case's data" })).toBeHidden();
       await more.locator("summary").click();
-      await more.getByRole("link", { name: "Explore the case" }).click();
+      await more.getByRole("link", { name: "Explore the case's data" }).click();
       await expect(page).toHaveURL(new RegExp(`/cases/explore\\?case=${CASE}$`));
     },
     { histogram: HISTOGRAM },

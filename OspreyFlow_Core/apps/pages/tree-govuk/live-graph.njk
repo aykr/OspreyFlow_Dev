@@ -23,17 +23,14 @@
 {% set frameWidth = "full" %}
 {% block content %}
 {% if view.kind == "live" %}
-{#- G4 GRAPH (d, A; wave2f screen 2): one title row: the case's title and the jumps (the Graph | Map switch is the case's views' tabs now: FE2, the frame's `views/case-tabs.njk`), the four
-    most used on one line and the rest under More tools, a native disclosure that works with scripts off. Batch 2 (0.7.5): the graph's
-    own pages, outside the canvas, so they are there with scripts off. -#}
-<div class="live-graph__title-row"><{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ view.heading }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}><nav class="live-graph__tools" aria-labelledby="graph-tools-heading">
-<h2 class="govuk-visually-hidden" id="graph-tools-heading">{{ words.toolsHeading }}</h2>
-<ul class="live-graph__jumps-line">{% for t in view.tools %}{% if t.short %}<li><a href="{{ t.href }}">{{ t.short }}<span class="govuk-visually-hidden">{{ t.rest }}</span></a></li>{% endif %}{% endfor %}
-{%- set more = [] %}{% for t in view.tools %}{% if not t.short %}{% set more = (more.push(t), more) %}{% endif %}{% endfor %}
-{%- if more.length %}<li><details class="live-graph__more"><summary>{{ words.moreTools }}</summary><ul>{% for t in more %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>{% endfor %}</ul></details></li>{% endif %}</ul>
+{#- FC2 (the final prototype's `graph` screen): no title row, heading or sentence of the graph's own under the case's name, and no row of
+    jumps: the graph's tools are in the case's row's More tools (`caseBar.moreTools`, `server/caseTabs.ts`'s `withMoreTools`). What a
+    reader without the right to investigate is not offered is said here, above the toolbar. The graph's own heading stays, for a screen
+    reader alone: the page's h2 under the case's name (FE1, the owner's ruling (b)), or its one h1 where the case's name could not be read
+    (REQ-010). -#}
+{% set graphHeading = "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" %}
+<{{ graphHeading }} class="govuk-visually-hidden">{{ view.heading }}</{{ graphHeading }}>
 {% if view.toolsSay %}<p class="live-graph__tools-say">{{ view.toolsSay }}</p>{% endif %}
-</nav></div>
-<p class="live-graph__lede">{{ words.lede }}</p>
 {% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner }}</p></div>{% endif %}
 {% if view.error %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ view.errorTitle or matchWords.problem }}</h2><ul class="govuk-list govuk-error-summary__list"><li><a href="{{ view.errorHref }}">{{ view.error }}</a></li></ul></div>{% endif %}
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone,

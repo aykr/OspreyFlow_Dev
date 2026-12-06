@@ -32,7 +32,7 @@
  *
  * Nothing is drawn for a session that is not signed in.
  */
-import { caseTabsFor, datesOf } from "./caseTabs.js";
+import { caseTabsFor, datesOf, withMoreTools } from "./caseTabs.js";
 import type { RequestHandler } from "express";
 
 import { CASE_BAR_WORDS } from "./views/caseBarWords.js";
@@ -118,7 +118,7 @@ export function caseBarInFrame(): RequestHandler {
         render(view, opts, cb);
         return;
       }
-      const own = (opts["caseBar"] ?? {}) as { askHref?: unknown; investigates?: unknown };
+      const own = (opts["caseBar"] ?? {}) as { askHref?: unknown; investigates?: unknown; moreTools?: unknown };
       const askHref = typeof own.askHref === "string" && own.askHref !== "" ? own.askHref : bar.askHref;
       // A page that read the person's rights says whether About this case is theirs to open; else the bar's own reading stands.
       const about = "investigates" in own ? { aboutOffered: own.investigates === true, ...(own.investigates === true ? {} : { aboutSays: aboutSaid(own.investigates) }) } : {};
@@ -128,7 +128,9 @@ export function caseBarInFrame(): RequestHandler {
       const askPanelOpen = shown?.kind === "live" && shown.ask !== undefined && shown.ask !== null;
       // FE2: the case's own navigation (views as tabs, This case's links), on the same pages as the bar, drawn by the frame.
       const served = (req.app?.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
-      const tabs = caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined));
+      const caseTabs = caseTabsFor(req.path, bar.caseId, served, datesOf(req.query as Record<string, unknown> | undefined));
+      // FC2: a page's own tools (the graph's) join the row's More tools; the page has offered only what its reader may open.
+      const tabs = Array.isArray(own.moreTools) ? withMoreTools(caseTabs, own.moreTools as { text: string; href: string }[]) : caseTabs;
       // FE1 (the owner's ruling (b) of 6 December 2026): on a view's own page (its render says `caseHeading`) whose tab is current, the
       // case's name is the page's one h1 and the page's own name an h2; every other case page keeps its own h1. The title is the page's.
       const caseHeading = opts["caseHeading"] === true && tabs.views.some((v) => v.current);

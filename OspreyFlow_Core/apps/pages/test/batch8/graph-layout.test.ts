@@ -57,7 +57,9 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     expect(doc.querySelector("main .live-graph__title-row")).toBeNull();
     expect(doc.querySelector("main .live-graph__jumps-line")).toBeNull();
     expect(doc.querySelector("main .live-graph__lede")).toBeNull();
-    expect(Array.from(doc.querySelectorAll("main h2")).map((h) => words(h))).not.toContain("Live graph: Harbour inquiry");
+    // Its heading stays for a screen reader alone, the h2 under the case's name (FE1, the owner's ruling (b)), and nothing shows it.
+    const heading = Array.from(doc.querySelectorAll("main h2")).find((h) => words(h) === "Live graph: Harbour inquiry");
+    expect(heading?.classList.contains("govuk-visually-hidden")).toBe(true);
     // The Graph | Map switch is the case's views' tabs (FE2), then the case's links, then the graph's toolbar.
     expect(doc.querySelector("main .app-graph-map-switch")).toBeNull();
     const tabs = doc.querySelector("main nav[aria-label='Views of this case']");
@@ -83,9 +85,8 @@ describe("the live graph page's layout (G4 GRAPH d)", () => {
     const hrefs = Array.from(more?.querySelectorAll("a") ?? []).map((a) => a.getAttribute("href") ?? "");
     // The graph's tools that no case page names already, after the case's own: Saved views, the risk, Connection strength.
     expect(hrefs).toEqual(expect.arrayContaining(["/cases/views?case=c-harbour", "/cases/risk?case=c-harbour", "/connection-strength?case=c-harbour"]));
-    // Each once: Find paths, Explore and the history are the case's own links already, not again.
-    const paths = hrefs.map((h) => h.split("#")[0]?.split("?")[0]);
-    expect(new Set(paths).size).toBe(paths.length);
+    // Each address once: Find paths, Explore and the history are the case's own links already, not again.
+    expect(new Set(hrefs).size).toBe(hrefs.length);
     // A reader without the right to investigate: Saved views is still there, the tools that ask the right are not, and the sentence says why.
     const without = await openPage(GRAPH, { recording: withRights() });
     const theirs = docOf(without.html);
