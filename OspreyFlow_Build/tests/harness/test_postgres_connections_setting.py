@@ -1,17 +1,17 @@
 """A deployment's own PostgreSQL allows what `osprey.yaml` says (ADR-114 Amendment 49, slice PL2b).
 
-`resources.postgres_max_connections`: an optional whole number; unset, the computed 660 of
+`resources.postgres_max_connections`: an optional whole number; unset, the computed 700 of
 Amendment 43 exactly as before; set, rendered on the deployment's own PostgreSQL (Lite, and Small
 with every store in a container) and kept by a refresh of an existing deployment. Below the floor
-(420: the same sum with one Conduit), refused in words; under the `cluster` and `cloud-platform`
+(440: the same sum with one Conduit), refused in words; under the `cluster` and `cloud-platform`
 profiles, whose databases OspreyFlow does not render, refused in words too.
 
 Rule 12, each invariant and the test that fails without it:
 
-- **The floor is applied.** `test_a_value_below_the_floor_is_refused_in_words[419]` fails if the
-  schema accepts 419 (no floor, or a floor lower than 420), and
+- **The floor is applied.** `test_a_value_below_the_floor_is_refused_in_words[439]` fails if the
+  schema accepts 439 (no floor, or a floor lower than 440), and
   `test_the_floor_the_schema_applies_is_the_constant_not_a_copy_of_it` fails if the schema holds
-  its own 420 instead of reading `harness.profiles`' constant.
+  its own 440 instead of reading `harness.profiles`' constant.
 - **The ceiling is applied** (what the real PostgreSQL refuses, rule 15): PostgreSQL 16 stops at
   start-up when `max_connections` plus its other server processes passes 262143.
   `test_a_value_above_the_ceiling_is_refused_in_words[262122]` fails if the schema accepts it (no
@@ -69,8 +69,8 @@ CLUSTER: dict[str, Any] = {
         "object_store": {"endpoint": "s3.eu-west-2.amazonaws.com", "region": "eu-west-2"},
     },
 }
-DEFAULT = 660  # Amendment 43's number, pinned: a change to it is a change to every deployment
-FLOOR = 420
+DEFAULT = 700  # Amendment 43's number, pinned: a change to it is a change to every deployment
+FLOOR = 440
 
 
 def _with(raw: dict[str, Any], **resources: Any) -> dict[str, Any]:
@@ -172,8 +172,8 @@ def test_the_floor_itself_is_accepted_on_lite_and_small() -> None:
 
 
 def test_the_function_a_refresh_uses_takes_the_setting() -> None:
-    """A file holding 660 is out of date against 900, and then holds 900; one holding 900 is
-    current, and is not corrected back to 660 by the function's default."""
+    """A file holding 700 is out of date against 900, and then holds 900; one holding 900 is
+    current, and is not corrected back to 700 by the function's default."""
     old: dict[str, Any] = {
         "postgres": {"command": ["postgres", "-c", f"max_connections={DEFAULT}"]}
     }
@@ -221,7 +221,7 @@ def _held(out: Path) -> list[str]:
 
 
 def test_a_refresh_applies_a_changed_value_and_keeps_a_set_one(tmp_path: Path) -> None:
-    # 660 in the file, 900 in osprey.yaml: the refresh brings the file to 900, then leaves it.
+    # 700 in the file, 900 in osprey.yaml: the refresh brings the file to 900, then leaves it.
     repo, out = _deployment(tmp_path / "a", _with(LITE, postgres_max_connections=900), DEFAULT)
     assert _held(out) == ["postgres", "-c", f"max_connections={DEFAULT}"]
     refresh.files_up_to_date(repo)
@@ -230,7 +230,7 @@ def test_a_refresh_applies_a_changed_value_and_keeps_a_set_one(tmp_path: Path) -
     refresh.files_up_to_date(repo)
     assert (out / "compose.yaml").read_bytes() == settled
 
-    # 900 in the file and in osprey.yaml: current, never corrected back to 660.
+    # 900 in the file and in osprey.yaml: current, never corrected back to 700.
     repo, out = _deployment(tmp_path / "b", _with(LITE, postgres_max_connections=900), 900)
     before = (out / "compose.yaml").read_bytes()
     refresh.files_up_to_date(repo)
@@ -244,7 +244,7 @@ def test_a_refresh_applies_a_changed_value_and_keeps_a_set_one(tmp_path: Path) -
 
 
 def test_no_reader_of_the_computed_number_is_left_beside_the_setting() -> None:
-    """With the setting set, no rendered file of a profile that renders a database names 660; and no
+    """With the setting set, no rendered file of a profile that renders a database names 700; and no
     file of the product reads the computed number or builds the command without the setting."""
     for raw in (LITE, SMALL, _with(SMALL, memory_gib=64)):
         for name, text in _artefacts(_with(raw, postgres_max_connections=900)).items():
@@ -389,7 +389,7 @@ def test_the_floor_follows_the_constants_it_is_made_of() -> None:
     planted = _profiles_with("KEYCLOAK_POOL_MAX = 100", "KEYCLOAK_POOL_MAX = 150")
     assert planted.POSTGRES_MAX_CONNECTIONS_FLOOR == FLOOR + 50
     assert planted.POSTGRES_MAX_CONNECTIONS == DEFAULT + 50
-    other = _profiles_with("CONDUIT_POOL_CEILING = 220", "CONDUIT_POOL_CEILING = 240")
+    other = _profiles_with("CONDUIT_POOL_CEILING = 240", "CONDUIT_POOL_CEILING = 260")
     assert other.POSTGRES_MAX_CONNECTIONS_FLOOR == FLOOR + 20  # one Conduit
     assert other.POSTGRES_MAX_CONNECTIONS == DEFAULT + 40  # two
 
@@ -452,3 +452,18 @@ def test_the_amendment_is_written_and_reserved() -> None:
     assert "v062 PL2b" in row and row.rstrip().endswith("| written |")
     deployment = (BUILD / "spec" / "05_DEPLOYMENT.md").read_text(encoding="utf-8")
     assert "resources.postgres_max_connections" in deployment
+
+
+def test_the_words_name_the_computed_number_and_the_floor_the_constants_make() -> None:
+    """Rule 12 (land-f1 round 2, run 47668921822): the setting's description, which Appendix A of
+    both guides is generated from, and spec 05 write the computed number and the floor as numbers.
+    Each is pinned here to the constants it is made of, so a raised pool ceiling cannot leave them
+    saying the old numbers."""
+    from schemas.deployment import ResourcesConfig
+
+    said = ResourcesConfig.model_fields["postgres_max_connections"].description or ""
+    assert f"the computed number ({profiles.POSTGRES_MAX_CONNECTIONS})" in said, said
+    assert f"Not less than {profiles.POSTGRES_MAX_CONNECTIONS_FLOOR}," in said, said
+    spec = (Path(__file__).parents[2] / "spec" / "05_DEPLOYMENT.md").read_text(encoding="utf-8")
+    assert f"Unset, the computed {profiles.POSTGRES_MAX_CONNECTIONS} of Amendment 43" in spec
+    assert f"whole number from {profiles.POSTGRES_MAX_CONNECTIONS_FLOOR} to 262121" in spec
