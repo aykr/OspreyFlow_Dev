@@ -57,6 +57,15 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "link_note_edit",
         "link_note_remove",
         "judgement_save",
+        # The R131 re-check's S-R1: what an analyst asserts in a dossier, and its publishing.
+        "dossier_gap_add",
+        "dossier_gap_remove",
+        "dossier_conclusion_set",
+        "dossier_close",
+        "dossier_item_add",
+        "dossier_cite",
+        "dossier_publish",
+        "dossier_withdraw",
         "assumption_save",
         "gap_save",
         "designate_in_document",
@@ -291,14 +300,11 @@ READS_AND_OTHER: tuple[str, ...] = (
     # R97 (FS5): the case's purpose and questions, with the brief's.
     "case_purpose_set", "case_question_add", "case_question_edit", "case_question_remove",
     "case_question_answered", "case_question_reopened",
-    # FS2 to FS7 (R96 to R98, R131): the case's dossiers, its saved results and its History, each
-    # by id; Published's two reads (review M2 of R124, as the published packs' were: ADR-113
-    # decision 5).
-    "case_dossiers_seed", "dossier_cite", "dossier_cite_result", "dossier_close",
-    "dossier_comment_set", "dossier_conclusion_set", "dossier_entry_take_out",
-    "dossier_gap_add", "dossier_gap_remove", "dossier_item_add", "dossier_pin_moved",
-    "dossier_publish", "dossier_question_set", "dossier_reopen", "dossier_restore",
-    "dossier_start", "dossier_withdraw", "get_case_history", "list_published_dossiers",
+    # FS2 to FS7 (R96 to R98, R131): the case's dossiers' working steps, saved results and History,
+    # each by id; Published's two reads (review M2 of R124, as the published packs' were).
+    "case_dossiers_seed", "dossier_cite_result", "dossier_comment_set",
+    "dossier_entry_take_out", "dossier_pin_moved", "dossier_question_set", "dossier_reopen",
+    "dossier_restore", "dossier_start", "get_case_history", "list_published_dossiers",
     "read_published_dossier", "result_save",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
