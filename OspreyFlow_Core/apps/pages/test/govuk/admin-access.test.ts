@@ -173,6 +173,9 @@ describe("Admin › Organisation and units (R89)", () => {
     const theirs = await getAs(plain, `${UNITS}&unit=${encodeURIComponent(SOUTH)}`);
     expect(said(theirs.text)).toContain(UW.onlyOrganisation);
     expect(mainOf(theirs.text)).not.toMatch(/<form\b/);
+    // The C3 review's S2: no "Remove this unit" heading over a part that can never apply to them.
+    expect(said(theirs.text)).not.toContain(UW.removeHeading);
+    expect(said(north.text)).toContain(UW.removeHeading);
     const notTheirs = await postTo(plain, UNITS, { action: "remove", unit: SOUTH });
     expect(notTheirs.status).toBe(403);
     expect(said(notTheirs.text)).toContain(UW.onlyOrganisation);
