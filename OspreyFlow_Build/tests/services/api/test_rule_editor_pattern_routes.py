@@ -10,8 +10,10 @@ What a mistake would do, and the case that catches it:
   `test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dataset`;
 - a pattern draft running before it is deployed, or its dataset changed:
   `test_a_pattern_draft_never_runs_and_keeps_its_dataset`;
-- Test counting a match outside the rule's dataset, the writer deploying it, or Deploy before
-  Test: `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`.
+- Test counting a match outside the rule's dataset: `test_a_pattern_test_counts_nothing_outside_the_rules_dataset`;
+- Test claiming a period, or over the cap said as a breakdown: `test_a_pattern_test_says_it_matches_now_and_records_no_period`,
+  `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words`;
+- the writer deploying it, or Deploy before Test: `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`.
 """
 
 from __future__ import annotations
@@ -85,6 +87,19 @@ def test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dat
     assert (no_right.status_code, no_right.json()["detail"]["right"]) == (403, "author_rules")
     w.as_ = w.checker  # an Editor: writing a rule stays the Author's (ADR-146 Amendment 9)
     assert client.post(f"{_base(w)}/drafts/pattern", json=body).status_code == 403
+    # The review's M1: the PUT refused as the POST is, each way (rule 4).
+    put = f"{_base(w)}/{made.json()['id']}/draft/pattern"
+    w.as_ = w.outsider
+    assert client.put(put, json=body).status_code == 404
+    w.as_ = w.no_right
+    put_no_right = client.put(put, json=body)
+    assert (put_no_right.status_code, put_no_right.json()["detail"]["right"]) == (403, "author_rules")
+    w.as_ = w.checker
+    assert client.put(put, json=body).status_code == 403
+    # The review's S2: a pattern that does not exist is refused with the same body as one that is someone else's (rule 3).
+    w.as_ = w.author
+    missing = _draft(w, client, "pat-missing")
+    assert (missing.status_code, missing.json()) == (refused.status_code, refused.json())
 
 
 def test_a_pattern_draft_never_runs_and_keeps_its_dataset(world: tuple[_World, TestClient, PatternStore]) -> None:
@@ -123,6 +138,45 @@ def test_a_pattern_test_reads_a_composite_only_within_the_readers_own_members(
     assert tested.json()["would_raise"] == 0, tested.text
 
 
+def test_a_pattern_test_counts_nothing_outside_the_rules_dataset(world: tuple[_World, TestClient, PatternStore]) -> None:
+    """The review's M2: the rule on ds-1, the only match in ds-2, the tester reading both: Test counts 0. Red with
+    the pattern Test reading the tester's own reach (`principal.datasets`)."""
+    w, client, patterns = world
+    w.datasets.add(Dataset(id="ds-2", name="Visits", owning_unit="unit-1", created_at=T0, created_by="eng"))
+    w.datasets.cases[w.case] = ["ds-1", "ds-2", "ds-drawn"]
+    w.graph = _DatasetGraph([_node("v2", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-2"]})])
+    w.author = w.as_ = w.author.model_copy(update={"datasets": ["ds-1", "ds-2"]})
+    rule_id = _draft(w, client, _save(client, patterns, w.author)).json()["id"]
+    tested = client.post(f"{_base(w)}/{rule_id}/test")
+    assert tested.status_code == 200, tested.text
+    assert tested.json()["would_raise"] == 0, tested.text
+
+
+def test_a_pattern_test_says_it_matches_now_and_records_no_period(world: tuple[_World, TestClient, PatternStore]) -> None:
+    """The review's M3: a pattern is matched against what is stored now, so its Test claims no period: `days` is
+    left empty, in the answer and on the version, and its words are the match's own."""
+    w, client, patterns = world
+    rule_id = _draft(w, client, _save(client, patterns, w.author)).json()["id"]
+    tested = client.post(f"{_base(w)}/{rule_id}/test")
+    assert tested.status_code == 200, tested.text
+    assert tested.json()["days"] is None
+    assert tested.json()["words"].startswith("The drawn pattern")
+    draft = client.get(f"{_base(w)}/{rule_id}/draft").json()
+    assert draft["tested_at"] is not None and draft["tested_days"] is None
+
+
+def test_a_pattern_test_over_its_cap_is_refused_in_its_own_words(world: tuple[_World, TestClient, PatternStore]) -> None:
+    """The review's S3 (rule 2): more matches than the rule's cap is refused in words, never counted in part."""
+    w, client, patterns = world
+    w.graph = _DatasetGraph([_node(f"v{i}", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-1"]}) for i in range(3)])
+    pattern_id = _save(client, patterns, w.author)
+    made = client.post(f"{_base(w)}/drafts/pattern", json={"name": "Okafor seen", "dataset_id": "ds-1", "pattern_id": pattern_id, "max_matches": 1})
+    assert made.status_code == 201, made.text
+    tested = client.post(f"{_base(w)}/{made.json()['id']}/test")
+    assert tested.status_code == 409, tested.text
+    assert "not alerted on in part" in tested.json()["message"]
+
+
 def test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another(
     world: tuple[_World, TestClient, PatternStore],
 ) -> None:
@@ -140,8 +194,8 @@ def test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another(
     w.as_ = w.author
     tested = client.post(f"{_base(w)}/{rule_id}/test")
     assert tested.status_code == 200, tested.text
-    assert (tested.json()["would_raise"], tested.json()["days"]) == (1, 30)
-    assert "Okafor" in tested.json()["words"] and "v2" not in tested.json()["words"]
+    assert tested.json()["would_raise"] == 1
+    assert "matched 1 node(s)" in tested.json()["words"]  # the review's M2: one node, ds-1's, not ds-2's too
     refused = client.post(f"{_base(w)}/{rule_id}/make-live")
     assert (refused.status_code, refused.json()["error"]) == (409, "rule_writer_cannot_deploy")
     w.as_ = w.checker
