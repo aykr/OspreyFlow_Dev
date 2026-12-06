@@ -560,7 +560,12 @@ def test_an_upload_keeps_its_marking_and_is_audited_with_it(world: _World) -> No
     assert response.json()["marking"] == "OFFICIAL"
     assert [row["marking"] for row in world.pool.rows()] == ["OFFICIAL"]
     (record,) = [r for r in world.audit.records if r["action"] == "create_site"]
-    assert record["resolved_query"] == {"site_id": response.json()["id"], "marking": "OFFICIAL"}
+    # ADR-010 Amendment 3: whether the plan was placed from the file's own coordinates (a PNG: no).
+    assert record["resolved_query"] == {
+        "site_id": response.json()["id"],
+        "marking": "OFFICIAL",
+        "placed_from_file": False,
+    }
 
 
 # --- sites stored before this (decision 7) -------------------------------------------------------

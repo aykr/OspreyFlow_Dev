@@ -133,11 +133,12 @@ from adapters.model_litellm.errors import (
 from conduit_common.identity import new_edge_id, new_id, now_utc
 from conduit_common.valkey_compat import reply
 from geo.bilinear import ControlPoint
+from geo.geotiff import Placed as PlacedFromFile
 from geo.image_dimensions import (
     UnsupportedImageFormatError,
     image_content_type,
-    image_dimensions,
 )
+from geo.site_plan_file import MAX_PLAN_BYTES, PlanRefused, read_plan
 from geo.wkb import polygon_wkb
 from knowledge_adapters import ARITY, REGISTRY
 from knowledge_adapters.coordinates import site_polygon_ref
@@ -1152,7 +1153,9 @@ from .site_images import (
 )
 from .sites import (
     ControlPointQuad,
+    ControlPointRecord,
     Site,
+    SiteCreated,
     SiteMarkingRefused,
     SiteNotFoundError,
     SiteStore,
@@ -4505,6 +4508,16 @@ async def _handling_loosened_handler(request: Request, exc: HandlingLoosenedErro
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={"error": "handling_loosened", "detail": str(exc)},
+    )
+
+
+@app.exception_handler(PlanRefused)
+async def _plan_refused_handler(request: Request, exc: PlanRefused) -> JSONResponse:
+    """ADR-010 Amendment 3 decision 3: Add a site's plan refused in words; 413 for its size."""
+    too_large = exc.code == "plan_too_large"
+    return JSONResponse(
+        status_code=413 if too_large else status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"error": exc.code, "detail": exc.words},
     )
 
 
@@ -11165,14 +11178,17 @@ async def create_site(
     image: Annotated[UploadFile, File()],
     #: Required. Optional here only so that leaving it out is refused in words (`not_a_marking`).
     marking: Annotated[str | None, Form()] = None,
-) -> Site:
+    #: ADR-010 Amendment 3 decision 1: a PDF's page, from 1; ignored for any other plan.
+    page: Annotated[int, Form()] = 1,
+) -> SiteCreated:
     """First `UploadFile` route in the Conduit
-    (`services/api/site_images.py`'s own docstring). `image_dimensions`
-    raising `UnsupportedImageFormatError` (-> 422, the handler above) is
-    what actually validates the upload; nothing here inspects the
-    browser-supplied content-type header, which is never trustworthy.
+    (`services/api/site_images.py`'s own docstring). The plan is read by its bytes
+    (`geo.site_plan_file.read_plan`, ADR-010 Amendment 3): a PDF's page or a TIFF drawn as a PNG, a
+    PNG or JPEG kept as sent, a GeoTIFF placed from its own tags; nothing here inspects the
+    browser-supplied content-type header, which is never trustworthy. A refusal (`PlanRefused`, its
+    handler) stores nothing.
 
-    The site takes `marking` (ADR-010 Amendment 2), judged before the image or the record is
+    The site takes `marking` (ADR-010 Amendment 2), judged before the plan is read or anything is
     stored."""
     marked = await _site_upload_marking(
         marking,
@@ -11182,28 +11198,42 @@ async def create_site(
         scheme=scheme,
         boards=boards,
     )
-    data = await image.read()
-    width, height = image_dimensions(data)
+    # ADR-010 Amendment 3 decision 3: read by its bytes, under the Conduit's own 50 MB cap (one byte
+    # past it is enough to refuse), and refused in words before anything is stored.
+    data = await image.read(MAX_PLAN_BYTES + 1)
+    plan = await asyncio.to_thread(read_plan, data, page=page)  # PlanRefused: its handler
     site_id = new_id()
-    write_site_image(data, storage=storage, object_key=object_key_for(site_id))
+    write_site_image(plan.image, storage=storage, object_key=object_key_for(site_id))
     site = await sites.create(
         principal,
         investigation_id=investigation.id,
         label=label,
         image_object_key=object_key_for(site_id),
-        image_width_px=width,
-        image_height_px=height,
+        image_width_px=plan.width,
+        image_height_px=plan.height,
         marking=marked,
         site_id=site_id,
     )
+    # Decision 4: a plan placed from its own coordinates is stored with its four control points.
+    placed = isinstance(plan.placement, PlacedFromFile)
+    if isinstance(plan.placement, PlacedFromFile):
+        site = await sites.set_control_points(
+            site.id,
+            principal,
+            tuple(  # type: ignore[arg-type]
+                ControlPointRecord(px=c.px, py=c.py, lon=c.lon, lat=c.lat)
+                for c in plan.placement.corners
+            ),
+        )
     await audit.record(
         principal=principal,
         action="create_site",
         investigation_id=investigation.id,
-        resolved_query={"site_id": site.id, "marking": marked},
+        resolved_query={"site_id": site.id, "marking": marked, "placed_from_file": placed},
         result_cardinality=1,
     )
-    return site
+    why = None if isinstance(plan.placement, PlacedFromFile | None) else plan.placement.why
+    return SiteCreated(**site.model_dump(), placed_from_file=placed, not_placed_why=why)
 
 
 @app.get(

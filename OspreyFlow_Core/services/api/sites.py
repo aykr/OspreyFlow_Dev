@@ -102,6 +102,15 @@ class Site(BaseModel):
         return self
 
 
+class SiteCreated(Site):
+    """The created site, and how step 2 placed it (ADR-010 Amendment 3 decision 4): placed from the
+    file's own coordinates, or, for a PDF or a TIFF that could not be, why, in words for step 3. A
+    PNG or JPEG is not looked at for coordinates, so says nothing of it."""
+
+    placed_from_file: bool = False
+    not_placed_why: str | None = None
+
+
 class SiteSummary(BaseModel):
     """One line of `GET .../sites` (security batch S7): what the sites list shows, and nothing
     else: not the image's object key, its control points or who made it."""
