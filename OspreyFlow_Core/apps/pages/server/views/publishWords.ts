@@ -33,7 +33,7 @@ export const DEPLOY_WORDS = {
   deployAndRun: "Deploy and run now",
   runNow: "Run now",
   committed:
-    "Deploying commits a version; it does not run it or schedule it. This pipeline is run, and its schedule and folder watch are set, on the Runs tab.",
+    "Deploying commits a version; it does not run it or schedule it. This pipeline is run, and its schedule and folder watch are set, in Runs.",
   runReads:
     "Runs on the file Test checked. If that file has changed since, or the source is another file, Run says so and loads nothing: run Test again first.",
   flagged:
@@ -53,7 +53,7 @@ export const DEPLOY_WORDS = {
   bannerTitle: "Success",
   withheld: "Counts withheld — some of what it loaded is above your clearance or restricted to another unit",
   // Held rows are the dataset's (WP-DS item 3, Q1): released or rejected in Load data > the dataset > Runs > the run.
-  held: (n: number) => `Rows held for review: ${n} — a reviewer releases or rejects them on the Runs tab, from the run that held them`,
+  held: (n: number) => `Rows held for review: ${n} — a reviewer releases or rejects them in Runs, from the run that held them`,
   notUnderstood: "That request was not understood.",
   // Reopen for editing (slice IS5e3). The store supersedes the deployed version and makes a draft one version ahead holding no
   // schedule (`studio_recipes.py` `create_new_version`), so the banner says so: never that the deployed version keeps running.

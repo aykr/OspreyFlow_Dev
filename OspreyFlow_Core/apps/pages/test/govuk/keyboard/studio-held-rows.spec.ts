@@ -32,11 +32,12 @@ async function stops(page: Page): Promise<string[]> {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(() => {
       const el = document.activeElement as HTMLInputElement | null;
-      if (el === null || el === document.body) return null;
+      if (el === null || el === document.body || el.dataset["walked"] === "1") return null;
+      el.dataset["walked"] = "1";
       const label = el.labels?.[0]?.textContent ?? el.getAttribute("aria-label") ?? el.textContent ?? "";
       return `${el.tagName.toLowerCase()}: ${label.replace(/\s+/g, " ").trim()}`;
     });
-    if (stop === null || seen.includes(stop)) break;
+    if (stop === null) break;
     seen.push(stop);
   }
   return seen;

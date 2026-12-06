@@ -39,7 +39,7 @@ export const EXTERNAL_WORDS = {
   intro:
     "An orchestrator such as Airflow may trigger a deployed pipeline through OspreyFlow's run API. It signs in as a service identity, and each run acts as the person who marks the pipeline owned externally.",
   choose: "Choose a deployed pipeline:",
-  noneDeployed: "No pipeline of this dataset is deployed yet. Test one on the Pipelines tab, then deploy it.",
+  noneDeployed: "No pipeline of this dataset is deployed yet. Test one in Test before loading, then deploy it in Deploy and run now.",
   noDataset: "No dataset is open, so there are no pipelines to show.",
   runsToday: "Runs today against the dataset's quota:",
   noQuota: "No quota of runs a day is set for this dataset.",

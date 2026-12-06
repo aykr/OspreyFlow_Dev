@@ -38,7 +38,7 @@ afterEach(async () => {
 
 const PAGE = `/studio/releases?dataset=${DATASET}`;
 const MARKER = `BUNDLE-MARKER-${generateSecret(12)}`;
-const DRAFTS = "Everything imported is a draft. Make the model live in 1 Model when it is ready.";
+const DRAFTS = "Everything imported is a draft. Make the model live on its own page when it is ready.";
 const REFUSED_BODY = (what: string): string => `${what} is not available to you: it needs rights you do not hold, or the dataset is not one of yours.`;
 
 interface Part {
@@ -284,7 +284,7 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     expect(textOf(first.text)).toContain("your own in-progress draft");
     expect(textOf(first.text)).toContain("Replace my draft of the domain model");
     expect(textOf(first.text)).toContain(
-      "You have a draft of this dataset's domain model open. Importing replaces it, and what you have not made live in 1 Model is lost.",
+      "You have a draft of this dataset's domain model open. Importing replaces it, and what is not yet live is lost.",
     );
     expect(first.text).toMatch(/<input class="govuk-checkboxes__input" id="release-replace" type="checkbox" name="replace" value="1" aria-describedby="release-replace-hint">/);
     expect(first.text).toContain('<label class="govuk-label govuk-checkboxes__label" for="release-replace">Replace my draft of the domain model</label>');

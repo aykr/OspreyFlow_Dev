@@ -22,7 +22,8 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       // The heading names the place and the dataset, and one line says where it stands (batch 1, slice 14).
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${DATASET_NAME}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Load data");
+      await expect(page.getByRole("region", { name: "Where you are" })).toContainText(DATASET_NAME);
       await expect(page.locator("p.studio-state")).toBeVisible();
       expect(await tabOrder(page)).toEqual(FRAME_TAB_ORDER);
     });
@@ -41,7 +42,8 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await page.keyboard.press("Enter");
       // The switch is a GET form: its own address names the dataset, and no case is read or carried.
       await page.waitForURL(`${base}/studio?dataset=${OTHER_DATASET}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${OTHER_DATASET_NAME}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Load data");
+      await expect(page.getByRole("region", { name: "Where you are" })).toContainText(OTHER_DATASET_NAME);
     });
   });
 

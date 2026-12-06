@@ -140,7 +140,7 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
     expect(done.headers["location"]).toBe(`/studio/publish?dataset=${DATASET}&pipeline=r2`);
     const said = bannerOf((await w.get(page("r2"))).text);
     expect(said).toBe(
-      "Ran: load load-7. Rows read: 120 Nodes created: 40 Nodes referenced: 12 Edges created: 75 Rows rejected: 1 Rows held for review: 2 — a reviewer releases or rejects them on the Runs tab, from the run that held them Repeated caller held 2 rows for review.",
+      "Ran: load load-7. Rows read: 120 Nodes created: 40 Nodes referenced: 12 Edges created: 75 Rows rejected: 1 Rows held for review: 2 — a reviewer releases or rejects them in Runs, from the run that held them Repeated caller held 2 rows for review.",
     );
     const withheld = await make({}, { ...SEED(), reports: { r2: report({ withheld: true, rows_read: 0, nodes_created: 0, edges_created: 0, rejections: [], rows_held: 0, rule_notes: [] }) } });
     await act(withheld, "r2", "run");

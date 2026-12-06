@@ -48,7 +48,7 @@ import {
   stripItems,
   stripRows,
   stateLine,
-  studioHeading,
+  pageHeading,
   whyNot,
   studioHomeHref,
   unitDatasets,
@@ -407,7 +407,9 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     words: STUDIO_WORDS,
     navWords: LOAD_DATA_NAV_WORDS,
     // The frame's heading names the place and the dataset (batch 1, slice 14; the design's row 2), and one line says where it stands.
-    studioHeading: studioHeading(frame),
+    studioHeading: pageHeading(extra["title"]),
+    // The bar's second crumb (FE9): "Load data › {dataset}", the dataset open (`places.ts`, `whereFor`).
+    datasetName: frame.datasetId !== null && frame.datasetsProblem === null ? frame.datasetName : undefined,
     stateLine: frame.strip === null ? null : stateLine(frame.strip, frame.typesMapped),
     needsWords: NEEDS_YOU_WORDS,
     release: RELEASE_WORDS,

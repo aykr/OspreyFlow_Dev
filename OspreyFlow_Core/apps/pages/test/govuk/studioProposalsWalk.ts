@@ -29,7 +29,7 @@ const decisions = (conduit: FakeConduit) => conduit.calls.filter((c) => c.method
 
 async function openList(page: Page, base: string): Promise<void> {
   await openStudio(page, base, PAGE);
-  await expect(page.getByRole("heading", { name: /^Proposed link types/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^Proposed link types/ })).toBeVisible();
 }
 
 async function enterOn(page: Page, name: string, role: "link" | "button" = "link"): Promise<void> {

@@ -15,13 +15,15 @@
 {% from "ui/problem.njk" import problem as frameProblem %}
 {% from "ui/sideNav.njk" import sideNav as frameSideNav %}
 {% set page = "studio" %}
-{% block content %}
-{#- FE9: the five steps, in order, each its page on this dataset (`server/views/loadDataNav.ts`); the open page's step marked. -#}
-{% if f.nav %}<nav aria-label="{{ navWords.stepsLabel }}" class="app-steps"><p class="app-steps__title">{{ navWords.stepsTitle }}</p>
+{#- FE9: the five steps, in order, each its page on this dataset (`server/views/loadDataNav.ts`); the open page's step marked. A
+    band the window's width under the bar (the frame's `band` block). -#}
+{% block band %}{% if f.nav %}<nav aria-label="{{ navWords.stepsLabel }}" class="app-steps"><div class="app-steps__inner"><p class="app-steps__title">{{ navWords.stepsTitle }}</p>
 <ol class="app-steps__list">{% for s in f.nav.steps %}<li class="app-steps__step{% if s.current %} app-steps__step--current{% endif %}"><span class="app-steps__caption">{{ s.n }}. {{ s.caption }}</span>
 {% if s.href %}<a href="{{ s.href }}"{% if s.current %} aria-current="step"{% endif %}>{{ s.label }}</a>{% else %}<span class="app-steps__label">{{ s.label }}</span>{% endif %}</li>
-{% endfor %}</ol></nav>
-{% endif %}<h1>{{ studioHeading }}</h1>
+{% endfor %}</ol></div></nav>
+{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ studioHeading }}</h1>
 {#- Keyed by the dataset, never a case (owner's ruling R102; FC14): the switch is a GET form of the unit's datasets, with no case. -#}
 {%- set switchHtml -%}
 <form method="get" action="{{ f.path }}" id="studio-switch" novalidate>

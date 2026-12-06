@@ -43,6 +43,11 @@ const other = (): ReturnType<typeof caseRow> =>
   caseRow({ id: "case-other", name: "Other work", datasets: ["Second dataset"], dataset_ids: ["second-ds"] });
 
 /** The places nav's links, in order. */
+/** The bar's crumbs (FE9: "Load data › {dataset}"), as words. */
+function whereOf(html: string): string {
+  return textOf(/<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "").replace(/\s+/g, " ");
+}
+
 /** The strip's steps (FE9): each one's words, its address (null when its page is not served) and whether it is the open page's. */
 function stepsOf(html: string): { text: string; href: string | null; current: boolean }[] {
   const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
@@ -93,7 +98,9 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const res = await w.get("/studio");
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
-    expect(res.text).toMatch(new RegExp(`<h1[^>]*>Load data · ${DATASET_NAME.replace(/[()]/g, "\\$&")}</h1>`));
+    // FE9: the heading is Load data's own; the bar names the dataset open.
+    expect(res.text).toMatch(/<h1[^>]*>Load data<\/h1>/);
+    expect(whereOf(res.text)).toContain(DATASET_NAME);
     const none = await make(person({ cases: [], unitDatasets: [] }));
     const empty = await none.get("/studio");
     expect(empty.status).toBe(200);
@@ -125,13 +132,15 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(button?.className).toContain("govuk-button--secondary");
     const switched = await w.get("/studio?dataset=second-ds");
     expect(switched.status).toBe(200);
-    expect(new JSDOM(switched.text).window.document.querySelector("main h1")?.textContent?.trim()).toBe("Load data · Second dataset");
+    expect(new JSDOM(switched.text).window.document.querySelector("main h1")?.textContent?.trim()).toBe("Load data");
+    expect(whereOf(switched.text)).toContain("Second dataset");
   });
 
   it("SF2b: one dataset is named in the heading and offers no switch; seven or more are a select (REQ-006)", async () => {
     const one = await make();
     const page = await one.get(`/studio?dataset=${DATASET}`);
-    expect(new JSDOM(page.text).window.document.querySelector("main h1")?.textContent?.trim()).toBe(`Load data · ${DATASET_NAME}`);
+    expect(new JSDOM(page.text).window.document.querySelector("main h1")?.textContent?.trim()).toBe("Load data");
+    expect(whereOf(page.text)).toContain(DATASET_NAME);
     expect(page.text).not.toContain('id="studio-switch"');
     const seven = Array.from({ length: 7 }, (_, n) => caseRow({ id: `case-${n}`, name: `Work ${n}`, datasets: [`Dataset ${n}`], dataset_ids: [`ds-${n}`] }));
     const many = await make(person({ cases: [caseRow(), ...seven] }));
@@ -160,7 +169,8 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
   it("SF3: the page names the dataset what loads goes into, and no case: Load data works on a dataset of the unit (R102, FC14)", async () => {
     const w = await make();
     const res = await w.get(`/studio?dataset=${DATASET}`);
-    expect(new JSDOM(res.text).window.document.querySelector("main h1")?.textContent?.trim()).toBe(`Load data · ${DATASET_NAME}`);
+    expect(new JSDOM(res.text).window.document.querySelector("main h1")?.textContent?.trim()).toBe("Load data");
+    expect(whereOf(res.text)).toContain(DATASET_NAME);
     expect(textOf(res.text)).not.toContain("Wing review");
     expect(textOf(res.text)).not.toContain("Working through the case");
   });
@@ -192,7 +202,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     // No live model yet: the POLE core alone. Without Edit domain model the packs are not read, and the line says where they are.
     expect(textOf((await empty.get(`/studio?dataset=${DATASET}`)).text)).toContain("Domain model: POLE core ·");
     const noModel = await make(person({ rights: ["edit_pipelines"] }));
-    expect(textOf((await noModel.get(`/studio?dataset=${DATASET}`)).text)).toContain("Domain model: see 1 Model ·");
+    expect(textOf((await noModel.get(`/studio?dataset=${DATASET}`)).text)).toContain("Domain model: see the domain model ·");
     expect(noModel.conduit.calls.filter((c) => c.path.endsWith("/model"))).toEqual([]);
   });
 
@@ -234,7 +244,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     );
     const res = await w.get(`/studio?dataset=${DATASET}`);
     const inset = /<div class="studio-proposals-reminder">([\s\S]*?)<\/div>\s*<\/div>/.exec(res.text)?.[1] ?? "";
-    expect(inset).toMatch(/<a href="[^"]*" aria-describedby="studio-proposals-tip">2 proposed link types wait for you on the Model tab\.<\/a>/);
+    expect(inset).toMatch(/<a href="[^"]*" aria-describedby="studio-proposals-tip">2 proposed link types wait for you in Proposals and versions\.<\/a>/);
     expect(inset).toContain('id="studio-proposals-tip" role="note">Analysts proposed new link types for this dataset.');
     // Another dataset's count is never summed in.
     expect(textOf(res.text)).not.toMatch(/\b7 proposed|\b5 proposed/);
@@ -242,7 +252,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const broken = await make();
     broken.conduit.failing.add("/me/needs-you");
     const said = await broken.get(`/studio?dataset=${DATASET}`);
-    expect(said.text).toContain('<p role="status">The proposed link types waiting for you could not be counted; the Model tab lists them.</p>');
+    expect(said.text).toContain('<p role="status">The proposed link types waiting for you could not be counted; Proposals and versions lists them.</p>');
     expect(said.text).not.toContain("studio-proposals-reminder");
   });
 
@@ -368,10 +378,10 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const here = await w.get(`/studio?dataset=${DATASET}&opening=model`);
     expect(here.status).toBe(200);
     const status = Array.from(new JSDOM(here.text).window.document.querySelectorAll("main [role='status']")).map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim());
-    expect(status).toContain(`Needs you sent you here: 2 proposed link types to decide in ${DATASET_NAME}. They are on 1 Model.`);
+    expect(status).toContain(`Needs you sent you here: 2 proposed link types to decide in ${DATASET_NAME}. They are in Proposals and versions.`);
     const elsewhere = await w.get("/studio?opening=model&dataset=second-ds");
     expect(elsewhere.status).toBe(200);
-    expect(textOf(elsewhere.text)).toContain("Needs you sent you here: 1 proposed link type to decide in Second dataset. They are on 1 Model.");
+    expect(textOf(elsewhere.text)).toContain("Needs you sent you here: 1 proposed link type to decide in Second dataset. They are in Proposals and versions.");
     const none = await w.get("/studio?opening=model&dataset=not-mine");
     expect(textOf(none.text)).toContain(REFUSED_SWITCH);
     expect(textOf(none.text)).not.toContain("Needs you sent you here");

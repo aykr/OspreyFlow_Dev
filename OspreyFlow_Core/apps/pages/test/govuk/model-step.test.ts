@@ -711,11 +711,12 @@ describe("the Model step (Scenario MS)", () => {
     const frame = await w.get(`/studio/releases?dataset=${DATASET}`);
     // FE9: the model's leaf in Load data's side navigation, and its step in the strip, open this page.
     const nav = /<nav\b[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
-    const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "The model: draft and make live");
+    // A leaf's link, its words then (FE9) the ↗ some carry, hidden from a screen reader.
+    const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)(?:<span aria-hidden="true">[^<]*<\/span>)?<\/a>/g)].find((m) => m[2] === "The model: draft and make live");
     expect(model?.[1]).toContain(`href="/studio/model?dataset=${DATASET}"`);
     expect(model?.[1]).not.toContain("data-opens-model");
     const here = (await w.get(PATH)).text;
-    expect(here).toContain('<strong class="app-side-nav__current" aria-current="page">The model: draft and make live</strong>');
+    expect(here).toContain('<strong class="app-side-nav__current" aria-current="page">The model: draft and make live<span aria-hidden="true"> ↗</span></strong>');
     expect(here).toMatch(/<a href="\/studio\/model\?dataset=[^"]*" aria-current="step">Domain model<\/a>/);
     expect((await w.post("/studio/model", { dataset: DATASET, action: "nonsense" })).status).toBe(400);
     const put = await request(w.app).put("/studio/model").set("Cookie", w.signed.cookie).type("form").send({ _csrf: w.signed.csrf });
@@ -855,7 +856,7 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
     const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith("Domain model"));
     expect(tab?.[1]).toContain(`href="/studio/model?dataset=${DATASET}"`);
     expect(tab?.[1]).not.toContain("data-opens-model");
-    expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?dataset=${DATASET}">1 Model</a>.`);
+    expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?dataset=${DATASET}">The model: draft and make live</a>.`);
     const here = await w.get(PATH);
     expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
     expect(here.text).toMatch(/<a href="\/studio\/model\?dataset=[^"]*" aria-current="step">Domain model<\/a>/);

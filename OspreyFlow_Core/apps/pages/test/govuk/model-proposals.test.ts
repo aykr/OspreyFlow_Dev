@@ -304,7 +304,7 @@ describe("the proposed link types' access control (rules 3 and 4)", () => {
     const waiting = { proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }] };
     const g = await make(person({ id: ME, ...waiting }));
     const frame = await g.get(`/studio?dataset=${DATASET}`);
-    expect(frame.text).toMatch(new RegExp(`<a href="/studio/model/proposals\\?dataset=${DATASET}" aria-describedby="studio-proposals-tip">2 proposed link types wait for you on the Model tab\\.</a>`));
+    expect(frame.text).toMatch(new RegExp(`<a href="/studio/model/proposals\\?dataset=${DATASET}" aria-describedby="studio-proposals-tip">2 proposed link types wait for you in Proposals and versions\\.</a>`));
     const model = await g.get(`/studio/model?dataset=${DATASET}`);
     expect(model.text).toContain(`<a class="govuk-link" href="/studio/model/proposals?dataset=${DATASET}">`);
     expect(model.text).not.toContain("data-opens-model");

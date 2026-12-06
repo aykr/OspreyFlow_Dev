@@ -36,7 +36,7 @@ export const MAP_TAB_ORDER = [
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
   "a: Load data",
   "a: Your account",
-  "button: Sign out", "input: Search your cases", "button: Search",
+  "button: Sign out", "a: Load data", "input: Search your cases", "button: Search",
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).
@@ -60,7 +60,7 @@ export const MAP_TAB_ORDER = [
   // The drawing's twin link to Add a pipeline, with scripts off and for a screen reader.
   "a: Add a pipeline",
   // GS2's section after it: the dataset's model, a link to the Model page of this tree (DM10, since slice GS1).
-  "a: 1 Model",
+  "a: The model: draft and make live",
   "input: Visits",
   "input: Calls (not deployed)",
   "button: Save the run order",

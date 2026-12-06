@@ -206,7 +206,7 @@ export const RUNS_WORDS = {
   heading: (dataset: string) => `Runs for ${dataset}`,
   intro: "One row per deployed pipeline, one cell per day. Choose a cell for that day's run reports.",
   pipeline: "Pipeline",
-  noneDeployed: "No pipeline of this dataset is deployed yet. Test one on the Pipelines tab, then deploy it.",
+  noneDeployed: "No pipeline of this dataset is deployed yet. Test one in Test before loading, then deploy it in Deploy and run now.",
   noDataset: "No dataset is open, so there are no runs to show.",
   unreadable: "Its runs could not be read.",
   pipelinesUnreadable: "The pipelines could not be read. Try again in a few minutes.",

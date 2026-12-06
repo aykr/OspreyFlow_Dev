@@ -234,7 +234,7 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     const none = await make({ pipelines: [PIPELINES[0] as (typeof PIPELINES)[number]] });
     const res = await none.get(PAGE);
     expect(tableOf(res.text)).toBe("");
-    expect(textOf(placeOf(res.text))).toContain("No pipeline of this dataset is deployed yet. Test one on the Pipelines tab, then deploy it.");
+    expect(textOf(placeOf(res.text))).toContain("No pipeline of this dataset is deployed yet. Test one in Test before loading, then deploy it in Deploy and run now.");
   });
 
   it("RN8: one render reads each deployed pipeline's runs once, the frame's reads only", async () => {

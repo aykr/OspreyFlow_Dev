@@ -25,7 +25,7 @@ export interface StudioDataset {
 // ------------------------------------------------------------------------------------------------ the frame's words
 
 export const STUDIO_WORDS = {
-  choosePlace: "Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.",
+  choosePlace: "Choose a step above, or a page from the list.",
   /** A read the person's rights do not open, said with the right it needs and what to do (REQ-044; the F1 look's finding 3). */
   readNeeds: (what: string, right: string) => `${what} needs ${right}. Ask an administrator to give it to you.`,
   /** The place's name on screen: the glossary's task name (REQ-050, REQ-051; `glossary/0.7.5-foundation.json`). */
@@ -45,8 +45,8 @@ export const STUDIO_WORDS = {
   placesLabel: "Load data places",
   needsYouCame: (proposed: number, datasetName: string) =>
     proposed > 0
-      ? `Needs you sent you here: ${plural(proposed, "proposed link type", "proposed link types")} to decide in ${datasetName}. They are on 1 Model.`
-      : `Needs you sent you here: the proposed link types of ${datasetName} are on 1 Model.`,
+      ? `Needs you sent you here: ${plural(proposed, "proposed link type", "proposed link types")} to decide in ${datasetName}. They are in Proposals and versions.`
+      : `Needs you sent you here: the proposed link types of ${datasetName} are in Proposals and versions.`,
   help: {
     title: "Roles, teams and Authors",
     intro:
@@ -74,10 +74,10 @@ export const PLACES: readonly { id: StudioPlace; label: string }[] = [
 
 /** The Needs-you words the Studio uses (`packages/glass-shared/src/admin/needsYou/needsYouApi.ts`, `NEEDS_YOU_WORDS`). */
 export const NEEDS_YOU_WORDS = {
-  reminder: (n: number) => `${plural(n, "proposed link type waits", "proposed link types wait")} for you on the Model tab.`,
+  reminder: (n: number) => `${plural(n, "proposed link type waits", "proposed link types wait")} for you in Proposals and versions.`,
   reminderTip:
-    "Analysts proposed new link types for this dataset. Decide them on 1 Model: added to the draft model, a type is made live with the next model version.",
-  unreadProposals: "The proposed link types waiting for you could not be counted; the Model tab lists them.",
+    "Analysts proposed new link types for this dataset. Decide them in Proposals and versions: added to the draft model, a type is made live with the next model version.",
+  unreadProposals: "The proposed link types waiting for you could not be counted; Proposals and versions lists them.",
 } as const;
 
 function plural(n: number, one: string, many: string): string {
@@ -119,7 +119,7 @@ export function unitDatasets(body: unknown): StudioDataset[] | undefined {
 }
 
 /** The strip's model item when the dataset's packs were not read. */
-export const MODEL_NOT_READ = "see 1 Model";
+export const MODEL_NOT_READ = "see the domain model";
 
 export const PACKS: readonly { name: string; label: string }[] = [
   { name: "fibo", label: "Financial fraud and AML (FIBO)" },
@@ -210,6 +210,14 @@ export function studioHeading(frame: { datasetId: string | null; datasetName: st
   return frame.datasetsProblem === null && frame.datasetId !== null ? `${STUDIO_WORDS.place} · ${frame.datasetName}` : STUDIO_WORDS.place;
 }
 
+/** A Load data page's heading (FE9; the prototype's `loaddata`): its own name, the part of its title after "Load data · " (Runs, Sources,
+ * …); the frame alone is Load data itself. The dataset is said by the bar ("Load data › {dataset}"), not the heading. */
+export function pageHeading(title: unknown): string {
+  const own = typeof title === "string" && title !== "" ? title : STUDIO_WORDS.place;
+  const prefix = `${STUDIO_WORDS.place} · `;
+  return own.startsWith(prefix) ? own.slice(prefix.length) : own;
+}
+
 /** The strip's items as the one line of state under the heading: "Domain model: …", then the rest, joined (the design's row 2). */
 export function stateLine(items: readonly string[], mapped?: { mapped: number; of: number }): string {
   const line = items.map((item, i) => (i === 0 ? item.replace(/^Model: /, "Domain model: ") : item));
@@ -264,11 +272,11 @@ export const RELEASE_WORDS = {
     "A release carries this dataset's domain model, its published pipelines and its reference lists' definitions to another environment, as YAML. It never carries a credential, loaded data, case membership, an owner, or a licensed screening list's rows.",
   noExport: "Exporting needs Edit domain model and Publish pipelines.",
   noImport: "Importing needs Edit domain model and Edit pipelines.",
-  drafts: "Everything imported is a draft. Make the model live in 1 Model when it is ready.",
+  drafts: "Everything imported is a draft. Make the model live on its own page when it is ready.",
   checkFirst: "Check the folder first: the import is offered once the check finds nothing wrong.",
   replaceOwn: "Replace my draft of the domain model",
   replaceOwnHint:
-    "You have a draft of this dataset's domain model open. Importing replaces it, and what you have not made live in 1 Model is lost.",
+    "You have a draft of this dataset's domain model open. Importing replaces it, and what is not yet live is lost.",
   chooseFolder: "Choose the release's folder first.",
   gone: "That folder is no longer held. Choose the folder again.",
   badName: "A file in the folder has a name a release cannot use.",

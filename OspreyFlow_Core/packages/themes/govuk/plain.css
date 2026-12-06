@@ -132,8 +132,9 @@
 
 /* FE9: Load data's five-step strip (the prototype's loaddata): one row of steps, each a small caption over its link, the open page's
    step underlined in the link colour. */
-.app-steps { background: #f3f2f1; margin: 0 0 20px; padding: 10px 15px; display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
-.app-steps__title { font-weight: 700; margin: 0 0 4px; }
+.app-steps { background: #f3f2f1; border-bottom: 1px solid #b1b4b6; }
+.app-steps__inner { max-width: 1220px; margin: 0 auto; padding: 8px 30px 0; display: flex; align-items: flex-end; gap: 30px; flex-wrap: wrap; }
+.app-steps__title { font-weight: 700; margin: 0 0 12px; }
 .app-steps__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .app-steps__step { display: flex; flex-direction: column; padding: 4px 8px 6px; border-bottom: 4px solid transparent; }
 .app-steps__step--current { background: #ffffff; border-bottom-color: #1d70b8; }

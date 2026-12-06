@@ -22,7 +22,8 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
   test("GF1 (SF6): Tab reaches the switch, the help, the reminder and the five places, in order", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${DATASET_NAME}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Load data");
+      await expect(page.getByRole("region", { name: "Where you are" })).toContainText(DATASET_NAME);
       expect(await tabOrder(page)).toEqual(FRAME_TAB_ORDER);
     });
   });
@@ -40,7 +41,8 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
       await page.keyboard.press("Enter");
       // The switch is a GET form keyed by the dataset (FC14, R102): no case is carried or read.
       await page.waitForURL(`${base}/studio?dataset=${OTHER_DATASET}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${OTHER_DATASET_NAME}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Load data");
+      await expect(page.getByRole("region", { name: "Where you are" })).toContainText(OTHER_DATASET_NAME);
     });
   });
 

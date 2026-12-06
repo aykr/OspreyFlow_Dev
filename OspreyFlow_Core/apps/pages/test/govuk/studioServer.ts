@@ -30,13 +30,13 @@ export const STRIP_STOPS: readonly string[] = [
 
 /** The side navigation's stops (FE9): the pages this tree serves, in the prototype's groups. */
 export const LEAF_STOPS: readonly string[] = [
-  "a: The model: draft and make live",
+  "a: The model: draft and make live ↗",
   "a: Proposals and versions",
   "a: Sources",
-  "a: The dataset map",
+  "a: The dataset map ↗",
   "a: Connect a source",
   "a: Cloud storage and other services",
-  "a: Pipeline editor",
+  "a: Pipeline editor ↗",
   "a: Test before loading",
   "a: Load rules",
   "a: Deploy and run now",
@@ -49,7 +49,7 @@ export const LEAF_STOPS: readonly string[] = [
 ];
 
 /** The side navigation's stops on a page that is one of its leaves: the open one is marked and not a link, so not a stop. */
-export const leafStopsBut = (open: string): string[] => LEAF_STOPS.filter((stop) => stop !== `a: ${open}`);
+export const leafStopsBut = (open: string): string[] => LEAF_STOPS.filter((stop) => stop.replace(" ↗", "") !== `a: ${open}`);
 
 /** The frame's stops, in the page's own order: the skip link, the sign-out, the strip's steps (FE9), the switch, the help, the
  * reminder, then the side navigation's leaves (FE9: the pages served; the strip's fifth step has no page yet). */
@@ -60,7 +60,7 @@ export const FRAME_TAB_ORDER = [
   "a: Load data",
   "a: Your account",
   // The context bar's search of your cases: `helpServer.ts`'s `tabOrder` names a field by its aria-label or text, so none.
-  "button: Sign out", "input: ", "button: Search",
+  "button: Sign out", "a: Load data", "input: ", "button: Search",
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
   // Two datasets: the switch's radios (batch 1, slice 14; REQ-006), one stop at the chosen one (named by its text, which an input
@@ -68,7 +68,7 @@ export const FRAME_TAB_ORDER = [
   "input: ",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
-  "a: 2 proposed link types wait for you on the Model tab.",
+  "a: 2 proposed link types wait for you in Proposals and versions.",
   // The side navigation (FE9), the pages this tree serves, in the prototype's groups.
   ...LEAF_STOPS,
   ...FOOTER_TAB_STOPS,

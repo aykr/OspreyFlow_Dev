@@ -20,7 +20,8 @@ export interface Step {
 
 export interface LeafGroup {
   heading: string;
-  leaves: readonly { id: string; text: string }[];
+  /** `tool`: the prototype marks the leaf ↗, a tool page (the model, the dataset map, the pipeline editor); decorative only. */
+  leaves: readonly { id: string; text: string; tool?: true }[];
 }
 
 export const LOAD_DATA_NAV_WORDS = {
@@ -31,12 +32,12 @@ export const LOAD_DATA_NAV_WORDS = {
 } as const;
 
 export const GROUPS: readonly LeafGroup[] = [
-  { heading: "Domain model", leaves: [{ id: "studio-model-text", text: "The model: draft and make live" }, { id: "studio-model-proposals", text: "Proposals and versions" }] },
+  { heading: "Domain model", leaves: [{ id: "studio-model-text", text: "The model: draft and make live", tool: true }, { id: "studio-model-proposals", text: "Proposals and versions" }] },
   {
     heading: "Sources",
     leaves: [
       { id: "studio-sources", text: "Sources" },
-      { id: "studio-dataset-map", text: "The dataset map" },
+      { id: "studio-dataset-map", text: "The dataset map", tool: true },
       { id: "studio-connect", text: "Connect a source" },
       { id: "studio-runs-external-orchestration", text: "Cloud storage and other services" },
     ],
@@ -44,7 +45,7 @@ export const GROUPS: readonly LeafGroup[] = [
   {
     heading: "Pipelines",
     leaves: [
-      { id: "studio-pipelines-place", text: "Pipeline editor" },
+      { id: "studio-pipelines-place", text: "Pipeline editor", tool: true },
       { id: "studio-verify", text: "Test before loading" },
       { id: "studio-checks", text: "Load rules" },
       { id: "studio-publish", text: "Deploy and run now" },
@@ -78,7 +79,7 @@ export interface DrawnStep {
 export interface DrawnNav {
   steps: DrawnStep[];
   /** The pack's `sideNav` parameters. */
-  side: { label: string; groups: { heading: string; items: { text: string; href?: string; current?: boolean }[] }[] };
+  side: { label: string; groups: { heading: string; items: { text: string; href?: string; current?: boolean; mark?: string }[] }[] };
 }
 
 /**
@@ -98,7 +99,8 @@ export function loadDataNav(pathsById: ReadonlyMap<string, string>, datasetId: s
       const path = pathsById.get(leaf.id);
       if (path === undefined) return [];
       // No count here: the waiting proposals are said by the frame's Needs-you inset, which a refused page never draws (MP9).
-      return [leaf.id === openId ? { text: leaf.text, current: true } : { text: leaf.text, href: on(path) }];
+      const mark = leaf.tool ? { mark: "↗" } : {};
+      return [leaf.id === openId ? { text: leaf.text, current: true, ...mark } : { text: leaf.text, href: on(path), ...mark }];
     }),
   })).filter((group) => group.items.length > 0);
   return { steps, side: { label: LOAD_DATA_NAV_WORDS.pagesLabel, groups } };

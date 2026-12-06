@@ -44,14 +44,16 @@ describe("Load data keyed by the dataset (FC14, R102)", () => {
     const w = await make(person({ cases: [], unitDatasets: [{ id: DATASET, name: DATASET_NAME }], pipelines: OURS }));
     const frame = await w.get(`/studio?dataset=${DATASET}`);
     expect(frame.status).toBe(200);
-    expect(frame.text).toMatch(new RegExp(`<h1[^>]*>Load data · ${DATASET_NAME.replace(/[()]/g, "\\$&")}</h1>`));
+    // FE9: the bar names the dataset open; the heading is Load data's own.
+    expect(frame.text).toMatch(/<h1[^>]*>Load data<\/h1>/);
+    expect(frame.text).toContain(`${DATASET_NAME}</p>`);
     expect(textOf(frame.text)).toContain("1 pipeline");
     const list = await w.get(`/studio/pipelines?dataset=${DATASET}`);
     expect(list.status).toBe(200);
     expect(textOf(list.text)).toContain("Wing phone calls");
     // With no dataset named, the frame opens on the first the unit's list gives.
     const bare = await w.get("/studio");
-    expect(bare.text).toMatch(/<h1[^>]*>Load data · Harbour prison extract \(synthetic\)<\/h1>/);
+    expect(bare.text).toContain("Harbour prison extract (synthetic)</p>");
     // No case read: not the person's cases, and no case's route.
     expect(w.conduit.calls.filter((c) => c.path.startsWith("/v1/investigations"))).toEqual([]);
     expect(w.conduit.calls.some((c) => c.path === `/v1/datasets/${DATASET}/ingest/recipe-registry`)).toBe(true);
@@ -88,7 +90,7 @@ describe("Load data keyed by the dataset (FC14, R102)", () => {
     // The switch's own address opens on the dataset it names, with no redirect through a case.
     const switched = await w.get(`/studio/sources?dataset=${SECOND.id}`);
     expect(switched.status).toBe(200);
-    expect(switched.text).toMatch(/<h1[^>]*>Load data · Second dataset \(synthetic\)<\/h1>/);
+    expect(switched.text).toContain("Second dataset (synthetic)</p>");
     // The Pipelines page, with no dataset named, lists the unit's datasets, each a link keyed by the dataset.
     const chooser = await w.get("/studio/pipelines");
     expect(chooser.text).toContain(`href="/studio/pipelines?dataset=${SECOND.id}"`);

@@ -450,8 +450,8 @@ describe("the dataset map (Scenario DM)", () => {
   it("DM10: the dataset's model is named in plain words, a link only if it is a page of this tree (on the GOV.UK tree, since GS1, it is)", async () => {
     const w = await make(person({ pipelines: [recipe()] }));
     const place = placeOf((await w.get(PATH)).text);
-    expect(textOf(place)).toMatch(/Every pipeline that loads this dataset maps into its domain model, which is on 1 Model ?\./);
-    expect(place).toContain(`which is on <a class="govuk-link" href="/studio/model?dataset=${DATASET}">1 Model</a>.`);
+    expect(textOf(place)).toMatch(/Every pipeline that loads this dataset maps into its domain model, which is on The model: draft and make live ?\./);
+    expect(place).toContain(`which is on <a class="govuk-link" href="/studio/model?dataset=${DATASET}">The model: draft and make live</a>.`);
     // With no Model page in this tree, it is words alone, as on the Default tree: IS6b3's link to the dataset's loads is then the
     // place's one link.
     const noModel = await make(person({ pipelines: [recipe()] }), [], { pages: PAGES.filter((p) => p.id !== "studio-model-text") });
@@ -505,7 +505,7 @@ describe("the dataset map (Scenario DM)", () => {
     const place = placeOf(res.text);
     expect(place.match(/<form\b/g)).toHaveLength(2);
     expect(place).not.toMatch(/<(?:select|textarea)\b/i);
-    expect([...place.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string)).sort()).toEqual(["1 Model", "Loads of this dataset"]);
+    expect([...place.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string)).sort()).toEqual(["Loads of this dataset", "The model: draft and make live"]);
     expect([...place.matchAll(/<input type="([a-z]+)"/g)].every((m) => m[1] === "hidden" || m[1] === "checkbox")).toBe(true);
     expect(formProblems(res.text)).toEqual([]);
     // One dataset is named in the frame's heading and offers no switch (batch 1, slice 14; `studio-frame.test.ts` SF2b).
@@ -889,11 +889,11 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     const w = await make(person({ pipelines: [recipe()] }), [], { pages });
     const place = placeOf((await w.get(PATH)).text);
     expect(place).toContain(
-      `<p class="govuk-body">Every pipeline that loads this dataset maps into its domain model, which is on <a class="govuk-link" href="/_fixture/govuk-model?dataset=${DATASET}">1 Model</a>.</p>`,
+      `<p class="govuk-body">Every pipeline that loads this dataset maps into its domain model, which is on <a class="govuk-link" href="/_fixture/govuk-model?dataset=${DATASET}">The model: draft and make live</a>.</p>`,
     );
     // The empty dataset says the same.
     const bare = await make(person({ pipelines: [] }), [], { pages });
-    expect(placeOf((await bare.get(PATH)).text)).toContain(`href="/_fixture/govuk-model?dataset=${DATASET}">1 Model</a>`);
+    expect(placeOf((await bare.get(PATH)).text)).toContain(`href="/_fixture/govuk-model?dataset=${DATASET}">The model: draft and make live</a>`);
   });
 
   it("DM1: the table and the form are the GOV.UK tree's: a govuk-table, a govuk-fieldset per pipeline, and the frame's layout", async () => {

@@ -94,8 +94,20 @@ export function placeLinks(rights: ReadonlySet<string> | null, served: ReadonlyS
 
 /** Where the page is: its place, linked to the place's first page here, and the case's name when the page is a case's (`inCase`) and its
  * own view names it (`view.name`, the case the page already read). */
-export function whereFor(current: PlaceId | null, served: ReadonlySet<string>, view: unknown, inCase: boolean, caseNameTold: string | null = null): WhereView {
+export function whereFor(
+  current: PlaceId | null,
+  served: ReadonlySet<string>,
+  view: unknown,
+  inCase: boolean,
+  caseNameTold: string | null = null,
+  datasetNameTold: string | null = null,
+): WhereView {
   if (current === null) return { place: null, inCase, caseName: null };
+  // Load data (FE9; the prototype's `loaddata`): "Load data › {dataset}", the place a parent crumb (a link) and the dataset open the
+  // last, from the page's own frame (which read the unit's datasets as the person). The case's crumb carries it: the bar draws one.
+  if (current === "ingest" && datasetNameTold !== null && datasetNameTold !== "") {
+    return { place: { name: PLACE_NAME[current], href: PLACE_PAGES[current].find((path) => served.has(path)) ?? null }, inCase: true, caseName: datasetNameTold };
+  }
   // Only a view that is the case itself names it: About this case (`kind: "case"`) and the live graph (`kind: "live"`). Another page's
   // `view.name` is its own thing's (the map's is the saved view's: "Quay sketch"), so it is never taken for the case's.
   const v = view as { kind?: unknown; name?: unknown } | null | undefined;
@@ -150,8 +162,15 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
       const caseQuery = req.query["case"];
       // A case's page is one the case bar is drawn on (`caseBar.ts`): a path at or under /cases with a case named.
       const casePath = req.path === "/cases" || req.path.startsWith("/cases/");
-      const told = opts as { view?: unknown; caseName?: unknown };
-      const where = whereFor(current, settings.served, told.view, casePath && typeof caseQuery === "string" && caseQuery !== "", typeof told.caseName === "string" ? told.caseName : null);
+      const told = opts as { view?: unknown; caseName?: unknown; datasetName?: unknown };
+      const where = whereFor(
+        current,
+        settings.served,
+        told.view,
+        casePath && typeof caseQuery === "string" && caseQuery !== "",
+        typeof told.caseName === "string" ? told.caseName : null,
+        typeof told.datasetName === "string" ? told.datasetName : null,
+      );
       void (async () => {
         let rights: Set<string> | null = null;
         let named = where;

@@ -101,7 +101,7 @@ test.describe("Releases on the GOV.UK tree by keyboard", () => {
     await withStudio(assets, async (base) => {
       await openReleases(page, base);
       await expect(page.getByRole("navigation", { name: "Load data's pages" }).locator('[aria-current="page"]')).toHaveText("Releases");
-      const reminder = page.getByRole("link", { name: "2 proposed link types wait for you on the Model tab." });
+      const reminder = page.getByRole("link", { name: "2 proposed link types wait for you in Proposals and versions." });
       await tabTo(page, reminder);
       await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/studio/model/proposals?dataset=harbour-extract`);
