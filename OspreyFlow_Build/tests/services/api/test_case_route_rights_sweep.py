@@ -18,6 +18,8 @@ Each invariant and the case that fails without it:
   (`test_every_case_route_is_one_the_sweep_walks`);
 - each route named in `OPENED_BY_REPORTS` is still a case route, so the list cannot go stale
   (`test_every_route_the_reports_open_is_a_case_route`).
+- no route the owner's R103 closes (saved views, working set, batch expansions, live stream, site plans) is exempted,
+  and each is still a case route (`test_no_route_the_owner_closed_is_exempted`).
 
 ADR-112 Amendment 10 records the routes closed, the routes left open and why, and the stream.
 
@@ -51,9 +53,6 @@ GROUP_3 = "open to a Reports viewer at group 3, the same check as now"
 R90_FS8 = (
     "refused at group 3 (share_case); opened by FS8 under R90, ADR-052 Amendment 13"
 )
-#: Open at group 3, and it serves the case's graph: the owner's ruling M2 (the G4 fixes) is whether R100 closes it. The
-#: change is ready: a yes sets `services.api.app.CASE_GRAPH_READS` to ask `investigate` and drops these from the list.
-PENDING_OWNER_M2 = "open at group 3; serves the case's graph; pending the owner (M2)"
 
 #: The case routes open to a Reports viewer, by method and path, each with its reason.
 OPENED_BY_REPORTS: dict[tuple[str, str], str] = {
@@ -61,10 +60,6 @@ OPENED_BY_REPORTS: dict[tuple[str, str], str] = {
     ("GET", "/v1/investigations/{investigation_id}/access"): R90_FS8,
     ("GET", "/v1/investigations/{investigation_id}/alert-queue"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/alert-queue/counts"): GROUP_3,
-    (
-        "GET",
-        "/v1/investigations/{investigation_id}/batch-expansions/{job_id}",
-    ): PENDING_OWNER_M2,
     ("GET", "/v1/investigations/{investigation_id}/data-feeds"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/datasets"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/models/engines"): GROUP_3,
@@ -72,14 +67,22 @@ OPENED_BY_REPORTS: dict[tuple[str, str], str] = {
     ("GET", "/v1/investigations/{investigation_id}/published"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/reports"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/reports/feed"): GROUP_3,
-    ("GET", "/v1/investigations/{investigation_id}/views"): PENDING_OWNER_M2,
-    ("GET", "/v1/investigations/{investigation_id}/views/{view_id}"): PENDING_OWNER_M2,
-    (
-        "GET",
-        "/v1/investigations/{investigation_id}/working-set/members",
-    ): PENDING_OWNER_M2,
     ("PUT", "/v1/investigations/{investigation_id}/tab"): GROUP_3,
 }
+
+#: The owner's ruling R103 (6 December 2026, the G4 fixes' M2): a Reports viewer is refused the case's saved views, its
+#: working set, its batch expansions, its live stream and its site plans; each asks `investigate`. None may be exempted
+#: above (`test_no_route_the_owner_closed_is_exempted`); the sweeps above prove each refused before the case is asked.
+CLOSED_BY_R103: tuple[tuple[str, str], ...] = (
+    ("GET", f"{CASE}/views"),
+    ("GET", f"{CASE}/views/{{view_id}}"),
+    ("GET", f"{CASE}/working-set/members"),
+    ("GET", f"{CASE}/batch-expansions/{{job_id}}"),
+    ("WS", f"{CASE}/stream"),
+    ("GET", f"{CASE}/sites"),
+    ("GET", f"{CASE}/sites/{{site_id}}"),
+    ("GET", f"{CASE}/sites/{{site_id}}/image"),
+)
 
 
 #: A refusal for the person's rights, made before the case is looked for: a right, or the place it opens (the Rules place).
@@ -238,3 +241,20 @@ def test_every_case_route_is_one_the_sweep_walks() -> None:
 
 def test_every_route_the_reports_open_is_a_case_route() -> None:
     assert set(OPENED_BY_REPORTS) <= set(case_routes())
+
+
+def test_no_route_the_owner_closed_is_exempted() -> None:
+    """R103: each route the owner closed is a case route the sweeps walk, and none is in `OPENED_BY_REPORTS`."""
+    routes = {
+        (method, route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        for method in route.methods
+    } | {
+        ("WS", route.path)
+        for route in app.routes
+        if isinstance(route, APIWebSocketRoute)
+    }
+    missing = [r for r in CLOSED_BY_R103 if r not in routes]
+    exempted = [r for r in CLOSED_BY_R103 if r in OPENED_BY_REPORTS]
+    assert (missing, exempted) == ([], [])
