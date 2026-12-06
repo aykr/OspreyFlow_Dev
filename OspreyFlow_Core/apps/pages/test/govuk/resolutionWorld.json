@@ -253,6 +253,12 @@
           "trace_ownership",
           "triage_alerts",
           "work_cases"
+        ],
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
         ]
       },
       "cleared": {
@@ -286,6 +292,12 @@
           "trace_ownership",
           "triage_alerts",
           "work_cases"
+        ],
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
         ]
       },
       "viewer": {
@@ -297,6 +309,12 @@
           "read_report_feed",
           "read_reports",
           "resolve_entities"
+        ],
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
         ]
       },
       "no-right": {
@@ -304,6 +322,12 @@
           "author_rules",
           "read_alert_queue",
           "triage_alerts"
+        ],
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
         ]
       },
       "unshared": {
@@ -337,6 +361,12 @@
           "trace_ownership",
           "triage_alerts",
           "work_cases"
+        ],
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
         ]
       },
       "elsewhere": {
@@ -370,6 +400,12 @@
           "trace_ownership",
           "triage_alerts",
           "work_cases"
+        ],
+        "place_order": [
+          "glass",
+          "ingest",
+          "rules",
+          "admin"
         ]
       }
     },
