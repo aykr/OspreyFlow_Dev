@@ -1,0 +1,123 @@
+// The GOV.UK tree's Dossiers page by keyboard alone, with scripts on and with scripts off (FS2; `CLAUDE.md` rule 13; ADR-152 decision 6
+// and I4). Each case proves its actions end to end: a dossier started; an item added and another dossier cited, each chosen on its own
+// page; a gap added, a conclusion saved and the dossier closed; an earlier version compared and restored; and a question marked answered
+// naming its dossier, then opened again. No `page.mouse`, no `.click()`, no script's focus on a field: Tab, Space, arrows, typing and
+// Enter only. The service is started for the `govuk` tree against a fixture that refuses what the real routes refuse and keeps what a
+// form saves.
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+import { DOSSIERS_PAGE, openDossiers, withDossiers } from "../dossiersServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+/** Tab, from wherever the focus is, until the target holds it: by the keyboard alone. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let i = 0; i < 120; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the target");
+}
+
+async function press(page: Page, target: Locator): Promise<void> {
+  await tabTo(page, target);
+  await page.keyboard.press("Enter");
+}
+
+/** Start a dossier, add an item and cite a dossier, then a gap, a conclusion and closing. */
+async function startToClose(page: Page, base: string): Promise<void> {
+  await openDossiers(page, base);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dossiers");
+  await press(page, page.getByRole("link", { name: "Start a dossier" }).or(page.getByRole("button", { name: "Start a dossier" })).first());
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start a dossier");
+  await tabTo(page, page.locator("#hypothesis"));
+  await page.keyboard.type("Kayleigh Pryce collects the packages in Yard 04");
+  await press(page, page.getByRole("button", { name: "Start the dossier" }));
+  await expect(page.getByText("The dossier is started.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kayleigh Pryce collects the packages in Yard 04");
+
+  // An item, chosen on its own page: the first item, For, and a comment.
+  await press(page, page.getByRole("link", { name: "Add an item" }));
+  await tabTo(page, page.locator("#node"));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.locator("#side"));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.locator("#comment"));
+  await page.keyboard.type("Seen in Yard 04 on both nights.");
+  await press(page, page.getByRole("button", { name: "Add the item" }));
+  await expect(page.getByText("The item is added.")).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /Vance, Ryan/ })).toBeVisible();
+
+  // Another dossier cited, against.
+  await press(page, page.getByRole("link", { name: "Cite another dossier" }));
+  await tabTo(page, page.locator("#cited"));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.locator("#side"));
+  await page.keyboard.press("ArrowDown");
+  await press(page, page.getByRole("button", { name: "Cite the dossier" }));
+  await expect(page.getByText("The dossier is cited.")).toBeVisible();
+
+  // A gap, a conclusion with a word from the yardstick, and closing.
+  await tabTo(page, page.locator("#gap-text"));
+  await page.keyboard.type("No camera covers Yard 04 at night.");
+  await press(page, page.getByRole("button", { name: "Add the gap" }));
+  await expect(page.getByText("The gap is added.")).toBeVisible();
+  await tabTo(page, page.locator("#conclusion-judgement"));
+  await page.keyboard.type("She collects them, on the evidence so far.");
+  await tabTo(page, page.locator("#conclusion-confidence"));
+  await page.keyboard.press("ArrowDown"); // the first band, after "Choose"
+  await press(page, page.getByRole("button", { name: "Save the conclusion" }));
+  await expect(page.getByText("The conclusion is saved.")).toBeVisible();
+  await press(page, page.getByRole("button", { name: "Supported", exact: true }));
+  await expect(page.getByText("The dossier is closed as Supported.")).toBeVisible();
+  await expect(page.getByText("This dossier is closed. It is read-only and stays in the case record.")).toBeVisible();
+}
+
+/** An earlier version compared, then restored; then a question answered naming its dossier, and opened again. */
+async function versionsAndQuestions(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${DOSSIERS_PAGE}&dossier=d-handset`);
+  await press(page, page.getByRole("link", { name: "Versions (3)" }));
+  await press(page, page.getByRole("link", { name: "Compare version 2 with now" }));
+  await expect(page.getByRole("table", { name: "Version 2 compared with now" })).toBeVisible();
+  await press(page, page.getByRole("button", { name: "Restore version 2 as a new version" }));
+  await expect(page.getByText("The earlier version is restored as a new version.")).toBeVisible();
+
+  await page.goto(`${base}${DOSSIERS_PAGE}`);
+  await press(page, page.getByRole("link", { name: "Mark as answered: Who orchestrates the throw-overs?" }));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which dossiers answer this question?");
+  await tabTo(page, page.locator("#dossiers"));
+  await page.keyboard.press("Space");
+  await press(page, page.getByRole("button", { name: "Mark as answered" }));
+  await expect(page.getByText("The question is marked answered.")).toBeVisible();
+  await press(page, page.getByRole("button", { name: "Mark as open: Who orchestrates the throw-overs?" }));
+  await expect(page.getByText("The question is open again.")).toBeVisible();
+}
+
+test.describe("the Dossiers page with scripts", () => {
+  test("DK1: a dossier started, an item added, a dossier cited, a gap, a conclusion and closing, by keyboard alone", async ({ page }) => {
+    await withDossiers(assets, (base) => startToClose(page, base));
+  });
+  test("DK2: a version compared and restored, and a question answered and opened again, by keyboard alone", async ({ page }) => {
+    await withDossiers(assets, (base) => versionsAndQuestions(page, base));
+  });
+});
+
+test.describe("the Dossiers page with scripts off", () => {
+  test.use({ javaScriptEnabled: false });
+  test("DK3: with scripts off, the same start-to-close walk", async ({ page }) => {
+    await withDossiers(assets, (base) => startToClose(page, base));
+  });
+  test("DK4: with scripts off, versions and questions", async ({ page }) => {
+    await withDossiers(assets, (base) => versionsAndQuestions(page, base));
+  });
+});

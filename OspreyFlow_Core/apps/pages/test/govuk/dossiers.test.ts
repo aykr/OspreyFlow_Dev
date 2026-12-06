@@ -245,7 +245,9 @@ describe("the case's Dossiers (FS2)", () => {
     expect(alex.text).not.toContain("Mark as answered");
     const w = await signedIn("priya");
     const page = await open(w, PATH);
-    const choose = await follow(page, "Mark as answered: Who orchestrates the throw-overs?");
+    // The first "Mark as answered" is question 1's (each is named for its question to a screen reader).
+    const choose = await follow(page, "Mark as answered");
+    expect(choose.url).toBe(`${PATH}&answer=q-1`);
     expect(textIn(mainOf(choose.html).querySelector("h1"))).toBe("Which dossiers answer this question?");
     w.conduit.calls.splice(0);
     const none = await submit(choose, { button: "Mark as answered" }, {});

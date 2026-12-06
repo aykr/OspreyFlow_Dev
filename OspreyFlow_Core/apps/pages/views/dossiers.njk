@@ -69,7 +69,7 @@
 {% if view.mayAnswer %}<td>{% if q.answered %}<form method="post" action="/cases/dossiers" novalidate>
 {{ hidden(csrfToken, "question-open", caseId) }}<input type="hidden" name="question" value="{{ q.id }}">
 {{ button({ text: words.markOpen, kind: "secondary", attributes: { "aria-label": words.markOpen + ": " + q.text } }) }}
-</form>{% else %}<a href="{{ q.answerHref }}">{{ words.markAnswered }}<span class="visually-hidden">: {{ q.text }}</span></a>{% endif %}</td>{% endif %}
+</form>{% else %}<a href="{{ q.answerHref }}" aria-label="{{ words.markAnswered }}: {{ q.text }}">{{ words.markAnswered }}</a>{% endif %}</td>{% endif %}
 </tr>
 {% endfor %}</tbody>
 </table>
