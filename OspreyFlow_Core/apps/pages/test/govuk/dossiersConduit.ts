@@ -42,6 +42,7 @@ export const PEOPLE: Record<string, Person> = {
   olu: { id: "acct-olu", name: "Olu Adeyemi", level: "viewer", rights: ["investigate"], clearance: "OFFICIAL" },
   reports: { id: "acct-rv", name: "Rae Viewer", level: "viewer", rights: ["read_cases"], clearance: "OFFICIAL" },
   stranger: { id: "acct-x", name: "Sam Stranger", level: undefined, rights: ["investigate", "record_assessment"], clearance: "OFFICIAL" },
+  demo: { id: "acct-demo", name: "Demo Analyst", level: undefined, rights: [], clearance: "OFFICIAL" },
 };
 
 export interface Item {
@@ -323,6 +324,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         [/^\/dossiers\/[^/]+\/compare$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/(items|citations|gaps|close|restore|results|publish|reopen)$/, "POST", "record_assessment", "editor"],
         [/^\/results$/, "GET", "investigate", "viewer"],
+        [/^\/case-history$/, "GET", "investigate", "viewer"],
         [/^\/results\/[^/]+$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/(conclusion|question)$/, "PUT", "record_assessment", "editor"],
         [/^\/dossiers\/[^/]+\/entries\/[^/]+\/version$/, "PUT", "record_assessment", "editor"],
@@ -360,6 +362,29 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
           Object.assign(question, hidden.length ? { dossiers: hidden } : { status: "open", answered_at: null, dossiers: [] });
         }
         return send(200, purposeFor(who));
+      }
+      if (rest === "/case-history") {
+        type E = { at: string; by: string; by_name: string; kind: string; what: string; restore_step: string | null; dossier_id: string | null; version: number | null; never_undone: boolean };
+        const e = (at: string, by: string, kind: string, what: string, extra: Partial<E> = {}): E =>
+          ({ at, by, by_name: nameOf(by), kind, what, restore_step: null, dossier_id: null, version: null, never_undone: false, ...extra });
+        const entries: E[] = [
+          e("2026-12-06T09:20:00Z", PEOPLE.priya!.id, "case_step", "Expanded", { restore_step: "s-2" }),
+          e("2026-12-03T10:00:00Z", PEOPLE.priya!.id, "case_step", "Removed", { restore_step: "s-1" }),
+          e("2026-12-02T10:00:00Z", "acct-demo", "case_step", "Seeded"),
+          e("2026-12-03T11:00:00Z", PEOPLE.priya!.id, "data", "Submitted: 07700 900418", { never_undone: true }),
+          e("2026-12-03T12:00:00Z", PEOPLE.alex!.id, "data", "Verified: 07700 900418", { never_undone: true }),
+          e("2026-12-01T09:00:00Z", "acct-demo", "case", "Created the case"),
+          e("2026-12-03T09:00:00Z", "acct-demo", "case", "Handed the case to Priya Shah"),
+        ];
+        if (sees(who, ITEMS.find((i) => i.id === "n-source")!)) entries.push(e("2026-12-04T11:00:00Z", PEOPLE.priya!.id, "data", "Submitted: Source 41", { never_undone: true }));
+        for (const d of world.dossiers.filter((x) => readable(world, who, x))) {
+          for (const v of d.versions)
+            entries.push(e(v.made_at, v.made_by, "dossier", `Dossier “${latest(d).content.hypothesis}”: version ${v.version} (${v.changes.map((c) => c[0]!.toLowerCase() + c.slice(1)).join("; ")})`, { dossier_id: d.id, version: v.version }));
+        }
+        entries.sort((a, b) => b.at.localeCompare(a.at));
+        const counts: Record<string, number> = { case_step: 0, dossier: 0, data: 0, case: 0 };
+        for (const x of entries) counts[x.kind] = (counts[x.kind] ?? 0) + 1;
+        return send(200, { entries, counts });
       }
       if (rest === "/results") return send(200, { results: world.results.filter((r) => resultReadable(who, r)).map(resultView) });
       const rm = /^\/results\/([^/]+)$/.exec(rest);
