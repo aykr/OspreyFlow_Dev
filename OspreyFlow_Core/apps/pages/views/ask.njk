@@ -58,7 +58,7 @@
 <ol>
 {% for entry in view.entries %}<li>
 <h2>{{ entry.question }}</h2>
-<p id="answer-{{ loop.index }}">{{ entry.asked }}</p>
+<p id="answer-{{ loop.index }}" tabindex="-1">{{ entry.asked }}</p>
 <p data-ai-label>{{ aiMark({ words: words.suggested }) }}. {{ words.checkIt }}</p>
 <p>{% for line in entry.answer %}{{ line }}{% if not loop.last %}<br>
 {% endif %}{% endfor %}</p>
@@ -72,7 +72,7 @@
 <form method="post" action="{{ formAction }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="answer_id" value="{{ marker.answerId }}"><input type="hidden" name="marker" value="{{ marker.code }}">
 {{ button({ text: markerWords.show, name: "action", value: "show", attributes: { "aria-label": markerWords.showFor(marker.label) } }) }}
 </form>
-<p><a href="{{ askHref }}#answer-{{ loop.index }}" aria-label="{{ markerWords.closeFor(marker.label) }}">{{ markerWords.close }}</a></p>{% endset %}<div id="marker">{{ inset({ html: panel }) }}</div>
+<p><a href="{{ askHref }}#answer-{{ loop.index }}" aria-label="{{ markerWords.closeFor(marker.label) }}">{{ markerWords.close }}</a></p>{% endset %}<div id="marker" tabindex="-1">{{ inset({ html: panel }) }}</div>
 {% endif %}<p>{{ entry.engine }}</p>
 {% for line in entry.read %}<p>{{ line }}</p>
 {% endfor %}{% if entry.citations.length %}<h3>{{ words.drawsOn }}</h3>
