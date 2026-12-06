@@ -509,14 +509,29 @@ export function savedRowsOf(body: unknown, caseId: string): SavedRow[] | undefin
   }));
 }
 
-/** A saved pattern's definition (`PatternQuery`) read strictly, in the shape the shared `fromPatternQuery` takes. */
+/**
+ * A saved pattern's definition (`PatternQuery`) read strictly, in the shape the shared `fromPatternQuery` takes. A part may be named by a
+ * word, as the drawn pattern a sentence rule saves names its parts `subject` and `other` (`rule_sentences.py`; the S4 review's M4, where
+ * *Show the drawn pattern* found every such pattern unreadable): the builder names parts by a single letter, so each is named again by
+ * letter in the order drawn, and its edges with it. Each edge names two of the pattern's own parts; the names are distinct.
+ */
 function wireDefinition(definition: unknown): ReadPatternQuery | undefined {
   if (!isObject(definition) || !Array.isArray(definition["nodes"]) || !Array.isArray(definition["edges"])) return undefined;
-  const nodesOk = (definition["nodes"] as unknown[]).every(
-    (n) => isObject(n) && typeof n["var"] === "string" && /^[a-z]$/.test(n["var"]) && isText(n["entity_type"]) && (n["node_id"] === null || n["node_id"] === undefined || plain(n["node_id"])) && (n["where"] === undefined || (isObject(n["where"]) && Object.values(n["where"]).every((v) => typeof v === "string"))),
+  const nodes = definition["nodes"] as unknown[];
+  const nodesOk = nodes.every(
+    (n) => isObject(n) && typeof n["var"] === "string" && /^[a-z][a-z0-9_]{0,31}$/.test(n["var"]) && isText(n["entity_type"]) && (n["node_id"] === null || n["node_id"] === undefined || plain(n["node_id"])) && (n["where"] === undefined || (isObject(n["where"]) && Object.values(n["where"]).every((v) => typeof v === "string"))),
   );
-  const edgesOk = (definition["edges"] as unknown[]).every((e) => isObject(e) && isText(e["edge_type"]) && isText(e["from_var"]) && isText(e["to_var"]));
-  return nodesOk && edgesOk && (definition["nodes"] as unknown[]).length <= MAX_PARTS ? (definition as unknown as ReadPatternQuery) : undefined;
+  if (!nodesOk || nodes.length > MAX_PARTS) return undefined;
+  const letterOf = new Map((nodes as Json[]).map((n, at) => [n["var"] as string, String.fromCharCode(97 + at)]));
+  if (letterOf.size !== nodes.length) return undefined;
+  const edges = definition["edges"] as unknown[];
+  const edgesOk = edges.every((e) => isObject(e) && isText(e["edge_type"]) && letterOf.has(e["from_var"] as string) && letterOf.has(e["to_var"] as string));
+  if (!edgesOk) return undefined;
+  return {
+    ...(definition as unknown as ReadPatternQuery),
+    nodes: (nodes as Json[]).map((n) => ({ ...n, var: letterOf.get(n["var"] as string) })),
+    edges: (edges as Json[]).map((e) => ({ ...e, from_var: letterOf.get(e["from_var"] as string), to_var: letterOf.get(e["to_var"] as string) })),
+  } as unknown as ReadPatternQuery;
 }
 
 /** One `SavedPattern` read strictly: the pattern asked for, drawn as the builder's state (its pinned parts not yet named). */
