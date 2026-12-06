@@ -23,13 +23,14 @@ import {
   PROVENANCE_WORDS as W,
   csvCell,
   isPeriod,
+  readItemHistory,
   readReport,
   readSubmissions,
   shareOf,
   sourceName,
   whenWords,
 } from "./views/provenanceWords.js";
-import type { Period, Report, RunRow, Submission } from "./views/provenanceWords.js";
+import type { ItemHistory, Period, Report, RunRow, Submission } from "./views/provenanceWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 const PATH = "/studio/provenance";
@@ -41,6 +42,61 @@ async function ask(conduit: Conduit, path: string, query?: Record<string, string
     if (error instanceof ConduitUnreachable) return undefined;
     throw error;
   }
+}
+
+/** How a name or number becomes items of the dataset (with the adviser, 6 December 2026: a lookup here, or the graph's own search):
+ * the items that match, or `undefined` when they could not be read. */
+export type Finder = (conduit: Conduit, datasetId: string, text: string) => Promise<{ id: string; label: string }[] | undefined>;
+
+/**
+ * FC15 part 1's switch (the owner's ruling of 6 December 2026, 08:01): One item reads FC4's route, which lands with C2. Off, the page
+ * has no One item and never asks the route: absent, never drawn disabled. `find` is the lookup still with the adviser; without it the
+ * history is reached by the item's id alone (`?item=`, as the graph's link or a lookup's choice gives it), and no box is drawn.
+ */
+export const ITEM_HISTORY: { on: boolean; find: Finder | undefined } = { on: false, find: undefined };
+
+interface OneView {
+  status: number;
+  box: { period: string; value: string } | null;
+  said?: string;
+  matches?: { href: string; label: string }[];
+  history?: { caption: string; head: readonly string[]; rows: string[][]; withheld: boolean };
+}
+
+const capitalised = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+function historyView(h: ItemHistory): NonNullable<OneView["history"]> {
+  const rows = h.entries.map((e) => {
+    const through = e.pipeline ?? e.caseName ?? (["added", "matched", "links_updated", "withdrawn"].includes(e.event) ? W.anotherLoad : "");
+    return [String(e.revision), whenWords(e.at), W.events[e.event] ?? e.event, through, e.by === null ? "" : capitalised(e.by), e.fields.join(", ")];
+  });
+  return { caption: W.historyCaption(h.item.label, h.item.type), head: W.historyHead, rows, withheld: h.withheld };
+}
+
+/** One item's history from FC4's route: a missing item and one the reader may not see are its one 404, said in the same words. */
+async function historyOf(conduit: Conduit, datasetId: string, itemId: string): Promise<Pick<OneView, "status" | "said" | "history">> {
+  const reply = await ask(conduit, v1("datasets", datasetId, "items", itemId, "provenance"));
+  if (reply === undefined) return { status: 502, said: W.historyUnread };
+  if (reply.status === 404) return { status: 404, said: W.noItem };
+  if (reply.status >= 400) return { status: reply.status, said: refusalWords(reply.status, reply.json, W.oneCaption) };
+  const history = reply.status === 200 ? readItemHistory(reply.json) : undefined;
+  return history === undefined ? { status: 502, said: W.historyUnread } : { status: 200, history: historyView(history) };
+}
+
+async function oneItem(req: Request, conduit: Conduit, datasetId: string, period: Period): Promise<OneView | undefined> {
+  if (!ITEM_HISTORY.on) return undefined;
+  const find = ITEM_HISTORY.find;
+  const text = one(req.query["find"])?.trim();
+  const itemId = one(req.query["item"]);
+  const view: OneView = { status: 200, box: find === undefined ? null : { period, value: text ?? "" } };
+  if (itemId !== undefined && itemId !== "") return { ...view, ...(await historyOf(conduit, datasetId, itemId)) };
+  if (find === undefined || text === undefined || text === "") return view;
+  const found = await find(conduit, datasetId, text);
+  if (found === undefined) return { ...view, status: 502, said: W.historyUnread };
+  if (found.length === 0) return { ...view, said: W.noMatch(text) };
+  if (found.length === 1) return { ...view, ...(await historyOf(conduit, datasetId, (found[0] as { id: string }).id)) };
+  const href = (id: string): string => `${PATH}?${new URLSearchParams({ dataset: datasetId, item: id }).toString()}`;
+  return { ...view, said: W.severalMatch, matches: found.map((m) => ({ href: href(m.id), label: m.label })) };
 }
 
 function render(req: Request, res: Response, frame: Frame, status: number, view: Record<string, unknown>): void {
@@ -98,7 +154,9 @@ async function provenanceGet(req: Request, res: Response): Promise<void> {
     res.send(csvOf(report, submissions));
     return;
   }
-  render(req, res, frame, 200, {
+  const oneView = await oneItem(req, frame.conduit, datasetId, period);
+  render(req, res, frame, oneView?.status ?? 200, {
+    one: oneView,
     kind: "report",
     action: PATH,
     datasetId,

@@ -36,6 +36,27 @@ export const PROVENANCE_WORDS = {
   runsNote:
     "Links updated are links already there that a run added to. Rows withdrawn are rows a full refresh no longer found: their timeline events are taken back, and their items stay until their load is reverted. A run from before these two were kept says Not recorded.",
   notRecorded: "Not recorded",
+  // FC15 part 1, One item (B1's route answer of 6 December 2026, 08:20; ADR-110 Amendment 21: a load writes no field of an item).
+  oneCaption: "One item",
+  findLabel: "Name or number",
+  findButton: "Show its provenance",
+  noMatch: (text: string): string => `No item in this dataset matches “${text}”.`,
+  severalMatch: "More than one item matches. Choose one:",
+  historyCaption: (label: string, type: string): string => `The history of ${label} (${type})`,
+  historyHead: ["Revision", "When", "What happened", "Through", "By", "Fields corrected"],
+  events: {
+    added: "Created by a load",
+    matched: "Matched by a load",
+    links_updated: "A link of it updated by a load",
+    withdrawn: "Its row withdrawn by a full refresh (the item stays until its load is reverted)",
+    changed: "Corrected",
+    merged_from_case: "Merged from a case",
+    hand_added: "Added by hand",
+  } as Record<string, string>,
+  anotherLoad: "Another load",
+  historyWithheld: "Some of this item's history is above what you may see, and is not shown.",
+  noItem: "That item is not in this dataset, or you may not see it.",
+  historyUnread: "The item's history could not be read just now. Try again in a few minutes.",
   noRuns: "No run of a pipeline of yours in the period.",
   withheld: "Withheld",
   outcomes: {
@@ -89,6 +110,51 @@ export interface Submission {
 const isText = (v: unknown): v is string => typeof v === "string";
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 const orNull = <T>(v: unknown, ok: (x: unknown) => x is T): T | null | undefined => (v === null || v === undefined ? null : ok(v) ? v : undefined);
+
+/** FC4's events a load writes: never with fields (ADR-110 Amendment 21, point 5). */
+const LOAD_EVENTS = new Set(["added", "matched", "links_updated", "withdrawn"]);
+const ITEM_EVENTS = new Set([...LOAD_EVENTS, "changed", "merged_from_case", "hand_added"]);
+
+export interface HistoryEntry {
+  revision: number;
+  at: string;
+  event: string;
+  pipeline: string | null;
+  caseName: string | null;
+  by: string | null;
+  fields: string[];
+}
+
+export interface ItemHistory {
+  item: { id: string; label: string; type: string };
+  entries: HistoryEntry[];
+  withheld: boolean;
+}
+
+/** FC4's answer (B1's shape of 08:20), whole or not at all, its entries in revision order. A load's entry with fields, an event the page
+ * does not know, or a `withheld` that is not a yes or no is unreadable, never guessed. */
+export function readItemHistory(raw: unknown): ItemHistory | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  const item = (r["item"] ?? {}) as Record<string, unknown>;
+  if (!isText(item["id"]) || !isText(item["label"]) || !isText(item["entity_type"]) || !Array.isArray(r["history"]) || typeof r["withheld"] !== "boolean") return undefined;
+  const entries: HistoryEntry[] = [];
+  for (const each of r["history"] as unknown[]) {
+    const e = (each ?? {}) as Record<string, unknown>;
+    const event = e["event"];
+    if (!isCount(e["revision"]) || !isText(e["at"]) || !isText(event) || !ITEM_EVENTS.has(event)) return undefined;
+    const pipeline = orNull(e["pipeline"], isText);
+    const caseName = orNull(e["case"], isText);
+    const by = orNull(e["by"], isText);
+    if (pipeline === undefined || caseName === undefined || by === undefined) return undefined;
+    const fields = e["fields"] ?? [];
+    if (!Array.isArray(fields) || !fields.every(isText)) return undefined;
+    if (LOAD_EVENTS.has(event) && fields.length > 0) return undefined;
+    entries.push({ revision: e["revision"] as number, at: e["at"] as string, event, pipeline, caseName, by, fields: fields as string[] });
+  }
+  entries.sort((a, b) => a.revision - b.revision);
+  return { item: { id: item["id"] as string, label: item["label"] as string, type: item["entity_type"] as string }, entries, withheld: r["withheld"] as boolean };
+}
 
 /** `DatasetProvenance`, whole or not at all. */
 export function readReport(raw: unknown): Report | undefined {

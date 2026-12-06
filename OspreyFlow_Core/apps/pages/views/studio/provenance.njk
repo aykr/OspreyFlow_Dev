@@ -6,6 +6,7 @@
 {% from "ui/radios.njk" import radios as pvRadios %}
 {% from "ui/button.njk" import button as pvButton %}
 {% from "ui/table.njk" import table as pvTable %}
+{% from "ui/textField.njk" import textField as pvText %}
 {% block place %}
 {% if pv.kind == "report" %}
 <p>{{ pw.lede }}</p>
@@ -34,6 +35,21 @@
 {% else %}<h2>{{ pw.runsCaption }}</h2>
 <p>{{ pw.noRuns }}</p>
 {% endif %}
+{#- FC15 part 1, One item (FC4's route): drawn only while its switch is on; the box only with a finder. -#}
+{% if pv.one %}<h2>{{ pw.oneCaption }}</h2>
+{% if pv.one.box %}<form method="get" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="dataset" value="{{ pv.datasetId }}">
+<input type="hidden" name="period" value="{{ pv.one.box.period }}">
+{{ pvText({ name: "find", label: pw.findLabel, value: pv.one.box.value }) }}
+{{ pvButton({ text: pw.findButton, kind: "secondary" }) }}
+</form>
+{% endif %}{% if pv.one.said %}<p>{{ pv.one.said }}</p>
+{% endif %}{% if pv.one.matches %}<ul>{% for m in pv.one.matches %}<li><a href="{{ m.href }}">{{ m.label }}</a></li>{% endfor %}</ul>
+{% endif %}{% if pv.one.history %}{% set head = [] %}{% for h in pv.one.history.head %}{% set head = (head.push({ text: h, numeric: loop.index0 == 0 }), head) %}{% endfor %}
+{% set rows = [] %}{% for r in pv.one.history.rows %}{% set row = [] %}{% for c in r %}{% set row = (row.push({ text: c, numeric: loop.index0 == 0 }), row) %}{% endfor %}{% set rows = (rows.push(row), rows) %}{% endfor %}
+{{ pvTable({ caption: pv.one.history.caption, head: head, rows: rows }) }}
+{% if pv.one.history.withheld %}<p>{{ pw.historyWithheld }}</p>{% endif %}
+{% endif %}{% endif %}
 {% elif pv.kind == "none" %}
 {% else %}
 <p role="alert">{{ pv.message }}</p>
