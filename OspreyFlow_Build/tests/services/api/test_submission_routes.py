@@ -431,20 +431,35 @@ def _picture_by(world: SimpleNamespace, picture: str, author: str) -> None:
     world.items.items[picture] = replace(world.items.items[picture], author=author)
 
 
-def test_r127_q4_a_picture_is_given_by_its_nodes_drawer_alone(
+async def test_r127_q4_a_picture_is_given_by_its_nodes_drawer_alone(
     subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
 ) -> None:
-    """M1 (a), the guard in front: only the node's drawer gives it a picture, so through the routes a
-    picture's author is always its node's, and the node's two-person rule is the picture's."""
+    """M1 (a), the guards in front (the re-check's S-R1): through the routes a picture's author is
+    always its node's drawer, so the node's two-person rule is the picture's. Three guards stand in
+    front, in order: a board the reader cannot see is not found; on a shared board, only its creator
+    draws (`not_the_boards_creator`), upload and choice alike; and behind both, only the node's
+    drawer gives it a picture (`Boards._picture_subject`, `not_your_item`), asked of `Boards`
+    directly since no route reaches it past the board's own check."""
+    from services.api.boards import DrawingRefused
+
     board = _board()
     node = _item(board)
+    assert _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share").status_code == 200
+    path = f"/v1/investigations/{K}/boards/{board}/nodes/{node['element_id']}/picture"
     other = _as("bob").put(
-        f"/v1/investigations/{K}/boards/{board}/nodes/{node['element_id']}/picture",
+        path,
         params={"name": "tall.png", "marking": "OFFICIAL", "source_note": "Gate camera"},
         content=b"bob's",
     )
-    assert other.status_code in (403, 404), other.text
-
+    assert (other.status_code, other.json()["error"]) == (403, "not_the_boards_creator"), other.text
+    chosen = _as("bob").post(path, json={"document_id": "img-1", "marking": "OFFICIAL"})
+    assert (chosen.status_code, chosen.json()["error"]) == (403, "not_the_boards_creator")
+    boards = _boards(world, subs)
+    with pytest.raises(DrawingRefused) as refused:
+        await boards._picture_subject(world.views.views[board], node["element_id"], PEOPLE["bob"])
+    assert refused.value.code == "not_your_item"
+    assert world.items.items.get(node["item_id"]) is not None
+    assert [i for i in world.items.items.values() if i.kind == "picture"] == []
 
 def test_r127_q4_verify_is_refused_to_whoever_added_a_picture_of_the_node(
     subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
