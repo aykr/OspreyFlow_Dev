@@ -50,6 +50,7 @@ from services.api.config import PostgresConfig
 from services.api.dossiers import (
     MAX_TEXT_CHARS,
     AlreadyCitedError,
+    AlreadyPublishedError,
     CitationLoopError,
     CitedDossierNotFoundError,
     ConclusionNeededError,
@@ -60,9 +61,13 @@ from services.api.dossiers import (
     DossierTextError,
     EntryNotFoundError,
     InMemoryDossiers,
+    NotClosedError,
+    NotPublishedError,
     StoredEntry,
     UnknownConfidenceError,
+    VersionNotFoundError,
     closed_as,
+    reopened_content,
     content_from_judgement,
     started,
     with_citation,
@@ -429,3 +434,54 @@ async def test_the_assessments_already_held_are_folded_once() -> None:
         finally:
             await store.close()
             await judgements.close()
+
+
+# --- publishing a closed version, withdrawing it, reopening (FS4; R98; the draft ADR-152 Amendment 7, Decision 2) ---------------
+
+
+async def _closed(store: DossierStorage, case: str, hypothesis: str = "Vance runs the supply") -> str:
+    dossier = await _start(store, case, hypothesis)
+    await store.change(case, dossier, PRIYA, NOW, _plain(lambda c: with_conclusion(c, "He runs it.", "likely", LABELS)))
+    await store.change(case, dossier, PRIYA, NOW, _plain(lambda c: closed_as(c, "supported")))
+    return dossier
+
+
+async def test_a_closed_version_is_published_once_and_withdrawn_once(store: DossierStorage) -> None:
+    case = new_id()
+    working = await _start(store, case)
+    with pytest.raises(NotClosedError):
+        await store.publish(case, working, 1, PRIYA, NOW)
+    dossier = await _closed(store, case)
+    with pytest.raises(VersionNotFoundError):
+        await store.publish(case, dossier, 9, PRIYA, NOW)
+    with pytest.raises(NotClosedError):
+        await store.publish(case, dossier, 2, PRIYA, NOW)  # version 2 is the working one with the conclusion
+    made = await store.publish(case, dossier, 3, PRIYA, NOW)
+    assert (made.dossier_id, made.version, made.published_by, made.withdrawn_at) == (dossier, 3, PRIYA, None)
+    with pytest.raises(AlreadyPublishedError):
+        await store.publish(case, dossier, 3, ALEX, LATER)
+    assert [(p.dossier_id, p.version) for p in await store.publications(case)] == [(dossier, 3)]
+    assert await store.publications(new_id()) == []
+    gone = await store.withdraw(case, dossier, 3, ALEX, LATER, "Superseded by version 5.")
+    assert (gone.withdrawn_by, gone.withdrawn_at, gone.withdrawal_reason) == (ALEX, LATER, "Superseded by version 5.")
+    with pytest.raises(NotPublishedError):
+        await store.withdraw(case, dossier, 3, ALEX, LATER, "Twice")
+    with pytest.raises(NotPublishedError):
+        await store.withdraw(new_id(), dossier, 3, ALEX, LATER, "Another case")
+    assert [(p.version, p.withdrawn_by) for p in await store.publications(case)] == [(3, ALEX)]
+
+
+async def test_reopening_makes_a_new_working_version_and_the_published_one_stays(store: DossierStorage) -> None:
+    case = new_id()
+    dossier = await _closed(store, case)
+    await store.publish(case, dossier, 3, PRIYA, NOW)
+    with pytest.raises(DossierClosedError):
+        await store.change(case, dossier, PRIYA, NOW, _plain(lambda c: with_gap(c, "g", "A gap")))
+    reopened = await store.change(case, dossier, ALEX, LATER, _plain(reopened_content))
+    assert (reopened.version, reopened.content.status) == (4, "working")
+    await store.change(case, dossier, ALEX, LATER, _plain(lambda c: with_gap(c, "g", "A gap")))
+    frozen = await store.version(case, dossier, 3)
+    assert frozen is not None and (frozen.content.status, frozen.content.gaps) == ("supported", [])
+    working = await _start(store, case, "Still working")
+    with pytest.raises(NotClosedError):
+        await store.change(case, working, PRIYA, NOW, _plain(reopened_content))
