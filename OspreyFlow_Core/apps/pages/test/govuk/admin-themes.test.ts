@@ -10,6 +10,7 @@
  *  - the section served before the session                                                                  -> TH28
  *  - a write by a person without the right sent, or a file read before the refusal                         -> TH29
  *  - a write the Conduit refused said as saved                                                              -> TH30
+ *  - a renamed service left unsaid where the sign-in page and the emails still carry the old name until repair-sign-in -> TH61
  *  - the identity drawn as a control                                                                        -> TH31
  *  - `brand`, `govuk_identity` or `_csrf` sent, or the form passed on                                       -> TH32
  *  - a refusal drawn as a generic failure, or the entry lost                                                -> TH33
@@ -189,6 +190,20 @@ describe("Admin › Themes (the govuk tree)", () => {
     const blank = await world();
     await post(blank, { ...FULL, banner_text: "", organisation: "" });
     expect(JSON.parse(writes(blank.conduit)[0]?.body.toString("utf8") ?? "{}")).toEqual({ service_name: "Order tracking", organisation: null, phase: "live", banner_text: null, header_links: null, footer_links: null, footer_statement: null, sign_in_sentence: null, accessibility_statement: null, privacy_notice: null, cookies: null });
+  });
+
+  it("TH61: a save that changes the service's name says the sign-in page and the emails take it when an operator runs ospreyflow repair-sign-in; one that keeps the name does not (the adviser's answer (b), FC17 part 3)", async () => {
+    const LATER = "The sign-in page and the emails take the new name when an operator runs ospreyflow repair-sign-in.";
+    const renamed = await world();
+    await post(renamed, { ...FULL, service_name: "Order tracking" });
+    const said = textOf(mainOf((await getAs(renamed, SECTION)).text));
+    expect(said).toContain(ADMIN_THEMES_WORDS.saved);
+    expect(said).toContain(LATER);
+    const kept = await world();
+    await post(kept, { ...FULL, service_name: "Supplier deliveries" });
+    const quiet = textOf(mainOf((await getAs(kept, SECTION)).text));
+    expect(quiet).toContain(ADMIN_THEMES_WORDS.saved);
+    expect(quiet).not.toContain(LATER);
   });
 
   it("TH33: a refusal is the error summary with the field's own words on its field, the entry kept", async () => {
