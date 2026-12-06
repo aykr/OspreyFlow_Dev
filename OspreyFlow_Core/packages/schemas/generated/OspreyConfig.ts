@@ -93,6 +93,10 @@ export type Region = string | null;
  */
 export type Providers = ModelProviderConfig[];
 /**
+ * R129 (landing M): the local model that answers Ask the case and Ask to search, one the model catalogue gives the job. Default: the extraction model where models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the catalogue's GPU default for Ask.
+ */
+export type Ask = string;
+/**
  * ADR-095: the local model that extracts entities from text, one the model catalogue gives the job (Amendment 3). Default: the catalogue's; with resources.gpu: nvidia and this not named, the catalogue's GPU default (ADR-135 Amendment 1).
  */
 export type Extraction = string;
@@ -755,6 +759,7 @@ export interface ModelsConfig {
   provider?: ModelProviderConfig | null;
   providers?: Providers;
   defaults?: Defaults;
+  ask?: Ask;
   extraction?: Extraction;
   vision?: Vision;
   transcription?: Transcription;

@@ -330,6 +330,8 @@ class DeploymentModels:
     vision: str
     transcription: str
     embedding: str
+    #: R129: Ask the case's and Ask to search's own model (landing M step 2).
+    ask: str = ""
 
     @classmethod
     def from_env(cls) -> DeploymentModels:
@@ -339,4 +341,5 @@ class DeploymentModels:
             vision=os.environ.get("OSPREY_VISION_MODEL", shipped.vision),
             transcription=os.environ.get("OSPREY_TRANSCRIPTION_MODEL", shipped.transcription),
             embedding=os.environ.get("OSPREY_EMBEDDING_MODEL", shipped.embedding),
+            ask=os.environ.get("OSPREY_ASK_MODEL", shipped.ask),
         )

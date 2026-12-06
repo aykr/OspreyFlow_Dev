@@ -215,6 +215,9 @@ def render_ollama_pull_script(config: OspreyConfig) -> str:
     rendered script to exactly that."""
     model = config.extraction_model
     line = f"pull_and_verify {model} {EXTRACTION_MODELS[model]}\n"
+    # R129: Ask's own model, pulled beside the extraction model, and only once when it is the same.
+    if config.ask_model != model:
+        line += _pull_line(config.ask_model)
     return _chosen_pulls(config).replace("wait\n", line + "wait\n")
 
 
@@ -549,6 +552,22 @@ def _local_model_table(config: OspreyConfig, extraction: str) -> str:
                         "num_ctx": _context_of(extraction),
                     },
                 },
+                # R129: Ask's own model, with its context; routed once when it is the extraction
+                # model.
+                *(
+                    [
+                        {
+                            "model_name": config.ask_model,
+                            "litellm_params": {
+                                "model": f"ollama_chat/{config.ask_model}",
+                                "api_base": "http://ollama:11434",
+                                "num_ctx": _context_of(config.ask_model),
+                            },
+                        }
+                    ]
+                    if config.ask_model != extraction
+                    else []
+                ),
                 {
                     "model_name": _CONFORMANCE,
                     "litellm_params": {
@@ -2182,6 +2201,9 @@ def _render_env(config: OspreyConfig) -> str:
         f"OSPREY_MODELS_LOCAL_ONLY={'true' if config.models.local_only else 'false'}",
         # ADR-095: the models the Conduit uses for analysts' work, chosen on the Models screen.
         f"OSPREY_EXTRACTION_MODEL={config.extraction_model}",
+        # R129: Ask's own model (landing M step 2), the extraction model's until the catalogue
+        # moves.
+        f"OSPREY_ASK_MODEL={config.ask_model}",
         f"OSPREY_VISION_MODEL={config.models.vision}",
         f"OSPREY_TRANSCRIPTION_MODEL={config.models.transcription}",
         f"OSPREY_EMBEDDING_MODEL={config.models.embedding}",

@@ -270,8 +270,8 @@ VISION_MODELS: dict[str, str] = _CATALOGUE.pins("vision")
 EMBEDDING_MODELS: dict[str, str] = _CATALOGUE.pins("embedding")
 #: Served by the whisper container, pinned by its Hugging Face commit, not by Ollama.
 TRANSCRIPTION_MODELS: tuple[str, ...] = tuple(_CATALOGUE.pins("transcription"))
-#: The Hugging Face commit each transcription model is fetched at. The `whisper-models` job checks the
-#: snapshot it holds is this one and refuses to start otherwise, as the Ollama pull does with a
+#: The Hugging Face commit each transcription model is fetched at. The `whisper-models` job checks
+#: the snapshot it holds is this one and refuses to start otherwise, as the Ollama pull does with a
 #: manifest id (`harness/render.py`, `_whisper_download_script`). Held to the licence register's pin
 #: by `tests/licence_check/test_register.py` and `tests/schemas/test_model_catalogue.py`.
 TRANSCRIPTION_MODEL_REVISIONS: dict[str, str] = _CATALOGUE.pins("transcription")
@@ -722,6 +722,13 @@ class ModelsConfig(BaseModel):
         description="ADR-135: each role's default engine, `local` or an enabled provider's name. "
         "A role not named runs on `local` (for the single `provider`, on it).",
     )
+    ask: str = Field(
+        default=_CATALOGUE.defaults["ask"],
+        description="R129 (landing M): the local model that answers Ask the case and Ask to "
+        "search, one the model catalogue gives the job. Default: the extraction model where "
+        "models.extraction is named; else the catalogue's, and with resources.gpu: nvidia the "
+        "catalogue's GPU default for Ask.",
+    )
     extraction: ExtractionModel = Field(
         default=_CATALOGUE.defaults["extraction"],
         description="ADR-095: the local model that extracts entities from text, one the model "
@@ -756,7 +763,7 @@ class ModelsConfig(BaseModel):
         "cloud-platform (its preset), deep_read on every other profile.",
     )
 
-    @field_validator("extraction", "vision", "transcription", "embedding")
+    @field_validator("ask", "extraction", "vision", "transcription", "embedding")
     @classmethod
     def _in_the_catalogue(cls, name: str, info: ValidationInfo) -> str:
         """ADR-095 Amendment 3: a model the catalogue holds, for a job it can do; else refused in
@@ -2038,8 +2045,8 @@ class ResourcesConfig(BaseModel):
         default="none",
         description="Default: none — the local engine runs on the CPU. nvidia: the ollama service "
         "reserves every NVIDIA GPU, and the extraction model is the model catalogue's GPU "
-        "default unless models.extraction names one. The NVIDIA driver and Container Toolkit are the "
-        "administrator's to install.",
+        "default unless models.extraction names one. The NVIDIA driver and Container Toolkit "
+        "are the administrator's to install.",
     )
 
     @property
@@ -2478,10 +2485,26 @@ class OspreyConfig(BaseModel):
         return self
 
     @property
+    def ask_model(self) -> str:
+        """R129: the local model Ask the case and Ask to search run on. Named in `models.ask`, that
+        one always. Else, where `models.extraction` is named, the extraction model, as Ask has
+        always run on it (so an `osprey.yaml` written before Ask had a model of its own routes as
+        it did). Else the model catalogue's GPU default for Ask on an NVIDIA GPU and its default
+        without one, as `extraction_model` decides the extraction model."""
+        named = self.models.model_fields_set
+        if "ask" in named:
+            return self.models.ask
+        if "extraction" in named:
+            return self.extraction_model
+        if self.resources.gpu != "nvidia":
+            return self.models.ask
+        return _CATALOGUE.gpu_defaults.get("ask", self.models.ask)
+
+    @property
     def extraction_model(self) -> str:
         """ADR-135 Amendment 1 decision 3: the extraction model the deployment runs. Named in
-        `models.extraction`, that one always; else the model catalogue's GPU default on an NVIDIA GPU
-        and its default without one (ADR-095 Amendment 3). "Named" is the key being in the file
+        `models.extraction`, that one always; else the model catalogue's GPU default on an NVIDIA
+        GPU and its default without one (ADR-095 Amendment 3). "Named" is the key being in the file
         (`model_fields_set`), not its value, so a GPU deployment that names the 7b keeps it. The
         render, the pull and `start --build` read this, never `models.extraction` itself."""
         if "extraction" in self.models.model_fields_set or self.resources.gpu != "nvidia":
