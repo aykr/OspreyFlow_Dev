@@ -184,7 +184,12 @@ class Boards:
 
     async def _register(self, item: BoardItem, watch: DrawnWatch | None) -> None:
         """The board's registry and, for R94, the submission store: each item drawn is *Added* by
-        its drawer."""
+        its drawer.
+
+        Two writes, not one (the FS1 review, S5): should the second fail, the item is held with no
+        submission until the next start, whose migration gives it one, *Added* by its drawer (and
+        marked the migration's, so with the owner's Q2 switch closed it would still be
+        promotable)."""
         await self.items.add(item, watch)
         if self.submissions is not None:
             await self.submissions.add(

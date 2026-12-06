@@ -12,8 +12,8 @@ state changes only from the state it was read in, so of two people acting at onc
 other is refused (the same rule as `promotion_store.py`'s decisions).
 
 The store keeps states and history only. Who may act on which case (rules 3 and 4) is the Conduit's
-gate before it calls here; the queue's datasets are the ones the caller may see, which the Conduit
-passes.
+gate before it calls here: Load data's queue is the Conduit's, which reads each case of the caller's
+own case list (`of_case`) and each item through the graph as the caller (`app.py`'s `_queued`).
 """
 
 from __future__ import annotations
@@ -152,7 +152,6 @@ class SubmissionStore(Protocol):
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int: ...
-    async def verified_for(self, dataset_ids: Sequence[str]) -> list[Submission]: ...
     async def of_case(self, case_id: str) -> list[Submission]: ...
     async def history(self, item_id: str) -> list[SubmissionEvent]: ...
 
@@ -255,13 +254,6 @@ class InMemorySubmissionStore:
             self._record(item_id, "merged", by, now, f"Loaded by promotion {promotion_id}")
             moved += 1
         return moved
-
-    async def verified_for(self, dataset_ids: Sequence[str]) -> list[Submission]:
-        wanted = set(dataset_ids)
-        return sorted(
-            (s for s in self.items.values() if s.state == "verified" and s.dataset_id in wanted),
-            key=lambda s: (s.verified_at or s.added_at, s.item_id),
-        )
 
     async def of_case(self, case_id: str) -> list[Submission]:
         return sorted(
@@ -528,18 +520,6 @@ class PostgresSubmissionStore:
                     conn, row["item_id"], "merged", by, now, f"Loaded by promotion {promotion_id}"
                 )
         return len(rows)
-
-    async def verified_for(self, dataset_ids: Sequence[str]) -> list[Submission]:
-        if not dataset_ids:
-            return []
-        async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                f"SELECT {_COLUMNS} FROM submission_states "  # noqa: S608
-                "WHERE state = 'verified' AND dataset_id = ANY($1::text[]) "
-                "ORDER BY verified_at, item_id",
-                list(dataset_ids),
-            )
-        return [_row(r) for r in rows]
 
     async def of_case(self, case_id: str) -> list[Submission]:
         async with self._pool.acquire() as conn:

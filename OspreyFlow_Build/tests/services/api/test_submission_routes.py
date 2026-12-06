@@ -8,8 +8,8 @@ its marking, as the adapter does), with the in-memory submission store:
 - *Verify* needs `verify_submitted` and Editor or above on the case; never one's own item; a comment required; each refusal
   in the route's words (`test_verify_is_another_editors_with_a_comment`);
 - *Reject* returns the item to *Added* with its reason (`test_a_rejection_returns_the_item_with_its_reason`);
-- Load data's queue needs `merge_submitted`, holds the verified items of the caller's unit's datasets alone, and its merger
-  may reject one (`test_the_queue_is_the_mergers_and_holds_their_units_verified_items`);
+- Load data's queue needs `merge_submitted`, holds the verified items of the cases the caller's own case list holds (under
+  R90, a Data engineer's unit's cases) alone, and its merger may reject one (`test_the_queue_is_the_mergers_and_holds_their_units_verified_items`);
 - (rule 3) an item whose element the reader may not read is not listed, and acting on it is the missing item's 404, word for
   word (`test_an_item_the_reader_may_not_read_is_never_told`); nor is one in Load data's queue, to a merger of the case's
   unit who may not read it (`test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read`).

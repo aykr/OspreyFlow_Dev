@@ -12,8 +12,8 @@ Each invariant and the case that fails without it:
   (`test_two_people_at_once_one_wins`);
 - (Postgres) when both have read the item before either writes, the second write finds the state changed and is refused,
   never applied over the first (`test_a_write_holds_to_the_state_it_read`);
-- Load data's queue holds the verified items of the datasets asked for, and nothing else
-  (`test_the_queue_holds_verified_items_of_the_datasets_asked`);
+- a case's items are read with their states, and nothing of another case (what Load data's queue
+  reads, case by case) (`test_a_cases_items_are_read_with_their_states`);
 - the refusals are in words, never a code alone, and an unknown item is said as one (`test_each_refusal_is_said_in_words`);
 - (Postgres) board items already in a deployment are migrated at the store's first start: a promoted one *Merged*, the rest
   *Added* by their author, a withdrawn one not at all (`test_the_board_items_already_held_are_migrated`).
@@ -178,16 +178,16 @@ async def test_two_people_at_once_one_wins(store: SubmissionStore) -> None:
     assert lost[0].code == "wrong_state"
 
 
-async def test_the_queue_holds_verified_items_of_the_datasets_asked(store: SubmissionStore) -> None:
+async def test_a_cases_items_are_read_with_their_states(store: SubmissionStore) -> None:
+    """What Load data's queue reads, case by case (`app.py`'s `_queued`): every item of the case,
+    each with its state, and nothing of another case."""
     await _added(store, "i-1")
     await _added(store, "i-2")
     await _added(store, "i-3", dataset="ds-other")
     await store.verify("i-1", by=VERIFIER, comment="Checked")
     await store.verify("i-3", by=VERIFIER, comment="Checked")
-    assert [s.item_id for s in await store.verified_for([DS])] == ["i-1"]
-    assert sorted(s.item_id for s in await store.verified_for([DS, "ds-other"])) == ["i-1", "i-3"]
-    assert await store.verified_for([]) == []
-    assert sorted(s.item_id for s in await store.of_case(CASE)) == ["i-1", "i-2", "i-3"]
+    held = {s.item_id: s.state for s in await store.of_case(CASE)}
+    assert held == {"i-1": "verified", "i-2": "added", "i-3": "verified"}
     assert await store.of_case("c-another") == []
 
 
