@@ -80,8 +80,8 @@ ID = re.compile(r"^TL\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TL\d+): """)
 PAGE_TEST_NAME = "timeline.test.ts"
 PATH = "/cases/timeline"
-#: GG3c's rows, then GG3h's window of dates (TL17 to TL21), then FC6's list, week and event (TL22 to TL27), each a case of the page test.
-EXPECTED_IDS = [f"TL{n}" for n in range(1, 28)]
+#: GG3c's rows, then GG3h's window of dates (TL17 to TL21), then FC6's list, week and event (TL22 to TL27) and Play (TL28 to TL31), each a case of the page test.
+EXPECTED_IDS = [f"TL{n}" for n in range(1, 32)]
 JOURNEYS = ["A4", "A5", "A11", "B16", "B17", "B18"]
 ROW = "timeline-playback"
 ROW_NAME = "Timeline and playback"
@@ -127,6 +127,10 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "an event not given is the one 404": ("TL25",),
     "the strict reader of the events' page": ("TL26",),
     "access control on the list, a week and an event (rule 4)": ("TL27",),
+    "Play and Speed, hidden until the module shows them": ("TL28",),
+    "where Play starts and ends, of the reader's own events (rule 3)": ("TL29",),
+    "the part a step swaps, never the player": ("TL30",),
+    "a step: the server's own links, the swap, the end, the live line; by keys and with scripts off": ("TL31",),
 }
 
 #: What the scenario must say in its own words.
