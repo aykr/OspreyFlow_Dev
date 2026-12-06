@@ -1242,6 +1242,7 @@ from .studio_staging import (
     staging_gate,
 )
 from .studio_verify import RowTemplateMissingError, run_verify
+from .submission_handlings import fill_submission_handlings
 from .submissions import (
     InMemorySubmissionStore,
     PostgresSubmissionStore,
@@ -1444,6 +1445,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     board_item_store = await PostgresBoardItemStore.connect(config.postgres.dsn)
     # R94 (FS1): submitted data's states, after the board's registry, whose items it migrates once.
     submission_store = await PostgresSubmissionStore.connect(config.postgres.dsn)
+    # Review3's M1 (rule 3): a submission whose handlings are not known yet (made before the store's
+    # query filtered on them) gets them from its element. Until then it is viewable by no one, so a
+    # failure here hides, never shows; the next start tries again.
+    try:
+        filled = await fill_submission_handlings(
+            submission_store, board_item_store, graph, handling_scheme, await org_units.names()
+        )
+        if filled:
+            logger.info("submission handlings: %d filled from the graph", filled)
+    except Exception:
+        logger.exception("submission handlings: the fill failed; unknown rows stay hidden")
     promotion_store = await PostgresPromotionStore.connect(config.postgres.dsn)
     app.state.datasets = datasets_store
     litellm_client = LiteLLMClient(LiteLLMConfig.from_env())
@@ -5475,9 +5487,11 @@ BoardsDep = Annotated[Boards, Depends(get_boards)]
 # Each item drawn on a board is *Added*; another person verifies it, with a comment, or rejects it
 # with a reason; a holder of *Merge submitted data* sees the verified items of their unit's datasets
 # in Load data's queue and may reject one there (the merge itself, a load, is FC11's, which calls
-# the store's `merge` in the same act). The store holds the two-person rule per item. Every read and
-# write here reads the item's element through the graph as the caller (rule 3): an item the caller
-# may not read is the missing item's 404, word for word.
+# the store's `merge` in the same act). The store holds the two-person rule per item. Rule 3: which
+# submissions a reader gets is decided in the store's query, as the reader (each row keeps its
+# element's handlings: review3's M1); the element is then read through the graph as the caller, the
+# second line. An item the caller may not read is the missing item's 404, word for word, by the same
+# path as a missing one (S1).
 
 _SUBMISSION_MISSING = {
     "error": "submission_not_found",
@@ -5547,7 +5561,7 @@ def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
 async def _readable_submission(
     case_id: str, item_id: str, principal: Principal, boards: Boards, submissions: SubmissionStore
 ) -> tuple[Submission, BoardItem, str]:
-    held = await submissions.get(item_id)
+    held = await submissions.get(item_id, principal, boards.scheme)
     readable = (
         await boards.readable_content(case_id, principal)
         if held is not None and held.case_id == case_id
@@ -5568,13 +5582,13 @@ async def list_submissions_route(
 ) -> list[SubmissionView]:
     """The case's submitted items and their states, those whose element the reader may read alone
     (rule 3). `investigate` alone, as the board's promotions list: it is part of how additions
-    reach a dataset, so `read_cases` does not open it (the FS1 review, M3)."""
+    reach a dataset, so `read_cases` does not open it (the FS1 review, M3). The store's query
+    gives those the reader may view (review3's M1); the graph read is the second line."""
+    held = await submissions.of_case(investigation.id, principal, boards.scheme)
+    if not held:
+        return []
     readable = await boards.readable_content(investigation.id, principal)
-    return [
-        _submission_view(s, *readable[s.item_id])
-        for s in await submissions.of_case(investigation.id)
-        if s.item_id in readable
-    ]
+    return [_submission_view(s, *readable[s.item_id]) for s in held if s.item_id in readable]
 
 
 @app.post(
@@ -5647,12 +5661,15 @@ async def _queued(
     submissions: SubmissionStore,
 ) -> list[tuple[Submission, BoardItem, str]]:
     """The verified items of the cases the caller's own case list holds (the adapter's `list_for`:
-    under R90 a Data engineer works every case of their unit), each read through the graph as the
-    caller scoped to that case's datasets, as a case route reads them (`case_reads`; rule 3).
-    Nothing is filtered after retrieval."""
+    under R90 a Data engineer works every case of their unit). Rule 3, two lines: the store's query
+    gives the case's verified submissions the caller may view, the state and the reader's filter
+    in one `WHERE` (review3's M1), so a case whose verified items are all hidden from them is read
+    as one with none (S2); each is then read through the graph as the caller scoped to the case's
+    datasets, as a case route reads them (`case_reads`), which drops an element reclassified since
+    or outside those datasets."""
     out: list[tuple[Submission, BoardItem, str]] = []
     for case, _level in await investigations.list_for(principal):
-        verified = [held for held in await submissions.of_case(case.id) if held.state == "verified"]
+        verified = await submissions.of_case(case.id, principal, boards.scheme, state="verified")
         if not verified:
             continue
         read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)

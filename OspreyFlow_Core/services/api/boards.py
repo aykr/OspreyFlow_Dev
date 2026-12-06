@@ -203,9 +203,12 @@ class Boards:
     #: board is built without one (the unit tests); the app always gives one.
     submissions: SubmissionStore | None = None
 
-    async def _register(self, item: BoardItem, watch: DrawnWatch | None) -> None:
+    async def _register(
+        self, item: BoardItem, watch: DrawnWatch | None, handling: Handling
+    ) -> None:
         """The board's registry and, for R94, the submission store: each item drawn is *Added* by
-        its drawer.
+        its drawer, with its element's handling as written (rule 3: the store's query filters on
+        it, review3's M1).
 
         Two writes, not one (the FS1 review, S5): should the second fail, the item is held with no
         submission until the next start, whose migration gives it one, *Added* by its drawer, and
@@ -213,7 +216,11 @@ class Boards:
         await self.items.add(item, watch)
         if self.submissions is not None:
             await self.submissions.add(
-                item.item_id, case_id=item.case_id, dataset_id=item.dataset_id, by=item.author
+                item.item_id,
+                case_id=item.case_id,
+                dataset_id=item.dataset_id,
+                by=item.author,
+                handlings=[handling],
             )
 
     async def readable_items(self, case_id: str, principal: Principal) -> dict[str, BoardItem]:
@@ -657,7 +664,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, item_id=item_id,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self._register(item, watch)
+        await self._register(item, watch, write.handling)
         await self.views.update_board(
             board.case_id, board.id, principal.id,
             layout={node_id: NodePosition(x=given.x, y=given.y)},
@@ -733,7 +740,7 @@ class Boards:
             source=given.source, target=given.target,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self._register(item, watch)
+        await self._register(item, watch, write.handling)
         return DrawnItemMade(element_id=edge_id, item_id=item_id, watch_id=watch.id)
 
     async def move(
@@ -820,13 +827,14 @@ class Boards:
         may change it again. Refused in words, nothing written."""
         if self.submissions is None:
             return
-        if (held := await self.submissions.get(item.item_id)) and held.state == "verified":
+        if (held := await self.submissions.state_of(item.item_id)) and held.state == "verified":
             raise DrawingRefused(
                 "sent_back_first",
                 "this item has been verified: ask for it to be sent back before changing it",
             )
         for other in await self._resting_on(case_id, item):
-            if (held := await self.submissions.get(other.item_id)) and held.state == "verified":
+            held = await self.submissions.state_of(other.item_id)
+            if held is not None and held.state == "verified":
                 raise DrawingRefused(
                     "sent_back_first",
                     "a verified link or “same as” rests on this item: ask for it to be sent back "
@@ -923,6 +931,9 @@ class Boards:
                     created_at=now, datasets=[item.dataset_id],
                 )],
             )  # fmt: skip
+        if self.submissions is not None and handling != element.handling:
+            # Review3's M1: the store's query filters on the element's handling as now written.
+            await self.submissions.set_handlings(item.item_id, [handling])
         await self._sent_back_if_verified_meanwhile(case_id, item, principal)
         return DrawnItemMade(element_id=element.id, item_id=item.item_id)
 
@@ -1125,6 +1136,7 @@ class Boards:
                 target=loaded.id,
             ),
             None,
+            edges[0].handling,
         )  # fmt: skip
         return ids[0]
 
@@ -1204,7 +1216,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, source=document_id,
             target=subject.element_id,
         )  # fmt: skip
-        await self._register(item, None)
+        await self._register(item, None, link.handling)
         return DrawnItemMade(element_id=edge_id, item_id=item.item_id)
 
     async def _no_verified_picture(
@@ -1217,7 +1229,7 @@ class Boards:
             return
         current = await self._current_picture(case_id, subject.element_id, principal)
         shown = await self.items.by_element(case_id, current) if current is not None else None
-        if shown is not None and (held := await self.submissions.get(shown.item_id)):
+        if shown is not None and (held := await self.submissions.state_of(shown.item_id)):
             if held.state == "verified":
                 raise DrawingRefused(
                     "sent_back_first",
