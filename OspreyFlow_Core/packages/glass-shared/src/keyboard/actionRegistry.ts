@@ -862,6 +862,11 @@ export const INSPECTOR_ACTIONS = defineActionRegistry("INSPECTOR_ACTIONS", [
   "expand-a-node-from-the-inspector-by-keyboard",
   // FE4 (R97, 5 December 2026): the item's Provenance, a grey button beside Expand, opens its Provenance part.
   "open-an-items-provenance-from-the-inspector-by-keyboard",
+  // PV-GRAPH item 5 (6 December 2026; the final prototype's graph screen): an item named in Links in this case chosen from the Inspector, and
+  // the row of links under its heading: its relationships (Find connections from it) and the graph's map.
+  "choose-a-linked-item-from-the-inspector-by-keyboard",
+  "open-an-items-relationships-from-the-inspector-by-keyboard",
+  "show-an-item-on-the-map-from-the-inspector-by-keyboard",
   // ADR-139 decision 9: a link's strength explained, and what its ends share ranked by rarity.
   "explain-a-links-strength-by-keyboard",
   // ADR-139 Amendment 2: under rarity plus adds, the composition and the raw sum on the raw-sum scale.

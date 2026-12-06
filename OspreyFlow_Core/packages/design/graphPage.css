@@ -152,6 +152,15 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
 .inspector dl { margin: 0; }
 .inspector dl > div { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--sp-8); border: 0; }
 .inspector dl :is(dt, dd) { margin: 0; padding: var(--sp-2) 0; border: 0; width: auto; }
+/* PV-GRAPH item 5 (the final prototype's graph screen): the item's marking under its heading, and the row of links (Show on the map,
+   Relationships, Neighbourhood risk) as one line that wraps only when the column is too narrow for it. */
+.inspector .inspector__heading { margin: 0 0 var(--sp-4); font-weight: 700; }
+.inspector__marking { margin: 0 0 var(--sp-8); }
+.inspector__marking .govuk-tag { font-size: var(--fs-14); line-height: var(--lh-14); padding: 0 var(--sp-4); }
+.inspector__lead { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-8); }
+.inspector__lead .govuk-button { margin: 0; }
+.inspector__jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); margin: 0 0 var(--sp-12); padding: 0; list-style: none; }
+.inspector__jumps li { margin: 0; }
 /* Row 10: the Matrix view as a readable table at the dense size: rows of words on the light ground, left-aligned, a rule under each. */
 #live-matrix table { width: 100%; border-collapse: collapse; margin: 0 0 var(--sp-16); font-size: var(--fs-16); line-height: var(--lh-16); }
 #live-matrix caption { text-align: left; padding: 0 0 var(--sp-8); font-size: var(--fs-16); }

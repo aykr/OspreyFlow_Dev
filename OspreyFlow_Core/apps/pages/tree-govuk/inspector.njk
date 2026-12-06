@@ -5,7 +5,7 @@
     (GG3d1 question 3 (a)); the module makes it a button. No style is written. -#}
 {%- macro inspectorItems(items) -%}
 {% if items.length %}<ul class="govuk-list inspector__items">
-{% for item in items %}<li><span class="inspector__text">{{ item.text }}</span>{% for line in item.lines %}<span class="inspector__line">{{ line }}</span>{% endfor %}{% if item.link %} <a class="govuk-link" href="{{ item.link.href }}" aria-label="{{ item.link.name }}">{{ item.link.words }}</a>{% endif %}{% for more in item.links %} <a class="govuk-link" href="{{ more.href }}" aria-label="{{ more.name }}">{{ more.words }}</a>{% endfor %}</li>
+{% for item in items %}<li><span class="inspector__text">{{ item.text }}</span>{% for line in item.lines %}<span class="inspector__line">{{ line }}</span>{% endfor %}{% if item.link %} <a class="govuk-link" href="{{ item.link.href }}" aria-label="{{ item.link.name }}"{% if item.link.go %} data-inspector-go{% endif %}>{{ item.link.words }}</a>{% endif %}{% for more in item.links %} <a class="govuk-link" href="{{ more.href }}" aria-label="{{ more.name }}">{{ more.words }}</a>{% endfor %}</li>
 {% endfor %}</ul>{% endif %}
 {%- endmacro -%}
 {%- macro inspectorActions(actions) -%}
@@ -32,7 +32,10 @@
 <div class="inspector" id="inspector" data-inspector>
 {% if view %}
 <p class="govuk-body inspector__heading" id="inspector-heading">{{ view.heading }}</p>
-{% for part in view.parts %}
+{% if view.marking %}<p class="inspector__marking"><strong class="govuk-tag govuk-tag--grey">{{ view.marking }}</strong></p>
+{% endif %}{#- PV-GRAPH item 5: the row of links under the heading (with scripts on, the module's Expand and Provenance come first). -#}
+{% if view.jumps %}<ul class="govuk-list inspector__jumps">{% for jump in view.jumps %}<li><a class="govuk-link" href="{{ jump.href }}" aria-label="{{ jump.name }}" data-inspector-jump="{{ jump.kind }}">{{ jump.words }}</a></li>{% endfor %}</ul>
+{% endif %}{% for part in view.parts %}
 <details class="govuk-details inspector__part" data-part="{{ part.id }}" open>
 <summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ part.title }}</span></summary>
 <div class="govuk-details__text">

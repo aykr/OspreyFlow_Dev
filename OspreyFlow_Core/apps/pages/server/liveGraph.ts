@@ -43,7 +43,7 @@ import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { graphChoice } from "./searchConnect.js";
 import { analysePanel, analyseTabOf, membersRead } from "./analyse.js";
-import { GRAPH_MAP_WORDS, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
+import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { ASK_BESIDE_WORDS, ASK_FORM_WORDS, ASK_WORDS, askView, offers } from "./views/askWords.js";
@@ -372,6 +372,9 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
         nodeId: inspect.node,
         asks: inspect.contacts ? [{ ...inspect.contacts, answer: answer(replies[0], sharedContactsOf) }] : [],
         risk: Array.isArray(held) ? { may: held.includes("trace_ownership") } : { unread: true },
+        // PV-GRAPH item 5: the row's first two links with no script: the graph's map, and Find connections (this page holds no item's
+        // type or name, so neither is played or filled in).
+        jumps: { map: graphMapHref(caseId), relationships: `/cases/connections?case=${encodeURIComponent(caseId)}` },
       });
     }
   }

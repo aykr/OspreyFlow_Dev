@@ -255,6 +255,10 @@
 <h4 id="live-graph-picture-heading">{{ words.pictureTitle }}</h4>
 <p id="live-graph-picture-now"></p>
 <p id="live-graph-picture-thumb"></p>
+{#- PV-GRAPH item 5 (the final prototype's graph screen): the form folded behind Add a picture, so the item's facts lead the column. -#}
+<details class="govuk-details live-graph__picture-add" id="live-graph-picture-add">
+<summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ words.pictureAdd }}</span></summary>
+<div class="govuk-details__text">
 <p class="govuk-hint" id="live-graph-picture-hint">{{ words.pictureHint }}</p>
 <div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-file">{{ words.pictureFile }}</label>
 <input class="govuk-file-upload" id="live-graph-picture-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="live-graph-picture-hint"></div>
@@ -262,6 +266,8 @@
 <div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-legal-basis">{{ words.pictureBasis }}</label>
 <input class="govuk-input" id="live-graph-picture-legal-basis" type="text"></div>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="picture-set">{{ words.pictureSet }}</button>
+</div>
+</details>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="picture-remove" hidden>{{ words.pictureRemove }}</button>
 <p id="live-graph-picture-status" role="status" aria-live="polite"></p>
 </section>

@@ -837,7 +837,7 @@ export interface InspectorFact {
 export interface InspectorItem {
   text: string;
   lines: string[];
-  link?: { href: string; words: string; name: string };
+  link?: { href: string; words: string; name: string; go?: string };
   links?: { href: string; words: string; name: string }[];
 }
 export interface InspectorForm {
@@ -869,8 +869,17 @@ export interface InspectorPart {
   groups: { title: string; says: string[]; items: InspectorItem[]; actions: InspectorAction[] }[];
   forms: InspectorForm[];
 }
+// PV-GRAPH item 5: the row of links under the item's heading, and its marking beside it.
+export interface InspectorJump {
+  kind: "map" | "relationships" | "risk";
+  href: string;
+  words: string;
+  name: string;
+}
 export interface InspectorView {
   heading: string;
+  marking?: string;
+  jumps?: InspectorJump[];
   parts: InspectorPart[];
 }
 export interface InspectorPlace {
@@ -939,6 +948,7 @@ export function nodeInspection(input: {
   nodeId: string;
   asks: readonly { edgeType: string; limit: number; answer: InspectorAnswer<InspectorContacts> }[];
   risk?: { may: boolean } | { unread: true };
+  jumps?: { map?: string; relationships?: string };
 }): InspectorView;
 export function eventsNounOfPage(page: InspectorEventPage): "emails" | "messages" | "events";
 // Welcome's keys on Help (slice WL1): `packages/glass-shared/src/welcome/statement.ts`, and the guide's words (`packages/glass-shared/src/home/guides.ts`).

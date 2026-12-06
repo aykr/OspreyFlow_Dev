@@ -64,7 +64,7 @@ import { startTimeline } from "./liveTimeline.js";
 import type { Selected } from "./liveInspector.js";
 import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
 import type { LiveRoute } from "./livePaths.js";
-import { GRAPH_MAP_WORDS, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
+import { GRAPH_MAP_WORDS, graphMapHref, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
 
 interface PageData {
   page: string;
@@ -267,6 +267,23 @@ function start(): void {
           offered: (id) => expansion.canChange() && !isDrawn(dataOf(id) as never),
           run: (id) => expansion.expand(id),
         },
+        // PV-GRAPH item 5: Show on the map (the trail's own subjects played there, any other item on the graph's map) and Relationships
+        // (Find connections, From the item's name), the addresses the page's own other ways to them make.
+        jumps: (id, details) => {
+          const name = labelOfId(id);
+          return {
+            map: playable(details.type) && !isDrawn(dataOf(id) as never) ? playOnGraphMapHref(data.case, id) : graphMapHref(data.case),
+            relationships: `/cases/connections?case=${encodeURIComponent(data.case)}${name ? `&from_name=${encodeURIComponent(name)}` : ""}`,
+          };
+        },
+        // PV-GRAPH item 5: an item named in Links in this case, selected as choosing it on the canvas selects it.
+        go: (id) => {
+          if (!graph()?.hasNode(id)) return;
+          ring = [id];
+          focused = id;
+          link = null;
+          show();
+        },
       })
     : null;
   let edgeTypes: { name: string; label?: string | null; from: string[]; to: string[]; system?: boolean }[] = [];
@@ -291,9 +308,13 @@ function start(): void {
     } else if (focused !== null && g.hasNode(focused)) {
       const node = g.getNodeAttribute(focused, "data");
       const links: Record<string, number> = {};
+      // PV-GRAPH item 5: each link's other end, by its name as the canvas labels it, for Links in this case.
+      const neighbours: { id: string; linkType: string; name: string }[] = [];
       for (const id of g.edges(focused)) {
         const type = g.getEdgeAttribute(id, "data").type;
         links[type] = (links[type] ?? 0) + 1;
+        const other = g.opposite(focused, id);
+        neighbours.push({ id: other, linkType: type, name: labelOfId(other) ?? "" });
       }
       // G4 GRAPH (d, row 8): its provenance as the stream sent it, for the Inspector's Provenance part: how many source records, never which.
       const p = node.provenance as { state?: unknown; first_seen?: unknown; last_confirmed?: unknown; sources?: unknown; sources_withheld?: unknown } | undefined;
@@ -301,7 +322,7 @@ function start(): void {
         p && typeof p.state === "string" && typeof p.first_seen === "string"
           ? { state: p.state, firstSeen: p.first_seen, lastConfirmed: typeof p.last_confirmed === "string" ? p.last_confirmed : null, sources: Array.isArray(p.sources) ? p.sources.length : 0, withheld: p.sources_withheld === true }
           : undefined;
-      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links, ...(provenance ? { provenance } : {}) } };
+      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links, neighbours, ...(provenance ? { provenance } : {}) } };
     }
     inspector.select(selected, edgeTypes);
   };
@@ -1745,6 +1766,9 @@ function start(): void {
           focused = id;
           if (!ring.includes(id)) ring = [id];
           show();
+          // PV-GRAPH item 5: the form is folded behind Add a picture; it is opened first, so the file field can take the focus.
+          const fold = byId<HTMLDetailsElement>("live-graph-picture-add");
+          if (fold) fold.open = true;
           partFile?.focus();
         },
       },

@@ -46,6 +46,10 @@ export const OFFERED_INSPECTOR_ACTIONS = [
   // FE4 (R97): the item's Expand and its Provenance, beside it.
   "expand-a-node-from-the-inspector-by-keyboard",
   "open-an-items-provenance-from-the-inspector-by-keyboard",
+  // PV-GRAPH item 5: Links in this case, and the row's Relationships and Show on the map.
+  "choose-a-linked-item-from-the-inspector-by-keyboard",
+  "open-an-items-relationships-from-the-inspector-by-keyboard",
+  "show-an-item-on-the-map-from-the-inspector-by-keyboard",
 ] as const;
 export const OFFERED_LINK_EVENTS_ACTIONS = ["events-list-newest-first-and-show-more-by-keyboard"] as const;
 /** GG3d2: a link's notes, as server forms the module also draws, and a link's change. */
@@ -122,12 +126,18 @@ export interface InspectorOptions {
   relink?: (newId: string) => void;
   /** FE4 (R97): whether the item open may be expanded here, and expanding it, as the selection bar's Expand does. */
   expand?: { offered(nodeId: string): boolean; run(nodeId: string): void };
+  /** PV-GRAPH item 5: the addresses of Show on the map and Relationships for the item open, which the page makes. */
+  jumps?: (nodeId: string, details: InspectorNodeDetails) => { map?: string; relationships?: string };
+  /** PV-GRAPH item 5: select an item named in Links in this case, as choosing it on the canvas does. */
+  go?: (nodeId: string) => void;
 }
 
 /** FE4 (R97; the final prototype's graph screen): the item's Expand, green, and its Provenance, grey, beside it. */
 export interface InspectorLead {
   expand?: () => void;
   provenance?: () => void;
+  /** PV-GRAPH item 5: a link's other end, named in Links in this case, selected on the graph in place of a new page. */
+  go?: (nodeId: string) => void;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -157,6 +167,26 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
     if (lead.provenance) p.append(button("provenance", INSPECTOR_WORDS.provenance, "govuk-button govuk-button--secondary", lead.provenance));
     leadRow.push(p);
   }
+  // PV-GRAPH item 5: the item's marking beside its heading, and the row of links after Expand and Provenance, as the template draws them.
+  const head: HTMLElement[] = [];
+  if (view?.marking) {
+    const p = el("p", "inspector__marking");
+    p.append(el("strong", "govuk-tag govuk-tag--grey", view.marking));
+    head.push(p);
+  }
+  if (view?.jumps && view.jumps.length > 0) {
+    const ul = el("ul", "govuk-list inspector__jumps");
+    for (const jump of view.jumps) {
+      const li = el("li");
+      const a = el("a", "govuk-link", jump.words);
+      a.href = jump.href;
+      a.setAttribute("aria-label", jump.name);
+      a.setAttribute("data-inspector-jump", jump.kind);
+      li.append(a);
+      ul.append(li);
+    }
+    leadRow.push(ul);
+  }
   const items = (list: readonly InspectorItem[]): HTMLElement[] => {
     if (list.length === 0) return [];
     const ul = el("ul", "govuk-list inspector__items");
@@ -167,6 +197,17 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
         const a = el("a", "govuk-link", item.link.words);
         a.href = item.link.href;
         a.setAttribute("aria-label", item.link.name);
+        const go = item.link.go;
+        if (go !== undefined) {
+          a.setAttribute("data-inspector-go", "");
+          if (lead.go) {
+            const select = lead.go;
+            a.addEventListener("click", (event) => {
+              event.preventDefault();
+              select(go);
+            });
+          }
+        }
         li.append(document.createTextNode(" "), a);
       }
       for (const more of item.links ?? []) {
@@ -221,7 +262,7 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
     details.append(summary, body);
     return details;
   });
-  box.replaceChildren(heading, ...leadRow, ...parts);
+  box.replaceChildren(heading, ...head, ...leadRow, ...parts);
 }
 
 /** A note's server form, in the template's structure (`tree-govuk/inspector.njk`'s `inspectorForm`). */
@@ -350,7 +391,8 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
         notesWrite: { may: writing.may },
         changeOffered: writing.may && current.edge !== undefined && changeable(current.edge),
       });
-    return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks, risk: writing.risk });
+    const jumps = options.jumps?.(current.id, current.details);
+    return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks, risk: writing.risk, ...(jumps ? { jumps } : {}) });
   };
   /** FE4 (R97): the item's lead row: Expand where the page offers it, and Provenance where the item has its part. */
   const leadOf = (next: InspectorView | null): InspectorLead => {
@@ -358,6 +400,7 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
     const nodeId = current.id;
     const hasProvenance = next.parts.some((p) => p.id === "provenance");
     return {
+      ...(options.go ? { go: options.go } : {}),
       ...(options.expand?.offered(nodeId) ? { expand: () => options.expand?.run(nodeId) } : {}),
       ...(hasProvenance
         ? {

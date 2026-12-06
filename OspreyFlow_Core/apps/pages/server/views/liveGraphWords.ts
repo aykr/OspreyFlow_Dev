@@ -106,6 +106,8 @@ export const LIVE_WORDS = {
   iconsKept: "Kept in this browser only: never sent, and not part of the case.",
   iconsClose: "Close",
   pictureTitle: "Picture",
+  // PV-GRAPH item 5: the form folded behind these words.
+  pictureAdd: "Add a picture",
   pictureHint: "A picture is added to the case as evidence, with its marking and legal basis. Any earlier one is kept.",
   pictureFile: "Picture file",
   pictureMarking: "Marking",
