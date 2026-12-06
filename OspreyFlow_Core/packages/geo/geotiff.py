@@ -12,6 +12,7 @@ in words, and is pinned by three points instead.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -32,6 +33,9 @@ NO_SYSTEM = "The file's map coordinates do not say which coordinate system they 
 OWN_SYSTEM = "The file's map coordinates are in a coordinate system of its own, not an EPSG one."
 
 OFF_THE_EARTH = "The file's map coordinates put it off the Earth's surface."
+NO_AREA = (
+    "The file's map coordinates give the plan no area: its corners fall on one point or one line."
+)
 
 
 def unknown_system(code: int) -> str:
@@ -76,7 +80,28 @@ def _epsg(keys: dict[int, int]) -> int | Unplaced:
 
 
 def placement(tags: dict[int, Any], width: int, height: int) -> Placed | Unplaced:
-    """The plan's placement from its tag values (`tag id -> value`) and its size in pixels."""
+    """The plan's placement from its tag values (`tag id -> value`) and its size in pixels. Tags
+    too short for what they hold, or of the wrong kind, leave it not placed (the SITE-STEP2
+    review's M1), never an error: decision 4's "never refused for it"."""
+    try:
+        return _placement(tags, width, height)
+    except (ValueError, IndexError, TypeError, OverflowError):
+        return Unplaced(NO_COORDINATES)
+
+
+def _has_area(points: list[tuple[float, float]]) -> bool:
+    """The four corners in the model's plane enclose an area: the shoelace sum, taken from the first
+    corner (so a large false easting loses no precision), against the square of the longest side."""
+    x0, y0 = points[0]
+    rel = [(x - x0, y - y0) for x, y in points]
+    twice = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(rel, (*rel[1:], rel[0]), strict=True))
+    side = max(
+        math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(rel, (*rel[1:], rel[0]), strict=True)
+    )
+    return math.isfinite(twice) and side > 0 and abs(twice) > 1e-9 * side * side
+
+
+def _placement(tags: dict[int, Any], width: int, height: int) -> Placed | Unplaced:
     if _TRANSFORMATION in tags:
         m = [float(v) for v in tags[_TRANSFORMATION]]
 
@@ -104,6 +129,11 @@ def placement(tags: dict[int, Any], width: int, height: int) -> Placed | Unplace
         return Unplaced(unknown_system(code))
     # PixelIsPoint: the model names each pixel's centre, so an edge is half a pixel before it.
     shift = -0.5 if keys.get(_RASTER_TYPE) == _PIXEL_IS_POINT else 0.0
+    edges = ((0, 0), (width, 0), (width, height), (0, height))
+    # The review's S3: a scale of nought or a singular transformation puts the corners on one point
+    # or one line; stored as control points they would place nothing.
+    if not _has_area([model(px + shift, py + shift) for px, py in edges]):
+        return Unplaced(NO_AREA)
     corners = []
     for px, py in ((0, 0), (width, 0), (width, height), (0, height)):
         try:

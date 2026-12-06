@@ -12,8 +12,9 @@ its page's measure (`geo.geopdf`); a PDF or a TIFF whose coordinates cannot be r
 from __future__ import annotations
 
 import io
+import zlib
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 
@@ -28,8 +29,10 @@ MAX_PLAN_BYTES = 50 * 1024 * 1024
 #: longer side.
 MAX_SIDE_PX = 8000
 PDF_PIXELS_PER_INCH = 150
-#: Decision 3: a TIFF with more pixels than this is refused rather than shrunk.
-MAX_TIFF_PIXELS = 100_000_000
+#: Decision 3: a plan with more pixels than this is refused rather than shrunk: a TIFF before a
+#: pixel is read, a PNG or JPEG from its header (the SITE-STEP2 review's S1), as every browser that
+#: draws the site would otherwise be sent it.
+MAX_PLAN_PIXELS = 100_000_000
 
 #: The TIFF compressions read without an extra library: none, and Deflate (zlib) in both its codes.
 _READABLE_COMPRESSION = {1, 8, 32946}
@@ -70,6 +73,9 @@ TIFF_COMPRESSION = (
     "The TIFF is compressed in a way this service cannot read. Save it uncompressed or with "
     "Deflate (zlib) compression, then send it again."
 )
+TIFF_DAMAGED = (
+    "The TIFF could not be read: it may be damaged or cut short. Save it again, then send it again."
+)
 TIFF_SAMPLES = (
     "The TIFF's pixels are not ones this service draws. Save it as an 8-bit greyscale, RGB or "
     "RGBA image, then send it again."
@@ -87,7 +93,14 @@ def no_such_page(page: int, count: int) -> str:
 
 def tiff_too_large(pixels: int) -> str:
     return (
-        f"The TIFF has {pixels:,} pixels, more than the {MAX_TIFF_PIXELS:,} this service draws. "
+        f"The TIFF has {pixels:,} pixels, more than the {MAX_PLAN_PIXELS:,} this service draws. "
+        "Send a smaller image of the plan."
+    )
+
+
+def image_too_large(pixels: int) -> str:
+    return (
+        f"The image has {pixels:,} pixels, more than the {MAX_PLAN_PIXELS:,} this service draws. "
         "Send a smaller image of the plan."
     )
 
@@ -119,6 +132,8 @@ def read_plan(data: bytes, *, page: int = 1) -> PlanRead:
         width, height = image_dimensions(data)
     except UnsupportedImageFormatError:
         raise PlanRefused("not_a_plan", NOT_A_PLAN) from None
+    if width * height > MAX_PLAN_PIXELS:
+        raise PlanRefused("image_too_large", image_too_large(width * height))
     return PlanRead(kind=kind, image=data, width=width, height=height, placement=None)
 
 
@@ -166,18 +181,21 @@ def _tiff(data: bytes) -> PlanRead:
     with tif:
         sheet = tif.pages.first
         pixels_count = int(sheet.imagewidth) * int(sheet.imagelength)
-        if pixels_count > MAX_TIFF_PIXELS:
+        if pixels_count > MAX_PLAN_PIXELS:
             raise PlanRefused("tiff_too_large", tiff_too_large(pixels_count))
         if int(sheet.compression) not in _READABLE_COMPRESSION:
             raise PlanRefused("tiff_not_drawable", TIFF_COMPRESSION)
         if int(sheet.photometric) == _PALETTE and sheet.colormap is not None:
-            indices = sheet.asarray()
+            indices = _decoded(sheet)
             colours = (np.asarray(sheet.colormap).T // 257).astype(np.uint8)
-            pixels = colours[indices]
+            try:
+                pixels = colours[indices]
+            except IndexError:
+                raise PlanRefused("tiff_not_drawable", TIFF_DAMAGED) from None
         else:
             if sheet.dtype != np.uint8 or sheet.samplesperpixel not in (1, 3, 4):
                 raise PlanRefused("tiff_not_drawable", TIFF_SAMPLES)
-            pixels = sheet.asarray()
+            pixels = _decoded(sheet)
         placement = placement_of_tiff(sheet)
     if pixels.ndim == 3 and pixels.shape[2] not in (1, 3, 4):
         raise PlanRefused("tiff_not_drawable", TIFF_SAMPLES)
@@ -189,3 +207,15 @@ def _tiff(data: bytes) -> PlanRead:
         height=height,
         placement=placement,
     )
+
+
+def _decoded(sheet: Any) -> np.ndarray:
+    """The page's pixels, or the plan refused in words (the review's M1): a strip that does not
+    inflate, or a file cut short, is a damaged file, never a server error."""
+    import tifffile
+
+    try:
+        pixels: np.ndarray = sheet.asarray()
+    except (ValueError, EOFError, OSError, zlib.error, tifffile.TiffFileError):
+        raise PlanRefused("tiff_not_drawable", TIFF_DAMAGED) from None
+    return pixels

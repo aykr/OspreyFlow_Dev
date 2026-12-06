@@ -42737,9 +42737,12 @@ and ruled that R106 covers the libraries `pypdfium2`'s PDFium carries, FreeType'
      The deployment's edge proxy sets no body limit of its own, so these two are the limits; the lower always governs a
      person's upload, and the page's words are the ones they read.
    - A PDF page is drawn at 150 pixels to the inch, and at most **8,000 pixels on its longer side**.
-   - A TIFF of more than **100 million pixels** is refused (`tiff_too_large`) before a pixel is read; one compressed other
-     than none or Deflate, or not 8-bit greyscale, RGB, RGBA or palette, is refused (`tiff_not_drawable`), never shrunk or
-     converted on a guess. A PDF that cannot be opened is refused (`unreadable_pdf`).
+   - A plan of more than **100 million pixels** is refused rather than shrunk: a TIFF before a pixel is read
+     (`tiff_too_large`), and a PNG or JPEG from its header (`image_too_large`), since every browser that draws the site is
+     sent the image. A TIFF compressed other than none or Deflate, or not 8-bit greyscale, RGB, RGBA or palette, is refused
+     (`tiff_not_drawable`), never shrunk or converted on a guess; so is one that cannot be read whole (a strip that does not
+     inflate, a file cut short), in words that say it may be damaged, never as a server error. A PDF that cannot be opened is
+     refused (`unreadable_pdf`).
    The marking is judged before any of these, as Amendment 2 has it.
 4. **Placed from the file's own coordinates.** A GeoTIFF is placed from its ModelPixelScale and ModelTiepoint, or its
    ModelTransformation, in the EPSG system its GeoKeyDirectory names, PixelIsPoint half a pixel out (`geo.geotiff`): the
@@ -42747,7 +42750,9 @@ and ruled that R106 covers the libraries `pypdfium2`'s PDFium carries, FreeType'
    give, and the site opens at step 4 (Check) saying it was placed from the file's own coordinates. A GeoPDF is placed the
    same way from the chosen page's ISO 32000 geospatial measure (`/Measure` `/Subtype /GEO` with `/GPTS` and `/LPTS`). A plan
    whose coordinates cannot be read (none, no system named, a system of its own, one this service does not know or cannot
-   transform) is **never refused for it**: it goes to step 3, to be pinned by three points, and step 3 says why.
+   transform, tags too short for what they hold) is **never refused for it**: it goes to step 3, to be pinned by three
+   points, and step 3 says why. Nor is one whose corners have no area (a scale of nought, a singular transformation, points
+   in a line): it is not placed, so no site is stored on four control points that place nothing.
 5. **WP-DEMO's two example plans** are synthetic, drawn by a generator in the repository whose test holds it to the committed
    bytes: *Fenwick Moor Prison: the site plan*, a two-page PDF drawn from `pid_plan.SITE_PLAN`, pinned by the seed by three
    points it knows from the plan's own frame; and *Harwood Grange Prison: the site plan*, a GeoTIFF of an invented prison in
