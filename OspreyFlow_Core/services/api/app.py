@@ -672,6 +672,12 @@ from .case_brief import (
     CaseBriefStore,
 )
 from .case_brief_resolvers import title_resolvers
+from .case_purpose import (
+    CasePurposeError,
+    CasePurposeService,
+    CasePurposeStore,
+    InMemoryCasePurposes,
+)
 from .case_views import (
     CaseViewStore,
     InMemoryCaseViewStore,
@@ -839,6 +845,7 @@ from .history_labels import (
     LINKS_AMONG,
     NOT_RESTORABLE,
     OWNERSHIP,
+    PURPOSE_EDITED,
     REMOVED,
     SEEDED,
     SHARED_CONTACTS,
@@ -1395,6 +1402,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     places_shown_store = await places_shown_module.PlacesShownStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
     case_brief_store = await CaseBriefStore.connect(config.postgres.dsn)
+    # R97 (FS5): the case's purpose and questions; after the brief's store, whose briefs its first
+    # start migrates.
+    case_purpose_store = await CasePurposeStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
     link_type_store = await LinkTypeProposalStore.connect(config.postgres.dsn)
     suppression_marks = await SuppressionMarkStore.connect(config.postgres.dsn)
@@ -1543,16 +1553,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.org_units = org_units
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
     # store gives that reader (`case_brief_resolvers.py`); each kind keeps its own access rule.
-    app.state.case_brief = CaseBriefService(
-        case_brief_store,
-        title_resolvers(
-            trends=trend_store,
-            patterns=patterns_store,
-            judgements=judgements_store,
-            graph=graph,
-            investigations=investigations,
-        ),
+    brief_titles = title_resolvers(
+        trends=trend_store,
+        patterns=patterns_store,
+        judgements=judgements_store,
+        graph=graph,
+        investigations=investigations,
     )
+    app.state.case_brief = CaseBriefService(case_brief_store, brief_titles)
+    # R97 (FS5): a question's dossiers resolve through the assessments, each as its reader may read
+    # it, until FS2's dossier store lands (R97 Decision 3: an assessment becomes a dossier, its id
+    # kept).
+    app.state.case_purpose = CasePurposeService(case_purpose_store, brief_titles["assessment"])
     # ADR-090: the ontology in force is `default.yaml` plus every proposal, composed here and after
     # each proposal and decision, in place, so every service holding `ontology` sees it.
     app.state.link_types = LinkTypeService(
@@ -1890,6 +1902,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.org_units = None
         await org_units.close()
         await case_brief_store.close()
+        await case_purpose_store.close()
         await link_changes_store.close()
         await link_type_store.close()
         await gaps_store.close()
@@ -2674,6 +2687,20 @@ def get_case_brief(request: Request) -> CaseBriefService:
     return request.app.state.case_brief  # type: ignore[no-any-return]
 
 
+async def _no_dossier(case_id: str, dossier_id: str, reader: Principal) -> str | None:
+    return None
+
+
+def get_case_purpose(request: Request) -> CasePurposeService:
+    """R97 (FS5). The lifespan sets the Postgres store; a test app with no lifespan gets an
+    in-memory one whose dossiers no one may read (it refuses what it cannot check)."""
+    service = getattr(request.app.state, "case_purpose", None)
+    if service is None:
+        service = CasePurposeService(InMemoryCasePurposes(), _no_dossier)
+        request.app.state.case_purpose = service
+    return service
+
+
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 PrincipalResolverDep = Annotated[PrincipalResolver, Depends(get_principal_resolver)]
 SitesDep = Annotated[SiteStore, Depends(get_sites)]
@@ -2814,6 +2841,7 @@ LinkNotesDep = Annotated[LinkNoteService, Depends(get_link_notes)]
 PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_places_shown)]
 OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
+CasePurposeDep = Annotated[CasePurposeService, Depends(get_case_purpose)]
 
 
 def get_document_content(request: Request) -> DocumentContentService:
@@ -3823,6 +3851,15 @@ async def _resolution_link_handler(request: Request, exc: ResolutionLinkError) -
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={"error": "resolution_link", "detail": str(exc)},
+    )
+
+
+@app.exception_handler(CasePurposeError)
+async def _case_purpose_error_handler(request: Request, exc: CasePurposeError) -> JSONResponse:
+    """R97 (FS5): each refusal of the purpose carries its own status, code and sentence, as the
+    brief's. A dossier that does not exist and one the person may not read are one refusal."""
+    return JSONResponse(
+        status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
     )
 
 
@@ -6291,6 +6328,23 @@ async def _record_brief_edit(
         investigation_id,
         seq=await history.last_seq(investigation_id),
         label=BRIEF_EDITED,
+        principal=principal,
+        snapshot=False,
+    )
+
+
+async def _record_purpose_edit(
+    history: InvestigationHistoryStore, investigation_id: str, principal: Principal
+) -> None:
+    """One History step for a change to the case's purpose or questions (R97: "Each change is
+    recorded in the case's history"): fixed text, no snapshot, the case's latest sequence number,
+    as the brief's edit (`_record_brief_edit`)."""
+    await _record_history_step(
+        None,
+        history,
+        investigation_id,
+        seq=await history.last_seq(investigation_id),
+        label=PURPOSE_EDITED,
         principal=principal,
         snapshot=False,
     )
