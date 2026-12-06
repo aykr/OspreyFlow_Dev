@@ -168,7 +168,7 @@ async function must(res: Response, conduit: Conduit, caseId: string, path: strin
 }
 
 /** The person's level on the case (the case list) and their rights: what the forms are offered by. Unread is no offer. */
-async function offers(conduit: Conduit, caseId: string): Promise<{ change: boolean; answer: boolean }> {
+export async function offers(conduit: Conduit, caseId: string): Promise<{ change: boolean; answer: boolean }> {
   const list = await ask(conduit, v1("investigations"));
   const rights = await ask(conduit, v1("me", "rights"));
   const row = Array.isArray(list?.json) ? (list.json as unknown[]).find((r) => typeof r === "object" && r !== null && (r as Record<string, unknown>)["id"] === caseId) : undefined;

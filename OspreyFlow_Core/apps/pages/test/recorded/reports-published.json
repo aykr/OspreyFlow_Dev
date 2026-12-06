@@ -1,5 +1,5 @@
 {
-  "about": "Reports › Published for a reader who may read reports and record assessments (R124: published dossiers, in place of the published packs): case-estuary has one published dossier, case-quiet none, case-locked is refused for read_reports, case-gone is not there, and d-never was never published.",
+  "about": "Reports › Published for a reader who may read reports and record assessments (R124: published dossiers, in place of the published packs): case-estuary has one published dossier, case-quiet none, case-locked is refused for read_reports, case-gone is not there, and d-never was never published. The reader is an editor of case-estuary and case-quiet, so Withdraw is offered (review S1).",
   "answers": [
     {
       "request": "GET /v1/me/rights",
@@ -26,6 +26,34 @@
           "SECRET"
         ]
       }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-estuary",
+          "name": "Estuary movements",
+          "level": "editor",
+          "created_at": "2026-08-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        },
+        {
+          "id": "case-quiet",
+          "name": "Quiet case",
+          "level": "editor",
+          "created_at": "2026-08-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        }
+      ]
     },
     {
       "request": "GET /v1/investigations/case-estuary/published/dossiers",

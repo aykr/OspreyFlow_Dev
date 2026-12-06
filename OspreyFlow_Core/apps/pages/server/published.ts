@@ -10,7 +10,7 @@
  * It reads through the same door a script's call takes (`conduit.ts`), as the person, and adds no access rule (decision 5): the list
  * and the read ask `read_reports` and a Viewer's level, the withdrawal `record_assessment` and an Editor's. A dossier the reader may not
  * read is not in the list, and its read is the same 404 as one never published or withdrawn: all three are the unknown path's page
- * (rules 3 and 7). Withdraw is drawn for a holder of `record_assessment` (`GET /v1/me/rights`); it is not a gate: the route decides,
+ * (rules 3 and 7). Withdraw is drawn for a holder of `record_assessment` and an Editor's level on the case (`dossiers.ts`'s `offers`, as the route asks: review S1); it is not a gate: the route decides,
  * and a refusal for want of a right says the right by name (REQ-044). The Reports places' tab row is drawn above.
  */
 import type { Request, Response } from "express";
@@ -22,6 +22,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import type { Place } from "./views/alertMonitoringWords.js";
+import { offers } from "./dossiers.js";
 import { SIDE_WORDS, dossierOf, dossiersHref } from "./views/dossiersWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { PUBLISHED_PATH, PUBLISHED_WORDS, conclusionWords, publicationHref, publicationsOf, publishedHref, withdrawHref } from "./views/publishedWords.js";
@@ -149,7 +150,7 @@ async function listPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const done = req.session.publishedDone;
   delete req.session.publishedDone;
   const said = done !== undefined && done.caseId === caseId ? W.withdrawn : undefined;
-  draw(res, 200, { kind: "list", places, rows: rowsOf(caseId, list, rights?.has("record_assessment") === true), dossiersHref: dossiersHref(caseId) }, W.title, { said });
+  draw(res, 200, { kind: "list", places, rows: rowsOf(caseId, list, (await offers(conduit, caseId)).change), dossiersHref: dossiersHref(caseId) }, W.title, { said });
 }
 
 async function publicationPage(res: Response, conduit: Conduit, caseId: string, dossierId: string): Promise<void> {
