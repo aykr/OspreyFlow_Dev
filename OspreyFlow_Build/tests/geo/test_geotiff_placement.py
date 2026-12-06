@@ -14,9 +14,11 @@ import io
 import numpy as np
 import pytest
 import tifffile
-from geo.bilinear import ControlPoint
-from geo.geotiff import Placed, Unplaced, placement_of_tiff
 from pyproj import Transformer
+
+from geo import geotiff
+from geo.bilinear import ControlPoint
+from geo.geotiff import NO_COORDINATES, Placed, Unplaced, placement, placement_of_tiff
 
 WIDTH, HEIGHT = 200, 100
 
@@ -188,3 +190,57 @@ def test_a_plan_whose_coordinates_cannot_be_read_is_not_placed_and_says_why(
     with tifffile.TiffFile(io.BytesIO(data)) as tif:
         said = placement_of_tiff(tif.pages[0])
     assert isinstance(said, Unplaced) and why in said.why, said
+
+
+# --- malformed tags: not placed, never an error (M1); corners with no area: not placed (S3) ---
+
+
+BNG = _keys((MODEL_TYPE, PROJECTED_MODEL), (PROJECTED, 27700))
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        # A GeoKeyDirectory whose count (3) runs past the one key it holds.
+        {
+            33550: (1.0, 1.0, 0.0),
+            33922: (0, 0, 0, 400000.0, 300000.0, 0),
+            34735: (1, 1, 0, 3, 3072, 0, 1, 27700),
+        },
+        # A ModelTransformation of four values where sixteen are due.
+        {34264: (1.0, 0.0, 0.0, 400000.0), 34735: BNG},
+        # A tie point of three values where six are due.
+        {33550: (1.0, 1.0, 0.0), 33922: (0, 0, 0), 34735: BNG},
+        # A pixel scale of one value.
+        {33550: (1.0,), 33922: (0, 0, 0, 400000.0, 300000.0, 0), 34735: BNG},
+    ],
+    ids=["short-key-directory", "short-transformation", "short-tie-point", "short-scale"],
+)
+def test_malformed_tags_leave_the_plan_not_placed_and_raise_nothing(
+    tags: dict[int, tuple[float, ...]],
+) -> None:
+    said = placement(tags, WIDTH, HEIGHT)
+    assert isinstance(said, Unplaced) and said.why == NO_COORDINATES, said
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        # A pixel scale of nought: all four corners at the tie point.
+        {33550: (0.0, 0.0, 0.0), 33922: (0, 0, 0, 400000.0, 300000.0, 0), 34735: BNG},
+        # Nought one way: the corners on a line.
+        {33550: (1.0, 0.0, 0.0), 33922: (0, 0, 0, 400000.0, 300000.0, 0), 34735: BNG},
+        # A singular transformation: each row a multiple of the other, the corners on a line.
+        {
+            34264: (1.0, 2.0, 0.0, 400000.0, 2.0, 4.0, 0.0, 300000.0, 0, 0, 0, 0, 0, 0, 0, 1),
+            34735: BNG,
+        },
+    ],
+    ids=["scale-nought", "scale-nought-one-way", "singular-transformation"],
+)
+def test_corners_with_no_area_are_not_placed(tags: dict[int, tuple[float, ...]]) -> None:
+    """S3: as GeoPDF leaves such a fit unplaced (`matrix_rank < 3`), so GeoTIFF: the route would
+    otherwise store four control points with no area on the site."""
+    said = placement(tags, WIDTH, HEIGHT)
+    assert isinstance(said, Unplaced), said
+    assert said.why == geotiff.NO_AREA

@@ -10,11 +10,13 @@ the renderer draws can be checked without a PDF library of the test's own."""
 from __future__ import annotations
 
 import io
+import struct
 import zlib
 
 import numpy as np
 import pytest
 import tifffile
+
 from geo import site_plan_file as spf
 from geo.geotiff import Placed, Unplaced
 from geo.image_dimensions import image_content_type, image_dimensions
@@ -51,8 +53,7 @@ def pdf(pages: list[tuple[int, int, tuple[int, int, int, int] | None]]) -> bytes
     for off in offsets:
         out.write(b"%010d 00000 n \n" % off)
     out.write(
-        b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
-        % (len(offsets) + 1, xref)
+        b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(offsets) + 1, xref)
     )
     return out.getvalue()
 
@@ -77,9 +78,7 @@ def _pixels(png: bytes) -> np.ndarray:
         int.from_bytes(header[4:8], "big"),
     )
     channels = {0: 1, 2: 3, 6: 4}[header[9]]
-    raw = np.frombuffer(zlib.decompress(idat), dtype=np.uint8).reshape(
-        height, 1 + width * channels
-    )
+    raw = np.frombuffer(zlib.decompress(idat), dtype=np.uint8).reshape(height, 1 + width * channels)
     return raw[:, 1:].reshape(height, width, channels)
 
 
@@ -98,9 +97,7 @@ def test_a_png_is_kept_as_sent_and_not_placed() -> None:
     )
 
 
-def test_a_pdf_page_is_drawn_as_a_png_of_the_page_with_its_marks_where_the_page_has_them() -> (
-    None
-):
+def test_a_pdf_page_is_drawn_as_a_png_of_the_page_with_its_marks_where_the_page_has_them() -> None:
     # 144 x 72 pt; a black square 36 pt from the left and 18 pt up, 18 pt a side.
     read = spf.read_plan(pdf([(144, 72, (36, 18, 18, 18))]))
     assert read.kind == "pdf" and read.pages == 1
@@ -126,9 +123,7 @@ def test_the_chosen_page_is_the_one_drawn() -> None:
     assert _pixels(first.image)[:, :, :3].min() > 200
 
 
-def test_a_large_page_is_drawn_no_more_than_eight_thousand_pixels_on_its_longer_side() -> (
-    None
-):
+def test_a_large_page_is_drawn_no_more_than_eight_thousand_pixels_on_its_longer_side() -> None:
     # An A0 sheet at 150 to the inch would be 7016 x 4961; a sheet 4 m long would be far past the cap.
     read = spf.read_plan(pdf([(11339, 2835, None)]))
     assert max(read.width, read.height) == spf.MAX_SIDE_PX == 8000
@@ -199,9 +194,7 @@ def test_a_file_that_is_no_plan_this_service_reads_is_refused_whatever_its_name(
 def test_a_page_past_the_end_is_refused_with_the_count() -> None:
     refused = _refused(pdf([(72, 72, None), (72, 72, None)]), page=3)
     assert (
-        refused.code == "no_such_page"
-        and "2 pages" in refused.words
-        and "1 to 2" in refused.words
+        refused.code == "no_such_page" and "2 pages" in refused.words and "1 to 2" in refused.words
     )
     assert _refused(pdf([(72, 72, None)]), page=0).code == "no_such_page"
 
@@ -222,13 +215,108 @@ def test_a_tiff_compressed_in_a_way_this_service_cannot_read_is_refused() -> Non
 
 
 def test_a_sixteen_bit_tiff_is_refused_not_shrunk() -> None:
-    assert (
-        _refused(_tiff(np.zeros((8, 8), dtype=np.uint16))).code == "tiff_not_drawable"
-    )
+    assert _refused(_tiff(np.zeros((8, 8), dtype=np.uint16))).code == "tiff_not_drawable"
 
 
-def test_a_tiff_over_the_pixel_cap_is_refused_before_it_is_read(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(spf, "MAX_TIFF_PIXELS", 63)
-    assert _refused(_tiff(np.zeros((8, 8), dtype=np.uint8))).code == "tiff_too_large"
+def _ifd_claiming(width: int, height: int) -> bytes:
+    """A little-endian TIFF whose one IFD claims `width` x `height` 8-bit grey pixels, uncompressed,
+    in one strip, and holds none of them: the strip's offset points past the end of the file. Any
+    read of a pixel fails; only the header is there to be read."""
+    entries = [
+        (256, 4, 1, width),  # ImageWidth, LONG
+        (257, 4, 1, height),  # ImageLength
+        (258, 3, 1, 8),  # BitsPerSample
+        (259, 3, 1, 1),  # Compression: none
+        (262, 3, 1, 1),  # Photometric: black is zero
+        (273, 4, 1, 1_000_000),  # StripOffsets: past the end
+        (277, 3, 1, 1),  # SamplesPerPixel
+        (278, 4, 1, height),  # RowsPerStrip
+        (279, 4, 1, width * height % 2**32),  # StripByteCounts
+    ]
+    ifd = struct.pack("<H", len(entries))
+    for tag, kind, count, value in entries:
+        ifd += struct.pack("<HHI", tag, kind, count) + (
+            struct.pack("<HH", value, 0) if kind == 3 else struct.pack("<I", value)
+        )
+    return b"II*\x00" + struct.pack("<I", 8) + ifd + struct.pack("<I", 0)
+
+
+def test_a_tiff_over_the_pixel_cap_is_refused_before_it_is_read() -> None:
+    """At the real cap (S2): an IFD claiming 10,001 x 10,000 pixels, with no pixel in the file, is
+    refused for its size. Were the pixels read first, the read would fail another way."""
+    assert spf.MAX_PLAN_PIXELS == 100_000_000
+    refused = _refused(_ifd_claiming(10_001, 10_000))
+    assert refused.code == "tiff_too_large" and "100,010,000" in refused.words
+    # And at the cap exactly, not refused for its size: the pixels' absence is then what is said.
+    assert _refused(_ifd_claiming(10_000, 10_000)).code == "tiff_not_drawable"
+
+
+@pytest.mark.parametrize("kind", ["png", "jpeg"])
+def test_a_png_or_jpeg_over_the_pixel_cap_is_refused_from_its_header(kind: str) -> None:
+    """S1: the same cap as a TIFF's, read from the header alone: a PNG whose header claims
+    100,000 x 100,000 pixels, with no image data, and a JPEG whose frame says as much."""
+    if kind == "png":
+        data = encode_png(np.zeros((1, 1, 3), dtype=np.uint8))
+        data = data[:16] + struct.pack(">II", 100_000, 100_000) + data[24:]
+    else:
+        data = (
+            b"\xff\xd8\xff\xc0\x00\x11\x08" + struct.pack(">HH", 50_000, 2_001) + b"\x03" + bytes(9)
+        )
+    refused = _refused(data)
+    assert refused.code == "image_too_large", refused.words
+    assert "100,000,000" in refused.words
+    # One at the cap is taken.
+    at_cap = encode_png(np.zeros((1, 1, 3), dtype=np.uint8))
+    at_cap = at_cap[:16] + struct.pack(">II", 10_000, 10_000) + at_cap[24:]
+    assert (spf.read_plan(at_cap).width, spf.read_plan(at_cap).height) == (10_000, 10_000)
+
+
+# --- a damaged TIFF is refused in words, never a server error (M1) -------------------------------
+
+
+def _strip_tiff(compression: str | None) -> tuple[bytearray, int, int]:
+    """An RGB TIFF of noise (so its strip does not compress away), with its first strip's offset and
+    length; its IFD is ahead of the strip, so cutting the strip leaves the IFD whole."""
+    pixels = np.random.default_rng(7).integers(0, 255, size=(100, 100, 3), dtype=np.uint8)
+    data = _tiff(pixels, photometric="rgb", compression=compression, rowsperstrip=100)
+    with tifffile.TiffFile(io.BytesIO(data)) as tif:
+        page = tif.pages.first
+        offset, length = int(page.dataoffsets[0]), int(page.databytecounts[0])
+    (ifd_at,) = struct.unpack("<I", data[4:8])
+    assert ifd_at < offset, "the IFD must come before the strip for the cut to leave it whole"
+    return bytearray(data), offset, length
+
+
+def test_a_deflated_tiff_with_a_damaged_strip_is_refused_in_words() -> None:
+    data, offset, length = _strip_tiff("zlib")
+    data[offset + length // 2 : offset + length // 2 + 40] = bytes(40)
+    refused = _refused(bytes(data))
+    assert refused.code == "tiff_not_drawable" and refused.words == spf.TIFF_DAMAGED
+
+
+def test_a_deflated_tiff_cut_short_is_refused_in_words() -> None:
+    data, offset, length = _strip_tiff("zlib")
+    refused = _refused(bytes(data[: offset + length // 2]))
+    assert refused.code == "tiff_not_drawable" and refused.words == spf.TIFF_DAMAGED
+
+
+def test_an_uncompressed_tiff_cut_short_is_refused_in_words() -> None:
+    data, offset, _ = _strip_tiff(None)
+    refused = _refused(bytes(data[: offset + 100]))
+    assert refused.code == "tiff_not_drawable" and refused.words == spf.TIFF_DAMAGED
+
+
+def test_a_tiff_whose_geotiff_tags_are_malformed_is_drawn_and_not_placed() -> None:
+    """M1, end to end: a tie point of three values where six are due is not a refusal and not an
+    error; the plan is drawn, and left unplaced for three points."""
+    keys = (1, 1, 0, 1, 3072, 0, 1, 27700)
+    data = _tiff(
+        np.zeros((10, 12, 3), dtype=np.uint8),
+        photometric="rgb",
+        extratags=[(33550, "d", 3, (1.0, 1.0, 0.0), False),
+                   (33922, "d", 3, (0, 0, 0), False),
+                   (34735, "H", len(keys), keys, False)],
+    )  # fmt: skip
+    read = spf.read_plan(data)
+    assert (read.width, read.height) == (12, 10)
+    assert isinstance(read.placement, Unplaced)
