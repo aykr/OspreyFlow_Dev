@@ -10,7 +10,11 @@ import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStu
 import { profile, seed, source } from "../studioSourcesConduit.js";
 /** R125's source leaves' world: two sources of the dataset, the first with a profile and a pipeline reading it. */
 const LEAF_SOURCES = [
-  seed(source(), { profile: profile(), lineage: [{ recipe_id: "r1", label: "Calls into events", version: 3, status: "published" }] }),
+  // Its handling whole (a code it keeps, an originator, an owning unit), so its governance form can be saved as it stands.
+  seed(source({ handling: { classification: "OFFICIAL", handling_code: "HC-1", originator: "Harbour team", owning_unit: "unit-1", units: ["unit-1"] } }), {
+    profile: profile(),
+    lineage: [{ recipe_id: "r1", label: "Calls into events", version: 3, status: "published" }],
+  }),
   seed(source({ id: "src-sql", name: "Exchange table", location: "exchange_calls.csv", connection_id: "conn-sql", read: { kind: "sql", table: "calls", columns: [] } }), {}),
 ];
 
@@ -91,6 +95,22 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
         await expect(page.getByRole("table", { name: "Each column of the source" })).toContainText("caller");
         await page.getByRole("link", { name: "Back to its settings" }).click();
         await expect(page.locator("#source-settings")).toContainText("Calls into events");
+      },
+      { sources: LEAF_SOURCES },
+    );
+  });
+
+  test("GO6 (R125; the leaves review's S1): Markings and handling codes by plain links and a plain post: the leaf, a source chosen, its form with the prototype's words, saved", async ({ page }) => {
+    await withStudio(
+      assets,
+      async (base) => {
+        await openStudio(page, base);
+        await page.getByRole("navigation", { name: "Load data's pages" }).getByRole("link", { name: "Markings and handling codes" }).click();
+        await expect(page.getByRole("heading", { name: "Choose a source" })).toBeVisible();
+        await page.getByRole("link", { name: "Call records 2026" }).click();
+        await expect(page.locator("#source-edit-lede")).toContainText("Every item a pipeline loads gets a marking");
+        await page.getByRole("button", { name: "Save the governance" }).click();
+        await expect(page.locator("main")).toContainText("Saved as version");
       },
       { sources: LEAF_SOURCES },
     );

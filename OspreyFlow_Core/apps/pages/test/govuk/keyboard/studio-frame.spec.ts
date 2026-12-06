@@ -10,9 +10,22 @@ import type { Assets } from "../helpServer.js";
 import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
 import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 import { profile, seed, source } from "../studioSourcesConduit.js";
+/** Presses Tab until `target` has focus (the leaves review's S1: each step reached by Tab, never by `.focus()`). */
+async function tabTo(page: import("@playwright/test").Page, target: import("@playwright/test").Locator, limit = 120): Promise<void> {
+  for (let i = 0; i < limit; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+  }
+  throw new Error("Tab never reached the control");
+}
+
 /** R125's source leaves' world: two sources of the dataset, the first with a profile and a pipeline reading it. */
 const LEAF_SOURCES = [
-  seed(source(), { profile: profile(), lineage: [{ recipe_id: "r1", label: "Calls into events", version: 3, status: "published" }] }),
+  // Its handling whole (a code it keeps, an originator, an owning unit), so its governance form can be saved as it stands.
+  seed(source({ handling: { classification: "OFFICIAL", handling_code: "HC-1", originator: "Harbour team", owning_unit: "unit-1", units: ["unit-1"] } }), {
+    profile: profile(),
+    lineage: [{ recipe_id: "r1", label: "Calls into events", version: 3, status: "published" }],
+  }),
   seed(source({ id: "src-sql", name: "Exchange table", location: "exchange_calls.csv", connection_id: "conn-sql", read: { kind: "sql", table: "calls", columns: [] } }), {}),
 ];
 
@@ -94,27 +107,51 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
     });
   });
 
-  test("GF6 (R125): Enter on A source and its settings opens Choose a source; a source by Enter opens its record; See its profile by Enter opens its profile", async ({ page }) => {
+  test("GF6 (R125): by Tab and Enter, A source and its settings opens Choose a source; a source opens its record; See its profile opens its profile", async ({ page }) => {
     await withStudio(
       assets,
       async (base) => {
         await openStudio(page, base);
         const nav = page.getByRole("navigation", { name: "Load data's pages" });
-        await nav.getByRole("link", { name: "A source and its settings" }).focus();
+        await page.locator("body").focus();
+        await tabTo(page, nav.getByRole("link", { name: "A source and its settings" }));
         await page.keyboard.press("Enter");
         await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}&view=settings`);
         await expect(page.getByRole("heading", { name: "Choose a source" })).toBeVisible();
         await expect(nav.locator('[aria-current="page"]')).toHaveText("A source and its settings");
-        await page.getByRole("link", { name: "Call records 2026" }).focus();
+        await tabTo(page, page.getByRole("link", { name: "Call records 2026" }));
         await page.keyboard.press("Enter");
         await page.waitForURL(/&source=src-calls&view=settings$/);
         await expect(page.locator("#source-settings")).toContainText("A file you upload: calls_2026.csv");
-        await page.getByRole("link", { name: "See its profile" }).focus();
+        await tabTo(page, page.getByRole("link", { name: "See its profile" }));
         await page.keyboard.press("Enter");
         await page.waitForURL(/&source=src-calls&view=profile$/);
         await expect(page.getByRole("heading", { name: "Profile of Call records 2026" })).toBeVisible();
         await expect(nav.locator('[aria-current="page"]')).toHaveText("Profile of a source");
         await expect(page.getByRole("table", { name: "Each column of the source" })).toContainText("started_at");
+      },
+      { sources: LEAF_SOURCES },
+    );
+  });
+
+  test("GF7 (R125; the leaves review's S1): by Tab and Enter, Markings and handling codes opens Choose a source; a source opens its form with the prototype's words; Save saves it", async ({ page }) => {
+    await withStudio(
+      assets,
+      async (base) => {
+        await openStudio(page, base);
+        const nav = page.getByRole("navigation", { name: "Load data's pages" });
+        await page.locator("body").focus();
+        await tabTo(page, nav.getByRole("link", { name: "Markings and handling codes" }));
+        await page.keyboard.press("Enter");
+        await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}&view=markings`);
+        await tabTo(page, page.getByRole("link", { name: "Call records 2026" }));
+        await page.keyboard.press("Enter");
+        await page.waitForURL(/&source=src-calls&view=markings$/);
+        await expect(page.locator("#source-edit-lede")).toContainText("You can only set what is within your own clearance and codes.");
+        await expect(nav.locator('[aria-current="page"]')).toHaveText("Markings and handling codes");
+        await tabTo(page, page.getByRole("button", { name: "Save the governance" }));
+        await page.keyboard.press("Enter");
+        await expect(page.locator("main")).toContainText("Saved as version");
       },
       { sources: LEAF_SOURCES },
     );
