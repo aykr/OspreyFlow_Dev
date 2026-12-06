@@ -7,6 +7,7 @@ export type OnHit = "alert" | "hold";
 export type Checks = LoadCheck[];
 export type RuleId1 = string;
 export type Name = string;
+export type Kind = "sentence" | "typology" | "pattern";
 export type Words = string;
 export type Scope = "this_case" | "deployment";
 export type Trigger = "pre_commit" | "post_commit" | "schedule" | "list_refresh";
@@ -47,6 +48,7 @@ export interface LoadCheck {
 export interface LoadCheckRule {
   rule_id: RuleId1;
   name: Name;
+  kind?: Kind;
   words: Words;
   scope: Scope;
   trigger: Trigger;

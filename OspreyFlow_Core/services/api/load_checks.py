@@ -21,7 +21,7 @@ events, or links in the stored graph — is said, with why, never left out silen
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Literal
 
 from schemas.domain import (
     AlertSeverity,
@@ -97,10 +97,22 @@ def severity_of(rule: TypologyRule) -> AlertSeverity:
     return default_severity("typology", rule.params.typology)
 
 
+def kind_of(rule: TypologyRule) -> Literal["sentence", "typology", "pattern"]:
+    """Which kind of rule it is, so the step says a pattern rule's runs in R117's words."""
+    if _sentence(rule) is not None:
+        return "sentence"
+    return "pattern" if isinstance(rule.params, PatternRuleParams) else "typology"
+
+
 def rule_words(rule: TypologyRule, ontology: OntologySchema | None) -> str:
     params = _sentence(rule)
     if params is not None:
         return sentence_words(params.sentence, ontology)
+    if isinstance(rule.params, PatternRuleParams):
+        # R117 (ADR-146 Amendment 9): a pattern rule runs after each load is saved; its cap in
+        # items (S-R1); never "typology", which is the code's word (the S4 review's S1).
+        cap = rule.params.max_matches
+        return f"Matches of the drawn pattern, up to {cap} items, after each load is saved."
     when = "before each load commits" if rule.trigger == "pre_commit" else "after each load commits"
     return f"The {rule.params.typology.replace('_', ' ')} typology, {when}."
 
@@ -115,6 +127,7 @@ def checks_view(
         LoadCheckRule(
             rule_id=r.id,
             name=r.name,
+            kind=kind_of(r),
             words=rule_words(r, ontology),
             scope="deployment" if is_deployment_wide(r) else "this_case",
             trigger=r.trigger,

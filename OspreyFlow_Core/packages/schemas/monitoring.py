@@ -162,6 +162,9 @@ class LoadCheckRule(BaseModel):
 
     rule_id: str
     name: str
+    #: Which kind of rule (the S4 review's S1): a pattern rule runs after each load is saved
+    #: (R117, ADR-146 Amendment 9), said so in the step's Runs column.
+    kind: Literal["sentence", "typology", "pattern"] = "typology"
     words: str
     scope: Literal["this_case", "deployment"]
     trigger: RuleTrigger

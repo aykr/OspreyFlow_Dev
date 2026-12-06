@@ -2,6 +2,7 @@
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
 export type RuleId = string;
 export type Name = string;
+export type Kind = "sentence" | "typology" | "pattern";
 export type Words = string;
 export type Scope = "this_case" | "deployment";
 export type Trigger = "pre_commit" | "post_commit" | "schedule" | "list_refresh";
@@ -18,6 +19,7 @@ export type AuthorsOnHit = "alert" | "hold";
 export interface LoadCheckRule {
   rule_id: RuleId;
   name: Name;
+  kind?: Kind;
   words: Words;
   scope: Scope;
   trigger: Trigger;

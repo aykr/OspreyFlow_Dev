@@ -111,7 +111,7 @@ function rowsOf(view: ChecksView, choice: Choice): RuleRow[] {
     name: rule.name,
     about: aboutRule(rule),
     words: rule.words,
-    runs: runsWords(rule.trigger),
+    runs: runsWords(rule.trigger, rule.kind),
     on: choice[rule.rule_id]?.on ?? false,
     fixedOn: rule.always_applies,
     canHold: rule.can_hold,

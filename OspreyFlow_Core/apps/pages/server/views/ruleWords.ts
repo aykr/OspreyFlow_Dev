@@ -180,7 +180,8 @@ export function paramsWords(params: Fields): string {
     case "sentence":
       return sentenceWords(params["sentence"] as Fields);
     case "pattern":
-      return `matches of the drawn pattern (a pattern saved in the Query builder), up to ${n("max_matches")} items`;
+      // Its severity, as a sentence rule's (the S4 review's S2): medium where unsaid, as its alerts were raised.
+      return `matches of the drawn pattern (a pattern saved in the Query builder), up to ${n("max_matches")} items: a ${isText(params["severity"]) ? params["severity"] : "medium"}-severity alert`;
     default:
       return `value back where it started in ${n("max_hops")} movements or fewer, within ${n("window_days")} day(s)`;
   }
