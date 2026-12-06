@@ -1,0 +1,55 @@
+// The Preview's graph gaps (the adviser's note of 6 December 2026, 16:00, items 3 and 7) with scripts switched off: How to use the
+// graph is a native disclosure, opened by Enter with no script, and says what Draw your graph does; the jumps and the keyboard's help,
+// which name what only the module draws, stay hidden; printed, no row is pinned and the side column comes after the graph.
+// `../keyboard/graph-gaps.spec.ts` is the walk with scripts on.
+import { expect, test } from "@playwright/test";
+
+import { GAPS_SNAPSHOT } from "../graphGapsWorld.js";
+import { buildPackedAssets, viaProxy } from "../helpServer.js";
+import type { Assets } from "../helpServer.js";
+import { openLive, withLive } from "../liveGraphServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildPackedAssets();
+});
+test.beforeEach(async ({ context, page }) => {
+  await viaProxy(context);
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+test.use({ javaScriptEnabled: false });
+
+test("GO3: How to use the graph opens by Enter with no script and says what Draw your graph does; the module's parts stay hidden", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base);
+      const how = page.locator("details.live-graph__how");
+      await expect(page.locator("#graph-draw-hint")).toBeHidden();
+      await how.locator("summary").focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#graph-draw-hint")).toBeVisible();
+      await expect(page.locator("#graph-draw-hint")).toHaveText('"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.');
+      for (const selector of ["#live-graph-jumps", "#live-graph-help"]) await expect(page.locator(selector), selector).toBeHidden();
+    },
+    { snapshots: [GAPS_SNAPSHOT] },
+  );
+});
+
+test("GO7: printed with no script, no row is pinned and the side column comes after the graph's part", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base);
+      await page.emulateMedia({ media: "print" });
+      for (const selector of [".app-marking-pin", ".app-frame-header"]) {
+        const position = await page.locator(selector).first().evaluate((el) => getComputedStyle(el).position);
+        expect(["static", "relative"], selector).toContain(position);
+      }
+      const side = await page.locator('[data-panel-frame="side"]').boundingBox();
+      const main = await page.locator(".panel-frames__main").first().boundingBox();
+      expect(side?.y ?? 0).toBeGreaterThanOrEqual((main?.y ?? 0) + (main?.height ?? 0) - 1);
+    },
+    { snapshots: [GAPS_SNAPSHOT] },
+  );
+});

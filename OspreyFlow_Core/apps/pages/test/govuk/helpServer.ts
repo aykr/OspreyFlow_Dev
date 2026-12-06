@@ -4,12 +4,14 @@
  * is needed: the Help page asks it nothing, so the service is started with no address for one.
  */
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { BrowserContext, Page } from "@playwright/test";
 
+// @ts-expect-error -- the pack's build step is a plain ES module with no declaration of its own (as `kit/contrast.ts` imports it).
+import { packStylesheet } from "../../../../packages/themes/govuk/pack.mjs";
 import { buildAssets } from "../../scripts/assets.mjs";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -26,6 +28,16 @@ export async function buildScratchAssets(): Promise<Assets> {
   const dir = mkdtempSync(join(tmpdir(), "ospreyflow-pages-govuk-assets-"));
   const built = await buildAssets({ outDir: dir });
   return { dir, manifest: built.manifest };
+}
+
+/** As `buildScratchAssets`, with the GOV.UK pack's stylesheet joined in as `scripts/build.mjs` joins it (the pinned rows, the frame's
+ * own rules): for a walk that measures the page's layout as a deployment draws it (the Preview's graph gaps, 6 December 2026). */
+export async function buildPackedAssets(): Promise<Assets> {
+  const dir = mkdtempSync(join(tmpdir(), "ospreyflow-pages-govuk-packed-"));
+  const packCss = join(dir, "pack.css");
+  writeFileSync(packCss, packStylesheet());
+  const built = await buildAssets({ outDir: join(dir, "assets"), extraStylesheets: [packCss] });
+  return { dir: join(dir, "assets"), manifest: built.manifest };
 }
 
 export interface Govuk {

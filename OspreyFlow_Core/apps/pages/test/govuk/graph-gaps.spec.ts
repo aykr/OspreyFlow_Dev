@@ -1,0 +1,180 @@
+// The Preview's graph gaps (the adviser's note of 6 December 2026, 16:00, from the owner's prints at 15:43, against the final
+// prototype's `graph` screen): the live graph page measured as a deployment draws it (the GOV.UK pack's stylesheet joined in), at 1280
+// and 1440 wide.
+//
+// Which test fails if it is broken (rule 12):
+//  - the side column drawn over the canvas or the toolbar, with an item chosen                                     -> GP2 (item 2)
+//  - Draw your graph not green; the bar's controls loose over more than two rows; help text, the three jumps or the
+//    keyboard help shown on the page rather than behind "How to use the graph"                                     -> GP3 (item 3)
+//  - the legend cut off by the canvas's edge, Move the legend cut, a type or a link kind with no count beside it     -> GP4 (item 4)
+//  - the canvas a strip, not filling the window beside the column on a first view                                  -> GP6 (item 6)
+//  - a pinned row printed in place over the content; the side column printed beside the graph, not after it      -> GP7 (item 7)
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { GAPS_LINK_KINDS, GAPS_SNAPSHOT } from "./graphGapsWorld.js";
+import { buildPackedAssets, viaProxy } from "./helpServer.js";
+import type { Assets } from "./helpServer.js";
+import { openLive, withLive } from "./liveGraphServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildPackedAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+const WORLD = { snapshots: [GAPS_SNAPSHOT] };
+const READY = "#live-graph:not([hidden])";
+type Box = { x: number; y: number; width: number; height: number };
+const box = async (page: Page, selector: string): Promise<Box> => {
+  const found = await page.locator(selector).first().boundingBox();
+  if (found === null) throw new Error(`${selector} is not drawn`);
+  return found;
+};
+const right = (b: Box): number => b.x + b.width;
+const bottom = (b: Box): number => b.y + b.height;
+
+for (const width of [1280, 1440]) {
+  test.describe(`at ${width} wide`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+    });
+
+    test(`GP2: the side column is beside the canvas and the toolbar, never over them, with an item chosen (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          await page.getByRole("application", { name: "The case's live graph" }).focus();
+          await expect(page.getByRole("application", { name: "The case's live graph" })).toHaveAttribute("data-selected", "1");
+          const side = await box(page, '[data-panel-frame="side"]');
+          for (const selector of ["#live-graph-stage", ".live-graph__toolbar"]) {
+            expect(right(await box(page, selector)), selector).toBeLessThanOrEqual(side.x + 1);
+          }
+          // Its own controls inside it: Narrow and Hide never pushed out over the canvas.
+          for (const name of ["Narrow the side column", "Hide the side column"]) {
+            const control = await page.locator('[data-panel-frame="side"]').getByRole("button", { name, exact: true }).boundingBox();
+            expect(control?.x ?? 0, name).toBeGreaterThanOrEqual(side.x);
+          }
+        },
+        WORLD,
+      );
+    });
+
+    test(`GP3: Draw your graph green, one compact bar, no help text on the page until "How to use the graph" is opened (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const draw = page.locator(".live-graph__toolbar").getByRole("button", { name: "Draw your graph" });
+          // Green: the pack's main button (its own green, a token), never a secondary's grey.
+          expect(await draw.getAttribute("class")).not.toContain("secondary");
+          const colour = await draw.evaluate((el) => getComputedStyle(el).backgroundColor);
+          const [r, g, b] = (colour.match(/\d+/g) ?? []).map(Number) as [number, number, number];
+          expect(g - Math.max(r, b), colour).toBeGreaterThan(30);
+          // One bar: every control on at most two rows, each row a single line of buttons.
+          const bar = await box(page, ".live-graph__toolbar");
+          expect(bar.height).toBeLessThanOrEqual(110);
+          const tops = new Set<number>();
+          for (const control of await page.locator(".live-graph__toolbar :is(button, a[role='button'], select)").all()) {
+            if (!(await control.isVisible())) continue;
+            const b = await control.boundingBox();
+            if (b) tops.add(Math.round(b.y / 10));
+          }
+          expect(tops.size).toBeLessThanOrEqual(2);
+          // The help: none shown, all behind one disclosure.
+          const how = page.locator("details.live-graph__how");
+          await expect(how.locator("summary")).toHaveText("How to use the graph");
+          for (const selector of ["#graph-draw-hint", "#live-graph-jumps", "#live-graph-help"]) {
+            await expect(page.locator(selector), selector).toBeHidden();
+            expect(await page.locator(selector).evaluate((el) => el.closest("details.live-graph__how") !== null), selector).toBe(true);
+          }
+          await how.locator("summary").click();
+          for (const selector of ["#graph-draw-hint", "#live-graph-jumps", "#live-graph-help"]) await expect(page.locator(selector), selector).toBeVisible();
+        },
+        WORLD,
+      );
+    });
+
+    test(`GP4: the legend is one box inside the canvas, never cut, each type and link kind with its count (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          const legend = page.locator("#live-graph-legend");
+          await expect(legend.locator("#live-graph-legend-types li")).toHaveCount(GAPS_LINK_KINDS);
+          const stage = await box(page, "#live-graph-stage");
+          const own = await box(page, "#live-graph-legend");
+          expect(bottom(own)).toBeLessThanOrEqual(bottom(stage) + 1);
+          expect(right(own)).toBeLessThanOrEqual(right(stage) + 1);
+          // Move the legend is whole and inside the box as it is drawn, with nothing scrolled (the owner's print: "M th l d", the
+          // button cut by the box's scrolling edge, which a printed page cannot scroll).
+          const move = legend.getByRole("button", { name: "Move the legend" });
+          const moved = await move.boundingBox();
+          expect(moved).not.toBeNull();
+          expect((moved?.y ?? 0) + (moved?.height ?? 0)).toBeLessThanOrEqual(bottom(own) + 1);
+          expect(moved?.y ?? 0).toBeGreaterThanOrEqual(own.y - 1);
+          // Every row a name and its count on one line: never a bare number, never a name alone.
+          const rows = async (): Promise<void> => {
+            for (const row of await legend.locator("#live-graph-legend-items li, #live-graph-legend-types li").all()) {
+              const text = ((await row.innerText()) ?? "").replace(/\s+/g, " ").trim();
+              expect(text, text).toMatch(/^\D.*\s\d+$/);
+              const b = await row.boundingBox();
+              expect(b?.height ?? 0, text).toBeLessThan(34);
+            }
+          };
+          await rows();
+          // Printed: the whole legend on the page, nothing held behind a scroll, every row still a name and its count.
+          await page.emulateMedia({ media: "print" });
+          const clipped = await legend.evaluate((el) => [...el.querySelectorAll("*"), el].some((x) => x.scrollHeight > x.clientHeight + 1 && getComputedStyle(x).overflowY !== "visible"));
+          expect(clipped).toBe(false);
+          await rows();
+        },
+        WORLD,
+      );
+    });
+
+    test(`GP6: the canvas fills the window beside the column on a first view (${width})`, async ({ page }) => {
+      for (const height of [900, 1100]) {
+        await page.setViewportSize({ width, height });
+        await withLive(
+          assets,
+          async (server) => {
+            await openLive(page, server.base);
+            await expect(page.locator(READY)).toHaveCount(1);
+            const canvas = await box(page, "#graph");
+            expect(canvas.height, String(height)).toBeGreaterThanOrEqual(380);
+            // The canvas reaches the window's foot, as the side column beside it does.
+            expect(bottom(canvas), String(height)).toBeGreaterThanOrEqual(height - 40);
+            expect(bottom(canvas), String(height)).toBeLessThanOrEqual(height + 1);
+          },
+          WORLD,
+        );
+      }
+    });
+
+    test(`GP7: printed, no row is pinned, and the side column comes after the graph (${width})`, async ({ page }) => {
+      await withLive(
+        assets,
+        async (server) => {
+          await openLive(page, server.base);
+          await expect(page.locator(READY)).toHaveCount(1);
+          await page.emulateMedia({ media: "print" });
+          for (const selector of [".app-marking-pin", ".app-frame-header"]) {
+            const position = await page.locator(selector).first().evaluate((el) => getComputedStyle(el).position);
+            expect(["static", "relative"], selector).toContain(position);
+          }
+          const side = await box(page, '[data-panel-frame="side"]');
+          const stage = await box(page, "#live-graph-stage");
+          expect(side.y).toBeGreaterThanOrEqual(bottom(stage) - 1);
+        },
+        WORLD,
+      );
+    });
+  });
+}
