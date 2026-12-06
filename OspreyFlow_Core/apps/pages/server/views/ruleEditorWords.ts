@@ -78,6 +78,9 @@ export const EDITOR_WORDS = {
     otherType: "Choose the kind of item",
     steps: "Choose how many steps",
     list: "Choose the screening list",
+    pattern: "Choose one of your saved patterns",
+    patternName: "Enter the rule's name, in up to 120 characters",
+    dataset: "Choose the dataset this rule watches",
     areaName: "Name the area, in up to 80 characters",
     corners: "Enter from 3 to 64 corners, one to a line, each a latitude and a longitude with a comma between, for example 54.9701, -1.6102",
     atLeast: "Enter a whole number from 2 to 1,000",
@@ -113,6 +116,18 @@ export const EDITOR_WORDS = {
   areaNameHint: "As the rule will say it, for example the perimeter road.",
   corners: "The area's corners",
   cornersHint: "One corner to a line, in order round the edge: a latitude and a longitude with a comma between, for example 54.9701, -1.6102. From 3 to 64 corners.",
+  // A rule over several items (part 5).
+  patternTitle: "A rule over several items",
+  patternLede: "Choose one of your saved patterns, drawn in the query builder. The rule raises an alert when the pattern matches.",
+  pattern: "Which pattern",
+  noPatterns: "You have no saved pattern yet.",
+  drawPattern: "Draw a pattern in the query builder",
+  patternName: "Rule name",
+  patternNameHint: "Up to 120 characters. It names the rule and its alerts.",
+  matches: (name: string): string => `Matches your saved pattern “${name}”`,
+  matchesUnnamed: "Matches one of your saved patterns",
+  patternTestNote: "Test shows what the pattern matches in this dataset now. A pattern has no preview over a period.",
+  newPatternRule: "Save a pattern as a rule",
   // Preview, Test and Deploy.
   actionsHeading: "Preview, test and deploy",
   previewButton: "Preview on the last 90 days",
@@ -423,9 +438,14 @@ export interface DraftVersion {
   proposedBy: string;
   tested: boolean;
   sentence: Fields;
+  /** Part 5: a rule over several items names its saved pattern, and holds no sentence. */
+  patternId?: string;
 }
 
 export function readDraftVersion(body: unknown): DraftVersion | undefined {
+  if (isObject(body) && isText(body["name"]) && isObject(body["params"]) && body["params"]["typology"] === "pattern" && isText(body["params"]["pattern_id"])) {
+    return { name: body["name"], proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "", tested: isText(body["tested_at"]), sentence: {}, patternId: body["params"]["pattern_id"] };
+  }
   if (!isObject(body) || !isText(body["name"]) || !isObject(body["params"]) || !isObject(body["params"]["sentence"])) return undefined;
   return {
     name: body["name"],

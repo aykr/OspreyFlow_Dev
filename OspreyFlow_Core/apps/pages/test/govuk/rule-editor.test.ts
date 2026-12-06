@@ -324,14 +324,15 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
   const PATTERN_PAGE = `/rules?case=${CASE}&draft=rule-ed-2`;
 
   it("RP1: a rule is saved from one of the writer's own saved patterns, on the case's dataset, as a draft", async () => {
-    const page = await openPage(NEW_PATTERN, { recording: with_(PATTERNS) });
+    const page = await openPage(NEW_PATTERN, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT }) });
     expect(page.status).toBe(200);
     expect(Array.from(doc(page.html).querySelectorAll("input[name=pattern_id]")).map((i) => i.getAttribute("value"))).toEqual(["pat-ring"]);
     expect(Array.from(doc(page.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"))).toContain(`/cases/patterns?case=${CASE}`);
     await checkPage(page);
     const saved = await submit(page, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring" });
     expect(sent(saved, `POST ${R}/drafts/pattern`)).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring" }]);
-    expect(saved.url.startsWith(`${PATTERN_PAGE}&done=saved`)).toBe(true);
+    expect(saved.url).toBe(`${PATTERN_PAGE}&done=saved`);
+    expect(saved.text).toContain("“The ring” is saved as a draft.");
   });
 
   it("RP2: a missing name or pattern is said at its field and nothing is sent; no saved pattern says where to draw one", async () => {
@@ -342,6 +343,13 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     expect(sent(wrong, `POST ${R}/drafts/pattern`)).toEqual([]);
     const none = await openPage(NEW_PATTERN, { recording: with_({ ...PATTERNS, [`GET /v1/investigations/${CASE}/patterns`]: { patterns: [] } }) });
     expect(none.text).toContain("You have no saved pattern yet.");
+  });
+
+  it("RP4: Alert rules over several items leads to saving a pattern as a rule", async () => {
+    const page = await openPage(`/watches?case=${CASE}&part=several`, { recording: with_({ ...PATTERNS, [`GET /v1/investigations/${CASE}/monitors`]: { monitors: [] } }) });
+    expect(page.status).toBe(200);
+    const link = Array.from(doc(page.html).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Save a pattern as a rule");
+    expect(link?.getAttribute("href")).toBe(NEW_PATTERN);
   });
 
   it("RP3: a pattern draft's page names its pattern, never runs, is tested, and is deployed only by another holder", async () => {

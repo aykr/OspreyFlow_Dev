@@ -45,7 +45,8 @@ import {
   refusedAt,
 } from "./views/ruleEditorWords.js";
 import type { DraftVersion } from "./views/ruleEditorWords.js";
-import { rulesHref } from "./views/rulesWords.js";
+import { RULES_PATH as RULES_BASE, rulesHref } from "./views/rulesWords.js";
+import { readPatterns } from "./views/watchesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 type Fields = Record<string, unknown>;
@@ -202,6 +203,63 @@ export async function countPage(req: Request, res: Response, caseId: string): Pr
   return afterSave(res, o, caseId, sent, (errors) => page(400, errors));
 }
 
+/** A saved pattern's name, as the person's own patterns list names it (`GET …/patterns`, the route's owner filter); `undefined` when
+ * it cannot be read or is not theirs. */
+export async function patternName(conduit: Conduit, caseId: string, patternId: string): Promise<string | undefined> {
+  const listed = await ask(conduit, { path: v1("investigations", caseId, "patterns") });
+  const patterns = listed?.status === 200 ? readPatterns(listed.json) : undefined;
+  return patterns?.find((p) => p.id === patternId)?.name;
+}
+
+/** `GET|POST /rules?case=…&new=pattern`: a rule over several items, from one of the writer's own saved patterns (part 5). */
+export async function patternNewPage(req: Request, res: Response, caseId: string): Promise<void> {
+  const settings = req.app.locals["studio"] as Settings;
+  const conduit = await open(req, res, settings);
+  if (conduit === undefined) return;
+  const form = await readForm(conduit, caseId, res, settings);
+  if (form === undefined) return;
+  const listed = await ask(conduit, { path: v1("investigations", caseId, "patterns") });
+  if (listed?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  const patterns = listed?.status === 200 ? readPatterns(listed.json) : undefined;
+  if (patterns === undefined) return unreadable(res, settings);
+  const posted = req.method === "POST";
+  const typed = { name: posted ? field(req, "name").trim() : "", patternId: posted ? field(req, "pattern_id") : "", dataset: posted ? field(req, "dataset") : "" };
+  // R109 (Amendment 8): the case's one dataset without asking; with several, only the case's own, as the route offers them.
+  const only = form.offers.length === 1 ? form.offers[0] : undefined;
+  const page = (status: number, errors?: Record<string, string>): void =>
+    draw(res, status, {
+      kind: "pattern-new",
+      title: W.patternTitle,
+      action: `${RULES_BASE}?case=${encodeURIComponent(caseId)}&new=pattern`,
+      back: rulesHref(caseId),
+      drawHref: `/cases/patterns?case=${encodeURIComponent(caseId)}`,
+      name: typed.name,
+      patterns: patterns.map((p) => ({ value: p.id, label: p.name, checked: p.id === typed.patternId })),
+      datasets: only === undefined ? form.offers.map((o) => ({ value: o.id, label: o.name, checked: o.id === typed.dataset })) : undefined,
+      watches: only === undefined ? undefined : only.name,
+      errors,
+    });
+  if (!posted) return page(200);
+  const errors: Record<string, string> = {};
+  if (typed.name === "" || typed.name.length > 120) errors["name"] = W.errors.patternName;
+  if (!patterns.some((p) => p.id === typed.patternId)) errors["pattern_id"] = W.errors.pattern;
+  const dataset = only ?? form.offers.find((o) => o.id === typed.dataset);
+  if (dataset === undefined) errors["dataset"] = W.errors.dataset;
+  if (Object.keys(errors).length > 0 || dataset === undefined) return page(400, errors);
+  const sent = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "rules", "drafts", "pattern"), json: { name: typed.name, dataset_id: dataset.id, pattern_id: typed.patternId } });
+  if (sent === undefined || sent.status >= 500) return unreadable(res, settings, DRAFT_WORDS.notSaved);
+  if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  if (sent.status === 200 || sent.status === 201) {
+    const id = identifier((sent.json as Fields | null)?.["id"]);
+    if (id === undefined) return unreadable(res, settings, DRAFT_WORDS.notSaved);
+    return void res.redirect(303, `${draftHref(caseId, id)}&done=saved`);
+  }
+  if (sent.status === 403) return draw(res, 403, { kind: "refused", message: DRAFT_WORDS.level, back: rulesHref(caseId) });
+  if (sent.status === 404 && (sent.json as Fields | null)?.["error"] === "pattern_not_found") return page(400, { pattern_id: W.errors.pattern });
+  if (sent.status >= 400 && sent.status < 500) return notFound(res);
+  return unreadable(res, settings, DRAFT_WORDS.notSaved);
+}
+
 /** `GET|POST …&draft=…&link=1` (the kind, then on to its page) and `…&link={kind}` (its fields, saving the draft with it). */
 export async function linkPage(req: Request, res: Response, caseId: string): Promise<void> {
   const asked = req.query["link"];
@@ -278,6 +336,7 @@ export async function editorAct(req: Request, res: Response, caseId: string): Pr
     const sent = await save(o.conduit, caseId, o.ruleId, o.draft.datasetId, o.draft, { frequency: null });
     return afterSave(res, o, caseId, sent, () => void res.redirect(303, draftHref(caseId, o.ruleId)));
   }
+  if (act === "preview" && o.draft.version.patternId !== undefined) return notFound(res); // a pattern has no preview over a period
   if (act === "preview") {
     // Amendment 9: within the rule's one dataset, the saved draft's sentence.
     const sent = await ask(o.conduit, { method: "POST", path: v1("investigations", caseId, "rules", "preview"), json: { sentence, dataset_id: o.draft.datasetId } });

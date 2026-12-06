@@ -46,7 +46,7 @@ import type { Frame, Offer, TeamOffer } from "./views/ruleDraftWords.js";
 import { keptOf } from "./views/ruleDraftWords.js";
 import { EDITOR_WORDS, readDraftVersion } from "./views/ruleEditorWords.js";
 import type { DraftVersion } from "./views/ruleEditorWords.js";
-import { editorParts } from "./ruleEditor.js";
+import { editorParts, patternName } from "./ruleEditor.js";
 import { RULES_PATH, rulesHref } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { answerRefusal } from "./rulesRefused.js";
@@ -178,8 +178,10 @@ export async function readDraft(conduit: Conduit, caseId: string, ruleId: string
   if (rule === undefined || typeof rule["dataset_id"] !== "string") return void notFound(res);
   const version = await readOrAnswer(conduit, caseId, v1("investigations", caseId, "rules", ruleId, "draft"), res, settings);
   if (version === undefined) return undefined;
-  const frame = frameOf(version);
   const read = readDraftVersion(version);
+  // Part 5: a rule over several items has a name and a pattern, and no sentence to frame.
+  if (read?.patternId !== undefined) return { datasetId: rule["dataset_id"], frame: { ...EMPTY_FRAME, name: read.name }, version: read };
+  const frame = frameOf(version);
   if (frame === undefined || read === undefined) return void notFound(res);
   return { datasetId: rule["dataset_id"], frame, version: read };
 }
@@ -206,6 +208,18 @@ export async function drawDraft(req: Request, res: Response, caseId: string, rul
   const offer = form.offers.find((o) => o.id === draft.datasetId);
   if (offer === undefined) return notFound(res);
   const editor = await editorParts(conduit, caseId, ruleId, offer, draft.version);
+  if (draft.version.patternId !== undefined) {
+    const named = await patternName(conduit, caseId, draft.version.patternId);
+    return draw(res, status, {
+      kind: "pattern-draft",
+      title: DRAFT_WORDS.draftTitle(draft.frame.name),
+      name: draft.frame.name,
+      matches: named === undefined ? EDITOR_WORDS.matchesUnnamed : EDITOR_WORDS.matches(named),
+      said: req.query["done"] === "saved" ? { text: DRAFT_WORDS.savedAs(draft.frame.name), href: rulesHref(caseId) } : undefined,
+      back: rulesHref(caseId),
+      editor: { ...editor, ...more },
+    });
+  }
   drawFrame(res, status, caseId, draftHref(caseId, ruleId), offer, form.teams, draft.frame, {
     title: DRAFT_WORDS.draftTitle(draft.frame.name),
     // Batch 4, REQ-027: what was made, and where to find it.

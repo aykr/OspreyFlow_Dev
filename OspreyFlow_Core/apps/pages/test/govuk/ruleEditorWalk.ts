@@ -112,6 +112,32 @@ export async function addArea(page: Page, reach: Reach, base: string, conduit: R
   expect(relationship?.area.points).toHaveLength(3);
 }
 
+const LISTED_RULE = (BASE.answers.find((a) => a.request === `GET ${R}`)?.body as Record<string, unknown>[])[0];
+/** The writer's world with one saved pattern, and the pattern rule's draft it is saved as. */
+export const PATTERN_WORLD = swap({
+  [`GET /v1/investigations/${CASE}/monitors`]: { monitors: [] },
+  [`GET /v1/investigations/${CASE}/patterns`]: {
+    patterns: [{ id: "sp-1", pattern_id: "pat-ring", version: 2, name: "Phone ring round Wing F", owner_id: "sub-writer", created_at: "2026-12-01T09:00:00Z", definition: { nodes: [], edges: [] } }],
+  },
+  [`POST ${R}/drafts/pattern`]: { id: "rule-ed-2" },
+  [`GET ${R}`]: [{ ...LISTED_RULE, id: "rule-ed-2", name: "The ring" }],
+  [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } },
+});
+
+export async function patternRule(page: Page, reach: Reach, base: string, conduit: RecordedConduit): Promise<void> {
+  await page.goto(`${base}/watches?case=${CASE}&part=several`);
+  await press(page, reach, page.getByRole("link", { name: "Save a pattern as a rule" }));
+  await expect(page).toHaveURL(`${base}/rules?case=${CASE}&new=pattern`);
+  await reach(page, page.getByRole("textbox", { name: /Rule name/ }));
+  await page.keyboard.type("The ring");
+  await choose(page, reach, "pattern_id", "pat-ring");
+  await press(page, reach, page.getByRole("button", { name: "Save as a draft" }));
+  await expect(page).toHaveURL(`${base}/rules?case=${CASE}&draft=rule-ed-2&done=saved`);
+  await expect(page.getByText("Matches your saved pattern “Phone ring round Wing F”")).toBeVisible();
+  const posted = conduit.sent.filter((s) => s.request === `POST ${R}/drafts/pattern`).map((s) => JSON.parse(s.body) as unknown);
+  expect(posted).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring" }]);
+}
+
 export async function previewAndTest(page: Page, reach: Reach, base: string): Promise<void> {
   await page.goto(`${base}${DRAFT}`);
   await expect(page.getByRole("button", { name: "Deploy the rule" })).toHaveCount(0);
@@ -136,5 +162,6 @@ export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reac
   ["RW3: the writer previews and tests the draft, and is offered no Deploy", WRITER, (p, r, b) => previewAndTest(p, r, b)],
   ["RW5: the rule's one link, its kind chosen, then its link type, the draft saved with it (part 2)", WRITER, addLink],
   ["RW6: present at a place inside an area, its corners typed, the draft saved with it (part 4)", WRITER, addArea],
+  ["RW7: from Several items, a saved pattern saved as a rule's draft (part 5)", PATTERN_WORLD, patternRule],
   ["RW4: another holder of Deploy alert rules deploys the tested draft", DEPLOYER, (p, r, b) => deployByAnother(p, r, b)],
 ];
