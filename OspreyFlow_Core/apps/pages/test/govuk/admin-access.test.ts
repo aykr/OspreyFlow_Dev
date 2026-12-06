@@ -338,6 +338,21 @@ describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendmen
     const unknown = await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-gone`);
     expect(unknown.status).toBe(404);
   });
+
+  it("DC2: the list and a dashboard's page say what the prototype says, and nothing of the case Author's grant C4 removed (FE10)", async () => {
+    const w = await dashWorld();
+    const list = mainOf((await getAs(w, DASHBOARDS)).text);
+    expect(said(list)).toContain(
+      "A dashboard shows a unit's figures to people who don't open cases. You choose which cases each dashboard reads; nobody gives it access one case at a time. It never reads above the clearance you give it.",
+    );
+    expect(list).not.toMatch(/Author/);
+    expect(list).toContain(">Account<");
+    const page = (await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`)).text;
+    expect(said(/<h1>([\s\S]*?)<\/h1>/.exec(page)?.[1] ?? "")).toBe("Which cases does osprey-dashboard-orders read?");
+    expect(mainOf(page)).toMatch(/<button[^>]*>\s*Save\s*<\/button>/);
+    await postTo(w, DASHBOARDS, { action: "cases", client: "osprey-dashboard-orders", case_ids: ["c-fm"] });
+    expect(said((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`)).text)).toContain("The cases osprey-dashboard-orders reads are saved.");
+  });
 });
 
 describe("the access pages with scripts off", () => {
