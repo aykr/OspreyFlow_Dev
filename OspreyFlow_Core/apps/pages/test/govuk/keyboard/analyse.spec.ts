@@ -91,6 +91,37 @@ test.describe("the Analyse panel by keyboard", () => {
       { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
     );
   });
+
+  // The review of FC2, M4 (rule 12's "a menu proved to open, but not that its item activates"): the same two chosen, then the
+  // selection's menu by the backslash, How are these connected? reached by the arrows and activated by Enter.
+  test("AK4: two chosen on the graph by keyboard, How are these connected? in the selection's menu by Enter opens the panel on them", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base);
+        const canvas = page.getByRole("application", { name: "The case's live graph" });
+        await canvas.focus();
+        await page.keyboard.press("Control+Shift+ArrowRight");
+        await page.keyboard.press("Space");
+        await expect(canvas).toHaveAttribute("data-selected", "2");
+        await page.keyboard.press("\\");
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeVisible();
+        const item = menu.getByRole("menuitem", { name: "How are these connected?" });
+        await expect(item).toHaveCount(1);
+        for (let i = 0; i < 20 && !(await item.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+        await expect(item).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]analyse=connected(&|$|#)/);
+        const chosen = new URL(page.url()).searchParams.getAll("choose");
+        expect(chosen).toHaveLength(2);
+        expect(new Set(chosen).size).toBe(2);
+        await expect(page.locator("#analyse [data-analyse-said]")).toBeVisible();
+        registerCovered("ANALYSE_ACTIONS", "connect-the-chosen-from-the-selection-menu-by-keyboard");
+      },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
+    );
+  });
 });
 
 // I7: every `ANALYSE_ACTIONS` id the panel offers was proved by a case above.

@@ -26,6 +26,8 @@ export const OFFERED_ANALYSE_ACTIONS = [
   "open-the-analyse-tabs-by-keyboard",
   // R97: Analyse on 2 to 25 chosen items, from the graph's selection bar.
   "connect-the-chosen-from-the-selection-bar-by-keyboard",
+  // And from the selection's menu (\\, the ContextMenu key or Shift+F10), its item activated by Enter.
+  "connect-the-chosen-from-the-selection-menu-by-keyboard",
 ] as const;
 
 export type AnalyseTab = "connected" | "query" | "metrics";
