@@ -15,6 +15,9 @@ deployment ever has.
 **Roles:** Admin and Analyst, from the start, whether or not demo packs load (the owner's ruling of
 4 November 2026, ADR-114 Amendment 33). The Admin role alone has no right to investigate
 (`schemas.rights.ADMIN`), so a case the first administrator authors would be listed but not open.
+And the single grant Manage the organisation (`right:manage_organisation`; ADR-145 Amendment 24):
+no built-in role holds it and only a holder gives it, so without this one holder nobody could ever
+be given it.
 
     python -m harness.first_admin --deployment deploy/generated/small --code-file /run/…/code
 """

@@ -110,8 +110,10 @@ class Right(StrEnum):
     MANAGE_PEOPLE = "manage_people"  # A2
     # C3 (the owner's ruling R101, 5 December 2026): removes a unit from the organisation's list,
     # and sees every unit's people, datasets and live cases counted, where any other
-    # administrator sees their own unit's alone (review S1). No built-in role holds it; a custom
-    # role gives it. Adding a unit stays Manage people's.
+    # administrator sees their own unit's alone (review S1). No built-in role holds it: the
+    # installer's first administrator holds it as a single grant (`harness/first_admin.py`), and
+    # a holder gives it on, as a single grant or through a custom role (ADR-145 Amendment 24).
+    # Adding a unit stays Manage people's until the owner rules (the review's S1).
     MANAGE_ORGANISATION = "manage_organisation"
     MANAGE_DASHBOARDS = "manage_dashboards"  # A3
     OPERATE_SCHEDULES = "operate_schedules"  # A4
