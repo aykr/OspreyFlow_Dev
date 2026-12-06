@@ -74,3 +74,14 @@ def test_the_check_finds_the_product_in_a_sentence_in_the_guides_own_shape() -> 
     ])  # fmt: skip
     assert named_lines(planted) == [(10, "Sign in to OspreyFlow with your account.")]
     assert all(named_lines((DOCS / g).read_text(encoding="utf-8")) is not None for g in GUIDES)
+
+
+def test_the_administration_guide_says_a_new_name_reaches_sign_in_at_repair_sign_in() -> None:
+    """The adviser's answer (b), 6 December 2026 (FC17 part 3): the Conduit holds no right over the sign-in realm, so a name saved in
+    Admin › Themes reaches the sign-in page and the emails when an operator runs `ospreyflow repair-sign-in`; the guide says so, as
+    the Themes page does on a save that changes the name."""
+    guide = (DOCS / "administration-guide.md").read_text(encoding="utf-8")
+    assert (
+        "A name saved in *Admin › Themes* reaches the sign-in page and the emails when an operator runs "
+        "`ospreyflow repair-sign-in`" in guide
+    )
