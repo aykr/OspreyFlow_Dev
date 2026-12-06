@@ -16,7 +16,9 @@ import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
+
+import yaml
 
 MIN_MEMORY_GB = 16.0
 #: ADR-114 Amendment 33 decision 6: a Small on a server of your own asks for 30 GiB as Docker
@@ -47,14 +49,27 @@ def lite_ports(product: Path) -> tuple[int, ...]:
 
 _CLOUD_CLI = {"aws": ("aws", "AWS"), "azure": ("az", "Azure")}
 
+#: ADR-095 Amendment 3: the model catalogue, read with PyYAML alone (the CLI imports no `schemas`,
+#: ADR-114 decision 3) from beside this file: the CLI is installed editable from its checkout
+#: (`install.sh`), whose `packages/schemas/` holds the one catalogue the deployment reads.
+CATALOGUE_FILE = Path(__file__).resolve().parents[2] / "packages/schemas/model_catalogue.yaml"
+_CATALOGUE: dict[str, Any] = yaml.safe_load(CATALOGUE_FILE.read_text(encoding="utf-8"))
+
+
+def _catalogue_entry(name: str) -> dict[str, Any]:
+    return next(m for m in _CATALOGUE["models"] if m["name"] == name)
+
+
 #: ADR-135 Amendment 1 decision 3: the extraction model on an NVIDIA GPU when `osprey.yaml` names
-#: none (`schemas.deployment.GPU_EXTRACTION_MODEL`; `test_gpu.py` holds the two to each other).
-GPU_EXTRACTION_MODEL = "qwen2.5:14b-instruct"
-SMALLER_EXTRACTION_MODEL = "qwen2.5:7b-instruct"
-#: Decision 4: the GPU memory the 14b asks for; below it, a warning naming the 7b. 14 GiB as
-#: measured on the first server, 4 November 2026: the 14b at 32k context with its KV cache at q8_0
-#: used 12.0 GiB of the GPU (`nvidia-smi`), and Ollama reported 14 GB.
-MIN_GPU_MEMORY_GIB = 14
+#: none, the catalogue's GPU default (`schemas.deployment.GPU_EXTRACTION_MODEL` reads the same).
+GPU_EXTRACTION_MODEL: str = _CATALOGUE["gpu_defaults"]["extraction"]
+#: The model named when the GPU is too small: the catalogue's default without one.
+SMALLER_EXTRACTION_MODEL: str = _CATALOGUE["defaults"]["extraction"]
+#: Decision 4: the GPU memory the GPU model asks for, the catalogue's `needs_gpu_gb` for it; below
+#: it, a warning naming the smaller model. For the 14b, 14 GiB as measured on the first server, 4
+#: November 2026: at 32k context with its KV cache at q8_0 it used 12.0 GiB of the GPU
+#: (`nvidia-smi`), and Ollama reported 14 GB.
+MIN_GPU_MEMORY_GIB: int = _catalogue_entry(GPU_EXTRACTION_MODEL)["needs_gpu_gb"]
 #: One line per GPU — its name, its memory in MiB and the driver's version — as the test server's
 #: answered: `NVIDIA GeForce RTX 5060 Ti, 16311, 595.99.02`.
 NVIDIA_SMI_QUERY = ("--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits")
