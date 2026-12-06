@@ -171,6 +171,11 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
+  // The Preview's graph gaps, item 3: the jumps and the keyboard's help, behind How to use the graph, name what the module draws.
+  for (const id of ["live-graph-jumps", "live-graph-help"]) {
+    const part = byId(id);
+    if (part) part.hidden = false;
+  }
   // G4 GRAPH (d, row 8): the item chosen on the graph, moved to the top of the side column's Inspector, above the inspector's parts.
   // The server draws it in the region hidden with scripts off, so the side column's markup holds no control then (GW138).
   const chosenPanel = byId("live-graph-panel");

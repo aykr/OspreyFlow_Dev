@@ -450,7 +450,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     // Planted: the link inside the canvas's region, which is hidden with scripts off.
     const res = await getAs(w, `/cases/graph?case=${EDITED}`);
     // FC2: the link is an item of the row's More tools, so the plant takes it from there (every copy of it).
-    const moved = res.text.replace(new RegExp(`<li><a href="${listOf(EDITED).replace(/[?]/g, "\\?")}">[^<]*</a></li>`, "g"), "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
+    const moved = res.text.replace(new RegExp(`<li><a href="${listOf(EDITED).replace(/[?]/g, "\\?")}">[^<]*</a></li>`, "g"), "").replace('<p class="live-graph__announce"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p class="live-graph__announce"`);
     const region = /<div class="live-graph__graph"[\s\S]*?<p id="live-graph-scripts-off">/.exec(moved)?.[0] ?? "";
     expect([...moved.replace(region, "").matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => unescape(m[1] as string))).not.toContain(listOf(EDITED));
   });

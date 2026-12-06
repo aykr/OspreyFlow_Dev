@@ -108,3 +108,14 @@
 /* Batch 2 (0.7.5, REQ-001 and REQ-002): the graph's controls are GOV.UK Frontend's buttons and fields, whose classes set their own
    display, which would show an element its module has hidden. Inside the frame, `hidden` wins. */
 .panel-frames [hidden] { display: none !important; }
+
+/* The Preview's graph gaps, item 7 (every page with a frame): on paper the side column comes after the canvas's side, its full height,
+   nothing held in view or scrolling on its own. */
+@media print {
+  .panel-frames, .panel-frames--flow { height: auto; min-height: 0; }
+  .panel-frames__work { display: block; }
+  .panel-frames__side, .panel-frames--flow .panel-frames__side {
+    position: static; width: auto; height: auto; max-height: none; overflow: visible; border-left: 0; border-top: 1px solid var(--border-subtle);
+  }
+  .panel-frames__canvas, .panel-frames__scroll { overflow: visible; }
+}

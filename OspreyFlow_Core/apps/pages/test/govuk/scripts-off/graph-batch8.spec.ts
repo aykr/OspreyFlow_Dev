@@ -35,6 +35,9 @@ test("B8S1: Draw your graph is there with scripts off and opens the case's white
     assets,
     async ({ base, streams }) => {
       await openLive(page, base, GRAPH);
+      // The Preview's graph gaps (item 3): the hint is behind How to use the graph, opened with no script.
+      await expect(page.getByText('"Draw your graph" opens a whiteboard')).toBeHidden();
+      await page.locator("details.live-graph__how > summary").click();
       await expect(page.getByText('"Draw your graph" opens a whiteboard')).toBeVisible();
       await page.getByRole("button", { name: "Draw your graph" }).click();
       await expect(page).toHaveURL(new RegExp(`/cases/boards\\?case=${CASE}$`));

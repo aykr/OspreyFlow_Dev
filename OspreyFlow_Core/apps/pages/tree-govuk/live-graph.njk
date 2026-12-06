@@ -58,10 +58,16 @@
 <p class="live-graph__export"><button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button></p>
 </div>
 </div>
+{#- The Preview's graph gaps (the owner's prints, 6 December 2026, item 3; the final prototype has no help text on the page): what
+    Draw your graph does, the three jumps to the graph's main controls (REQ-033: still above the canvas) and the keyboard's help, behind
+    one native disclosure, closed at first and opened by keyboard or pointer with scripts off. The jumps and the keyboard's help name
+    what only the module draws, so the module shows them. -#}
+<details class="live-graph__how" id="live-graph-how"><summary>{{ words.howToUse }}</summary>
 <p id="graph-draw-hint" class="govuk-hint">{{ words.drawHint }}</p>
+<ul class="live-graph__jumps" id="live-graph-jumps" hidden><li><a href="#live-matrix">{{ words.matrixEntry }}</a></li><li><a href="#live-metrics">{{ words.rankingEntry }}</a></li><li><a href="#live-graph-communities">{{ words.communities }}</a></li></ul>
+<p id="live-graph-help" class="govuk-hint live-graph__help" hidden>{{ words.canvasHelp }}</p>
+</details>
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
-{#- Batch 2 (REQ-033): the main controls, reached from above the canvas without searching the page. -#}
-<ul class="live-graph__jumps" id="live-graph-jumps"><li><a href="#live-matrix">{{ words.matrixEntry }}</a></li><li><a href="#live-metrics">{{ words.rankingEntry }}</a></li><li><a href="#live-graph-communities">{{ words.communities }}</a></li></ul>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
 {#- GG2f3: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page cannot know). The
     types are the ontology's, put in by the module from its read; the form posts to the saved view page's own path. -#}
@@ -138,10 +144,14 @@
 <section class="live-graph__legend" id="live-graph-legend" data-position="top-right" aria-labelledby="live-graph-legend-heading">
 <h2 id="live-graph-legend-heading"><button type="button" class="govuk-button govuk-button--secondary" data-action="legend-fold" aria-expanded="true">{{ words.legend }}</button></h2>
 {#- G4 GRAPH (d, row 7): the item types on the graph, with how many of each, then its link types, each with its count and its switch. -#}
+{#- The Preview's graph gaps, item 4: the rows in a part of their own that scrolls when the box is taller than the canvas, so the
+    heading and Move the legend are always whole; on paper nothing scrolls (`graphPage.css`'s print rules). -#}
+<div class="live-graph__legend-body">
 <ul class="live-graph__legend-items" id="live-graph-legend-items" aria-label="{{ words.legendItems }}"></ul>
 <ul class="live-graph__legend-types" id="live-graph-legend-types" aria-label="{{ words.legendLinks }}"></ul>
 <h3 id="live-graph-legend-icons-heading" hidden>{{ words.legendIcons }}</h3>
 <ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading" hidden></ul>
+</div>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
 {#- The review's S5: an empty graph says on the canvas how to start; the module shows it while the graph holds nothing. -#}
@@ -152,7 +162,6 @@
 <p id="live-graph-selection-actions"></p>
 </div>
 </div>
-<p id="live-graph-help" class="govuk-hint live-graph__help">{{ words.canvasHelp }}</p>
 <p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
 {#- Batch 2 (REQ-028): the short message's obvious close, shown by the module while there is a message. -#}

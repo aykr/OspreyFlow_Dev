@@ -76,6 +76,12 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 /* A column a working page holds in view as it scrolls (the graph's side column, `panelFrame.css`) is held below the pinned rows, never
    under them: the navigation row's foot is 79px from the window's top (`frame-pin.spec.ts`). */
 .govuk-template .panel-frames--flow .panel-frames__side { top: 79px; height: calc(100vh - 79px); max-height: calc(100vh - 79px); }
+/* The Preview's graph gaps, item 7 (every pinned page): on paper nothing is pinned; the rows print once, at the top of the first page,
+   and the side column prints after the graph (`panelFrame.css`'s print rules). */
+@media print {
+  .app-marking-pin, .app-frame-header { position: static; top: auto; }
+  .govuk-template .panel-frames--flow .panel-frames__side { position: static; top: auto; height: auto; max-height: none; }
+}
 /* 4. The phase banner: the component's own tag, 16px, a grey rule under it. */
 .app-phase { border-bottom: 1px solid #b1b4b6; }
 .app-phase .govuk-phase-banner { border-bottom: 0; padding-top: 8px; padding-bottom: 8px; }

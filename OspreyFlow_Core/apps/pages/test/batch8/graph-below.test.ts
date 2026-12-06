@@ -81,7 +81,8 @@ describe("the sections under the graph fold (R50 E)", () => {
     const matrix = doc.querySelector("#live-matrix");
     expect(matrix?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view: the graph's items and links, as two tables");
     expect(matrix?.closest("#live-graph")).toBeNull();
-    const entry = Array.from(doc.querySelectorAll("#live-graph a")).find((a) => a.getAttribute("href") === "#live-matrix");
+    // The Preview's graph gaps (item 3): the entry is one of the jumps behind How to use the graph, still above the canvas.
+    const entry = Array.from(doc.querySelectorAll("#live-graph-jumps a")).find((a) => a.getAttribute("href") === "#live-matrix");
     expect(entry).toBeDefined();
   });
 

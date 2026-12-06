@@ -73,7 +73,8 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
   it("B2L3: the matrix view has its own entry point, a link to its section, above the canvas", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const main = mainOf(page.html);
-    const entry = linksIn(main.querySelector("#live-graph")).find(([words]) => words === "Matrix view: the graph as two tables");
+    // The Preview's graph gaps (item 3): one of the jumps behind How to use the graph, above the canvas.
+    const entry = linksIn(main.querySelector("#live-graph-jumps")).find(([words]) => words === "Matrix view: the graph as two tables");
     expect(entry?.[1]).toBe("#live-matrix");
     // Batch 8 (R50 E): the matrix is its own fold under the graph, named by the fold's summary, not a heading of its own.
     expect(main.querySelector("#live-matrix")?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view: the graph's items and links, as two tables");

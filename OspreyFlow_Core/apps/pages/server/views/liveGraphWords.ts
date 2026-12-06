@@ -25,6 +25,8 @@ export const LIVE_WORDS = {
   graphTools: "Graph tools",
   drawGraph: "Draw your graph",
   drawHint: '"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.',
+  // The Preview's graph gaps, item 3: the disclosure that holds the hint, the jumps and the keyboard's help.
+  howToUse: "How to use the graph",
   tools: {
     whereToStart: "Where to start: the most connected items and starter questions",
     patterns: "Build a query, with measures and cross-filter (query builder)",

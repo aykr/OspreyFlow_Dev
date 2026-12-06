@@ -79,8 +79,12 @@
 .live-graph__toolbar legend { float: left; padding: 0; }
 .live-graph__toolbar > a[role="button"] { align-self: flex-start; }
 .live-graph__toolbar select { width: auto; min-width: 0; max-width: 11rem; height: auto; padding: var(--sp-4) var(--sp-8); }
-.live-graph__toolbar + #graph-draw-hint { margin: var(--sp-4) var(--sp-16); font-size: var(--fs-16); line-height: var(--lh-16); }
-#live-graph-jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); list-style: none; margin: 0 var(--sp-8) var(--sp-4); padding: 0; font-size: var(--fs-16); }
+/* The Preview's graph gaps, item 3: How to use the graph, a native disclosure under the bar, its words at the dense size. */
+.live-graph__how { margin: var(--sp-4) 0; padding: 0 var(--sp-8); font-size: var(--fs-16); line-height: var(--lh-16); }
+.live-graph__how > summary { cursor: pointer; color: var(--brass); text-decoration: underline; }
+.live-graph__how #graph-draw-hint, .live-graph__how p.live-graph__help { margin: var(--sp-4) 0; font-size: var(--fs-16); line-height: var(--lh-16); }
+#live-graph-jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); list-style: none; margin: var(--sp-4) 0; padding: 0; font-size: var(--fs-16); }
+#live-graph-jumps[hidden] { display: none; }
 .live-graph__status { margin: 0 var(--sp-8); font-size: var(--fs-16); }
 .live-graph__status:empty { display: none; }
 
@@ -92,9 +96,13 @@
 .live-graph__zoom button { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); padding: var(--sp-6) var(--sp-12) var(--sp-4); }
 .live-graph__legend {
   position: absolute; z-index: 10; top: var(--sp-16); right: var(--sp-16); box-sizing: border-box; width: 15rem;
-  max-height: calc(100% - 2 * var(--sp-16)); overflow: auto; padding: var(--sp-8) var(--sp-12);
+  /* The Preview's graph gaps, item 4: a column whose rows scroll, its heading and Move the legend never cut. */
+  display: flex; flex-direction: column;
+  max-height: calc(100% - 2 * var(--sp-16)); overflow: hidden; padding: var(--sp-8) var(--sp-12);
   background: var(--surface-raised); border: 1px solid var(--border-subtle); font-size: var(--fs-16); line-height: var(--lh-16);
 }
+.live-graph__legend > * { flex: none; }
+.live-graph__legend > .live-graph__legend-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .live-graph__legend[data-position="bottom-right"] { top: auto; bottom: var(--sp-16); }
 .live-graph__legend[data-position="bottom-left"] { top: auto; right: auto; bottom: var(--sp-16); left: var(--sp-16); }
 .live-graph__legend[data-position="top-left"] { right: auto; left: var(--sp-16); }
@@ -155,4 +163,12 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
   position: absolute; z-index: 5; left: 50%; top: 40%; transform: translate(-50%, -50%); box-sizing: border-box; width: max-content;
   max-width: min(32rem, calc(100% - 2 * var(--sp-16))); margin: 0; padding: var(--sp-12) var(--sp-16); text-align: center;
   background: var(--surface-raised); border: 1px solid var(--border-subtle);
+}
+
+/* The Preview's graph gaps, items 4 and 7 (the owner's prints, 6 December 2026): on paper the legend is a whole box, nothing behind a
+   scroll, drawn in the page's flow above the canvas; the keyboard's help, the jumps and the bar's own controls are not printed. */
+@media print {
+  .live-graph__legend { position: static; width: auto; max-height: none; overflow: visible; margin: 0 0 var(--sp-8); }
+  .live-graph__legend > .live-graph__legend-body { overflow: visible; }
+  .live-graph__legend button[data-action="legend-move"], .live-graph__how, .live-graph__zoom { display: none; }
 }
