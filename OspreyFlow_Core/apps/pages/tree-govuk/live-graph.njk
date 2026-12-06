@@ -48,14 +48,22 @@
     the ranking's figures in the side column's Metrics panel (the module moves them there). -#}
 <button type="button" class="govuk-button govuk-button--secondary" data-action="communities" aria-pressed="false">{{ words.communities }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">{{ words.ranking }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
 <fieldset class="govuk-fieldset" id="live-graph-bubbles-by" hidden><legend class="govuk-fieldset__legend">{{ words.bubblesBy }}</legend><div class="govuk-radios govuk-radios--small"><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-type" name="bubbles-by" type="radio" value="type" checked> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-type">{{ words.byType }}</label></div><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-community" name="bubbles-by" type="radio" value="community"> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-community">{{ words.byCommunity }}</label></div></div></fieldset>
 </div>
-<p><button type="button" class="govuk-button govuk-button--secondary" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button> <button type="button" class="govuk-button govuk-button--secondary" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button></p>
-<p><button type="button" class="govuk-button govuk-button--secondary" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
-<p class="live-graph__export"><button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button></p>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button>
+{#- The owner's look of 6 December 2026, 17:08, item 4: the toolbar one row at 1280, the less-used tools folded under More (a native
+    disclosure laid over the canvas, moving nothing); the module closes it once a tool in it is chosen, or on Escape, the focus back on
+    More. Each tool keeps its own markup and its own conditions for being shown. -#}
+<details class="live-graph__more" id="live-graph-more"><summary class="govuk-button govuk-button--secondary">{{ words.toolbarMore }}</summary>
+<div class="live-graph__more-items" role="group" aria-label="{{ words.toolbarMoreGroup }}">
+<button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="links-among" hidden>{{ words.showLinksAmong }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
+</div>
+</details>
 </div>
 </div>
 {#- The Preview's graph gaps (the owner's prints, 6 December 2026, item 3; the final prototype has no help text on the page): what

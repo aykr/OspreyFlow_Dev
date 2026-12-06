@@ -128,6 +128,10 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   // was run against it, which is what these entries and their test cases close.
   "delete-removes-selected-nodes",
   "clear-view-by-keyboard",
+  // The owner's look at the Preview, 6 December 2026, 17:08, item 4: the GOV.UK live graph's toolbar on one row, its less-used tools
+  // (Grid, Show previous positions, Show links among the view, Export the chart, Clear the graph) under More, opened by Enter and
+  // closed by Escape with the focus back on it (`keyboard/live-graph.spec.ts` LA8).
+  "open-and-close-the-toolbars-more-by-keyboard",
   // ADR-144 decision 4 (L3.2b): the selected nodes saved as a private view of the case, from the
   // selection bar (reached by Tab like Remove from view and Clear) and from a selected node's menu.
   "save-selected-as-a-view-from-the-selection-bar",

@@ -13,7 +13,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { limitOf } from "../expandConduit.js";
 import type { ExpandWorld, Recorded } from "../expandConduit.js";
-import { READY, edgeOf, nodeOf, openLive, withLive } from "../liveGraphServer.js";
+import { READY, edgeOf, moreTool, nodeOf, openLive, withLive } from "../liveGraphServer.js";
 import { RESOLUTION_WORLD } from "../resolutionConduit.js";
 
 let assets: Assets;
@@ -53,6 +53,13 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
     if (await target.evaluate((element) => element === document.activeElement)) return;
   }
   throw new Error("Tab never reached the target");
+}
+
+/** The owner's look at 17:08, item 4: the toolbar's less-used tools are under More, reached by Tab and opened by Enter. */
+async function openMoreByTab(page: Page): Promise<void> {
+  await tabTo(page, page.locator("details.live-graph__more summary"));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("details.live-graph__more")).toHaveAttribute("open", "");
 }
 
 const canvasOf = (page: Page): Locator => page.getByRole("application", { name: "The case's live graph" });
@@ -327,6 +334,7 @@ test.describe("expanding the live graph by keyboard", () => {
   }));
 
   test("LX4: Show links among the view by Enter adds the links among every item", asEditor({ around: {}, linksAmong: { added: 2 } }, async (page, _base, writes) => {
+    await openMoreByTab(page);
     await tabTo(page, page.getByRole("button", { name: "Show links among the view" }));
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-links", "6");
@@ -564,7 +572,9 @@ test.describe("arranging the live graph by keyboard", () => {
     await tabTo(page, canvasOf(page));
     await tabTo(page, page.getByRole("combobox", { name: "Layout" }));
     await page.keyboard.press("ArrowDown");
-    const previous = page.getByRole("button", { name: "Show previous positions" });
+    await openMoreByTab(page);
+    const previous = moreTool(page, "previous-positions");
+    await expect(previous).toHaveText("Show previous positions");
     await tabTo(page, previous);
     await page.keyboard.press("Enter");
     await expect(previous).toHaveAttribute("aria-pressed", "true");
@@ -573,7 +583,8 @@ test.describe("arranging the live graph by keyboard", () => {
 
   test("LA5: Grid toggles by Enter", asEditor({ around: {} }, async (page) => {
     await tabTo(page, canvasOf(page));
-    const grid = page.getByRole("button", { name: "Grid" });
+    await openMoreByTab(page);
+    const grid = moreTool(page, "grid");
     await tabTo(page, grid);
     await page.keyboard.press("Enter");
     await expect(grid).toHaveAttribute("aria-pressed", "false");
@@ -590,12 +601,24 @@ test.describe("arranging the live graph by keyboard", () => {
 
   test("LA7: Clear the graph by Tab and Enter, asked first, Clear all by Enter", asEditor({ around: {} }, async (page) => {
     await tabTo(page, canvasOf(page));
+    await openMoreByTab(page);
     await tabTo(page, page.getByRole("button", { name: "Clear the graph" }));
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Clear all 6" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "0");
     registerCovered("CANVAS_ACTIONS", "clear-view-by-keyboard");
+  }));
+
+  test("LA8: More on the toolbar opens by Enter, its first tool next by Tab, and closes by Escape with the focus back on it", asEditor({ around: {} }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await openMoreByTab(page);
+    await page.keyboard.press("Tab");
+    await expect(moreTool(page, "grid")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("details.live-graph__more")).not.toHaveAttribute("open", "");
+    await expect(page.locator("details.live-graph__more summary")).toBeFocused();
+    registerCovered("CANVAS_ACTIONS", "open-and-close-the-toolbars-more-by-keyboard");
   }));
 });
 
@@ -943,6 +966,7 @@ test("AS41: Export the chart reached by Tab, sent by Enter, ending in its downlo
     async ({ base, chartLedger }) => {
       await live(page, base);
       await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await openMoreByTab(page);
       const exportButton = page.getByRole("button", { name: "Export the chart" });
       await expect(exportButton).toBeVisible();
       await tabTo(page, exportButton);
@@ -953,9 +977,9 @@ test("AS41: Export the chart reached by Tab, sent by Enter, ending in its downlo
       await page.keyboard.press("Enter");
       expect((await arrived).suggestedFilename()).toMatch(/^osprey-chart-k-harbour-.+\.png$/);
       expect(chartLedger).toHaveLength(1);
-      // Escape puts the panel away and gives the focus back.
+      // Escape puts the panel away and gives the focus back: to More, which closed when Export the chart was chosen in it.
       await page.keyboard.press("Escape");
-      await expect(exportButton).toBeFocused();
+      await expect(page.locator("details.live-graph__more summary")).toBeFocused();
     },
     { snapshots: [LINE], level: "editor", rights: ["investigate", "export"] },
   );
@@ -967,6 +991,7 @@ test("AS41: a chart an originator must sign off, the override typed and sent by 
     async ({ base, chartCalls, chartLedger }) => {
       await live(page, base);
       await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await openMoreByTab(page);
       await tabTo(page, page.getByRole("button", { name: "Export the chart" }));
       await page.keyboard.press("Enter");
       await page.keyboard.press("Enter");

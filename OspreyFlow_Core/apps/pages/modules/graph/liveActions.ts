@@ -62,7 +62,7 @@ export const SELECTION_LIVE_ACTIONS = [
   "save-selected-as-a-view-from-a-selected-nodes-menu",
 ] as const;
 
-/** GG2g2's arranging ids, each with its case in `keyboard/live-graph.spec.ts` (LA1 to LA7). Clustered bubbles and what they group by
+/** GG2g2's arranging ids, each with its case in `keyboard/live-graph.spec.ts` (LA1 to LA8). Clustered bubbles and what they group by
  * waits for GG2g3, whose communities are its second grouping. */
 export const ARRANGE_LIVE_ACTIONS = [
   "move-the-selection-with-shift-and-arrows",
@@ -72,6 +72,8 @@ export const ARRANGE_LIVE_ACTIONS = [
   "layout-menu-chooses-force-directed-tree",
   "delete-removes-selected-nodes",
   "clear-view-by-keyboard",
+  // The owner's look at 17:08, item 4: the toolbar's less-used tools under More, opened by Enter, closed by Escape (LA8).
+  "open-and-close-the-toolbars-more-by-keyboard",
 ] as const;
 
 /** GG2g3's group ids, each with its case in `keyboard/live-graph.spec.ts` (LG1 to LG5). */

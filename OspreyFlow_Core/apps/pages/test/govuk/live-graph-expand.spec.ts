@@ -13,7 +13,7 @@ import { limitOf } from "./expandConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { CASE, READY, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+import { CASE, READY, edgeOf, moreTool, nodeOf, openLive, openMore, withLive } from "./liveGraphServer.js";
 import type { LiveServer } from "./liveGraphServer.js";
 
 let assets: Assets;
@@ -200,7 +200,9 @@ test.describe("expanding the live graph", () => {
   }));
 
   test("GW35: Show links among past the cap is the same refusal, nothing added; an expansion's view_full is said", run({ around: { a: { OWNS: 1 } }, linksAmong: { cap: 250_000, wouldBe: 250_900 }, linksOnExpand: "view_full" }, async (page, server) => {
-    const button = page.getByRole("button", { name: "Show links among the view" });
+    const button = moreTool(page, "links-among");
+    await openMore(page);
+    await expect(button).toHaveText("Show links among the view");
     await button.focus();
     await page.keyboard.press("Enter");
     await expect(prompt(page)).toContainText("Showing the links among the view was refused.");
@@ -215,7 +217,10 @@ test.describe("expanding the live graph", () => {
   }));
 
   test("GW36: a Viewer sees the menu's counts and no action; a hand-made post's 403 is said in the page's words", run({ around: { a: { OWNS: 3 } } }, async (page, server) => {
-    await expect(page.getByRole("button", { name: "Show links among the view" })).toBeHidden();
+    // Hidden with the toolbar's More open: not offered at all, not merely folded.
+    await openMore(page);
+    await expect(moreTool(page, "links-among")).toBeHidden();
+    await expect(moreTool(page, "grid")).toBeVisible();
     await onFirst(page);
     await page.keyboard.press("\\");
     await expect(menu(page)).toBeVisible();

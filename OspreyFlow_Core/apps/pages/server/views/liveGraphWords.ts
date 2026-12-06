@@ -23,6 +23,8 @@ export const LIVE_WORDS = {
   // Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3): the graph's toolbar starts with the main button, and a hint sentence (not a
   // tooltip) says what it does.
   graphTools: "Graph tools",
+  toolbarMore: "More",
+  toolbarMoreGroup: "More graph tools",
   drawGraph: "Draw your graph",
   drawHint: '"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.',
   // The Preview's graph gaps, item 3: the disclosure that holds the hint, the jumps and the keyboard's help.

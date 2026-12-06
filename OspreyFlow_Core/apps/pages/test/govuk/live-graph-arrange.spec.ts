@@ -11,7 +11,7 @@ import { CANVAS_ACTIONS } from "@ospreyflow/glass-shared";
 import { ARRANGE_LIVE_ACTIONS, NOT_OFFERED_LIVE_ACTIONS, OFFERED_LIVE_ACTIONS } from "../../modules/graph/liveActions.js";
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
-import { CASE, READY, drawnNodeOf, edgeOf, nodeOf, openLive, withLive } from "./liveGraphServer.js";
+import { CASE, READY, drawnNodeOf, edgeOf, moreTool, nodeOf, openLive, openMore, withLive } from "./liveGraphServer.js";
 import type { LiveServer } from "./liveGraphServer.js";
 
 let assets: Assets;
@@ -96,23 +96,30 @@ test.describe("arranging the live graph", () => {
   }));
 
   test("GW75: Show previous positions appears after a layout moves items and toggles by keyboard and pointer; Grid toggles both ways", run(async (page) => {
-    const previous = page.getByRole("button", { name: "Show previous positions" });
-    await expect(previous).toHaveCount(0);
+    // Both are under the toolbar's More (the owner's look at 17:08, item 4), opened before each is used; choosing one closes it.
+    const previous = moreTool(page, "previous-positions");
+    await openMore(page);
+    await expect(previous).toBeHidden();
     await page.getByRole("combobox", { name: "Layout" }).selectOption("circular");
+    await openMore(page);
     await expect(previous).toBeVisible();
+    await expect(previous).toHaveText("Show previous positions");
     await expect(previous).toHaveAttribute("aria-pressed", "false");
     await previous.focus();
     await page.keyboard.press("Enter");
     await expect(previous).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("list", { name: "Previous positions" }).getByRole("listitem")).toContainText(["Where Hale, Rowan was"]);
+    await openMore(page);
     await previous.click();
     await expect(previous).toHaveAttribute("aria-pressed", "false");
-    const grid = page.getByRole("button", { name: "Grid" });
+    const grid = moreTool(page, "grid");
     await expect(grid).toHaveAttribute("aria-pressed", "true");
+    await openMore(page);
     await grid.focus();
     await page.keyboard.press("Enter");
     await expect(grid).toHaveAttribute("aria-pressed", "false");
     await expect(canvasOf(page)).toHaveClass(/network-canvas--no-grid/);
+    await openMore(page);
     await grid.click();
     await expect(grid).toHaveAttribute("aria-pressed", "true");
     await expect(canvasOf(page)).not.toHaveClass(/network-canvas--no-grid/);
@@ -148,14 +155,19 @@ test.describe("arranging the live graph", () => {
   }));
 
   test("GW78: Clear the graph asks first; Escape sends nothing; Enter on Clear all sends every item once, the drawn item left", run(async (page, server) => {
-    const clear = page.getByRole("button", { name: "Clear the graph" });
+    const clear = moreTool(page, "clear-graph");
+    await openMore(page);
+    await expect(clear).toHaveText("Clear the graph");
     await clear.focus();
     await page.keyboard.press("Enter");
     const ask = page.getByRole("alertdialog", { name: "Clear the graph" });
     await expect(ask).toContainText("This takes them off the case's graph for everyone in the case. Nothing is deleted from the data.");
     await page.keyboard.press("Escape");
     await expect(ask).toBeHidden();
+    // More closed when Clear the graph was chosen, so the focus goes back to More.
+    await expect(page.locator("details.live-graph__more summary")).toBeFocused();
     expect(writesOf(server)).toEqual([]);
+    await openMore(page);
     await clear.focus();
     await page.keyboard.press("Enter");
     await expect(ask.getByRole("button", { name: "Clear all 5" })).toBeFocused();
@@ -167,7 +179,10 @@ test.describe("arranging the live graph", () => {
   }));
 
   test("GW79: a Viewer is offered neither Remove from view nor Clear the graph; a hand-made DELETE is the route's 403", run(async (page) => {
-    await expect(page.getByRole("button", { name: "Clear the graph" })).toBeHidden();
+    // Hidden with More open, so it is not offered at all (not merely folded).
+    await openMore(page);
+    await expect(moreTool(page, "clear-graph")).toBeHidden();
+    await expect(moreTool(page, "grid")).toBeVisible();
     expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from view");
     const status = await page.evaluate(async (caseId) => {
       const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
@@ -195,6 +210,6 @@ test.describe("arranging the live graph", () => {
       expect(OFFERED_LIVE_ACTIONS as readonly string[]).toContain(id);
       expect(Object.keys(NOT_OFFERED_LIVE_ACTIONS)).not.toContain(id);
     }
-    expect([...ARRANGE_LIVE_ACTIONS].sort()).toEqual(["clear-view-by-keyboard", "delete-removes-selected-nodes", "grid-toggles-by-keyboard", "layout-menu-chooses-force-directed-tree", "layout-menu-chooses-layout", "move-the-selection-with-shift-and-arrows", "show-previous-positions-by-keyboard"]);
+    expect([...ARRANGE_LIVE_ACTIONS].sort()).toEqual(["clear-view-by-keyboard", "delete-removes-selected-nodes", "grid-toggles-by-keyboard", "layout-menu-chooses-force-directed-tree", "layout-menu-chooses-layout", "move-the-selection-with-shift-and-arrows", "open-and-close-the-toolbars-more-by-keyboard", "show-previous-positions-by-keyboard"]);
   });
 });

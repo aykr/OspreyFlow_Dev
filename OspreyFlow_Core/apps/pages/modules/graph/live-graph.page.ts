@@ -171,6 +171,32 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
+  // The owner's look at 17:08, item 4: More, the toolbar's less-used tools. A tool chosen there acts and More closes, the focus back on
+  // More unless the tool moved it (a dialog it opened); Escape inside it, or a press outside it, closes it the same way.
+  const more = document.querySelector<HTMLDetailsElement>("details.live-graph__more");
+  const moreSummary = more?.querySelector<HTMLElement>("summary") ?? null;
+  const closeMore = (refocus: boolean): void => {
+    if (!more?.open) return;
+    const within = more.contains(document.activeElement);
+    more.open = false;
+    if (refocus && within) moreSummary?.focus();
+  };
+  more?.querySelector(".live-graph__more-items")?.addEventListener("click", (event) => {
+    if ((event.target as Element | null)?.closest("button")) closeMore(true);
+  });
+  more?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !more.open) return;
+    event.preventDefault();
+    closeMore(true);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (more && !more.contains(event.target as Node)) closeMore(false);
+  });
+  /** A tool under More given the focus back (its dialog closed): More itself, while More is closed. */
+  const focusTool = (tool: HTMLElement | null): void => {
+    if (tool && more?.contains(tool) && !more.open) moreSummary?.focus();
+    else tool?.focus();
+  };
   // The Preview's graph gaps, item 3: the jumps and the keyboard's help, behind How to use the graph, name what the module draws.
   for (const id of ["live-graph-jumps", "live-graph-help"]) {
     const part = byId(id);
@@ -966,7 +992,7 @@ function start(): void {
   };
   const closeExport = (): void => {
     if (exportBox) exportBox.hidden = true;
-    chartButton?.focus();
+    focusTool(chartButton);
   };
   chartButton?.addEventListener("click", () => {
     if (!exportBox) return;
@@ -1123,7 +1149,7 @@ function start(): void {
   });
   const closeClear = (): void => {
     if (clearBox) clearBox.hidden = true;
-    clearButton?.focus();
+    focusTool(clearButton);
   };
   clearBox?.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;

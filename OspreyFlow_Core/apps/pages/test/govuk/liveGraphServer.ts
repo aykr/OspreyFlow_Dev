@@ -14,7 +14,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 
@@ -477,6 +477,18 @@ export async function withLive(
 export async function openLive(page: Page, base: string, path = LIVE_PATH): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}${path}`);
+}
+
+/** The owner's look at 17:08, item 4: a tool under the toolbar's More, found whether More is open or not. */
+export const moreTool = (page: Page, action: string): Locator => page.locator(`details.live-graph__more button[data-action="${action}"]`);
+
+/** Opens the toolbar's More as a reader does by keyboard (its summary focused, Enter), if it is closed; waits until it is open. */
+export async function openMore(page: Page): Promise<void> {
+  const more = page.locator("details.live-graph__more");
+  if (await more.evaluate((el) => (el as HTMLDetailsElement).open)) return;
+  await more.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await more.locator(".live-graph__more-items").waitFor({ state: "visible" });
 }
 
 /** The graph's ready mark (`modules/graph/index.ts`, `READY_ATTRIBUTE`). */
