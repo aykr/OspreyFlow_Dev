@@ -292,3 +292,35 @@ def test_the_real_probe_answers_as_nvidia_smi_does(
     asked = (tmp_path / "nvidia-smi.args").read_text(encoding="utf-8").split()
     assert asked == list(doctor.NVIDIA_SMI_QUERY)
     assert probes.system() == platform.system()
+
+
+# The review of M step 1 (23:22), S4: the model catalogue is read when the GPU check needs it, never
+# when the CLI starts, so a missing or broken catalogue cannot stop `install`, `start` or `backup`; a
+# GPU check that needs it and cannot read it says so in words.
+
+
+def test_no_command_reads_the_model_catalogue_when_the_cli_starts() -> None:
+    import os
+    import subprocess
+    import sys
+
+    probe = "import ospreyflow.main, ospreyflow.doctor as d; print(d._catalogue.cache_info().currsize)"
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+    said = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, env=env, check=True)
+    assert said.stdout.strip() == "0"
+
+
+def test_a_missing_model_catalogue_is_said_in_the_gpu_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gone = tmp_path / "packages/schemas/model_catalogue.yaml"
+    monkeypatch.setattr(doctor, "CATALOGUE_FILE", gone)
+    doctor._catalogue.cache_clear()
+    try:
+        plan = gpu_plan({"resources": {"gpu": "nvidia"}})
+        assert plan is not None
+        check = _gpu_checks(FakeProbes(), tmp_path, plan)["gpu-memory"]
+        assert not check.ok
+        assert "model catalogue" in check.says and str(gone) in check.says
+    finally:
+        doctor._catalogue.cache_clear()
