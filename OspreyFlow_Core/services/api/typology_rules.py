@@ -110,6 +110,8 @@ ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS would_raise INTEGER;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS asked_by TEXT;
 -- ADR-146 Amendment 9 (the review's S6): a tested draft's make-live left waiting by the flow before
 -- R113 goes back to its draft, its test kept, for another holder of Deploy alert rules to deploy.
+-- It runs at every start, and moves nothing else: no route makes a tested draft wait any more, and
+-- an untested pending change (a whole-deployment rule's) carries no `tested_at`.
 UPDATE typology_rule_versions SET status = 'draft', asked_by = NULL
     WHERE status = 'pending' AND tested_at IS NOT NULL;
 ALTER TABLE typology_rule_versions ADD COLUMN IF NOT EXISTS bpmn BYTEA;

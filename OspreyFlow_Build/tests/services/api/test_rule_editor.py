@@ -6,8 +6,6 @@ What a mistake would do, and the case that catches it:
   `test_a_rule_is_declared_only_on_the_cases_own_source_or_composite`;
 - a condition offered a type outside the dataset's live model (red with a second dataset's type
   offered, as ADR-146's test list asks): `test_the_conditions_offer_no_type_outside_the_datasets_live_model`;
-- a composite whose member asks for a second person going live on one person's say:
-  `test_a_composite_asks_for_a_second_person_when_any_member_does`;
 - a rule reading a list its dataset may not, another dataset's above all (rule 3), or its rows read
   as another type's: `test_a_rule_reads_only_a_list_its_dataset_may_and_its_subjects_rows`.
 """
@@ -29,7 +27,6 @@ from services.api.rule_editor import (
     list_entries,
     declared_dataset,
     dataset_ontology,
-    needs_second_person,
     offered_datasets,
 )
 
@@ -125,14 +122,6 @@ async def test_a_dataset_with_no_live_model_yet_offers_the_whole_ontology(
         datasets.datasets["ds-both"], ONTOLOGY, datasets=datasets, models=models  # type: ignore[arg-type]
     )
     assert {t.name for t in both.entity_types} == {"Person", "Prisoner", "Account"}
-
-
-async def test_a_composite_asks_for_a_second_person_when_any_member_does(
-    datasets: InMemoryDatasetStore,
-) -> None:
-    assert not await needs_second_person(datasets.datasets["ds-prison"], datasets)
-    assert await needs_second_person(datasets.datasets["ds-finance"], datasets)
-    assert await needs_second_person(datasets.datasets["ds-both"], datasets)
 
 
 def _screening(id_: str, dataset_id: str, name: str) -> ReferenceList:

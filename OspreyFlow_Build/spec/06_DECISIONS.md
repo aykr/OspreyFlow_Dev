@@ -34613,8 +34613,14 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    tested-draft branches of approve and reject, and `waits_to_go_live`; approve and reject now ask the administrator, for a
    whole-deployment change alone. A make-live **left waiting by the flow before this amendment** (any deployment that used a
    `second_person_reviews` dataset since L2.11 can hold one; the Preview had no demo rules before WP-DEMO's) is sent back
-   to its draft, its test kept, by the rule store's bootstrap at the Conduit's next start, for another holder to deploy
-   (S6). The offer's `second_person` is always false, and the pages no longer say a rule waits (M2).
+   to its draft, its test kept, by the rule store's bootstrap at every start, for another holder to deploy; an untested
+   pending change (a whole-deployment rule's) is not moved (S6, and the re-check's S-B). The offer's `second_person` is
+   always false, and the pages no longer say a rule waits (M2). `needs_second_person` is removed (the re-check's S-D).
+   **Kept, on purpose:** `RuleDatasetOffer.second_person` (always false) and `TypologyRule.pending_make_live` /
+   `pending_asked_by` (always false and empty now) stay in the response contract for this landing: they are in the
+   routes' page goldens, in scenario RU's census of the fields a rule's page leaves out (`test_govuk_rules_scenario.py`,
+   `rule.test.ts`), and in the TypeScript the build generates. Removing them is a contract change to make with those
+   goldens regenerated, not inside the rule editor's landing.
 2. **Preview within the rule's one dataset** (the conductor, 12:57). `POST …/rules/preview` takes `dataset_id`, one of the
    case's own sources or composites (any other is refused exactly as one that does not exist, 404, rule 3), and then runs as
    *Test* does: the reader narrowed to the dataset's reach (`rule_reach`) and the sentence checked against the dataset's live

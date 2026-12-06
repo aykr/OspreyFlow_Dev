@@ -21,11 +21,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from schemas.domain import Principal
 from services.api import app as app_module
 from services.api.datasets import DRAWN, InMemoryDatasetStore
 from services.api.investigations import AccessLevel
-
-from schemas.domain import Principal
 
 from .test_home_cases import PEOPLE, _as, world  # noqa: F401 — `world` is the fixture
 
@@ -204,6 +203,12 @@ def test_no_rule_is_made_in_its_case(world: SimpleNamespace) -> None:  # noqa: F
         )
         assert answer.status_code == 409, (path, answer.text)
         assert answer.json()["error"] == "drawn_not_judged"
+    # The re-check's S-C: make-live as an Editor of the drawn case holding Deploy alert rules (an analyst), the
+    # level the route now asks: refused as a drawn case. Red with the route's refusal asked at Author.
+    world.cases.grants[home]["out-1"] = AccessLevel.EDITOR
+    editor = world.client.post(f"/v1/investigations/{home}/rules/r-1/make-live", headers=_as("outsider"))
+    assert editor.status_code == 409, editor.text
+    assert editor.json()["error"] == "drawn_not_judged"
     # A working case of another dataset goes on as ever, to the body's own refusal here.
     other = world.client.post("/v1/investigations/case-a/rules", json={}, headers=_as("analyst"))
     assert other.status_code == 422, other.text

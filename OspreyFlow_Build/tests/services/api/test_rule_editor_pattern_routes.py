@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 from schemas.domain import PatternNode, PatternQuery, Principal
 from services.api.app import app, get_patterns_store
 from services.api.config import PostgresConfig
-from services.api.datasets import Dataset
+from services.api.datasets import COMPOSITE, Dataset
 from services.api.pattern_store import PatternStore
 
 from tests.services.api.test_rule_editor_routes import T0, _DatasetGraph, _World, _world
@@ -101,6 +101,26 @@ def test_a_pattern_draft_never_runs_and_keeps_its_dataset(world: tuple[_World, T
     again = client.put(f"{_base(w)}/{rule_id}/draft/pattern", json={"name": "Okafor seen again", "dataset_id": "ds-1", "pattern_id": made.json()["params"]["pattern_id"]})
     assert again.status_code == 200, again.text
     assert client.get(f"{_base(w)}/{rule_id}/draft").json()["name"] == "Okafor seen again"
+
+
+def test_a_pattern_test_reads_a_composite_only_within_the_readers_own_members(
+    world: tuple[_World, TestClient, PatternStore],
+) -> None:
+    """The re-check's S-A, for the pattern Test: a match only in a composite's member the tester does not
+    hold is not counted. Red with the pattern Test's reach the rule's alone (`rule_reach`)."""
+    w, client, patterns = world
+    w.datasets.add(Dataset(id="ds-2", name="Visits", owning_unit="unit-1", created_at=T0, created_by="eng"))
+    w.datasets.add(Dataset(id="ds-both", name="Both", owning_unit="unit-1", created_at=T0, created_by="eng",
+                           kind=COMPOSITE, members=["ds-1", "ds-2"]))  # fmt: skip
+    w.datasets.cases[w.case] = ["ds-both", "ds-drawn"]
+    w.graph = _DatasetGraph([_node("v2", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-2"]})])
+    w.author = w.as_ = w.author.model_copy(update={"datasets": ["ds-both", "ds-1", "ds-2"]})
+    made = _draft(w, client, _save(client, patterns, w.author), "ds-both")
+    assert made.status_code == 201, made.text
+    w.as_ = w.author.model_copy(update={"datasets": ["ds-both", "ds-1"]})  # without ds-2
+    tested = client.post(f"{_base(w)}/{made.json()['id']}/test")
+    assert tested.status_code == 200, tested.text
+    assert tested.json()["would_raise"] == 0, tested.text
 
 
 def test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another(

@@ -75,15 +75,6 @@ async def _members(dataset: Dataset, datasets: DatasetStore) -> list[Dataset]:
     return [found[m] for m in dataset.members if m in found]
 
 
-async def needs_second_person(dataset: Dataset, datasets: DatasetStore) -> bool:
-    """Whether *Make live* waits for another person: the dataset's own policy, or for a composite
-    any member's."""
-    members = await _members(dataset, datasets)
-    if dataset.kind == COMPOSITE and len(members) < len(dataset.members):
-        return True  # a member it can no longer read is asked about as strictly as it could be
-    return any(d.promotion_policy == "second_person_reviews" for d in members)
-
-
 async def _packs(
     dataset: Dataset, datasets: DatasetStore, models: TargetModelStore | None
 ) -> set[str] | None:
