@@ -80,6 +80,22 @@ test.describe("the timeline page with scripts switched off", () => {
     });
   });
 
+  test("TO5: with no script the kinds' form narrows the count and keeps the window; the item's links work (FC6 part 4)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
+      await page.getByRole("checkbox", { name: "Called (4)" }).focus();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Show these kinds" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-20&kind=MET$`));
+      await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Saturday 7 March 2026"]);
+      await page.getByRole("link", { name: "Show one week at a time" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08&kind=MET$`));
+      await expect(page.getByRole("heading", { level: 2, name: "1 event this week" })).toBeVisible();
+    });
+  });
+
   test("TO4: with no script the player stays hidden and adds no stop; Show one week at a time and Next week do what Play does (FC6 part 3)", async ({ page }) => {
     await withTimeline(assets, async (base) => {
       await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");

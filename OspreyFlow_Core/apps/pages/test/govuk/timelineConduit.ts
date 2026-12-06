@@ -11,8 +11,11 @@
  *    is 401 with the resolver's own reason;
  *  - then the route-level right (`require_right(Right.INVESTIGATE)`, solved before the body is validated and before the case's gate):
  *    403 `{"detail": {"error": "right_required", "right": "investigate"}}`;
- *  - for the histogram, then the body (`HistogramRequest`): not JSON, no `filter.investigation_scope`, an unknown `bucketing`, or
- *    `fixed_interval` without a positive `interval_seconds` is 422 with FastAPI's `detail` list (the model's validator);
+ *  - for the histogram, then the body (`HistogramRequest`): not JSON, no `filter.investigation_scope`, an unknown `bucketing`,
+ *    `fixed_interval` without a positive `interval_seconds`, or `categorical` without a `field` is 422 with FastAPI's `detail` list (the
+ *    model's validator). FC6 part 4: `categorical` by `edge_type` (a top-level event column, `_TOP_LEVEL_FIELDS`) is answered as the
+ *    adapter answers it, one bucket a kind with `label` alone set, in label order (`GROUP BY label ORDER BY label`); any other field is
+ *    not modelled (500, recorded);
  *  - then the case's gate at Viewer (`_case_event_filter` in the histogram's handler, `InvestigationViewerDep` for the holders): a case
  *    that does not exist, one of another unit and one the reader holds no level on are the same 404 `{"error": "investigation_not_found"}`;
  *  - then the count, **as the reader, of the case's own events alone** (`own_events_only` discards an `inherited` sent and nothing
@@ -112,6 +115,8 @@ export const UNKNOWN_BEARER = "token is missing required claim: subject ('sub')"
 export const RIGHT_REFUSAL = { detail: { error: "right_required", right: "investigate" } };
 /** FastAPI's 422 for `fixed_interval` without `interval_seconds` (the model's own validator), its one detail's message. */
 export const INTERVAL_REQUIRED = "Value error, interval_seconds is required for fixed_interval bucketing";
+/** FastAPI's 422 for `categorical` without `field` (the same validator). */
+export const FIELD_REQUIRED = "Value error, field is required for categorical bucketing";
 
 export const HISTOGRAM = "/v1/analytics/histogram";
 export const EVENTS = "/v1/analytics/events";
@@ -123,7 +128,14 @@ const BUCKETINGS = ["fixed_interval", "weekday_hour", "categorical"];
 const iso = (ms: number): string => new Date(ms).toISOString().replace(".000Z", "Z");
 
 /** The count the route sends for these events: only periods that hold one, in order, with the total their sum. */
-export function histogramOf(events: readonly { at: string }[], body: { bucketing: string; interval_seconds?: number | null }): Record<string, unknown> {
+export function histogramOf(events: readonly { at: string; edge_type?: string }[], body: { bucketing: string; interval_seconds?: number | null }): Record<string, unknown> {
+  if (body.bucketing === "categorical") {
+    // By `edge_type`, as the adapter's `GROUP BY label ORDER BY label` (a byte order, as DuckDB's default collation is for these names).
+    const kinds = new Map<string, number>();
+    for (const event of events) kinds.set(event.edge_type ?? "", (kinds.get(event.edge_type ?? "") ?? 0) + 1);
+    const buckets = [...kinds.keys()].sort().map((label) => ({ start: null, end: null, weekday: null, hour: null, label, count: kinds.get(label) as number }));
+    return { bucketing: "categorical", buckets, total: buckets.reduce((sum, b) => sum + b.count, 0) };
+  }
   const counts = new Map<number, number>();
   for (const event of events) {
     const at = Date.parse(event.at);
@@ -220,7 +232,7 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
       return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0], msg: "JSON decode error", input: {} }] });
     }
     type Filter = { investigation_scope?: unknown; window?: unknown; node_ids?: unknown; edge_types?: unknown; event_ids?: unknown };
-    const b = body as { filter?: Filter; bucketing?: unknown; interval_seconds?: unknown; offset?: unknown; limit?: unknown };
+    const b = body as { filter?: Filter; bucketing?: unknown; interval_seconds?: unknown; field?: unknown; offset?: unknown; limit?: unknown };
     if (typeof b !== "object" || b === null || typeof b.filter !== "object" || b.filter === null || typeof b.filter.investigation_scope !== "string") {
       const refused = unprocessable("Field required", ["body", "filter", "investigation_scope"]);
       return send(refused.status, refused.body);
@@ -256,6 +268,11 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
         const refused = unprocessable(INTERVAL_REQUIRED, ["body"]);
         return send(refused.status, refused.body);
       }
+      if (bucketing === "categorical" && (b.field === undefined || b.field === null)) {
+        const refused = unprocessable(FIELD_REQUIRED, ["body"]);
+        return send(refused.status, refused.body);
+      }
+      if (bucketing === "categorical" && b.field !== "edge_type") return send(500, { detail: "the fixture Conduit does not model this field" });
     }
     // The narrowings `EventFilter` has as lists of text: absent is none; anything but a list of text is refused.
     const listOf = (name: "node_ids" | "edge_types" | "event_ids"): string[] | Canned => {

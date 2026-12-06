@@ -173,14 +173,17 @@ test.describe("the timeline page with scripts", () => {
       await expect(player).toBeVisible();
       await expect(player).toHaveAttribute("data-playing", "off");
       await expect(player).toHaveAttribute("data-speed", "1000");
-      // Fast, by the arrow from Normal.
-      await page.getByRole("radio", { name: "Normal: a week a second" }).focus();
+      // Review2's S4: Play reached by Tab from the page's start, and the speed by Tab from Play; Fast by the arrow from Normal.
+      const play = page.getByRole("button", { name: "Play" });
+      for (let i = 0; i < 60 && !(await play.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+      await expect(play).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("radio", { name: "Normal: a week a second" })).toBeFocused();
       await page.keyboard.press("ArrowDown");
       await expect(page.getByRole("radio", { name: "Fast: a week every 0.4 seconds" })).toBeChecked();
       await expect(player).toHaveAttribute("data-speed", "400");
       // Shift+Tab from the speed reaches Play; Enter plays.
       await page.keyboard.press("Shift+Tab");
-      const play = page.getByRole("button", { name: "Play" });
       await expect(play).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("button", { name: "Stop" })).toBeFocused();
@@ -193,6 +196,12 @@ test.describe("the timeline page with scripts", () => {
       await expect(page.getByRole("heading", { level: 2, name: "Nothing happened this week" })).toBeVisible();
       await expect(play).toBeFocused();
       await expect(play).toHaveAttribute("aria-pressed", "false");
+      // Review2's S2: Play pushed its first week and replaced the rest, so one Back returns to the whole window it was played from.
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-20$`));
+      await expect(page.locator("#timeline-window-said")).toHaveText("From 2 March 2026 to 20 March 2026");
+      await expect(page.getByRole("link", { name: "Show one week at a time" })).toBeVisible();
+      await expect(page.locator("#timeline-player")).toBeVisible();
       // Again from the start, slowly; Enter on Stop stops on the first week, which stays.
       await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
       await page.getByRole("radio", { name: "Normal: a week a second" }).focus();
@@ -216,6 +225,58 @@ test.describe("the timeline page with scripts", () => {
       await page.getByRole("link", { name: "Caller 4 to Number 4" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08&event=ev-0004$`));
+      // Review2's S3: playing again, Tab from Stop passes the speed and moves the focus into the week, which stops play there, the
+      // focus kept on what it reached.
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
+      await play.focus();
+      await page.keyboard.press("Enter");
+      await expect(player).toHaveAttribute("data-playing", "on");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(player).toHaveAttribute("data-playing", "off");
+      expect(await page.evaluate(() => document.activeElement?.closest("[data-part=stepped]") !== null)).toBe(true);
+      await expect(page.locator("#timeline-player-said")).toHaveText(/^Stopped/);
+      const held = await page.evaluate(() => document.activeElement?.textContent ?? "");
+      const at = page.url();
+      await page.waitForTimeout(2_500);
+      expect(page.url()).toBe(at);
+      expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toBe(held);
+    });
+  });
+
+  test("TK10: the kinds by keys alone: Space unticks a kind, Enter on Show these kinds narrows every view; an item chosen from an event by Enter, and dropped (FC6 part 4)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, CASE_ID);
+      await expect(page.getByRole("checkbox", { name: "Called (4)" })).toBeChecked();
+      await expect(page.getByRole("checkbox", { name: "Met (1)" })).toBeChecked();
+      await page.getByRole("checkbox", { name: "Called (4)" }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("checkbox", { name: "Called (4)" })).not.toBeChecked();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Show these kinds" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&kind=MET$`));
+      // The meeting of the 7th alone.
+      await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Saturday 7 March 2026"]);
+      await page.getByRole("link", { name: "List", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=list&kind=MET$`));
+      await expect(page.getByText("Showing 1 to 1 of 1 event.")).toBeVisible();
+      await page.getByRole("link", { name: "Show every kind" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=list$`));
+      // An item, from a chosen event: Only events with Number 2, then any item again.
+      await page.getByRole("link", { name: "Caller 2 to Number 2" }).focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("link", { name: "Only events with Number 2" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=list&item=n-to-2$`));
+      await expect(page.getByText("Only events with Number 2")).toBeVisible();
+      await expect(page.getByText("Showing 1 to 1 of 1 event.")).toBeVisible();
+      await page.getByRole("link", { name: "Show events with any item" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=list$`));
     });
   });
 

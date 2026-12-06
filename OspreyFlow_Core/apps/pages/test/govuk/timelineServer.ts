@@ -34,24 +34,28 @@ export const BUSY_ID = "k-busy";
 // GG3h: the window form's two boxes and Show come after the other view's link. The frame (FRM1) draws the place the reader's rights
 // open before the sign-out, the account link after it, and the footer's two links last.
 const WINDOW_STOPS = ["input: From", "input: To", "button: Show"];
+/** FC6 part 4: the kinds' form after the window's: a box a kind (the case's two, Called and Met), then Show these kinds. */
+const kindStops = (n: number): string[] => [...Array.from({ length: n }, () => "input: "), "button: Show these kinds"];
+const KINDS = kindStops(2);
 const TOP = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_SEARCH_STOPS, "a: Your account", "button: Sign out", ...CASE_BAR_STOPS, ...caseNavStops("Timeline")];
 const FOOT = ["a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 // FC6: List is the third view; on the count over time, Show one week at a time follows the window form.
-export const TIME_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Show one week at a time", ...FOOT];
+export const TIME_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, ...KINDS, "a: Show one week at a time", ...FOOT];
 /** FC6 part 3: the count over time with scripts on: the module shows the player after the title, so Play and the checked speed come first. */
-export const TIME_SCRIPTED_TAB_ORDER = [...TOP, "button: Play", "input: ", "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Show one week at a time", ...FOOT];
+export const TIME_SCRIPTED_TAB_ORDER = [...TOP, "button: Play", "input: ", "a: By weekday and hour", "a: List", ...WINDOW_STOPS, ...KINDS, "a: Show one week at a time", ...FOOT];
 /** The grid's: the same, with the other views' links the count over time and the list, and no week by week. */
-export const WEEK_TAB_ORDER = [...TOP, "a: Over time", "a: List", ...WINDOW_STOPS, ...FOOT];
+export const WEEK_TAB_ORDER = [...TOP, "a: Over time", "a: List", ...WINDOW_STOPS, ...KINDS, ...FOOT];
 /** A case with no events: the case named as holding them is a stop in the sentence, before the ways back. */
 export const ELSEWHERE_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Harbour watch", ...FOOT];
 /** FC6: the List view of the case's five events, each event's words a stop, newest first (the fixture names each end by its place). */
-export const LIST_TAB_ORDER = [...TOP, "a: Over time", "a: By weekday and hour", ...WINDOW_STOPS, ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
+export const LIST_TAB_ORDER = [...TOP, "a: Over time", "a: By weekday and hour", ...WINDOW_STOPS, ...KINDS, ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
 /** FC6: an event chosen on the List view: its items and Show on the graph come before the window form's list of events. */
-export const CHOSEN_TAB_ORDER = [...TOP, "a: Over time", "a: By weekday and hour", ...WINDOW_STOPS, "a: Caller 2", "a: Number 2", "a: Show on the graph", ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
+export const CHOSEN_TAB_ORDER = [...TOP, "a: Over time", "a: By weekday and hour", ...WINDOW_STOPS, ...KINDS, "a: Caller 2", "a: Number 2", "a: Only events with Caller 2", "a: Only events with Number 2", "a: Show on the graph", ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
 /** FC6: the week of 2 to 8 March on the count over time: the weeks either side, then the week's five events, before the chart's table. */
-export const THIS_WEEK_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Show the whole case", "a: Show these dates on the graph", "a: Previous week", "a: Next week", ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
+export const THIS_WEEK_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Show the whole case", "a: Show these dates on the graph", ...KINDS, "a: Previous week", "a: Next week", ...[4, 3, 2, 1, 0].map((i) => `a: Caller ${i} to Number ${i}`), ...FOOT];
 
-const EVENTS = ["2026-03-02T09:00:00Z", "2026-03-02T09:30:00Z", "2026-03-04T14:00:00Z", "2026-03-07T22:00:00Z", "2026-03-08T07:00:00Z"].map((at) => ({ at }));
+// FC6 part 4: the fourth (the 7th's, at 22:00) is a meeting, so the case has two kinds; the rest are calls.
+const EVENTS = ["2026-03-02T09:00:00Z", "2026-03-02T09:30:00Z", "2026-03-04T14:00:00Z", "2026-03-07T22:00:00Z", "2026-03-08T07:00:00Z"].map((at, i) => ({ at, ...(i === 3 ? { edge_type: "MET" } : {}) }));
 /** Sixty events from 2 to 8 March, a minute apart from 09:00 each day. */
 const BUSY = Array.from({ length: 60 }, (_, i) => ({ at: `2026-03-0${2 + (i % 7)}T09:${String(Math.floor(i / 7)).padStart(2, "0")}:00Z` }));
 
