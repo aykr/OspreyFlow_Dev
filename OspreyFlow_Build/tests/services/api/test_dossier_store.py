@@ -377,6 +377,30 @@ async def test_the_query_and_the_python_rule_agree_on_who_reads_a_dossier(store:
         assert elsewhere not in readable
 
 
+async def test_the_query_says_how_many_leading_versions_each_reader_may_read(store: DossierStorage) -> None:
+    """R131 (the owner's ruling on the FS4 review's S2, 6 December 2026): who reads a publication is decided by the published
+    version and the versions before it, never a later one. So the store's query says, for each dossier of the case, how many of
+    its leading versions the reader may read: a version citing what they may not see ends the run, and what comes after it never
+    lengthens it. The query and the Python rule agree on every handling and reader, in both stores."""
+    from services.api.packs import item_visible
+
+    case = new_id()
+    expected: dict[str, list[Handling]] = {}
+    for combo in [(h,) for h in HANDLINGS] + list(itertools.combinations(HANDLINGS, 2)):
+        dossier = await _start(store, case, "One hypothesis per combination")  # version 1: nothing cited
+        entry = _item(f"node-{new_id()}", "for", *combo)
+        await store.change(case, dossier, PRIYA, NOW, _plain(lambda c, e=entry: with_entry(c, e)))  # version 2 cites it
+        await store.change(case, dossier, PRIYA, NOW, _plain(lambda c, e=entry: without_entry(c, e.id)))  # version 3 does not
+        expected[dossier] = list(combo)
+    plain = await _start(store, case, "Cites nothing")
+    elsewhere = await _start(store, new_id(), "Another case's")
+    for reader in READERS:
+        through = await store.readable_through(case, reader, SCHEME)
+        want = {d: (3 if item_visible(hs, reader, SCHEME) else 1) for d, hs in expected.items()} | {plain: 1}
+        assert through == want, reader.id
+        assert elsewhere not in through
+
+
 async def test_an_assessment_folds_into_a_dossier_once(store: DossierStorage) -> None:
     case = new_id()
     judgement = Judgement(

@@ -349,6 +349,38 @@ async def test_a_published_dossier_a_reader_may_not_read_is_not_there_for_them()
     assert [p.dossier_id for p in await service.published(CASE, PRIYA)] == [hidden]
 
 
+async def test_a_later_version_citing_a_hidden_item_never_hides_what_was_published() -> None:
+    """R131 (S2): who reads a publication is decided by the published version and the versions before it. A version reopened
+    after it that cites an item the reader may not see does not take the publication from Published, nor from its read; the
+    working dossier is still not theirs (R120), and a publication made after the hidden item is not theirs either."""
+    from services.api.dossiers import NotPublishedError
+
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    dossier = await _closed_dossier(service, "Vance runs the supply", "node-vance")
+    first = await service.publish(CASE, dossier, PRIYA)
+    await service.reopen(CASE, dossier, PRIYA)
+    await service.add_item(CASE, dossier, PRIYA, "node-source", "for", "")
+    assert [(p.dossier_id, p.version) for p in await service.published(CASE, OFFICIAL_READER)] == [(dossier, first.version)]
+    read = await service.read_published(CASE, dossier, OFFICIAL_READER)
+    assert (read.version, [e.title for e in read.entries]) == (first.version, ["Vance, Ryan"])
+    with pytest.raises(DossierNotFoundError):
+        await service.read(CASE, dossier, OFFICIAL_READER)
+    assert dossier not in [d.id for d in await service.list_dossiers(CASE, OFFICIAL_READER)]
+    # Closed and published again, citing the hidden item: that publication is PRIYA's to read, not theirs.
+    await service.conclude(CASE, dossier, PRIYA, "Yes, and a source agrees.", "likely")
+    await service.close(CASE, dossier, PRIYA, "supported")
+    second = await service.publish(CASE, dossier, PRIYA)
+    assert [(p.dossier_id, p.version) for p in await service.published(CASE, OFFICIAL_READER)] == [(dossier, first.version)]
+    assert (await service.read_published(CASE, dossier, OFFICIAL_READER)).version == first.version
+    assert (await service.read_published(CASE, dossier, PRIYA)).version == second.version
+    # The first withdrawn: nothing published is theirs, and the read is the one not-found answer for a dossier not theirs.
+    await service.withdraw(CASE, dossier, first.version, PRIYA, "Superseded.")
+    assert await service.published(CASE, OFFICIAL_READER) == []
+    with pytest.raises((DossierNotFoundError, NotPublishedError)) as refused:
+        await service.read_published(CASE, dossier, OFFICIAL_READER)
+    assert isinstance(refused.value, DossierNotFoundError)
+
+
 async def test_a_withdrawal_needs_its_reason() -> None:
     from services.api.dossiers import DossierTextError
 
