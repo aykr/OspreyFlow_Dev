@@ -62,6 +62,7 @@ from .dossiers import (
     without_gap,
 )
 from .evidence_brief import display_name
+from .saved_results import SavedResult
 from .trends import highest
 
 STATUS_WORDS: dict[str, str] = {
@@ -220,6 +221,9 @@ class DossierCompare(BaseModel):
 
 
 Names = Callable[[Iterable[str]], Awaitable[dict[str, str]]]
+#: `(case id, result id, reader) -> the saved result if this reader may read all of it`: the
+#: saved results' own two lines (`SavedResultService.readable`), FS3.
+ResultLookup = Callable[[str, str, Principal], Awaitable[SavedResult | None]]
 #: `case id -> the ids of its questions`: what a dossier may address. Built in `app.py`, so this
 #: module never reaches the case's purpose (FS5's rule-5 walk keeps that to its owners).
 QuestionIds = Callable[[str], Awaitable[set[str]]]
@@ -229,6 +233,10 @@ async def _no_names(_who: Iterable[str]) -> dict[str, str]:
     return {}
 
 
+async def _no_results(_case: str, _result: str, _reader: Principal) -> SavedResult | None:
+    return None
+
+
 # --- the service ----------------------------------------------------------------------------
 
 
@@ -236,9 +244,13 @@ class _Seen:
     """One reader's look at one case for one request: which dossiers they read, and the items as
     the graph gives them to the reader, each read once."""
 
-    def __init__(self, readable: set[str], nodes: dict[str, Node]) -> None:
+    def __init__(
+        self, readable: set[str], nodes: dict[str, Node], results: dict[str, SavedResult]
+    ) -> None:
         self.readable = readable
         self.nodes = nodes
+        #: The saved results cited, each as this reader may read it (FS3).
+        self.results = results
 
 
 class DossierService:
@@ -251,6 +263,7 @@ class DossierService:
         *,
         questions: QuestionIds,
         names: Names = _no_names,
+        results: ResultLookup = _no_results,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_id: Callable[[], str] = make_id,
     ) -> None:
@@ -260,6 +273,7 @@ class DossierService:
         self._labels = list(labels)
         self._questions = questions
         self._names = names
+        self._results = results
         self._now = now
         self._new_id = new_id
 
@@ -292,12 +306,32 @@ class DossierService:
         for ref in refs:
             if ref not in nodes and (found := await self._node_now(ref, reader)) is not None:
                 nodes[ref] = found
+        # A cited saved result counts as an item does: read as the reader through its own two
+        # lines, and a dossier citing one they may not read, in any version, is not theirs (FS3).
+        cited = sorted(
+            {
+                e.ref
+                for held in histories.values()
+                for v in held
+                for e in v.content.entries
+                if e.kind == "result"
+            }
+        )
+        results: dict[str, SavedResult] = {}
+        for ref in cited:
+            if (found_result := await self._results(case_id, ref, reader)) is not None:
+                results[ref] = found_result
         readable = {
             d
             for d, held in histories.items()
-            if all(e.ref in nodes for v in held for e in v.content.entries if e.kind == "item")
+            if all(
+                (e.ref in nodes) if e.kind == "item" else (e.ref in results)
+                for v in held
+                for e in v.content.entries
+                if e.kind in ("item", "result")
+            )
         }
-        return _Seen(readable, nodes)
+        return _Seen(readable, nodes, results)
 
     async def _readable_latest(
         self, case_id: str, dossier_id: str, reader: Principal
@@ -346,7 +380,16 @@ class DossierService:
                 marking=await self._marking(case_id, pinned.content, seen),
                 version=entry.version, latest_version=latest.version,
             )  # fmt: skip
-        return None  # a saved result (FS3)
+        result = seen.results.get(entry.ref)
+        if result is None:
+            return None
+        return DossierEntryView(
+            id=entry.id, kind="result", side=entry.side, ref=entry.ref, comment=entry.comment,
+            title=result.title, detail=result.summary,
+            marking=highest(
+                [h.classification for h in result.handlings], self._scheme.classification
+            ) or self._scheme.classification[0],
+        )  # fmt: skip
 
     async def _entries(
         self, case_id: str, content: DossierContent, seen: _Seen
@@ -611,6 +654,31 @@ class DossierService:
 
         return await self._change(case_id, dossier_id, principal, change)
 
+    async def cite_result(
+        self,
+        case_id: str,
+        dossier_id: str,
+        principal: Principal,
+        result_id: str,
+        side: Side,
+        comment: str,
+    ) -> DossierView:
+        """A saved result of this case the person may read (FS3). Its handlings are copied into
+        the entry, so the store's query decides who reads the dossier by them too."""
+        from .saved_result_service import ResultNotFoundError
+
+        await self._readable_latest(case_id, dossier_id, principal)
+        result = await self._results(case_id, result_id, principal)
+        if result is None:
+            raise ResultNotFoundError
+        entry = StoredEntry(
+            id=self._new_id(), kind="result", side=side, ref=result.id, comment=comment,
+            handlings=list(result.handlings),
+        )  # fmt: skip
+        return await self._change(
+            case_id, dossier_id, principal, self._plain(lambda c: with_entry(c, entry))
+        )
+
     async def take_out(
         self, case_id: str, dossier_id: str, principal: Principal, entry_id: str
     ) -> DossierView:
@@ -682,7 +750,11 @@ class DossierService:
 
 
 def _named(entry: DossierEntryView) -> str:
-    return f"the dossier “{entry.title}”" if entry.kind == "dossier" else entry.title
+    if entry.kind == "dossier":
+        return f"the dossier “{entry.title}”"
+    if entry.kind == "result":
+        return f"the saved result “{entry.title}”"
+    return entry.title
 
 
 def _changes(
@@ -701,7 +773,7 @@ def _changes(
     new = {e.id: e for e in shown_after}
     for entry in shown_after:
         if entry.id not in old:
-            verb = "Cited" if entry.kind == "dossier" else "Added"
+            verb = "Added" if entry.kind == "item" else "Cited"
             said.append(f"{verb} {_named(entry)} as evidence {entry.side}")
         elif entry.comment != old[entry.id].comment:
             said.append(f"Changed the comment on {_named(entry)}")
