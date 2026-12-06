@@ -421,6 +421,22 @@ def test_author_promotes_one_load_matches_inferred_and_the_drawing_becomes_a_vie
     assert notes["Unticked"]["source_note"] == "Seen once"
 
 
+def test_a_drawn_merge_moves_what_it_loads_to_merged_and_nothing_else(
+    mw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2 (the FS1 review), for `merge_datasets`: a drawn dataset's merge is a load, so each item
+    it writes is *Merged* by it and leaves the merge queue; an item left unticked stays as it was."""
+    from services.api.app import app
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    drawn = _three(mw)
+    left = _draw(mw, label="Unticked", source_note="Seen once")
+    assert _merge(mw, drawn).status_code == 201
+    assert {subs.items[i].state for i in _ids(drawn)} == {"merged"}
+    assert subs.items[left["item_id"]].state == "added"
+
+
 def test_a_merged_drawing_is_merged_no_more_and_draws_no_more(mw: SimpleNamespace) -> None:
     drawn = _three(mw)
     assert _merge(mw, drawn).status_code == 201
