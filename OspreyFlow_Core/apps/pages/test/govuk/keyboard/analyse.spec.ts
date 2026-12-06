@@ -62,6 +62,35 @@ test.describe("the Analyse panel by keyboard", () => {
       { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
     );
   });
+
+  // R97: Analyse on 2 to 25 chosen items, from the selection bar: two chosen on the canvas by keyboard, then How are these connected?
+  // in the bar, which opens the panel on those two (the address the case's search hands over, `choose=`).
+  test("AK3: two chosen on the graph by keyboard, How are these connected? in the selection bar by Enter opens the panel on them", async ({ page }) => {
+    await withLive(
+      assets,
+      async (server) => {
+        await openLive(page, server.base);
+        const canvas = page.getByRole("application", { name: "The case's live graph" });
+        await canvas.focus();
+        await expect(canvas).toHaveAttribute("data-selected", "1");
+        const bar = page.locator("#live-graph-selection");
+        // One chosen: the bar offers no How are these connected?
+        await expect(bar.getByRole("button", { name: "How are these connected?" })).toHaveCount(0);
+        await page.keyboard.press("Control+Shift+ArrowRight");
+        await page.keyboard.press("Space");
+        await expect(canvas).toHaveAttribute("data-selected", "2");
+        await bar.getByRole("button", { name: "How are these connected?" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/[?&]analyse=connected(&|$|#)/);
+        const chosen = new URL(page.url()).searchParams.getAll("choose");
+        expect(chosen).toHaveLength(2);
+        expect(new Set(chosen).size).toBe(2);
+        await expect(page.locator("#analyse")).toBeVisible();
+        registerCovered("ANALYSE_ACTIONS", "connect-the-chosen-from-the-selection-bar-by-keyboard");
+      },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
+    );
+  });
 });
 
 // I7: every `ANALYSE_ACTIONS` id the panel offers was proved by a case above.

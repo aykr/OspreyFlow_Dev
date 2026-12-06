@@ -21,7 +21,12 @@ import { ANALYSE_WORDS } from "./views/analyseWords.js";
 import { CONNECT_MOST } from "./searchConnect.js";
 
 /** The `ANALYSE_ACTIONS` ids the panel offers, each proved by a case in `keyboard/analyse.spec.ts`. */
-export const OFFERED_ANALYSE_ACTIONS = ["find-how-two-items-are-connected-by-keyboard", "open-the-analyse-tabs-by-keyboard"] as const;
+export const OFFERED_ANALYSE_ACTIONS = [
+  "find-how-two-items-are-connected-by-keyboard",
+  "open-the-analyse-tabs-by-keyboard",
+  // R97: Analyse on 2 to 25 chosen items, from the graph's selection bar.
+  "connect-the-chosen-from-the-selection-bar-by-keyboard",
+] as const;
 
 export type AnalyseTab = "connected" | "query" | "metrics";
 const TABS: readonly AnalyseTab[] = ["connected", "query", "metrics"];
