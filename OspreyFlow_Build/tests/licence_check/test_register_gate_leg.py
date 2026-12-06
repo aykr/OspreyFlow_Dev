@@ -23,15 +23,16 @@ def _violations(sources: dict[str, str]) -> list[str]:
 
 
 def test_a_pull_script_and_a_closed_list_that_disagree_on_a_pin_are_flagged() -> None:
-    """The embeddings model is named twice (the pull script and `EMBEDDING_MODELS`): change one and
-    the code names two pins for it, and the register can hold only one of them. The message says the
-    pin differs, names the one that is not registered and the one that is."""
+    """Since ADR-095 Amendment 3 the catalogue names each model once; a pull line hand-written into
+    the script again, for the embeddings model at another pin, makes the code name two pins for it,
+    and the register can hold only one of them. The message says the pin differs, names the one
+    that is not registered and the one that is."""
     sources = dict(reg.read_sources())
     text = sources["harness/render.py"]
-    old = "pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db"
-    changed = text.replace(old, "pull_and_verify all-minilm:22m-l6-v2-fp16 ffffffffffff")
-    assert changed != text
-    sources["harness/render.py"] = changed
+    anchor = "_pull_line(_EMBEDDING) + "
+    assert anchor in text, "the pull script's embeddings line moved"
+    planted = anchor + '"pull_and_verify all-minilm:22m-l6-v2-fp16 ffffffffffff\\n" + '
+    sources["harness/render.py"] = text.replace(anchor, planted, 1)
     found = _violations(sources)
     assert any(
         "all-minilm" in v

@@ -198,11 +198,13 @@ def test_a_new_image_constant_in_the_harness_is_flagged(
 def test_a_new_pulled_model_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
+    # ADR-095 Amendment 3: the pull script is built from the catalogue; a model hand-written into it
+    # again, as a literal line in the shape the script had, is still read and flagged.
     text = sources["harness/render.py"]
-    line = next(ln for ln in text.splitlines() if "pull_and_verify moondream" in ln)
-    planted = line.replace("moondream:1.8b-v2-q4_K_M c865c80afc38", "newmodel:3b 0123456789ab")
-    assert planted != line
-    sources["harness/render.py"] = text.replace(line, line + "\n" + planted, 1)
+    anchor = "_pull_line(_VISION) + "
+    assert anchor in text, "the pull script's last catalogue line moved"
+    planted = anchor + '"pull_and_verify newmodel:3b 0123456789ab\\n" + '
+    sources["harness/render.py"] = text.replace(anchor, planted, 1)
     found = _violations(reg, rows, sources)
     assert any("newmodel:3b" in v and "not in the register" in v for v in found), found
 
@@ -304,10 +306,13 @@ def test_a_changed_image_tag_in_the_render_is_a_pin_that_differs(
 def test_a_changed_manifest_id_in_the_pull_script_is_a_pin_that_differs(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
-    text = sources["harness/render.py"]
-    changed = text.replace("pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db", "pull_and_verify all-minilm:22m-l6-v2-fp16 ffffffffffff")
+    # ADR-095 Amendment 3: the pull script's pins are the catalogue's; a pin changed there is a pin
+    # that differs from the register's.
+    key = "packages/schemas/model_catalogue.yaml"
+    text = sources[key]
+    changed = text.replace("digest: 1b226e2802db", "digest: ffffffffffff")
     assert changed != text
-    sources["harness/render.py"] = changed
+    sources[key] = changed
     found = _violations(reg, rows, sources)
     assert any("all-minilm" in v and "pin differs" in v and "ffffffffffff" in v for v in found), found
 
