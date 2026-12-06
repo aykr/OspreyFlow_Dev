@@ -435,14 +435,14 @@ def test_the_switch_for_new_items_promotes_them_open_and_refuses_them_closed(
 ) -> None:
     """M2 (the FS1 review) and the owner's Q2: whether the old promotion flow takes an item drawn
     after submitted data began is one switch, `submissions.NEW_ITEMS_MAY_BE_PROMOTED`, read by one
-    check (`submissions.promotable`). Open (as built, Q2 (b)), such an item is promoted; closed, it
-    is refused in words and nothing is written, while an item held before (the migration's) still
-    goes."""
+    check (`submissions.promotable`). Open (the shape before R127), such an item is promoted;
+    closed, it is refused in words and nothing is written, while an item held before (the
+    migration's) still goes."""
     from services.api import submissions as submissions_module
 
     subs = InMemorySubmissionStore()
     monkeypatch.setattr(app.state, "submissions", subs, raising=False)
-    assert submissions_module.NEW_ITEMS_MAY_BE_PROMOTED is True
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", True)
     board = _board()
     opened = _promote(board, _item(board)["item_id"])
     assert opened.status_code == 201, opened.text
@@ -457,6 +457,41 @@ def test_the_switch_for_new_items_promotes_them_open_and_refuses_them_closed(
     assert pw.graph.node(made["element_id"]).datasets == [pw.items.items[made["item_id"]].dataset_id]
     subs.items[made["item_id"]] = replace(subs.items[made["item_id"]], migrated=True)
     assert _promote(board, made["item_id"]).status_code == 201
+
+
+def test_r127_q2_the_old_route_is_closed_to_an_item_drawn_after_fs1_and_open_to_one_in_flight(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The owner's R127, Q2 (6 December 2026): the old promotion routes close for an item drawn
+    after FS1, which reaches a dataset by Verify and Merge, and stay open for what was already in
+    flight. As ruled, with no switch set by the test: an item drawn now is refused in words and
+    nothing is written; one held before submitted data began (the migration's) still goes; and a
+    promotion already awaiting review when the routes closed is decided, and committed, as before."""
+    from services.api import submissions as submissions_module
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+
+    board = _board()
+    made = _item(board)
+    refused = _promote(board, made["item_id"])
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
+    assert pw.graph.node(made["element_id"]).datasets == [pw.items.items[made["item_id"]].dataset_id]
+
+    # In flight: an item held before submitted data began still goes by the old route.
+    subs.items[made["item_id"]] = replace(subs.items[made["item_id"]], migrated=True)
+    assert _promote(board, made["item_id"]).status_code == 201
+
+    # In flight: a promotion recorded before the routes closed, awaiting its review, is decided.
+    _policy(pw, "second_person_reviews")
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", True)
+    waiting = _board()
+    pending = _promote(waiting, _item(waiting)["item_id"])
+    assert pending.json()["status"] == "awaiting_review", pending.text
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    decided = _studio("dana", f"/{pending.json()['id']}/decision", "post", approve=True)
+    assert decided.status_code == 200 and decided.json()["status"] == "committed", decided.text
 
 
 def test_the_review_check_fails_with_the_commit_made_at_once(
