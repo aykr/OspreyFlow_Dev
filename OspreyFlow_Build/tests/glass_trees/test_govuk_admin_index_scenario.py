@@ -69,7 +69,7 @@ PATH = "/admin"
 EXPECTED_IDS = [f"AX{n}" for n in range(1, 22)]
 #: Scenario AP's ids: AP1 to AP11, the invite's AP12 to AP24 (slice AD3d), AD3e1 to AD3e3's AP25 to AP64,
 #: and the security batch's S8 AP65 (AD3d, the sign-in kind's read).
-AP_IDS = [f"AP{n}" for n in range(1, 66)]
+AP_IDS = [f"AP{n}" for n in range(1, 69)]
 #: The 6 December prototype's four groups (`adminWords.ts`'s `ADMIN_GROUPS`).
 GROUPS = ["People and access", "Data", "What people see", "Running the service"]
 

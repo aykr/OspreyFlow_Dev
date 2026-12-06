@@ -16,7 +16,8 @@ export const ADMIN_INVITE_WORDS = {
   unitHint: "A person sees the datasets and cases of the unit they're in. Units are the list in Admin › Organisation and units.",
   unitNotOnTheList: "Choose one of the organisation's units: that unit is not on the list.",
   title: "Admin: Invite a person",
-  link: "Invite a person",
+  // The 6 December prototype's green button.
+  link: "Invite people",
   lede: "They are signed in by an emailed link when this deployment has a mail server and you give an address; otherwise you are shown a one-time code to give them in person. Nobody can be given more than you hold.",
   youHold: (clearance: string, codes: readonly string[]): string =>
     `You hold ${clearance}, so you can give that clearance or lower, and ${codes.length ? `the handling codes ${codes.join(", ")}` : "no handling code"}.`,

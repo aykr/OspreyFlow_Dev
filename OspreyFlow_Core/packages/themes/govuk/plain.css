@@ -162,3 +162,8 @@
 /* The Admin frame's way back (the 6 December prototype): a link like every other, link blue (the frame's rule C5), not GOV.UK's black. */
 .govuk-back-link, .govuk-back-link:link, .govuk-back-link:visited { color: #1d70b8; }
 .govuk-back-link::before { border-color: #1d70b8; }
+
+/* Admin › People (the 6 December prototype): the Filter beside the table, one above the other on a narrow screen. */
+.app-people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 30px; align-items: start; }
+.app-people__filter { padding: 15px; background: #f3f2f1; }
+@media (max-width: 40.0525em) { .app-people { grid-template-columns: minmax(0, 1fr); } }

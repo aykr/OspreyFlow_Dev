@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "../adminPeopleConduit.js";
-import type { AdminConduitOptions } from "../adminPeopleConduit.js";
+import type { AdminConduit, AdminConduitOptions } from "../adminPeopleConduit.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
 import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
@@ -18,7 +18,7 @@ import { bearer } from "../../support/studioWorld.js";
 
 /** The stops of the People page, in the page's own order: the skip link, the frame's sign-out and account link, the Admin side
  * navigation (slice AD3c), the link to Help, the way back, the footer. */
-const PEOPLE_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "a: Admin", "input: ", "button: Search", "a: Admin", "a: Invite a person", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const PEOPLE_TAB_ORDER = ["a: Skip to main content", "a: Home", "a: Admin", "a: Your account", "button: Sign out", "a: Admin", "input: ", "button: Search", "a: Admin", "a: Invite people", "input: ", "input: ", "select: Any role Analyst Data Engineer Admin Reports Viewer Rule author Super user", "input: ", "button: Show", "a: Alex Example", "a: Blake Sample", "a: What each role and right lets a person do", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -29,7 +29,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 async function withPeople(
-  run: (base: string) => Promise<void>,
+  run: (base: string, conduit: AdminConduit) => Promise<void>,
   more: ReturnType<typeof account>[] = [],
   extra: Partial<AdminConduitOptions> & { readers_rights?: string[] } = {},
 ): Promise<void> {
@@ -69,7 +69,7 @@ async function withPeople(
   );
   if (!running) throw new Error("the pages server did not start");
   try {
-    await run(`http://127.0.0.1:${running.port}`);
+    await run(`http://127.0.0.1:${running.port}`, conduit);
   } finally {
     await running.stop();
     await conduit.stop();
@@ -111,13 +111,32 @@ test.describe("the Admin People page with scripts", () => {
     });
   });
 
+  test("AP67: the Filter by keyboard alone: a name typed, a status chosen by the arrow keys, Show by Enter; the Conduit is asked with them and the form keeps them", async ({ page }) => {
+    await withPeople(async (base, conduit) => {
+      await openPeople(page, base);
+      await page.getByRole("textbox", { name: "Name or sign-in name" }).focus();
+      await page.keyboard.type("alex");
+      // The Status radios: Tab reaches the group at its chosen radio (Any status), and the arrow keys move the choice.
+      await page.getByRole("radio", { name: "Any status" }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "Active" })).toBeChecked();
+      await page.getByRole("button", { name: "Show" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/[?&]name=alex(&|$)/);
+      await expect(page).toHaveURL(/[?&]status=active(&|$)/);
+      await expect(page.getByRole("textbox", { name: "Name or sign-in name" })).toHaveValue("alex");
+      await expect(page.getByRole("radio", { name: "Active" })).toBeChecked();
+      expect(conduit.calls.map((c) => `${c.method} ${c.url}`)).toContain("GET /v1/admin/people?name=alex&status=active&order=name");
+    });
+  });
+
   test("AK3: the landmarks are there, and the people are a table a reader can move through by its headers", async ({ page }) => {
     await withPeople(async (base) => {
       await openPeople(page, base);
       await expect(page.getByRole("banner")).toHaveCount(1);
       await expect(page.getByRole("main")).toHaveCount(1);
       const table = page.getByRole("table", { name: "People and their roles" });
-      await expect(table.getByRole("columnheader")).toHaveText(["Person", "Roles", "State"]);
+      await expect(table.getByRole("columnheader")).toHaveText(["Name", "Sign-in name", "Units", "Roles", "Clearance", "Status"]);
       await expect(table.getByRole("rowheader")).toHaveText(["Alex Example", "Blake Sample"]);
     });
   });
@@ -126,7 +145,8 @@ test.describe("the Admin People page with scripts", () => {
     await withPeople(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=people`);
-      await page.getByRole("link", { name: "Invite a person" }).focus();
+      // The 6 December prototype's green button: a link drawn as a button (role="button"), which Enter follows as a link.
+      await page.getByRole("button", { name: "Invite people" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invite a person");
       await page.getByRole("textbox", { name: "Sign-in name" }).focus();

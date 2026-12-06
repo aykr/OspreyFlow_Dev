@@ -193,7 +193,8 @@ function pageProblems(html: string): string[] {
   }
   if (/\son[a-z]+\s*=/i.test(page)) found.push("an event-handler attribute");
   if (/\sstyle\s*=/i.test(page) || /<style\b/i.test(page)) found.push("an inline style");
-  if (/<(form|button|input|select|textarea)\b/.test(mainOf(page))) found.push("the main landmark holds a control or a form");
+  // People's Filter (the 6 December prototype) is a GET form that writes nothing: the one control a section's own page may hold here.
+  if (/<(form|button|input|select|textarea)\b/.test(mainOf(page).replace(/<form\b(?=[^>]*method="get")(?=[^>]*action="\/admin")[^>]*>[\s\S]*?<\/form>/, ""))) found.push("the main landmark holds a control or a form");
   return found;
 }
 
@@ -335,7 +336,7 @@ describe("who may open a section, and which addresses are pages", () => {
     const w = await world({ rights: [ADMINISTER_SYSTEM] });
     const res = await getAs(w, PEOPLE);
     expect(rightRefusalProblems(res, "manage_people")).toEqual([]);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people?order=name"]);
   });
 
   // 0.7.5 batch 5 (slice A11; REQ-044, REQ-043), recorded as AX16: for a right's refusal this supersedes "the 404 page" in each section's rows.
@@ -347,7 +348,7 @@ describe("who may open a section, and which addresses are pages", () => {
     expect(words).toContain("That right lets a person: ");
     // This deployment names no help with accounts (`welcome.account_help`), so whom to ask is said.
     expect(words).toContain(REFUSED_WORDS.askWithout);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people?order=name"]);
     // Another refusal, a person the list does not hold, names no right: the page of a path nothing serves.
     const holder = await world();
     expect(notFoundProblems(await getAs(holder, `${PEOPLE}&person=p-unknown`), await getAs(holder, NOWHERE))).toEqual([]);
@@ -412,7 +413,8 @@ describe("People inside the side navigation", () => {
     expect((await getAs(w, PEOPLE)).status).toBe(200);
     // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
     // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights", ...FRAME_READS]);
+    // The Filter (the 6 December prototype): the list in name order, and the organisation's units for its Unit choice, after the arrivals.
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people?order=name", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/admin/units", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("AX11: rights that cannot be read: the index says so with no cards (502); a section draws its frame and content, which list no sections", async () => {
@@ -491,7 +493,7 @@ describe("People inside the side navigation", () => {
     const index = await getAs(w, INDEX);
     expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/", "/admin", "/account", undefined, undefined, undefined, "/admin?section=units", PEOPLE, "/admin?section=roles", "/admin?section=menu", "/", ...FOOTER_HREFS]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "Admin", "", "Search", "Admin", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Home", "Admin", "Your account", "Sign out", "Admin", "", "Search", "Admin", "Invite people", "", "", "", "", "", "", "Show", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
   });
 });
 
