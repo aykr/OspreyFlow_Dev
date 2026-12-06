@@ -486,7 +486,27 @@ def test_an_ends_raised_marking_reaches_the_rows_resting_on_it(
     link = str(_link(board, one["element_id"], two["element_id"]).json()["item_id"])
     raised = _as("alice").patch(f"/v1/investigations/{K}/board-items/{one['item_id']}", json={"marking": "OFFICIAL-SENSITIVE"})
     assert raised.status_code == 200, raised.text
-    assert "OFFICIAL-SENSITIVE" in [h.classification for h in subs.handlings[link]]
+    # By position (review3's re-check, S1): the link's own entry, then its source's, then its target's. Only the raised
+    # end's entry moves, so a later raise of the other end is still found.
+    assert [h.classification for h in subs.handlings[link]] == ["OFFICIAL", "OFFICIAL-SENSITIVE", "OFFICIAL"]
+    again = _as("alice").patch(f"/v1/investigations/{K}/board-items/{two['item_id']}", json={"marking": "OFFICIAL-SENSITIVE"})
+    assert again.status_code == 200, again.text
+    assert [h.classification for h in subs.handlings[link]] == ["OFFICIAL", "OFFICIAL-SENSITIVE", "OFFICIAL-SENSITIVE"]
     reads = _graph_reads(monkeypatch)
     answer = _as("bob").post(f"/v1/investigations/{K}/submissions/{link}/reject", json={"reason": "x"})
     assert (answer.status_code, answer.json(), reads) == (404, {"detail": MISSING}, [])
+
+
+def test_a_links_own_marking_is_never_changed_and_its_row_keeps_its_ends(subs: InMemorySubmissionStore) -> None:
+    # Review3's re-check, M1: a link's row is its own handling and its two ends'. A drawn link's marking is never changed by
+    # an edit (ADR-102: `link_marking_kept`), and an edit that is allowed (its label) leaves all three entries as they are.
+    board = _board()
+    seen = _item(board)
+    hidden = _item(board, label="Source", marking="OFFICIAL-SENSITIVE")
+    link = str(_link(board, seen["element_id"], hidden["element_id"]).json()["item_id"])
+    before = list(subs.handlings[link])
+    refused = _as("alice").patch(f"/v1/investigations/{K}/board-items/{link}", json={"marking": "OFFICIAL-SENSITIVE"})
+    assert (refused.status_code, refused.json()["error"]) == (409, "link_marking_kept"), refused.text
+    relabelled = _as("alice").patch(f"/v1/investigations/{K}/board-items/{link}", json={"label": "Knows"})
+    assert relabelled.status_code == 200, relabelled.text
+    assert subs.handlings[link] == before and len(before) == 3

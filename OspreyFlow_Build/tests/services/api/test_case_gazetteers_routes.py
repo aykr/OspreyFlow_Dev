@@ -494,3 +494,25 @@ def test_removing_a_gazetteer_the_dataset_never_took_is_refused(world: World) ->
     graph, *_ = world
     assert _delete().status_code == 404
     assert graph.reverted == []
+
+
+
+def test_a_copy_the_route_raises_refreshes_the_submissions_resting_on_it(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Review3's re-check (B3's submissions, the window): adding a gazetteer again with a place raised since raises its copy
+    # (never lower), and the route has the submission rows resting on that copy read again at once, not at the next start.
+    import services.api.app as app_module
+
+    graph, *_ = world
+    told: list[list[str]] = []
+
+    async def refresh(request: Any, ids: Sequence[str]) -> None:
+        told.append(list(ids))
+
+    monkeypatch.setattr(app_module, "_refresh_submissions_resting_on", refresh)
+    assert _put().status_code == 200
+    assert told == []
+    held = copy_id(PLACE.id, "case-a")
+    raised = PLACE.model_copy(update={"handling": PLACE.handling.model_copy(update={"classification": "SECRET"})})
+    graph.nodes[PLACE.id] = raised
+    assert _put().status_code == 200
+    assert told == [[held]]

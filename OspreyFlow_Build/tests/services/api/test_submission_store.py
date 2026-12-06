@@ -466,3 +466,30 @@ async def test_a_table_made_before_the_reader_filter_gains_its_column(dsn: str) 
         assert held is not None and held.state == "added"
     finally:
         await store.close()
+
+
+
+@pytest.mark.store
+async def test_the_waiting_count_and_the_registrys_resting_on_leave_withdrawn_items_out(dsn: str) -> None:
+    """Review3's re-check, S2: `ospreyflow doctor`'s count (`waiting_count`) is of rows a restart can fill, so a withdrawn
+    item's unknown row is not counted. And the registry's `resting_on` (the window's refresh) finds the live items whose
+    element or end is a given node."""
+    from services.api.submission_handlings import waiting_count
+
+    items = await PostgresBoardItemStore.connect(dsn)
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        for item_id, kind, element, ends in (("i-live", "node", "e-1", (None, None)), ("i-gone", "node", "e-2", (None, None)),
+                                             ("i-link", "link", "e-3", ("e-1", "e-9"))):  # fmt: skip
+            await items.add(BoardItem(item_id=item_id, board_id="b-1", case_id=CASE, kind=kind, element_id=element,  # type: ignore[arg-type]
+                                      author=ADDER, dataset_id=DS, created_at=datetime.now(UTC), source=ends[0],
+                                      target=ends[1]), None)  # fmt: skip
+            await store.add(item_id, case_id=CASE, dataset_id=DS, by=ADDER, handlings=None)
+        await items.withdraw(CASE, ["i-gone"], by=ADDER, at=datetime.now(UTC))
+        assert await waiting_count(dsn) == 2
+        assert sorted(i.item_id for i in await items.resting_on(["e-1"])) == ["i-link", "i-live"]
+        assert await items.resting_on(["e-2"]) == []
+        assert await items.resting_on([]) == []
+    finally:
+        await store.close()
+        await items.close()
