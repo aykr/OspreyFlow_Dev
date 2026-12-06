@@ -149,7 +149,7 @@ export async function patternRule(page: Page, reach: Reach, base: string, condui
   await expect(page).toHaveURL(`${base}/rules?case=${CASE}&draft=rule-ed-2&done=saved`);
   await expect(page.getByText("Matches your saved pattern “Phone ring round Wing F”")).toBeVisible();
   const posted = conduit.sent.filter((s) => s.request === `POST ${R}/drafts/pattern`).map((s) => JSON.parse(s.body) as unknown);
-  expect(posted).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring" }]);
+  expect(posted).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring", severity: "medium" }]);
 }
 
 /** The pages review's M4: each draft action removed by its own button, reached the walk's way. */

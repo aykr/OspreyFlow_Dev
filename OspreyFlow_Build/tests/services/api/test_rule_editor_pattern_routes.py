@@ -13,7 +13,8 @@ What a mistake would do, and the case that catches it:
 - Test counting a match outside the rule's dataset: `test_a_pattern_test_counts_nothing_outside_the_rules_dataset`;
 - Test claiming a period, or over the cap said as a breakdown: `test_a_pattern_test_says_it_matches_now_and_records_no_period`,
   `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words`;
-- the writer deploying it, or Deploy before Test: `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`.
+- the writer deploying it, or Deploy before Test: `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`;
+- a severity not kept, or not raised on the alert: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts`.
 """
 
 from __future__ import annotations
@@ -205,3 +206,34 @@ def test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another(
     w.as_ = w.checker
     live = client.post(f"{_base(w)}/{rule_id}/make-live")
     assert (live.status_code, live.json()["status"]) == (200, "active"), live.text
+
+
+def test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts(
+    world: tuple[_World, TestClient, PatternStore],
+) -> None:
+    """The pages review's S4 (the prototype's "Name, Severity" for a rule over several items): the
+    draft routes keep the severity asked for, medium when none is; the rules list says it
+    (`severity_of`) and its alert is raised at it (`alert_row`). Red with the severity dropped."""
+    from schemas.domain import TypologyRule
+
+    from services.api.load_checks import severity_of
+    from services.api.rule_evaluation import Finding, alert_row
+
+    w, client, patterns = world
+    pattern_id = _save(client, patterns, w.author)
+    body = {"name": "Okafor seen", "dataset_id": "ds-1", "pattern_id": pattern_id}
+    made = client.post(f"{_base(w)}/drafts/pattern", json={**body, "severity": "high"})
+    assert made.status_code == 201, made.text
+    assert made.json()["params"]["severity"] == "high"
+    rule = TypologyRule.model_validate(made.json())
+    assert severity_of(rule) == "high"
+    finding = Finding(rule=rule, deployer=w.author, typology="pattern", subject=pattern_id,
+                      refs=("v1",), words="matched", node_ids=["v1"])  # fmt: skip
+    assert alert_row(finding, None, w.case).severity == "high"
+    changed = client.put(f"{_base(w)}/{rule.id}/draft/pattern", json={**body, "severity": "low"})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["params"]["severity"] == "low"
+    unsaid = client.post(f"{_base(w)}/drafts/pattern", json={**body, "name": "Okafor again"})
+    assert unsaid.json()["params"]["severity"] == "medium"
+    wrong = client.post(f"{_base(w)}/drafts/pattern", json={**body, "severity": "urgent"})
+    assert wrong.status_code == 422

@@ -24,6 +24,7 @@
  *  - a pattern rule from someone else's pattern, or sent with its blanks missing; a pattern draft deployable by its
  *    writer or offered a sentence's Preview                                                                         -> RP1 to RP3
  *  - a pattern rule's page not saying it runs After each load is saved, or offering it a schedule (R117)            -> RP5
+ *  - a pattern rule's severity not chosen, not sent, sent when not offered, or not said on its draft (S4)           -> RP6
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -334,7 +335,8 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     expect(Array.from(doc(page.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"))).toContain(`/cases/patterns?case=${CASE}`);
     await checkPage(page);
     const saved = await submit(page, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring" });
-    expect(sent(saved, `POST ${R}/drafts/pattern`)).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring" }]);
+    // The pages review's S4: Medium is chosen already, as the rule frame's severity is.
+    expect(sent(saved, `POST ${R}/drafts/pattern`)).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring", severity: "medium" }]);
     expect(saved.url).toBe(`${PATTERN_PAGE}&done=saved`);
     expect(saved.text).toContain("“The ring” is saved as a draft.");
   });
@@ -369,6 +371,30 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
       recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, ...DEPLOYER, [`GET ${R}/rule-ed-2/draft`]: { ...PATTERN_DRAFT[`GET ${R}/rule-ed-2/draft`], tested_at: "2026-12-06T10:00:00Z" } }),
     });
     expect(Array.from(doc(deployer.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim())).toContain("Deploy the rule");
+  });
+
+  it("RP6 (S4): a pattern rule's severity is chosen, Medium already, sent with it, and said on its draft; one not offered is said at its field", async () => {
+    const page = await openPage(NEW_PATTERN, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT }) });
+    const radios = Array.from(doc(page.html).querySelectorAll("input[name=severity]"));
+    expect(radios.map((r) => [r.getAttribute("value"), r.hasAttribute("checked")])).toEqual([["low", false], ["medium", true], ["high", false]]);
+    const legends = Array.from(doc(page.html).querySelectorAll("fieldset legend")).map((l) => (l.textContent ?? "").trim());
+    expect(legends).toContain("Severity");
+    await checkPage(page);
+    const high = await submit(page, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring", severity: "high" });
+    expect(sent(high, `POST ${R}/drafts/pattern`)).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring", severity: "high" }]);
+    const wrong = await submit(page, { button: "Save as a draft" }, { name: "The ring", pattern_id: "pat-ring", severity: "urgent" });
+    expect(wrong.status).toBe(400);
+    expect(doc(wrong.html).getElementById("severity-error")?.textContent).toContain("Choose a severity");
+    expect(sent(wrong, `POST ${R}/drafts/pattern`)).toEqual([]);
+    const rowsOf = (p: OpenedPage): string[][] =>
+      Array.from(doc(p.html).querySelectorAll("main .govuk-summary-list__row")).map((r) => [(r.querySelector("dt")?.textContent ?? "").trim(), (r.querySelector("dd")?.textContent ?? "").trim()]);
+    const draft = await openPage(PATTERN_PAGE, {
+      recording: with_({ ...PATTERNS, ...PATTERN_DRAFT, [`GET ${R}/rule-ed-2/draft`]: { ...PATTERN_DRAFT[`GET ${R}/rule-ed-2/draft`], params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200, severity: "high" } } }),
+    });
+    expect(rowsOf(draft)).toContainEqual(["Severity", "High"]);
+    // A draft saved before severity was kept reads Medium, as its alerts were raised.
+    const before = await openPage(PATTERN_PAGE, { recording: with_({ ...PATTERNS, ...PATTERN_DRAFT }) });
+    expect(rowsOf(before)).toContainEqual(["Severity", "Medium"]);
   });
 
   it("RP5 (R117): a pattern rule's new and draft pages say it runs After each load is saved, and offer no schedule", async () => {
