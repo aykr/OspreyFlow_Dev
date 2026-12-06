@@ -47,8 +47,8 @@ class Right(StrEnum):
     # (ADR-129).
     ASK_MODEL = "ask_model"
     RUN_ANALYSIS = "run_analysis"  # I8, Viewer
-    # `propose_link_type` (I9) is retired for `submit_data`: a new link type is a board submission (FC8 part 2;
-    # `RETIRED_RIGHTS`). It guarded no route: the proposal route asks `propose_types`.
+    # `propose_link_type` (I9) is retired to nothing (FC8 part 2; C-2332): it guarded no route (the proposal
+    # route asks `propose_types`), so a stored role naming it gains nothing in its place.
     # ADR-112 Amendment 4 (ADR-145 decision 7): the Analyst's proposed types; a role holding
     # `propose_types` and `accept_types` is refused (`FORBIDDEN_PAIRS`). Its other two drawing
     # rights, `draw_on_boards` (I11) and `promote_to_dataset` (I12), are retired for `submit_data`
@@ -188,9 +188,9 @@ FORBIDDEN_PAIRS: tuple[tuple[Right, Right], ...] = ((R.PROPOSE_TYPES, R.ACCEPT_T
 RETIRED_RIGHTS: dict[str, Right] = {
     "draw_on_boards": R.SUBMIT_DATA,
     "promote_to_dataset": R.SUBMIT_DATA,
-    # FC8 part 2 (the conductor's answers, 15:27 and 22:21): a new link type is a board submission.
-    "propose_link_type": R.SUBMIT_DATA,
 }
+# `propose_link_type` (FC8 part 2) is retired to nothing (C-2332): it guarded no route, so a stored role
+# naming it reads as holding nothing in its place, its name dropped on read as any unknown one is.
 
 #: The roles before ADR-112, each kept to the rights it already conferred, for the transition.
 LEGACY_ROLE_RIGHTS: dict[str, frozenset[Right]] = {

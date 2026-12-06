@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.52** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 2.53** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.53 | 2026-12-06 | Corrects 2.52: a custom role that named Propose a link type gains nothing; grant Submit data if it should submit on boards (C-2332). |
 | 2.52 | 2026-12-06 | The rights table: *Propose link type* (`propose_link_type`) is gone, as a new link type is now drawn on a board and submitted; a custom role made with it reads as holding *Submit data* (FC8 part 2). |
 | 2.51 | 2026-12-06 | The rights table: *Draw on boards* (`draw_on_boards`) and *Promote to dataset* (`promote_to_dataset`) are gone. Drawing on a board needs *Submit data* (`submit_data`), and a custom role made with either reads as holding it (FC8; the owner's R94 and R127 Q3). *Submit data*, *Verify submitted* (`verify_submitted`) and *Merge submitted data* (`merge_submitted`) are in the table, in `roles.ts`'s words. |
 | 2.50 | 2026-12-05 | The rights table: *Work cases* (`work_cases`) and *Read cases* (`read_cases`) in place of `share_case`, and a custom role holding either makes everyone given it an Editor, or a Viewer, of every case of their unit; a case is never given to one person (the owner's ruling R90; ADR-052 Amendment 13). |
