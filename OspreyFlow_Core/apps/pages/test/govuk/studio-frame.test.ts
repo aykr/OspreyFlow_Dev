@@ -42,6 +42,33 @@ const other = (): ReturnType<typeof caseRow> =>
   caseRow({ id: "case-other", name: "Other work", datasets: ["Second dataset"], dataset_ids: ["second-ds"] });
 
 /** The places nav's links, in order. */
+/** The strip's steps (FE9): each one's words, its address (null when its page is not served) and whether it is the open page's. */
+function stepsOf(html: string): { text: string; href: string | null; current: boolean }[] {
+  const nav = /<nav aria-label="Load data, in order">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  return [...nav.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => {
+    const li = m[1] as string;
+    return {
+      text: textOf(li).replace(/\s+/g, " ").trim(),
+      href: /href="([^"]*)"/.exec(li)?.[1]?.replace(/&amp;/g, "&") ?? null,
+      current: /aria-current="step"/.test(li),
+    };
+  });
+}
+
+/** The side navigation's groups and leaves (FE9). */
+function leavesOf(html: string): { heading: string; items: { text: string; href: string | null; current: boolean }[] }[] {
+  const nav = /<nav class="app-side-nav" aria-label="Load data's pages">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const headings = [...nav.matchAll(/<p [^>]*id="side-nav-group-\d+">([^<]*)<\/p>/g)].map((m) => textOf(m[1] as string).trim());
+  const lists = [...nav.matchAll(/<ul [^>]*>([\s\S]*?)<\/ul>/g)].map((m) => m[1] as string);
+  return headings.map((heading, i) => ({
+    heading,
+    items: [...(lists[i] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => {
+      const li = m[1] as string;
+      return { text: textOf(li).trim(), href: /href="([^"]*)"/.exec(li)?.[1]?.replace(/&amp;/g, "&") ?? null, current: /aria-current="page"/.test(li) };
+    }),
+  }));
+}
+
 function tabsOf(html: string): { label: string; attrs: string; href: string }[] {
   const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map((m) => ({
@@ -218,44 +245,61 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(said.text).not.toContain("studio-proposals-reminder");
   });
 
-  it("SF6: the five places are links in order, the open one marked; on the GOV.UK tree a place goes to its GOV.UK page (Releases, since GS3; Sources, since IS5b1) and the others to the workspace's Studio", async () => {
+  it("SF6: the five steps are the strip, in order, each its caption and its page on the same dataset; step 5 waits for its page; the open page's step is marked (FE9)", async () => {
     const w = await make();
-    const res = await w.get(`/studio?dataset=${DATASET}&name=typed-text`);
-    const tabs = tabsOf(res.text);
-    expect(tabs.map((t) => t.label)).toEqual(["1 Model", "2 Sources", "3 Pipelines", "4 Runs", "5 Releases"]);
-    // Model, Sources, Pipelines, Runs and Releases are GOV.UK pages (slices GS1, IS5b1, IS4a, IS5d1 and GS3).
-    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?dataset=${DATASET}`, `/studio/sources?dataset=${DATASET}`, `/studio/pipelines?dataset=${DATASET}`, `/studio/runs?dataset=${DATASET}`, `/studio/releases?dataset=${DATASET}`]);
-    for (const tab of tabs) {
-      expect(tab.attrs).toMatch(/^href="/);
-      expect(tab.attrs).not.toContain("tabindex");
-      expect(tab.attrs).not.toContain("typed-text");
-    }
-    // Model is a page of this tree, so no tab asks the workspace to open on it.
-    expect(tabs.some((t) => t.attrs.includes("data-opens-model"))).toBe(false);
-    // The frame alone has no place open.
-    expect(tabs.some((t) => t.attrs.includes("aria-current"))).toBe(false);
-    expect(textOf(res.text)).toContain("Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.");
+    const frame = await w.get(`/studio?dataset=${DATASET}&name=typed-text`);
+    const steps = stepsOf(frame.text);
+    expect(steps.map((t) => t.text)).toEqual([
+      "1. What a dataset holds Domain model",
+      "2. Connect, map and test Sources and pipelines",
+      "3. Load, undo, promote Runs, releases and lists",
+      "4. From analysts' cases Review submitted data",
+      "5. Where it all came from Provenance report",
+    ]);
+    expect(steps.map((t) => t.href)).toEqual([
+      `/studio/model?dataset=${DATASET}`,
+      `/studio/sources?dataset=${DATASET}`,
+      `/studio/runs?dataset=${DATASET}`,
+      `/studio/runs/promotions?dataset=${DATASET}`,
+      null,
+    ]);
+    expect(frame.text).toContain("Load data, in order:");
+    expect(frame.text).not.toContain("typed-text&");
+    // The frame alone is no step; the old place tabs are gone.
+    expect(steps.filter((t) => t.current)).toHaveLength(0);
+    expect(frame.text).not.toContain('aria-label="Load data places"');
+    const runs = stepsOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text);
+    expect(runs.filter((t) => t.current).map((t) => t.text)).toEqual(["3. Load, undo, promote Runs, releases and lists"]);
   });
 
-  it("SF6: a place that is a GOV.UK page (a throw-away one here) is its tab, marked when open", async () => {
-    const runsFixture: PageModule = {
-      id: "studio-runs",
-      path: "/_fixture/govuk-runs",
-      methods: ["GET"],
-      trees: ["govuk"],
-      place: { area: "studio", id: "runs" },
-      handler: async (req, res) => {
-        const frame = await loadFrame(req, res, { path: "/_fixture/govuk-runs", place: "runs", dataset: one(req.query["dataset"]) });
-        if (frame === "sent") return;
-        res.render("studio/index", context(req, frame, { title: "Ingest Studio" }));
-      },
-    };
-    // The real Runs page (slice IS5d1) is left out, so that the throw-away one may take its place and its id.
-    const w = await make(person(), { pages: [...PAGES.filter((p) => p.id !== "studio-runs"), runsFixture] });
-    const tabs = tabsOf((await w.get(`/_fixture/govuk-runs?dataset=${DATASET}`)).text);
-    expect(tabs[3]?.href).toBe(`/_fixture/govuk-runs?dataset=${DATASET}`);
-    expect(tabs[3]?.attrs).toContain('aria-current="page"');
-    expect(tabs.filter((t) => t.attrs.includes("aria-current"))).toHaveLength(1);
+  it("SF12: the side navigation lists the pages this tree serves, in the prototype's groups, each on the same dataset; the open one marked and not linked; a page not served is not drawn (FE9)", async () => {
+    const w = await make();
+    const leaves = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text);
+    expect(leaves.map((g) => g.heading)).toEqual(["Domain model", "Sources", "Pipelines", "Runs", "Releases", "Lists", "From analysts' cases"]);
+    expect(leaves.flatMap((g) => g.items.map((i) => i.text))).toEqual([
+      "The model: draft and make live", "Proposals and versions",
+      "Sources", "The dataset map", "Connect a source", "Cloud storage and other services",
+      "Pipeline editor", "Test before loading", "Load rules", "Deploy and load now",
+      "Runs", "Held rows",
+      "Releases",
+      "Screening lists",
+      "Promotions from cases", "Drawn merges",
+    ]);
+    const all = leaves.flatMap((g) => g.items);
+    expect(all.filter((i) => i.current).map((i) => i.text)).toEqual(["Runs"]);
+    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}$`));
+    // A page this tree does not serve has no leaf.
+    const fewer = await make(person(), { pages: PAGES.filter((p) => p.id !== "studio-checks") });
+    const names = leavesOf((await fewer.get(`/studio/runs?dataset=${DATASET}`)).text).flatMap((g) => g.items.map((i) => i.text));
+    expect(names).not.toContain("Load rules");
+    expect(names).toContain("Test before loading");
+  });
+
+  it("SF13: the dataset bar says whose datasets they are and that Load data works on a dataset directly, not through a case (FE9)", async () => {
+    const w = await make(person(), {}, [other()]);
+    expect(textOf((await w.get(`/studio?dataset=${DATASET}`)).text)).toContain(
+      "Your unit's datasets. Load data works on a dataset directly, not through a case.",
+    );
   });
 
   it("SF8: the help is a GOV.UK details element in the page: it opens with no navigation and says the person's own roles and rights", async () => {
