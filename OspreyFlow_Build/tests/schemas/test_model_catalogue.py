@@ -1,0 +1,155 @@
+"""ADR-095 Amendment 3 (landing M step 1; the owner's R112 and R129): one model catalogue, shipped with the release
+(`packages/schemas/model_catalogue.yaml`), holds every model a deployment may use, and each job's shipped default. Changing a model
+afterwards is a catalogue entry and a setting; nothing else names one.
+
+Which test fails if it is broken (rule 12):
+- an entry without its pin, its size, its publisher, origin or licence, or with a key nobody reads   -> test_the_reader_refuses_*
+- a job with no model, or a default naming a model that is not catalogued or cannot do that job       -> test_the_reader_refuses_*
+- the catalogue's pins drifting from the licence register's                                          -> test_every_model_is_in_the_register_at_its_pin
+- the shipped defaults not the catalogue's (Ask on its own job, step 1 the extraction model's)         -> test_the_shipped_defaults_are_the_catalogues
+- a setting naming a model outside the catalogue, or one for a job it cannot do                       -> test_a_setting_off_the_catalogue_is_refused,
+                                                                                                         test_a_model_for_a_job_it_cannot_do_is_refused
+- the old tables (`EXTRACTION_MODELS` and its kind) kept as a second list instead of read from here    -> test_the_old_tables_are_the_catalogues
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from schemas.deployment import (
+    EMBEDDING_MODELS,
+    EXTRACTION_MODELS,
+    GPU_EXTRACTION_MODEL,
+    TRANSCRIPTION_MODEL_REVISIONS,
+    VISION_MODELS,
+    ModelsConfig,
+)
+from schemas.model_catalogue import CATALOGUE_PATH, ModelCatalogue, load_catalogue
+from tools.layout import BUILD
+
+JOBS = {"ask", "extraction", "vision", "embedding", "transcription", "conformance", "ci_pipeline"}
+
+
+def _shipped() -> dict:
+    return yaml.safe_load(CATALOGUE_PATH.read_text(encoding="utf-8"))
+
+
+def _read(document: dict) -> ModelCatalogue:
+    return ModelCatalogue.model_validate(document)
+
+
+def test_the_shipped_catalogue_reads_and_names_every_job() -> None:
+    catalogue = load_catalogue()
+    assert catalogue.models, "the catalogue holds no model"
+    assert {job for model in catalogue.models for job in model.jobs} == JOBS
+    # One file, beside its reader, inside the package every image copies whole.
+    assert CATALOGUE_PATH.name == "model_catalogue.yaml"
+    assert CATALOGUE_PATH.parent == Path(__file__).resolve().parents[3] / "OspreyFlow_Core" / "packages" / "schemas"
+
+
+@pytest.mark.parametrize("missing", ["digest", "download_bytes", "publisher", "origin", "licence", "jobs"])
+def test_the_reader_refuses_an_entry_without_a_field(missing: str) -> None:
+    document = _shipped()
+    del document["models"][0][missing]
+    with pytest.raises(ValidationError):
+        _read(document)
+
+
+def test_the_reader_refuses_a_key_nobody_reads() -> None:
+    document = _shipped()
+    document["models"][0]["offered_to_analysts"] = True
+    with pytest.raises(ValidationError):
+        _read(document)
+
+
+def test_the_reader_refuses_a_model_named_twice() -> None:
+    document = _shipped()
+    document["models"].append(dict(document["models"][0]))
+    with pytest.raises(ValidationError, match="names .* twice"):
+        _read(document)
+
+
+def test_the_reader_refuses_a_job_with_no_model() -> None:
+    document = _shipped()
+    document["models"] = [m for m in document["models"] if "vision" not in m["jobs"]]
+    with pytest.raises(ValidationError, match="vision"):
+        _read(document)
+
+
+@pytest.mark.parametrize(
+    ("job", "model", "says"),
+    [
+        ("ask", "not-a-model:1b", "not in the model catalogue"),
+        ("extraction", "moondream:1.8b-v2-q4_K_M", "cannot do extraction"),
+    ],
+)
+def test_the_reader_refuses_a_default_it_cannot_honour(job: str, model: str, says: str) -> None:
+    document = _shipped()
+    document["defaults"][job] = model
+    with pytest.raises(ValidationError, match=says):
+        _read(document)
+
+
+def test_the_reader_refuses_a_gpu_default_that_cannot_extract() -> None:
+    document = _shipped()
+    document["gpu_defaults"]["extraction"] = "all-minilm:22m-l6-v2-fp16"
+    with pytest.raises(ValidationError, match="cannot do extraction"):
+        _read(document)
+
+
+def test_every_model_is_in_the_register_at_its_pin() -> None:
+    """The licence register (`spec/LICENCE_REGISTER.yaml`, the owner's) and the catalogue name each model once, at one pin."""
+    register = yaml.safe_load((BUILD / "spec" / "LICENCE_REGISTER.yaml").read_text(encoding="utf-8"))
+    pins = {row["name"]: (row["pin"], row["licence"]) for row in register["rows"] if row.get("kind") == "weight"}
+    for model in load_catalogue().models:
+        assert model.name in pins, f"{model.name} has no row in the licence register"
+        assert pins[model.name] == (model.digest, model.licence), model.name
+
+
+def test_the_shipped_defaults_are_the_catalogues() -> None:
+    catalogue = load_catalogue()
+    models = ModelsConfig()
+    # Step 1 changes no behaviour: Ask runs on the extraction model, as before (R129 moves it in the swap).
+    assert models.ask == catalogue.defaults["ask"] == catalogue.defaults["extraction"]
+    assert models.extraction == catalogue.defaults["extraction"]
+    assert models.vision == catalogue.defaults["vision"]
+    assert models.embedding == catalogue.defaults["embedding"]
+    assert models.transcription == catalogue.defaults["transcription"]
+    assert GPU_EXTRACTION_MODEL == catalogue.gpu_defaults["extraction"]
+
+
+@pytest.mark.parametrize("field", ["ask", "extraction", "vision", "embedding", "transcription"])
+def test_a_setting_off_the_catalogue_is_refused(field: str) -> None:
+    with pytest.raises(ValidationError, match="not in the model catalogue"):
+        ModelsConfig(**{field: "llama3.1:8b"})
+
+
+@pytest.mark.parametrize(
+    ("field", "model"),
+    [
+        ("ask", "all-minilm:22m-l6-v2-fp16"),
+        ("extraction", "moondream:1.8b-v2-q4_K_M"),
+        ("vision", "qwen2.5:7b-instruct"),
+        ("extraction", "qwen2.5:0.5b-instruct"),
+        ("extraction", "smollm2:360m"),
+    ],
+)
+def test_a_model_for_a_job_it_cannot_do_is_refused(field: str, model: str) -> None:
+    with pytest.raises(ValidationError, match=f"cannot do {field}"):
+        ModelsConfig(**{field: model})
+
+
+def test_the_old_tables_are_the_catalogues() -> None:
+    catalogue = load_catalogue()
+
+    def pins(job: str) -> dict[str, str]:
+        return {m.name: m.digest for m in catalogue.models if job in m.jobs}
+
+    assert EXTRACTION_MODELS == pins("extraction")
+    assert VISION_MODELS == pins("vision")
+    assert EMBEDDING_MODELS == pins("embedding")
+    assert TRANSCRIPTION_MODEL_REVISIONS == pins("transcription")
