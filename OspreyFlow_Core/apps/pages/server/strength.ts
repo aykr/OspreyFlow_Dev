@@ -288,7 +288,13 @@ async function formReads(conduit: Conduit, caseId: string, state: FormState, res
   if (reads.ontology === undefined) return void draw(res, 502, { kind: "unreadable" });
   if (state.when === "dataset") {
     const listing = await ask(conduit, { path: v1("investigations") });
-    const datasets = listing?.status === 200 ? readDatasets(listing.json) : undefined;
+    // R109 (the adviser's answer of 6 December, 13:05, point 2): for the case's own influencers, only the case's own datasets; for the
+    // installation's set, those of the reader's own cases, as before.
+    const listed =
+      listing?.status === 200 && state.add === "case" && Array.isArray(listing.json)
+        ? (listing.json as unknown[]).filter((c) => typeof c === "object" && c !== null && (c as Record<string, unknown>)["id"] === caseId)
+        : listing?.json;
+    const datasets = listing?.status === 200 ? readDatasets(listed) : undefined;
     if (datasets === undefined) return void draw(res, 502, { kind: "unreadable" });
     reads.datasets = datasets;
   }
@@ -435,6 +441,8 @@ function drawForm(res: Response, status: number, caseId: string, state: FormStat
       typedValues: property?.values ? "" : state.values.join("\n"),
       dataset: state.when === "dataset",
       datasets: reads.datasets.map((d) => ({ value: d.id, label: d.name, checked: state.datasets.includes(d.id) })),
+      // R109: the case's own influencer on a case that reads one dataset asks nothing: that dataset, said and carried.
+      onlyDataset: state.add === "case" && reads.datasets.length === 1 ? reads.datasets[0] : undefined,
       links: [
         ...(ontology?.links ?? []).map((l) => ({ value: l.name, label: l.label, checked: state.types.includes(l.name) })),
         { value: SHARED_VALUE, label: FORM_WORDS.sharedValue, checked: state.types.includes(SHARED_VALUE) },

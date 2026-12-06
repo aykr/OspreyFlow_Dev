@@ -245,6 +245,8 @@ export const FORM_WORDS = {
   values: "Values that trigger it",
   valuesTyped: "Values that trigger it, one on each line (at most 20)",
   datasets: "Datasets it is in",
+  /** R109: the case's own influencer, on a case that reads one dataset. */
+  onlyDataset: (name: string): string => `It applies to this case's dataset, ${name}.`,
   linkTypes: "Link types it changes",
   sharedValue: "A pair linked through a shared value",
   how: "How it changes the strength",
