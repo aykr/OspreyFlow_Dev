@@ -1120,6 +1120,15 @@ from .run_source import (
     identify,
     refuse_files_changed_since_test,
 )
+from .saved_result_service import (
+    CiteResultBody,
+    ResultRunners,
+    SavedResultList,
+    SavedResultService,
+    SavedResultView,
+    SaveResultBody,
+)
+from .saved_results import SavedResultStore
 from .scheduler import (
     DEFAULT_TIMEZONE,
     ScheduleExecutor,
@@ -1432,6 +1441,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # id (R97 Decision 3), once; one saved afterwards is folded by its route.
     dossier_store = await DossierStore.connect(config.postgres.dsn)
     await dossier_store.fold_judgements()
+    # FS3: saved results, kept with their inputs, cited in dossiers.
+    saved_result_store = await SavedResultStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
     link_type_store = await LinkTypeProposalStore.connect(config.postgres.dsn)
     suppression_marks = await SuppressionMarkStore.connect(config.postgres.dsn)
@@ -1590,6 +1601,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.case_brief = CaseBriefService(case_brief_store, brief_titles)
     # R96, R97 (FS2): the dossiers, each as its reader may read it (`dossier_service.py`). People
     # are named by the directory the lifespan sets further on.
+    # FS3: the saved results, read as each reader may read them; a save brings its own analyses
+    # (`get_result_runners`).
+    app.state.saved_results = SavedResultService(
+        saved_result_store,
+        graph,
+        handling_scheme,
+        names=lambda who: app.state.principal_names.display_names(who),
+    )
     app.state.dossiers = DossierService(
         dossier_store,
         graph,
@@ -1597,6 +1616,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yardstick.labels(),
         questions=lambda case_id: _question_ids(case_purpose_store, case_id),
         names=lambda who: app.state.principal_names.display_names(who),
+        results=app.state.saved_results.readable,
     )
     # R97 (FS5, swapped by FS2): a question's dossiers resolve through the dossiers, each as its
     # reader may read it; an assessment named before FS2 is a dossier with its id (folded above).
@@ -1940,6 +1960,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await case_brief_store.close()
         await case_purpose_store.close()
         await dossier_store.close()
+        await saved_result_store.close()
         await link_changes_store.close()
         await link_type_store.close()
         await gaps_store.close()
@@ -2890,6 +2911,14 @@ OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 CasePurposeDep = Annotated[CasePurposeService, Depends(get_case_purpose)]
 DossiersDep = Annotated[DossierService, Depends(get_dossiers)]
+
+
+def get_saved_results(request: Request) -> SavedResultService:
+    """FS3. Set by the lifespan; a test app overrides it."""
+    return request.app.state.saved_results  # type: ignore[no-any-return]
+
+
+SavedResultsDep = Annotated[SavedResultService, Depends(get_saved_results)]
 
 
 def get_document_content(request: Request) -> DocumentContentService:
@@ -9935,6 +9964,126 @@ async def restore_dossier_route(
     await _dossier_changed(
         audit, principal, investigation.id, "dossier_restore", dossier_id=dossier_id,
         version=body.version,
+    )  # fmt: skip
+    return held
+
+
+# --- saved results (R96, R97; FS3) ----------------------------------------------------------
+#
+# Read at Viewer with `investigate`; saved, and cited in a dossier, at Editor with
+# `record_assessment`. The answer is computed here, as the person, by the analysis's own function
+# (`get_result_runners`), never taken from the request. Each save is audited by id.
+
+
+def get_result_runners(
+    investigation: InvestigationEditorDep,
+    graph: GraphDep,
+    jobs: JobsDep,
+    trends: TrendStoreDep,
+    ontology: OntologyDep,
+    analytics: AnalyticsDep,
+    investigations: InvestigationsDep,
+    audit: AuditDep,
+    working_set: WorkingSetDep,
+    handling_scheme: HandlingSchemeDep,
+    typology_rules: TypologyRulesDep,
+) -> ResultRunners:
+    """The three analyses for this case, each as its own route runs it: How are these connected
+    (`find_connections`), a query (`run_pattern`, its conditions checked first), a saved trend's
+    figures (`_trend_figures`)."""
+
+    async def connections(case_id: str, req: ConnectionsRequest, who: Principal) -> Connections:
+        return await connections_module.find_connections(graph, req, who)
+
+    async def query(case_id: str, pattern: PatternQuery, who: Principal) -> PatternRunAccepted:
+        check_pattern_conditions(pattern, ontology)
+        return await run_pattern(pattern, graph=graph, principal=who, jobs=jobs)
+
+    async def trend(case_id: str, trend_id: str, who: Principal) -> TrendFigures | None:
+        saved = await trends.get(case_id, trend_id)
+        if saved is None:
+            return None
+        return await _trend_figures(
+            saved, investigation, who, ontology, analytics, investigations, audit, working_set,
+            handling_scheme, typology_rules,
+        )  # fmt: skip
+
+    return ResultRunners(connections=connections, query=query, trend=trend)
+
+
+ResultRunnersDep = Annotated[ResultRunners, Depends(get_result_runners)]
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/results",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def list_results_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, results: SavedResultsDep
+) -> SavedResultList:
+    """The case's saved results this reader may read, all of each."""
+    return SavedResultList(results=await results.list_results(investigation.id, principal))
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/results/{result_id}",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def read_result_route(
+    investigation: InvestigationViewerDep,
+    result_id: str,
+    principal: PrincipalDep,
+    results: SavedResultsDep,
+) -> SavedResultView:
+    """One saved result, with what was asked and what was found."""
+    return await results.read(investigation.id, result_id, principal)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/results",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_right(Right.RECORD_ASSESSMENT))],
+)
+async def save_result_route(
+    investigation: InvestigationEditorDep,
+    body: SaveResultBody,
+    principal: PrincipalDep,
+    results: SavedResultsDep,
+    runners: ResultRunnersDep,
+    audit: AuditDep,
+) -> SavedResultView:
+    """Save a result: the question only; the answer is computed here as the person."""
+    saved = await results.using(runners).save(investigation.id, principal, body)
+    await audit.record(
+        principal=principal,
+        action="result_save",
+        investigation_id=investigation.id,
+        resolved_query={"result_id": saved.id, "kind": saved.kind},
+        result_cardinality=1,
+    )
+    return saved
+
+
+@app.post(
+    _DOSSIER + "/results",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=_CHANGE_DOSSIERS,
+)
+async def cite_result_route(
+    investigation: InvestigationEditorDep,
+    dossier_id: str,
+    body: CiteResultBody,
+    principal: PrincipalDep,
+    dossiers: DossiersDep,
+    audit: AuditDep,
+) -> DossierView:
+    """A saved result of this case the person may read, cited for or against."""
+    held = await dossiers.cite_result(
+        investigation.id, dossier_id, principal, body.result_id, body.side, body.comment
+    )
+    await _dossier_changed(
+        audit, principal, investigation.id, "dossier_cite_result", dossier_id=dossier_id,
+        result_id=body.result_id,
     )  # fmt: skip
     return held
 

@@ -61,8 +61,8 @@ from .test_case_brief_routes import (
     _Valkey,
     _Working,
 )
-from .test_dossier_service import SECRET_SOURCE, VANCE, _Graph
-from .test_saved_result_service import OKAFOR, PRYCE, WING, _Analyses
+from .test_dossier_service import SECRET_SOURCE, _Graph
+from .test_saved_result_service import OKAFOR, PRYCE, VANCE, WING, _Analyses
 
 C = "/v1/investigations/inv-1"
 CLEARED = EDITOR.model_copy(update={"clearance": "SECRET"})

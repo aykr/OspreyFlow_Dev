@@ -16,10 +16,11 @@ A result failing either is not there for this reader, and refused as absent when
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from conduit_common.identity import new_id as make_id
 from ontology.handling import HandlingScheme
@@ -62,6 +63,13 @@ class ResultTooLargeError(DossierError):
         )
 
 
+class ResultQuestionMissingError(DossierError):
+    error = "result_question_missing"
+
+    def __init__(self) -> None:
+        super().__init__("Say what was asked: the two items, the query, or the trend.")
+
+
 class SavedResultView(BaseModel):
     id: str
     kind: ResultKind
@@ -81,7 +89,10 @@ class SavedResultList(BaseModel):
 
 class SaveResultBody(BaseModel):
     """One of three: a "How are these connected?" question, a query with its title, or a saved
-    trend. The answer is computed as the person saving it, never sent."""
+    trend. The answer is computed as the person saving it, never sent: `extra="forbid"`, so a body
+    carrying what was found is refused, not ignored."""
+
+    model_config = ConfigDict(extra="forbid")
 
     kind: ResultKind
     connections: ConnectionsRequest | None = None
@@ -92,7 +103,7 @@ class SaveResultBody(BaseModel):
 
 class CiteResultBody(BaseModel):
     result_id: str
-    side: str
+    side: Literal["for", "against"]
     comment: str = ""
 
 
@@ -104,6 +115,20 @@ Names = Callable[[Iterable[str]], Awaitable[dict[str, str]]]
 
 async def _no_names(_who: Iterable[str]) -> dict[str, str]:
     return {}
+
+
+@dataclass(frozen=True)
+class ResultRunners:
+    """The three analyses, as their own routes run them, for one case and one person's request
+    (`app.py`'s `get_result_runners`)."""
+
+    connections: ConnectionsRun
+    query: QueryRun
+    trend: TrendRun
+
+
+async def _not_here(*_args: object) -> Any:
+    raise RuntimeError("no analysis is given to this service: use `using(runners)` to save")
 
 
 def _listed(names: list[str]) -> str:
@@ -121,9 +146,9 @@ class SavedResultService:
         graph: GraphPort,
         scheme: HandlingScheme,
         *,
-        connections: ConnectionsRun,
-        query: QueryRun,
-        trend: TrendRun,
+        connections: ConnectionsRun = _not_here,
+        query: QueryRun = _not_here,
+        trend: TrendRun = _not_here,
         names: Names = _no_names,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_id: Callable[[], str] = make_id,
@@ -137,6 +162,26 @@ class SavedResultService:
         self._names = names
         self._now = now
         self._new_id = new_id
+
+    def using(self, runners: ResultRunners) -> SavedResultService:
+        """The same store and rules, saving with this request's analyses."""
+        return SavedResultService(
+            self.store, self._graph, self._scheme, connections=runners.connections,
+            query=runners.query, trend=runners.trend, names=self._names, now=self._now,
+            new_id=self._new_id,
+        )  # fmt: skip
+
+    async def save(
+        self, case_id: str, principal: Principal, body: SaveResultBody
+    ) -> SavedResultView:
+        """The route's one door: each kind with its own question, or refused in words."""
+        if body.kind == "connections" and body.connections is not None:
+            return await self.save_connections(case_id, principal, body.connections)
+        if body.kind == "query" and body.query is not None:
+            return await self.save_query(case_id, principal, body.query, body.title or "")
+        if body.kind == "trend" and body.trend_id:
+            return await self.save_trend(case_id, principal, body.trend_id)
+        raise ResultQuestionMissingError
 
     # --- reading --------------------------------------------------------------------------
 
@@ -273,6 +318,8 @@ class SavedResultService:
 
 __all__ = [
     "CiteResultBody",
+    "ResultQuestionMissingError",
+    "ResultRunners",
     "ResultNotFoundError",
     "ResultTooLargeError",
     "SaveResultBody",
