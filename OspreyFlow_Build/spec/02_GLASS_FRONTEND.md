@@ -731,9 +731,9 @@ never merged) and *Delete…*, which shows its dry run's words (what would go, n
 asks once; the delete then says it in words, with no count. Under the GOV.UK brand the lists are summary lists, the ticks
 GOV.UK checkboxes, statuses GOV.UK tags, the table a GOV.UK table and a refusal an error summary.
 
-Proved by keyboard in `keyboard/boards.spec.ts` (`promote-drawn-items-by-keyboard`,
-`close-the-promotion-sheet-by-escape`) and `keyboard/promotions.spec.ts` (`PROMOTION_ACTIONS`); axe
-scans the sheet, the Studio list, its details and rejection, the merge sheet and the delete question in
+Proved by keyboard in `keyboard/promotions.spec.ts` (`PROMOTION_ACTIONS`; the board's promotion by
+keyboard and its sheet's Escape went with the sheet, FC8); axe
+scans the Studio list, its details and rejection, the merge sheet and the delete question in
 dark, light and GOV.UK.
 
 ### 2.0c The search results page (ADR-145 Amendment 15 Part A; the owner's navigation decision of 13 November 2026)
