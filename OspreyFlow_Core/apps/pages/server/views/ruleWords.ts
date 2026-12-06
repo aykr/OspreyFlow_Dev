@@ -180,7 +180,7 @@ export function paramsWords(params: Fields): string {
     case "sentence":
       return sentenceWords(params["sentence"] as Fields);
     case "pattern":
-      return `matches of the drawn pattern (a pattern saved in the Query builder), up to ${n("max_matches")} nodes, after each load`;
+      return `matches of the drawn pattern (a pattern saved in the Query builder), up to ${n("max_matches")} items`;
     default:
       return `value back where it started in ${n("max_hops")} movements or fewer, within ${n("window_days")} day(s)`;
   }
@@ -198,6 +198,8 @@ function runsWords(rule: Fields): string {
     const budget = isNumber(rule["budget_ms"]) ? rule["budget_ms"] : 5000;
     return `Judges each load before it commits (budget ${budget.toLocaleString("en-GB")} ms; held if it cannot judge)`;
   }
+  // R117 (ADR-146 Amendment 9): a pattern rule runs after each load is saved, in the draft's own words, and has no schedule.
+  if ((rule["params"] as Fields | undefined)?.["typology"] === "pattern") return "After each load is saved";
   return "Runs after each load commits";
 }
 
