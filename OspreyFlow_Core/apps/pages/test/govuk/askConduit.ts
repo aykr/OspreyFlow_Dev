@@ -186,6 +186,9 @@ export interface Call {
   body: string;
 }
 
+/** PV-ASK: the deployment's own model, offered for Ask the case (`OfferedEngine`, `packages/schemas/model.py`). */
+export const LOCAL_ENGINE = { name: "local", label: "The deployment’s own model", roles: ["extraction"], default_for: ["extraction"], privacy_contract: false, available: true, reason: null };
+
 export interface AskConduitOptions {
   /** The bearer token of each signed-in reader, by the world's name for them. */
   readers: { token: string; key: string }[];
@@ -196,6 +199,8 @@ export interface AskConduitOptions {
   rights_no_answer?: boolean;
   list_answer?: Canned;
   list_no_answer?: boolean;
+  /** PV-ASK: the case's engines (`GET /v1/investigations/{id}/models/engines`) in place of the one local engine for Ask. */
+  engines_answer?: Canned;
   /** What a question that passes every gate is answered in place of `asking.answer` (a model's refusal, say). */
   ask_answer?: Canned;
   ask_no_answer?: boolean;
@@ -284,6 +289,11 @@ export async function askConduit(options: AskConduitOptions): Promise<AskConduit
     if (query.getAll("view_id").length > 1) return send(500, { detail: "the fixture Conduit does not model a view's id given twice" });
     const viewId = query.get("view_id") ?? undefined;
     if (review) return answerReview(req, res, method, review[1] as string, review[2] as string, review[3] as "accept" | "reject", viewId, send);
+    // PV-ASK: the case's engines, as the route answers any Viewer of the case: one local engine for Ask (`extraction`) unless told.
+    if (/^\/v1\/investigations\/[^/]+\/models\/engines$/.test(path)) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      return canned(options.engines_answer, undefined, () => send(200, { engines: [LOCAL_ENGINE] }));
+    }
     const viewsList = /^\/v1\/investigations\/([^/]+)\/views$/.exec(path);
     if (viewsList && method === "GET") return answerViews(req, res, viewsList[1] as string, send);
     // An answer's two writes (slice GA1e): the add, and a save of a view (the views' list answers GET and POST alone).

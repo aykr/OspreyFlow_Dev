@@ -48,6 +48,10 @@ export const ASK_BESIDE_WORDS = {
   whole: "The whole conversation, on the Ask page",
   show: "Show on the graph",
   askButton: "Ask",
+  // PV-ASK (the owner, 6 December): where the question's form is not offered, why, in words; never nothing.
+  mayUnread: "Whether you may ask questions here could not be read just now, so the question box is not shown. Nothing has changed. Try again in a few minutes.",
+  modelUnread: "Whether an AI model is set up for this case could not be read just now, so the question box is not shown. Try again in a few minutes.",
+  noModel: "No AI model is set up that may read this case, so a question cannot be answered here yet. An administrator sets one up in Settings, under Models.",
 } as const;
 
 export const ASK_WORDS = {

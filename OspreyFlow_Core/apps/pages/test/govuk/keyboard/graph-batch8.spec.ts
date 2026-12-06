@@ -11,6 +11,8 @@
 //  - a drag across the strip not choosing the span under it (the page opened at the span's address, the span said)   -> B8P1
 //  - a drag across the grid not choosing the cells under it                                                          -> B8P2
 //  - the case bar's About this case not reached by Tab from the graph, or Enter not opening the case's page (R54)      -> B8K6
+//  - Ask leaving the side column hidden or its panel folded, focus not on the question, or the question not reading
+//    the graph (PV-ASK)                                                                                               -> B8K7
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -186,6 +188,37 @@ test("B8K5: Ask beside the graph by keyboard: the bar's Ask opens it in the side
       await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&ask=open`));
       await expect(page.locator(READY)).toHaveCount(1);
       expect(server.askCalls.some((c) => c.method === "POST" && c.url.split("?")[0] === `/v1/investigations/${CASE}/questions`)).toBe(true);
+    },
+    { snapshots: [WORLD], level: "editor", routeLevel: "editor", rights: ["investigate", "ask_model", "extract_files"], ask: askWorld(), world: { around: {} } as ExpandWorld, histogram: HISTOGRAM },
+  );
+});
+
+// PV-ASK (the owner, 6 December ~12:05; rule 13): with the side column hidden and the panel holding Ask folded, the bar's Ask opens
+// the column, unfolds the panel and puts focus on the question, which is sent by Enter as Everything on the graph.
+test("B8K7: Ask with the side column hidden and its panel folded: the column opens, the panel unfolds, focus is on the question; sent by Enter, it reads the graph", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, GRAPH);
+      await expect(page.locator(READY)).toHaveCount(1);
+      await tabTo(page, page.locator('[data-panel-slot="inspector"] [data-action="toggle-fold"]'));
+      await page.keyboard.press("Enter");
+      await expect(page.locator('[data-panel-slot="inspector"]')).toHaveAttribute("data-folded", "true");
+      await tabTo(page, page.getByRole("button", { name: "Hide the side column" }));
+      await page.keyboard.press("Enter");
+      await expect(page.locator('[data-panel-frame="side"]')).toHaveAttribute("data-panel-mode", "collapsed");
+      await tabTo(page, page.getByRole("button", { name: "Ask AI about this case" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/ask=open/);
+      await expect(page.locator('[data-panel-frame="side"]')).toHaveAttribute("data-panel-mode", "normal");
+      await expect(page.locator("#graph-ask")).toBeVisible();
+      await expect(page.getByLabel("Your question")).toBeFocused();
+      await page.keyboard.type("Who is connected to Northgate Supplies?");
+      await tabTo(page, page.locator("#graph-ask").getByRole("button", { name: "Ask", exact: true }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&ask=open`));
+      const asked = server.askCalls.filter((c) => c.method === "POST" && c.url.split("?")[0] === `/v1/investigations/${CASE}/questions`);
+      expect(asked.map((c) => JSON.parse(c.body))).toEqual([{ question: "Who is connected to Northgate Supplies?", read_from: "graph" }]);
     },
     { snapshots: [WORLD], level: "editor", routeLevel: "editor", rights: ["investigate", "ask_model", "extract_files"], ask: askWorld(), world: { around: {} } as ExpandWorld, histogram: HISTOGRAM },
   );
