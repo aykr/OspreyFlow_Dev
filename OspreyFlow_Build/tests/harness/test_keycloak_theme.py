@@ -347,8 +347,17 @@ def test_the_wordmark_splits_on_weight_alone_and_still_reads_as_the_realm_name()
     assert match is not None
     # One element: the header is a flex row, so a bare `<b>Osprey</b>Flow` made two flex items with
     # the lockup's gap between them — "Osprey  Flow" on the live page (found at ADR-115 E2).
-    assert match.group(1) == '<span class="osprey-wordmark"><b>Osprey</b>Flow</span>'
-    assert re.sub(r"<[^>]+>", "", match.group(1)) == DISPLAY_NAME
+    # FC17 part 3 (R102): the wordmark is the picture, hidden from a screen reader, and what is read
+    # is the realm's display name (`{0}`), the service's name; the hidden name is taken out of the
+    # flex row by its own rule (`position: absolute`), so the lockup is still one item.
+    assert match.group(1) == (
+        '<span class="osprey-wordmark"><span aria-hidden="true"><b>Osprey</b>Flow</span>'
+        '<span class="osprey-visually-hidden">{0}</span></span>'
+    )
+    shown = re.search(r'<span aria-hidden="true">(.*?)</span>', match.group(1))
+    assert shown is not None and re.sub(r"<[^>]+>", "", shown.group(1)) == DISPLAY_NAME
+    hidden = re.search(r"\.osprey-visually-hidden\s*\{([^}]*)\}", _own_rules())
+    assert hidden is not None and "position: absolute" in hidden.group(1)
     own = _own_rules()
     bold = re.search(r"#kc-header-wrapper b\s*\{([^}]*)\}", own)
     assert bold is not None

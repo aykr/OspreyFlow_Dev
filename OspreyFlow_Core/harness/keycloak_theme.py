@@ -74,11 +74,16 @@ scripts=js/osprey-theme.js js/osprey-sign-in.js
 """
 
 #: The header's wordmark. The brand splits the compound on weight alone (Osprey 700, Flow 400), so
-#: Keycloak's header message, which it prints unescaped, carries one bold element. Its text is still
-#: the realm's display name, which is what a screen reader reads.
+#: Keycloak's header message, which it prints unescaped, carries one bold element.
 #: One element, because the header is a flex row: bare text beside the `<b>` would be a second flex
 #: item with the lockup's gap before it ("Osprey  Flow", seen live at ADR-115 E2).
-_WORDMARK_HTML = '<span class="osprey-wordmark"><b>Osprey</b>Flow</span>'
+#: FC17 part 3 (R102; the adviser's answer of 6 December 2026): the wordmark is the picture, hidden
+#: from a screen reader, and what is read is the realm's display name, Keycloak's `{0}` in this
+#: message, which is the service's name (`realm.realm_display_name`), a later change included.
+_WORDMARK_HTML = (
+    '<span class="osprey-wordmark"><span aria-hidden="true"><b>Osprey</b>Flow</span>'
+    '<span class="osprey-visually-hidden">{0}</span></span>'
+)
 
 _INSTRUCTION = (
     "For OspreyFlow accounts only. If you sign in through your organisation, reset your password "
@@ -336,6 +341,11 @@ a:hover { color: var(--brass-hover); }
   background: var(--surface-raised); border: 1px solid var(--border);
   border-radius: var(--r-control);
   color: var(--text-primary); font: 600 var(--fs-13) / var(--lh-13) var(--ui);
+}
+/* FC17 part 3: the realm's name beside the wordmark, read and not shown. */
+.osprey-visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; margin: 0; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 """
 
