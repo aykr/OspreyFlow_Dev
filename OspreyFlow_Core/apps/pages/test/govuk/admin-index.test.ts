@@ -229,10 +229,19 @@ function expectedCards(rights: string[]): Cards {
 // ------------------------------------------------------------------------------------------------ the index
 
 describe("the Admin index (the govuk tree)", () => {
-  it("AX17: a section page is the prototype's frame: ‹ Admin first, its group as a small caption, its own one heading, and no section list (the 6 December prototype)", async () => {
+  it("AX17: a section page is the prototype's frame: Where you are: Admin › its section, ‹ Admin first, its group as a small caption, its own one heading, and no section list (the 6 December prototype)", async () => {
     const w = await world();
-    const frame = adminFrameOf((await getAs(w, PEOPLE)).text);
+    const html = (await getAs(w, PEOPLE)).text;
+    const frame = adminFrameOf(html);
     expect(frame).toEqual({ back: { text: "Admin", href: "/admin" }, caption: "People and access", h1: "People", sectionList: false });
+    // "Where you are: Admin › People", Admin a link to the index and the section the last crumb (the conductor's 07:21 order).
+    const where = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "";
+    expect(where).toMatch(/<a href="\/admin">Admin<\/a>/);
+    expect(textOf(where).replace(/\s+/g, " ").trim()).toBe("Where you are: Admin › , People");
+    // The index itself is where the person is: Admin alone, not a link.
+    const index = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec((await getAs(w, INDEX)).text)?.[1] ?? "";
+    expect(textOf(index).replace(/\s+/g, " ").trim()).toBe("Where you are: Admin");
+    expect(index).not.toContain("<a ");
   });
 
   it("AX18: every section this world serves has the same frame, its group's caption and its heading without \"Admin:\"", async () => {
