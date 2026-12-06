@@ -141,6 +141,11 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(radiosOf(place, "classification")).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);
     expect(place.indexOf('name="classification"')).toBeLessThan(place.indexOf('name="handling_code"'));
     expect(place.indexOf('name="handling_code"')).toBeLessThan(place.indexOf('name="legal_basis"'));
+    // The leaf's own heading, as the prototype draws it (the leaves review's S1, found in the pairs): the page is "Markings and
+    // handling codes", the source named under it, and "Edit governance" is not said, once or twice.
+    expect(textOf(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Markings and handling codes");
+    expect(textOf(/<h2 class="govuk-heading-l">([\s\S]*?)<\/h2>/.exec(place)?.[1] ?? "")).toBe("Call records 2026");
+    expect(res.text).not.toContain("Edit governance");
     // The leaves review's S4: the prototype's own words over the form, now true (ADR-140 Amendment 28).
     expect(textOf(place)).toContain(
       "Every item a pipeline loads gets a marking, and handling codes where needed. You can only set what is within your own clearance and codes.",
