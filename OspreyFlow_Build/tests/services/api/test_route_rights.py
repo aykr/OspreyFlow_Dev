@@ -661,8 +661,8 @@ def test_every_right_guards_at_least_one_route() -> None:
                # Superseded at L3.5 by `propose_types` (ADR-112 Amendment 4); its removal from
                # the rights and the role screens is the orchestrator's (case-b's report).
                "propose_link_type",
-               # R90: `read_cases` opens the case reads `require_case_read` marks, beside
-               # `investigate` (their `required_right`); `test_reports_viewer_case_reads.py`.
+               # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
+               # no route names it: what it opens is by the case's level, not a route's right.
                "read_cases"}  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet

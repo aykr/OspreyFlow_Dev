@@ -953,9 +953,7 @@ def rights_problems(data: dict[str, Any]) -> list[str]:
         if gate != level:
             found.append(f"{name} asks the case at {gate}, not {level}")
         decorators = " ".join(ast.unparse(d) for d in node.decorator_list)
-        # R90: a case's read asks INVESTIGATE or READ_CASES (`require_case_read`), the Reports viewer's way to read every case of its unit.
-        reads_the_case = right == "INVESTIGATE" and "Depends(require_case_read())" in decorators
-        if f"require_right(Right.{right})" not in decorators and not reads_the_case:
+        if f"require_right(Right.{right})" not in decorators:
             found.append(f"{name} does not ask the right {right}")
     return found
 

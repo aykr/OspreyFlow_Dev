@@ -2957,28 +2957,6 @@ def require_right(right: Right) -> Any:
 CASE_GRAPH_READS: list[Any] = []
 
 
-def require_case_read() -> Any:
-    """R90 (ADR-112 Amendment 9): a case read a Reports viewer opens, the case's views and what
-    they rest on: `investigate` (I1), or `read_cases`. The case's own level still applies, and
-    `read_cases` gives Viewer and nothing more, so no write opens to it; a read that is a drawing
-    aid, a rule-writing aid or part of how additions reach a dataset keeps `investigate` alone.
-    `required_right` is `investigate`, what `test_route_rights.py` reads; `also_by` is the case
-    read right, what `test_reports_viewer_case_reads.py` reads."""
-
-    async def _dependency(principal: PrincipalDep) -> Principal:
-        held = rights_for(principal.roles)
-        if Right.INVESTIGATE not in held and Right.READ_CASES not in held:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail={"error": "right_required", "right": Right.INVESTIGATE.value},
-            )
-        return principal
-
-    _dependency.required_right = Right.INVESTIGATE  # type: ignore[attr-defined]
-    _dependency.also_by = Right.READ_CASES  # type: ignore[attr-defined]
-    return _dependency
-
-
 def refuse_override_without_the_right(
     principal: Principal, body: ExportRequest | PackExportRequest
 ) -> None:

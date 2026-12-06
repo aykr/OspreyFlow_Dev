@@ -6,8 +6,7 @@ is (`test_investigation_levels.NEEDS`), so a route added later is classed here o
 Each invariant and the case that fails without it:
 - every case read a Reports viewer opens answers them past both gates: neither a refusal nor the
   missing case's answer (`test_a_reports_viewer_opens_every_case_read_meant_for_them`). The reads
-  they open are the Viewer routes whose right is `read_cases` (`require_case_read`'s `also_by`),
-  one they hold, or none;
+  they open are the Viewer routes whose right is one they hold, or none (R100, ADR-112 Amendment 10);
 - every other case route refuses them 403, every write among them, whatever its level
   (`test_a_reports_viewer_is_refused_every_other_case_route`);
 - another unit's Reports viewer gets, on every read a Reports viewer opens, exactly the answer a
@@ -56,9 +55,6 @@ def _opened(route: APIRoute) -> bool:
 
     if any(d.call is require_rules_place for d in route.dependant.dependencies):
         return False
-    needs = [getattr(d.call, "also_by", None) for d in route.dependant.dependencies]
-    if Right.READ_CASES in needs:
-        return True
     right = ROUTE_RIGHTS[route.endpoint.__name__]
     return right is None or Right(right) in REPORTS_VIEWER
 
