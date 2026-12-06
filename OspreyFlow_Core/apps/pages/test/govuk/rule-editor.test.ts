@@ -18,6 +18,8 @@
  *  - a link not chosen from the subject's own link types, or sent with its blanks missing                         -> RL1, RL2
  *  - a screening list offered that the dataset may not read, or for a subject that is not screened               -> RL3
  *  - a link's removal taking anything else with it                                                               -> RL4
+ *  - an area's corners sent malformed, too few or too many, or off the globe; its link type not one to a Location -> RA1, RA2
+ *  - a saved area lost when its page is opened again                                                               -> RA3
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -95,7 +97,7 @@ describe("the rule editor's conditions and count, one at a time on a draft (R113
     }
     const counting = await openPage(COUNT, { recording: REC });
     // Only the dated links that touch the subject can be counted.
-    expect(Array.from(doc(counting.html).querySelectorAll("input[name=link]")).map((i) => i.getAttribute("value"))).toEqual(["called"]);
+    expect(Array.from(doc(counting.html).querySelectorAll("input[name=link]")).map((i) => i.getAttribute("value"))).toEqual(["called", "present_at"]);
     for (const [fields, field] of [
       [{ link: "called", at_least: "1", days: "14" }, "at_least"],
       [{ link: "called", at_least: "3", days: "400" }, "days"],
@@ -197,11 +199,11 @@ describe("the rule's one link, on its own pages (R113, part 2)", () => {
     expect(page.text).toContain("No link: the item alone is enough.");
     const kinds = await follow(page, "Add a link");
     expect(kinds.url).toBe(LINK);
-    expect(Array.from(doc(kinds.html).querySelectorAll("input[name=kind]")).map((i) => i.getAttribute("value"))).toEqual(["linked", "within_steps", "on_hotlist", "on_screening_list"]);
+    expect(Array.from(doc(kinds.html).querySelectorAll("input[name=kind]")).map((i) => i.getAttribute("value"))).toEqual(["linked", "at_location", "within_steps", "on_hotlist", "on_screening_list"]);
     await checkPage(kinds);
     const linked = await submit(kinds, { button: "Continue" }, { kind: "linked" });
     expect(linked.url).toBe(`${DRAFT}&link=linked`);
-    expect(Array.from(doc(linked.html).querySelectorAll("input[name=link_type]")).map((i) => i.getAttribute("value"))).toEqual(["called", "owns"]);
+    expect(Array.from(doc(linked.html).querySelectorAll("input[name=link_type]")).map((i) => i.getAttribute("value"))).toEqual(["called", "owns", "present_at"]);
     await checkPage(linked);
     const set = await submit(linked, { button: "Set the link" }, { link_type: "owns" });
     expect(set.url).toBe(`${DRAFT}&done=saved`);
@@ -239,5 +241,58 @@ describe("the rule's one link, on its own pages (R113, part 2)", () => {
     const removed = await submit(page, { button: "Remove the link" }, {});
     expect(puts(removed)[0]?.sentence["relationship"]).toBeNull();
     expect(puts(removed)[0]?.sentence["conditions"]).toEqual(SAVED_SENTENCE["conditions"]);
+  });
+});
+
+describe("a drawn area: present at a place inside it (R113, part 4)", () => {
+  const AREA = `${DRAFT}&link=at_location`;
+  const CORNERS = "54.9701, -1.6102\n54.9712, -1.6050\n54.9688, -1.6031\n54.9679, -1.6090";
+
+  it("RA1: the area's link type is one the subject has to a Location; its corners are typed one to a line and sent as the area", async () => {
+    const page = await openPage(AREA, { recording: REC });
+    expect(page.status).toBe(200);
+    expect(Array.from(doc(page.html).querySelectorAll("input[name=link_type]")).map((i) => i.getAttribute("value"))).toEqual(["present_at"]);
+    await checkPage(page);
+    const set = await submit(page, { button: "Set the link" }, { link_type: "present_at", area_name: "the perimeter road", corners: CORNERS });
+    expect(set.url).toBe(`${DRAFT}&done=saved`);
+    expect(puts(set)[0]?.sentence["relationship"]).toEqual({
+      kind: "at_location",
+      link_type: "present_at",
+      area: {
+        name: "the perimeter road",
+        points: [
+          { lat: 54.9701, lon: -1.6102 },
+          { lat: 54.9712, lon: -1.605 },
+          { lat: 54.9688, lon: -1.6031 },
+          { lat: 54.9679, lon: -1.609 },
+        ],
+      },
+    });
+  });
+
+  it("RA2: fewer than three corners, more than 64, a corner off the globe or not a pair, or no name is said at its field and nothing is sent", async () => {
+    const page = await openPage(AREA, { recording: REC });
+    for (const [fields, field] of [
+      [{ link_type: "present_at", area_name: "x", corners: "54.97, -1.61\n54.98, -1.60" }, "corners"],
+      [{ link_type: "present_at", area_name: "x", corners: Array.from({ length: 65 }, (_, i) => `54.${i}, -1.6`).join("\n") }, "corners"],
+      [{ link_type: "present_at", area_name: "x", corners: "95, -1.61\n54.98, -1.60\n54.96, -1.62" }, "corners"],
+      [{ link_type: "present_at", area_name: "x", corners: "54.97 -1.61\n54.98, -1.60\n54.96, -1.62" }, "corners"],
+      [{ link_type: "present_at", area_name: "", corners: CORNERS }, "area_name"],
+      [{ area_name: "x", corners: CORNERS }, "link_type"],
+    ] as [Record<string, string>, string][]) {
+      const wrong = await submit(page, { button: "Set the link" }, fields);
+      expect(wrong.status, field).toBe(400);
+      expect(doc(wrong.html).getElementById(`${field}-error`), field).not.toBeNull();
+      expect(puts(wrong), field).toEqual([]);
+    }
+  });
+
+  it("RA3: a saved area is said in words on the draft and drawn back into its page as typed", async () => {
+    const area = { name: "the perimeter road", points: [{ lat: 54.9701, lon: -1.6102 }, { lat: 54.9712, lon: -1.605 }, { lat: 54.9688, lon: -1.6031 }] };
+    const rec = with_({ [`GET ${R}/rule-ed-1/draft`]: { ...DRAFT_BODY, params: { typology: "sentence", sentence: { ...SAVED_SENTENCE, relationship: { kind: "at_location", link_type: "present_at", area } } } } });
+    const page = await openPage(DRAFT, { recording: rec });
+    expect(page.text).toContain("Present at a Location inside the perimeter road");
+    const again = await openPage(AREA, { recording: rec });
+    expect((doc(again.html).querySelector("textarea[name=corners]")?.textContent ?? "").trim()).toBe("54.9701, -1.6102\n54.9712, -1.605\n54.9688, -1.6031");
   });
 });

@@ -97,6 +97,20 @@
                     "indexed": true
                   }
                 ]
+              },
+              {
+                "name": "Location",
+                "properties": [
+                  {
+                    "name": "name",
+                    "type": "string",
+                    "indexed": true
+                  },
+                  {
+                    "name": "geometry_ref",
+                    "type": "string"
+                  }
+                ]
               }
             ],
             "edge_types": [
@@ -121,6 +135,17 @@
                   "Phone"
                 ],
                 "temporal": false
+              },
+              {
+                "name": "present_at",
+                "label": "Present at",
+                "from": [
+                  "Person"
+                ],
+                "to": [
+                  "Location"
+                ],
+                "temporal": true
               }
             ]
           },
