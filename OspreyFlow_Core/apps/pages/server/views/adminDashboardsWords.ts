@@ -63,6 +63,7 @@ export const ADMIN_DASHBOARDS_WORDS = {
   removed: (id: string): string => `${id} is removed.`,
   // Refusals, glass-shared's words
   aboveClearance: (clearance: string): string => `A dashboard cannot read above your own clearance (${clearance} asked).`,
+  outsideUnit: (unit: string): string => `You can register a dashboard only for your own unit (${unit} asked).`,
   exists: "A dashboard of that name is already registered.",
   errorTitle: "There is a problem",
   unreadable: "The dashboard identities could not be read just now. Try again in a few minutes.",

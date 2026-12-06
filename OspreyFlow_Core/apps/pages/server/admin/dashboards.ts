@@ -161,8 +161,9 @@ const field = (body: Record<string, unknown>, name: string): string => (typeof b
 /** What the Conduit's refusal of a registration says, in React's words or its own; `undefined` for an answer it has no words for. */
 function registerRefusal(reply: Reply): string | undefined {
   const body = reply.json as { error?: unknown; detail?: unknown } | null;
-  const detail = body?.detail as { error?: unknown; clearance?: unknown; message?: unknown } | string | undefined;
+  const detail = body?.detail as { error?: unknown; clearance?: unknown; org_unit?: unknown; message?: unknown } | string | undefined;
   if (typeof detail === "object" && detail !== null && detail.error === "dashboard_above_your_clearance" && typeof detail.clearance === "string") return W.aboveClearance(detail.clearance);
+  if (typeof detail === "object" && detail !== null && detail.error === "dashboard_outside_your_unit" && typeof detail.org_unit === "string") return W.outsideUnit(detail.org_unit);
   if (body?.error === "dashboard_exists") return W.exists;
   if ((body?.error === "not_allowed" || body?.error === "identity_provider_refused") && typeof detail === "string" && detail.trim() !== "") return sentence(detail);
   if (typeof detail === "object" && detail !== null && typeof detail.message === "string" && detail.message.trim() !== "") return detail.message.trim();

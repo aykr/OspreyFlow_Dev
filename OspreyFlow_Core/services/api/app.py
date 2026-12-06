@@ -20630,6 +20630,14 @@ async def register_dashboard_route(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"error": "dashboard_above_your_clearance", "clearance": body.clearance},
         )
+    # Only for one of the administrator's own units (rule 3; the conductor, 6 December 2026): an
+    # identity in another unit is one they could then neither choose cases for nor remove.
+    # Refused before the identity provider is asked.
+    if not unit_among(body.org_unit, principal):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"error": "dashboard_outside_your_unit", "org_unit": body.org_unit},
+        )
     made = await identity_admin.create_dashboard(
         body.name, clearance=body.clearance, org_unit=body.org_unit,
         application_id=body.application_id,
