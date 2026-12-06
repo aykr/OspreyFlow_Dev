@@ -66,8 +66,10 @@ class Right(StrEnum):
     TRIAGE_ALERTS = "triage_alerts"  # L2, Editor
     DEPLOY_RULES = "deploy_rules"  # L3, Author
     READ_RULE_AUDIT = "read_rule_audit"  # L4, Author
-    READ_HELD_ROWS = "read_held_rows"  # L5, Editor
-    DECIDE_HELD_ROWS = "decide_held_rows"  # L6, Author
+    # ADR-112 Amendment 13 (R128): the Data engineer's alone; each asks the dataset's own gate
+    # and no case level (WP-DS item 3), the release the loader's role too.
+    READ_HELD_ROWS = "read_held_rows"  # L5
+    DECIDE_HELD_ROWS = "decide_held_rows"  # L6
     TRACE_OWNERSHIP = "trace_ownership"  # L7, Viewer: ownership, due diligence, neighbourhood risk
     KEEP_WATCHES = "keep_watches"  # L8, Editor: watchlists and saved-pattern monitors
     LOAD_SCREENING_LISTS = "load_screening_lists"  # L9, licensed lists only
@@ -143,8 +145,9 @@ ANALYST = frozenset({
     R.INVESTIGATE, R.EDIT_GRAPH, R.CONFIRM_INFERRED, R.EXTRACT_FILES, R.RESOLVE_ENTITIES,
     R.RECORD_ASSESSMENT, R.ASK_MODEL, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
     R.DRAW_ON_BOARDS, R.PROMOTE_TO_DATASET, R.PROPOSE_TYPES,
-    R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS,
-    R.DECIDE_HELD_ROWS, R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
+    # ADR-112 Amendment 13 (R128): no held rows, which are the Data engineer's.
+    R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT,
+    R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
     R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS, R.ADD_SITE_PLANS, R.SUBMIT_DATA,
     R.VERIFY_SUBMITTED,
 })  # fmt: skip

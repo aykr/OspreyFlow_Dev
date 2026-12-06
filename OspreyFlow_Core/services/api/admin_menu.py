@@ -126,6 +126,9 @@ MENU_ROWS: tuple[MenuRow, ...] = (
             R.EDIT_TARGET_MODEL,
             R.WRITE_SQL_TRANSFORMS,
             R.READ_STORE_COMMANDS,
+            # ADR-112 Amendment 13 (R128): held rows are a dataset's, so Load data's.
+            R.READ_HELD_ROWS,
+            R.DECIDE_HELD_ROWS,
         },
     ),
     _row(
@@ -139,11 +142,9 @@ MENU_ROWS: tuple[MenuRow, ...] = (
         work={
             R.READ_ALERT_QUEUE,
             R.READ_RULE_AUDIT,
-            R.READ_HELD_ROWS,
             R.TRIAGE_ALERTS,
             R.AUTHOR_RULES,
             R.DEPLOY_RULES,
-            R.DECIDE_HELD_ROWS,
             R.KEEP_WATCHES,
             R.LOAD_SCREENING_LISTS,
         },

@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.88** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.89** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
 | 1.88 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.87 | 2026-12-06 | §5.2 and §5.6, the live graph as 0.7.5 group 4 lays it out (the owner's ruling R79; the agreed design): the case's views as tabs above it (**Graph**, **Map**, **Timeline**, **Board**), then one title row with the jumps, the rest under **More tools**; the Graph | Map switch replaced by the tabs (FE2, R100); the graph and its side column the window's height, the side column held in view; the legend, zoom and selection bar on the canvas, the legend with how many of each type; the selected item at the top of the Inspector, with its **Provenance**; the timeline open when the case has dated events; each fold under the graph saying what it holds. New captures of the graph and the Inspector. FE1 (R96, and the owner's ruling of 6 December): **Search this case** at the end of the row of links at the top, that row and the marking pinned as you scroll, and the case's name the main heading on its views. |
 | 1.86 | 2026-12-05 | The domain packs' table: the demo case reading the crime pack is *Fenwick Moor throw-overs*, its new name. |
@@ -1609,15 +1610,15 @@ live, and these pages cannot make it live.
 ### 7.7 Held rows
 
 A rule that runs before each load commits may hold the rows it hits for a person to review. **Held rows**,
-offered on a rule's page to an Editor or Author of the case who may read held rows: "Rows a rule could not
+offered to whoever may read held rows, a data engineer (an Analyst does not hold that right): "Rows a rule could not
 judge before its load committed, held out of the graph for a person to review. A release loads them now,
 as they would have been; a rejection keeps them as the record of what was refused. Only rows at or below
 your marking are listed."
 
 Each load's rows are headed with how many there are, their source and when they were held, with why and
 each row. **Release and load** loads them now, after a page asking "Release and load …?" ("They are loaded
-now, as they would have been; the case's rules judge them again."), and needs an Author of the case who may
-load data. **Reject** needs **Reason (required to reject)** and an Author who may decide held rows; the
+now, as they would have been; the case's rules judge them again."), and needs the right to decide held rows
+and to load data. **Reject** needs **Reason (required to reject)** and the right to decide held rows; the
 rows are kept as the record of what was refused. "Nothing is held for review." when nothing is. Load data's
 tile on Home counts the rows held for review (section 6a.5).
 
