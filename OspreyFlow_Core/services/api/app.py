@@ -231,6 +231,7 @@ from schemas.analytics import (
     CrossFilterRequest,
     EventFilter,
     EventListRequest,
+    EventListResult,
     FirstSeenRequest,
     FirstSeenResult,
     GeoBin,
@@ -10708,6 +10709,38 @@ async def histogram_route(
     await audit.record(
         principal=principal,
         action="analytics_histogram",
+        investigation_id=body.filter.investigation_scope,
+        resolved_query=body.model_dump(mode="json"),
+        result_cardinality=result.total,
+    )
+    return result
+
+
+@app.post("/v1/analytics/events", dependencies=[Depends(require_right(Right.INVESTIGATE))])
+async def case_events_list_route(
+    body: EventListRequest,
+    principal: PrincipalDep,
+    analytics: AnalyticsDep,
+    audit: AuditDep,
+    investigations: InvestigationsDep,
+    working_set: WorkingSetDep,
+) -> EventListResult:
+    """FC6 (R100): the case's events the reader may see, newest first, a page at a time with the
+    total (ADR-089's `list_events`), for the Timeline's list and its week. Gated at the case's
+    Viewer and read as the case's own events, as every body-scoped analytics read is (rule 3:
+    an event with an end the reader may not see is neither listed nor counted, in the adapter's
+    query); never cut silently, since the total is always said (rule 2)."""
+    body = body.model_copy(
+        update={
+            "filter": await _case_event_filter(
+                body.filter, principal, investigations, audit, working_set
+            )
+        }
+    )
+    result = await analytics.list_events(body, principal)
+    await audit.record(
+        principal=principal,
+        action="analytics_events",
         investigation_id=body.filter.investigation_scope,
         resolved_query=body.model_dump(mode="json"),
         result_cardinality=result.total,

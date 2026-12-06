@@ -281,7 +281,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     "analytics_cross_filter", "analytics_first_seen", "analytics_geo_bins", "analytics_geometries",
     "analytics_histogram", "analytics_sightings", "ask_question",
     # 0.7.5 piece 6 (R30): who was near an incident, and two subjects seen together.
-    "analytics_near_incidents", "analytics_seen_together", "case_brief_add_requirement",
+    "analytics_near_incidents", "analytics_seen_together",
+    # FC6 (R100): the Timeline's list of the case's events, a page with the total.
+    "analytics_events", "case_brief_add_requirement",
     "case_brief_attach", "case_brief_detach", "case_brief_edit_requirement",
     "case_brief_remove_requirement", "case_brief_set_priority", "case_brief_set_status",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",

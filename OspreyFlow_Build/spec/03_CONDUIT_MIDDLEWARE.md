@@ -568,6 +568,7 @@ POST   /v1/investigations/{id}/patterns/save   persist the calling principal's o
 GET    /v1/investigations/{id}/patterns   the calling principal's own saved patterns of the case's datasets (and any saved before ADR-099 Amendment 3, until placed), Viewer
 GET    /v1/investigations/{id}/patterns/{pattern_id}   load one of them (?version= for an older one); another dataset's is 404, as a missing one, Viewer
 POST   /v1/analytics/histogram          cross-filter histogram set
+POST   /v1/analytics/events             the case's events the reader may see (`EventListRequest` → `EventListResult`), newest first, a page (`offset`, `limit` at most 200) with the total, for the Timeline's list and its week (FC6, R100; ADR-089's `list_events`): gated at the case's Viewer and read as its own events, as every body-scoped analytics read; an event with an end the reader may not see is neither listed nor counted, in the adapter's query (rule 3); investigate; audited as analytics_events
 POST   /v1/analytics/cross-filter       the same cross-filter, one histogram per requested dimension
 POST   /v1/analytics/first-seen         when each node and link first appears in the window, for the timeline's playback (ADR-087)
 GET    /v1/investigations/{investigation_id}/links/{edge_id}/events   the events behind one link (the emails between two addresses), newest first, paged, Viewer (ADR-089)
