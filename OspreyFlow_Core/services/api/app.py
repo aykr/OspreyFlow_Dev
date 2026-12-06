@@ -971,6 +971,7 @@ from .list_connector import (
     created_lists,
     import_list,
     import_own_list,
+    looked_up_by,
     offered_lists,
     own_list_ids,
 )
@@ -12937,28 +12938,47 @@ async def read_dataset_reference_lists(
     lists: ListStoreDep,
     rows_kept: ListRowsDep,
     models: TargetModelsDep,
+    studio_recipes: StudioRecipesDep,
     audit: AuditDep,
 ) -> list[DatasetOwnListView]:
     """IS2c2 (ADR-152 X6): the dataset's own reference lists, each created without a Make live or
     named by its live domain model, with its key column and the highest version of its rows kept
     (none before its first rows). Behind the right and the dataset's own gate that change the
-    model, never another dataset's. Audited as a read."""
+    model, never another dataset's. Audited as a read.
+
+    R125 (the prototype's Rows, Used by and Changed): each kept list's row count and when its
+    version was kept, read from the file alone; and the labels of the dataset's pipelines that
+    look it up, from the recipe store's listing as it reads for the reader (its own `WHERE`, rule
+    3), so no pipeline the reader may not read is named or counted. A reader without
+    `edit_pipelines` reads no pipeline at all: Used by is withheld (`None`), never empty."""
     live = await models.live(dataset_id)
     named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
     kept = {r.id: r for r in rows_kept.kept(dataset_id) if r.id in named}
     created = {r.id: r for r in await created_lists(lists, dataset_id)}
-    found = [
-        DatasetOwnListView(
-            id=list_id,
-            name=(kept[list_id].name if list_id in kept else created[list_id].name),
-            key_column=(
-                kept[list_id].key_column if list_id in kept else created[list_id].key_column
-            ),
-            version=kept[list_id].version if list_id in kept else None,
+    pipelines = (
+        pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+        if Right.EDIT_PIPELINES in rights_for(principal.roles)
+        else None
+    )
+    found = []
+    for list_id in named:
+        if list_id not in kept and list_id not in created:
+            continue
+        name = kept[list_id].name if list_id in kept else created[list_id].name
+        summary = rows_kept.summary(kept[list_id]) if list_id in kept else None
+        found.append(
+            DatasetOwnListView(
+                id=list_id,
+                name=name,
+                key_column=(
+                    kept[list_id].key_column if list_id in kept else created[list_id].key_column
+                ),
+                version=kept[list_id].version if list_id in kept else None,
+                rows=summary[0] if summary is not None else None,
+                changed_at=summary[1] if summary is not None else None,
+                used_by=None if pipelines is None else looked_up_by(pipelines.values(), name),
+            )
         )
-        for list_id in named
-        if list_id in kept or list_id in created
-    ]
     found.sort(key=lambda r: r.name.casefold())
     await audit.record(principal=principal, action="read_reference_lists",
                        investigation_id=None, resolved_query={"dataset_id": dataset_id},
