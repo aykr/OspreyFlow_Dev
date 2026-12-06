@@ -5,11 +5,12 @@
  *   GET  /reports/trends?case={case id}[&done=deleted]           the case's saved trends, each a link
  *   GET  /reports/trends?case={case id}&trend={trend id}         one trend's figures: a plain SVG chart and the table of the same figures
  *   GET  /reports/trends?case={case id}&trend={trend id}&delete=1  Delete's confirmation (Q1 (a))
- *   POST /reports/trends?case={case id}                          action=delete (`DELETE …/trends/{id}`) or action=add (`POST …/packs/{pack}/items`)
+ *   POST /reports/trends?case={case id}                          action=delete (`DELETE …/trends/{id}`) or action=cite (FC7, R98: `POST …/results`, then
+ *                                                                `POST …/dossiers/{d}/results`)
  *
  * Its own row, `reports-trends` (one id is one page), whose route stays empty until GR4d2 (building a trend) makes the function whole.
  * Every read is as the person (`conduit.ts`) and the page adds no access rule (decision 5): the list and the figures ask `run_analysis` and
- * a Viewer's level, and any refusal of them is the unknown path's page, with none of the Conduit's words. Delete and Add to pack are drawn
+ * a Viewer's level, and any refusal of them is the unknown path's page, with none of the Conduit's words. Delete and Cite in a dossier are drawn
  * by `/v1/me/rights` (`run_analysis`, `record_assessment`: Q2 (a)), not a gate: each route asks its own right and an Editor's level, and its
  * 403 for the level is the page's own sentence. A trend past the analytics' bounds (409 `limit_exceeded`) is said in words with the limit,
  * with no chart and no table (rule 2). The Reports places' navigation (GR3c) is drawn above.
@@ -27,7 +28,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { BUILD_WORDS, TRENDS_WORDS, readFigures, readLimit, readOptions, readPacks, readSaved } from "./views/trendsWords.js";
+import { BUILD_WORDS, TRENDS_WORDS, readDossiers, readFigures, readLimit, readOptions, readSaved } from "./views/trendsWords.js";
 import type { TrendOptionsView } from "./views/trendsWords.js";
 
 interface Settings {
@@ -113,7 +114,8 @@ async function listGet(req: Request, res: Response, conduit: Conduit, caseId: st
   });
 }
 
-/** One trend: the list (its title, and whether it is outside the case's domains), then its figures, then the packs for Add to pack. */
+/** One trend: the list (its title, and whether it is outside the case's domains), then its figures, then the case's dossiers for Cite in a
+ * dossier (FC7, R98: Add to pack is gone). */
 async function trendGet(req: Request, res: Response, conduit: Conduit, caseId: string, trendId: string, status = 200, more: Record<string, unknown> = {}): Promise<void> {
   const listed = await needed(conduit, res, v1("investigations", caseId, "trends"));
   if (listed === undefined) return;
@@ -132,10 +134,10 @@ async function trendGet(req: Request, res: Response, conduit: Conduit, caseId: s
   const trend = figures.status === 200 ? readFigures(trendId, figures.json) : undefined;
   if (trend === undefined) return unreadable(res);
   if (req.query["delete"] === "1") return draw(res, 200, { kind: "confirm", ...base, title: trend.title, confirm: TRENDS_WORDS.confirmDelete(trend.title) });
-  let packs: { id: string; title: string }[] | undefined;
+  let dossiers: { id: string; title: string }[] | undefined;
   if (rights?.has("record_assessment") === true) {
-    const reply = await ask(conduit, { path: v1("investigations", caseId, "packs") });
-    packs = reply?.status === 200 ? readPacks(reply.json) : undefined;
+    const reply = await ask(conduit, { path: v1("investigations", caseId, "dossiers") });
+    dossiers = reply?.status === 200 ? readDossiers(reply.json) : undefined;
   }
   draw(res, status, {
     kind: "trend",
@@ -143,8 +145,8 @@ async function trendGet(req: Request, res: Response, conduit: Conduit, caseId: s
     trend,
     canDelete: rights?.has("run_analysis") === true,
     deleteHref: trendHref(caseId, trendId, "&delete=1"),
-    packs: packs?.map((p, n) => ({ ...p, checked: n === 0 })),
-    packsHref: `/packs?case=${encodeURIComponent(caseId)}`,
+    dossiers: dossiers?.map((d, n) => ({ ...d, checked: n === 0 })),
+    dossiersHref: `/cases/dossiers?case=${encodeURIComponent(caseId)}`,
   });
 }
 
@@ -391,20 +393,35 @@ async function trendsPost(req: Request, res: Response): Promise<void> {
   const action = fieldOf(req.body, "action");
   if (caseId !== undefined && (action === "preview" || action === "save")) return builderPost(req, res, caseId, action);
   const trendId = identifier(fieldOf(req.body, "trend"));
-  const packId = action === "add" ? identifier(fieldOf(req.body, "pack")) : undefined;
-  if (caseId === undefined || trendId === undefined || (action !== "delete" && action !== "add") || (action === "add" && packId === undefined)) return notFound(res);
+  // FC7 (R98): Cite in a dossier, in place of Add to pack. The trend is saved as a result, its figures counted by the Conduit as the
+  // person (`POST …/results`), and that result cited in the chosen dossier (`POST …/dossiers/{d}/results`). Two calls, in that order: a
+  // save that is not cited stays a saved result of the case, which the Dossiers page lists; nothing is lost.
+  const dossierId = action === "cite" ? identifier(fieldOf(req.body, "dossier")) : undefined;
+  const side = fieldOf(req.body, "side");
+  if (caseId === undefined || trendId === undefined || (action !== "delete" && action !== "cite")) return notFound(res);
+  if (action === "cite" && (dossierId === undefined || (side !== "for" && side !== "against"))) return notFound(res);
   const conduit = await open(req, res);
   if (conduit === undefined) return;
-  const sent =
+  let sent =
     action === "delete"
       ? await ask(conduit, { method: "DELETE", path: v1("investigations", caseId, "trends", trendId) })
-      : await ask(conduit, { method: "POST", path: v1("investigations", caseId, "packs", packId as string, "items"), json: { kind: "trend", trend_id: trendId } });
+      : await ask(conduit, { method: "POST", path: v1("investigations", caseId, "results"), json: { kind: "trend", trend_id: trendId } });
+  if (action === "cite" && sent !== undefined && sent.status === 201) {
+    const resultId = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>)["id"] : undefined;
+    if (typeof resultId !== "string") return unreadable(res);
+    sent = await ask(conduit, {
+      method: "POST",
+      path: v1("investigations", caseId, "dossiers", dossierId as string, "results"),
+      json: { result_id: resultId, side, comment: "" },
+    });
+    if (sent !== undefined && sent.status === 201) {
+      req.session.dossiersDone = { caseId, done: "resultCited" };
+      return res.redirect(303, `/cases/dossiers?case=${encodeURIComponent(caseId)}&dossier=${encodeURIComponent(dossierId as string)}`);
+    }
+  }
   if (sent === undefined || sent.status >= 500) return unreadable(res);
   if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
   if (action === "delete" && sent.status === 204) return res.redirect(303, listHref(caseId, "&done=deleted"));
-  if (action === "add" && (sent.status === 200 || sent.status === 201)) {
-    return res.redirect(303, `/packs?case=${encodeURIComponent(caseId)}&pack=${encodeURIComponent(packId as string)}`);
-  }
   // A right not held is said with the right named (0.7.5 batch 4, REQ-044); the level not enough (the case's own 403, which names no
   // right) the page's sentence.
   if (refusedForTheRight(res, sent)) return;

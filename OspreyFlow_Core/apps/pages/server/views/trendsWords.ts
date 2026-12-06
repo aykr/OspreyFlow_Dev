@@ -1,7 +1,7 @@
 /**
  * The Trends page's words and its strict readers (slice GR4d1; ADR-113 decision 1; ADR-126 decision 6; FUNCTIONS row `reports-trends`;
  * scenario TB). React's words where they exist (`apps/workspace/src/reports/TrendsTab.tsx`): "Saved trends", "No trends are saved in this
- * case yet.", "Add to pack", "Delete", and the words for a case with no pack (React's "Packs tab" is this tree's Packs place). One trend is
+ * case yet.", "Cite in a dossier" (FC7, R98, in place of Add to pack), "Delete", and the words for a case with no dossier. One trend is
  * drawn by trends shown together's own code (`packTrendsWords.ts`'s `trendView`): a plain SVG chart and the table of the same figures.
  * No id is drawn as text: a trend's id is in its link and its forms' hidden fields alone (rule 7). Plain words, British English.
  *
@@ -18,7 +18,7 @@ export const TRENDS_WORDS = {
   // 0.7.5 batch 4: REQ-040's next step, and REQ-044's words for a right not held.
   buildOne: "Build a trend",
   rightDoing: "see and build this case's trends",
-  addDoing: "add a trend to a pack",
+  addDoing: "cite a trend in a dossier",
   outsideTag: "Uses link types outside this case's domain models",
   outside: "This trend uses a link type outside the case's domain models as they stand now. It still runs.",
   limit: (title: string, kind: string, wouldBe: number, cap: number): string =>
@@ -31,12 +31,16 @@ export const TRENDS_WORDS = {
   yesDelete: "Yes, delete it",
   cancel: "Cancel",
   deleted: "The trend is deleted.",
-  addToPack: "Add to pack",
-  pack: "Pack",
-  noPack: "Create a pack in the Packs place to add this trend to it.",
-  noPackLink: "Packs",
+  citeHeading: "Cite in a dossier",
+  citeButton: "Cite in the dossier",
+  dossier: "Dossier",
+  side: "For or against",
+  sideFor: "For the hypothesis",
+  sideAgainst: "Against the hypothesis",
+  noDossier: "Start a dossier in this case's Dossiers to cite this trend in it.",
+  noDossierLink: "Dossiers",
   levelDelete: "Only an editor of this case can delete a trend.",
-  levelAdd: "Only an editor of this case can add a trend to a pack.",
+  levelAdd: "Only an editor of this case can cite a trend in a dossier.",
   toList: "All saved trends",
   errorTitle: "There is a problem",
   unreadable: "The trends could not be read just now. Nothing is shown. Try again in a few minutes.",
@@ -75,6 +79,17 @@ export function readLimit(body: unknown): { kind: string; cap: number; wouldBe: 
   if (!isObject(body) || body["error"] !== "limit_exceeded" || !isText(body["cap_kind"])) return undefined;
   if (typeof body["cap"] !== "number" || typeof body["would_be"] !== "number") return undefined;
   return { kind: body["cap_kind"], cap: body["cap"], wouldBe: body["would_be"] };
+}
+
+/** The case's dossiers still working (`GET …/dossiers`), by id and hypothesis: those a trend can be cited in (FC7, R98). */
+export function readDossiers(body: unknown): { id: string; title: string }[] | undefined {
+  if (!isObject(body) || !Array.isArray(body["dossiers"])) return undefined;
+  const out: { id: string; title: string }[] = [];
+  for (const d of body["dossiers"] as unknown[]) {
+    if (!isObject(d) || !isText(d["id"]) || !isText(d["hypothesis"]) || !isText(d["status"])) return undefined;
+    if (d["status"] === "working") out.push({ id: d["id"], title: d["hypothesis"] });
+  }
+  return out;
 }
 
 /** The case's packs (`ReportPack` list), by id and title alone; `undefined` when it is not one. */
