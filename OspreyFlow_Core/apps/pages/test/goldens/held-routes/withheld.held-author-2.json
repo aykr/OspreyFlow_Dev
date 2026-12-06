@@ -46,10 +46,10 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
-          "share_case",
           "trace_ownership",
           "triage_alerts",
-          "verify_pipelines"
+          "verify_pipelines",
+          "work_cases"
         ]
       },
       "method": "GET",
@@ -331,10 +331,10 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
-          "share_case",
           "trace_ownership",
           "triage_alerts",
-          "verify_pipelines"
+          "verify_pipelines",
+          "work_cases"
         ]
       },
       "method": "GET",
@@ -561,10 +561,10 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
-          "share_case",
           "trace_ownership",
           "triage_alerts",
-          "verify_pipelines"
+          "verify_pipelines",
+          "work_cases"
         ]
       },
       "method": "GET",

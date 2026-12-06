@@ -30,9 +30,11 @@ test.describe("what raises alerts with scripts switched off", () => {
       await expect(page.locator("table.rules__table tbody tr")).toHaveCount(5);
       // Batch 9: the lists are a view of their own (the tree's Screening lists leaf), not repeated under the inventory.
       await expect(page.locator("table.rules__lists")).toHaveCount(0);
-      await page.getByLabel("Filter by source").fill("watch");
+      // The filters are folded (the final prototype's All alert rules): a details element, which opens with no script.
+      await page.locator("summary", { hasText: "Filter the rules" }).click();
+      await page.getByLabel("Filter by about").fill("identifier");
       await page.getByRole("button", { name: "Filter" }).press("Enter");
-      await expect(page.locator("table.rules__table tbody tr")).toHaveCount(2);
+      await expect(page.locator("table.rules__table tbody tr")).toHaveCount(1);
       await page.goto(`${service.base}/rules?case=case-rules&part=screening`);
       await expect(page.locator("table.rules__lists tbody tr")).toHaveCount(2);
       expect(conduit.misses).toEqual([]);

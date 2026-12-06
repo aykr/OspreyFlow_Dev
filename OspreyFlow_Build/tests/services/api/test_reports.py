@@ -438,8 +438,10 @@ def api_env(jwks_url: str) -> Iterator[None]:
 
 
 def _as(private_key: rsa.RSAPrivateKey, sub: str) -> dict[str, str]:
-    # ADR-112: the feed is the Reports Viewer's right; the case Viewer here holds that role.
-    claims = default_claims(sub=sub, roles=["reports_viewer"])
+    # ADR-112: the feed is the Reports Viewer's right; the case Viewer here holds that role. R90:
+    # a Reports viewer of the case's unit reads it, so the outsider is of another unit.
+    unit = "unit-2" if sub == OUTSIDER else "unit-1"
+    claims = default_claims(sub=sub, roles=["reports_viewer"], org_unit=unit)
     return {"Authorization": f"Bearer {sign_token(private_key, claims)}"}
 
 

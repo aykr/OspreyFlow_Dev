@@ -142,11 +142,18 @@ PRINCIPAL_CLAIMS: tuple[tuple[str, bool], ...] = (
     ("roles", True),
 )
 
+#: The verify subject's roles (C2, R101: the Analyst's, and `edit_pipelines`, since the seed
+#: makes its case's dataset first), named once so the seed's test stand-in holds what the realm
+#: gives (`tests/harness/test_seed_case_names_a_dataset.py`).
+SUBJECT_ROLES: tuple[str, ...] = ("analyst", "right:edit_pipelines")
+
 _SUBJECT_ATTRIBUTES = {
     "clearance": ["OFFICIAL"],
     "org_unit": ["verify"],
     "receivable_handling_codes": ["R"],
-    "roles": ["analyst"],
+    # C2 (R101): the seed makes its case's dataset first, which is Load data's right alone, so the
+    # verify subject holds `edit_pipelines` beside the Analyst's role.
+    "roles": list(SUBJECT_ROLES),
 }
 
 #: `06_DECISIONS.md` ADR-050 objection 4's own reasoning, applied literally: the demo analyst is a
@@ -474,6 +481,14 @@ ORGANISATION_ARRIVAL_ATTRIBUTES: dict[str, str] = {
     "clearance": "unassigned",
     "org_unit": "unassigned",
 }
+
+#: The units a fresh install declares (R89; the conductor's ruling of 5 December 2026, 20:43): the
+#: units its own accounts are given, the verify and demo subjects' (`_SUBJECT_ATTRIBUTES` and the
+#: demo analyst's and engineer's) and the first administrator's (`harness.first_admin`), so each
+#: opens its unit's data from the first start. Never the arrivals' unit
+#: (`ORGANISATION_ARRIVAL_ATTRIBUTES`): a person arriving opens nothing until given a unit.
+#: `tests/harness/test_starting_units_render.py` holds this to those accounts.
+STARTING_UNITS: tuple[str, ...] = ("administration", "verify")
 
 #: The realm every deployment's people sign in to (`harness.site.REALM`, held here too: that
 #: module imports the renderer).

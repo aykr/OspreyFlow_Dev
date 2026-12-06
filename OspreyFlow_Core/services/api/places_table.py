@@ -40,8 +40,8 @@ PLACE_RIGHTS: dict[str, frozenset[Right]] = {
             R.REMOVE_CASE,
             R.RESOLVE_ENTITIES,
             R.RUN_ANALYSIS,
-            R.SHARE_CASE,
             R.TRACE_OWNERSHIP,
+            R.WORK_CASES,
         }
     ),
     "ingest": frozenset({R.EDIT_PIPELINES}),

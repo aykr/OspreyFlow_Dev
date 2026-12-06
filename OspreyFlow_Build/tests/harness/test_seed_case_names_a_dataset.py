@@ -1,8 +1,10 @@
 """SEED1: the case `harness.apply --seed` makes names its one dataset.
 
-Since ADR-099 Amendment 12 the Conduit refuses a case that does not read exactly one dataset, named
-(`dataset_ids`, one id) or new (`new_dataset_name`). `create_investigation` sent neither, so the
-seed stage failed with `{"error":"dataset_refused"}` (exit-tests #5, 1 December 2026).
+Since ADR-099 Amendment 12 the Conduit refuses a case that does not read exactly one dataset.
+`create_investigation` sent none, so the seed stage failed with `{"error":"dataset_refused"}`
+(exit-tests #5, 1 December 2026). Since R86 (Amendment 17) a case names an existing dataset and
+never makes one (`new_dataset_name` is refused), so the seed makes its dataset first
+(`POST /v1/datasets`) and names it.
 
 **The name** is `Seed case: ` and the seeds' own names, in the order of their ids, for example
 `Seed case: Fixture Corp, HMP fixture`. It cannot be a seed's name alone: each seed script then
@@ -35,6 +37,7 @@ from typing import Any
 
 import pytest
 from harness.apply import ApplyFailed, create_investigation
+import harness.realm as realm
 from harness.realm import CONDUIT_CLIENT_ID, VERIFY_SUBJECT
 from services.api.datasets import (
     MAX_DATASET_NAME,
@@ -45,6 +48,7 @@ from services.api.datasets import (
 
 from demo_fixtures.datasets import SEED_DATASETS
 from schemas.domain import Principal
+from schemas.rights import Right, rights_for
 
 REALM = "osprey"
 SECRET = "synthetic-secret"
@@ -65,11 +69,17 @@ class _Conduit:
     store: InMemoryDatasetStore = field(default_factory=InMemoryDatasetStore)
     #: Every body posted to `/v1/investigations`, refused or not.
     posted: list[dict[str, Any]] = field(default_factory=list)
+    #: Every name posted to `/v1/datasets`, refused or not.
+    made: list[str] = field(default_factory=list)
     #: The case made by each accepted post: its body and the dataset it reads.
     cases: list[tuple[dict[str, Any], str]] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
-    #: The caller does not hold `create_case`: the route's `require_right` answers 403.
+    #: The caller does not hold `create_case`: the case route's `require_right` answers 403.
     may_create_cases: bool = True
+    #: The caller's roles: the realm's verify subject's, read for `POST /v1/datasets`'s right through the real `rights_for`.
+    roles: list[str] = field(default_factory=lambda: list(realm.SUBJECT_ROLES))
+    #: The organisation's declared units: a fresh install's, as its installer declares them (R89).
+    declared: set[str] = field(default_factory=lambda: set(realm.STARTING_UNITS))
 
     def unit_datasets(self, who: Principal = CALLER) -> list[tuple[str, str]]:
         return [(d.id, d.name) for d in asyncio.run(self.store.list_for(who))]
@@ -116,6 +126,9 @@ def _handler(seen: _Conduit) -> type[BaseHTTPRequestHandler]:
             elif self.path == "/v1/investigations":
                 if self._signed_in():
                     self._investigations(raw)
+            elif self.path == "/v1/datasets":
+                if self._signed_in():
+                    self._datasets(raw)
             else:
                 self._refuse(404, "no such route")
 
@@ -138,6 +151,35 @@ def _handler(seen: _Conduit) -> type[BaseHTTPRequestHandler]:
             else:
                 self._refuse(400, "unsupported_grant_type")
 
+        def _refuse_as_fastapi(self, status: int, detail: dict[str, str]) -> None:
+            seen.refused.append(detail["error"])
+            self._reply(status, {"detail": detail})
+
+        def _datasets(self, raw: bytes) -> None:
+            """`POST /v1/datasets` as the real route answers (`create_dataset_route`), in its order: `edit_pipelines` (C2, R101:
+            403 `right_required`), then the caller's unit on the declared list (R89: 422 `unit_not_on_the_list`), then the
+            store's own refusals of a name too long, blank or taken (422 `dataset_refused`)."""
+            name = str(json.loads(raw or b"{}").get("name", ""))
+            seen.made.append(name)
+            if Right.EDIT_PIPELINES not in rights_for(seen.roles):
+                self._refuse_as_fastapi(403, {"error": "right_required", "right": Right.EDIT_PIPELINES.value})
+                return
+            if CALLER.org_unit not in seen.declared:
+                self._refuse_as_fastapi(422, {
+                    "error": "unit_not_on_the_list",
+                    "message": "your unit is not one of the organisation's units, so nothing can be made in it: ask an administrator",
+                })  # fmt: skip
+                return
+            if len(name) > MAX_DATASET_NAME:
+                self._refuse(422, "a dataset name that is too long")
+                return
+            try:
+                made = seen.hold(name)
+            except (DatasetRefusedError, ValueError):
+                self._refuse(422, "dataset_refused")
+                return
+            self._reply(201, {"id": made, "name": name})
+
         def _investigations(self, raw: bytes) -> None:
             body: dict[str, Any] = {}
             if raw:
@@ -153,24 +195,14 @@ def _handler(seen: _Conduit) -> type[BaseHTTPRequestHandler]:
             if domains is not None and not set(domains) <= PACKS:
                 self._refuse(422, "an unknown pack")
                 return
-            if len(body.get("new_dataset_name") or "") > MAX_DATASET_NAME:
-                self._refuse(422, "a dataset name that is too long")
-                return
+            # R86: a dataset is never made with a case; exactly one of the unit's is named.
             named = list(dict.fromkeys(body.get("dataset_ids") or []))
-            new_name = (body.get("new_dataset_name") or "").strip()
-            if bool(named) == bool(new_name) or len(named) > 1:
+            if "new_dataset_name" in body or len(named) != 1:
                 self._refuse(422, "dataset_refused")
                 return
-            if named:
-                if not set(named) <= {i for i, _ in seen.unit_datasets()}:
-                    self._refuse(422, "dataset_refused")
-                    return
-            else:
-                try:
-                    named = [seen.hold(new_name)]
-                except DatasetRefusedError:
-                    self._refuse(422, "dataset_refused")
-                    return
+            if not set(named) <= {i for i, _ in seen.unit_datasets()}:
+                self._refuse(422, "dataset_refused")
+                return
             seen.cases.append((body, named[0]))
             self._reply(201, {"id": f"case-{len(seen.cases)}"})
 
@@ -227,6 +259,7 @@ def test_the_stand_in_refuses_what_the_conduit_refuses(conduit: _Conduit) -> Non
         {"dataset_ids": [theirs]},
         {"dataset_ids": ["no-such-dataset"]},
         {"new_dataset_name": "  seed CASE:   fixture corp, hmp fixture "},
+        {"new_dataset_name": "Theirs"},
     ]
 
     for body in refused:
@@ -234,23 +267,22 @@ def test_the_stand_in_refuses_what_the_conduit_refuses(conduit: _Conduit) -> Non
 
     assert conduit.cases == []
     assert _post(conduit, {"dataset_ids": [held]})[0] == 201
-    assert _post(conduit, {"new_dataset_name": "Theirs"})[0] == 201, "another unit's name is free"
 
 
 def test_the_seeded_case_names_a_new_dataset_and_keeps_its_domains(conduit: _Conduit) -> None:
     assert _create(conduit, ["hmp", "fixture-corp"]) == "case-1"
 
-    assert conduit.posted == [{"new_dataset_name": NAME, "domains": ["fibo", "niem"]}]
+    [(dataset_id, name)] = conduit.unit_datasets()
+    assert (conduit.made, name) == ([NAME], NAME)
+    assert conduit.posted == [{"dataset_ids": [dataset_id], "domains": ["fibo", "niem"]}]
     assert conduit.refused == []
-    assert [name for _, name in conduit.unit_datasets()] == [NAME]
 
 
 def test_a_seed_of_no_packs_still_sends_an_empty_list(conduit: _Conduit) -> None:
     _create(conduit, ["fixture-corp", "scenarios"])
 
-    assert conduit.posted == [
-        {"new_dataset_name": "Seed case: Fixture Corp, Acceptance scenarios", "domains": []}
-    ]
+    assert conduit.made == ["Seed case: Fixture Corp, Acceptance scenarios"]
+    assert conduit.posted == [{"dataset_ids": [conduit.unit_datasets()[0][0]], "domains": []}]
 
 
 def test_a_call_that_names_no_seeds_names_a_dataset_and_chooses_no_packs(
@@ -259,13 +291,14 @@ def test_a_call_that_names_no_seeds_names_a_dataset_and_chooses_no_packs(
     """The Conduit refuses a case with no dataset whoever asks; the packs stay unchosen."""
     assert _create(conduit, None) == "case-1"
 
-    assert conduit.posted == [{"new_dataset_name": "Seed case"}]
+    assert conduit.made == ["Seed case"]
+    assert conduit.posted == [{"dataset_ids": [conduit.unit_datasets()[0][0]]}]
 
 
 def test_the_name_does_not_depend_on_how_the_seeds_were_typed(conduit: _Conduit) -> None:
     _create(conduit, ["hmp", "fixture-corp", "hmp"])
 
-    assert conduit.posted[0]["new_dataset_name"] == NAME
+    assert conduit.made[0] == NAME
 
 
 @pytest.mark.parametrize(
@@ -275,7 +308,7 @@ def test_the_name_does_not_depend_on_how_the_seeds_were_typed(conduit: _Conduit)
 def test_the_name_leaves_every_seeds_own_name_free(conduit: _Conduit, seeds: list[str]) -> None:
     _create(conduit, seeds)
 
-    sent = conduit.posted[0]["new_dataset_name"]
+    sent = conduit.made[0]
     assert name_key(sent) not in {name_key(seed.name) for seed in SEED_DATASETS}
     assert len(sent) <= MAX_DATASET_NAME
     for seed in SEED_DATASETS:
@@ -326,8 +359,8 @@ def test_a_held_name_the_unit_cannot_choose_is_reported_in_the_conduits_words(
 
     assert refused.value.stage == "seed"
     assert "could not create an investigation" in refused.value.detail
-    assert conduit.cases == []
-    assert len(conduit.posted) == 1, "nothing to reuse, so no second try"
+    assert conduit.cases == [] and conduit.posted == []
+    assert len(conduit.made) == 1, "nothing to reuse, so no second try"
 
 
 def test_a_composite_of_that_name_is_not_taken_for_the_seeds_own(conduit: _Conduit) -> None:
@@ -343,9 +376,48 @@ def test_a_composite_of_that_name_is_not_taken_for_the_seeds_own(conduit: _Condu
 
 def test_another_refusal_is_not_read_as_a_held_name(conduit: _Conduit) -> None:
     conduit.hold("Seed case: HMP fixture")
-    conduit.may_create_cases = False
+    conduit.roles = ["analyst"]
 
-    with pytest.raises(ApplyFailed, match="forbidden"):
+    with pytest.raises(ApplyFailed, match="right_required"):
         _create(conduit, ["hmp"])
 
-    assert len(conduit.posted) == 1, "no second try"
+    assert len(conduit.made) == 1 and conduit.posted == [], "no second try"
+
+
+def _post_dataset(seen: _Conduit, name: str) -> tuple[int, dict[str, Any]]:
+    request = urllib.request.Request(
+        seen.url + "/v1/datasets",
+        data=json.dumps({"name": name}).encode(),
+        headers={"Authorization": f"Bearer {EXCHANGED_TOKEN}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return int(response.status), json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+def test_the_stand_in_makes_a_dataset_as_the_real_route_does(conduit: _Conduit) -> None:
+    """`POST /v1/datasets` (`services/api/app.py`, `create_dataset_route`): `edit_pipelines` first (C2, R101: a 403 naming the
+    right), then the caller's unit on the declared list (R89: 422 `unit_not_on_the_list`), then the store's own refusals."""
+    conduit.roles = ["analyst"]
+    assert _post_dataset(conduit, "Made") == (403, {"detail": {"error": "right_required", "right": "edit_pipelines"}})
+    conduit.roles = list(realm.SUBJECT_ROLES)
+    conduit.declared = set()
+    status, body = _post_dataset(conduit, "Made")
+    assert (status, body["detail"]["error"]) == (422, "unit_not_on_the_list")
+    assert conduit.unit_datasets() == []
+    conduit.declared = {"verify"}
+    assert _post_dataset(conduit, "Made")[0] == 201
+
+
+def test_a_fresh_install_seeds_its_case(conduit: _Conduit) -> None:
+    """The seed as a fresh install runs it: the realm's verify subject with its own roles, in its unit, which the installer
+    declares (`harness.realm.STARTING_UNITS`). Not declared, the seed is refused in the Conduit's words."""
+    assert conduit.roles == list(realm.SUBJECT_ROLES)
+    assert conduit.declared == set(realm.STARTING_UNITS)
+    assert _create(conduit, ["hmp", "fixture-corp"]) == "case-1"
+    conduit.declared = set()
+    with pytest.raises(ApplyFailed, match="unit_not_on_the_list"):
+        _create(conduit, ["scenarios"])

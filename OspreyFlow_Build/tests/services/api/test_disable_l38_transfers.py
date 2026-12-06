@@ -54,7 +54,7 @@ from services.api.typology_rules import TypologyRuleStore
 from ontology.handling import load_uk_le_scheme
 from schemas.admin import OwnedTransfer, PersonAccount, TeamInput
 from schemas.domain import Principal
-from schemas.rights import Right
+from schemas.rights import ANALYST, DATA_ENGINEER, Right
 
 T0 = datetime(2026, 11, 10, tzinfo=UTC)
 UNIT = "unit-1"
@@ -168,6 +168,20 @@ async def _owners(raw: asyncpg.Connection) -> dict[str, str]:
 
 
 EVERY = ["analyst", "data_engineer"]
+#: R90 (ADR-052 Amendment 13): a level comes from the unit and the role. Every right of `EVERY`
+#: but the two case rights, given singly: a person of the unit holding no level on its cases.
+_RIGHTS_BUT_CASES = [
+    f"right:{r.value}"
+    for r in sorted(ANALYST | DATA_ENGINEER)
+    if r not in (Right.WORK_CASES, Right.READ_CASES)
+]
+
+
+def _roles_at(level: str | None) -> list[str]:
+    """The roles giving a person of the unit `level` on its cases (Editor, Viewer or none)."""
+    if level == "editor":
+        return EVERY
+    return [*_RIGHTS_BUT_CASES, "right:read_cases"] if level == "viewer" else _RIGHTS_BUT_CASES
 
 
 async def _four(raw: asyncpg.Connection, dataset: str = "ds-off") -> dict[str, str]:
@@ -277,7 +291,7 @@ async def test_a_recipient_without_the_case_level_or_the_marking_is_refused_and_
     await _dataset(raw, "ds-os", "OFFICIAL-SENSITIVE")
     ids = await _four(raw, "ds-os")
     plan = await world.people.plan("ana", admin=ADMIN, scheme=SCHEME)
-    bea = _person("bea", EVERY, clearance=clearance)
+    bea = _person("bea", _roles_at(grants.get("bea")), clearance=clearance)
     who = recipients([_person("ana", EVERY), bea, _person("cal", EVERY)], {}, {})
     transfers = [OwnedTransfer(kind=i.kind, id=i.id, to="bea" if i.kind == kind else "ana-none")
                  for i in plan.items]  # fmt: skip
@@ -351,18 +365,18 @@ async def test_an_unmarked_dataset_or_none_is_read_at_the_schemes_highest_for_th
     assert (await _owners(raw))[watch] == "cal"
 
 
-async def test_a_recipient_holding_the_cases_unit_wide_level_may_take_a_view(
+async def test_a_recipient_whose_role_reads_the_case_may_take_a_view(
     world: SimpleNamespace,
 ) -> None:
-    """The level `InvestigationStore` reads: a grant, or the case's unit-wide level for a member
-    of its unit (review finding 4). Editor through the unit is not asked of a view; a board, which
-    needs Editor, is still refused to a Viewer through the unit."""
+    """The level `InvestigationStore` reads (R90): an Author grant, or what the person's role gives
+    them in the case's unit. Viewer through `read_cases` is enough for a view; a board, which needs
+    Editor, is refused to them; a unit-wide level left from before gives nothing."""
     raw = world.raw
     await _case(raw, "c-k", "Kestrel", {"ana": "editor"})
-    await raw.execute("UPDATE investigations SET unit_level = 'viewer' WHERE id = 'c-k'")
+    await raw.execute("UPDATE investigations SET unit_level = 'editor' WHERE id = 'c-k'")
     view = await _view(raw, "c-k", "ana")
     board = await _view(raw, "c-k", "ana", board=True)
-    who = recipients([_person("ana", EVERY), _person("bea", EVERY)], {}, {})
+    who = recipients([_person("ana", EVERY), _person("bea", _roles_at("viewer"))], {}, {})
     with pytest.raises(DisableRefused) as refused:
         await world.people.transfer(
             "ana", [OwnedTransfer(kind="view", id=view, to="bea"),

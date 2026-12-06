@@ -35,9 +35,9 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       },
       "method": "GET",
@@ -284,9 +284,9 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "share_case",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "work_cases"
         ]
       },
       "method": "GET",

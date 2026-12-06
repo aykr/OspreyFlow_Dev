@@ -1,6 +1,6 @@
 /**
  * One frame for every page (0.7.5 group 4, FRAME; the owner's frame ruling of 5 December 2026, 08:20, points a, b and g;
- * `OspreyFlow_Build/design/FRAME_SKETCH_v3_2026-12-05.html`, sections 1, 2 and 6; shown on every screen of
+ * `design/FRAME_SKETCH_v3_2026-12-05.html`, sections 1, 2 and 6; shown on every screen of
  * `OspreyFlow_prototype_2026-12-05.html`). The checks are `frameChecks.ts`'s, named there C1 to C6 as the sketch's section 6 lists them,
  * and L for each layer's own look (section 2). They run in `make design-check` (the owner's diff in `~/v075-reports/`).
  *
@@ -62,9 +62,8 @@ export const ROUTES: readonly (readonly [string, string, string, boolean, string
   ["An alert", "/alerts?alert=alert-b9-s1", "b9-alert", false, RA],
   ["Alert rules", "/rules?case=case-b9", "b9-rules", false, RA],
   ["Hotlists", "/watches?case=case-b9", "b9-hotlists", false, RA],
-  // This reader holds no gate but can read Figures (read_reports), so Rules and alerts is drawn and current (the owner's answer of 12:21,
-  // point 3: a section for whoever can open a page in it).
-  ["Figures", "/reports?case=case-wing", "reports-figures", false, RA],
+  // Reports belongs to a case, under Analyse networks (owner, 5 December 2026, 14:55): Figures is Analyse networks'.
+  ["Figures", "/reports?case=case-wing", "reports-figures", false, AN],
   ["Admin", "/admin", "admin-index", false, "Admin"],
   ["Admin, a person", "/admin?section=people&person=p-alex", "admin-people", false, "Admin"],
   ["Your account", "/account", "account", false, null],

@@ -53,13 +53,18 @@ def test_a_roles_level_is_read_from_its_rights() -> None:
     assert level_of(frozenset({Right.INVESTIGATE}), cases) == "read"
     assert level_of(frozenset({Right.INVESTIGATE, Right.EDIT_GRAPH}), cases) == "work"
     # Share case opens Analyse networks (the frame's table), so a role holding it alone has Work there, as the frame shows it.
-    assert level_of(frozenset({Right.SHARE_CASE}), cases) == "work"
+    # C2 (R90): work_cases and read_cases in place of share_case.
+    assert level_of(frozenset({Right.WORK_CASES}), cases) == "work"
+    # read_cases alone opens no place in the frame's table (places.json), so Hidden there, as the frame shows it.
+    assert level_of(frozenset({Right.READ_CASES}), cases) == "hidden"
+    assert level_of(frozenset({Right.INVESTIGATE, Right.READ_CASES}), cases) == "read"
     # Board's right alone opens no place: Hidden, as the frame shows it.
     assert level_of(frozenset({Right.DRAW_ON_BOARDS}), _row("board")) == "hidden"
     assert level_of(frozenset({Right.READ_REPORTS}), reports) == "read"
     assert level_of(ROLE_RIGHTS["osprey-admin"], admin) == "work"
     assert level_of(ROLE_RIGHTS["analyst"], admin) == "hidden"
-    assert level_of(ROLE_RIGHTS["reports_viewer"], cases) == "hidden"
+    # C2 (R90): the Reports viewer holds read_cases and reads the unit's cases.
+    assert level_of(ROLE_RIGHTS["reports_viewer"], cases) == "read"
 
 
 def test_setting_a_level_writes_that_rows_rights_alone() -> None:

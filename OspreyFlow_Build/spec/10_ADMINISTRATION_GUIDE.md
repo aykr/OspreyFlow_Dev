@@ -2243,7 +2243,8 @@ Each right, in plain words:
 | Right | Lets a person |
 | --- | --- |
 | `create_case` | Start a case. |
-| `share_case` | Give people a level in a case. |
+| `work_cases` | Work every case of your unit; as a case's Author, rename it, change what it reads and hand it over. |
+| `read_cases` | Read every case of your unit: its views and reports, changing nothing. |
 | `remove_case` | Remove a case they are an Author of. |
 | `export` | Export from a case, through the export checks. |
 | `export_override` | Export an item that asks its originator first, with a reason. |
@@ -2293,6 +2294,8 @@ Each right, in plain words:
 | `read_audit` | Read the audit log. |
 | `read_export_ledger` | Read the record of what left the deployment. |
 | `manage_models` | Choose the models and their keys. |
+
+A custom role holding `work_cases` makes everyone given it an Editor of every case of their unit, and one holding `read_cases` a Viewer of every case of their unit (the owner's ruling R90): a case is never given to one person.
 
 **Someone with no role sees no datasets.** A person holding no role (or only a role this deployment
 does not know) is told no dataset's name or id anywhere: the list a new case chooses from and the

@@ -127,7 +127,8 @@ class SignInDelivery(BaseModel):
 
 class DashboardIdentity(BaseModel):
     client_id: str
-    #: The identity's account id — what a case Author grants Viewer to.
+    #: The identity's account id — what Admin › Dashboards chooses cases for (ADR-052 Amendment
+    #: 14).
     account_id: str
     #: Its name, a slug: on Keycloak what follows `osprey-dashboard-` in its client id; on Entra ID
     #: the name it was registered by, one a tenant (ADR-148 Amendment 10). Superset's embedding

@@ -139,6 +139,9 @@ function fieldsOf(file: string, name: string): { field: string; required: boolea
 /** The scenario's "Left out, by field name" sentence, held here too: `test_govuk_rules_scenario.py` holds them equal. */
 const LEFT_OUT = [
   "AlertSource.rule_id", "AlertSource.kind", "AlertSource.maker", "AlertSource.owner", "SuppressedAlert.by",
+  // The final prototype's All alert rules draws five columns (Rule, About, State, Severity, Raised): these are left out (group 4, gap row 15).
+  "AlertSource.source", "AlertSource.maker_name", "AlertSource.dataset_id", "AlertSource.owner_name", "AlertSource.expires_on",
+  "AlertSource.last_fired_at", "AlertSource.not_of_interest",
   "ScreeningListStatus.location", "ScreeningListStatus.attempted_at", "ScreeningListStatus.schedule", "ScreeningListStatus.schedule_owner",
   "ScreeningListsOverview.can_manage",
 ];
@@ -147,16 +150,10 @@ const DRAWN: Record<string, (row: Body) => void> = {
   "AlertSource.name": (r) => void (r["name"] = "Another rule"),
   // RM2a2: a rule's name links to its page, so its id is drawn, in that link's address alone.
   "AlertSource.id": (r) => void (r["id"] = "another-rule"),
-  "AlertSource.source": (r) => void (r["source"] = "watch"),
-  "AlertSource.maker_name": (r) => void (r["maker_name"] = "Robin Other"),
-  "AlertSource.dataset_id": (r) => void (r["dataset_id"] = "moorland-extract"),
-  "AlertSource.owner_name": (r) => void (r["owner_name"] = "Robin Other"),
   "AlertSource.state": (r) => void (r["state"] = "draft"),
   "AlertSource.stopped_why": (r) => void ((r["state"] = "stopped"), (r["stopped_why"] = "A reason in words.")),
-  "AlertSource.expires_on": (r) => void (r["expires_on"] = "2027-03-01"),
-  "AlertSource.last_fired_at": (r) => void (r["last_fired_at"] = "2026-09-01T09:00:00Z"),
   "AlertSource.alerts_30_days": (r) => void (r["alerts_30_days"] = 9),
-  "AlertSource.not_of_interest": (r) => void (r["not_of_interest"] = 0.25),
+  "AlertSource.severity": (r) => void (r["severity"] = "low"),
   "AlertSource.suppressed": (r) => void (r["suppressed"] as unknown[]).reverse(),
   "SuppressedAlert.alert_id": (q) => void (q["alert_id"] = "alert-another"),
   "SuppressedAlert.until": (q) => void (q["until"] = "2027-01-05"),
@@ -193,10 +190,11 @@ describe("what raises alerts (the govuk tree)", () => {
       "Watched pattern",
     ]);
     const [structuring, draft, , hotlist] = rowsOf(res.text);
-    // Batch 9 (R52): About second: a typology rule's types are not known; a hotlist made before Look in looks in any identifier.
-    expect(structuring?.slice(1)).toEqual(["Not known", "Robin Rulewright", "Rule", "harbour-extract", "Robin Rulewright", "Live", "—", "21 November 2026", "2", "50%"]);
-    expect(draft?.slice(1)).toEqual(["Not known", "someone", "Rule", "—", "someone", "Draft", "—", "Never", "0", "none closed"]);
-    expect(hotlist?.slice(1)).toEqual(["Any identifier", "Olu Official", "Watch", "harbour-extract", "Olu Official", "Live", "1 February 2027", "15 November 2026", "1", "none closed"]);
+    // The final prototype's columns (gap row 15): About, State (Deployed for live), Severity (the route's), Raised (the last 30 days').
+    // Batch 9 (R52): a typology rule's types are not known; a hotlist made before Look in looks in any identifier.
+    expect(structuring?.slice(1)).toEqual(["Not known", "Deployed", "Medium", "2"]);
+    expect(draft?.slice(1)).toEqual(["Not known", "Draft", "Medium", "0"]);
+    expect(hotlist?.slice(1)).toEqual(["Any identifier", "Deployed", "High", "1"]);
     // The routed rule is a sentence on a Person; the stopped watch's pattern is gone, so it is "Several items".
     expect(rowsOf(res.text).map((r) => r[1])).toEqual(["Not known", "Not known", "Person", "Any identifier", "Several items"]);
     expect(words(res.text)).toContain(RULES_WORDS.shown(5, 5));
@@ -207,14 +205,12 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(sorted).not.toEqual(firstCells(res.text));
   });
 
-  it("RU2: a maker and an owner by name, a team by its name, someone where none is sent, never the id", async () => {
+  it("RU2: no maker's, owner's or team's id is drawn (the final prototype's table names none of them)", async () => {
     const v = await visit();
     const res = await v.get(page());
-    const routed = rowsOf(res.text)[2];
-    expect(routed?.[5]).toBe("Wing team");
     for (const id of ["robin-rules", "nameless-rules", "analyst-rules-official", "team-wing"]) expect(mainOf(res.text)).not.toContain(id);
-    // Rule 15: the owner's id printed is found.
-    const planted = mainOf(res.text).replace(">Wing team<", ">team-wing<");
+    // Rule 15: an id printed is found.
+    const planted = mainOf(res.text).replace(">Payments just under the limit<", ">team-wing<");
     expect(planted).toContain("team-wing");
   });
 
@@ -222,25 +218,20 @@ describe("what raises alerts (the govuk tree)", () => {
     const v = await visit();
     const res = await v.get(page());
     const stopped = rowsOf(res.text)[4];
-    expect(stopped?.[6]).toBe("Stopped Its owner can no longer sign in to the service.");
+    expect(stopped?.[2]).toBe("Stopped Its owner can no longer sign in to the service.");
   });
 
-  it("RU4: a filter on Maker keeps the rows whose shown maker holds the words, over what was sent; the route is asked once, with no filter", async () => {
+  it("RU4: a filter on State, or on About, keeps the rows whose shown words hold the words, over what was sent; the route is asked once, with no filter", async () => {
     const v = await visit();
-    const res = await v.get(page("&maker=rulewright"));
-    expect(firstCells(res.text)).toEqual(["Payments just under the limit", "Payments split across the team's accounts"]);
-    expect(words(res.text)).toContain(RULES_WORDS.shown(2, 5));
+    const res = await v.get(page("&state=draft"));
+    expect(firstCells(res.text)).toEqual(["Money moved on within the hour"]);
+    expect(words(res.text)).toContain(RULES_WORDS.shown(1, 5));
     // Batch 9: the inventory reads its sources and what each row is about; the lists are the screening view's.
     expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, ...ABOUT, ...FRAME_PATHS]);
-    // "someone" is the shown word of an unnamed maker, so it is matched; an id never is.
-    expect(firstCells((await v.get(page("&maker=someone"))).text)).toEqual(["Money moved on within the hour"]);
-    expect(firstCells((await v.get(page("&maker=nameless"))).text)).toEqual([]);
-    expect(words((await v.get(page("&maker=nameless"))).text)).toContain(RULES_WORDS.noneMatch);
-    // Two filters at once, and each field keeps what was typed.
-    const both = await v.get(page("&source=watch&state=stop"));
-    expect(firstCells(both.text)).toEqual(["Watched pattern"]);
-    expect(mainOf(both.text)).toContain('id="filter-state" name="state" type="text" value="stop"');
-    expect(v.conduit.calls.every((c) => c.query.toString() === "")).toBe(true);
+    // About's shown words are matched; an id never is.
+    expect(firstCells((await v.get(page("&about=identifier"))).text)).toEqual(["Hotlist 07700 900789"]);
+    expect(firstCells((await v.get(page("&about=robin-rules"))).text)).toEqual([]);
+    expect(words((await v.get(page("&about=robin-rules"))).text)).toContain(RULES_WORDS.noneMatch);
   });
 
   it("RU5: a rule's two suppressed alerts beside it, each a link to its alert, until when, by whom and why", async () => {
@@ -286,11 +277,9 @@ describe("what raises alerts (the govuk tree)", () => {
     const secret = (await (await visit("rules-secret")).get(page())).text;
     expect(firstCells(secret)).toEqual(["Payments just under the limit", "Money moved on within the hour", "Payments split across the team's accounts"]);
     expect(secret).not.toContain("07700 900789");
-    // Batch 9: the About column is second, so the counts sit one column on.
-    expect(rowsOf(official)[0]?.[9]).toBe("2");
-    expect(rowsOf(secret)[0]?.[9]).toBe("3");
-    expect(rowsOf(official)[0]?.[8]).toBe("21 November 2026");
-    expect(rowsOf(secret)[0]?.[8]).toBe("22 November 2026");
+    // Raised, the last column (the final prototype's): each reader counted their own alerts.
+    expect(rowsOf(official)[0]?.[4]).toBe("2");
+    expect(rowsOf(secret)[0]?.[4]).toBe("3");
     // Batch 9: the lists are the screening view's.
     const officialLists = (await (await visit("rules-official")).get(page(SCREENING))).text;
     const secretLists = (await (await visit("rules-secret")).get(page(SCREENING))).text;

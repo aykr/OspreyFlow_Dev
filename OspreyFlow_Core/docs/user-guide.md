@@ -38,11 +38,12 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.86** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.87** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 1.86 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
+| 1.87 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
+| 1.86 | 2026-12-05 | The domain packs' table: the demo case reading the crime pack is *Fenwick Moor throw-overs*, its new name. |
 | 1.85 | 2026-12-05 | The graph page, the map and the trail, Rules and alerts, and Load data, as 0.7.5's pages build them (`2627cd48a`): a new §6a, *Load data: sources, pipelines and held rows*; §7 is *Rules and alerts*, with *All alert rules*, *Hotlists, and rules over several items*, *Held rows* and *Alerts from the typologies*. The switch between Graph and Map and Play on the map (R62, R68; `7411e812e`) in §5.2, §5.3 and §5.6. PDF made again. |
 | 1.84 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
 | 1.83 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
@@ -333,7 +334,7 @@ and choices fit it). Every pack stays available to the cases you create.
 
 | Starter | The demonstration cases it brings | The cases' domain |
 | --- | --- | --- |
-| `…-crime` | Prison Intelligence Dataset (synthetic demo); HMP fixture (synthetic demo) | NIEM |
+| `…-crime` | Fenwick Moor throw-overs; HMP fixture (synthetic demo) | NIEM |
 | `…-aml` | Operation Ledger (synthetic demo), with its synthetic screening lists | FIBO |
 | `…-fraud` | Fixture Corp (synthetic demo); PaySim only if your administrator downloads and adds it | FIBO |
 | `…-cyber` | Cyber intrusion (synthetic demo): a STIX 2.1 threat case | STIX |

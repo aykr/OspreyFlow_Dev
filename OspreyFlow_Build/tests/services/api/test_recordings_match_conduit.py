@@ -8,7 +8,11 @@ reader's rights (`GET /v1/me/rights`):
 
 1. each 2xx answer's route, matched by method and path, declares no check the reader does not pass: each right it names, and the Rules
    and alerts gate (`place:rules`: an opening right and every right of its `needs`, `services/api/rules_place.py`);
-2. where the recording also says the reader's roles (`GET /v1/me`), those roles give exactly the recorded rights (`rights_for`).
+2. where the recording also says the reader's roles (`GET /v1/me`), those roles give exactly the recorded rights (`rights_for`);
+3. a 2xx answer on a case's route needing a level (`InvestigationEditorDep` and the like: the dependency's `required_level`) is for a case
+   the recording's own case list (`GET /v1/investigations`) gives at that level or above (the hold review's S1);
+4. a 2xx answer to a request no route matches is a problem: the real Conduit answers 404 (S1);
+5. a recording that says no rights is read for none of the above, and is named in `UNREAD`, so a new one is a decision (S1).
 
 The checks are the route's declared ones, its decorator's and its signature's (as `test_place_routes.py` and
 `test_nav_sections_routes.py` read them); a check made inside a route's body is not read, so this can pass a recording a body check would
@@ -52,8 +56,23 @@ def _checks_of(dependant: object) -> set[str]:
         place = getattr(call, "required_place", None)
         if place is not None:
             found.add(f"place:{place}")
+        level = getattr(call, "required_level", None)
+        if level is not None:
+            found.add(f"level:{level}")
         found |= _checks_of(dependency)
     return found
+
+
+#: A level's rank: each level includes the one below (ADR-052 section 1).
+_RANK = {"viewer": 1, "editor": 2, "author": 3}
+
+#: The recordings that say no rights (`GET /v1/me/rights`), read for none of the checks: each a refusal or a page reading no rights.
+#: A new recording without a rights answer is a decision, not a silent skip (the hold review's S1).
+UNREAD = frozenset({
+    "ask-no-case", "ask-no-investigate", "b4-new-rule-case-level", "b4-new-rule-no-right", "b4-refused-alert-missing",
+    "b4-refused-alert-place", "b4-refused-changes-right", "b4-refused-queue-rows", "b4-refused-rule-place", "b4-refused-rules-place",
+    "b4-refused-watches-right",
+})
 
 
 def _passes_gate(rights: set[str]) -> bool:
@@ -83,6 +102,8 @@ def _granted_problems(name: str, recording: dict, routes) -> list[str]:
     if said is None:
         return []
     rights = set(said.get("rights") or [])
+    listed = next((a.get("body") for a in answers if a.get("request") == "GET /v1/investigations" and isinstance(a.get("body"), list)), None)
+    levels = {row.get("id"): row.get("level") for row in (listed or []) if isinstance(row, dict)}
     problems = []
     for answer in answers:
         if not 200 <= int(answer.get("status", 200)) < 300:
@@ -90,11 +111,19 @@ def _granted_problems(name: str, recording: dict, routes) -> list[str]:
         method, _, path = str(answer.get("request", "")).partition(" ")
         route = _route_for(routes, method, path)
         if route is None:
+            problems.append(f"{name}: {answer['request']} answered {answer.get('status', 200)}, but no route of the Conduit matches it")
             continue
+        checks = _checks_of(route.dependant)
+        # The case's level the route needs, against the level the recording's own case list gives (unknown without a list: not read).
+        case = path.split("?")[0].split("/")[3] if path.startswith("/v1/investigations/") else None
+        needed = max((_RANK[c.split(":", 1)[1]] for c in checks if c.startswith("level:")), default=0)
+        # Read only where the recording's own list gives this case a level: a list without the case, or without levels, says nothing.
+        if needed and case is not None and levels.get(case) in _RANK and _RANK[str(levels[case])] < needed:
+            problems.append(f"{name}: {answer['request']} answered {answer.get('status', 200)} at level {levels.get(case)!r}, but the route needs {[c for c in checks if c.startswith('level:')]}")
         missing = sorted(
             check
-            for check in _checks_of(route.dependant)
-            if (check == "place:rules" and not _passes_gate(rights)) or (not check.startswith("place:") and check not in rights)
+            for check in checks
+            if (check == "place:rules" and not _passes_gate(rights)) or (not check.startswith(("place:", "level:")) and check not in rights)
         )
         if missing:
             problems.append(f"{name}: {answer['request']} answered {answer.get('status', 200)}, but the route also asks {missing}")
@@ -119,6 +148,11 @@ def _recordings() -> list[tuple[str, dict]]:
 
 def test_recordings_are_read() -> None:
     assert len([r for _, r in _recordings() if _said(r.get("answers") or [], "GET /v1/me/rights") is not None]) > 50
+
+
+def test_every_recording_without_a_rights_answer_is_named() -> None:
+    unread = {name for name, rec in _recordings() if _said(rec.get("answers") or [], "GET /v1/me/rights") is None}
+    assert unread == UNREAD
 
 
 def test_no_recording_grants_what_its_route_refuses() -> None:
@@ -147,6 +181,18 @@ def test_a_planted_recording_is_refused() -> None:
     # The same answered 403 is a refusal, not a grant.
     refused = {"answers": [judgements["answers"][0], {**judgements["answers"][1], "status": 403}]}
     assert _granted_problems("planted", refused, routes) == []
+    # A Viewer-level case written to as if at Editor: the case list gives c-1 at viewer, the route needs an editor.
+    viewer_write = {"answers": [
+        {"request": "GET /v1/me/rights", "status": 200, "body": {"rights": ["investigate", "record_assessment"]}},
+        {"request": "GET /v1/investigations", "status": 200, "body": [{"id": "c-1", "level": "viewer"}]},
+        {"request": "POST /v1/investigations/c-1/judgements", "status": 201, "body": {}},
+    ]}
+    assert any("the route needs" in p for p in _granted_problems("planted", viewer_write, routes))
+    at_editor = {"answers": [*viewer_write["answers"][:1], {**viewer_write["answers"][1], "body": [{"id": "c-1", "level": "editor"}]}, viewer_write["answers"][2]]}
+    assert not any("the route needs" in p for p in _granted_problems("planted", at_editor, routes))
+    # A 2xx to a path no route matches.
+    nowhere = {"answers": [viewer_write["answers"][0], {"request": "GET /v1/no-such-route", "status": 200, "body": {}}]}
+    assert any("no route of the Conduit matches it" in p for p in _granted_problems("planted", nowhere, routes))
     # Roles whose real rights are not the recorded ones.
     roles = {"answers": [
         {"request": "GET /v1/me", "status": 200, "body": {"roles": ["analyst"]}},

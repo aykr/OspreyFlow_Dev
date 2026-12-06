@@ -175,11 +175,10 @@ function kycProblems(html: string, kyc: Kyc): string[] {
   return found;
 }
 
-/** Batch 9: the Reports places are the last group of Rules and alerts' tree, the list its name "Reports" labels (`b9-tree.test.ts`). */
-const REPORTS_GROUP = /<p\b[^>]*id="([^"]+)"[^>]*>Reports<\/p>\s*<ul\b[^>]*aria-labelledby="\1"[^>]*>([\s\S]*?)<\/ul>/;
+/** The Reports places: the case's Reports tab row (owner, 14:55; `b9-tree.test.ts` B9T11). */
 const placesOf = (html: string): string[] => {
-  const nav = /<nav\b[^>]*aria-label="Rules and alerts"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf(html))?.[1] ?? "";
-  return [...(REPORTS_GROUP.exec(nav)?.[2] ?? "").matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (attr(m[2] as string, "href") ?? "") : "current"} ${m[3] as string}`);
+  const nav = /<nav\b[^>]*aria-label="Reports"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf(html))?.[1] ?? "";
+  return [...nav.matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (attr(m[2] as string, "href") ?? "") : "current"} ${m[3] as string}`);
 };
 
 const DOWNLOAD = "Download the figures (CSV)";
@@ -464,7 +463,7 @@ describe("each check of GR3c is red against the real page with one thing changed
   it("AM17: the places check is red for a fixed list of five links", async () => {
     const v = await visit("official-editor");
     const html = (await v.get(`/reports?case=${MAIN}`)).text;
-    const fixed = html.replace(/(<p\b[^>]*>Reports<\/p>\s*<ul\b[^>]*aria-labelledby="[^"]+"[^>]*>[\s\S]*?)<\/ul>/, `$1<li><a href="/reports/trends?case=${MAIN}">Trends</a></li></ul>`);
+    const fixed = html.replace(/(<nav class="app-sub-tabs" aria-label="Reports"><ul class="app-sub-tabs__list">[\s\S]*?)<\/ul>/, `$1<li><a href="/reports/trends?case=${MAIN}">Trends</a></li></ul>`);
     expect(fixed).not.toBe(html);
     expect(placesOf(fixed)).not.toEqual(["current Figures"]);
   });

@@ -79,6 +79,8 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # writes in the Glass, and `administer_system` alone would have been offered the Glass (found merging AD4b and the frame, AD4c).
     (r"^/v1/appearance(/|$)", frozenset({"admin"}), "Admin › Themes (apps/pages/server/admin/themes.ts)"),
     (r"^/v1/exports$", frozenset({"admin"}), "the export ledger, Admin's right (ADR-112 A8)"),
+    # C2 (R101, R86): a dataset, or a composite, is made in Load data alone, by its right.
+    (r"^/v1/datasets(/composites)?$", frozenset({"ingest"}), "Load data's making of a dataset (C2)"),
     (r"/ingest/(extract|candidates)", frozenset({"glass"}),
      "extraction of a case's files, an investigation right (ADR-112 I4)"),
     (r"/ingest/|^/v1/ingest/|^/v1/datasets/\{dataset_id\}/(sources|source-files|model|release)"

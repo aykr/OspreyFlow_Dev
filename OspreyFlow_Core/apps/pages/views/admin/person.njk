@@ -12,6 +12,7 @@
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/notification.njk" import notification %}
 {% from "ui/radios.njk" import radios %}
+{% from "ui/summaryList.njk" import summaryList %}
 {% from "ui/textField.njk" import textField %}
 {% block section %}
 {% if view.kind == "person" %}
@@ -50,13 +51,19 @@
 {% set err = view.errorOn if view.form == "access" else {} %}
 {% if "clearance" in view.accessForm.fields %}{% set items = [] %}{% for l in view.accessForm.levels %}{% set items = (items.push({ value: l.value, text: l.value, checked: l.checked }), items) %}{% endfor %}
 {{ radios({ name: "clearance", legend: words.clearance, items: items, error: err.clearance }) }}
-{% endif %}{% if "org_unit" in view.accessForm.fields %}{{ textField({ name: "org_unit", label: words.unit, value: view.accessForm.unit, error: err.org_unit, autocomplete: "off" }) }}
+{% endif %}{% if "org_unit" in view.accessForm.fields %}{% if view.offList %}<p>{{ words.unitOffList(view.offList) }}</p>
+{% endif %}{{ radios({ name: "org_unit", id: "org_unit", legend: words.unit, hint: words.unitHint, items: view.unitChoices, error: err.org_unit }) }}
 {% endif %}{% if "handling_codes" in view.accessForm.fields %}{% if view.accessForm.codes | length %}{% set items = [] %}{% for c in view.accessForm.codes %}{% set items = (items.push({ value: c.value, text: c.value, checked: c.checked }), items) %}{% endfor %}
 {{ checkboxes({ name: "receivable_handling_codes", id: "codes", legend: words.codes, items: items, error: err.codes }) }}
 {% else %}<h3>{{ words.codes }}</h3>
 <p>{{ words.noCodes }}</p>
 {% endif %}{% endif %}{{ button({ text: words.saveAccess }) }}
 </form>
+{% endif %}<h2 id="reach">{{ words.reachHeading(view.person.name) }}</h2>
+{% if view.reach %}{{ summaryList({ rows: view.reach }) }}
+<p>{{ words.reachSays }}</p>
+{% elif view.reachNotYours %}<p>{{ words.reachNotYours(view.person.name) }}</p>
+{% else %}<p>{{ words.reachUnread }}</p>
 {% endif %}<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
 {% elif view.kind == "message" %}
 <p role="alert">{{ view.words }}</p>

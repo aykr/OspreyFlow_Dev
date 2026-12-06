@@ -39,7 +39,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
-import { treeLinks } from "../support/placeTree.js";
+import { reportTabLinks } from "../support/placeTree.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -802,15 +802,14 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       "/ Home",
       // The frame's place link for this reader (HM2), before the sign-out.
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
-      // Rules and alerts: this reader can read Figures, a page of it (the owner's answer of 12:21, point 3), so its link leads there.
-      "/reports Rules and alerts",
       "/account Your account",
       "button Sign out",
       // The context bar's Search (FRAME_SKETCH_v3, layer 5): outside a case, Search your cases.
       "button Search",
-      // Batch 9: Rules and alerts' tree, Figures current; its Reports leaves those this reader's rights hold (GR6a1: Published, for the
-      // Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in this app's page list).
-      ...treeLinks(CASE, "figures", ["published", "feeds"], ["read_alert_queue", "read_reports", "read_data_feeds"]).map((l) => `${l.href} ${l.text}`),
+      // The case's Reports tab row, Figures current (owner, 14:55: Reports is the case's, not Rules and alerts'); its tabs those this
+      // reader's rights hold (GR6a1: Published, for the Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in
+      // this app's page list).
+      ...reportTabLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),
       // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).
       "button Show",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,
@@ -818,13 +817,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
       // GR3c: the download, for a holder of read_report_feed (the Reports Viewer's role holds it).
       `/reports?case=${CASE}&weeks=12&format=csv Download the figures (CSV)`,
-      // GR3d: the five newest alerts, newest first, each to its own page, and the way to the whole queue.
-      "/alerts?alert=a-5 Structuring: Synthetic alert number 5",
-      "/alerts?alert=a-7 Rapid movement: Synthetic alert number 7",
-      "/alerts?alert=a-8 Rapid movement: Synthetic alert number 8",
-      "/alerts?alert=a-1 Structuring: Synthetic alert number 1",
-      "/alerts?alert=a-4 Hotlists: Synthetic alert number 4",
-      `/alert-queue?case=${CASE} See every alert in the queue`,
+      // GR3d: the five newest alerts are words for this reader, who holds no Rules and alerts gate, and there is no way to a queue they
+      // cannot open (hold review S3): no stop. A gate holder's links are `rules-tree-look.test.ts` RT7's.
       "/ Back to Home",
       ...FOOTER_TEXTS.map((text, i) => `${FOOTER_HREFS[i]} ${text}`),
     ]);

@@ -77,13 +77,8 @@ test.describe("what raises alerts with scripts", () => {
         // alert rules current.
         ...treeStops("case-rules", "rules-all"),
         "a: Write a new rule",
-        "input: Filter by name",
-        "input: Filter by maker",
-        "input: Filter by source",
-        "input: Filter by dataset",
-        "input: Filter by owner",
-        "input: Filter by draft or live",
-        "button: Filter",
+        // The final prototype's All alert rules: the filters folded under their summary (gap row 15).
+        "summary: Filter the rules",
         // RM2a2: each rule's name opens its page.
         "a: Payments just under the limit",
         "a: One alert suppressed until 30 November 2026",
@@ -93,8 +88,10 @@ test.describe("what raises alerts with scripts", () => {
         // RM3a: each of the reader's watches opens the Watches page, now that it is served.
         "a: Hotlist 07700 900789",
         "a: Watched pattern",
-        // Batch 9: the screening lists are a view of their own, linked here rather than repeated.
-        "a: See the screening lists",
+        // The final prototype's links under the table; the screening lists are a view of their own, linked here rather than repeated.
+        "a: Changes to rules",
+        "a: Held rows",
+        "a: Screening lists",
         "a: Back to Home",
         ...FOOTER_TAB_STOPS,
       ]);
@@ -105,13 +102,16 @@ test.describe("what raises alerts with scripts", () => {
     await withService(async ({ base }) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/rules?case=case-rules`);
-      await page.getByLabel("Filter by maker").focus();
-      await page.keyboard.type("rulewright");
+      // The filters are folded (the final prototype): Enter on the summary opens them.
+      await page.locator("summary", { hasText: "Filter the rules" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(/maker=rulewright/);
-      await expect(page.locator("table.rules__table tbody tr")).toHaveCount(2);
-      await expect(page.getByText("2 of 5 shown.", { exact: false })).toBeVisible();
-      await page.getByRole("link", { name: "Show every rule and watch" }).focus();
+      await page.getByLabel("Filter by state").focus();
+      await page.keyboard.type("draft");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/state=draft/);
+      await expect(page.locator("table.rules__table tbody tr")).toHaveCount(1);
+      await expect(page.getByText("1 of 5 shown.", { exact: false })).toBeVisible();
+      await page.getByRole("link", { name: "Show every rule" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("table.rules__table tbody tr")).toHaveCount(5);
     });

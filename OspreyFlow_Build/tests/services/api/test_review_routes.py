@@ -12,16 +12,20 @@ from typing import Any
 
 from datetime import UTC, datetime
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
     app,
     get_alerts_store,
+    get_analytics,
     get_audit,
     get_extraction_candidates,
     get_graph,
     get_investigations,
     get_judgements_store,
+    get_media,
     get_model,
     get_ontology,
     get_principal,
@@ -35,7 +39,9 @@ from services.api.review import (
     ExtractionCandidateRecord,
 )
 
+from adapters.media_objectstore.testing import InMemoryMediaStore
 from ontology.loader import load_default_ontology
+from ports.graph import NodeIdHeld
 from tests.services.api.repoint_journal_fakes import Journal, WorkingSets
 from schemas.domain import (
     AuditStub,
@@ -126,7 +132,12 @@ class _FakeExtractionCandidates:
         return stored[0]
 
     async def store(
-        self, candidates: list, principal: Principal
+        self,
+        candidates: list,
+        principal: Principal,
+        *,
+        dataset_id: str | None = None,
+        view_id: str | None = None,
     ) -> list[ExtractionCandidateRecord]:
         stored = []
         for candidate in candidates:
@@ -136,6 +147,8 @@ class _FakeExtractionCandidates:
                 owning_unit=principal.org_unit,
                 created_by=principal.id,
                 created_at=datetime(2026, 1, 1, tzinfo=UTC),
+                dataset_id=dataset_id,
+                view_id=view_id,
             )
             self.records[record.id] = record
             stored.append(record)
@@ -193,6 +206,13 @@ class _FakeGraphPort:
     async def upsert_nodes(self, nodes: list[NodeWrite], tx: str) -> list[str]:
         self.upserted.extend(nodes)
         return [n.id for n in nodes]
+
+    async def insert_nodes(self, nodes: list[NodeWrite], tx: str) -> list[str]:
+        """The create-only write: an id already held is refused, as the store refuses it."""
+        held = set(self.nodes) | {n.id for n in self.upserted}
+        if held & {n.id for n in nodes}:
+            raise NodeIdHeld
+        return await self.upsert_nodes(nodes, tx)
 
     async def upsert_edges(self, edges: list[EdgeWrite], tx: str) -> list[str]:
         raise AssertionError("not exercised by these tests")
@@ -263,13 +283,17 @@ class _FakeInvestigations:
         return investigation
 
 
-def _held_document() -> Node:
-    """`doc-1` as a Document node of the case: the review queue lists and accepts only findings of
-    a Document the caller can read in the case (the owner's ruling (b) of 5 December 2026)."""
+#: The text of the held document `doc-1` (A12, 5 December 2026: the review queue extracts only a
+#: document the server holds, its text the stored file).
+HELD_TEXT = "Statement of: Dana MERCER."
+
+
+def _held_document(ref: str) -> Node:
+    """`doc-1` as an upload keeps it: a text Document naming its file in the media store."""
     return Node(
         id="doc-1",
         type="Document",
-        properties={"title": "Statement"},
+        properties={"title": "Statement.txt", "media_kind": "text", "object_ref": ref},
         provenance=Provenance(
             state=ProvenanceState.ASSERTED,
             sources=[SourceRef(document_id="upload:Statement.txt", locator="whole file",
@@ -286,8 +310,12 @@ def _held_document() -> Node:
 def fakes():
     model = _FakeModelPort()
     candidates = _FakeExtractionCandidates()
-    graph = _FakeGraphPort({"doc-1": _held_document()})
+    media = InMemoryMediaStore()
+    ref = asyncio.run(media.put(HELD_TEXT.encode(), "text/plain"))
+    graph = _FakeGraphPort({"doc-1": _held_document(ref)})
     audit = _FakeAudit()
+    app.dependency_overrides[get_media] = lambda: media
+    app.dependency_overrides[get_analytics] = lambda: None  # a text upload reads no event
 
     app.dependency_overrides[get_principal] = lambda: PRINCIPAL
     app.dependency_overrides[get_model] = lambda: model
@@ -315,18 +343,18 @@ def test_run_extraction_returns_candidates_and_audits(fakes) -> None:
         "/v1/investigations/inv-1/ingest/extract",
         json={
             "document_id": "doc-1",
-            "text": "Statement of: Dana MERCER.",
             "profile": {"entity_types": ["Person"]},
             "model": "qwen2.5:0.5b-instruct",
         },
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     body = response.json()
     assert len(body) == 1
     assert body[0]["status"] == "pending"
-    # The review of 5 December 2026 on group 3's gate: the findings take doc-1's own marking.
+    # A12: the held Document's own id and marking, its text the stored file.
     assert (body[0]["document_id"], body[0]["handling"]["owning_unit"]) == ("doc-1", "unit-1")
+    assert _candidates.document_texts["doc-1"] == (HELD_TEXT, "unit-1")
     assert audit.records[-1]["action"] == "run_extraction"
 
 
@@ -336,12 +364,7 @@ def test_run_extraction_denies_a_principal_in_a_different_org_unit(fakes) -> Non
 
     response = client.post(
         "/v1/investigations/inv-1/ingest/extract",
-        json={
-            "document_id": "doc-1",
-            "text": "x",
-            "profile": {"entity_types": ["Person"]},
-            "model": "m",
-        },
+        json={"document_id": "doc-1", "profile": {"entity_types": ["Person"]}, "model": "m"},
     )
 
     assert response.status_code == 404

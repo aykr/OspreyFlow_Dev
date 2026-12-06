@@ -557,6 +557,16 @@ class DatasetStampingGraph:
         await self._written()
         return ids
 
+    async def insert_nodes(self, nodes: Sequence[NodeWrite], tx: Any) -> list[NodeId]:
+        """`upsert_nodes`'s stamping and refusals, then the adapter's create-only write."""
+        stamped = _stamp_nodes(nodes, self._into())
+        await self._refuse_into_a_composite(_named(stamped))
+        await self._checked(stamped)
+        refuse_writes_above_the_ceiling(stamped)  # ADR-148 decision 10, the backstop
+        ids = await self._inner.insert_nodes(stamped, tx)
+        await self._written()
+        return ids
+
     async def upsert_edges(self, edges: Sequence[EdgeWrite], tx: Any) -> list[str]:
         stamped = _stamp_edges(edges, self._into())
         await self._refuse_into_a_composite(_named(stamped))

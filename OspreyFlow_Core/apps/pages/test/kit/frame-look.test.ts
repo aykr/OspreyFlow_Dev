@@ -1,10 +1,10 @@
 /**
  * The frame's look, measured (0.7.5 group 4, FRAME; the design-gap table's rows 1, 2 and 4, `~/v075-reports/2026-12-05_0659_design-gaps.md`).
- * The seven layers, their colours and the six frame checks of `OspreyFlow_Build/design/FRAME_SKETCH_v3_2026-12-05.html` are
+ * The seven layers, their colours and the six frame checks of `design/FRAME_SKETCH_v3_2026-12-05.html` are
  * `frame-layers.test.ts`'s; this file holds what lies under them.
  *
  * What was wrong (row 1's root cause): the GOV.UK tree was served the Default tree's view of `packages/design`, with every
- * `[data-brand="govuk"]` rule left out by `scripts/assets.mjs`, and `<html>` carried no `data-brand`. Every token resolved to the dark
+ * `[data-brand="govuk"]` rule left out by `apps/pages/scripts/assets.mjs`, and `<html>` carried no `data-brand`. Every token resolved to the dark
  * working theme and the brand face (Atkinson Hyperlegible Next) under GOV.UK Frontend's light Arial components: mixed faces, dark
  * panels, and the Matrix view's GOV.UK dark text on a near-black ground. And the live graph page handed its panel layout to the render
  * under the key `frame`, over the page frame's own, so the header there had no service name.

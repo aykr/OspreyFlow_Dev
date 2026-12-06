@@ -542,6 +542,10 @@ class _AllTeams(_Teams):
     async def teams(self, today: date) -> list[Team]:
         return self.all
 
+    async def current_rights(self, ids: Any = None) -> dict[str, frozenset[Any]]:
+        """Each team's role's rights (R90 reads them too): these teams' roles confer none."""
+        return {t.role_id: frozenset() for t in self.all}
+
     async def team(self, role_id: str, today: date) -> Team | None:
         return next((t for t in self.all if t.role_id == role_id), None)
 
@@ -549,6 +553,7 @@ class _AllTeams(_Teams):
 class _Person:
     def __init__(self, pid: str, roles: list[str], *, enabled: bool = True, system: bool = False) -> None:
         self.id, self.roles, self.enabled, self.system_account = pid, roles, enabled, system
+        self.org_unit, self.clearance = "unit-1", "OFFICIAL"
 
 
 class _Directory:
@@ -566,6 +571,16 @@ class _Grants:
 
     async def list_grants(self, case: str) -> dict[str, AccessLevel]:
         return self.grants
+
+    async def effective_level(self, case: str, principal: Principal) -> AccessLevel | None:
+        """Each person's level on the case, as the store would answer for them (R90: the store
+        decides who works a case; this stand-in holds the answer per person)."""
+        return self.grants.get(principal.id)
+
+    async def get(self, case: str) -> Any:
+        from types import SimpleNamespace
+
+        return SimpleNamespace(id=case, owning_unit="unit-1")
 
 
 async def test_the_teams_a_rule_may_go_to_list_members_to_the_lead_alone() -> None:

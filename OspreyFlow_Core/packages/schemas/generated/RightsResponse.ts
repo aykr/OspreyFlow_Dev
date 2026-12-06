@@ -2,7 +2,8 @@
 // Source: packages/schemas/domain.py, analytics.py, ingest.py, profile.py, model.py and compute.py, via generate_ts.py
 export type Right =
   | "create_case"
-  | "share_case"
+  | "work_cases"
+  | "read_cases"
   | "remove_case"
   | "export"
   | "export_override"

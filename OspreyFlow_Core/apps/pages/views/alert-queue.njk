@@ -44,8 +44,8 @@
 <ul>
 {% for item in q.cases %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>
 {% endfor %}</ul>
-{% elif q.kind == "empty" and not q.filters %}{% set emptyHtml %}<p class="govuk-body"><strong>{{ q.message }}</strong></p>
-{% if q.next %}<p class="govuk-body"><a class="govuk-link" href="{{ q.next.href }}">{{ q.next.text }}</a></p>{% endif %}{% endset %}
+{% elif q.kind == "empty" and not q.filters %}{% set emptyHtml %}<p><strong>{{ q.message }}</strong></p>
+{% if q.next %}<p><a href="{{ q.next.href }}">{{ q.next.text }}</a></p>{% endif %}{% endset %}
 {{ inset({ html: emptyHtml }) }}
 {% elif q.kind == "empty" %}
 {{ emptyState({ text: q.message, next: q.next }) }}

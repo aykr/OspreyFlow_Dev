@@ -24,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+import ports.graph as graph_port
 
 from conduit_common.identity import new_edge_id, new_node_id, now_utc
 from ontology.errors import OntologyError
@@ -1036,8 +1037,8 @@ def test_match_single_chain_pattern_compiles_to_the_same_gremlin_as_before(
     right nodes," since the latter could pass even if the compiler now takes a slower or
     differently-shaped path to the same answer. This golden string was captured directly from the
     unmodified `MatchBuilder` before Stage 4's own widening. Since then the handling scheme gained
-    `PUBLIC` (the access fragment, not the compiler) and ADR-100 Amendment 7 changed the result
-    tail; the walk is as captured."""
+    `PUBLIC` (the access fragment, not the compiler), ADR-100 Amendment 7 changed the result
+    tail, and R89's one unit helper made the unit a list (`within`, the access fragment again); the walk is as captured."""
     from adapters.graph_arcadedb.access_filter import AccessFilter
     from adapters.graph_arcadedb.builders import MatchBuilder
     from ontology.handling import load_uk_le_scheme
@@ -1055,17 +1056,17 @@ def test_match_single_chain_pattern_compiles_to_the_same_gremlin_as_before(
         "g.V().hasLabel('mx_Person').has(\"reverted\",false).hasNot(\"superseded_by\")"
         ".has(\"handling_classification\",within(['PUBLIC','OFFICIAL','OFFICIAL-SENSITIVE','SECRET']))"
         '.filter(or(has("handling_code",within([\'P\',\'C\'])),and(has("handling_code",within([])),'
-        'or(has("owning_unit",\'unit-1\'),has("originator",\'unit-1\'))))).as(\'p\')'
+        'or(has("owning_unit",within([\'unit-1\'])),has("originator",within([\'unit-1\'])))))).as(\'p\')'
         ".select('p').outE('mx_USES')"
         '.has("reverted",false).hasNot("superseded_by")'
         '.has("handling_classification",within([\'PUBLIC\',\'OFFICIAL\',\'OFFICIAL-SENSITIVE\',\'SECRET\']))'
         '.filter(or(has("handling_code",within([\'P\',\'C\'])),and(has("handling_code",within([])),'
-        "or(has(\"owning_unit\",'unit-1'),has(\"originator\",'unit-1')))))"
+        "or(has(\"owning_unit\",within(['unit-1'])),has(\"originator\",within(['unit-1']))))))"
         ".inV()"
         '.has("reverted",false).hasNot("superseded_by")'
         '.has("handling_classification",within([\'PUBLIC\',\'OFFICIAL\',\'OFFICIAL-SENSITIVE\',\'SECRET\']))'
         '.filter(or(has("handling_code",within([\'P\',\'C\'])),and(has("handling_code",within([])),'
-        "or(has(\"owning_unit\",'unit-1'),has(\"originator\",'unit-1'))))).hasLabel('mx_Endpoint')"
+        "or(has(\"owning_unit\",within(['unit-1'])),has(\"originator\",within(['unit-1'])))))).hasLabel('mx_Endpoint')"
         # The tail alone changed, on purpose: the nodes once each, so `limit` bounds nodes as
         # `match_count` counts them (ADR-100 Amendment 7,
         # `test_match_returns_every_node_it_counted_however_many_ways_they_match`).
@@ -3985,6 +3986,29 @@ async def test_restricted_record_visible_only_to_the_owning_unit_and_receivable_
         # is otherwise the same principal shape as every other test in this
         # suite — classification alone would have let it through.
         assert (await adapter.get_node(restricted, OFFICIAL)) is None
+
+
+async def test_a_restricted_record_is_read_by_its_originating_unit_too(
+    factory: GraphAdapterFactory,
+) -> None:
+    """The access lane's review S5: a restricted record owned by one unit and originated by
+    another is read by the originating unit's receiver of its code, and by no third unit's. Red
+    with either half of the filter's unit clause dropped."""
+    async with factory.context() as adapter:
+        (record,), _ = await _write(
+            adapter,
+            [_node("Person", classification="OFFICIAL", handling_code="R",
+                   owning_unit="unit-owner", originator="unit-origin")],
+            [],
+        )  # fmt: skip
+
+        def receiver(unit: str) -> Principal:
+            return Principal(id=f"r-{unit}", clearance="OFFICIAL", org_unit=unit,
+                             receivable_handling_codes=["R"])  # fmt: skip
+
+        assert (await adapter.get_node(record, receiver("unit-owner"))) is not None
+        assert (await adapter.get_node(record, receiver("unit-origin"))) is not None
+        assert (await adapter.get_node(record, receiver("unit-third"))) is None
 
 
 async def test_unauthorised_degree_count_matches_a_graph_without_the_wrong_unit_neighbour(
@@ -8221,3 +8245,104 @@ async def test_regrade_drawn_changes_the_grade_and_original_alone(
         await adapter.commit_transaction(tx)
         assert await adapter.regrade_drawn(c_id, new, old) is False, "superseded"
         assert await adapter.regrade_drawn(successor, new, old) is True
+
+
+# --- the create-only write (`insert_nodes`; the owner's A12 ruling of 5 December 2026) -----------
+#
+# `upsert_nodes` merges a write into a node already holding its id, whoever may read that node, so
+# a write naming another's id changes it (its properties, datasets and marking). `insert_nodes`
+# creates only: an id already held, by any node in any state, refuses the whole call with
+# `NodeIdHeld`, which names no id and no type, and nothing of the call is written.
+
+#: Reads every node these cases write, wherever it is held and however it is marked.
+_EVERYWHERE = Principal(
+    id="reader-everywhere", clearance="SECRET", org_unit="unit-restricted",
+    receivable_handling_codes=["R"],
+)  # fmt: skip
+_HELD_REASONS = ["readable", *_EXISTING_REASONS, "reverted"]
+
+
+async def test_insert_nodes_creates_each_new_node_as_written(factory: GraphAdapterFactory) -> None:
+    async with factory.context() as adapter:
+        writes = [
+            _node("Person", classification="OFFICIAL", datasets=["enron"], family_name=name)
+            for name in ("A", "B")
+        ]
+        tx = await adapter.begin_transaction()
+        ids = await adapter.insert_nodes(writes, tx)  # type: ignore[attr-defined]
+        await adapter.commit_transaction(tx)
+        assert ids == [w.id for w in writes]
+        read = {n.id: n for n in await adapter.get_nodes(ids, READER)}
+        assert {i: (n.properties["family_name"], n.audit.revision) for i, n in read.items()} == {
+            writes[0].id: ("A", 1), writes[1].id: ("B", 1),
+        }  # fmt: skip
+
+
+@pytest.mark.parametrize("reason", _HELD_REASONS)
+async def test_insert_nodes_refuses_an_id_already_held_and_writes_nothing(
+    factory: GraphAdapterFactory, reason: str
+) -> None:
+    """Whatever the writer may read: a node they can read, one above their clearance, one under a
+    restricted code they do not hold, one in data their case does not read, a superseded node and
+    a reverted one. The held node is left as it was, and the call's other, new node is not
+    written either."""
+    async with factory.context() as adapter:
+        if reason == "readable":
+            (held,), _ = await _write(
+                adapter, [_node("Person", classification="OFFICIAL", datasets=["enron"])], []
+            )
+        else:
+            held = await _unreadable_node(adapter, reason)
+        before = await adapter.get_node(held, _EVERYWHERE, include_superseded=True)
+        fresh = _node("Person", classification="OFFICIAL", datasets=["enron"])
+        onto = _node("Person", classification="OFFICIAL", datasets=["enron"], family_name="Over")
+        onto = onto.model_copy(update={"id": held})
+
+        tx = await adapter.begin_transaction()
+        with pytest.raises(graph_port.NodeIdHeld) as refused:  # type: ignore[attr-defined]
+            await adapter.insert_nodes([fresh, onto], tx)  # type: ignore[attr-defined]
+        await adapter.rollback_transaction(tx)
+
+        assert held not in str(refused.value) and "Person" not in str(refused.value)
+        assert await adapter.existing_node_ids([fresh.id]) == set()
+        after = await adapter.get_node(held, _EVERYWHERE, include_superseded=True)
+        if before is None:  # reverted: hidden from every read, and still not written onto
+            assert after is None
+        else:
+            assert after is not None
+            assert (after.properties, after.datasets, after.handling, after.audit.revision) == (
+                before.properties, before.datasets, before.handling, before.audit.revision
+            )  # fmt: skip
+
+
+async def test_insert_nodes_refuses_one_id_named_twice_in_a_call(
+    factory: GraphAdapterFactory,
+) -> None:
+    async with factory.context() as adapter:
+        write = _node("Person", classification="OFFICIAL", datasets=["enron"])
+        tx = await adapter.begin_transaction()
+        with pytest.raises(graph_port.NodeIdHeld):  # type: ignore[attr-defined]
+            await adapter.insert_nodes([write, write], tx)  # type: ignore[attr-defined]
+        await adapter.rollback_transaction(tx)
+        assert await adapter.existing_node_ids([write.id]) == set()
+
+
+async def test_insert_nodes_refuses_every_held_id_in_the_same_words(
+    factory: GraphAdapterFactory,
+) -> None:
+    """The refusal reads the same whatever holds the id, so it says nothing of a node the writer
+    cannot read beyond that the id is taken (rule 3)."""
+    async with factory.context() as adapter:
+        (readable,), _ = await _write(
+            adapter, [_node("Person", classification="OFFICIAL", datasets=["enron"])], []
+        )
+        held = [readable, *[await _unreadable_node(adapter, r) for r in _EXISTING_REASONS]]
+        words = set()
+        for node_id in held:
+            onto = _node("Endpoint", classification="OFFICIAL").model_copy(update={"id": node_id})
+            tx = await adapter.begin_transaction()
+            with pytest.raises(graph_port.NodeIdHeld) as refused:  # type: ignore[attr-defined]
+                await adapter.insert_nodes([onto], tx)  # type: ignore[attr-defined]
+            await adapter.rollback_transaction(tx)
+            words.add(str(refused.value))
+        assert len(words) == 1, words

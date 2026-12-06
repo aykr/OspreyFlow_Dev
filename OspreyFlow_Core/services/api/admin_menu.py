@@ -75,10 +75,11 @@ MENU_ROWS: tuple[MenuRow, ...] = (
     _row(
         "cases",
         "Cases: graph, map, timeline",
-        read={R.INVESTIGATE, R.RUN_ANALYSIS, R.TRACE_OWNERSHIP},
+        # C2 (R90): work_cases and read_cases in place of share_case.
+        read={R.INVESTIGATE, R.RUN_ANALYSIS, R.TRACE_OWNERSHIP, R.READ_CASES},
         work={
             R.CREATE_CASE,
-            R.SHARE_CASE,
+            R.WORK_CASES,
             R.REMOVE_CASE,
             R.EXPORT,
             R.EXPORT_OVERRIDE,

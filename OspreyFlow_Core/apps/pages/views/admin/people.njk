@@ -16,15 +16,8 @@
 {% block section %}
 {% if said %}{{ notification({ text: said, kind: "success" }) }}
 {% endif %}{% if noAuthor %}{{ warning({ text: noAuthor.sentence }) }}
-{% for c in noAuthor.cases %}<form method="post" action="{{ action }}">
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="action" value="author">
-<input type="hidden" name="case" value="{{ c.id }}">
-{% set items = [] %}{% for p in noAuthor.choices %}{% set items = (items.push({ value: p.id, text: p.name + " (" + p.username + ")" }), items) %}{% endfor %}
-{{ choose({ name: "account", id: "author-" + loop.index, label: lifecycleWords.authorFor(c.name), items: items }) }}
-{{ button({ text: lifecycleWords.nameAnAuthor(c.name) }) }}
-</form>
-{% endfor %}{% endif %}{% if signIn %}{% for words in signIn.unread %}<p role="alert">{{ words }}</p>
+<p><a href="{{ noAuthor.href }}">{{ lifecycleWords.nameInCases }}</a></p>
+{% endif %}{% if signIn %}{% for words in signIn.unread %}<p role="alert">{{ words }}</p>
 {% endfor %}{% endif %}{% if signIn and signIn.arrivals %}<section aria-labelledby="arrivals">
 <h2 id="arrivals">{{ signInWords.arrivals }}</h2>
 <p>{{ signInWords.arrivalsSays }}</p>

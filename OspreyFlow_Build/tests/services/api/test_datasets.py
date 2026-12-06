@@ -124,13 +124,15 @@ def test_a_case_made_naming_no_dataset_is_refused(setup) -> None:  # type: ignor
     assert investigations.made == []
 
 
-def test_a_case_made_with_a_new_dataset_reads_it(setup) -> None:  # type: ignore[no-untyped-def]
-    client, _, _, _ = setup
-    made = client.post(
+def test_a_new_case_never_makes_a_dataset(setup) -> None:  # type: ignore[no-untyped-def]
+    """R86 (ADR-099 Amendment 17): New case names an existing dataset of the unit; a dataset is
+    made only through Load data."""
+    client, investigations, _, _ = setup
+    refused = client.post(
         "/v1/investigations", json={"name": "Shipping leads", "new_dataset_name": "Shipping"}
-    ).json()
-    (own,) = client.get(f"/v1/investigations/{made['id']}/datasets").json()
-    assert own["name"] == "Shipping" and own["owning_unit"] == "unit-1"
+    )
+    assert (refused.status_code, refused.json()) == (422, {"error": "dataset_refused"})
+    assert investigations.made == []
 
 
 def test_a_case_made_over_a_named_dataset_reads_it(setup) -> None:  # type: ignore[no-untyped-def]

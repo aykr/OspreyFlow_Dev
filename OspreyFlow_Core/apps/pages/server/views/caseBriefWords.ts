@@ -199,11 +199,11 @@ export function levelOf(caseId: string, body: unknown): string | undefined {
   return typeof row?.["level"] === "string" ? (row["level"] as string) : undefined;
 }
 
-/** Whether `GET /v1/me/rights` holds the right to share cases, which every write of the brief asks for; `undefined` when unread. */
+/** Whether `GET /v1/me/rights` holds the right to work cases (R90), which every write of the brief asks for; `undefined` when unread. */
 export function mayShare(body: unknown): boolean | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const rights = (body as Record<string, unknown>)["rights"];
-  return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? (rights as string[]).includes("share_case") : undefined;
+  return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? (rights as string[]).includes("work_cases") : undefined;
 }
 
 // ---------------------------------------------------------------------------------------------------- the attachments (slice GR1g2)

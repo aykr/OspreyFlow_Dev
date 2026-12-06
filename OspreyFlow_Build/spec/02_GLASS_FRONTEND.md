@@ -881,11 +881,11 @@ The `pages` service (`apps/pages`) serves two trees of server-rendered pages fro
 
 ### 2.1 Investigation selection on load — proposed, not settled spec
 
-**Built (ADR-052 Amendments 5 and 12):** the Glass shows a picker of the cases the account holds a
-level on, and the Cases drawer holds "Who can open this case" — the Share panel, where a case's
-Author gives an account (named by account id, as the Admin area shows it) Viewer, Editor or Author,
-and removes it; anyone else holding `share_case` sees only their own level. The load order below
-is what resolves the case on load.
+**Built (ADR-052 Amendments 5 and 12; since Amendment 13, R90):** the Glass shows a picker of the
+cases the account holds a level on: every case of their unit, for an Analyst, a Data engineer or a
+Reports viewer. There is no Share panel: Case settings says, read-only, who can work the case ("Every
+Analyst in <unit> can work it, and every Reports viewer there can read it"), shows its Author with
+*Hand over* to the Author, and its history. The load order below is what resolves the case on load.
 
 **This document was silent on the question — checked directly, not assumed.** Before this
 proposal, the Glass created its own
@@ -972,7 +972,7 @@ shows and asks; it enforces nothing.
   Its Author is offered *Change what this case reads*, a list to tick and *Save*, which will not save
   a case reading nothing; the page reloads after a change, since every read in it has changed.
 - **After it, *Domain models*** (ADR-126): the case's packs by their labels, to every reader.
-  - **Who may change them.** An Author holding `share_case` is offered *Change domain models*, the
+  - **Who may change them.** An Author holding `work_cases` is offered *Change domain models*, the
     boxes and *Save*.
   - **After a change** the page reloads, since the Reports figures and the Trends options follow.
 - Search, the query builder, paths and the node actions are asked of the case

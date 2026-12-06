@@ -90,7 +90,8 @@ def test_the_menu_reads_each_roles_level_and_the_order(menu: SimpleNamespace) ->
     built = {r["id"]: r for r in body["roles"] if r["built_in"]}
     assert set(built) == {"analyst", "data_engineer", "osprey-admin", "reports_viewer", "rule_author"}
     assert built["osprey-admin"]["levels"]["admin"] == "work"
-    assert built["reports_viewer"]["levels"]["cases"] == "hidden"
+    # C2 (R90, ADR-112 Amendment 9): the Reports viewer holds read_cases, so reads the unit's cases.
+    assert built["reports_viewer"]["levels"]["cases"] == "read"
     assert built["reports_viewer"]["levels"]["reports"] == "read"
     # The custom role "Intel desk" (investigate, read_reports): read on cases and reports, hidden elsewhere.
     desk = _levels(body, "r1")

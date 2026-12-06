@@ -45,6 +45,7 @@ from schemas.rights import (
     Right,
     rights_for,
 )
+from schemas.units import held_to_one
 
 DASHBOARD_PREFIX = "osprey-dashboard-"
 _RIGHT_VALUES = {r.value for r in Right}
@@ -439,7 +440,7 @@ class IdentityAdmin:
             )
         attributes = {
             "clearance": [invite.clearance],
-            "org_unit": [invite.org_unit],
+            "org_unit": held_to_one([invite.org_unit]),
             "receivable_handling_codes": list(dict.fromkeys(invite.receivable_handling_codes)),
             "roles": list(dict.fromkeys(invite.roles)),
         }
@@ -497,7 +498,7 @@ class IdentityAdmin:
         attributes = {
             **attributes,
             "clearance": [access.clearance],
-            "org_unit": [access.org_unit],
+            "org_unit": held_to_one([access.org_unit]),
             "receivable_handling_codes": codes,
         }
         user = {**user, "attributes": attributes}

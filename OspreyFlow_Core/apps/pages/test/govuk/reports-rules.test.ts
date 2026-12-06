@@ -13,19 +13,18 @@ import { describe, expect, it } from "vitest";
 import { emptyNext, isNotFound, reportsPlaces, rightRefusal } from "../support/reportsRules.js";
 
 const page = (main: string, outside = ""): string => `<!doctype html><html lang="en"><head><title>t</title></head><body>${outside}<main id="main">${main}</main></body></html>`;
-// Batch 9: the Reports leaves are the last group of Rules and alerts' one tree (the pack's `sideNav`), its list labelled by the group's name.
+// The case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, no longer the last group of Rules and alerts' tree).
 const NAV =
-  `<nav aria-label="Rules and alerts"><p id="side-nav-group-1">Alerts</p><ul aria-labelledby="side-nav-group-1"><li><a href="/alert-queue?case=c">Open alerts</a></li></ul>` +
-  `<p id="side-nav-group-2">Reports</p><ul aria-labelledby="side-nav-group-2"><li><a href="/reports?case=c">Figures</a></li><li><strong aria-current="page">Data feeds</strong></li></ul></nav>`;
+  `<nav class="app-sub-tabs" aria-label="Reports"><ul class="app-sub-tabs__list"><li class="app-sub-tabs__item"><a class="govuk-link" href="/reports?case=c">Figures</a></li>` +
+  `<li class="app-sub-tabs__item app-sub-tabs__item--current"><strong aria-current="page">Data feeds</strong></li></ul></nav>`;
 
 describe("the Reports pages' reads", () => {
   it("RR1: reads the places in the main landmark, the place the person is on with no link", () => {
     expect(reportsPlaces(page(NAV))).toEqual([{ text: "Figures", href: "/reports?case=c" }, { text: "Data feeds", href: null }]);
     expect(reportsPlaces(page("<h1>Data feeds</h1>", NAV))).toEqual([]);
-    // One name for the landmark on every page of the place: a navigation named otherwise is not read as the places.
-    expect(reportsPlaces(page(NAV.replace("Rules and alerts", "Reports")))).toEqual([]);
-    // Only the group named Reports: another group's leaves are not the Reports places.
-    expect(reportsPlaces(page(NAV.replace(">Reports</p>", ">Alert rules</p>")))).toEqual([]);
+    // Only the tab row named Reports: Rules and alerts' tree, or another navigation, is not read as the places.
+    expect(reportsPlaces(page(NAV.replace('aria-label="Reports"', 'aria-label="Rules and alerts"')))).toEqual([]);
+    expect(reportsPlaces(page(NAV.replace('class="app-sub-tabs"', 'class="app-side-nav"')))).toEqual([]);
     expect(reportsPlaces(page(`<nav aria-label="Period"><ul><li><a href="/x">Last 4 weeks</a></li></ul></nav>`))).toEqual([]);
   });
 

@@ -45,7 +45,7 @@ from schemas.domain import (
     SourceRef,
 )
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import post_new_case
 
 UNIT = Principal(id="loader-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 #: This run's own name, identifiers and dataset, so a search finds this run's place alone and its
@@ -223,7 +223,7 @@ def test_a_case_reading_the_gazetteer_is_sent_its_places_without_their_identifie
     try:
         place_id, neighbour_id, _link_id, person_body = _run(_plant())
         with TestClient(app) as client:
-            made = client.post("/v1/investigations", headers=headers, json=new_case())
+            made = post_new_case(client, headers)
             case_id = made.json()["id"]
             cases.append(case_id)
             _run(_give_case(case_id))
@@ -261,7 +261,7 @@ def test_a_case_reading_the_gazetteer_is_sent_its_places_without_their_identifie
             assert not _carries_an_identifier(seeded.text), seeded.text
 
             # A second case, from the person alone, so the place arrives by expansion.
-            other = client.post("/v1/investigations", headers=headers, json=new_case())
+            other = post_new_case(client, headers)
             other_id = other.json()["id"]
             cases.append(other_id)
             _run(_give_case(other_id))

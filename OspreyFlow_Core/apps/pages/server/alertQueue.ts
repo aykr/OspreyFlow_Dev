@@ -126,7 +126,7 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
     const cases = reply.status === 200 ? caseList(reply.json) : undefined;
     if (cases === undefined) draw(res, 502, { kind: "message", message: ALERT_QUEUE_WORDS.casesUnreadable });
     else if (cases.length === 0) draw(res, 200, { kind: "message", message: ALERT_QUEUE_WORDS.noCases });
-    else draw(res, 200, { kind: "cases", cases: caseLinks(cases) });
+    else draw(res, 200, { kind: "cases", cases: caseLinks(cases, filters.status === "closed") });
     return;
   }
   // The queue and the case's name, as the person, at once: the name is for the caption and the Case column and decides nothing.

@@ -13,12 +13,10 @@
     On the search page the page's own form is the case's search, with its filters and the words already in its box, so no box is drawn
     here: Ask and About this case alone. The words are `server/views/caseBarWords.ts`'s. -#}
 {% from "ui/aiMark.njk" import aiMark %}
+{% from "ui/barSearch.njk" import barSearch %}
 {% if not caseBar.searchHere %}<form class="app-context-bar__search-form" data-case-bar method="get" action="/cases/search" role="search" aria-label="{{ caseBar.words.landmark }}">
 <input type="hidden" name="case" value="{{ caseBar.caseId }}">
-<label class="app-context-bar__label" for="case-bar-q">{{ caseBar.words.label }}</label>
-<span class="govuk-visually-hidden" id="case-bar-q-hint">{{ caseBar.words.hint }}</span>
-<input class="govuk-input app-context-bar__input" id="case-bar-q" name="q" type="text" value="{{ caseBar.q }}" autocomplete="off" aria-describedby="case-bar-q-hint">
-<button type="submit" class="govuk-button govuk-button--secondary app-context-bar__search" data-module="govuk-button">{{ caseBar.words.search }}</button>
+{{ barSearch({ id: "case-bar-q", name: "q", label: caseBar.words.label, hint: caseBar.words.hint, value: caseBar.q, button: caseBar.words.search }) }}
 </form>
 {% endif %}<div class="app-context-bar__case"{% if caseBar.searchHere %} data-case-bar{% endif %}>
 {{ aiMark({ words: caseBar.words.ask, href: caseBar.askHref, attributes: { "aria-describedby": "ask-ai-said" } }) }}

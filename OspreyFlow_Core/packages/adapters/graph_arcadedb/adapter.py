@@ -46,6 +46,7 @@ from ports.graph import (
     DatasetFootprint,
     FindLimitExceeded,
     LinkCloned,
+    NodeIdHeld,
     NodeSuggestions,
     NotPromotable,
     PromotionReverted,
@@ -334,6 +335,18 @@ class GraphArcadeDBAdapter:
         rid_lit = groovy_string_literal(found[node_id][0])
         results = await self._client.gremlin(f"g.V({rid_lit}).elementMap()", session_id=session_id)
         return results[0] if results else None
+
+    async def insert_nodes(self, nodes: Sequence[NodeWrite], tx: TxId) -> list[NodeId]:
+        """The create-only write (the port's docstring). The call's ids are looked up in this
+        transaction through every vertex type's unique `id` index, the same unfiltered lookup
+        `upsert_nodes` makes before it writes, so a node any reader holds (superseded or reverted
+        included) is found; one found, or one id given twice, refuses the call before any write.
+        Then `upsert_nodes` creates each. Two transactions inserting one id at once are left to
+        the type's unique `id` index, which refuses the second at commit."""
+        ids = [str(write.id) for write in nodes]
+        if len(set(ids)) != len(ids) or await self._vertex_records(ids, tx=tx):
+            raise NodeIdHeld
+        return await self.upsert_nodes(nodes, tx)
 
     async def upsert_nodes(self, nodes: Sequence[NodeWrite], tx: TxId) -> list[NodeId]:
         """A real upsert, keyed on `write.id` — select-then-branch (`UPDATE ... WHERE id = :id`

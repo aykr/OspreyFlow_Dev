@@ -32,6 +32,26 @@ export const ADMIN_PERSON_WORDS = {
   access: "Access",
   clearance: "Clearance",
   unit: "Unit",
+  unitHint: "A person sees the datasets and cases of the unit they're in. Units are the list in Admin › Organisation and units.",
+  unitOffList: (unit: string): string => `Their unit, "${unit}", is not on the organisation's list, so they can open nothing: choose one.`,
+  // R90's "What <name> can reach", in place of any list of cases (the prototype's words).
+  reachHeading: (name: string): string => `What ${name} can reach`,
+  reachUnit: "Unit",
+  reachNotOnList: (unit: string): string => `${unit} (not on the organisation's list: they open nothing)`,
+  reachNoUnit: "None",
+  reachDatasets: "The unit's datasets",
+  reachNoDatasets: "None",
+  reachCases: "Cases on them",
+  reachWorks: "Works every case of the unit, as their role allows",
+  reachReads: "Reads every case of the unit: its views and reports, changing nothing",
+  reachNone: "None: their roles open no case",
+  reachClearance: "Clearance",
+  reachCodes: "Handling codes",
+  reachNoCodes: "None",
+  reachSays: "Within these, their clearance and handling codes decide, item by item, what they see.",
+  reachUnread: "What this person can reach could not be read just now.",
+  // The access pages review S2: the route's 404 is a person of another unit (or of none on the list) to this administrator.
+  reachNotYours: (name: string): string => `${name} is not of your unit, so what they can reach is not shown here.`,
   codes: "Handling codes they may receive",
   noCodes: "You hold no handling code to give.",
   saveAccess: "Save access",
@@ -186,6 +206,41 @@ export function accessView(person: Person, offer: Offer, fields: AccessField[], 
   };
 }
 
+/** The unit's radios (R89: a unit is chosen from the organisation's list, never typed): one for each unit `GET /v1/admin/units` lists,
+ * in its order, the one held (or chosen again) checked; `undefined` when the answer is not the route's. */
+export function unitChoicesOf(body: unknown, held: string): { value: string; text: string; checked: boolean }[] | undefined {
+  if (typeof body !== "object" || body === null || !Array.isArray((body as Record<string, unknown>)["units"])) return undefined;
+  const out: { value: string; text: string; checked: boolean }[] = [];
+  for (const row of (body as { units: unknown[] }).units) {
+    const name = typeof row === "object" && row !== null ? (row as Record<string, unknown>)["name"] : undefined;
+    if (typeof name !== "string") return undefined;
+    out.push({ value: name, text: name, checked: name === held });
+  }
+  return out;
+}
+
+/** `GET /v1/admin/people/{id}/reach`, read strictly, as the summary's rows; `undefined` when it is not the route's answer. */
+export function reachRowsOf(body: unknown): { key: string; value: string }[] | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const r = body as Record<string, unknown>;
+  const datasets = r["datasets"];
+  const codes = r["handling_codes"];
+  if (!(r["unit"] === null || isText(r["unit"])) || typeof r["unit_on_the_list"] !== "boolean" || !Array.isArray(datasets) || !Array.isArray(codes)) return undefined;
+  if (!(datasets as unknown[]).every((d) => typeof d === "object" && d !== null && isText((d as Record<string, unknown>)["name"]))) return undefined;
+  if (!(codes as unknown[]).every(isText) || !(r["clearance"] === null || isText(r["clearance"]))) return undefined;
+  const cases = r["cases"] === "works" ? W.reachWorks : r["cases"] === "reads" ? W.reachReads : r["cases"] === "none" ? W.reachNone : undefined;
+  if (cases === undefined) return undefined;
+  const unit = r["unit"] as string | null;
+  const names = (datasets as { name: string }[]).map((d) => d.name);
+  return [
+    { key: W.reachUnit, value: unit === null ? W.reachNoUnit : r["unit_on_the_list"] ? unit : W.reachNotOnList(unit) },
+    { key: W.reachDatasets, value: names.length > 0 ? names.join(", ") : W.reachNoDatasets },
+    { key: W.reachCases, value: cases },
+    { key: W.reachClearance, value: (r["clearance"] as string | null) ?? W.reachNoCodes },
+    { key: W.reachCodes, value: (codes as string[]).length > 0 ? (codes as string[]).join(", ") : W.reachNoCodes },
+  ];
+}
+
 /** The access a save sends: on Keycloak all three; on Entra ID only the fields the deployment sets. */
 export function accessToSend(fields: AccessField[], answers: { clearance: string; org_unit: string; codes: string[] }): Record<string, unknown> {
   return {
@@ -208,6 +263,8 @@ export function accessMissing(fields: AccessField[], answers: { clearance: strin
 export function personRefusalOf(status: number, body: unknown): FieldError[] | undefined {
   const top = isObject(body) ? body : {};
   const detail = top["detail"];
+  // R89: a unit not on the organisation's list, said at the unit.
+  if (status === 422 && isObject(detail) && detail["error"] === "unit_not_on_the_list") return [{ field: "org_unit", words: ADMIN_INVITE_WORDS.unitNotOnTheList }];
   if (status === 409 && isObject(detail)) {
     if (detail["error"] === "beyond_your_rights" && texts(detail["rights"])) return [{ field: "roles", words: ADMIN_INVITE_WORDS.beyondRights(detail["rights"]) }];
     if (detail["error"] === "locks_out_administrators") return [{ field: "roles", words: ADMIN_PERSON_WORDS.locksOut }];
@@ -226,3 +283,5 @@ export function personRefusalOf(status: number, body: unknown): FieldError[] | u
   if (status === 422) return [{ field: "form", words: ADMIN_INVITE_WORDS.notOffered }];
   return undefined;
 }
+
+const W = ADMIN_PERSON_WORDS;

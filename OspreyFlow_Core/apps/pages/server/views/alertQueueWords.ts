@@ -34,7 +34,8 @@ export const ALERT_QUEUE_WORDS = {
   /** Batch 4, REQ-057: "watch" explained where it is first met. Batch 9: said once, here at the top of the place's first page, with "alert
    * rule" for "rule", and a hotlist taking any value (the walkthrough v0.5, step 1; R53). */
   raisedBy:
-    "An alert rule raises an alert when the case's data matches a pattern. A watch is a saved pattern of yours, checked as new data loads and on a schedule if you set one. A hotlist raises an alert when a value you are watching appears in the case's data.",
+    // The final prototype's words (Rules and alerts, step 1), a hotlist's value for its number (R53: a hotlist takes any value).
+    "A rule raises an alert when the case's data matches a pattern. A watch checks a pattern on a schedule. A hotlist raises an alert when a value you are watching appears.",
   unreadable: "The alert queue could not be read. Nothing has changed. Try again in a few minutes.",
   noCases: "You do not hold any case yet.",
   casesUnreadable: "The list of your cases could not be read. Try again in a few minutes.",
@@ -54,7 +55,7 @@ export const ALERT_QUEUE_WORDS = {
     status: { label: "Show which alerts", options: [["active", "Open, claimed and closing"], ["closed", "Closed"], ["all", "All"]] },
     kind: {
       label: "Kind of alert",
-      options: [["all", "Every kind"], ["typology", "Rules"], ["hotlist", "Hotlists"], ["monitor", "Watched patterns"], ["analyst", "Raised by an analyst"], ["drawn_watch", "Drawn items"]],
+      options: [["all", "Every kind"], ["typology", "One kind of item"], ["hotlist", "Hotlists"], ["monitor", "Several items"], ["analyst", "Raised by an analyst"], ["drawn_watch", "Drawn items"]],
     },
     severity: { label: "Severity", options: [["all", "Any"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]] },
     button: "Filter",
@@ -66,7 +67,8 @@ export const ALERT_QUEUE_WORDS = {
   captions: { active: "Open, claimed and closing alerts in", closed: "Closed alerts in", all: "All alerts in" } as Record<string, string>,
   kinds: {
     hotlist: "Hotlist",
-    monitor: "Watched pattern",
+    // R52: a rule over several items (a saved pattern watched), as the tree names it.
+    monitor: "Several items",
     analyst: "Raised by an analyst",
     drawn_watch: "A load met a drawn item",
   },
@@ -222,9 +224,10 @@ export function alertHref(id: string): string {
   return `${ALERT_PATH}?alert=${encodeURIComponent(id)}`;
 }
 
-/** A link to a case's queue: the case's id as one encoded piece. */
-export function caseLinks(cases: { id: string; name: string }[]): CaseLink[] {
-  return cases.map((item) => ({ name: item.name, href: `${QUEUE_PATH}?case=${encodeURIComponent(item.id)}` }));
+/** A link to a case's queue: the case's id as one encoded piece, keeping the closed choice made before a case was chosen (the tree's
+ * Closed alerts on the no-case page: hold review M1). */
+export function caseLinks(cases: { id: string; name: string }[], closed = false): CaseLink[] {
+  return cases.map((item) => ({ name: item.name, href: `${QUEUE_PATH}?case=${encodeURIComponent(item.id)}${closed ? "&status=closed" : ""}` }));
 }
 
 // ------------------------------------------------------------------------------------------------ the queue's filters (slice RM1f)

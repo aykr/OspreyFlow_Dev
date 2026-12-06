@@ -26,8 +26,8 @@
 // `data-layers-state="ready"`; and `data-key-lag-ms`, the time from a key on the map to the map's first move, the lag the page records.
 //
 // A failure keeps the tables and says why in place of the map; it never leaves a blank map. No inline style attribute and no markup
-// written as a string (decision 3): text is set with `textContent`, and the one CSSOM write of this module is `setMapHeight`, the named
-// helper (the map's least height; its size is the stylesheet's, batch 7 piece 3) (MapLibre places its own layers by CSSOM).
+// written as a string (decision 3): text is set with `textContent`, and this module makes no CSSOM write of its own: the map's size and its
+// least height are the stylesheet's (`packages/design/caseMap.css`, batch 7 piece 3) (MapLibre places its own layers by CSSOM).
 import { Map as MapLibreMap } from "maplibre-gl";
 import type { LngLatBoundsLike, MapGeoJSONFeature, StyleSpecification } from "maplibre-gl";
 
@@ -46,10 +46,6 @@ const PARTS: readonly CaseMapPart[] = [wireRespond, wireDraw, wireTrail];
 
 /** The map's own readiness of its case layers, on the same container. */
 const LAYERS_ATTRIBUTE = "data-layers-state";
-/** The map's least height, the one CSSOM write this module makes (decision 3's named helper): a floor, so the map never folds to nothing
- * without the stylesheet. Its size is the stylesheet's (`packages/design/caseMap.css`, batch 7 piece 3): the window's width and most of
- * its height, and MapLibre follows it when the window changes. */
-const MAP_MIN_HEIGHT_PX = 480;
 /** GG5b2's fit: the places' box with this padding, never closer than this zoom. */
 const FIT_PADDING = 48;
 const FIT_MAX_ZOOM = 16;
@@ -60,10 +56,6 @@ const TILT_3D = 60;
 /** An icon's size in CSS pixels, drawn at twice that for a sharp edge. */
 const ICON_PX = 18;
 const ICON_RATIO = 2;
-
-function setMapHeight(element: HTMLElement, pixels: number): void {
-  element.style.minHeight = `${pixels}px`;
-}
 
 const isPair = (p: unknown): boolean => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n));
 
@@ -389,7 +381,6 @@ async function start(): Promise<void> {
     say(status, checked.failed === "not-built" ? (data.words["basemapNotBuilt"] ?? "") : (data.words["mapFailed"] ?? ""), true);
     return;
   }
-  setMapHeight(container, MAP_MIN_HEIGHT_PX);
   try {
     const style = prepareMap(styleOf(data, window.location.origin), { workerUrl: data.worker }) as StyleSpecification;
     draw(region, container, status, data, style, archiveCentre(checked.header));

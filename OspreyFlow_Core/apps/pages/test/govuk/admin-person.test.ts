@@ -231,7 +231,8 @@ describe("a person's page (the govuk tree)", () => {
   it("AP34: one render reads the people, the roles, the sign-in kind, the giver's details, the scheme and the rights, once each", async () => {
     const w = await world();
     expect((await getAs(w, BLAKE)).status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/me", "GET /v1/handling-scheme", "GET /v1/me/rights", ...FRAME_READS]);
+    // R89 and R90: the units the unit is chosen from, then what the person can reach, once each after the offer.
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/me", "GET /v1/handling-scheme", "GET /v1/me/rights", "GET /v1/admin/units", "GET /v1/admin/people/p-blake/reach", ...FRAME_READS]);
   });
 
   it("AP35: no anti-forgery token sends nothing; a post naming no write, or no listed person, is the 404 page", async () => {

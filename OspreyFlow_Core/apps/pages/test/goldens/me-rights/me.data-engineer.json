@@ -32,8 +32,8 @@
           "run_analysis",
           "run_pipelines",
           "schedule_pipelines",
-          "share_case",
-          "verify_pipelines"
+          "verify_pipelines",
+          "work_cases"
         ]
       },
       "method": "GET",

@@ -2,7 +2,7 @@
 the two commands a presenter runs mid-demo (`06_DECISIONS.md` ADR-127 Amendment 23, as corrected by
 Amendments 25 to 27 and 30 to 32; Brief 2 sections 5, 7 and 8).
 
-    python -m scripts.seed_pid --case-name "Prison Intelligence Dataset (synthetic demo)" \\
+    python -m scripts.seed_pid --case-name "Fenwick Moor throw-overs" \\
         --grant ACCOUNT=LEVEL ...        # the seed (through `seed_internal`; Conduit stopped)
     python -m scripts.seed_pid --reset-live --case-name ... [--show-ids]   # the rehearsal reset
     python -m scripts.seed_pid --check --case-name ...       # the demo numbers, loading nothing

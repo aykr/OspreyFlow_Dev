@@ -70,6 +70,7 @@ test.describe("Admin › Demo packs with scripts switched off", () => {
         "a: Your account",
         "button: Sign out", "input: ", "button: Search",
         "a: Datasets",
+        "a: Cases",
         "a: Connections",
         "a: System",
         "a: Themes",

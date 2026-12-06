@@ -3,7 +3,7 @@
 // (the way back), and the tab orders the two specs walk. The dashboards' own address is never reached: each spec answers it in the
 // browser with a stand-in page (`STAND_IN`), so no request leaves the machine.
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
-import { NO_GATE, treeStops } from "../support/placeTree.js";
+import { reportTabStops } from "../support/placeTree.js";
 import { generateSecret } from "../support/secret.js";
 import { recordedConduit, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
@@ -20,9 +20,9 @@ export const PASS = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0eXBlIjoiZ3Vlc3QiLCJ
 
 /** The frame's stops, before the page's own: the skip link, the reader's place (HM2), sign-out and the account link (SI1). */
 // The frame (FRAME_SKETCH_v3): the Generic header's home link, the place, the account, then the context bar's Search (no case page).
-const FRAME_STOPS = ["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Rules and alerts", "a: Your account", "button: Sign out", "input: ", "button: Search"];
-/** Rules and alerts' tree (batch 9): Dashboards current, the Reports leaves the reader holds the rights of (Figures, Published). */
-const TREE_STOPS = treeStops(DASHBOARDS_CASE, "dashboards", ["figures", "published"], NO_GATE);
+const FRAME_STOPS = ["a: Skip to main content", "a: Home", "a: Analyse networks", "a: Your account", "button: Sign out", "input: ", "button: Search"];
+/** the case's Reports tab row (owner, 5 December 2026, 14:55: Reports is the case's, not Rules and alerts'): Dashboards current, the tabs the reader holds the rights of (Figures, Published). */
+const TREE_STOPS = reportTabStops(DASHBOARDS_CASE, "dashboards", ["published"]);
 /** The list from a case: the tree, each dashboard, the way back. */
 export const LIST_TAB_ORDER = [...FRAME_STOPS, ...TREE_STOPS, "a: Harbour weekly figures", "a: Compliance board", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** One dashboard chosen, scripts off: the tree, the figures drawn without a script, the other dashboard, the list, the way back. */

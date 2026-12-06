@@ -153,7 +153,8 @@ READ_IDS = [f"CS{n}" for n in range(1, 27)]
 NEW_IDS = [f"CS{n}" for n in range(27, 45)]
 #: The saved views' rows (slice GR1d), proved by their own page test.
 VIEWS_IDS = [f"CS{n}" for n in range(45, 62)]
-SETTINGS_IDS = [f"CS{n}" for n in range(62, 74)]
+# R90 (FS8, 5 December 2026): CS70 to CS72 were folded into CS62 to CS69 when the page was remade.
+SETTINGS_IDS = [f"CS{n}" for n in (*range(62, 70), 73)]
 CHANGE_IDS = [f"CS{n}" for n in range(74, 86)]
 #: Changing the brief (slice GR1g1), proved by its own page test.
 BRIEF_IDS = [f"CS{n}" for n in range(86, 101)]
@@ -214,16 +215,16 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "a failed history read, an ended session": ("CS24",),
     "the history part by keyboard and scripts off": ("CS25",),
     "each history check red with one thing changed": ("CS26",),
-    "a new dataset: one POST, a 303, the banner and the Studio's link": ("CS27",),
-    "an existing dataset: its id, no new name, no Studio link": ("CS28",),
-    "an empty dataset name takes the case's": ("CS29",),
-    "both names empty are Untitled case": ("CS30",),
+    "a dataset chosen: one POST, a 303 and the banner": ("CS27",),
+    "no new dataset offered or sent (R86)": ("CS28",),
+    "an empty case name is Untitled case": ("CS29",),
+    "the name trimmed, nothing refused": ("CS30",),
     "the packs sent as ticked, by id": ("CS31",),
     "none ticked: an empty list sent and the core model said": ("CS32",),
-    "a taken name said against the name field": ("CS33",),
-    "another dataset's refusal said against the choice": ("CS34",),
+    "no dataset chosen said against the choice": ("CS33",),
+    "a dataset not of the unit said against the choice": ("CS34",),
     "offered by create_case alone": ("CS35",),
-    "no dataset: no empty group; unreadable: no form": ("CS36",),
+    "no dataset: a data engineer loads data, no form": ("CS36",),
     "no anti-forgery token: nothing sent": ("CS37",),
     "no answer, a failure, an ended session": ("CS38",),
     "one case, one POST, one banner": ("CS39",),
@@ -244,18 +245,15 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the views' reads per render": ("CS59",),
     "the views by keyboard and with scripts off": ("CS60",),
     "each views check red with one thing changed": ("CS61",),
-    "the Author's grants: by name, else by id, a team as a team, the unit-wide level": ("CS62",),
-    "an Editor sent no grants sees no one else, whoever rendered before": ("CS63",),
-    "the access read's 403: the list's level, never a failure": ("CS64",),
-    "the datasets by name and id, a composite said": ("CS65",),
-    "no dataset sent: none shown": ("CS66",),
-    "the domain models and the shared sentence, no form": ("CS67",),
-    "the settings page's refusals: the case's gate first": ("CS68",),
-    "the settings page's four reads, once each and in order": ("CS69",),
-    "the settings page's strict reader": ("CS70",),
-    "the settings census": ("CS71",),
-    "the settings page by keyboard and with scripts off": ("CS72",),
-    "each settings check red with one thing changed": ("CS73",),
+    "the Author holding work_cases: name, dataset, unit, Author, who works it, history": ("CS62",),
+    "an Editor, a Reports viewer, an Author without work_cases: no Change, no Hand over": ("CS63",),
+    "Change name: one PATCH, a 303, said once; refusals said": ("CS64",),
+    "Hand over: the candidates by name, one PUT, a 303, said once": ("CS65",),
+    "the edits offered to the Author holding work_cases alone": ("CS66",),
+    "the settings page's reads, once each, the case's first": ("CS67",),
+    "the settings census": ("CS68",),
+    "the settings page whole with scripts off, by keyboard, no account id": ("CS69",),
+    "each settings check red, the fixture refusing a Hand over as the route does": ("CS73",),
     "a change of what the case reads: one PUT of one id, a 303, the route's name in the banner": ("CS74",),
     "the radios by datasetLabel, in the route's order, the current one checked": ("CS75",),
     "no choice or two: said, nothing sent": ("CS76",),
@@ -474,8 +472,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         ("keyboard", "CS40", "keyboard/cases.spec.ts"),
         ("scripts_off", "CS41", "scripts-off/cases.spec.ts"),
         # The settings page's link, followed by keyboard with scripts on and off (slice GR1f1, rule 13).
-        ("keyboard", "CS72", "keyboard/cases.spec.ts"),
-        ("scripts_off", "CS72", "scripts-off/cases.spec.ts"),
+        ("keyboard", "CS69", "keyboard/cases.spec.ts"),
+        ("scripts_off", "CS69", "scripts-off/cases.spec.ts"),
         # Changing what a case reads, by keyboard with scripts on and off (slice GR1f3, rule 13).
         ("keyboard", "CS84", "keyboard/cases.spec.ts"),
         ("scripts_off", "CS84", "scripts-off/cases.spec.ts"),
@@ -514,11 +512,11 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("no restore", "It restores nothing"),
         ("the history's refusal", "and so does a refusal of the history's read"),
         ("no size or count", "The history says no size and no count of anything"),
-        ("what New case is", "**New case (slice GR1b).**"),
+        ("what New case is", "**New case (slice GR1b; R86, 5 December 2026).**"),
         ("who is offered it", "**when `GET /v1/me/rights` holds `create_case`**"),
-        ("one of the two data fields", "**exactly one of `new_dataset_name` and `dataset_ids`**"),
+        ("that it makes no dataset", "**It makes no dataset**"),
         ("the write pattern", "**A write is post, then a `303` to a `GET`**"),
-        ("the refusal by branch", "**said by the branch the page sent**"),
+        ("the refusal against the choice", "**said against the choice**"),
         ("that no route says which datasets have a live model", "**No route says to whoever may make a case which datasets have a live domain model**"),
         ("that the boxes are always sent", "**always sends the boxes**"),
         ("that the maker is not named", "names no maker"),
@@ -846,6 +844,10 @@ def labels_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+#: R86 (5 December 2026): a field of `CreateInvestigationInput` the route reads only to refuse, which the page never sends.
+REFUSED_ONLY = {"new_dataset_name"}
+
+
 def new_case_census_problems(data: dict[str, Any]) -> list[str]:
     """The new case form's census: `Dataset` drawn or left out as the scenario says, and the page sending exactly the fields of
     `CreateInvestigationInput`."""
@@ -872,8 +874,12 @@ def new_case_census_problems(data: dict[str, Any]) -> list[str]:
     body = model_fields(data["app"], "CreateInvestigationInput")
     if sent is None or body is None:
         found.append("the page's CREATE_FIELDS or the route's CreateInvestigationInput is missing")
-    elif sorted(names(sent.group(1))) != sorted(body[0]):
+    elif sorted(names(sent.group(1))) != sorted(set(body[0]) - REFUSED_ONLY):
         found.append(f"the page sends {names(sent.group(1))}, but CreateInvestigationInput holds {body[0]}")
+    # R86: the field the route reads only to refuse is still there, and still said so; once it goes, so does this exception.
+    for field in sorted(REFUSED_ONLY & set(body[0] if body else [])):
+        if f"`{field}` is still read only to refuse it" not in data["app"]:
+            found.append(f"CreateInvestigationInput holds {field}, which the route no longer says it reads only to refuse")
     return found
 
 
@@ -1446,20 +1452,20 @@ PLANTS += [
     ),
     (
         "the settings page's keyboard walk naming no scenario",
-        lambda d: d.update(keyboard=d["keyboard"].replace("CS72", "CS12")),
+        lambda d: d.update(keyboard=d["keyboard"].replace("CS69", "CS12")),
         scenario_problems,
-        "keyboard/cases.spec.ts has no case naming CS72",
+        "keyboard/cases.spec.ts has no case naming CS69",
     ),
     (
         "the settings page's scripts-off walk naming no scenario",
-        lambda d: d.update(scripts_off=d["scripts_off"].replace("CS72", "CS13")),
+        lambda d: d.update(scripts_off=d["scripts_off"].replace("CS69", "CS13")),
         scenario_problems,
-        "scripts-off/cases.spec.ts has no case naming CS72",
+        "scripts-off/cases.spec.ts has no case naming CS69",
     ),
     ("the reads-first sentence left out", _in_section("**The settings page reads before it writes.**", "It is read."), prose_problems, "reads before it writes"),
     (
         "a field added to the access answer",
-        _replace("app", "    names: dict[str, str] | None = None\n", "    names: dict[str, str] | None = None\n    teams: dict[str, str] | None = None\n"),
+        _replace("app", "    names: dict[str, str] = Field(default_factory=dict)\n", "    names: dict[str, str] = Field(default_factory=dict)\n    teams: dict[str, str] | None = None\n"),
         settings_census_problems,
         "AccessView.teams is neither drawn",
     ),
@@ -1471,7 +1477,7 @@ PLANTS += [
     ),
     (
         "a drawn access field moved to left out in the module alone",
-        _replace("settings_words", 'drawn: ["unit_level", "grants", "names"], left: ["your_level"]', 'drawn: ["unit_level", "grants"], left: ["your_level", "names"]'),
+        _replace("settings_words", 'drawn: ["unit", "authors", "names"], left: ["your_level", "dashboards"]', 'drawn: ["unit", "authors"], left: ["your_level", "dashboards", "names"]'),
         settings_census_problems,
         "the scenario's settings census of AccessView",
     ),

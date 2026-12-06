@@ -24,3 +24,6 @@ Every pack supplies `frame.njk`, which `apps/pages/views/layout.njk` extends. Fr
   GET form to `/cases/search`, the page's search landmark), Search, "Ask AI about this case" with the AI mark (`ui/aiMark.njk`),
   and the sentence that answers are suggested by AI. A pack draws the partial as it is; it supplies the components it names
   (`textField`, `button`, `aiMark`).
+- **Since group 4, the context bar** (`apps/pages/views/context-bar.njk`, FRAME_SKETCH_v3 layer 5), which now holds the case bar's
+  half (`case-bar.njk`): Where you are, then a one-line search, its label shown beside the box. Both bars draw that search with the
+  pack's `barSearch` (label, box, a secondary Search button; a hint read only by a screen reader), and the case's half with `aiMark`.
