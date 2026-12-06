@@ -14,6 +14,9 @@ What a mistake would do, and the case that catches it:
 - Test claiming a period, or over the cap said as a breakdown: `test_a_pattern_test_says_it_matches_now_and_records_no_period`,
   `test_a_pattern_test_over_its_cap_is_refused_in_its_own_words`;
 - the writer deploying it, or Deploy before Test: `test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another`;
+- a live rule's drawn pattern changed by a new version saved in the builder, with no draft, Test or second person (the S4
+  re-check's M-R1): `test_a_live_pattern_rule_runs_the_version_its_draft_pinned`,
+  `test_a_live_sentence_rule_runs_the_version_its_draft_pinned`;
 - a severity not kept, or not raised on the alert: `test_a_pattern_rules_severity_is_saved_and_raised_on_its_alerts`;
 - a pattern rule said on the load checks as a typology, or as running after each load commits:
   `test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved`.
@@ -76,7 +79,7 @@ def test_a_pattern_draft_names_only_its_writers_own_pattern_on_the_cases_own_dat
     made = _draft(w, client, mine)
     assert made.status_code == 201, made.text
     assert made.json()["params"] == {"typology": "pattern", "pattern_id": mine, "max_matches": 200,
-                                      "severity": "medium"}  # fmt: skip
+                                      "severity": "medium", "pattern_version": 1}  # fmt: skip
     assert made.json()["dataset_id"] == "ds-1"
     refused = _draft(w, client, theirs)
     assert (refused.status_code, refused.json()["error"]) == (404, "pattern_not_found")
@@ -262,3 +265,116 @@ def test_a_pattern_rule_is_said_on_the_load_checks_as_after_each_load_is_saved(
     rule = rule.model_copy(update={"status": "active"})
     (listed,) = checks_view("recipe-1", [rule], None, None).available
     assert (listed.kind, listed.words) == ("pattern", words)
+
+
+VANCE = PatternQuery(nodes=[PatternNode(var="p", entity_type="Person", where={"family_name": "Vance"})], edges=[])
+
+
+def _save_over(client: TestClient, w: _World, pattern_id: str) -> None:
+    """The writer saves a new version of the pattern through the query builder's own route, as the builder's Save does."""
+    w.as_ = w.author
+    saved = client.post(f"/v1/investigations/{w.case}/patterns/save",
+                        json={"pattern_id": pattern_id, "name": "Okafor", "definition": VANCE.model_dump(mode="json")})  # fmt: skip
+    assert saved.status_code in (200, 201), saved.text
+    assert saved.json()["version"] == 2
+
+
+def _live(client: TestClient, w: _World, rule_id: str) -> Any:
+    store = client.portal.call(w.rules_store)  # type: ignore[union-attr]
+    (rule,) = [r for r in client.portal.call(store.list_active_for_case, w.case) if r.id == rule_id]  # type: ignore[union-attr]
+    return rule
+
+
+def test_a_live_pattern_rule_runs_the_version_its_draft_pinned(world: tuple[_World, TestClient, PatternStore]) -> None:
+    """The S4 re-check's M-R1, decision (a): the pattern rule's draft pins its pattern's version when saved; deployed by
+    another, it runs that version. A new version saved in the builder (Vance for Okafor) changes nothing live until it is
+    saved into a draft, tested and deployed by another person. Red: the live rule read the latest version."""
+    from services.api.pattern_rules import judge_pattern
+
+    w, client, patterns = world
+    w.graph = _DatasetGraph([_node("v1", "Person", family_name="Okafor").model_copy(update={"datasets": ["ds-1"]})])
+    pattern_id = _save(client, patterns, w.author)
+    rule_id = _draft(w, client, pattern_id).json()["id"]
+    assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
+    w.as_ = w.checker
+    assert client.post(f"{_base(w)}/{rule_id}/make-live").json()["status"] == "active"
+    _save_over(client, w, pattern_id)
+    live = _live(client, w, rule_id)
+    found = client.portal.call(lambda: judge_pattern(live, w.author, [], graph=w.graph, patterns=patterns))  # type: ignore[union-attr]
+    assert [f.node_ids for f in found] == [["v1"]]
+    assert live.params.pattern_version == 1
+
+
+def test_a_live_sentence_rule_runs_the_version_its_draft_pinned(world: tuple[_World, TestClient, PatternStore]) -> None:
+    """The same for a sentence rule's drawn pattern (decision (a)): saved with the draft, pinned at that version, and
+    read at it by the live rule however often the writer saves over it in the builder."""
+    from services.api.sentence_rules import _context
+
+    w, client, patterns = world
+    made = client.post(f"{_base(w)}/drafts", json={"name": "Okafor's", "dataset_id": "ds-1", "sentence": {
+        "subject": "Person", "conditions": [{"op": "equals", "property": "family_name", "value": "Okafor"}],
+        "severity": "high", "team": "case", "runs": "post_commit", "on_hit": "load", "scope": "this_case"}})  # fmt: skip
+    assert made.status_code == 201, made.text
+    rule_id = made.json()["id"]
+    pattern_id = made.json()["params"]["pattern_id"]
+    assert client.post(f"{_base(w)}/{rule_id}/test").status_code == 200
+    w.as_ = w.checker
+    assert client.post(f"{_base(w)}/{rule_id}/make-live").json()["status"] == "active"
+    _save_over(client, w, pattern_id)
+    live = _live(client, w, rule_id)
+
+    from types import SimpleNamespace
+
+    # What `_context` reads of the gate for a sentence with no link: the patterns, the case, its graph and model, and no
+    # strength store (the defaults).
+    gate = SimpleNamespace(patterns=patterns, influencers=None, investigation_id=w.case, graph=w.graph, analytics=None,
+                           ontology=None)  # fmt: skip
+    _, pattern, _ = client.portal.call(lambda: _context(live, w.author, gate))  # type: ignore[union-attr, arg-type]
+    assert pattern.nodes[0].where == {"family_name": "Okafor"}
+    assert (made.json()["params"]["pattern_version"], live.params.pattern_version) == (1, 1)
+
+
+async def test_a_rule_deployed_before_pinning_takes_its_patterns_current_version_once_at_start_recorded() -> None:
+    """M-R1's existing rules (decision (a)): a rule live before versions were pinned runs its pattern's current version
+    from the next start on, pinned once and recorded (`rule_pattern_pins`); a later start, or a later version saved,
+    moves nothing. Red: no pin, so the rule read the latest version at every run."""
+    import uuid
+
+    import asyncpg
+    from schemas.domain import PatternRuleParams, TypologyRuleInput
+    from services.api.typology_rules import TypologyRuleStore
+
+    name = "mr1_" + uuid.uuid4().hex[:10]
+    base = PostgresConfig.from_env().dsn
+    conn = await asyncpg.connect(dsn=base)
+    await conn.execute(f'CREATE SCHEMA "{name}"')
+    await conn.close()
+    dsn = f"{base}?search_path={name}"
+    writer = Principal(id="writer", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+    patterns = await PatternStore.connect(dsn)
+    rules = await TypologyRuleStore.connect(dsn)
+    try:
+        first = await patterns.save(writer, pattern_id=None, name="Okafor", definition=OKAFOR)
+        await patterns.save(writer, pattern_id=first.pattern_id, name="Okafor", definition=OKAFOR)
+        made = await rules.create(writer, "case-1", TypologyRuleInput(
+            name="Seen", params=PatternRuleParams(pattern_id=first.pattern_id), trigger="post_commit", just_me=True))  # fmt: skip
+        assert getattr(made.params, "pattern_version", None) is None  # as a rule deployed before pinning
+        await rules.close()
+        rules = await TypologyRuleStore.connect(dsn)  # the next start
+        (pinned,) = [r for r in await rules.list_active_for_case("case-1") if r.id == made.id]
+        assert pinned.params.pattern_version == 2  # type: ignore[union-attr]
+        await patterns.save(writer, pattern_id=first.pattern_id, name="Okafor", definition=VANCE)
+        await rules.close()
+        rules = await TypologyRuleStore.connect(dsn)  # a later start moves nothing
+        (again,) = [r for r in await rules.list_active_for_case("case-1") if r.id == made.id]
+        assert again.params.pattern_version == 2  # type: ignore[union-attr]
+        raw = await asyncpg.connect(dsn=dsn)
+        recorded = await raw.fetch("SELECT rule_id, pattern_id, version FROM rule_pattern_pins")
+        await raw.close()
+        assert [tuple(r) for r in recorded] == [(made.id, first.pattern_id, 2)]
+    finally:
+        await rules.close()
+        await patterns.close()
+        conn = await asyncpg.connect(dsn=base)
+        await conn.execute(f'DROP SCHEMA "{name}" CASCADE')
+        await conn.close()
