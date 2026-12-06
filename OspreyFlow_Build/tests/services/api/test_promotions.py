@@ -33,6 +33,7 @@ What a mistake here would do, and the case that catches it (each red by its plan
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -40,21 +41,23 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from ports.graph import DatasetFootprint, PromotionReverted
-from schemas.dataset_model import HomeCase
-from schemas.domain import Principal
 from services.api import promotions as promotions_module
 from services.api.app import app
 from services.api.datasets import COMPOSITE, Dataset
 from services.api.investigations import AccessLevel
 from services.api.promotion_store import InMemoryPromotionStore
 from services.api.promotions import Promotions
+from services.api.submissions import PROMOTED, InMemorySubmissionStore
+
+from ports.graph import DatasetFootprint, PromotionReverted
+from schemas.dataset_model import HomeCase
+from schemas.domain import Principal
 
 from .test_boards import (
-    B,
-    K,
     PEOPLE,
     UNIT,
+    B,
+    K,
     _as,
     _board,
     _carol_sees_it_from_b,
@@ -403,6 +406,28 @@ def test_under_review_nothing_is_readable_outside_the_case_until_a_second_person
     assert _carol_sees_it_from_b(made["element_id"])
     board_list = _as("alice").get(f"/v1/investigations/{K}/boards/{board}/promotions").json()
     assert board_list["promotions"][0]["status"] == "committed"
+
+
+def test_an_approved_promotion_takes_its_items_out_of_the_merge_queue(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2 (the FS1 review): the old flow's load moves each item it writes to *Merged*, so the merge
+    queue no longer holds it and FC11's merge cannot load it twice. A drawn dataset's merge is a
+    promotion (trigger `drawn_merge`) and commits by the same step."""
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    _policy(pw, "second_person_reviews")
+    board, made, link_item, _ = _drawn()
+    asyncio.run(subs.verify(made["item_id"], by="bob", comment="Matches the custody record"))
+    answer = _promote(board, made["item_id"], link_item)
+    assert answer.json()["status"] == "awaiting_review"
+    assert {subs.items[i].state for i in (made["item_id"], link_item)} == {"verified", "added"}
+    (listed,) = _studio("dana").json()["promotions"]
+    decided = _studio("dana", f"/{listed['id']}/decision", "post", approve=True)
+    assert decided.status_code == 200 and decided.json()["status"] == "committed"
+    assert {subs.items[i].state for i in (made["item_id"], link_item)} == {"merged"}
+    assert subs.items[made["item_id"]].merged_by == PROMOTED
+    assert _as("erin").get("/v1/submissions/queue").json() == []
 
 
 def test_the_review_check_fails_with_the_commit_made_at_once(

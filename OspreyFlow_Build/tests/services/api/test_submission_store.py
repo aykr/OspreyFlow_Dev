@@ -34,6 +34,7 @@ from services.api.board_store import BoardItem, PostgresBoardItemStore
 from services.api.config import PostgresConfig
 from services.api.submissions import (
     COMMENT_MAX,
+    PROMOTED,
     InMemorySubmissionStore,
     PostgresSubmissionStore,
     SubmissionRefused,
@@ -129,6 +130,27 @@ async def test_a_rejection_returns_the_item_to_added_with_its_reason(store: Subm
         ("verified", VERIFIER, "Date fixed"),
         ("rejected", MERGER, "Wrong dataset"),
     ]
+
+
+async def test_a_promotion_moves_its_items_to_merged(store: SubmissionStore) -> None:
+    """M2 (the FS1 review): an item the old promotion flow loads is *Merged* by that promotion, so
+    it leaves the merge queue and FC11's merge cannot load it twice. The reviewer is the one in the
+    history; the state names the promotion, as a migrated promoted item names the migration."""
+    await _added(store, "i-1")
+    await _added(store, "i-2")
+    await store.verify("i-2", by=VERIFIER, comment="Checked")
+    moved = await store.promoted(["i-1", "i-2", "i-unknown"], by=MERGER, promotion_id="pr-1")
+    assert moved == 2
+    for item in ("i-1", "i-2"):
+        held = await store.get(item)
+        assert held is not None
+        assert (held.state, held.merged_by) == ("merged", PROMOTED)
+        last = (await store.history(item))[-1]
+        assert (last.action, last.by, last.words) == ("merged", MERGER, "Loaded by promotion pr-1")
+    assert [s.item_id for s in await store.of_case(CASE) if s.state == "verified"] == []
+    await _refused("wrong_state", store.merge("i-2", by="acct-other"))
+    # Promoted twice (a revert and a new promotion): nothing moves again.
+    assert await store.promoted(["i-1"], by=MERGER, promotion_id="pr-2") == 0
 
 
 async def test_merge_is_a_third_persons_on_a_verified_item(store: SubmissionStore) -> None:
