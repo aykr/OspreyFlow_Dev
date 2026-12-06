@@ -197,7 +197,8 @@ def test_the_loading_refusal_fails_planted_out(
 
 def test_no_rule_is_made_in_its_case(world: SimpleNamespace) -> None:  # noqa: F811
     home = _draw(world).json()["investigation_id"]
-    for path in ("rules", "rules/sentence", "monitors"):
+    # ADR-146 Amendment 9 (the review's S3): make-live too, now at Editor.
+    for path in ("rules", "rules/sentence", "monitors", "rules/r-1/make-live"):
         answer = world.client.post(
             f"/v1/investigations/{home}/{path}", json={}, headers=_as("analyst")
         )
