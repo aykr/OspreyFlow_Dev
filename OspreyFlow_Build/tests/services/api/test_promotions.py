@@ -451,7 +451,8 @@ def test_the_switch_for_new_items_promotes_them_open_and_refuses_them_closed(
     board = _board()
     made = _item(board)
     refused = _promote(board, made["item_id"])
-    assert (refused.status_code, refused.json()["error"]) == (409, "submit_instead"), refused.text
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
     assert "Verify and Merge" in refused.json()["detail"]
     assert pw.graph.node(made["element_id"]).datasets == [pw.items.items[made["item_id"]].dataset_id]
     subs.items[made["item_id"]] = replace(subs.items[made["item_id"]], migrated=True)
@@ -944,6 +945,32 @@ def test_an_author_merges_a_removed_cases_layer_through_a_grant_that_ends_with_t
     assert not _carol_sees_it_from_b(second["element_id"])
     reread = _as("dana").get(f"/v1/datasets/src/layer-merges/{grant}")
     assert reread.status_code == 403 and reread.json()["error"] == "no_open_grant"
+
+
+def test_a_closed_switch_refuses_a_layer_merge_of_new_items_and_keeps_the_grant(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The FS1 recheck, M-1: with the owner's Q2 switch closed, a removed case's layer merge is a
+    load like a promotion, so an item drawn after submitted data began is refused in words, nothing
+    is recorded, and the grant stays open for a merge of what may go. An item held before (the
+    migration's) still goes."""
+    from services.api import submissions as submissions_module
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    first, _ = _removed_with_items(pw)
+    grant = _as("dana").post(f"/v1/datasets/src/removed-cases/{K}/merge-sheet").json()["grant_id"]
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    refused = _as("dana").post(f"/v1/datasets/src/layer-merges/{grant}",
+                               json={"item_ids": [first["item_id"]]})  # fmt: skip
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
+    assert not pw.store.records
+    assert _as("dana").get(f"/v1/datasets/src/layer-merges/{grant}").status_code == 200
+    subs.items[first["item_id"]] = replace(subs.items[first["item_id"]], migrated=True)
+    merged = _as("dana").post(f"/v1/datasets/src/layer-merges/{grant}",
+                              json={"item_ids": [first["item_id"]]})  # fmt: skip
+    assert merged.status_code == 201, merged.text
 
 
 def test_the_merge_grant_check_fails_with_the_grant_kept(

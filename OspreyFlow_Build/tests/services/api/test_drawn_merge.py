@@ -437,6 +437,24 @@ def test_a_drawn_merge_moves_what_it_loads_to_merged_and_nothing_else(
     assert subs.items[left["item_id"]].state == "added"
 
 
+def test_a_closed_switch_refuses_a_drawn_merge_of_new_items_and_writes_nothing(
+    mw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The FS1 recheck, M-1: with the owner's Q2 switch closed, a drawn dataset's merge is refused
+    for an item drawn after submitted data began, in words, and nothing is written."""
+    from services.api import submissions as submissions_module
+    from services.api.app import app
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    drawn = _three(mw)
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    refused = _merge(mw, drawn)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
+    _nothing_written(mw, drawn.mercer["element_id"], drawn.tall["element_id"])
+
+
 def test_a_merged_drawing_is_merged_no_more_and_draws_no_more(mw: SimpleNamespace) -> None:
     drawn = _three(mw)
     assert _merge(mw, drawn).status_code == 201
