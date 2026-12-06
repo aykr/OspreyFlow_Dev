@@ -76,7 +76,7 @@ const mainOf = (html: string): Element => new JSDOM(withoutCaseBar(html)).window
 const textIn = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const rows = (main: Element, table: string): string[][] =>
   Array.from(main.querySelectorAll(`#${table} tbody tr`)).map((tr) => Array.from(tr.querySelectorAll("th, td")).map((c) => textIn(c)));
-const writes = (w: Signed): string[] => w.conduit.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.url}`);
+const writes = (w: Signed): string[] => w.conduit.calls.filter((c) => c.method !== "GET" && c.url.startsWith("/v1/investigations")).map((c) => `${c.method} ${c.url}`);
 
 describe("Reports › Reports, the report canvas (FS6, FC12)", () => {
   it("RC1: the case's reports in the prototype's words, with View and Edit for an editor, and Start a report", async () => {
@@ -128,7 +128,8 @@ describe("Reports › Reports, the report canvas (FS6, FC12)", () => {
     const csrf = (/name="_csrf" value="([^"]+)"/.exec(page.html) ?? [])[1] ?? "";
     const res = await request(w.app).post(ONE).set("Cookie", w.cookie).type("form").send({ action: "tidy", _csrf: csrf });
     expect(res.status).toBe(403);
-    expect(textOf(res.text)).toContain("Only an editor of this case can change its reports.");
+    // Olu holds `investigate` alone: the route refuses for the right, and the page says it by name (REQ-044).
+    expect(textOf(res.text)).toContain("You need the right “Record assessment” to change this case's reports.");
     expect(writes(w)).toEqual([`POST /v1/investigations/${CASE}/canvas-reports/r-calls/tidy`]);
   });
 

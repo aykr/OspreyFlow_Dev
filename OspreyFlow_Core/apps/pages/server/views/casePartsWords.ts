@@ -76,6 +76,8 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
       { path: "/watches", text: "Several items and hotlists", hint: "Alert rules over several linked items, and the values you are watching, with how often each is checked." },
       { path: "/reports", text: "Alert monitoring", hint: "How many alerts were raised each week." },
       { path: "/reports/trends", text: "Trends", hint: "Saved counts over time." },
+      // FS6 (R99): the report canvas, the case's reports built from its own data.
+      { path: "/reports/canvas", text: "Reports", hint: "Charts and tables built from this case's data to help test a hypothesis." },
       // R124 (ADR-113 Amendment 6): report packs are gone; dossiers publish.
       { path: "/reports/published", text: "Published", hint: "Dossiers and reports that have been published, frozen, for Reports viewers." },
       { path: "/reports/data-feeds", text: "Data feeds", hint: "The data that feeds this case, and when it last arrived." },

@@ -399,17 +399,17 @@ describe("the route-module convention", () => {
     expect(() => served({ pages: [{ ...a, methods: [] }] })).toThrow(/method/i);
   });
 
-  it("reads the real FUNCTIONS.yaml: every id the convention can name is a row there, 64 of them (R124: reports-packs and reports-trends-shown-together gone; GR1e2: case-history; GG5e1 site-plans; GG4g find-connections; GG4g2 pathfinder; GG4h ownership; GR4d1: reports-trends; RM4a: connection-strength; RM3a: alert-watches; RM2a1: alert-rules; GG2f2 added working-set-batch and working-set-add, RM1c alert-detail, GR6b reports-data-feeds, GR5a1 reports-packs, GR6a1 reports-published)", async () => {
+  it("reads the real FUNCTIONS.yaml: every id the convention can name is a row there, 65 of them (FS6: reports-canvas; R124: reports-packs and reports-trends-shown-together gone; GR1e2: case-history; GG5e1 site-plans; GG4g find-connections; GG4g2 pathfinder; GG4h ownership; GR4d1: reports-trends; RM4a: connection-strength; RM3a: alert-watches; RM2a1: alert-rules; GG2f2 added working-set-batch and working-set-add, RM1c alert-detail, GR6b reports-data-feeds, GR5a1 reports-packs, GR6a1 reports-published)", async () => {
     const { functionIdsFromFile } = await import("../../server/pages.js");
     const ids = functionIdsFromFile();
     const rows = [...readFileSync(join(PAGES, "FUNCTIONS.yaml"), "utf8").matchAll(/^ {2}- id: (\S+)\s*$/gm)].map((m) => m[1]);
-    expect(rows).toHaveLength(64);
+    expect(rows).toHaveLength(65);
     // Each later batch's ids are in a file of its own (slice L2, `functions.d/`), read after the base file: every id is one of the two.
     const batchDir = join(PAGES, "functions.d");
     const batchRows = readdirSync(batchDir)
       .filter((name) => name.endsWith(".yaml"))
       .flatMap((name) => [...readFileSync(join(batchDir, name), "utf8").matchAll(/^ {2}- id: (\S+)\s*$/gm)].map((m) => m[1]));
-    expect(ids.size).toBe(64 + batchRows.length);
+    expect(ids.size).toBe(65 + batchRows.length);
     expect([...ids].sort()).toEqual([...rows, ...batchRows].sort());
     expect(ids.has("studio-frame")).toBe(true);
   });

@@ -385,6 +385,15 @@ functions:
     scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32"
     route: "/reports/trends"
     status: "planned"
+  # The report canvas (FS6, FC12; R99, R100): the case's reports, one read with each reader's own figures, and its forms for an
+  # editor, every drag a button. One row is one page.
+  - id: reports-canvas
+    name: "Reports: the report canvas, reports built from the case's data, read, changed and published"
+    where: "GOV.UK page apps/pages/server/reportCanvas.ts"
+    slice: "FS6"
+    scenario: "RC1, RC2, RC3, RC4, RC5, RC6, RC7"
+    route: "/reports/canvas"
+    status: "planned"
   # The Published place (slice GR6a1: one row is one page). Report packs went with R124 (ADR-113 Amendment 6), and with them the rows
   # `reports-packs` and `reports-trends-shown-together`; Published lists the case's published dossiers (FC12), and reports built on the
   # canvas join it with FS6.

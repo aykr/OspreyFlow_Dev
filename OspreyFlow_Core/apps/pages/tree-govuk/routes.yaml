@@ -60,3 +60,4 @@ routes:
   - /studio/pipelines/preview
   - /cases/assessment
   - /cases/history
+  - /reports/canvas

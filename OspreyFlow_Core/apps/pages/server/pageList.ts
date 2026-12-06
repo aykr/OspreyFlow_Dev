@@ -43,6 +43,7 @@ import { accountPage } from "./account.js";
 import { caseMapPage } from "./caseMap.js";
 import { sitePlansPage } from "./sitePlans.js";
 import { publishedPage } from "./published.js";
+import { reportCanvasPage } from "./reportCanvas.js";
 import { rulesPage } from "./rules.js";
 import { watchesPage } from "./watches.js";
 import { strengthPage } from "./strength.js";
@@ -91,6 +92,7 @@ export const PAGES: readonly PageModule[] = [
   dataFeeds,
   alertPage,
   publishedPage,
+  reportCanvasPage,
   rulesPage,
   watchesPage,
   strengthPage,

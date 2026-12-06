@@ -1551,6 +1551,30 @@ as the demo analyst; the walk was done by hand on 11 October 2026 and recorded i
 pipelines home (`09_INGEST_STUDIO.md` §1.0), so the test probably fails until it opens a pipeline's
 first source. It needs a live stack to confirm and is recorded here rather than assumed.
 
+## Scenario RC — The report canvas: the case's reports, one read with each reader's own figures, and changed by form (FS6, FC12, GOV.UK tree)
+
+**Status: written first** (6 December 2026, FS6; the owner's rulings R99 and R100; the draft ADR-152 Amendment 7, decision 5; the final prototype's `reports` screen's Reports tab and its `reportcanvas` screen).
+
+**What the page is.** One page, `/reports/canvas?case={case id}[&report={report id}[&edit=1]]`, with its own row `reports-canvas` in `apps/pages/FUNCTIONS.yaml`. Without a report it lists the case's reports (Report, Blocks, Version, Last changed; View, and Edit for an editor) and offers Start a report; with one it reads it, each block's figures as the route computed them for this reader; with `edit` it adds the editor's forms. The prototype drags blocks onto a grid: here every drag is a button or a form (R99), and the grid is the blocks' order.
+
+**Who may see it.** Whoever the Conduit lets read, as the person (rules 3 and 4): a draft needs `investigate` and a Viewer's level, a change `record_assessment` and an Editor's. The page adds no access rule: forms are drawn for a holder of both, and anything posted by anyone else is the route's refusal, said. A report not in the case is the page of a path nothing serves.
+
+**Withheld, never zero (R99).** An event block whose events include some above the reader's access says so in words, from the port's `any_withheld`; its count is of what the reader may see.
+
+**Works with scripts off.** Every action is a form with this session's anti-forgery token, answered by a `303` and said once. `apps/pages/test/govuk/report-canvas.test.ts` holds these rows.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| RC1 | The case's reports in the prototype's words, with View and, for an editor, Edit, and Start a report. | `services/api/app.py` "The case's reports, each its newest version." | `report-canvas.test.ts` | GOV.UK |
+| RC2 | **Access control:** a Viewer of the case is offered View alone; a reader without the right to investigate is told the right by name. | `services/api/app.py` "def list_reports_route(" | `report-canvas.test.ts` | GOV.UK |
+| RC3 | **Access control (rule 3, R99):** each block's figures are the reader's own; withheld is said in words, never as zero. | `services/api/report_canvas_service.py` "Withheld, never zero" | `report-canvas.test.ts` | GOV.UK |
+| RC4 | **Access control:** a Viewer's read has no form; a change posted by hand is the route's refusal, said. | `services/api/app.py` "def tidy_report_route(" | `report-canvas.test.ts` | GOV.UK |
+| RC5 | A report started, a block added, moved, removed, the report tidied and published, each by its form with no script. | `services/api/app.py` "def publish_report_route(" | `report-canvas.test.ts` | GOV.UK |
+| RC6 | An empty title is refused at its field, and nothing is sent. | `services/api/app.py` "class ReportTitleBody(BaseModel):" | `report-canvas.test.ts` | GOV.UK |
+| RC7 | **Access control (rule 3):** a report not in the case is the one not-found page. | `services/api/report_canvas.py` "That report is not in this case." | `report-canvas.test.ts` | GOV.UK |
+
+---
+
 ## Scenario PB — Published: the case's published dossiers, one read as published, and a publication withdrawn (FC12, GOV.UK tree)
 
 **Status: written first** (6 December 2026, FC12; the owner's rulings R98, R100 and R124; the final prototype's `published` screen). It replaces the published packs of slice GR6a1: report packs are gone (R124, `spec/06_DECISIONS.md` ADR-113 Amendment 6), and with them Scenario PK (the Packs page), Scenario TS (trends shown together) and this scenario's pack rows and Export PDF. What is published is a closed dossier's version (FS4); reports built on the canvas join the list with FS6.
