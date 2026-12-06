@@ -48,8 +48,8 @@ async function choose(page: Page, reach: Reach, name: string, value: string): Pr
   expect(at, `${name} offers ${value}`).toBeGreaterThanOrEqual(0);
   await reach(page, radios.first());
   for (let i = 0; i < at; i += 1) await page.keyboard.press("ArrowDown");
-  if (at === 0) await page.keyboard.press("Space");
-  await expect(page.locator(`input[type=radio][name=${name}][value=${value}]`)).toBeChecked();
+  if (at === 0) await page.keyboard.press("Space"); // the first, which an arrow never reaches
+  await expect(page.locator(`input[type=radio][name="${name}"][value="${value}"]`)).toBeChecked();
 }
 
 const saved = (conduit: RecordedConduit): Record<string, unknown>[] =>
@@ -94,6 +94,15 @@ export async function addLink(page: Page, reach: Reach, base: string, conduit: R
 }
 
 export async function addArea(page: Page, reach: Reach, base: string, conduit: RecordedConduit): Promise<void> {
+  // The pages review's M5: with scripts on and no basemap, the map says what to do without it, and its keys line is hidden; with scripts
+  // off, the map's region stays hidden. Either way the box does the work.
+  await page.goto(`${base}${DRAFT}&link=at_location`);
+  if (await page.locator("#case-map").isVisible()) {
+    await expect(page.locator("#case-map-status")).toHaveText(/Type the corners in the box below\.$/);
+    await expect(page.locator("#case-map-keys")).toBeHidden();
+  } else {
+    await expect(page.locator("#case-map")).toBeHidden();
+  }
   await page.goto(`${base}${DRAFT}&link=1`);
   await choose(page, reach, "kind", "at_location");
   await press(page, reach, page.getByRole("button", { name: "Continue" }));
@@ -138,6 +147,61 @@ export async function patternRule(page: Page, reach: Reach, base: string, condui
   expect(posted).toEqual([{ name: "The ring", dataset_id: "ds-b4", pattern_id: "pat-ring" }]);
 }
 
+/** The pages review's M4: each draft action removed by its own button, reached the walk's way. */
+async function removes(page: Page, reach: Reach, base: string, conduit: RecordedConduit, button: string, key: string, expected: unknown): Promise<void> {
+  await page.goto(`${base}${DRAFT}`);
+  await press(page, reach, page.getByRole("button", { name: button }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&done=saved`);
+  expect(saved(conduit)[0]?.[key]).toEqual(expected);
+}
+
+const SAVED_SENTENCE = (DRAFT_BODY["params"] as { sentence: Record<string, unknown> }).sentence;
+export const LINKED_WORLD = swap({
+  [`GET ${R}/rule-ed-1/draft`]: { ...DRAFT_BODY, params: { typology: "sentence", sentence: { ...SAVED_SENTENCE, relationship: { kind: "linked", link_type: "owns" } } } },
+});
+
+/** A link of `kind` set on its own page: its kind chosen, then its fields. */
+async function linkOfKind(page: Page, reach: Reach, base: string, conduit: RecordedConduit, kind: string, fill: () => Promise<void>, expected: unknown): Promise<void> {
+  await page.goto(`${base}${DRAFT}&link=1`);
+  await choose(page, reach, "kind", kind);
+  await press(page, reach, page.getByRole("button", { name: "Continue" }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&link=${kind}`);
+  await fill();
+  await press(page, reach, page.getByRole("button", { name: "Set the link" }));
+  await expect(page).toHaveURL(`${base}${DRAFT}&done=saved`);
+  expect(saved(conduit)[0]?.["relationship"]).toEqual(expected);
+}
+
+export const PATTERN_TESTED_WORLD = swap({
+  [`GET /v1/investigations/${CASE}/patterns`]: {
+    patterns: [{ id: "sp-1", pattern_id: "pat-ring", version: 2, name: "Phone ring round Wing F", owner_id: "sub-writer", created_at: "2026-12-01T09:00:00Z", definition: { nodes: [], edges: [] } }],
+  },
+  [`GET ${R}`]: [{ ...(BASE.answers.find((a) => a.request === `GET ${R}`)?.body as Record<string, unknown>[])[0], id: "rule-ed-2", name: "The ring" }],
+  [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } },
+  [`POST ${R}/rule-ed-2/test`]: { rule_id: "rule-ed-2", version: 2, days: null, would_raise: 1, words: "The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor" },
+  [`POST ${R}/rule-ed-2/make-live`]: { id: "rule-ed-2", status: "active" },
+});
+export const PATTERN_DEPLOYER_WORLD = {
+  answers: [
+    { request: "GET /v1/me", status: 200, body: { id: "sub-deployer", clearance: "OFFICIAL", org_unit: "unit-1", roles: ["rule_author"], receivable_handling_codes: [] } },
+    { request: `GET ${R}/rule-ed-2/draft`, status: 200, body: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", tested_at: "2026-12-06T10:00:00Z", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } } },
+    ...PATTERN_TESTED_WORLD.answers.filter((a) => a.request !== "GET /v1/me" && a.request !== `GET ${R}/rule-ed-2/draft`),
+  ],
+};
+
+export async function patternTest(page: Page, reach: Reach, base: string): Promise<void> {
+  await page.goto(`${base}/rules?case=${CASE}&draft=rule-ed-2`);
+  await expect(page.getByRole("button", { name: "Deploy the rule" })).toHaveCount(0);
+  await press(page, reach, page.getByRole("button", { name: "Test the pattern now" }));
+  await expect(page.getByText("The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor")).toBeVisible();
+}
+
+export async function patternDeploy(page: Page, reach: Reach, base: string): Promise<void> {
+  await page.goto(`${base}/rules?case=${CASE}&draft=rule-ed-2`);
+  await press(page, reach, page.getByRole("button", { name: "Deploy the rule" }));
+  await expect(page.getByText("“The ring” is deployed. It now runs")).toBeVisible();
+}
+
 export async function previewAndTest(page: Page, reach: Reach, base: string): Promise<void> {
   await page.goto(`${base}${DRAFT}`);
   await expect(page.getByRole("button", { name: "Deploy the rule" })).toHaveCount(0);
@@ -164,5 +228,14 @@ export const EDITOR_FLOWS: readonly [string, Recording, (page: Page, reach: Reac
   // No basemap here, so the map module asks nothing of the recorded Conduit: the typed box is this walk's (the map's: `rule-area-map.spec.ts`).
   ["RW6: present at a place inside an area, its corners typed, the draft saved with it (part 4)", swap({ "GET /v1/map/providers": { default: null, providers: [] } }), addArea],
   ["RW7: from Several items, a saved pattern saved as a rule's draft (part 5)", PATTERN_WORLD, patternRule],
+  // The pages review's M4: one step for each action that had none.
+  ["RW8: a condition removed by its own button", WRITER, (p, r, b, c) => removes(p, r, b, c, "Remove the condition: family name is Okafor", "conditions", [(SAVED_SENTENCE["conditions"] as unknown[])[1]])],
+  ["RW9: the count removed by its own button", WRITER, (p, r, b, c) => removes(p, r, b, c, "Remove the count", "frequency", null)],
+  ["RW10: the link removed by its own button", LINKED_WORLD, (p, r, b, c) => removes(p, r, b, c, "Remove the link", "relationship", null)],
+  ["RW11: within two steps of a Phone", WRITER, (p, r, b, c) => linkOfKind(p, r, b, c, "within_steps", async () => { await choose(p, r, "other_type", "Phone"); await choose(p, r, "steps", "2"); }, { kind: "within_steps", steps: 2, other_type: "Phone" })],
+  ["RW12: on one of your hotlists", WRITER, (p, r, b, c) => linkOfKind(p, r, b, c, "on_hotlist", async () => undefined, { kind: "on_hotlist" })],
+  ["RW13: on the dataset's screening list", WRITER, (p, r, b, c) => linkOfKind(p, r, b, c, "on_screening_list", async () => choose(p, r, "list_id", "list-watch"), { kind: "on_screening_list", list_id: "list-watch" })],
+  ["RW14: a pattern draft tested now by its writer, who is offered no Deploy", PATTERN_TESTED_WORLD, (p, r, b) => patternTest(p, r, b)],
+  ["RW15: a tested pattern draft deployed by another holder", PATTERN_DEPLOYER_WORLD, (p, r, b) => patternDeploy(p, r, b)],
   ["RW4: another holder of Deploy alert rules deploys the tested draft", DEPLOYER, (p, r, b) => deployByAnother(p, r, b)],
 ];
