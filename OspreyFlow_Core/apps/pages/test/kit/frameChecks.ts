@@ -78,6 +78,13 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       const found: string[] = [];
       const say = (check: string, what: string): void => void found.push(`${check}: ${what}`);
       const text = (el: Element | null): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+      // What a screen reader says of an element: its words less any part hidden from it (the header's decorative initials box).
+      const spoken = (el: Element | null): string => {
+        if (el === null) return "";
+        const copy = el.cloneNode(true) as Element;
+        copy.querySelectorAll("[aria-hidden='true']").forEach((hidden) => hidden.remove());
+        return text(copy);
+      };
       const own = (el: Element): string =>
         Array.from(el.childNodes)
           .filter((n) => n.nodeType === Node.TEXT_NODE)
@@ -126,7 +133,7 @@ export async function frameProblems(html: string, sheet: string, options: FrameO
       const generic = document.querySelector(".govuk-generic-header");
       if (generic !== null) {
         const links = Array.from(generic.querySelectorAll("a, button"));
-        if (links.length !== 1 || links[0]?.getAttribute("href") !== "/") say("C1", `the Generic header holds ${links.map((l) => `"${text(l)}"`).join(", ") || "no link"}: it holds its one home link and nothing else`);
+        if (links.length !== 1 || links[0]?.getAttribute("href") !== "/") say("C1", `the Generic header holds ${links.map((l) => `"${spoken(l)}"`).join(", ") || "no link"}: it holds its one home link and nothing else`);
       }
       const nav = document.querySelector(".govuk-service-navigation");
       if (nav !== null) {

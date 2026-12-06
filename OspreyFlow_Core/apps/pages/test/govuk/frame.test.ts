@@ -166,7 +166,8 @@ function stops(html: string): string[] {
     const attrs = (m[2] ?? m[5]) as string;
     if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
     if (tag === "a" && attr(attrs, "href") === undefined) continue;
-    found.push(`${tag}: ${textOf(m[3] ?? "")}`);
+    // What a screen reader names it: a part hidden from it (the header's decorative initials box) left out.
+    found.push(`${tag}: ${textOf((m[3] ?? "").replace(/<span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/g, ""))}`);
   }
   return found;
 }
@@ -196,6 +197,21 @@ function frameScripts(html: string): string[] {
 // ------------------------------------------------------------------------------------------------ the header
 
 describe("the header's names", () => {
+  // The governing prototype (6 December 2026; the adviser's note on the Preview, point 3): with no logo uploaded, the black header
+  // draws the organisation's initials in a box beside its name ("PO" beside "Preview organisation"): decorative, so the link's name is
+  // still the organisation's. A logo takes its place; no organisation, no box.
+  it("FR1b: with no logo, the organisation's initials in a box beside its name, hidden from a screen reader; a logo or no organisation, none", async () => {
+    const named = await page(appWith({ organisation: "Preview organisation", serviceName: "OspreyFlow preview", phase: "none" }), "/help");
+    const box = /<span class="app-header__initials" aria-hidden="true">([^<]*)<\/span>/.exec(headerOf(named));
+    expect(box?.[1]).toBe("PO");
+    expect(frameView({ organisation: "Preview organisation", phase: "none" })).toMatchObject({ initials: "PO" });
+    expect(frameView({ organisation: "Ministry of Justice", phase: "none" })).toMatchObject({ initials: "MJ" });
+    expect(frameView({ organisation: "Harbourside", phase: "none" })).toMatchObject({ initials: "H" });
+    expect(frameView({ serviceName: "Test service", phase: "none" })).toMatchObject({ initials: null });
+    const none = await page(appWith({ serviceName: "Test service", phase: "none" }), "/help");
+    expect(headerOf(none)).not.toContain("app-header__initials");
+  });
+
   it("FR1: the service's name, else the organisation's, never the product's (REQ-062); the title ends with the same name", async () => {
     const html = await page(appWith(NAMED), "/help");
     const header = textOf(headerOf(html));
