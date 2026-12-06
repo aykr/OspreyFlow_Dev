@@ -19,6 +19,10 @@ export const ANALYSE_WORDS = {
   offGraph: (count: number): string => `${count} of these ${count === 1 ? "isn't" : "aren't"} on the case's graph yet.`,
   note: "A found path is shown, not stored.",
   sameItem: "Choose two different items.",
+  chooseSome: "Choose 2 to 25 items on the case's graph.",
+  chosen: (count: number, links: number, joined: number): string =>
+    `${count} items chosen. ${links} link${links === 1 ? "" : "s"} ${links === 1 ? "joins" : "join"} ${joined} of them, shown on the graph.`,
+  unjoined: (steps: number, names: string[]): string => `Not connected within ${steps} steps: ${names.join(", ")}.`,
   notOnGraph: "Choose items on the case's graph.",
   stepsNotOffered: "Choose up to 3, 4, 5, 6 or 8 steps.",
   unreadable: "The connection could not be found just now. Try again in a moment.",

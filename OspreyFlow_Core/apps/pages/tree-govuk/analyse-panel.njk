@@ -35,6 +35,7 @@
 {{ button({ text: a.words.find }) }}
 </form>
 {% if a.said %}<p data-analyse-said>{{ a.said }}</p>{% endif %}
+{% if a.unjoined %}<p data-analyse-unjoined>{{ a.unjoined }}</p>{% endif %}
 {% if a.steps %}<ol data-analyse-steps>{% for s in a.steps %}<li>{% if s.link %}<span class="analyse-panel__link">{{ s.link }} → </span>{% endif %}{{ s.label }}</li>{% endfor %}</ol>
 {% if a.offGraph %}<p>{{ a.offGraph }}</p>{% endif %}
 <p>{{ a.words.note }}</p>{% endif %}

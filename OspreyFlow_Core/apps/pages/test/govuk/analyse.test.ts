@@ -207,6 +207,29 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(pathCalls(w)).toEqual([]);
   });
 
+  // The prototype's other way in (R97: "Analyse on 2 to 25 selected items"): the items chosen by Shift-click on the graph or on the
+  // case's search arrive as `choose=`. No route connects a set (the paths route takes two ends), so the panel asks one paths call from
+  // the first to each of the others, at most 24, and says how many links join how many of them, naming those not joined.
+  it("AN7: 2 to 25 chosen: one paths call from the first to each other; the links that join them lit and counted; those not joined named", async () => {
+    const w = await world();
+    const { d } = await open(w, `${GRAPH}&analyse=connected&choose=n-ryan&choose=n-phone&choose=n-callum&steps=6`);
+    expect(w.paths.map((b) => JSON.parse(b) as unknown)).toEqual([
+      { source: "n-ryan", target: "n-phone", max_hops: 6, k: 1 },
+      { source: "n-ryan", target: "n-callum", max_hops: 6, k: 1 },
+    ]);
+    const panel = panelOf(d);
+    expect(words(panel?.querySelector("[data-analyse-said]"))).toBe("3 items chosen. 2 links join 2 of them, shown on the graph.");
+    expect(words(panel?.querySelector("[data-analyse-unjoined]"))).toBe("Not connected within 6 steps: Vance, Callum.");
+    expect(dataOf(d)["analyseLit"]).toEqual({ nodes: ["n-ryan", "n-handset", "n-phone"], edges: ["e-1", "e-2"] });
+    // One chosen, or an item off the graph: said, nothing asked.
+    w.paths.splice(0);
+    const one = await open(w, `${GRAPH}&analyse=connected&choose=n-ryan&choose=n-ryan`);
+    expect(words(panelOf(one.d)?.querySelector("[data-analyse-problem]"))).toBe("Choose 2 to 25 items on the case's graph.");
+    const off = await open(w, `${GRAPH}&analyse=connected&choose=n-ryan&choose=n-kestrel`);
+    expect(words(panelOf(off.d)?.querySelector("[data-analyse-problem]"))).toBe("Choose items on the case's graph.");
+    expect(w.paths).toEqual([]);
+  });
+
   it("AN6: Metrics names the most connected items on the case's graph, counted from what it holds; Query opens the query builder", async () => {
     const w = await world();
     const metrics = panelOf((await open(w, `${GRAPH}&analyse=metrics`)).d);

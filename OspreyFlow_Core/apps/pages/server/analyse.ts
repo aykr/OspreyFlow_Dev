@@ -18,6 +18,7 @@
 import { v1 } from "./conduit.js";
 import type { Call, Reply } from "./conduit.js";
 import { ANALYSE_WORDS } from "./views/analyseWords.js";
+import { CONNECT_MOST } from "./searchConnect.js";
 
 export type AnalyseTab = "connected" | "query" | "metrics";
 const TABS: readonly AnalyseTab[] = ["connected", "query", "metrics"];
@@ -47,6 +48,8 @@ export interface AnalyseView {
   form: { source: string; target: string; steps: number };
   stepChoices: readonly number[];
   said?: string;
+  /** For 2 to 25 chosen: the items not joined to the first within the steps, by name. */
+  unjoined?: string;
   steps?: Step[];
   offGraph?: string;
   problem?: string;
@@ -121,6 +124,8 @@ export async function analysePanel(input: {
     return { view: { ...view, most } };
   }
   if (tab !== "connected") return { view };
+  // R97: 2 to 25 items chosen (Shift-click on the graph, or the case's search), as `choose=`.
+  if (query["choose"] !== undefined) return chosenPanel(input, view, labels);
   const source = query["source"];
   const target = query["target"];
   const stepsAsked = query["steps"];
@@ -143,5 +148,52 @@ export async function analysePanel(input: {
   return {
     view: { ...asked, said: words.found(routeEdges.length), steps: stepsOf, ...(off > 0 ? { offGraph: words.offGraph(off) } : {}) },
     lit: { nodes: routeNodes.map((n) => n["id"] as string), edges: routeEdges.map((e) => e["id"] as string) },
+  };
+}
+
+const choiceList = (value: unknown): string[] | undefined => {
+  const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : undefined;
+  return list !== undefined && list.every((v): v is string => typeof v === "string") ? list : undefined;
+};
+
+/** 2 to 25 chosen items: no route connects a set (the paths route takes two ends), so one paths call from the first to each of the
+ * others (at most 24), each as this reader reads it; the links found joined, lit and counted; the items no route reached named. */
+async function chosenPanel(
+  input: { caseId: string; query: Record<string, unknown>; ask: (call: Call) => Promise<Reply | undefined> },
+  view: AnalyseView,
+  labels: Map<string, string>,
+): Promise<{ view: AnalyseView; lit?: Lit } | "ended"> {
+  const words = ANALYSE_WORDS;
+  const ids = choiceList(input.query["choose"]);
+  if (ids === undefined || ids.length < 2 || ids.length > CONNECT_MOST || new Set(ids).size !== ids.length) return { view: { ...view, problem: words.chooseSome } };
+  if (!ids.every((id) => labels.has(id))) return { view: { ...view, problem: words.notOnGraph } };
+  const stepsAsked = input.query["steps"];
+  const steps = stepsAsked === undefined ? words.stepsDefault : typeof stepsAsked === "string" && /^\d{1,2}$/.test(stepsAsked) ? Number(stepsAsked) : Number.NaN;
+  if (!(words.stepChoices as readonly number[]).includes(steps)) return { view: { ...view, problem: words.stepsNotOffered } };
+  const [first, ...others] = ids as [string, ...string[]];
+  const nodes: string[] = [];
+  const edges: string[] = [];
+  const unjoined: string[] = [];
+  for (const other of others) {
+    const reply = await input.ask({ method: "POST", path: v1("investigations", input.caseId, "paths"), json: { source: first, target: other, max_hops: steps, k: 1 } });
+    if (reply?.status === 401) return "ended";
+    if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...view, problem: words.unreadable } };
+    const route = reply.json[0] as Record<string, unknown> | undefined;
+    if (route === undefined) {
+      unjoined.push(labels.get(other) ?? "");
+      continue;
+    }
+    for (const n of listOf(route, "nodes")) if (typeof n["id"] === "string" && !nodes.includes(n["id"])) nodes.push(n["id"]);
+    for (const e of listOf(route, "edges")) if (typeof e["id"] === "string" && !edges.includes(e["id"])) edges.push(e["id"]);
+  }
+  const joined = ids.filter((id) => nodes.includes(id)).length;
+  return {
+    view: {
+      ...view,
+      form: { ...view.form, steps },
+      said: words.chosen(ids.length, edges.length, joined),
+      ...(unjoined.length > 0 ? { unjoined: words.unjoined(steps, unjoined) } : {}),
+    },
+    ...(edges.length > 0 ? { lit: { nodes, edges } } : {}),
   };
 }
