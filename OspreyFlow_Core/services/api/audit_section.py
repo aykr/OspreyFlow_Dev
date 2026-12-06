@@ -349,8 +349,12 @@ AWAITED_ACTIONS: frozenset[str] = frozenset()
 #: Written no longer, but still in the stream from before, so still classified: a kind's filter
 #: finds the old rows, and their words are shown as before. A dashboard's grant by a case's
 #: Author went with C4 (ADR-052 Amendment 14: Admin › Dashboards chooses each dashboard's
-#: cases). The same check leaves these alone, and holds that nothing writes them.
-RETIRED_ACTIONS: frozenset[str] = frozenset({"grant_access", "revoke_access"})
+#: cases). The same check leaves these alone, and holds that nothing writes them. The places the
+#: frame shows (`places_shown_change`) went with Admin › Places and views, retired for Admin ›
+#: Menu (B2's FC13, R101), whose changes are `menu_order_change`.
+RETIRED_ACTIONS: frozenset[str] = frozenset(
+    {"grant_access", "revoke_access", "places_shown_change"}
+)
 
 #: The kinds whose words the reader's own section shows them, and the right that section needs.
 WORDS_SHOWN_WITH: dict[str, Right] = {
