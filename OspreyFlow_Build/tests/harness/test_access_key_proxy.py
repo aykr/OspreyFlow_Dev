@@ -14,8 +14,6 @@ without one. `gate/B-proxy-*.raw.txt` has the runs, red and green. The proxy its
 # ruff: noqa: F811  (each test takes the shared `proxy` fixture, imported by name, as its argument)
 from __future__ import annotations
 
-import os
-import tempfile
 import subprocess
 import time
 from pathlib import Path
@@ -43,6 +41,32 @@ from .access_key_proxy_fixtures import (  # noqa: F401  (proxy: the fixture, by 
 
 # A list, so tools/write_store_marks.py can add the live mark beside it (a bare name it cannot extend).
 pytestmark = [NEEDS_CADDY]
+
+
+def test_a_body_another_account_left_at_a_shared_path_does_not_break_a_request(
+    proxy: Proxy, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """G4's run 47616403060 (6 December 2026): curl exit 23 on `/tmp/osprey-proxy-body-<port>`, a file another account
+    had left at the shared, guessable path the body was written to. Planted in that shape, inside the test's own folder:
+    a `TMPDIR` holding, for this proxy's port, a body file this account cannot write. Each request's body is the test's
+    own (`Proxy.folder`), so the request is answered and the stranger's file is untouched."""
+    shared = tmp_path / "shared-tmp"
+    shared.mkdir()
+    left = shared / f"osprey-proxy-body-{proxy.port}"
+    left.write_bytes(b"left by another account")
+    left.chmod(0o444)
+    monkeypatch.setenv("TMPDIR", str(shared))
+    assert proxy.ask(HOST, "/", headers=pass_cookie(proxy))[0] == 200
+    assert proxy.body == b"ok"
+    assert left.read_bytes() == b"left by another account"
+    assert proxy.body_file().is_relative_to(proxy.folder)
+
+
+def test_the_fixtures_name_no_shared_temporary_path() -> None:
+    """No `/tmp` and no `TMPDIR` in the fixtures: every file a proxy test writes is in its own folder."""
+    source = (Path(__file__).parent / "access_key_proxy_fixtures.py").read_text(encoding="utf-8")
+    code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+    assert "/tmp" not in code and "TMPDIR" not in code
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -361,25 +385,3 @@ def test_the_pass_goes_to_the_deployments_names_and_nowhere_else(proxy: Proxy) -
     }
     assert {name: _sent_to(given, HOST, name) for name in expected} == expected
 
-
-def test_a_file_left_at_a_shared_path_never_stops_a_request(tmp_path: Path) -> None:
-    """G4's run 47616403060 (the access-key fixture): the body of each request was written to a fixed name under the
-    shared temporary folder, by port, so a file another account left there for that port, which this one may not write,
-    failed the request with curl's exit 23. The body is the test's own, in its own folder (`tmp_path`)."""
-    stand_in = stand_in_server()
-    port, plain = free_port(), free_port()
-    left = Path(tempfile.gettempdir()) / f"osprey-proxy-body-{port}"
-    left.write_bytes(b"another run's")
-    left.chmod(0o444)
-    process = run_caddy(write_caddyfile(tmp_path, port, plain, stand_in.server_address[1], ask=False), port)
-    try:
-        proxy = Proxy(port, stand_in, "", tmp_path)
-        status, _fields = proxy.ask(HOST, "/")
-        assert status == 200
-        assert proxy.body_file().parent == tmp_path
-    finally:
-        process.kill()
-        process.wait(timeout=10)
-        stand_in.shutdown()
-        left.chmod(0o644)
-        left.unlink()
