@@ -1043,6 +1043,9 @@ from .recipe_run import (
 from .recipe_runs import External, RecipeRun, RecipeRunStore, RunTrigger
 from .release_notice import read_update_notice
 from .release_version import deployment_version, release_version
+from .report_canvas import Block as ReportBlock
+from .report_canvas import ReportPublication, ReportRefusal, ReportStore
+from .report_canvas_service import PublishedReport, ReportCanvasService, ReportSummary, ReportView
 from .report_freshness import MartUnreachable, ReportFreshness
 from .reports import ReportLimitExceededError
 from .resolution import ManualAssertionRequest, SetThresholdRequest, ThresholdResponse
@@ -1415,6 +1418,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await dossier_store.fold_judgements()
     # FS3: saved results, kept with their inputs, cited in dossiers.
     saved_result_store = await SavedResultStore.connect(config.postgres.dsn)
+    # FS6 (R99, R100): the case's reports on the canvas; their figures are computed when read.
+    report_store = await ReportStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
     link_type_store = await LinkTypeProposalStore.connect(config.postgres.dsn)
     suppression_marks = await SuppressionMarkStore.connect(config.postgres.dsn)
@@ -1592,6 +1597,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # R97 (FS5, swapped by FS2): a question's dossiers resolve through the dossiers, each as its
     # reader may read it; an assessment named before FS2 is a dossier with its id (folded above).
     app.state.case_purpose = CasePurposeService(case_purpose_store, app.state.dossiers.title)
+    app.state.report_canvas = ReportCanvasService(
+        report_store,
+        analytics,
+        graph,
+        handling_scheme,
+        dossiers=app.state.dossiers,
+        names=lambda who: app.state.principal_names.display_names(who),
+    )
     # ADR-090: the ontology in force is `default.yaml` plus every proposal, composed here and after
     # each proposal and decision, in place, so every service holding `ontology` sees it.
     app.state.link_types = LinkTypeService(
@@ -1930,6 +1943,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await case_brief_store.close()
         await case_purpose_store.close()
         await dossier_store.close()
+        await report_store.close()
         await saved_result_store.close()
         await link_changes_store.close()
         await link_type_store.close()
@@ -2733,6 +2747,11 @@ async def _question_ids(store: CasePurposeStore, case_id: str) -> set[str]:
     return {q.id for q in (await store.get(case_id)).questions}
 
 
+def get_report_canvas(request: Request) -> ReportCanvasService:
+    """FS6 (R99, R100). Set by the lifespan; a test app overrides it."""
+    return request.app.state.report_canvas  # type: ignore[no-any-return]
+
+
 def get_dossiers(request: Request) -> DossierService:
     """R96, R97 (FS2). Set by the lifespan; a test app overrides it."""
     return request.app.state.dossiers  # type: ignore[no-any-return]
@@ -2880,6 +2899,7 @@ OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 CasePurposeDep = Annotated[CasePurposeService, Depends(get_case_purpose)]
 DossiersDep = Annotated[DossierService, Depends(get_dossiers)]
+ReportCanvasDep = Annotated[ReportCanvasService, Depends(get_report_canvas)]
 
 
 def get_saved_results(request: Request) -> SavedResultService:
@@ -3897,6 +3917,14 @@ async def _resolution_link_handler(request: Request, exc: ResolutionLinkError) -
 async def _case_purpose_error_handler(request: Request, exc: CasePurposeError) -> JSONResponse:
     """R97 (FS5): each refusal of the purpose carries its own status, code and sentence, as the
     brief's. A dossier that does not exist and one the person may not read are one refusal."""
+    return JSONResponse(
+        status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
+    )
+
+
+@app.exception_handler(ReportRefusal)
+async def _report_refusal_handler(request: Request, exc: ReportRefusal) -> JSONResponse:
+    """FS6: each refusal of a report carries its own status, code and sentence."""
     return JSONResponse(
         status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
     )
@@ -10028,6 +10056,278 @@ async def read_published_dossier_route(
         resolved_query={"dossier_id": dossier_id, "version": read.version},
         result_cardinality=1,
     )
+    return read
+
+
+# --- the report canvas (FS6; R99, R100; the draft ADR-152 Amendment 7, decision 5) -----------
+#
+# A report's blocks over the case's own data, its figures computed for each reader when read
+# (`report_canvas_service.py`). As the dossiers' (R100): a draft is read at Viewer with
+# `investigate` and changed at Editor with `record_assessment`; a published version is read at
+# Viewer with `read_reports`. Every change and every published read is audited by id, never words.
+
+_REPORTS = "/v1/investigations/{investigation_id}/canvas-reports"
+_REPORT = "/v1/investigations/{investigation_id}/canvas-reports/{report_id}"
+ReportViewKind = Literal["count", "table", "breakdown", "over_time", "day_hour", "map", "summary"]
+
+
+class ReportList(BaseModel):
+    reports: list[ReportSummary] = Field(default_factory=list)
+
+
+class PublishedReportList(BaseModel):
+    published: list[PublishedReport] = Field(default_factory=list)
+
+
+class ReportTitleBody(BaseModel):
+    title: str
+
+
+class ReportBlockBody(BaseModel):
+    source: Literal["item", "event", "dossier"]
+    kind: str
+    view: ReportViewKind
+    property: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class ReportBlockChange(BaseModel):
+    kind: str | None = None
+    view: ReportViewKind | None = None
+    property: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class ReportPlaceBody(BaseModel):
+    x: int = Field(ge=0, le=11)
+    y: int = Field(ge=0, le=999)
+    w: int = Field(ge=1, le=12)
+    h: int = Field(ge=1, le=24)
+
+
+class ReportWithdrawBody(BaseModel):
+    reason: str
+
+
+async def _report_changed(
+    audit: AuditWriter, principal: Principal, case_id: str, action: str, **query: object
+) -> None:
+    await audit.record(
+        principal=principal, action=action, investigation_id=case_id,
+        resolved_query=dict(query), result_cardinality=1,
+    )  # fmt: skip
+
+
+@app.get(_REPORTS, dependencies=_READ_DOSSIERS)
+async def list_reports_route(
+    investigation: InvestigationViewerDep, reports: ReportCanvasDep
+) -> ReportList:
+    """The case's reports, each its newest version."""
+    return ReportList(reports=await reports.list_reports(investigation.id))
+
+
+@app.post(_REPORTS, status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def start_report_route(
+    investigation: InvestigationEditorDep,
+    body: ReportTitleBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    made = await reports.start(investigation.id, principal, body.title)
+    await _report_changed(audit, principal, investigation.id, "report_start", report_id=made.id)
+    return made
+
+
+@app.get(_REPORT, dependencies=_READ_DOSSIERS)
+async def read_report_route(
+    investigation: InvestigationViewerDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    version: int | None = None,
+) -> ReportView:
+    """A version of the report, its figures computed for this reader now (rule 3)."""
+    return await reports.read(investigation.id, report_id, principal, version)
+
+
+@app.put(_REPORT + "/title", dependencies=_CHANGE_DOSSIERS)
+async def set_report_title_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    body: ReportTitleBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    held = await reports.set_title(investigation.id, report_id, principal, body.title)
+    await _report_changed(
+        audit, principal, investigation.id, "report_title_set", report_id=report_id
+    )
+    return held
+
+
+@app.post(_REPORT + "/blocks", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def add_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    body: ReportBlockBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    block = ReportBlock(id=f"b-{new_id()}", **body.model_dump())
+    held = await reports.add_block(investigation.id, report_id, principal, block)
+    await _report_changed(
+        audit, principal, investigation.id, "report_block_add",
+        report_id=report_id, block_id=block.id,
+    )
+    return held
+
+
+@app.put(_REPORT + "/blocks/{block_id}", dependencies=_CHANGE_DOSSIERS)
+async def change_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    body: ReportBlockChange,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    changes = body.model_dump(exclude_unset=True)
+    held = await reports.change_block(investigation.id, report_id, principal, block_id, **changes)
+    await _report_changed(
+        audit, principal, investigation.id, "report_block_change",
+        report_id=report_id, block_id=block_id,
+    )
+    return held
+
+
+@app.put(_REPORT + "/blocks/{block_id}/place", dependencies=_CHANGE_DOSSIERS)
+async def move_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    body: ReportPlaceBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    held = await reports.move_block(
+        investigation.id, report_id, principal, block_id, body.x, body.y, body.w, body.h
+    )
+    await _report_changed(
+        audit, principal, investigation.id, "report_block_move",
+        report_id=report_id, block_id=block_id,
+    )
+    return held
+
+
+@app.delete(_REPORT + "/blocks/{block_id}", dependencies=_CHANGE_DOSSIERS)
+async def remove_report_block_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    block_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    held = await reports.remove_block(investigation.id, report_id, principal, block_id)
+    await _report_changed(
+        audit, principal, investigation.id, "report_block_remove",
+        report_id=report_id, block_id=block_id,
+    )
+    return held
+
+
+@app.post(_REPORT + "/tidy", dependencies=_CHANGE_DOSSIERS)
+async def tidy_report_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    held = await reports.tidy(investigation.id, report_id, principal)
+    await _report_changed(audit, principal, investigation.id, "report_tidy", report_id=report_id)
+    return held
+
+
+@app.post(_REPORT + "/publish", status_code=status.HTTP_201_CREATED, dependencies=_CHANGE_DOSSIERS)
+async def publish_report_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportPublication:
+    """R99: the report's newest version, published and frozen for Reports > Published."""
+    made = await reports.publish(investigation.id, report_id, principal)
+    await _report_changed(
+        audit, principal, investigation.id, "report_publish",
+        report_id=report_id, version=made.version,
+    )
+    return made
+
+
+@app.post(_REPORT + "/publications/{version}/withdraw", dependencies=_CHANGE_DOSSIERS)
+async def withdraw_report_version_route(
+    investigation: InvestigationEditorDep,
+    report_id: str,
+    version: int,
+    body: ReportWithdrawBody,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportPublication:
+    """Gone from Reports > Published; the version and its publication stay in the case record."""
+    gone = await reports.withdraw(investigation.id, report_id, version, principal, body.reason)
+    await _report_changed(
+        audit, principal, investigation.id, "report_withdraw",
+        report_id=report_id, version=version,
+    )
+    return gone
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/reports",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def list_published_reports_route(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> PublishedReportList:
+    """Reports > Published's reports: each live publication. Audited by the count it sent."""
+    found = await reports.published(investigation.id, principal)
+    await audit.record(
+        principal=principal, action="list_published_reports", investigation_id=investigation.id,
+        resolved_query={}, result_cardinality=len(found),
+    )  # fmt: skip
+    return PublishedReportList(published=found)
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/published/reports/{report_id}",
+    dependencies=[Depends(require_right(Right.READ_REPORTS))],
+)
+async def read_published_report_route(
+    investigation: InvestigationViewerDep,
+    report_id: str,
+    principal: PrincipalDep,
+    reports: ReportCanvasDep,
+    audit: AuditDep,
+) -> ReportView:
+    """The newest published version not withdrawn, frozen, its figures computed for this reader."""
+    read = await reports.read_published(investigation.id, report_id, principal)
+    await audit.record(
+        principal=principal, action="read_published_report", investigation_id=investigation.id,
+        resolved_query={"report_id": report_id, "version": read.version}, result_cardinality=1,
+    )  # fmt: skip
     return read
 
 

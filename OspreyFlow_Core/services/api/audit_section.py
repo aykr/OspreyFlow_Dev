@@ -66,6 +66,10 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "dossier_cite",
         "dossier_publish",
         "dossier_withdraw",
+        # FS6 (R99): a report's blocks and its publishing, as a dossier's.
+        "report_start", "report_title_set", "report_block_add", "report_block_change",
+        "report_block_move", "report_block_remove", "report_tidy", "report_publish",
+        "report_withdraw",
         "assumption_save",
         "gap_save",
         "designate_in_document",
@@ -300,6 +304,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     # R97 (FS5): the case's purpose and questions, with the brief's.
     "case_purpose_set", "case_question_add", "case_question_edit", "case_question_remove",
     "case_question_answered", "case_question_reopened",
+    # FS6 (R99, R100): Published's two reads of reports, as the dossiers' are.
+    "list_published_reports", "read_published_report",
     # FS2 to FS7 (R96 to R98, R131): the case's dossiers' working steps, saved results and History,
     # each by id; Published's two reads (review M2 of R124, as the published packs' were).
     "case_dossiers_seed", "dossier_cite_result", "dossier_comment_set",

@@ -168,6 +168,21 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("POST", P + "/dossiers/{dossier_id}/reopen"): E,
     ("GET", P + "/published/dossiers"): V,
     ("GET", P + "/published/dossiers/{dossier_id}"): V,
+    # The report canvas (FS6; R99, R100), as the dossiers: drafts read at Viewer and changed at Editor; what was
+    # published read at Viewer with `read_reports`.
+    ("GET", P + "/canvas-reports"): V,
+    ("POST", P + "/canvas-reports"): E,
+    ("GET", P + "/canvas-reports/{report_id}"): V,
+    ("PUT", P + "/canvas-reports/{report_id}/title"): E,
+    ("POST", P + "/canvas-reports/{report_id}/blocks"): E,
+    ("PUT", P + "/canvas-reports/{report_id}/blocks/{block_id}"): E,
+    ("PUT", P + "/canvas-reports/{report_id}/blocks/{block_id}/place"): E,
+    ("DELETE", P + "/canvas-reports/{report_id}/blocks/{block_id}"): E,
+    ("POST", P + "/canvas-reports/{report_id}/tidy"): E,
+    ("POST", P + "/canvas-reports/{report_id}/publish"): E,
+    ("POST", P + "/canvas-reports/{report_id}/publications/{version}/withdraw"): E,
+    ("GET", P + "/published/reports"): V,
+    ("GET", P + "/published/reports/{report_id}"): V,
     # The case's History (R96, FS7): case steps, dossier versions, data events and case events, read at
     # Viewer with `investigate`, as the step history is.
     ("GET", P + "/case-history"): V,

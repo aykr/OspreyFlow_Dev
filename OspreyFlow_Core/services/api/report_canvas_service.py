@@ -390,7 +390,7 @@ class ReportCanvasService:
         return out
 
     async def read_published(self, case_id: str, report_id: str, reader: Principal) -> ReportView:
-        latest = await self._latest(case_id, report_id)
+        await self._latest(case_id, report_id)
         live = [
             p.version
             for p in await self.store.publications(case_id)
@@ -401,7 +401,8 @@ class ReportCanvasService:
         held = await self.store.version(case_id, report_id, max(live))
         if held is None:
             raise NotPublishedError
-        return await self._view(case_id, held, latest.version, reader)
+        # A published read tells nothing of a later version (R100, as the dossiers' review S3).
+        return await self._view(case_id, held, held.version, reader)
 
     # --- changes --------------------------------------------------------------------------
 

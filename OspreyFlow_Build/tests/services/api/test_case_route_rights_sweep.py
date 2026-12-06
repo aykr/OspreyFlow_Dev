@@ -69,6 +69,9 @@ OPENED_BY_REPORTS: dict[tuple[str, str], str] = {
     ("GET", "/v1/investigations/{investigation_id}/models/engines"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/published/dossiers"): R124_PUBLISHED,
     ("GET", "/v1/investigations/{investigation_id}/published/dossiers/{dossier_id}"): R124_PUBLISHED,
+    # FS6 (R99, R100): the published reports, read as the published dossiers are.
+    ("GET", "/v1/investigations/{investigation_id}/published/reports"): R124_PUBLISHED,
+    ("GET", "/v1/investigations/{investigation_id}/published/reports/{report_id}"): R124_PUBLISHED,
     ("GET", "/v1/investigations/{investigation_id}/reports"): GROUP_3,
     ("GET", "/v1/investigations/{investigation_id}/reports/feed"): GROUP_3,
     ("PUT", "/v1/investigations/{investigation_id}/tab"): GROUP_3,

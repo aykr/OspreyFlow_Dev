@@ -284,6 +284,21 @@ ROUTE_RIGHTS = {
     "reopen_dossier_route": "record_assessment",
     "list_published_dossiers_route": "read_reports",
     "read_published_dossier_route": "read_reports",
+    # FS6 (R99, R100): the report canvas, as the dossiers: a draft read with `investigate` and changed with
+    # `record_assessment`; what was published read with `read_reports`.
+    "list_reports_route": "investigate",
+    "read_report_route": "investigate",
+    "start_report_route": "record_assessment",
+    "set_report_title_route": "record_assessment",
+    "add_report_block_route": "record_assessment",
+    "change_report_block_route": "record_assessment",
+    "move_report_block_route": "record_assessment",
+    "remove_report_block_route": "record_assessment",
+    "tidy_report_route": "record_assessment",
+    "publish_report_route": "record_assessment",
+    "withdraw_report_version_route": "record_assessment",
+    "list_published_reports_route": "read_reports",
+    "read_published_report_route": "read_reports",
     # FS7: the case's History, read as the step history is.
     "get_case_history_route": "investigate",
     "set_brief_priority_route": "work_cases",
