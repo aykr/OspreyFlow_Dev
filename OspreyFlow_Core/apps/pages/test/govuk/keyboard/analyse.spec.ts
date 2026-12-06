@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
 import { OFFERED_ANALYSE_ACTIONS } from "../../../server/analyse.js";
-import { ANALYSE_WORLD } from "../analyseWorld.js";
+import { ANALYSE_SNAPSHOT, ANALYSE_WORLD } from "../analyseWorld.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
@@ -40,7 +40,7 @@ test.describe("the Analyse panel by keyboard", () => {
         await expect(canvas).not.toHaveAttribute("data-path-quiet", "0");
         registerCovered("ANALYSE_ACTIONS", "find-how-two-items-are-connected-by-keyboard");
       },
-      { analyse: ANALYSE_WORLD },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
     );
   });
 
@@ -59,7 +59,7 @@ test.describe("the Analyse panel by keyboard", () => {
         await expect(page).toHaveURL(/\/cases\/patterns\?case=/);
         registerCovered("ANALYSE_ACTIONS", "open-the-analyse-tabs-by-keyboard");
       },
-      { analyse: ANALYSE_WORLD },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
     );
   });
 });

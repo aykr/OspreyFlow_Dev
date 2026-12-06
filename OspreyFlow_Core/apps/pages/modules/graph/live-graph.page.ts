@@ -80,6 +80,8 @@ interface PageData {
   investigates?: boolean;
   /** FE5 (R97): what the case's search chose for How are these connected?, 2 to 25 ids (`server/searchConnect.ts`). */
   choose?: string[];
+  /** FC2 (R97): the route How are these connected? found, as this reader may see it (`server/analyse.ts`): lit on the graph. */
+  analyseLit?: { nodes: string[]; edges: string[] };
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
@@ -1876,6 +1878,22 @@ function start(): void {
   // FE5 (R97): what the case's search chose, selected once as the graph is first drawn, the first focused so focusing the canvas keeps
   // the choice; how many are not on the graph is said. FC2's analysis takes the selection from there (landing C2).
   let searchChoice = data.choose;
+  /** FC2: the Analyse panel's route, lit once the graph holds it, as Find paths lights one (`lightRoute`): the rest quiet, put back the
+   * same way. An item the route holds that the graph does not is the panel's to count, in words. */
+  let analyseRoute = data.analyseLit;
+  const lightAnalysed = (): void => {
+    const wanted = analyseRoute;
+    const h = handle;
+    if (!wanted || !h || !wanted.nodes.some((id) => h.graph.hasNode(id))) return;
+    analyseRoute = undefined;
+    putBack();
+    const quiet = getComputedStyle(canvas).getPropertyValue("--border").trim();
+    const lit = lightRoute(h.graph as never, { nodes: wanted.nodes.map((id) => ({ id, type: "", label: "" })), edges: wanted.edges.map((id) => ({ id, type: "" })) }, quiet);
+    unlight = lit.restore;
+    canvas.setAttribute("data-path-lit", String(lit.lit.length));
+    canvas.setAttribute("data-path-quiet", String(lit.quiet));
+    h.renderer.refresh();
+  };
   const selectSearchChoice = (): void => {
     const wanted = searchChoice;
     searchChoice = undefined;
@@ -2009,6 +2027,7 @@ function start(): void {
     show();
     // FE5: the search's choice, once, with the graph whole (its own words said last, not lost to the item's above).
     selectSearchChoice();
+    lightAnalysed();
   };
 
   // ------------------------------------------------------------------------------------------ clear of the legend (the review's S1)

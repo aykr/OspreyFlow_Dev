@@ -3,7 +3,7 @@
 // asked. `../keyboard/analyse.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { ANALYSE_WORLD } from "../analyseWorld.js";
+import { ANALYSE_SNAPSHOT, ANALYSE_WORLD } from "../analyseWorld.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { LIVE_PATH, openLive, withLive } from "../liveGraphServer.js";
@@ -36,7 +36,7 @@ test.describe("the Analyse panel with scripts switched off", () => {
         await page.keyboard.press("Enter");
         await expect(page.locator("#analyse [data-analyse-most] li")).toHaveText(["Seized handset (2 links)", "Vance, Ryan (2 links)", "07700 900418 (1 link)"]);
       },
-      { analyse: ANALYSE_WORLD },
+      { analyse: ANALYSE_WORLD, snapshots: [ANALYSE_SNAPSHOT] },
     );
   });
 });
