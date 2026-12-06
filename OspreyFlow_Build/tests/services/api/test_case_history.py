@@ -82,7 +82,7 @@ async def _world(graph: _Graph) -> tuple[CaseHistoryService, DossierService, InM
             (HistoryStepSummary(id="s-1", label="Seeded", created_at=at(0, 1)), "acct-demo"),
             (HistoryStepSummary(id="s-2", label="Edited the purpose or questions", created_at=at(1), restorable=False), "acct-priya"),
             (HistoryStepSummary(id="s-3", label="Removed", created_at=at(2)), "acct-priya"),
-            (HistoryStepSummary(id="s-4", label="Expanded", created_at=at(5)), "acct-priya"),
+            (HistoryStepSummary(id="s-4", label="Expanded", created_at=at(400)), "acct-priya"),  # after the real-clock data event
         ]
 
     async def access(case: str) -> list[AccessHistoryEntry]:
