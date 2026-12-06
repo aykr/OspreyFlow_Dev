@@ -269,6 +269,10 @@ class DossierContent(BaseModel):
     entries: list[StoredEntry] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
     conclusion: Conclusion | None = None
+    #: What the dossier's own words rest on, beyond what it cites: a migrated pack's notes, joined
+    #: into its conclusion, each keeping its marking (FS4). The store's query hides the dossier by
+    #: these as by its items' handlings.
+    rests_on: list[Handling] = Field(default_factory=list)
 
 
 class StoredVersion(BaseModel):
@@ -717,6 +721,16 @@ class InMemoryDossiers:
             for dossier_id, held in self.versions.items()
             if held[0].investigation_id == case_id
             and all(entry_viewable(e, reader, scheme) for v in held for e in v.content.entries)
+            and all(
+                entry_viewable(
+                    StoredEntry(
+                        id="", kind="item", side="for", ref="", handlings=v.content.rests_on
+                    ),
+                    reader,
+                    scheme,
+                )
+                for v in held
+            )
         }
 
 
@@ -1020,12 +1034,17 @@ class DossierStore:
         self, case_id: str, reader: Principal, scheme: HandlingScheme
     ) -> set[str]:
         viewable, params = viewable_handlings_sql("e->'handlings'", reader, scheme, 2)
+        # The same parameters, for what the words rest on: `viewable_handlings_sql` numbers from 2
+        # in both, so one set of parameters serves both clauses.
+        words, _ = viewable_handlings_sql("w.content->'rests_on'", reader, scheme, 2)
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 "SELECT d.id FROM dossiers d WHERE d.investigation_id = $1 AND NOT EXISTS ("
                 "SELECT 1 FROM dossier_versions v, "
                 "jsonb_array_elements(v.content->'entries') AS e "
-                f"WHERE v.dossier_id = d.id AND NOT {viewable})",
+                f"WHERE v.dossier_id = d.id AND NOT {viewable}) "
+                "AND NOT EXISTS (SELECT 1 FROM dossier_versions w "
+                f"WHERE w.dossier_id = d.id AND NOT {words})",
                 case_id,
                 *params,
             )
