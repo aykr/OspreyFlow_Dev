@@ -143,10 +143,30 @@ class _FakeValkeyPublisher:
         return 1
 
 
+class _ScopedSameAs:
+    """The graph's one read this route makes before it writes (C-2309): `edges_among`, filtered for the reader as the adapters
+    filter (rule 3: a link the reader may not see, or whose end they may not see, is absent). Each held link names who may see
+    it. Every call is recorded with its principal, so a lookup made for anyone else is seen."""
+
+    def __init__(self) -> None:
+        self.links: list[tuple[str, str, frozenset[str]]] = []
+        self.asked: list[tuple[tuple[str, ...], str, tuple[str, ...]]] = []
+
+    async def edges_among(self, node_ids: list[str], principal: Principal, edge_types: list[str] | None = None) -> list[object]:
+        self.asked.append((tuple(sorted(node_ids)), principal.id, tuple(edge_types or ())))
+        wanted = set(node_ids)
+        return [
+            {"source": a, "target": b, "type": "SAME_AS"}
+            for a, b, readers in self.links
+            if {a, b} <= wanted and principal.id in readers and "SAME_AS" in (edge_types or ["SAME_AS"])
+        ]
+
+
 @pytest.fixture
 def client() -> TestClient:
     working_set = _FakeWorkingSet()
     audit = _FakeAudit()
+    graph = _ScopedSameAs()
     valkey = _FakeValkeyPublisher()
 
     app.dependency_overrides[get_principal] = lambda: PRINCIPAL
@@ -160,7 +180,7 @@ def client() -> TestClient:
     app.dependency_overrides[get_handling_scheme] = lambda: None
     app.dependency_overrides[get_principal_resolver] = lambda: None
     app.dependency_overrides[get_config] = lambda: None
-    app.dependency_overrides[get_graph] = lambda: None
+    app.dependency_overrides[get_graph] = lambda: graph
     app.dependency_overrides[get_hotlists_store] = lambda: None
     app.dependency_overrides[get_monitors_store] = lambda: None
     app.dependency_overrides[get_patterns_store] = lambda: None
@@ -171,6 +191,7 @@ def client() -> TestClient:
     test_client.working_set = working_set  # type: ignore[attr-defined]
     test_client.audit = audit  # type: ignore[attr-defined]
     test_client.valkey = valkey  # type: ignore[attr-defined]
+    test_client.graph = graph  # type: ignore[attr-defined]
     try:
         yield test_client
     finally:
@@ -291,15 +312,54 @@ def test_a_reason_over_the_limit_is_refused_and_nothing_is_written(client: TestC
 
 
 
-def test_the_graphs_same_as_route_is_gone_and_writes_nothing(client: TestClient) -> None:
-    """FC8 part 2 (R94; the conductor's answers, 15:27 and 22:21): *Same as…* moved to the board, where it is submitted data, so
-    the graph's own `POST …/resolution/link` is a path nothing serves. Red: it linked the pair."""
-    response = client.post(
-        "/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"}
-    )
-    assert response.status_code in (404, 405), response.text
+def test_confirm_on_a_scored_same_as_the_reader_sees_still_links(client: TestClient) -> None:
+    """C-2309 (the conductor, 23:09): `POST …/resolution/link` stays for *Confirm* on a scored `SAME_AS`, a review decision on
+    existing data; the pair is read for the reader through the adapter first (`edges_among`, `SAME_AS` alone)."""
+    client.graph.links.append(("n1", "n2", frozenset({PRINCIPAL.id})))  # type: ignore[attr-defined]
+    response = client.post("/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"})
+    assert response.status_code == 200, response.text
+    assert client.working_set.link_calls == [("inv-1", "n1", "n2", PRINCIPAL)]  # type: ignore[attr-defined]
+    assert client.graph.asked == [(("n1", "n2"), PRINCIPAL.id, ("SAME_AS",))]  # type: ignore[attr-defined]
+
+
+def test_a_new_pair_is_refused_in_words_and_nothing_is_written(client: TestClient) -> None:
+    """*Same as…* for a pair with no link is new data, the board's (FC8 part 2): refused in words, nothing linked or published.
+    Red: the route linked any visible pair."""
+    response = client.post("/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"})
+    assert response.status_code == 422, response.text
+    assert response.json() == {
+        "error": "no_link_to_confirm",
+        "detail": "There is no suggested link between these two to confirm. To say two items are the same, draw it on a board "
+        "with Same as….",
+    }
     assert client.working_set.link_calls == []  # type: ignore[attr-defined]
     assert client.valkey.published == []  # type: ignore[attr-defined]
+
+
+def test_confirm_refuses_a_reader_without_resolve_entities(client: TestClient) -> None:
+    """The review's refusal for a reader without the right, before anything is read or written."""
+    client.graph.links.append(("n1", "n2", frozenset({"viewer-1"})))  # type: ignore[attr-defined]
+    viewer = Principal(id="viewer-1", clearance="OFFICIAL", org_unit="unit-1", roles=["reports_viewer"])
+    app.dependency_overrides[get_principal] = lambda: viewer
+    response = client.post("/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"})
+    assert (response.status_code, response.json()["detail"]) == (
+        403, {"error": "right_required", "right": "resolve_entities"}
+    )  # fmt: skip
+    assert client.working_set.link_calls == []  # type: ignore[attr-defined]
+    assert client.graph.asked == []  # type: ignore[attr-defined]
+
+
+def test_a_scored_link_the_reader_cannot_see_answers_exactly_as_no_link(client: TestClient) -> None:
+    """Rule 3 (C-2309's fourth case): a pair joined by a scored `SAME_AS` the reader may not see answers byte for byte as a pair
+    with no link, the same 422 and words; the check is the link as read for this reader through the adapter, never a lookup
+    of what is held."""
+    unlinked = client.post("/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"})
+    client.graph.links.append(("n1", "n2", frozenset({"someone-cleared"})))  # type: ignore[attr-defined]
+    hidden = client.post("/v1/investigations/inv-1/resolution/link", json={"node_a": "n1", "node_b": "n2"})
+    assert (hidden.status_code, hidden.content) == (unlinked.status_code, unlinked.content)
+    assert hidden.status_code == 422
+    assert {who for _, who, _ in client.graph.asked} == {PRINCIPAL.id}  # type: ignore[attr-defined]
+    assert client.working_set.link_calls == []  # type: ignore[attr-defined]
 
 
 def test_split_still_refuses_a_reader_without_resolve_entities(client: TestClient) -> None:
