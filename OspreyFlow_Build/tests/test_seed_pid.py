@@ -1056,6 +1056,91 @@ async def test_a_starting_item_not_found_is_named_and_fails_the_seed() -> None:
     assert not summary.ok
 
 
+# `--starting-graph` (the conductor, 6 December 2026, 10:36): the starting graph alone, on an installed deployment whose case's set
+# expired, with nothing else of the seed run (no load, no check, no reset, no brief, no picture), by the case's id or name.
+
+
+def test_the_starting_graph_mode_is_its_own_and_names_its_case() -> None:
+    args = seed_pid.parse_args(["--starting-graph", "--investigation-scope", "01M8TNJ6KGZ666J2C3PDDZBX9X"])
+    assert args.mode == "starting"
+    assert seed_pid.parse_args(["--starting-graph", "--case-name", "Fenwick Moor throw-overs"]).mode == "starting"
+    with pytest.raises(SystemExit):
+        seed_pid.parse_args(["--starting-graph"])
+    with pytest.raises(SystemExit):
+        seed_pid.parse_args(["--starting-graph", "--check", "--case-name", "X"])
+
+
+def _starting_world(monkeypatch: pytest.MonkeyPatch, case: str | None) -> dict[str, Any]:
+    """The mode's world: its case, a working set that keeps each item once, and every other part of the seed refusing to run."""
+    held: dict[str, Any] = {"items": set(), "adds": 0, "scoped": []}
+
+    async def find_case(dsn: str, args: Any, seeder: Principal) -> str | None:
+        return case
+
+    async def scope(base: Principal, case_id: str, datasets: Any) -> Principal:
+        held["scoped"].append(case_id)
+        return base
+
+    def parts(resources: Any, case_id: str, principal: Principal) -> dict[str, Any]:
+        async def find(entity_type: str, identifier: str, value: str) -> Any:
+            return SimpleNamespace(id=f"stored-{value}")
+
+        async def add(ids: list[str]) -> int:
+            held["adds"] += 1
+            held["items"].update(ids)
+            return len(ids)
+
+        async def link(ids: list[str]) -> int:
+            return 18
+
+        return {"find": find, "add": add, "link": link}
+
+    class Resources:
+        datasets_store = None
+
+        async def close(self) -> None:
+            held["closed"] = True
+
+    async def resources(config: Any) -> Resources:
+        return Resources()
+
+    def refuse(*a: Any, **k: Any) -> Any:
+        raise AssertionError("the starting graph ran another part of the seed")
+
+    monkeypatch.setattr(seed_pid, "_find_case", find_case)
+    monkeypatch.setattr(seed_pid, "scope_to_case", scope)
+    monkeypatch.setattr(seed_pid, "_starting_parts", parts)
+    monkeypatch.setattr(seed_pid, "build_run_resources", resources)
+    monkeypatch.setattr(seed_pid, "ApiConfig", SimpleNamespace(from_env=lambda: SimpleNamespace(postgres=SimpleNamespace(dsn="postgres://x"))))
+    for name in ("seed_all", "reset_live", "_seed_brief_into", "_require_author_of", "run_demo_checks", "seed_pictures", "write_listed_files"):
+        monkeypatch.setattr(seed_pid, name, refuse)
+    return held
+
+
+async def test_the_starting_graph_mode_draws_the_starting_items_and_nothing_else_and_twice_holds_each_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    held = _starting_world(monkeypatch, "case-1")
+    args = seed_pid.parse_args(["--starting-graph", "--investigation-scope", "case-1"])
+    assert await seed_pid._starting(args) == 0
+    assert await seed_pid._starting(args) == 0
+    assert held["scoped"] == ["case-1", "case-1"]
+    assert held["adds"] == 2 and len(held["items"]) == len(seed_pid.STARTING_GRAPH), "run twice, each starting item held once"
+    assert held.get("closed") is True
+    said = capsys.readouterr().out
+    assert said.count("The case's graph: 10 items and 18 links drawn to start with.") == 2
+
+
+async def test_the_starting_graph_mode_refuses_a_case_that_does_not_exist_in_words(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    held = _starting_world(monkeypatch, None)
+    args = seed_pid.parse_args(["--starting-graph", "--case-name", "No such case"])
+    assert await seed_pid._starting(args) == 1
+    assert held["adds"] == 0
+    assert "There is no such case, so no graph was drawn." in capsys.readouterr().out
+
+
 def test_the_reset_puts_the_starting_graph_back_and_says_so() -> None:
     """The reset's notes no longer say it cannot undo the working sets wholesale: it puts the starting items back (`_reset`)."""
     assert "  - The contents of working sets." not in seed_pid.CANNOT_UNDO
