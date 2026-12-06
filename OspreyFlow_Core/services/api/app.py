@@ -9978,7 +9978,6 @@ async def restore_dossier_route(
 def get_result_runners(
     investigation: InvestigationEditorDep,
     graph: GraphDep,
-    jobs: JobsDep,
     trends: TrendStoreDep,
     ontology: OntologyDep,
     analytics: AnalyticsDep,
@@ -9989,15 +9988,22 @@ def get_result_runners(
     typology_rules: TypologyRulesDep,
 ) -> ResultRunners:
     """The three analyses for this case, each as its own route runs it: How are these connected
-    (`find_connections`), a query (`run_pattern`, its conditions checked first), a saved trend's
-    figures (`_trend_figures`)."""
+    (`find_connections`), a query (measured and matched as `run_pattern` does, but never queued as
+    a job), a saved trend's figures (`_trend_figures`)."""
 
     async def connections(case_id: str, req: ConnectionsRequest, who: Principal) -> Connections:
         return await connections_module.find_connections(graph, req, who)
 
     async def query(case_id: str, pattern: PatternQuery, who: Principal) -> PatternRunAccepted:
+        # Measured first, as `run_pattern` measures, but never handed to a job: a result is kept
+        # only when it is answered at once, whole, so one too large is refused with nothing
+        # queued and nothing kept anywhere (the FS3 review, M2; rule 2).
         check_pattern_conditions(pattern, ontology)
-        return await run_pattern(pattern, graph=graph, principal=who, jobs=jobs)
+        count = await graph.match_count(pattern, who, ceiling=pattern.limit)
+        if count >= pattern.limit:
+            return PatternRunAccepted(mode="job")
+        subgraph = await graph.match(pattern, who)
+        return PatternRunAccepted(mode="sync", subgraph=subgraph, matched_count=len(subgraph.nodes))
 
     async def trend(case_id: str, trend_id: str, who: Principal) -> TrendFigures | None:
         saved = await trends.get(case_id, trend_id)
