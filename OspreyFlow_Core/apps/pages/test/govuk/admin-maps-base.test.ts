@@ -134,6 +134,8 @@ describe("Admin › Maps as the 6 December prototype (M1a)", () => {
     expect(said).toContain("A key is set. It is never shown again.");
     expect(mainOf(hosted.text)).toMatch(/<button\b[^>]*>\s*Replace the key\s*<\/button>/);
     expect(said).toContain("Remove the key");
+    // The second route (M1c), named now that it exists.
+    expect(said).toContain("A server administrator can also set it with the command ospreyflow map key hosted-synthetic.");
     expect(mainOf(hosted.text)).toMatch(/<input\b(?=[^>]*type="password")(?=[^>]*name="key")(?![^>]*value="[^"])[^>]*>/);
     expect(mainOf((await getAs(w, `${SECTION}&provider=local-streets`)).text)).not.toContain("<h2>Key</h2>");
     // A key the installer named in osprey.yaml is said as such, never as one set here.
@@ -166,7 +168,7 @@ describe("Add a base map as the 6 December prototype (M1b)", () => {
     expect(form).toContain('name="label"');
     expect(textOf(form)).toContain("Name people see");
     expect(textOf(form)).toContain("Tile file");
-    expect(textOf(form)).toContain("Files in the service's map folder. A server administrator puts a file there.");
+    expect(textOf(form)).toContain("Files in the service's map folder. A server administrator puts a file there, or runs ospreyflow map add with it.");
     expect(form).toContain('value="file:///tiles/built/basemap-demo-region.pmtiles"');
     expect(textOf(form)).toContain("basemap-synthetic.pmtiles (used by Local streets)");
     expect(textOf(form)).toContain("Credit shown on the map");
