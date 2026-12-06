@@ -57,9 +57,10 @@ export const SOURCES_TAB_ORDER = [
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).
-  "summary: Roles, teams and Authors",
   // The side navigation (FE9), this page its open leaf.
   ...leafStopsBut("Sources"),
+  // FE9: the frame's own parts, beside the side navigation, after it.
+  "summary: Roles, teams and Authors",
   "a: Call records 2026",
   "a: Subscribers",
   "a: Register a source",

@@ -40,9 +40,10 @@ export const MAP_TAB_ORDER = [
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).
-  "summary: Roles, teams and Authors",
   // The side navigation (FE9), this page its open leaf.
   ...leafStopsBut("The dataset map"),
+  // FE9: the frame's own parts, beside the side navigation, after it.
+  "summary: Roles, teams and Authors",
   // The drawing leads the map (batch 1, slice 4): its filter, then each box a stop, column by column (named here by its text:
   // the box's title, then its drawn words, which are hidden from assistive technology). Calls and Visits record no file for their
   // sources. Add a pipeline closes the pipelines' column (slice 3), then the model's types, each not mapped yet (slice 2).

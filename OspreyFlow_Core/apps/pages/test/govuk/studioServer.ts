@@ -65,14 +65,15 @@ export const FRAME_TAB_ORDER = [
   "button: Sign out", "a: Load data", "input: ", "button: Search",
   // The strip (FE9), first in the main landmark.
   ...STRIP_STOPS,
+  // The side navigation (FE9), the pages this tree serves, in the prototype's groups.
+  ...LEAF_STOPS,
+  // FE9: the frame's own parts, beside the side navigation, after it.
   // Two datasets: the switch's radios (batch 1, slice 14; REQ-006), one stop at the chosen one (named by its text, which an input
   // has none of: its label is proved by `studio-frame.test.ts` SF2), and its grey button.
   "input: ",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
   "a: 2 proposed link types wait for you in Proposals and versions.",
-  // The side navigation (FE9), the pages this tree serves, in the prototype's groups.
-  ...LEAF_STOPS,
   ...FOOTER_TAB_STOPS,
 ];
 

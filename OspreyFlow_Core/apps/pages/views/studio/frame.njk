@@ -23,6 +23,9 @@
 {% endfor %}</ol></div></nav>
 {% endif %}{% endblock %}
 {% block content %}
+{#- FE9 (the prototype's `loaddata`): the side navigation directly under the bar; the heading and everything after it beside it, in
+    the content column. With no dataset open there is no navigation, and the content is drawn alone. -#}
+{% call frameSideNav(f.nav.side if f.nav else none) %}
 <h1>{{ studioHeading }}</h1>
 {#- Keyed by the dataset, never a case (owner's ruling R102; FC14): the switch is a GET form of the unit's datasets, with no case. -#}
 {%- set switchHtml -%}
@@ -64,9 +67,10 @@
 {% if f.reminder %}<div class="studio-proposals-reminder">{{ frameInset({ html: '<p><a href="' + (f.reminder.href | escape) + '" aria-describedby="studio-proposals-tip">' + (f.reminder.text | escape) + '</a></p><p id="studio-proposals-tip" role="note">' + (f.reminder.tip | escape) + '</p>' }) }}</div>
 {% endif %}
 {% if f.needsUnread %}<p role="status">{{ needsWords.unreadProposals }}</p>{% endif %}
-{% call frameSideNav(f.nav.side if f.nav else none) %}<div class="studio-place">
+<div class="studio-place">
 {% block place %}<p>{{ words.choosePlace }}</p>{% endblock %}
-</div>{% endcall %}
+</div>
 {% endif %}
+{% endcall %}
 {% endblock %}
 {% block scripts %}{% set enhance = assetIfBuilt('modules/studio-frame.ts') %}{% if enhance %}<script type="module" src="{{ enhance }}"></script>{% endif %}{% endblock %}

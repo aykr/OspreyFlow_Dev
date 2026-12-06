@@ -64,7 +64,8 @@ function stepsOf(html: string): { text: string; href: string | null; current: bo
 /** The side navigation's groups and leaves (FE9). */
 function leavesOf(html: string): { heading: string; items: { text: string; href: string | null; current: boolean }[] }[] {
   const nav = /<nav\b[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
-  const headings = [...nav.matchAll(/<p [^>]*id="side-nav-group-\d+">([^<]*)<\/p>/g)].map((m) => textOf(m[1] as string).trim());
+  // A group's name: a div since G4's frame work (the pack's sideNav), a p before it.
+  const headings = [...nav.matchAll(/<(?:p|div) [^>]*id="side-nav-group-\d+">([^<]*)<\/(?:p|div)>/g)].map((m) => textOf(m[1] as string).trim());
   const lists = [...nav.matchAll(/<ul [^>]*>([\s\S]*?)<\/ul>/g)].map((m) => m[1] as string);
   return headings.map((heading, i) => ({
     heading,
@@ -322,7 +323,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
   });
 
   it("SF19: the side navigation is directly under the bar, and the heading, the state line, the dataset switch, the help and the Needs-you note are beside it in the content column (FE9)", async () => {
-    const w = await make(person({ cases: [caseRow(), other()] }));
+    const w = await make(person({ cases: [caseRow(), other()], proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }] }));
     const html = (await w.get(`/studio/runs?dataset=${DATASET}`)).text;
     const main = html.slice(html.indexOf("<main"));
     const nav = main.indexOf('aria-label="Load data&#39;s pages"');
