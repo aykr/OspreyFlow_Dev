@@ -14,6 +14,9 @@ Each invariant and the case that fails without it:
 - the Author's grant is gone: its route is refused and a grant row left from before opens nothing
   (`test_the_authors_grant_is_gone`);
 - a dashboard removed from Admin › Dashboards keeps no choice (`test_a_removed_dashboard_keeps_none`);
+- a dashboard is registered only for one of the administrator's own units, refused before the
+  identity provider is asked (rule 3; the conductor, 6 December 2026:
+  `test_a_dashboard_is_registered_only_for_your_own_unit`);
 - another unit's dashboard is not removed, nor its cases revoked: the same 404 (rule 3:
   `test_another_units_dashboard_is_not_removed`);
 - the list names the live cases each dashboard of the reader's unit reads, by name only, and says
@@ -40,6 +43,7 @@ from services.api.app import (
     get_audit,
     get_identity_admin,
     get_investigations,
+    get_handling_scheme,
     get_principal,
     get_report_freshness,
 )
@@ -51,7 +55,7 @@ from services.api.investigations import (
 )
 
 from conduit_common.identity import new_id
-from schemas.admin import DashboardIdentity
+from schemas.admin import DashboardIdentity, RegisteredDashboard
 from schemas.domain import Principal
 
 pytestmark = pytest.mark.store
@@ -77,12 +81,22 @@ class _Directory:
     async def list_dashboards(self) -> list[DashboardIdentity]:
         return list(self.dashboards)
 
+    async def create_dashboard(self, name: str, *, clearance: str, org_unit: str,
+                               application_id: str | None = None) -> RegisteredDashboard:
+        made = DashboardIdentity(client_id=f"osprey-dashboard-{name}", account_id=f"dash-{name}",
+                                 org_unit=org_unit, clearance=clearance)  # fmt: skip
+        self.dashboards.append(made)
+        return RegisteredDashboard(dashboard=made, secret="fake-secret-not-real")
+
 
 class _NoFeed:
     """Reporting is off: no dashboard has figures pulled."""
 
     async def by_dashboard(self) -> dict[str, Any]:
         return {}
+
+    async def reopen(self, client_id: str) -> int:
+        return 0
 
     async def holds_rows(self, client_id: str) -> bool:
         raise AssertionError(f"the removal went past the unit gate to the mart for {client_id}")
@@ -134,6 +148,9 @@ async def call(
     app.dependency_overrides[get_investigations] = lambda: w.cases
     app.dependency_overrides[get_identity_admin] = lambda: w.directory
     app.dependency_overrides[get_report_freshness] = _NoFeed
+    app.dependency_overrides[get_handling_scheme] = lambda: SimpleNamespace(
+        classification=["OFFICIAL", "SECRET"], handling_codes=[]
+    )
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://t"
@@ -273,3 +290,16 @@ async def test_another_units_dashboard_is_not_removed(world: SimpleNamespace) ->
         "osprey-dashboard-north", "osprey-dashboard-south",
     ]  # fmt: skip
     assert [c.id for c, _ in await world.cases.list_for(DASH)] == [world.a], "nothing revoked"
+
+
+async def test_a_dashboard_is_registered_only_for_your_own_unit(world: SimpleNamespace) -> None:
+    """Registering asked no unit, so an administrator made an identity in a unit they could then
+    neither choose cases for nor remove (the conductor, 6 December 2026)."""
+    far = await call(world, FAR_ADMIN, "POST", "/v1/admin/dashboards",
+                     {"name": "north-figures", "clearance": "OFFICIAL", "org_unit": NORTH})  # fmt: skip
+    assert far.status_code == 403, far.text
+    assert far.json()["detail"] == {"error": "dashboard_outside_your_unit", "org_unit": NORTH}
+    assert "osprey-dashboard-north-figures" not in [d.client_id for d in world.directory.dashboards]
+    own = await call(world, ADMIN, "POST", "/v1/admin/dashboards",
+                     {"name": "north-figures", "clearance": "OFFICIAL", "org_unit": NORTH})  # fmt: skip
+    assert own.status_code == 201, own.text

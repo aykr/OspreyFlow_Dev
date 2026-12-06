@@ -195,6 +195,8 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
     if (!ORDER.includes(clearance)) return send(422, { error: "not_allowed", detail: `${clearance} is not a classification of this deployment` });
     const own = reader.clearance ?? "SECRET";
     if (ORDER.indexOf(clearance) > ORDER.indexOf(own)) return send(403, { detail: { error: "dashboard_above_your_clearance", clearance } });
+    // Only one of the reader's own units (`unit_among`), refused before the identity provider is asked.
+    if (reader.unit !== undefined && unit !== reader.unit) return send(403, { detail: { error: "dashboard_outside_your_unit", org_unit: unit } });
     const entra = options.kind === "entra";
     if (!entra && app !== null) return send(422, { error: "not_allowed", detail: "an application id names an Entra ID app registration; on this deployment the service creates the dashboard's own client: leave it out" });
     if (entra && app === null) return send(422, { error: "not_allowed", detail: "on Entra ID a dashboard identity is its own app registration: give its application id (the registration holds its secret)" });

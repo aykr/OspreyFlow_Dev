@@ -196,10 +196,12 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(writes(w.conduit)).toEqual([]);
   });
 
-  it("DI6: above one's own clearance, a name held, the provider's refusal and the mart unreachable are each the Conduit's or React's words, the answers kept, never a code or a secret", async () => {
+  it("DI6: above one's own clearance, outside one's own unit, a name held, the provider's refusal and the mart unreachable are each the Conduit's or React's words, the answers kept, never a code or a secret", async () => {
     const cases: [Partial<DashboardsConduitOptions> & { clearance?: string }, Record<string, string>, string, string][] = [
       [{ clearance: "OFFICIAL" }, { clearance: "SECRET" }, W.aboveClearance("SECRET"), "dashboard_above_your_clearance"],
       [{}, { name: "Orders" }, W.exists, "dashboard_exists"],
+      // The conductor, 6 December 2026: only one of the administrator's own units (rule 3).
+      [{}, { unit: "South unit" }, "You can register a dashboard only for your own unit (South unit asked).", "dashboard_outside_your_unit"],
       [{ idp_refuses: true }, {}, "The identity provider did not register the dashboard (500).", "identity_provider_refused"],
       [{ mart_unreachable: true }, {}, "The reporting mart could not be reached, so osprey-dashboard-supplier-figures was not registered. Nothing was changed: register it again when the mart is back.", "reporting_mart_unreachable"],
     ];
@@ -211,7 +213,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
       expect(textOf(mainOf(res.text)), code).toContain(words);
       expect(res.text, code).not.toContain(code);
       expect(res.text, code).not.toContain(FAKE_DASHBOARD_SECRET);
-      expect(mainOf(res.text), code).toContain('value="North unit"');
+      expect(mainOf(res.text), code).toContain(`value="${fields["unit"] ?? "North unit"}"`);
     }
   });
 
