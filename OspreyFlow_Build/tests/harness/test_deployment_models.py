@@ -130,3 +130,50 @@ def test_the_model_server_never_prunes_a_download_in_progress() -> None:
     assert "ollama-models" in services, "the premise: a separate step downloads the models"
     assert services["ollama-models"]["volumes"] == services["ollama"]["volumes"]
     assert services["ollama"].get("environment", {}).get("OLLAMA_NOPRUNE") == "1"
+
+
+# The review of M step 1 (23:22), S1: the render with the model catalogue (ADR-095 Amendment 3) is the
+# render before it, held here for the shipped settings and the 14b, so step 2's swap changes these
+# lines on purpose and nothing else does. The values are the pre-catalogue render's own output.
+_BEFORE_PULLS = [
+    "pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701",
+    "pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db",
+    "pull_and_verify moondream:1.8b-v2-q4_K_M c865c80afc38",
+]
+_BEFORE_ROUTES = [
+    ("qwen2.5:0.5b-instruct", "ollama_chat/qwen2.5:0.5b-instruct", None),
+    ("all-minilm:22m-l6-v2-fp16", "ollama/all-minilm:22m-l6-v2-fp16", None),
+    ("moondream:1.8b-v2-q4_K_M", "ollama_chat/moondream:1.8b-v2-q4_K_M", None),
+    ("Systran/faster-whisper-tiny.en", "openai/Systran/faster-whisper-tiny.en", None),
+]
+
+
+@pytest.mark.parametrize(
+    ("extraction", "pin"),
+    [("qwen2.5:7b-instruct", "845dbda0ea48"), ("qwen2.5:14b-instruct", "7cdf5a0187d5")],
+)
+def test_the_catalogues_render_is_the_render_before_it(
+    extraction: str, pin: str
+) -> None:
+    config = _chosen(extraction)
+    pulls = [
+        line
+        for line in render_ollama_pull_script(config).splitlines()
+        if line.startswith("pull_and_verify ")
+    ]
+    assert pulls == [*_BEFORE_PULLS, f"pull_and_verify {extraction} {pin}"]
+    routes = [
+        (
+            e["model_name"],
+            e["litellm_params"]["model"],
+            e["litellm_params"].get("num_ctx"),
+        )
+        for e in yaml.safe_load(render_litellm_config(config))["model_list"]
+    ]
+    assert routes == [(extraction, f"ollama_chat/{extraction}", 32768), *_BEFORE_ROUTES]
+    from harness.render import _OLLAMA_HEALTHCHECK
+
+    assert _OLLAMA_HEALTHCHECK == [
+        "CMD-SHELL",
+        "ollama list | grep -q qwen2.5:0.5b-instruct && ollama list | grep -q all-minilm:22m-l6-v2-fp16",
+    ]
