@@ -1628,7 +1628,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ontology,
         extraction_candidates,
         questions_store,
-        default_model=models.extraction,
+        default_model=models.ask or models.extraction,
         analytics=analytics,
         datasets=datasets_store,
         investigations=investigations,
@@ -1636,7 +1636,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-129 decision 2: ask to search, a question turned into a pattern that nothing runs. ADR-135
     # Amendment 1: it carries the case's handling and datasets, so the engine choice applies.
     app.state.pattern_ask = PatternAskService(
-        app.state.working_set, graph, model, default_model=models.extraction,
+        app.state.working_set, graph, model, default_model=models.ask or models.extraction,
         datasets=datasets_store,
     )  # fmt: skip
     app.state.suppression_marks = suppression_marks

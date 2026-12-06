@@ -50,6 +50,10 @@ class ExtractionRequest(BaseModel):
     #: when every one of them allows that engine; `None` or empty is not known, and not known is
     #: `none` — nothing leaves by omission.
     datasets: list[str] | None = None
+    #: ADR-135 Amendment 16 (R129): the role the request is routed under. Ask the case and Ask to
+    #: search send `ask`, which has the deployment's Ask model and, on a hosted engine with no `ask`
+    #: model, its extraction model; everything else is `extraction`.
+    role: Literal["extraction", "ask"] = "extraction"
 
 
 class ExtractionResult(BaseModel):

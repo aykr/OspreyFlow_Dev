@@ -291,7 +291,9 @@ GPU_EXTRACTION_MODEL: str = _CATALOGUE.gpu_defaults["extraction"]
 EXTRACTION_CONTEXT_TOKENS = 32768
 
 
-ModelRole = Literal["extraction", "vision", "transcription", "embedding"]
+#: ADR-135 Amendment 16: `ask` may name an engine's model for Ask, or Ask's default engine; where
+#: none is named, Ask follows `extraction`.
+ModelRole = Literal["extraction", "vision", "transcription", "embedding", "ask"]
 
 
 #: The label analysts see for the providers ADR-135 names; any other is its name, capitalised.

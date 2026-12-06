@@ -65,8 +65,24 @@ from . import model_calls
 from .config import DeploymentModels
 from .datasets import Dataset
 
-Role = Literal["extraction", "vision", "transcription", "embedding"]
+Role = Literal["extraction", "vision", "transcription", "embedding", "ask"]
+#: The roles shown and offered (Admin, the system status, the analyst's choice).
 ROLES: tuple[Role, ...] = ("extraction", "vision", "transcription", "embedding")
+#: ADR-135 Amendment 16: Ask the case's and Ask to search's role. It has its own local model; a
+#: hosted engine with no `ask` model serves it with its `extraction` model; its default engine is
+#: extraction's unless `ask` names one. Read from what the renderer wrote with the shown roles.
+ASK: Role = "ask"
+_READ_ROLES: tuple[Role, ...] = (*ROLES, ASK)
+
+
+def hosted_model(engine: Engine, role: Role) -> str | None:
+    """The model `engine` serves `role` with: its own for the role, and for `ask` its extraction
+    model where it names none for Ask (Amendment 16)."""
+    named = engine.models.get(role)
+    if named is None and role == ASK:
+        return engine.models.get("extraction")
+    return named
+
 
 #: The deployment's own engine (ADR-135 decision 1).
 LOCAL = "local"
@@ -160,10 +176,12 @@ class ModelRoutes:
     def default_for(self, role: Role) -> str:
         """The engine a request for `role` that names none runs on: the named default, unless it
         has no key or no model for the role, then `local`."""
+        if role == ASK and ASK not in self.defaults:
+            return self.default_for("extraction")
         named = self.defaults.get(role, LOCAL)
         engine = self.engines.get(named)
-        if engine is None or not engine.key_present or role not in engine.models:
-            return LOCAL
+        if engine is None or not engine.key_present or hosted_model(engine, role) is None:
+            return LOCAL if role != ASK else self.default_for("extraction")
         return named
 
     def offered(
@@ -277,6 +295,12 @@ class RoutedModel:
         deployment's local model for the role is not known. `datasets` are those the material comes
         from, and `held` their egress as `held()` read it (ADR-136)."""
         routes = self.routes
+        # The role as the words say it: Ask's refusals name the extraction model while Ask runs on
+        # it, as they always have, and "Ask" once Ask has a model of its own (Amendment 16).
+        said: str = role
+        if role == ASK:
+            own = routes.locals.get(ASK) if ASK in routes.locals else None
+            said = "Ask" if own and own != routes.locals.get("extraction") else "extraction"
         if engine is not None and engine != LOCAL:
             named = routes.engines.get(engine)
             if named is None:
@@ -290,25 +314,31 @@ class RoutedModel:
                     f"{named.label} has no key on this deployment, so it is not offered. An "
                     "administrator sets one with ospreyflow models key."
                 )
-            if role not in named.models:
-                raise EngineRefused(f"{named.label} has no {role} model on this deployment.")
+            if hosted_model(named, role) is None:
+                raise EngineRefused(f"{named.label} has no {said} model on this deployment.")
         target = engine if engine is not None else routes.default_for(role)
-        local = routes.locals[role] if role in routes.locals else asked
+        if role == ASK:
+            # Ask's own local model where one is known, else extraction's; a role known to have
+            # no local model (`None`) stays without one, as for extraction.
+            known = ASK if ASK in routes.locals else "extraction"
+            local = routes.locals[known] if known in routes.locals else asked
+        else:
+            local = routes.locals[role] if role in routes.locals else asked
         sendable = handling is not None and handling.handling_code in routes.sendable
         refused_by_dataset: str | None = None
         if target != LOCAL and sendable:
             hosted = routes.engines[target]
             refused_by_dataset = dataset_refusal(hosted, datasets, held or {})
             if refused_by_dataset is None:
-                return Choice(target, hosted.models[role])
+                return Choice(target, hosted_model(hosted, role) or "")
         if local:
             return Choice(LOCAL, local)
         if target == LOCAL:
-            raise EngineRefused(f"This deployment has no local {role} model.")
+            raise EngineRefused(f"This deployment has no local {said} model.")
         if refused_by_dataset is not None:
             raise ModelEgressRefused(
-                f"The {role} model is {routes.engines[target].label}, and {refused_by_dataset}; "
-                f"this deployment has no local {role} model to use instead."
+                f"The {said} model is {routes.engines[target].label}, and {refused_by_dataset}; "
+                f"this deployment has no local {said} model to use instead."
             )
         code = handling.handling_code if handling is not None else "not given"
         what = (
@@ -317,8 +347,8 @@ class RoutedModel:
             else "material whose handling is not given"
         )
         raise ModelEgressRefused(
-            f"The {role} model is a hosted provider, and {what} may not be sent to it; "
-            f"this deployment has no local {role} model to use instead."
+            f"The {said} model is a hosted provider, and {what} may not be sent to it; "
+            f"this deployment has no local {said} model to use instead."
         )
 
     async def decide(
@@ -384,7 +414,7 @@ class RoutedModel:
 
     async def extract(self, req: ExtractionRequest) -> ExtractionResult:
         choice = await self._decided(
-            model_calls.EXTRACT, "extraction", req.model, req.handling, req.engine, req.datasets
+            model_calls.EXTRACT, req.role, req.model, req.handling, req.engine, req.datasets
         )
         with self._noted(model_calls.EXTRACT, choice.engine, choice.model):
             try:
@@ -447,6 +477,8 @@ def routes_from_env(local: DeploymentModels, environ: Mapping[str, str]) -> Mode
         "vision": local.vision,
         "transcription": local.transcription,
         "embedding": local.embedding,
+        # Amendment 16: Ask's own model; where none was written, the extraction model.
+        "ask": local.ask or local.extraction,
     }
     engines: dict[str, Engine] = {}
     for raw in cast(list[dict[str, object]], _json(environ, "OSPREY_MODEL_ENGINES", [])):
@@ -456,7 +488,7 @@ def routes_from_env(local: DeploymentModels, environ: Mapping[str, str]) -> Mode
         engines[name] = Engine(
             name=name,
             label=str(raw.get("label") or name),
-            models={r: m for r, m in models.items() if r in ROLES},
+            models={r: m for r, m in models.items() if r in _READ_ROLES},
             # ADR-135 Amendment 4: an engine signed in by the gateway's own IAM role has no key.
             key_present=raw.get("auth") == "iam_role"
             or environ.get(f"OSPREY_MODEL_KEY_PRESENT_{name.upper()}", "") == "yes",
@@ -465,7 +497,7 @@ def routes_from_env(local: DeploymentModels, environ: Mapping[str, str]) -> Mode
             contract_reference=str(reference) if reference else None,
         )
     named = cast(dict[str, str], _json(environ, "OSPREY_MODEL_DEFAULTS", {}))
-    defaults: dict[Role, str] = {r: e for r, e in named.items() if r in ROLES}
+    defaults: dict[Role, str] = {r: e for r, e in named.items() if r in _READ_ROLES}
     codes = frozenset(
         c.strip() for c in environ.get("OSPREY_SENDABLE_HANDLING_CODES", "").split(",") if c.strip()
     )
@@ -480,6 +512,8 @@ def model_status(
     decision 11, ADR-135 decision 5). Built from names only — no key reaches it."""
     statuses: list[ModelRoleStatus] = []
     for role, local in routes.locals.items():
+        if role not in ROLES:  # Amendment 16: Ask's own model is not a shown role
+            continue
         engine = routes.default_for(role)
         if engine != LOCAL:
             model = routes.engines[engine].models[role]
@@ -496,7 +530,7 @@ def model_status(
         EngineStatus(
             name=LOCAL,
             label=LOCAL_LABEL,
-            models={r: m for r, m in routes.locals.items() if m},
+            models={r: m for r, m in routes.locals.items() if m and r in ROLES},
             default_for=[r for r in ROLES if routes.defaults.get(r, LOCAL) == LOCAL],
             key_present=True,
         ),
