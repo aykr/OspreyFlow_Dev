@@ -55,9 +55,9 @@ class Right(StrEnum):
     DRAW_ON_BOARDS = "draw_on_boards"  # I11, Editor
     PROMOTE_TO_DATASET = "promote_to_dataset"  # I12, Author
     PROPOSE_TYPES = "propose_types"  # I13, Editor
-    # R94 (the draft ADR-112 Amendment 10): submitted data. Submit an item, relationship, new type or
-    # "same as" from the board; verify another person's, with a comment. The two-person rule is the
-    # submission store's, per item (`services/api/submissions.py`), not a pair of rights.
+    # R94 (the draft ADR-112 Amendment 10): submitted data. Submit an item, relationship, new type
+    # or "same as" from the board; verify another person's, with a comment. The two-person rule is
+    # the submission store's, per item (`services/api/submissions.py`), not a pair of rights.
     SUBMIT_DATA = "submit_data"  # I14, Editor
     VERIFY_SUBMITTED = "verify_submitted"  # I15, Editor
     # Alerts and AML

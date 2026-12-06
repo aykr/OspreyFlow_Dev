@@ -59,6 +59,7 @@ from schemas.boards import (
     DrawnItemInput,
     DrawnItemMade,
     DrawnLinkInput,
+    DrawnWatch,
     MatchDecision,
     MatchSuggestion,
     MatchSuggestions,
@@ -86,7 +87,6 @@ from schemas.domain import (
 )
 
 from .board_store import BoardItem, BoardItemStore, new_item, new_watch
-from .submissions import SubmissionStore
 from .case_views import CaseViewStore, StoredCaseView, ViewNotFound
 from .dataset_scope import analyst_writes_into
 from .datasets import COMPOSITE, DRAWN, Dataset, DatasetStore
@@ -94,6 +94,7 @@ from .document_content import DOCUMENT_TYPE
 from .end_handling import request_after_write
 from .entity_pictures import DEPICTS, PICTURE_TYPES  # ADR-105's own names and formats
 from .evidence_brief import display_name
+from .submissions import SubmissionStore
 from .working_set.models import LimitExceededError
 
 #: Never drawn on a board: what the platform itself raises or holds as evidence.
@@ -177,19 +178,23 @@ class Boards:
     #: ADR-010 Amendment 3 decision 7: where a drawn node's raised marking is requested for its
     #: events. `None` only where a board is built without an analytics store (the unit tests).
     analytics: Any = None
-    #: R94 (FS1): each item drawn is submitted data, *Added* by its drawer. `None` only where a board is built without one (the
-    #: unit tests); the app always gives one.
+    #: R94 (FS1): each item drawn is submitted data, *Added* by its drawer. `None` only where a
+    #: board is built without one (the unit tests); the app always gives one.
     submissions: SubmissionStore | None = None
 
     async def _register(self, item: BoardItem, watch: DrawnWatch | None) -> None:
-        """The board's registry and, for R94, the submission store: each item drawn is *Added* by its drawer."""
+        """The board's registry and, for R94, the submission store: each item drawn is *Added* by
+        its drawer."""
         await self.items.add(item, watch)
         if self.submissions is not None:
-            await self.submissions.add(item.item_id, case_id=item.case_id, dataset_id=item.dataset_id, by=item.author)
+            await self.submissions.add(
+                item.item_id, case_id=item.case_id, dataset_id=item.dataset_id, by=item.author
+            )
 
     async def readable_items(self, case_id: str, principal: Principal) -> dict[str, BoardItem]:
-        """The case's live items whose element the reader may read, by item id: each element read through the graph as the
-        principal (rule 3), so an item the reader may not read is not there, exactly as a missing one."""
+        """The case's live items whose element the reader may read, by item id: each element read
+        through the graph as the principal (rule 3), so an item the reader may not read is not
+        there, exactly as a missing one."""
         live = [i for i in await self.items.in_case(case_id) if i.withdrawn_at is None]
         nodes = [i.element_id for i in live if i.kind == "node"]
         edges = [i.element_id for i in live if i.kind != "node"]

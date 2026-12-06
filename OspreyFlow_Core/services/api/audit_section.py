@@ -150,7 +150,8 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "merge_layer",
         "cancel_layer_merge",
         "delete_layer",
-        # R94 (FS1): a submitted item verified on its case, or rejected there or from Load data's queue, back to Added.
+        # R94 (FS1): a submitted item verified on its case, or rejected there or from Load data's
+        # queue, back to Added.
         "submission_verified",
         "submission_rejected",
     ),
