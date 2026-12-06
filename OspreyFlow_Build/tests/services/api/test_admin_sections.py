@@ -175,7 +175,8 @@ SHARED: dict[str, tuple[frozenset[str], str]] = {
     # The person's own identity and rights, open to every signed-in person: a section reads them to
     # decide what to offer, never as the section's own data (rule 3 holds on each write it then makes).
     "me_route": (frozenset({"people"}), "the person's own identity"),
-    "my_rights_route": (frozenset({"people", "roles", "themes"}), "the person's own rights"),
+    # Units reads them to offer Remove to a holder of manage_organisation alone (C3, R101).
+    "my_rights_route": (frozenset({"people", "roles", "themes", "units"}), "the person's own rights"),
     # The deployment's look, read by every page to draw itself; its writes need administer_system.
     "get_appearance_route": (frozenset({"themes"}), "the deployment's look, every page's"),
     "get_appearance_logo_route": (frozenset({"themes"}), "the deployment's logo, every page's"),
