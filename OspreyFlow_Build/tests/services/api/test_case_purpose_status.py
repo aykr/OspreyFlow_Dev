@@ -7,7 +7,7 @@ They are pure: they parse files and open no connection. Rule 15: each walk is al
 planted violation, in the shape the real code would take, to show it can fail.
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): OspreyFlow_Core/services/,
-OspreyFlow_Core/scripts/, OspreyFlow_Core/packages/.
+OspreyFlow_Core/scripts/, OspreyFlow_Core/packages/, OspreyFlow_Core/cli/, OspreyFlow_Core/harness/.
 """
 
 from __future__ import annotations
@@ -24,14 +24,18 @@ MODULE = SERVICES / "api" / "case_purpose.py"
 STATUS_ROUTE = "set_case_question_status_route"
 
 #: The files that may name the purpose at all: the module itself, the Conduit's routes, and the seed
-#: that writes the demo case's purpose (which answers nothing: asserted below).
+#: (which answers nothing: asserted below; until FE11 it writes the brief, the FS5 review's M3).
 MAY_NAME_THE_PURPOSE = {MODULE, APP, CORE / "scripts" / "seed_pid.py"}
+#: The roots walked (the FS5 review, M2: the command and the harness too).
+ROOTS = ("services", "scripts", "packages", "cli", "harness")
+#: The service's names as a parameter's type (the FS5 review, M2).
+SERVICE_TYPES = {"CasePurposeDep", "CasePurposeService"}
 
 
 def _python_files() -> list[Path]:
     return sorted(
         p
-        for root in (SERVICES, CORE / "scripts", CORE / "packages")
+        for root in (CORE / name for name in ROOTS)
         for p in root.rglob("*.py")
         if "__pycache__" not in p.parts
     )
@@ -75,15 +79,78 @@ def _calls_with_path(tree: ast.AST, attribute: str | None, name: str | None) -> 
     return found
 
 
+def _type_name(annotation: ast.expr | None) -> str:
+    if isinstance(annotation, ast.Name):
+        return annotation.id
+    if isinstance(annotation, ast.Attribute):
+        return annotation.attr
+    if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+        return annotation.value.rsplit(".", 1)[-1]
+    return ""
+
+
+def _reaches_the_service(node: ast.expr, names: set[str]) -> bool:
+    """Whether an expression is the purpose service, in any shape the codebase uses (the FS5 review,
+    M2): a name bound to it, an `….case_purpose` attribute (`request.app.state.case_purpose`), or
+    a `get_case_purpose(...)` call."""
+    if isinstance(node, ast.Name):
+        return node.id in names
+    if isinstance(node, ast.Attribute):
+        return node.attr == "case_purpose"
+    if isinstance(node, ast.Call):
+        func = node.func
+        return (isinstance(func, ast.Name) and func.id == "get_case_purpose") or (
+            isinstance(func, ast.Attribute) and func.attr == "get_case_purpose"
+        )
+    if isinstance(node, ast.Await):
+        return _reaches_the_service(node.value, names)
+    return False
+
+
 def answer_callers_in_app(source: str) -> set[str]:
-    """The functions of `app.py` that call `.answer` on the purpose service (the dependency is named
-    `case_purpose`)."""
-    return {
-        path
-        for path, call in _calls_with_path(ast.parse(source), "answer", None)
-        if isinstance(call.func.value, ast.Name)  # type: ignore[attr-defined]
-        and call.func.value.id == "case_purpose"  # type: ignore[attr-defined]
-    }
+    """The functions of `app.py` that call `.answer` on the purpose service, whatever its receiver's
+    shape: the name `case_purpose`, a parameter typed `CasePurposeDep` or `CasePurposeService`, a
+    local bound to the service, `….case_purpose`, or `get_case_purpose(...)`."""
+    found: set[str] = set()
+    for function in ast.walk(ast.parse(source)):
+        if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        names = {"case_purpose"}
+        args = function.args
+        for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+            if _type_name(arg.annotation) in SERVICE_TYPES:
+                names.add(arg.arg)
+        for node in ast.walk(function):
+            if isinstance(node, ast.Assign) and _reaches_the_service(node.value, names):
+                names |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                if _type_name(node.annotation) in SERVICE_TYPES or (
+                    node.value is not None and _reaches_the_service(node.value, names)
+                ):
+                    names.add(node.target.id)
+        for node in ast.walk(function):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "answer"
+                and _reaches_the_service(node.func.value, names)
+            ):
+                found.add(function.name)
+    return found
+
+
+def files_reaching_the_service(files: list[Path]) -> list[Path]:
+    """The files that reach the purpose service without importing it: through `….case_purpose`
+    (`app.state`) or `get_case_purpose` (the FS5 review, M2)."""
+    out: list[Path] = []
+    for path in files:
+        for node in ast.walk(ast.parse(path.read_text())):
+            if (isinstance(node, ast.Attribute) and node.attr in ("case_purpose", "get_case_purpose")) or (
+                isinstance(node, ast.Name) and node.id == "get_case_purpose"
+            ):
+                out.append(path)
+                break
+    return out
 
 
 def test_only_the_modules_that_own_the_purpose_name_it() -> None:
@@ -94,6 +161,12 @@ def test_only_the_modules_that_own_the_purpose_name_it() -> None:
 
 def test_a_question_is_answered_from_one_route_and_it_is_the_persons() -> None:
     assert answer_callers_in_app(APP.read_text()) == {STATUS_ROUTE}
+
+
+def test_no_other_module_reaches_the_service_through_the_app_or_its_dependency() -> None:
+    """A module can reach the service with no import, through `app.state` (as `promotion_ageing.py`,
+    `sign_in_events.py` and `auth.py` reach theirs) or its dependency: only the routes may."""
+    assert set(files_reaching_the_service(_python_files())) <= {APP}
 
 
 def test_the_transition_is_reached_only_from_the_services_answer() -> None:
@@ -133,6 +206,49 @@ def test_the_app_walk_finds_a_second_caller_planted_in_another_route() -> None:
         "    await case_purpose.answer('i', 'q', p, ['d'])\n"
     )
     assert answer_callers_in_app(planted) == {STATUS_ROUTE, "ask_model_route"}
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "async def ask_model_route(request):\n"
+        "    await request.app.state.case_purpose.answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(purposes: CasePurposeDep):\n"
+        "    await purposes.answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(request):\n"
+        "    await get_case_purpose(request).answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(request):\n"
+        "    service = request.app.state.case_purpose\n"
+        "    await service.answer('i', 'q', p, ['d'])\n",
+        "async def ask_model_route(purposes: 'CasePurposeService'):\n"
+        "    await purposes.answer('i', 'q', p, ['d'])\n",
+    ],
+    ids=["app-state", "dependency-named-otherwise", "get-call", "bound-local", "string-type"],
+)
+def test_the_app_walk_finds_each_real_shape_of_a_second_caller(shape: str) -> None:
+    """Rule 15's second paragraph: the plant takes the shapes the code really uses (the FS5 review,
+    M2), each a second `.answer(...)` beside the status route's."""
+    planted = (
+        "async def set_case_question_status_route(case_purpose):\n"
+        "    await case_purpose.answer('i', 'q', p, ['d'])\n" + shape
+    )
+    assert answer_callers_in_app(planted) == {STATUS_ROUTE, "ask_model_route"}
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "async def age(app):\n    await app.state.case_purpose.answer('i', 'q', p, ['d'])\n",
+        "def wire(request):\n    return get_case_purpose(request)\n",
+    ],
+    ids=["app-state", "dependency"],
+)
+def test_the_reach_walk_finds_a_module_that_reaches_the_service_without_an_import(
+    tmp_path: Path, source: str
+) -> None:
+    planted = tmp_path / "ageing.py"
+    planted.write_text(source)
+    assert files_reaching_the_service([planted]) == [planted]
 
 
 def test_the_app_walk_ignores_another_service_that_happens_to_have_an_answer() -> None:
