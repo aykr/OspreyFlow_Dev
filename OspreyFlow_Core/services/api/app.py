@@ -665,7 +665,7 @@ from .auth import PrincipalResolutionError, PrincipalResolver, bearer_scheme
 from .batch_expansion import BatchExpandBindings, BatchNotFound, BatchRunning
 from .batch_expansion import read as read_batch_expansion
 from .batch_expansion import submit as submit_batch_expansion
-from .board_store import BoardItemStore, InMemoryBoardItemStore, PostgresBoardItemStore
+from .board_store import BoardItem, BoardItemStore, InMemoryBoardItemStore, PostgresBoardItemStore
 from .boards import BoardNotFound, Boards, DrawingRefused, ItemNotFound, NotTheBoardsCreator
 from .case_brief import (
     AttachmentKind,
@@ -678,6 +678,17 @@ from .case_brief import (
     CaseBriefStore,
 )
 from .case_brief_resolvers import title_resolvers
+from .case_purpose import (
+    CasePurpose,
+    CasePurposeError,
+    CasePurposeService,
+    CasePurposeStore,
+    DossiersWithOpenError,
+    InMemoryCasePurposes,
+    PurposeTextBody,
+    QuestionStatusBody,
+    check_new,
+)
 from .case_views import (
     CaseViewStore,
     InMemoryCaseViewStore,
@@ -745,6 +756,7 @@ from .dataset_scope import (
     DrawnOnItsBoard,
     NoAnalystLayerError,
     UnknownDatasetError,
+    case_reads,
     holds_a_level_in,
     made_in,
     outside_any_case,
@@ -847,6 +859,7 @@ from .history_labels import (
     LINKS_AMONG,
     NOT_RESTORABLE,
     OWNERSHIP,
+    PURPOSE_EDITED,
     REMOVED,
     SEEDED,
     SHARED_CONTACTS,
@@ -1241,6 +1254,13 @@ from .studio_staging import (
     staging_gate,
 )
 from .studio_verify import RowTemplateMissingError, run_verify
+from .submissions import (
+    InMemorySubmissionStore,
+    PostgresSubmissionStore,
+    Submission,
+    SubmissionRefused,
+    SubmissionStore,
+)
 from .superset_embed import (
     EmbeddableDashboard,
     SupersetEmbedder,
@@ -1403,6 +1423,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     welcome_store = await welcome_module.WelcomeStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
     case_brief_store = await CaseBriefStore.connect(config.postgres.dsn)
+    # R97 (FS5): the case's purpose and questions. No start migrates the briefs: FE11 does, once, as
+    # it removes the brief's writes (the conductor's ruling on the FS5 review, M3).
+    case_purpose_store = await CasePurposeStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
     link_type_store = await LinkTypeProposalStore.connect(config.postgres.dsn)
     suppression_marks = await SuppressionMarkStore.connect(config.postgres.dsn)
@@ -1435,6 +1458,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     dataset_load_store = await PostgresDatasetLoadStore.connect(config.postgres.dsn)
     # ADR-143 decisions 4 and 5: what each board holds, by id, and the watches drawing sets.
     board_item_store = await PostgresBoardItemStore.connect(config.postgres.dsn)
+    # R94 (FS1): submitted data's states, after the board's registry, whose items it migrates once.
+    submission_store = await PostgresSubmissionStore.connect(config.postgres.dsn)
     promotion_store = await PostgresPromotionStore.connect(config.postgres.dsn)
     app.state.datasets = datasets_store
     litellm_client = LiteLLMClient(LiteLLMConfig.from_env())
@@ -1552,16 +1577,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.org_units = org_units
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
     # store gives that reader (`case_brief_resolvers.py`); each kind keeps its own access rule.
-    app.state.case_brief = CaseBriefService(
-        case_brief_store,
-        title_resolvers(
-            trends=trend_store,
-            patterns=patterns_store,
-            judgements=judgements_store,
-            graph=graph,
-            investigations=investigations,
-        ),
+    brief_titles = title_resolvers(
+        trends=trend_store,
+        patterns=patterns_store,
+        judgements=judgements_store,
+        graph=graph,
+        investigations=investigations,
     )
+    app.state.case_brief = CaseBriefService(case_brief_store, brief_titles)
+    # R97 (FS5): a question's dossiers resolve through the assessments, each as its reader may read
+    # it, until FS2's dossier store lands (R97 Decision 3: an assessment becomes a dossier, its id
+    # kept).
+    app.state.case_purpose = CasePurposeService(case_purpose_store, brief_titles["assessment"])
     # ADR-090: the ontology in force is `default.yaml` plus every proposal, composed here and after
     # each proposal and decision, in place, so every service holding `ontology` sees it.
     app.state.link_types = LinkTypeService(
@@ -1657,6 +1684,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.run_orders = run_order_store
     app.state.dataset_loads = dataset_load_store
     app.state.board_items = board_item_store
+    app.state.submissions = submission_store
     app.state.promotions = promotion_store
     app.state.extraction_candidates = extraction_candidates
     app.state.model = model
@@ -1897,6 +1925,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.dataset_loads = None
         await board_item_store.close()
         app.state.board_items = None
+        await submission_store.close()
+        app.state.submissions = None
         await promotion_store.close()
         app.state.promotions = None
         # Every case's level check reads it (its packs, ADR-126 Amendment 2): a closed store left
@@ -1910,6 +1940,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.org_units = None
         await org_units.close()
         await case_brief_store.close()
+        await case_purpose_store.close()
         await link_changes_store.close()
         await link_type_store.close()
         await gaps_store.close()
@@ -2172,6 +2203,19 @@ def get_case_views(request: Request) -> CaseViewStore:
 
 
 CaseViewsDep = Annotated[CaseViewStore, Depends(get_case_views)]
+
+
+def get_submissions(request: Request) -> SubmissionStore:
+    """R94 (FS1). The lifespan sets the Postgres store; a test app with no lifespan gets an
+    in-memory one."""
+    store = getattr(request.app.state, "submissions", None)
+    if store is None:
+        store = InMemorySubmissionStore()
+        request.app.state.submissions = store
+    return store
+
+
+SubmissionsDep = Annotated[SubmissionStore, Depends(get_submissions)]
 
 
 def get_board_items(request: Request) -> BoardItemStore:
@@ -2691,6 +2735,20 @@ def get_case_brief(request: Request) -> CaseBriefService:
     return request.app.state.case_brief  # type: ignore[no-any-return]
 
 
+async def _no_dossier(case_id: str, dossier_id: str, reader: Principal) -> str | None:
+    return None
+
+
+def get_case_purpose(request: Request) -> CasePurposeService:
+    """R97 (FS5). The lifespan sets the Postgres store; a test app with no lifespan gets an
+    in-memory one whose dossiers no one may read (it refuses what it cannot check)."""
+    service = getattr(request.app.state, "case_purpose", None)
+    if service is None:
+        service = CasePurposeService(InMemoryCasePurposes(), _no_dossier)
+        request.app.state.case_purpose = service
+    return service
+
+
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 PrincipalResolverDep = Annotated[PrincipalResolver, Depends(get_principal_resolver)]
 SitesDep = Annotated[SiteStore, Depends(get_sites)]
@@ -2831,6 +2889,7 @@ LinkNotesDep = Annotated[LinkNoteService, Depends(get_link_notes)]
 PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_places_shown)]
 OrgUnitsDep = Annotated[org_units_module.OrgUnits, Depends(get_org_units)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
+CasePurposeDep = Annotated[CasePurposeService, Depends(get_case_purpose)]
 
 
 def get_document_content(request: Request) -> DocumentContentService:
@@ -3834,6 +3893,15 @@ async def _resolution_link_handler(request: Request, exc: ResolutionLinkError) -
     )
 
 
+@app.exception_handler(CasePurposeError)
+async def _case_purpose_error_handler(request: Request, exc: CasePurposeError) -> JSONResponse:
+    """R97 (FS5): each refusal of the purpose carries its own status, code and sentence, as the
+    brief's. A dossier that does not exist and one the person may not read are one refusal."""
+    return JSONResponse(
+        status_code=exc.status_code, content={"error": exc.error, "detail": str(exc)}
+    )
+
+
 @app.exception_handler(CaseBriefError)
 async def _case_brief_error_handler(request: Request, exc: CaseBriefError) -> JSONResponse:
     """ADR-128 decision 3: each refusal of the brief carries its own status and code and a sentence
@@ -4538,6 +4606,10 @@ class CreateInvestigationInput(BaseModel):
     #: which reads as the POLE core model; a list, empty included, is a choice. An unknown pack is a
     #: 422.
     domains: list[DomainPack] | None = None
+    #: R97 (FS5): the case's optional purpose and questions, checked whole before the case is made
+    #: (`case_purpose.check_new`: each limit refused by name, never cut) and written with it.
+    purpose: str | None = None
+    questions: list[str] | None = None
 
 
 @app.post(
@@ -4551,6 +4623,7 @@ async def create_investigation(
     datasets: DatasetsDep,
     models: TargetModelsDep,
     audit: AuditDep,
+    case_purpose: CasePurposeDep,
     body: CreateInvestigationInput | None = None,
 ) -> Investigation:
     """Needs no grant: whoever creates a case is its first Author (ADR-052 §4). The name is
@@ -4570,6 +4643,9 @@ async def create_investigation(
     own = {d.id for d in await datasets.list_for(principal)}
     if not set(named) <= own:
         raise DatasetRefusedError("not every dataset is one of this unit's")
+    purpose = (body.purpose or "") if body is not None else ""
+    questions = list(body.questions or []) if body is not None else []
+    check_new(purpose, questions)  # R97: refused whole before the case exists
     # ADR-126 Amendment 2: a case reading a dataset with a live model takes its packs from the
     # model, so packs sent with it are not stored (they would only stand again were the model
     # gone, which it never is). They are kept for a dataset with no model yet (Amendment 3).
@@ -4585,6 +4661,12 @@ async def create_investigation(
         resolved_query={"dataset_ids": list(named)},
         result_cardinality=1,
     )
+    if purpose.strip() or questions:
+        # R97: the creator is the case's first Author, so the purpose is theirs to write. Checked
+        # whole above, so only the store failing here can leave the case made without its purpose
+        # (the FS5 review, S4): the case then answers 500 and its Author adds the purpose in Case
+        # settings; the case's own audit entry above records that it was made.
+        await case_purpose.start(investigation.id, principal, purpose, questions)
     return await with_derived_packs(investigation, datasets, models)
 
 
@@ -5399,6 +5481,7 @@ def get_boards(
     ontology: OntologyDep,
     scheme: HandlingSchemeDep,
     models: TargetModelsDep,
+    submissions: SubmissionsDep,
 ) -> Boards:
     return Boards(
         graph=graph,
@@ -5413,10 +5496,244 @@ def get_boards(
         case_types=getattr(request.app.state, "link_types", None),
         deployment_ceiling=_deployment_ceiling(request),
         analytics=getattr(request.app.state, "analytics", None),
+        submissions=submissions,
     )
 
 
 BoardsDep = Annotated[Boards, Depends(get_boards)]
+
+
+# --- R94 (FS1): submitted data --------------------------------------------------------------------
+# Each item drawn on a board is *Added*; another person verifies it, with a comment, or rejects it
+# with a reason; a holder of *Merge submitted data* sees the verified items of their unit's datasets
+# in Load data's queue and may reject one there (the merge itself, a load, is FC11's, which calls
+# the store's `merge` in the same act). The store holds the two-person rule per item. Every read and
+# write here reads the item's element through the graph as the caller (rule 3): an item the caller
+# may not read is the missing item's 404, word for word.
+
+_SUBMISSION_MISSING = {
+    "error": "submission_not_found",
+    "message": "There is no such submitted item.",
+}
+_SUBMISSION_STATUS = {
+    "own_item": 409,
+    "wrong_state": 409,
+    "exists": 409,
+    "words_required": 422,
+    "too_long": 422,
+}
+#: Verifying or rejecting on the case works the case, as drawing does (`_DRAWS`): the right, and
+#: `investigate`.
+_VERIFIES = [
+    Depends(require_right(Right.VERIFY_SUBMITTED)),
+    Depends(require_right(Right.INVESTIGATE)),
+]
+
+
+class SubmissionView(BaseModel):
+    item_id: str
+    kind: str
+    case_id: str
+    dataset_id: str
+    state: str
+    added_by: str
+    added_at: datetime
+    verified_by: str | None = None
+    verified_at: datetime | None = None
+    verified_comment: str | None = None
+    rejected_by: str | None = None
+    rejected_at: datetime | None = None
+    rejected_reason: str | None = None
+    merged_by: str | None = None
+    #: A token of the element's content as this reader read it; *Verify* sends it back.
+    content: str = ""
+    merged_at: datetime | None = None
+
+
+class VerifySubmissionBody(BaseModel):
+    comment: str = Field(max_length=4000)
+    #: The item's `content` as the verifier read it (the FS1 recheck 2, M-4).
+    content: str = Field(min_length=1, max_length=64)
+
+
+class RejectSubmissionBody(BaseModel):
+    reason: str = Field(max_length=4000)
+
+
+def _submission_view(held: Submission, item: BoardItem, content: str) -> SubmissionView:
+    fields = {
+        k: getattr(held, k) for k in SubmissionView.model_fields if k not in ("kind", "content")
+    }
+    return SubmissionView(kind=item.kind, content=content, **fields)
+
+
+def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
+    if refusal.code == "not_found":
+        return HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    return HTTPException(
+        status_code=_SUBMISSION_STATUS[refusal.code],
+        detail={"error": refusal.code, "message": str(refusal)},
+    )
+
+
+async def _readable_submission(
+    case_id: str, item_id: str, principal: Principal, boards: Boards, submissions: SubmissionStore
+) -> tuple[Submission, BoardItem, str]:
+    held = await submissions.get(item_id)
+    readable = (
+        await boards.readable_content(case_id, principal)
+        if held is not None and held.case_id == case_id
+        else {}
+    )
+    if held is None or item_id not in readable:
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    item, content = readable[item_id]
+    return held, item, content
+
+
+@app.get("/v1/investigations/{investigation_id}/submissions", dependencies=_READS_BOARDS)
+async def list_submissions_route(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    submissions: SubmissionsDep,
+) -> list[SubmissionView]:
+    """The case's submitted items and their states, those whose element the reader may read alone
+    (rule 3). `investigate` alone, as the board's promotions list: it is part of how additions
+    reach a dataset, so `read_cases` does not open it (the FS1 review, M3)."""
+    readable = await boards.readable_content(investigation.id, principal)
+    return [
+        _submission_view(s, *readable[s.item_id])
+        for s in await submissions.of_case(investigation.id)
+        if s.item_id in readable
+    ]
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/submissions/{item_id}/verify",
+    dependencies=_VERIFIES,
+)
+async def verify_submission_route(
+    item_id: str,
+    body: VerifySubmissionBody,
+    investigation: InvestigationEditorDep,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    submissions: SubmissionsDep,
+    audit: AuditDep,
+) -> SubmissionView:
+    """*Verify*: another person's item, with a comment (R94); Editor or above on the case (the
+    draft's question 1 (a))."""
+    _, item, content = await _readable_submission(
+        investigation.id, item_id, principal, boards, submissions
+    )
+    if body.content != content:
+        # The FS1 recheck 2, M-4: verified is what its verifier read. An edit landing after this
+        # read and before the store's write is sent back by the edit itself (S-B).
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "changed_since_read",
+                "message": "This item has changed since you opened it: read it again before "
+                "verifying it.",
+            },
+        )
+    try:
+        done = await submissions.verify(item_id, by=principal.id, comment=body.comment)
+    except SubmissionRefused as refusal:
+        raise _submission_refused(refusal) from refusal
+    await _audit_board(audit, principal, "submission_verified", investigation.id, item_id=item_id)
+    return _submission_view(done, item, content)
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/submissions/{item_id}/reject",
+    dependencies=_VERIFIES,
+)
+async def reject_submission_route(
+    item_id: str,
+    body: RejectSubmissionBody,
+    investigation: InvestigationEditorDep,
+    principal: PrincipalDep,
+    boards: BoardsDep,
+    submissions: SubmissionsDep,
+    audit: AuditDep,
+) -> SubmissionView:
+    """*Reject*: back to *Added* with its reason, by anyone but its adder (R94)."""
+    _, item, content = await _readable_submission(
+        investigation.id, item_id, principal, boards, submissions
+    )
+    try:
+        done = await submissions.reject(item_id, by=principal.id, reason=body.reason)
+    except SubmissionRefused as refusal:
+        raise _submission_refused(refusal) from refusal
+    await _audit_board(audit, principal, "submission_rejected", investigation.id, item_id=item_id)
+    return _submission_view(done, item, content)
+
+
+async def _queued(
+    principal: Principal,
+    investigations: InvestigationStore,
+    datasets: DatasetStore,
+    boards: Boards,
+    submissions: SubmissionStore,
+) -> list[tuple[Submission, BoardItem, str]]:
+    """The verified items of the cases the caller's own case list holds (the adapter's `list_for`:
+    under R90 a Data engineer works every case of their unit), each read through the graph as the
+    caller scoped to that case's datasets, as a case route reads them (`case_reads`; rule 3).
+    Nothing is filtered after retrieval."""
+    out: list[tuple[Submission, BoardItem, str]] = []
+    for case, _level in await investigations.list_for(principal):
+        verified = [held for held in await submissions.of_case(case.id) if held.state == "verified"]
+        if not verified:
+            continue
+        read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)
+        readable = await boards.readable_content(
+            case.id, principal.model_copy(update={"datasets": read})
+        )
+        out += [(held, *readable[held.item_id]) for held in verified if held.item_id in readable]
+    return sorted(out, key=lambda pair: (pair[0].verified_at or pair[0].added_at, pair[0].item_id))
+
+
+@app.get("/v1/submissions/queue", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
+async def submissions_queue_route(
+    principal: PrincipalDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    boards: BoardsDep,
+    submissions: SubmissionsDep,
+) -> list[SubmissionView]:
+    """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases."""
+    queued = await _queued(principal, investigations, datasets, boards, submissions)
+    return [_submission_view(held, item, content) for held, item, content in queued]
+
+
+@app.post(
+    "/v1/submissions/{item_id}/reject", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))]
+)
+async def reject_queued_submission_route(
+    item_id: str,
+    body: RejectSubmissionBody,
+    principal: PrincipalDep,
+    investigations: InvestigationsDep,
+    datasets: DatasetsDep,
+    boards: BoardsDep,
+    submissions: SubmissionsDep,
+    audit: AuditDep,
+) -> SubmissionView:
+    """A merger's *Reject* from the queue: back to *Added* with its reason (R94). An item not in
+    their queue is missing."""
+    found = await _queued(principal, investigations, datasets, boards, submissions)
+    queued = {held.item_id: (held, item, content) for held, item, content in found}
+    if item_id not in queued:
+        raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
+    held, item, content = queued[item_id]
+    try:
+        done = await submissions.reject(item_id, by=principal.id, reason=body.reason)
+    except SubmissionRefused as refusal:
+        raise _submission_refused(refusal) from refusal
+    await _audit_board(audit, principal, "submission_rejected", held.case_id, item_id=item_id)
+    return _submission_view(done, item, content)
 
 
 async def _audit_board(
@@ -6062,6 +6379,23 @@ async def _record_brief_edit(
         investigation_id,
         seq=await history.last_seq(investigation_id),
         label=BRIEF_EDITED,
+        principal=principal,
+        snapshot=False,
+    )
+
+
+async def _record_purpose_edit(
+    history: InvestigationHistoryStore, investigation_id: str, principal: Principal
+) -> None:
+    """One History step for a change to the case's purpose or questions (R97: "Each change is
+    recorded in the case's history"): fixed text, no snapshot, the case's latest sequence number,
+    as the brief's edit (`_record_brief_edit`)."""
+    await _record_history_step(
+        None,
+        history,
+        investigation_id,
+        seq=await history.last_seq(investigation_id),
+        label=PURPOSE_EDITED,
         principal=principal,
         snapshot=False,
     )
@@ -9124,6 +9458,164 @@ async def reject_email_candidate_route(
     )
     return RejectedResponse()
 
+
+
+# --- the case's purpose and questions (R97; FS5) -------------------------------------------------
+#
+# Read at Viewer by anyone who may read the case, every change at Author with `work_cases` (as the
+# brief's). The service's own docstring has the rules: rule 3 (a dossier the reader may not read is
+# not there), rule 5 (only `set_case_question_status_route` marks a question answered, naming its
+# dossiers), rule 2 (a limit is refused by name). Each change is audited by id, never by text, and
+# is one History step (`_record_purpose_edit`). The questions sit under `/purpose`: the case's
+# `/questions` are Ask & Chat's.
+
+
+async def _purpose_changed(
+    audit: AuditWriter,
+    history: InvestigationHistoryStore,
+    principal: Principal,
+    case_id: str,
+    action: str,
+    *,
+    step: bool = True,
+    **query: Any,
+) -> None:
+    """Audited by id; a History step unless `step=False`: an answer or a reopening names dossiers a
+    reader may not read, so, as the brief's attach and detach, it is no step every reader sees (the
+    FS5 review, M1)."""
+    await audit.record(
+        principal=principal,
+        action=action,
+        investigation_id=case_id,
+        resolved_query=query,
+        result_cardinality=1,
+    )
+    if step:
+        await _record_purpose_edit(history, case_id, principal)
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/purpose",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def get_case_purpose_route(
+    investigation: InvestigationViewerDep, principal: PrincipalDep, case_purpose: CasePurposeDep
+) -> CasePurpose:
+    """The purpose and questions as this reader may read them. Not audited, as the brief's read. A
+    case read, so it asks `investigate` before the case is looked for, as the brief's does (R100,
+    R103; ADR-112 Amendment 10): a Reports viewer is refused it by the right."""
+    return await case_purpose.read(investigation.id, principal)
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/purpose",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def set_case_purpose_route(
+    investigation: InvestigationAuthorDep,
+    body: PurposeTextBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Set or clear (an empty text) the case's purpose."""
+    held = await case_purpose.set_purpose(investigation.id, principal, body.text)
+    await _purpose_changed(audit, history, principal, investigation.id, "case_purpose_set")
+    return held
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/purpose/questions",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def add_case_question_route(
+    investigation: InvestigationAuthorDep,
+    body: PurposeTextBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Add a question, open; a 21st is 409 `too_many_questions`."""
+    held = await case_purpose.add_question(investigation.id, principal, body.text)
+    await _purpose_changed(
+        audit, history, principal, investigation.id, "case_question_add",
+        question_id=held.questions[-1].id,
+    )  # fmt: skip
+    return held
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def edit_case_question_route(
+    investigation: InvestigationAuthorDep,
+    question_id: str,
+    body: PurposeTextBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """New words for a question; its answer stays."""
+    held = await case_purpose.edit_question(investigation.id, question_id, principal, body.text)
+    await _purpose_changed(
+        audit, history, principal, investigation.id, "case_question_edit", question_id=question_id
+    )
+    return held
+
+
+@app.delete(
+    "/v1/investigations/{investigation_id}/purpose/questions/{question_id}",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def remove_case_question_route(
+    investigation: InvestigationAuthorDep,
+    question_id: str,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Remove a question, with its answer."""
+    held = await case_purpose.remove_question(investigation.id, question_id, principal)
+    await _purpose_changed(
+        audit, history, principal, investigation.id, "case_question_remove", question_id=question_id
+    )
+    return held
+
+
+@app.put(
+    "/v1/investigations/{investigation_id}/purpose/questions/{question_id}/status",
+    dependencies=[Depends(require_right(Right.WORK_CASES))],
+)
+async def set_case_question_status_route(
+    investigation: InvestigationAuthorDep,
+    question_id: str,
+    body: QuestionStatusBody,
+    principal: PrincipalDep,
+    case_purpose: CasePurposeDep,
+    history: HistoryDep,
+    audit: AuditDep,
+) -> CasePurpose:
+    """Rule 5: the one route that marks a question answered, a person's request naming the dossiers
+    that answer it (each one this person may read in this case: rule 3), or opens it again. No model
+    path reaches it (`test_case_purpose_status.py`)."""
+    if body.status == "answered":
+        held = await case_purpose.answer(investigation.id, question_id, principal, body.dossiers)
+        action = "case_question_answered"
+    else:
+        if body.dossiers:
+            raise DossiersWithOpenError
+        held = await case_purpose.reopen(investigation.id, question_id, principal)
+        action = "case_question_reopened"
+    await _purpose_changed(
+        audit, history, principal, investigation.id, action, step=False, question_id=question_id
+    )
+    return held
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #

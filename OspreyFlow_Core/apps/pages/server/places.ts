@@ -231,7 +231,10 @@ export function placesInFrame(settings: PlacesSettings): RequestHandler {
         const width = tree !== undefined && (tree as { layout?: string }).layout === undefined ? { frameWidth: "full" } : {};
         // FE2: the case's own navigation offers only the pages the reader's rights open (R54), the rights read here.
         const bar = (opts as { caseBar?: { tabs?: CaseTabs } }).caseBar;
-        if (bar?.tabs !== undefined) (opts as { caseBar: { tabs: CaseTabs } }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights) };
+        // R121: Ask and the case's search ask investigate; a reader known not to hold it is offered neither (the navigation then searches
+        // their cases). Rights unread: both stay, and each page says.
+        const lacksInvestigate = rights !== null && !rights.has("investigate");
+        if (bar?.tabs !== undefined) (opts as { caseBar: object }).caseBar = { ...bar, tabs: caseTabsForRights(bar.tabs, rights), ...(lacksInvestigate ? { askOffered: false, searchOffered: false } : {}) };
         render(view, places === undefined ? { ...(opts as object), ...width } : { ...(opts as object), ...width, framePlaces: places }, cb);
       })().catch(next);
     }) as typeof res.render;

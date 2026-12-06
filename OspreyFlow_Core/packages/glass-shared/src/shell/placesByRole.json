@@ -29,8 +29,10 @@
     "remove_case",
     "resolve_entities",
     "run_analysis",
+    "submit_data",
     "trace_ownership",
     "triage_alerts",
+    "verify_submitted",
     "work_cases"
    ],
    "places": [
@@ -67,6 +69,7 @@
     "investigate",
     "load_screening_lists",
     "merge_datasets",
+    "merge_submitted",
     "operate_schedules",
     "propose_link_type",
     "publish_pipelines",
@@ -438,6 +441,16 @@
     "merge_drawn_dataset"
    ]
   },
+  "right:merge_submitted": {
+   "rights": [
+    "merge_submitted"
+   ],
+   "places": [],
+   "answered_hidden": [
+    "reject_queued_submission_route",
+    "submissions_queue_route"
+   ]
+  },
   "right:operate_schedules": {
    "rights": [
     "operate_schedules"
@@ -638,6 +651,13 @@
     "read_pipeline_owned_externally"
    ]
   },
+  "right:submit_data": {
+   "rights": [
+    "submit_data"
+   ],
+   "places": [],
+   "answered_hidden": []
+  },
   "right:trace_ownership": {
    "rights": [
     "trace_ownership"
@@ -663,6 +683,13 @@
     "preview_studio_recipe_graph",
     "verify_studio_recipe"
    ]
+  },
+  "right:verify_submitted": {
+   "rights": [
+    "verify_submitted"
+   ],
+   "places": [],
+   "answered_hidden": []
   },
   "right:work_cases": {
    "rights": [
@@ -744,6 +771,7 @@
     "load_screening_lists",
     "manage_strength_influencers",
     "merge_datasets",
+    "merge_submitted",
     "operate_schedules",
     "promote_to_dataset",
     "propose_link_type",
@@ -762,9 +790,11 @@
     "run_analysis",
     "run_pipelines",
     "schedule_pipelines",
+    "submit_data",
     "trace_ownership",
     "triage_alerts",
     "verify_pipelines",
+    "verify_submitted",
     "work_cases"
    ],
    "places": [

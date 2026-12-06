@@ -846,6 +846,10 @@ def labels_problems(data: dict[str, Any]) -> list[str]:
 
 #: R86 (5 December 2026): a field of `CreateInvestigationInput` the route reads only to refuse, which the page never sends.
 REFUSED_ONLY = {"new_dataset_name"}
+#: R97 (FS5): New case's purpose and questions, which the route takes and checks; the page's form adds
+#: them in FE11 (Case settings and New case: the purpose and questions form). Named here, not left
+#: silent: each must still be a field of the route's body, or this exception is stale.
+FE11_ADDS = {"purpose", "questions"}
 
 
 def new_case_census_problems(data: dict[str, Any]) -> list[str]:
@@ -874,8 +878,10 @@ def new_case_census_problems(data: dict[str, Any]) -> list[str]:
     body = model_fields(data["app"], "CreateInvestigationInput")
     if sent is None or body is None:
         found.append("the page's CREATE_FIELDS or the route's CreateInvestigationInput is missing")
-    elif sorted(names(sent.group(1))) != sorted(set(body[0]) - REFUSED_ONLY):
+    elif sorted(names(sent.group(1))) != sorted(set(body[0]) - REFUSED_ONLY - FE11_ADDS):
         found.append(f"the page sends {names(sent.group(1))}, but CreateInvestigationInput holds {body[0]}")
+    for field in sorted(FE11_ADDS - set(body[0] if body else [])):
+        found.append(f"FE11_ADDS names {field}, which CreateInvestigationInput no longer holds")
     # R86: the field the route reads only to refuse is still there, and still said so; once it goes, so does this exception.
     for field in sorted(REFUSED_ONLY & set(body[0] if body else [])):
         if f"`{field}` is still read only to refuse it" not in data["app"]:
@@ -1418,8 +1424,14 @@ PLANTS += [
         "the page's STATUSES",
     ),
     (
+        "an FE11 field gone from the create's body, its exception left standing",
+        _replace("app", "    purpose: str | None = None\n", ""),
+        new_case_census_problems,
+        "FE11_ADDS names purpose",
+    ),
+    (
         "a label added to the route's fixed labels",
-        lambda d: d.update(history_labels=d["history_labels"].replace("        BRIEF_EDITED,\n    }", "        BRIEF_EDITED,\n        BRANCHED,\n    }").replace('CHANGED = "Changed"', 'CHANGED = "Changed"\nBRANCHED = "Branched"')),
+        lambda d: d.update(history_labels=d["history_labels"].replace("        PURPOSE_EDITED,\n    }", "        PURPOSE_EDITED,\n        BRANCHED,\n    }").replace('CHANGED = "Changed"', 'CHANGED = "Changed"\nBRANCHED = "Branched"')),
         labels_problems,
         "casesWords.ts's HISTORY_LABELS",
     ),
@@ -1427,7 +1439,7 @@ PLANTS += [
     ("a label dropped from the fixture", _replace("fixture", '"Edited the brief", ', ""), labels_problems, "casesConduit.ts's SHOWN_LABELS"),
     (
         "a label added to the route's not-restorable set",
-        _replace("history_labels", "NOT_RESTORABLE = frozenset({BRIEF_EDITED})", "NOT_RESTORABLE = frozenset({BRIEF_EDITED, REMOVED})"),
+        _replace("history_labels", "NOT_RESTORABLE = frozenset({BRIEF_EDITED, PURPOSE_EDITED})", "NOT_RESTORABLE = frozenset({BRIEF_EDITED, PURPOSE_EDITED, REMOVED})"),
         labels_problems,
         "casesConduit.ts's NOT_RESTORABLE",
     ),

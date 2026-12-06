@@ -10,7 +10,7 @@ export const RIGHT_GROUPS: { label: string; rights: string[] }[] = [
     label: "Investigation (the Glass)",
     rights: ["investigate", "edit_graph", "confirm_inferred", "extract_files", "resolve_entities", "record_assessment",
              "ask_model", "run_analysis", "propose_link_type", "manage_strength_influencers", "draw_on_boards",
-             "promote_to_dataset", "propose_types"],  // prettier-ignore
+             "promote_to_dataset", "propose_types", "submit_data", "verify_submitted"],  // prettier-ignore
   },
   {
     label: "Alerts and rules",
@@ -20,7 +20,8 @@ export const RIGHT_GROUPS: { label: string; rights: string[] }[] = [
   {
     label: "Ingest Studio",
     rights: ["edit_pipelines", "verify_pipelines", "publish_pipelines", "run_pipelines", "schedule_pipelines",
-             "add_ingest_files", "revert_loads", "edit_target_model", "review_promotions", "accept_types", "merge_datasets"],  // prettier-ignore
+             "add_ingest_files", "revert_loads", "edit_target_model", "review_promotions", "accept_types", "merge_datasets",
+             "merge_submitted"],  // prettier-ignore
   },
   { label: "Reporting", rights: ["read_reports", "read_report_feed", "read_data_feeds"] },
   // ADR-112 Amendment 11 (the 6 December prototype): the Maps group.

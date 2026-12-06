@@ -35,8 +35,10 @@
               "remove_case",
               "resolve_entities",
               "run_analysis",
+              "submit_data",
               "trace_ownership",
               "triage_alerts",
+              "verify_submitted",
               "work_cases"
             ]
           },
@@ -56,6 +58,7 @@
               "investigate",
               "load_screening_lists",
               "merge_datasets",
+              "merge_submitted",
               "operate_schedules",
               "propose_link_type",
               "publish_pipelines",
@@ -147,6 +150,7 @@
               "load_screening_lists",
               "manage_strength_influencers",
               "merge_datasets",
+              "merge_submitted",
               "operate_schedules",
               "promote_to_dataset",
               "propose_link_type",
@@ -165,9 +169,11 @@
               "run_analysis",
               "run_pipelines",
               "schedule_pipelines",
+              "submit_data",
               "trace_ownership",
               "triage_alerts",
               "verify_pipelines",
+              "verify_submitted",
               "work_cases"
             ]
           }

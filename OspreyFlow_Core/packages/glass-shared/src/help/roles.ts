@@ -63,6 +63,8 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   propose_link_type: "Propose a new type of link.",
   draw_on_boards: "Draw on a case's boards.",
   promote_to_dataset: "Propose a drawn item for the dataset.",
+  submit_data: "Submit what they add on a board, for others to check.",
+  verify_submitted: "Check another person's submitted data, with a comment, or send it back with a reason.",
   propose_types: "Propose a new entity type.",
   read_alert_queue: "See the alerts in a case's queue.",
   triage_alerts: "Claim, close and hand back alerts.",
@@ -86,6 +88,7 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   review_promotions: "Review items proposed for a dataset.",
   accept_types: "Accept a proposed type into a domain model.",
   merge_datasets: "Merge a drawn dataset into another.",
+  merge_submitted: "Merge checked data into its dataset, or send it back with a reason.",
   read_reports: "Read a case's figures and the dashboards.",
   read_report_feed: "Download a case's figures for a dashboard.",
   read_data_feeds: "See the data feeds a case's pipelines send.",
@@ -110,6 +113,9 @@ const RIGHT_NAMES: Partial<Record<Right, string>> = {
   manage_organisation: "Manage the organisation",
   // The 6 December prototype's names (WP part A, M3): the maps an administrator manages.
   manage_geospatial: "Manage maps",
+  // R94's own names for them.
+  verify_submitted: "Verify submitted data",
+  merge_submitted: "Merge submitted data",
 };
 
 /** A right's name in words: `review_promotions` reads "Review promotions". Admin's labels take it from

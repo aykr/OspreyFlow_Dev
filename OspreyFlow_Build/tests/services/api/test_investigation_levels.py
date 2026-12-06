@@ -58,6 +58,11 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/boards/{board_id}/pictures"): V,
     ("GET", P + "/boards/{board_id}/nodes/{node_id}/picture"): V,
     ("GET", P + "/drawn-watches"): V,
+    # R94 (FS1): a case's submitted items are read at Viewer; verifying or rejecting one there is
+    # Editor's (the draft ADR-143 Amendment 10, question 1 (a)).
+    ("GET", P + "/submissions"): V,
+    ("POST", P + "/submissions/{item_id}/verify"): E,
+    ("POST", P + "/submissions/{item_id}/reject"): E,
     # ADR-143 decision 8 (L3.4): promoting is the case's Author's (ADR-112 Amendment 4, I12, with
     # promote_to_dataset); the board's own promotions are read at Viewer.
     ("GET", P + "/boards/{board_id}/promotion-sheet"): A,
@@ -115,6 +120,14 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("PUT", P + "/brief/requirements/{requirement_id}/status"): A,
     ("POST", P + "/brief/requirements/{requirement_id}/attachments"): A,
     ("DELETE", P + "/brief/requirements/{requirement_id}/attachments/{kind}/{attachment_id}"): A,
+    # The case's purpose and questions (R97, FS5): anyone who may read the case reads them; its
+    # Author changes them.
+    ("GET", P + "/purpose"): V,
+    ("PUT", P + "/purpose"): A,
+    ("POST", P + "/purpose/questions"): A,
+    ("PUT", P + "/purpose/questions/{question_id}"): A,
+    ("DELETE", P + "/purpose/questions/{question_id}"): A,
+    ("PUT", P + "/purpose/questions/{question_id}/status"): A,
     # Changing a link (ADR-080) changes the case; reading a link's history is a read of it.
     ("POST", P + "/links/{edge_id}/change"): E,
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change

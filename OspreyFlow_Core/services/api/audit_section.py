@@ -150,6 +150,10 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "merge_layer",
         "cancel_layer_merge",
         "delete_layer",
+        # R94 (FS1): a submitted item verified on its case, or rejected there or from Load data's
+        # queue, back to Added.
+        "submission_verified",
+        "submission_rejected",
     ),
     "types": (
         "link_type_propose",
@@ -289,6 +293,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     "analytics_near_incidents", "analytics_seen_together", "case_brief_add_requirement",
     "case_brief_attach", "case_brief_detach", "case_brief_edit_requirement",
     "case_brief_remove_requirement", "case_brief_set_priority", "case_brief_set_status",
+    # R97 (FS5): the case's purpose and questions, with the brief's.
+    "case_purpose_set", "case_question_add", "case_question_edit", "case_question_remove",
+    "case_question_answered", "case_question_reopened",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
     "embedded_dashboard_guest_token", "expand", "expand_preview",

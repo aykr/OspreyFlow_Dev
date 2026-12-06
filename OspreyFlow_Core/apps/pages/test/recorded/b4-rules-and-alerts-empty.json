@@ -101,7 +101,9 @@
           "run_analysis",
           "work_cases",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "submit_data",
+          "verify_submitted"
         ]
       }
     },

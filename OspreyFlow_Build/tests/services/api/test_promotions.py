@@ -33,6 +33,7 @@ What a mistake here would do, and the case that catches it (each red by its plan
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -40,21 +41,23 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from ports.graph import DatasetFootprint, PromotionReverted
-from schemas.dataset_model import HomeCase
-from schemas.domain import Principal
 from services.api import promotions as promotions_module
 from services.api.app import app
 from services.api.datasets import COMPOSITE, Dataset
 from services.api.investigations import AccessLevel
 from services.api.promotion_store import InMemoryPromotionStore
 from services.api.promotions import Promotions
+from services.api.submissions import PROMOTED, InMemorySubmissionStore
+
+from ports.graph import DatasetFootprint, PromotionReverted
+from schemas.dataset_model import HomeCase
+from schemas.domain import Principal
 
 from .test_boards import (
-    B,
-    K,
     PEOPLE,
     UNIT,
+    B,
+    K,
     _as,
     _board,
     _carol_sees_it_from_b,
@@ -77,8 +80,21 @@ PEOPLE.update(
 )
 
 
+class _InFlight(InMemorySubmissionStore):
+    """The old flow's world since R127 (Q2): the old promotion route serves only what was in flight
+    when submitted data began, so every item drawn in these tests is made as the migration made the
+    items held then (`migrated`). A test about the closed route sets a plain store of its own
+    (`test_r127_q2_the_old_route_is_closed_to_an_item_drawn_after_fs1_and_open_to_one_in_flight`)."""
+
+    async def add(self, item_id: str, *, case_id: str, dataset_id: str, by: str) -> Any:
+        made = await super().add(item_id, case_id=case_id, dataset_id=dataset_id, by=by)
+        self.items[item_id] = replace(made, migrated=True)
+        return self.items[item_id]
+
+
 @pytest.fixture
 def pw(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:  # noqa: F811
+    monkeypatch.setattr(app.state, "submissions", _InFlight(), raising=False)
     cases, datasets = world.cases, world.datasets
     cases.seed(HOME, {"dana": AccessLevel.AUTHOR, "erin": AccessLevel.AUTHOR,
                       "sam": AccessLevel.AUTHOR})  # fmt: skip
@@ -403,6 +419,95 @@ def test_under_review_nothing_is_readable_outside_the_case_until_a_second_person
     assert _carol_sees_it_from_b(made["element_id"])
     board_list = _as("alice").get(f"/v1/investigations/{K}/boards/{board}/promotions").json()
     assert board_list["promotions"][0]["status"] == "committed"
+
+
+def test_an_approved_promotion_takes_its_items_out_of_the_merge_queue(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2 (the FS1 review): the old flow's load moves each item it writes to *Merged*, so the merge
+    queue no longer holds it and FC11's merge cannot load it twice. A drawn dataset's merge is a
+    promotion (trigger `drawn_merge`) and commits by the same step. Since R127 (Q2) the old flow
+    takes only what was in flight, so the items are the migration's (`_InFlight`)."""
+    subs = _InFlight()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    _policy(pw, "second_person_reviews")
+    board, made, link_item, _ = _drawn()
+    asyncio.run(subs.verify(made["item_id"], by="bob", comment="Matches the custody record"))
+    answer = _promote(board, made["item_id"], link_item)
+    assert answer.json()["status"] == "awaiting_review"
+    assert {subs.items[i].state for i in (made["item_id"], link_item)} == {"verified", "added"}
+    (listed,) = _studio("dana").json()["promotions"]
+    decided = _studio("dana", f"/{listed['id']}/decision", "post", approve=True)
+    assert decided.status_code == 200 and decided.json()["status"] == "committed"
+    assert {subs.items[i].state for i in (made["item_id"], link_item)} == {"merged"}
+    assert subs.items[made["item_id"]].merged_by == PROMOTED
+    assert _as("erin").get("/v1/submissions/queue").json() == []
+
+
+def test_the_switch_for_new_items_promotes_them_open_and_refuses_them_closed(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M2 (the FS1 review) and the owner's Q2: whether the old promotion flow takes an item drawn
+    after submitted data began is one switch, `submissions.NEW_ITEMS_MAY_BE_PROMOTED`, read by one
+    check (`submissions.promotable`). Open (the shape before R127), such an item is promoted;
+    closed, it is refused in words and nothing is written, while an item held before (the
+    migration's) still goes."""
+    from services.api import submissions as submissions_module
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", True)
+    board = _board()
+    opened = _promote(board, _item(board)["item_id"])
+    assert opened.status_code == 201, opened.text
+
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    board = _board()
+    made = _item(board)
+    refused = _promote(board, made["item_id"])
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
+    assert "Verify and Merge" in refused.json()["detail"]
+    assert pw.graph.node(made["element_id"]).datasets == [pw.items.items[made["item_id"]].dataset_id]
+    subs.items[made["item_id"]] = replace(subs.items[made["item_id"]], migrated=True)
+    assert _promote(board, made["item_id"]).status_code == 201
+
+
+def test_r127_q2_the_old_route_is_closed_to_an_item_drawn_after_fs1_and_open_to_one_in_flight(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The owner's R127, Q2 (6 December 2026): the old promotion routes close for an item drawn
+    after FS1, which reaches a dataset by Verify and Merge, and stay open for what was already in
+    flight. As ruled, with no switch set by the test: an item drawn now is refused in words and
+    nothing is written; one held before submitted data began (the migration's) still goes; and a
+    promotion already awaiting review when the routes closed is decided, and committed, as
+    before."""
+    from services.api import submissions as submissions_module
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+
+    board = _board()
+    made = _item(board)
+    refused = _promote(board, made["item_id"])
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
+    layer = pw.items.items[made["item_id"]].dataset_id
+    assert pw.graph.node(made["element_id"]).datasets == [layer]
+
+    # In flight: an item held before submitted data began still goes by the old route.
+    subs.items[made["item_id"]] = replace(subs.items[made["item_id"]], migrated=True)
+    assert _promote(board, made["item_id"]).status_code == 201
+
+    # In flight: a promotion recorded before the routes closed, awaiting its review, is decided.
+    _policy(pw, "second_person_reviews")
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", True)
+    waiting = _board()
+    pending = _promote(waiting, _item(waiting)["item_id"])
+    assert pending.json()["status"] == "awaiting_review", pending.text
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    decided = _studio("dana", f"/{pending.json()['id']}/decision", "post", approve=True)
+    assert decided.status_code == 200 and decided.json()["status"] == "committed", decided.text
 
 
 def test_the_review_check_fails_with_the_commit_made_at_once(
@@ -893,6 +998,32 @@ def test_an_author_merges_a_removed_cases_layer_through_a_grant_that_ends_with_t
     assert reread.status_code == 403 and reread.json()["error"] == "no_open_grant"
 
 
+def test_a_closed_switch_refuses_a_layer_merge_of_new_items_and_keeps_the_grant(
+    pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The FS1 recheck, M-1: with the owner's Q2 switch closed, a removed case's layer merge is a
+    load like a promotion, so an item drawn after submitted data began is refused in words, nothing
+    is recorded, and the grant stays open for a merge of what may go. An item held before (the
+    migration's) still goes."""
+    from services.api import submissions as submissions_module
+
+    subs = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", subs, raising=False)
+    first, _ = _removed_with_items(pw)
+    grant = _as("dana").post(f"/v1/datasets/src/removed-cases/{K}/merge-sheet").json()["grant_id"]
+    monkeypatch.setattr(submissions_module, "NEW_ITEMS_MAY_BE_PROMOTED", False)
+    refused = _as("dana").post(f"/v1/datasets/src/layer-merges/{grant}",
+                               json={"item_ids": [first["item_id"]]})  # fmt: skip
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"] == "submit_instead"
+    assert not pw.store.records
+    assert _as("dana").get(f"/v1/datasets/src/layer-merges/{grant}").status_code == 200
+    subs.items[first["item_id"]] = replace(subs.items[first["item_id"]], migrated=True)
+    merged = _as("dana").post(f"/v1/datasets/src/layer-merges/{grant}",
+                              json={"item_ids": [first["item_id"]]})  # fmt: skip
+    assert merged.status_code == 201, merged.text
+
+
 def test_the_merge_grant_check_fails_with_the_grant_kept(
     pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1256,7 +1387,8 @@ async def test_reverting_a_promotion_leaves_the_items_in_the_layer_and_clears_th
 
     boards = get_boards(SimpleNamespace(app=app), stamping(pw.graph, registry=pw.datasets),
                         pw.views, pw.items, pw.datasets, app.state.ontology,
-                        app.state.handling_scheme, pw.models)  # type: ignore[arg-type]  # fmt: skip
+                        app.state.handling_scheme, pw.models,
+                        InMemorySubmissionStore())  # type: ignore[arg-type]  # fmt: skip
     from scripts.revert_promotion import revert_promotion  # the operator module's own core
 
     async def revert(record: Any) -> Any:

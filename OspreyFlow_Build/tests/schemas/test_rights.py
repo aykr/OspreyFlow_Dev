@@ -43,6 +43,9 @@ TABLE: dict[str, set[str]] = {
     "edit_target_model": {D},
     # ADR-112 Amendment 4 (D9): a promotion's second person, the developer.
     "review_promotions": {D},
+    # R94 (the draft ADR-112 Amendment 12): submitted data. The two-person rule is the submission
+    # store's, per item, so no pair is forbidden for these.
+    "submit_data": {A}, "verify_submitted": {A}, "merge_submitted": {D},
     # ADR-112 Amendment 8 (D12): the expert steps, granted singly by an administrator; no role.
     "write_sql_transforms": set(),
     # ADR-003 Amendment 2 (D13; rulings R6 and R22): the database commands view, granted singly; no role.
@@ -60,14 +63,15 @@ TABLE: dict[str, set[str]] = {
 }  # fmt: skip
 
 
-def test_there_are_fifty_six_rights_and_the_table_names_each_once() -> None:
+def test_there_are_fifty_nine_rights_and_the_table_names_each_once() -> None:
     """Fifty-two until L3.2 removed `branch_case` with its routes (ADR-144 Amendment 1); fifty-two
     again with `write_sql_transforms` (ADR-112 Amendment 8, phase 8); fifty-three with
     `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5); fifty-four with R90's
     `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9); fifty-five with
     C3's `manage_organisation` (the owner's ruling R101); fifty-six with `add_site_plans` (ADR-112
-    Amendment 11, WP part A)."""
-    assert len(Right) == 56
+    Amendment 11, WP part A); fifty-nine with R94's `submit_data`, `verify_submitted` and
+    `merge_submitted` (the draft ADR-112 Amendment 12)."""
+    assert len(Right) == 59
     assert set(TABLE) == {r.value for r in Right}
 
 
@@ -163,3 +167,12 @@ def test_the_administration_rights_are_the_a_rights() -> None:
     assert {r.value for r in ADMINISTRATION_RIGHTS} == {
         "administer_system", "manage_people", "manage_organisation", "manage_dashboards", "operate_schedules",
         "manage_ontology", "manage_geospatial", "read_audit", "read_export_ledger", "manage_models"}  # fmt: skip
+
+
+def test_r94_s_rights_are_named_as_r94_says_them() -> None:
+    """R94 names them *Submit data*, *Verify submitted data* and *Merge submitted data*: the last two are not their ids
+    with spaces, so `RIGHT_NAMES` holds them (its Glass copy is held to it by `test_people_section_words.py`)."""
+    from schemas.rights import right_name
+
+    assert [right_name(r) for r in (Right.SUBMIT_DATA, Right.VERIFY_SUBMITTED, Right.MERGE_SUBMITTED)] == [
+        "Submit data", "Verify submitted data", "Merge submitted data"]  # fmt: skip

@@ -119,6 +119,14 @@ ROUTE_RIGHTS = {
     "board_pictures": "investigate",
     "board_picture_file": "investigate",
     "list_drawn_watches": "investigate",
+    # R94 (FS1; the draft ADR-143 Amendment 10): each submitted item's state. Listing a case's is a
+    # case read; verifying or rejecting one there needs verify_submitted at Editor; Load data's
+    # queue of verified items, and rejecting one from it, need merge_submitted.
+    "list_submissions_route": "investigate",
+    "verify_submission_route": "verify_submitted",
+    "reject_submission_route": "verify_submitted",
+    "submissions_queue_route": "merge_submitted",
+    "reject_queued_submission_route": "merge_submitted",
     # ADR-143 decisions 8 and 10 (L3.4): promoting at the case's Author level with
     # promote_to_dataset; the Studio's Analyst promotions behind the dataset's gate and
     # review_promotions; a removed case's layer merged or deleted by one of the dataset's Authors
@@ -240,6 +248,13 @@ ROUTE_RIGHTS = {
     "remove_link_note_route": "edit_graph",
     # ADR-128 decision 3: the brief is read by anyone who may read the case, edited by its Author.
     "get_case_brief_route": "investigate",
+    # R97 (FS5): the case's purpose and questions, read as the brief is, changed by its Author.
+    "get_case_purpose_route": "investigate",
+    "set_case_purpose_route": "work_cases",
+    "add_case_question_route": "work_cases",
+    "edit_case_question_route": "work_cases",
+    "remove_case_question_route": "work_cases",
+    "set_case_question_status_route": "work_cases",
     "set_brief_priority_route": "work_cases",
     "add_brief_requirement_route": "work_cases",
     "edit_brief_requirement_route": "work_cases",
@@ -678,7 +693,10 @@ def test_every_right_guards_at_least_one_route() -> None:
                "propose_link_type",
                # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
                # no route names it: what it opens is by the case's level, not a route's right.
-               "read_cases"}  # fmt: skip
+               "read_cases",
+               # R94: `submit_data` guards the board's routes when FC8 moves them to it from
+               # `draw_on_boards` (the draft ADR-145 Amendment 23, question 3).
+               "submit_data"}  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet
 
