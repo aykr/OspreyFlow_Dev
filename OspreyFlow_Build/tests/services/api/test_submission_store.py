@@ -16,7 +16,12 @@ Each invariant and the case that fails without it:
   reads, case by case) (`test_a_cases_items_are_read_with_their_states`);
 - the refusals are in words, never a code alone, and an unknown item is said as one (`test_each_refusal_is_said_in_words`);
 - (Postgres) board items already in a deployment are migrated at the store's first start: a promoted one *Merged*, the rest
-  *Added* by their author, a withdrawn one not at all (`test_the_board_items_already_held_are_migrated`).
+  *Added* by their author, a withdrawn one not at all, each viewable by no one until its handlings are filled
+  (`test_the_board_items_already_held_are_migrated`);
+- (Postgres) a table made before the `handlings` column gains it, its rows unknown until filled
+  (`test_a_table_made_before_the_reader_filter_gains_its_column`).
+
+Who reads which submission (rule 3, in the store's query) is `test_submission_store_query.py`'s.
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -42,10 +47,17 @@ from services.api.submissions import (
 )
 
 from conduit_common.identity import new_id
+from ontology.handling import load_uk_le_scheme
+from schemas.domain import Handling, Principal
 
 CASE = "c-wharf"
 DS = "ds-quay"
 ADDER, VERIFIER, MERGER = "acct-adder", "acct-verifier", "acct-merger"
+SCHEME = load_uk_le_scheme()
+#: An element every reader below may view, and a reader of the case (who reads what is
+#: `test_submission_store_query.py`'s).
+SEEN = [Handling(classification="OFFICIAL", handling_code="P", owning_unit="unit-1", originator="unit-1")]
+READER = Principal(id="acct-reader", clearance="OFFICIAL", org_unit="unit-1")
 
 
 @contextlib.asynccontextmanager
@@ -82,7 +94,7 @@ async def store(request: pytest.FixtureRequest) -> AsyncIterator[SubmissionStore
 
 
 async def _added(store: SubmissionStore, item: str = "i-1", dataset: str = DS) -> None:
-    await store.add(item, case_id=CASE, dataset_id=dataset, by=ADDER)
+    await store.add(item, case_id=CASE, dataset_id=dataset, by=ADDER, handlings=SEEN)
 
 
 async def _refused(code: str, act: object) -> SubmissionRefused:
@@ -94,12 +106,12 @@ async def _refused(code: str, act: object) -> SubmissionRefused:
 
 async def test_an_added_item_is_added_by_its_adder(store: SubmissionStore) -> None:
     await _added(store)
-    held = await store.get("i-1")
+    held = await store.state_of("i-1")
     assert held is not None
     assert not held.migrated  # drawn after submitted data began (M2's switch)
     assert (held.state, held.added_by, held.case_id, held.dataset_id) == ("added", ADDER, CASE, DS)
     assert [(e.action, e.by) for e in await store.history("i-1")] == [("added", ADDER)]
-    await _refused("exists", store.add("i-1", case_id=CASE, dataset_id=DS, by=ADDER))
+    await _refused("exists", store.add("i-1", case_id=CASE, dataset_id=DS, by=ADDER, handlings=SEEN))
 
 
 async def test_verify_is_another_persons_with_a_comment(store: SubmissionStore) -> None:
@@ -108,7 +120,7 @@ async def test_verify_is_another_persons_with_a_comment(store: SubmissionStore) 
     for blank in ("", "   "):
         await _refused("words_required", store.verify("i-1", by=VERIFIER, comment=blank))
     await _refused("too_long", store.verify("i-1", by=VERIFIER, comment="x" * (COMMENT_MAX + 1)))
-    assert (await store.get("i-1")).state == "added"  # type: ignore[union-attr]
+    assert (await store.state_of("i-1")).state == "added"  # type: ignore[union-attr]
     done = await store.verify("i-1", by=VERIFIER, comment="  Matches the custody record  ")
     assert (done.state, done.verified_by, done.verified_comment) == ("verified", VERIFIER, "Matches the custody record")
     # Only from Added: a verified item is not verified again.
@@ -143,12 +155,12 @@ async def test_a_promotion_moves_its_items_to_merged(store: SubmissionStore) -> 
     moved = await store.promoted(["i-1", "i-2", "i-unknown"], by=MERGER, promotion_id="pr-1")
     assert moved == 2
     for item in ("i-1", "i-2"):
-        held = await store.get(item)
+        held = await store.state_of(item)
         assert held is not None
         assert (held.state, held.merged_by) == ("merged", PROMOTED)
         last = (await store.history(item))[-1]
         assert (last.action, last.by, last.words) == ("merged", MERGER, "Loaded by promotion pr-1")
-    assert [s.item_id for s in await store.of_case(CASE) if s.state == "verified"] == []
+    assert [s.item_id for s in await store.of_case(CASE, READER, SCHEME) if s.state == "verified"] == []
     await _refused("wrong_state", store.merge("i-2", by="acct-other"))
     # Promoted twice (a revert and a new promotion): nothing moves again.
     assert await store.promoted(["i-1"], by=MERGER, promotion_id="pr-2") == 0
@@ -162,7 +174,7 @@ async def test_an_item_changed_while_being_verified_is_sent_back(store: Submissi
     assert not await store.sent_back("i-1", by=ADDER, words="Changed while it was being verified")
     await store.verify("i-1", by=VERIFIER, comment="Checked")
     assert await store.sent_back("i-1", by=ADDER, words="Changed while it was being verified")
-    held = await store.get("i-1")
+    held = await store.state_of("i-1")
     assert held is not None
     assert (held.state, held.verified_by, held.verified_comment) == ("added", None, None)
     last = (await store.history("i-1"))[-1]
@@ -205,9 +217,9 @@ async def test_a_cases_items_are_read_with_their_states(store: SubmissionStore) 
     await _added(store, "i-3", dataset="ds-other")
     await store.verify("i-1", by=VERIFIER, comment="Checked")
     await store.verify("i-3", by=VERIFIER, comment="Checked")
-    held = {s.item_id: s.state for s in await store.of_case(CASE)}
+    held = {s.item_id: s.state for s in await store.of_case(CASE, READER, SCHEME)}
     assert held == {"i-1": "verified", "i-2": "added", "i-3": "verified"}
-    assert await store.of_case("c-another") == []
+    assert await store.of_case("c-another", READER, SCHEME) == []
 
 
 async def test_each_refusal_is_said_in_words(store: SubmissionStore) -> None:
@@ -237,13 +249,17 @@ async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
         await items.close()
     store = await PostgresSubmissionStore.connect(dsn)
     try:
-        open_ = await store.get("b-open")
-        promoted = await store.get("b-promoted")
+        open_ = await store.state_of("b-open")
+        promoted = await store.state_of("b-promoted")
         assert open_ is not None and (open_.state, open_.added_by) == ("added", ADDER)
         assert promoted is not None and promoted.state == "merged"
         # M2's switch reads this: an item held before submitted data began is the migration's.
         assert open_.migrated and promoted.migrated
-        assert await store.get("b-gone") is None
+        assert await store.state_of("b-gone") is None
+        # Their handlings are not known until the start-up fill reads their elements (rule 3: no
+        # reader sees them meanwhile).
+        assert await store.unfilled() == [("b-open", CASE), ("b-promoted", CASE)]
+        assert await store.get("b-open", READER, SCHEME) is None
     finally:
         await store.close()
     # A second start migrates nothing twice.
@@ -344,7 +360,7 @@ async def test_a_write_holds_to_the_verification_it_read(dsn: str) -> None:
         refused = await _refused("wrong_state", store.merge("i-1", by=MERGER))
         assert str(refused)
         store._held = original  # type: ignore[method-assign]
-        held = await store.get("i-1")
+        held = await store.state_of("i-1")
         assert held is not None and (held.state, held.verified_by) == ("verified", "acct-third")
         assert "merged" not in [e.action for e in await store.history("i-1")]
     finally:
@@ -388,7 +404,7 @@ async def test_an_item_given_its_submission_at_a_later_start_is_not_the_migratio
         await items.close()
     store = await PostgresSubmissionStore.connect(dsn)
     try:
-        late = await store.get("b-late")
+        late = await store.state_of("b-late")
         assert late is not None and (late.state, late.added_by) == ("added", ADDER)
         assert not late.migrated
     finally:
@@ -416,7 +432,37 @@ async def test_a_table_made_before_the_switch_gains_its_column(dsn: str) -> None
         await conn.close()
     store = await PostgresSubmissionStore.connect(dsn)
     try:
-        held = await store.get("i-old")
+        held = await store.state_of("i-old")
         assert held is not None and held.state == "added" and not held.migrated
+    finally:
+        await store.close()
+
+
+@pytest.mark.store
+async def test_a_table_made_before_the_reader_filter_gains_its_column(dsn: str) -> None:
+    """Review3's M1: a submission table made before its `handlings` column gains it at start, and a
+    row it held is viewable by no one until the start-up fill reads its element. Shown red by the
+    start-up ALTER removed (`b3subs/plants.py`)."""
+    made = await PostgresSubmissionStore.connect(dsn)
+    await made.close()
+    conn = await asyncpg.connect(dsn)
+    try:
+        await conn.execute("ALTER TABLE submission_states DROP COLUMN handlings")
+        await conn.execute(
+            "INSERT INTO submission_states (item_id, case_id, dataset_id, state, added_by, added_at) "
+            "VALUES ('i-old', $1, $2, 'added', $3, now())",
+            CASE,
+            DS,
+            ADDER,
+        )
+    finally:
+        await conn.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert await store.unfilled() == [("i-old", CASE)]
+        assert await store.get("i-old", READER, SCHEME) is None
+        assert await store.fill_handlings("i-old", SEEN)
+        held = await store.get("i-old", READER, SCHEME)
+        assert held is not None and held.state == "added"
     finally:
         await store.close()

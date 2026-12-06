@@ -12,7 +12,12 @@ its marking, as the adapter does), with the in-memory submission store:
   R90, a Data engineer's unit's cases) alone, and its merger may reject one (`test_the_queue_is_the_mergers_and_holds_their_units_verified_items`);
 - (rule 3) an item whose element the reader may not read is not listed, and acting on it is the missing item's 404, word for
   word (`test_an_item_the_reader_may_not_read_is_never_told`); nor is one in Load data's queue, to a merger of the case's
-  unit who may not read it (`test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read`).
+  unit who may not read it (`test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read`);
+- (review3's S1) a hidden item and a missing one take the same path, neither reading the graph
+  (`test_a_hidden_submission_and_a_missing_one_take_the_same_path`); (S2) the queue reads no case whose verified items the
+  merger may not view (`test_the_queue_reads_no_case_for_a_hidden_verified_item`);
+- (review3's M1) a drawn item's submission keeps its element's handling, and an edit's raised marking reaches it
+  (`test_a_drawn_items_handling_reaches_its_submission_and_an_edit_refreshes_it`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -374,3 +379,73 @@ def test_the_queue_never_tells_a_merger_of_an_item_they_may_not_read(
     refused = _as("olive").post(f"/v1/submissions/{secret}/reject", json={"reason": "x"})
     missing = _as("olive").post("/v1/submissions/no-such-item/reject", json={"reason": "x"})
     assert (refused.status_code, refused.json()) == (missing.status_code, missing.json()) == (404, {"detail": MISSING})
+
+
+def _graph_reads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Each case `Boards.readable_content` reads through the graph: the slow step a hidden submission
+    and a missing one must both skip, or both take (S1, S2)."""
+    from services.api.boards import Boards
+
+    reads: list[str] = []
+    real = Boards.readable_content
+
+    async def counted(self: Boards, case_id: str, principal: Principal) -> Any:
+        reads.append(case_id)
+        return await real(self, case_id, principal)
+
+    monkeypatch.setattr(Boards, "readable_content", counted)
+    return reads
+
+
+def test_a_hidden_submission_and_a_missing_one_take_the_same_path(
+    subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review3's S1: Verify and Reject on an item above Bob's clearance must not read the graph when
+    # a missing item does not, or the time taken tells it exists. The store's query refuses both alike.
+    secret = _drawn("alice", marking="OFFICIAL-SENSITIVE")
+    reads = _graph_reads(monkeypatch)
+    base = f"/v1/investigations/{K}/submissions"
+    for item in (secret, "no-such-item"):
+        before = len(reads)
+        for act, body in (("verify", {"comment": "x", "content": "none"}), ("reject", {"reason": "x"})):
+            answer = _as("bob").post(f"{base}/{item}/{act}", json=body)
+            assert (answer.status_code, answer.json()) == (404, {"detail": MISSING}), (item, act)
+        assert len(reads) == before, (item, reads)
+    # A submission Bob may view is read through the graph, the second line.
+    seen = _drawn()
+    _as("bob").post(f"{base}/{seen}/reject", json={"reason": "Wrong date"})
+    assert reads == [K]
+
+
+def test_the_queue_reads_no_case_for_a_hidden_verified_item(
+    subs: InMemorySubmissionStore, world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+) -> None:
+    # Review3's S2: a case whose only verified item Olive may not view is read as a case with none:
+    # the state and the reader's filter are in the store's one query, so no graph read follows.
+    monkeypatch.setitem(PEOPLE, "olive", OLIVE)
+    monkeypatch.setitem(world.cases.grants[K], "olive", AccessLevel.EDITOR)
+    secret = _drawn("alice", marking="OFFICIAL-SENSITIVE")
+    asyncio.run(subs.verify(secret, by="carol", comment="Matches the custody record"))
+    reads = _graph_reads(monkeypatch)
+    assert _as("olive").get("/v1/submissions/queue").json() == []
+    assert reads == []
+    assert [r["item_id"] for r in _as("erin").get("/v1/submissions/queue").json()] == [secret]
+    assert reads == [K]
+
+
+def test_a_drawn_items_handling_reaches_its_submission_and_an_edit_refreshes_it(
+    subs: InMemorySubmissionStore,
+) -> None:
+    # Review3's M1: the store's query filters on the element's handling as its adder wrote it, and as
+    # an edit raises it; until then Bob, cleared to OFFICIAL, would be given a row he may not view.
+    item = _drawn()
+    assert [h.classification for h in subs.handlings[item]] == ["OFFICIAL"]
+    raised = _as("alice").patch(f"/v1/investigations/{K}/board-items/{item}", json={"marking": "OFFICIAL-SENSITIVE"})
+    assert raised.status_code == 200, raised.text
+    assert [h.classification for h in subs.handlings[item]] == ["OFFICIAL-SENSITIVE"]
+    assert item not in [r["item_id"] for r in _as("bob").get(f"/v1/investigations/{K}/submissions").json()]
+    # A link, a "same as" and a picture are added with their own element's handling too.
+    board = _board()
+    one, two = _item(board), _item(board, label="Unknown female")
+    link = str(_link(board, one["element_id"], two["element_id"]).json()["item_id"])
+    assert [h.classification for h in subs.handlings[link]] == ["OFFICIAL"]
