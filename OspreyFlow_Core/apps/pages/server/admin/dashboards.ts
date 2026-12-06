@@ -28,7 +28,7 @@ import type { Request } from "express";
 import { entraRegistered, feedFreshness } from "@ospreyflow/glass-shared";
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
-import { ADMIN_DASHBOARDS_WORDS as W, identitiesOf, registeredOf } from "../views/adminDashboardsWords.js";
+import { ADMIN_DASHBOARDS_WORDS as W, identitiesOf, identityOf, registeredOf } from "../views/adminDashboardsWords.js";
 import type { Identity } from "../views/adminDashboardsWords.js";
 import { sentence } from "../views/adminDatasetsWords.js";
 import { refusalWords } from "../views/studioWords.js";
@@ -115,6 +115,8 @@ function tableView(req: Request, identities: Identity[]): SectionOutcome {
       clientId: d.clientId,
       accountId: d.accountId,
       readsAt: W.readsAt(d.clearance, d.unit),
+      casesRead: d.casesRead === null ? null : d.casesRead.length ? d.casesRead : null,
+      casesWords: d.casesRead === null ? W.casesElsewhere : W.casesNone,
       figures: fresh.text,
       failing: fresh.failing,
       remove: { href: `${DASHBOARDS_HREF}&remove=${encodeURIComponent(d.clientId)}`, words: W.removeLink(d.clientId) },
@@ -251,14 +253,16 @@ function casesOf(body: unknown): { value: string; text: string; checked: boolean
 /** A dashboard's page (ADR-052 Amendment 14, the owner's answer to the access lane's Q2 (c)): the cases of the unit it may pull, as
  * checkboxes ticked as the Conduit holds them, and Save. Another unit's dashboard, or one not held, is the route's 404: not there. */
 async function casesPage(conduit: Conduit, clientId: string, status = 200, problem?: string, ticked?: string[]): Promise<SectionOutcome> {
-  const reply = await ask(conduit, v1("admin", "dashboards", clientId, "cases"));
-  if (reply === undefined) return message(502, W.casesUnread);
-  if (reply.status === 401) return ended();
-  if (refused(reply)) return { kind: "not-found" };
+  // The dashboard itself, through the same unit gate as its cases (FE10: the hint names its unit and clearance).
+  const [one, reply] = await Promise.all([ask(conduit, v1("admin", "dashboards", clientId)), ask(conduit, v1("admin", "dashboards", clientId, "cases"))]);
+  if (reply === undefined || one === undefined) return message(502, W.casesUnread);
+  if (reply.status === 401 || one.status === 401) return ended();
+  if (refused(reply) || refused(one)) return { kind: "not-found" };
   const items = reply.status === 200 ? casesOf(reply.json) : undefined;
-  if (items === undefined) return message(502, W.casesUnread);
+  const dashboard = one.status === 200 ? identityOf(one.json) : undefined;
+  if (items === undefined || dashboard === undefined) return message(502, W.casesUnread);
   const shown = ticked === undefined ? items : items.map((i) => ({ ...i, checked: ticked.includes(i.value) }));
-  return page(status, problem ? `${W.errorPrefix} ${W.casesTitle(clientId)}` : W.casesTitle(clientId), { kind: "cases", clientId, items: shown, problem: problem ?? null }, true);
+  return page(status, problem ? `${W.errorPrefix} ${W.casesTitle(clientId)}` : W.casesTitle(clientId), { kind: "cases", clientId, items: shown, problem: problem ?? null, hint: W.casesHint(dashboard.unit, dashboard.clearance) }, true);
 }
 
 async function casesPost(req: Request, conduit: Conduit, body: Record<string, unknown>): Promise<SectionOutcome> {

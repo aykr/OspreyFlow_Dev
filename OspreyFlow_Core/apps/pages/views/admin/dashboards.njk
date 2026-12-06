@@ -20,10 +20,10 @@
 {% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
 {% endif %}<p>{{ words.intro }}</p>
 {% if view.rows | length %}{% set head = [] %}{% for c in words.columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}
-{% set rows = [] %}{% for d in view.rows %}{% set accountCell %}<span data-raw><code>{{ d.accountId }}</code></span>{% endset %}{% set removeCell %}<a href="{{ d.cases.href }}">{{ d.cases.words }}</a> <a href="{{ d.remove.href }}">{{ d.remove.words }}</a>{% endset %}{% set rows = (rows.push([{ text: d.clientId }, { html: accountCell }, { text: d.readsAt }, { text: d.figures }, { html: removeCell }]), rows) %}{% endfor %}
+{% set rows = [] %}{% for d in view.rows %}{% set accountCell %}<span data-raw><code>{{ d.accountId }}</code></span>{% endset %}{% set removeCell %}<a href="{{ d.cases.href }}">{{ d.cases.words }}</a> <a href="{{ d.remove.href }}">{{ d.remove.words }}</a>{% endset %}{% set readCell %}{% if d.casesRead %}{% for c in d.casesRead %}{{ c }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}{{ d.casesWords }}{% endif %}{% endset %}{% set rows = (rows.push([{ text: d.clientId }, { html: accountCell }, { text: d.readsAt }, { html: readCell }, { text: d.figures }, { html: removeCell }]), rows) %}{% endfor %}
 {{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% else %}<p>{{ words.noDashboards }}</p>
-{% endif %}<p><a href="{{ view.newHref }}">{{ words.registerLink }}</a></p>
+{% endif %}{{ button({ text: words.registerLink, href: view.newHref }) }}
 {% elif view.kind == "cases" %}
 {% if view.problem %}{{ errorSummary({ title: words.casesProblem, errors: [{ text: view.problem, href: "#case_ids" if view.items.length else none }] }) }}
 {% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
@@ -31,7 +31,7 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="cases">
 <input type="hidden" name="client" value="{{ view.clientId }}">
-{{ checkboxes({ name: "case_ids", id: "case_ids", legend: words.casesLegend, hint: words.casesHint, items: view.items, error: view.problem }) }}
+{{ checkboxes({ name: "case_ids", id: "case_ids", legend: words.casesLegend, hint: view.hint, items: view.items, error: view.problem }) }}
 {{ button({ text: words.casesSave }) }}
 </form>
 {% else %}<p>{{ words.noCases }}</p>
