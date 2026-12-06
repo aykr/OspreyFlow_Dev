@@ -14841,10 +14841,10 @@ async def register_dataset_source(
                 "classifications"
             ]  # fmt: skip
         )
-    # ADR-140 Amendment 28 (the conductor's ruling Q2): a code the registrant may not receive.
+    # ADR-140 Amendment 28 (ruling Q2, C-2237): a code the registrant could not read.
     code = body.handling.get("handling_code")
     if code is not None and code != "":
-        problems = problems + received_code_problems(code, principal)
+        problems = problems + received_code_problems(body.handling, principal, handling_scheme)
     if problems:
         return JSONResponse(  # type: ignore[return-value]
             status_code=422, content={"error": "source_marking_refused", "problems": problems}

@@ -174,18 +174,18 @@ def governance_marking_problems(
     none when it may: the marking's checks (ADR-140 Amendment 19), then the handling code's
     (Amendment 28), every problem told at once."""
     return _classification_problems(source, handling, principal, scheme, ceiling) + (
-        handling_code_problems(source, handling, principal)
+        handling_code_problems(source, handling, principal, scheme)
     )
 
 
 def handling_code_problems(
-    source: SourceTable, handling: dict[str, Any], principal: Principal
+    source: SourceTable, handling: dict[str, Any], principal: Principal, scheme: HandlingScheme
 ) -> list[str]:
     """ADR-140 Amendment 28: a governance edit never gives a source's rows a handling code the
-    person declaring it may not receive (they would mark rows they could not read, the clearance
-    check's own reason), and never removes the source's code (a loosening, as a lowered marking
-    is: the conductor's ruling S-R1). Only a code the edit changes is judged: one it keeps as the
-    source has it is not newly refused, as a marking left as it is is not."""
+    person declaring it could not read (the clearance check's own reason), and never removes the
+    source's code (a loosening, as a lowered marking is: the conductor's ruling S-R1). Only a code
+    the edit changes is judged, or one whose units the edit changes: a code kept as the source has
+    it, on the same units, is not newly refused, as a marking left as it is is not."""
     code = handling.get("handling_code")
     kept = source.handling.get("handling_code")
     if code is None or code == "":
@@ -195,19 +195,37 @@ def handling_code_problems(
             f"the handling code is left out, which would remove the source's code {kept}: an edit "
             "never removes a handling code"
         ]
-    if code == kept:
+    units = ("owning_unit", "originator")
+    if code == kept and all(handling.get(u) == source.handling.get(u) for u in units):
         return []
-    return received_code_problems(code, principal)
+    return received_code_problems(handling, principal, scheme)
 
 
-def received_code_problems(code: object, principal: Principal) -> list[str]:
-    """A handling code the person may not receive, in words (ADR-140 Amendment 28): the edit's
-    check, and the registration's (the conductor's ruling Q2)."""
-    if str(code) in (principal.receivable_handling_codes or []):
+def received_code_problems(
+    handling: dict[str, Any], principal: Principal, scheme: HandlingScheme
+) -> list[str]:
+    """A handling code the person could not read rows given, in words (ADR-140 Amendment 28, as
+    the conductor's C-2237 corrected it): judged as reading judges it
+    (`ontology.handling.principal_may_view`). A code the scheme does not hold is refused; an open
+    code (any dissemination but `restricted`: in UK-LE, P and C) is readable by anyone cleared, so
+    it passes; a restricted code must be one the person receives, with the rows' own unit (owning
+    unit or originator) theirs. The edit's check, and the registration's (the conductor's ruling
+    Q2)."""
+    code = str(handling.get("handling_code"))
+    held = scheme.handling_codes.get(code)
+    if held is None:
+        return [f"the handling code {code} is not one of the {scheme.name} handling scheme's codes"]
+    if held.dissemination != "restricted":
+        return []
+    if code in (principal.receivable_handling_codes or []) and principal.org_unit in (
+        handling.get("owning_unit"),
+        handling.get("originator"),
+    ):
         return []
     return [
-        f"the handling code {code} is not one you may receive: a source's rows are never given a "
-        "code the person declaring it could not read"
+        f"the handling code {code} is restricted to those who receive it, in the rows' own unit, "
+        "and you may not read rows given it: a source's rows are never given a code the person "
+        "declaring it could not read"
     ]
 
 
