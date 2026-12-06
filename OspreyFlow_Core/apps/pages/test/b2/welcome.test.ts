@@ -1,5 +1,5 @@
 /**
- * FC16: the Welcome page (0.7.5 group 4; the owner's ruling R100: "a Welcome page for a first sign-in, by role, reopened from Help";
+ * FC16: the Welcome page, at `/start` (`/welcome` is the signed-out front door's, ADR-115 decision 8) (0.7.5 group 4; the owner's ruling R100: "a Welcome page for a first sign-in, by role, reopened from Help";
  * the final prototype's `welcome`), with scripts off, against recorded answers built here.
  *
  * Which test fails if it is broken (rule 12):
@@ -52,7 +52,7 @@ const stepsOf = (html: string): { title: string; link: string; href: string | nu
 
 describe("the Welcome page (FC16)", () => {
   it("WE1: an analyst is welcomed by name, role, unit and clearance, with the prototype's three starting points; the page marks itself seen", async () => {
-    const page = await openPage("/welcome", { recording: rec(["analyst"]) });
+    const page = await openPage("/start", { recording: rec(["analyst"]) });
     expect(page.status).toBe(200);
     await checkPage(page);
     const d = doc(page.html);
@@ -70,7 +70,7 @@ describe("the Welcome page (FC16)", () => {
 
   it("WE2: each built-in role it welcomes is shown its own three starting points", async () => {
     for (const role of ["data_engineer", "reports_viewer", "osprey-admin"]) {
-      const page = await openPage("/welcome", { recording: rec([role]) });
+      const page = await openPage("/start", { recording: rec([role]) });
       expect(page.status, role).toBe(200);
       expect(stepsOf(page.html), role).toEqual(WELCOME_ROLES[role]!.steps.map((s) => ({ title: s.title, link: s.link, href: s.href })));
       expect(text(doc(page.html).querySelector("main .welcome-intro")), role).toContain(WELCOME_ROLES[role]!.name);
@@ -78,11 +78,11 @@ describe("the Welcome page (FC16)", () => {
   });
 
   it("WE3: a person holding two roles is shown both, each under its own heading; one holding none is told where to begin", async () => {
-    const both = await openPage("/welcome", { recording: rec(["data_engineer", "analyst"]) });
+    const both = await openPage("/start", { recording: rec(["data_engineer", "analyst"]) });
     const d = doc(both.html);
     expect(Array.from(d.querySelectorAll("main .welcome-role h3.welcome-role__heading")).map(text)).toEqual(["As an analyst", "As a data engineer"]);
     expect(d.querySelectorAll("main ol.welcome-steps > li")).toHaveLength(6);
-    const none = await openPage("/welcome", { recording: rec(["role:nothing"]) });
+    const none = await openPage("/start", { recording: rec(["role:nothing"]) });
     expect(none.status).toBe(200);
     expect(doc(none.html).querySelectorAll("main ol.welcome-steps > li")).toHaveLength(0);
     expect(text(doc(none.html).querySelector("main"))).toContain(WELCOME_WORDS.noRole);
@@ -106,7 +106,7 @@ describe("the Welcome page (FC16)", () => {
     const unseen: Answer = { request: "GET /v1/me/welcome", status: 200, body: { seen: false, seen_at: null } };
     const seen: Answer = { request: "GET /v1/me/welcome", status: 200, body: { seen: true, seen_at: "2026-12-01T09:00:00Z" } };
     const failing: Answer = { request: "GET /v1/me/welcome", status: 503, body: { error: "welcome_unavailable" } };
-    expect(await landing(unseen)).toBe("/welcome");
+    expect(await landing(unseen)).toBe("/start");
     expect(await landing(seen)).toBe("/");
     expect(await landing(failing)).toBe("/");
     expect(await landing({ ...unseen, body: { seen: "no" } })).toBe("/");
@@ -115,13 +115,13 @@ describe("the Welcome page (FC16)", () => {
     const ask = { async firstTime(): Promise<boolean> { asked += 1; return true; } };
     expect(await landingFor("/cases?case=c-1", "token", ask)).toBe("/cases?case=c-1");
     expect(asked).toBe(0);
-    expect(await landingFor("/", "token", ask)).toBe("/welcome");
+    expect(await landingFor("/", "token", ask)).toBe("/start");
     expect(await landingFor("/", "token", undefined)).toBe("/");
   });
 
   it("WE5: Help offers the Welcome page again", async () => {
     const help = await openPage("/help", { recording: { about: "FC16 Help.", answers: FRAME } });
-    const link = doc(help.html).querySelector('main a[href="/welcome"]');
+    const link = doc(help.html).querySelector('main a[href="/start"]');
     expect(text(link)).toBe(WELCOME_WORDS.helpLink);
   });
 });
