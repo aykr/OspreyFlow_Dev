@@ -92,16 +92,21 @@ describe("the map's \"the graph now\" mode (R68)", () => {
     expect(drawn.calls).toContain(MEMBERS);
   }, 30_000);
 
-  it("GM3: a reader without `investigate` sees the items, and is told in words which right draws the places", async () => {
+  it("GM3: a reader without `investigate` is told in words the right the graph's map needs, with the way Home and no items (R103)", async () => {
+    // R68 showed this reader the graph's items with no places. Since R103 (ADR-112 Amendment 10) the working set's members read asks
+    // `investigate` too, so there are no items to show: the page is the right page, as the map's choice of a view is (the G4 map fix).
     const page = await openPage(GRAPH_MAP, { recording: graphMapWorldNoInvestigate() });
-    expect(page.status).toBe(200);
+    expect(page.status).toBe(403);
     await checkPage(page);
     const d = doc(page.html);
-    const items = Array.from(d.querySelectorAll("#case-map-items tbody tr th")).map(words);
-    expect(items.sort()).toEqual([...DEPOTS, ...UNPLACED].sort());
-    expect(words(d.querySelector("#case-map-no-places"))).toContain("Investigate");
+    expect(mainText(page.html)).toContain("You need the right “Investigate” to open the case's map.");
+    expect(mainText(page.html)).toMatch(/ask an administrator/i);
+    expect(d.querySelector("#case-map-items")).toBeNull();
     expect(d.querySelector("#case-map-places")).toBeNull();
-    expect(page.text).not.toContain("You cannot see places on a map in this case");
+    const hrefs = Array.from(d.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs).toContain("/");
+    expect(hrefs.filter((href) => href.startsWith("/cases"))).toEqual([]);
+    expect(page.text).not.toMatch(/page not found/i);
   }, 30_000);
 
   it("GM4: refusals are the page of a path nothing serves; a failure is could not be read; a malformed `graph` is the 404", async () => {

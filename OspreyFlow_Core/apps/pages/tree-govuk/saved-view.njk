@@ -5,6 +5,7 @@
     the canvas region, which stays hidden without it, and draws the view at its saved places above the Matrix. No form; nothing writes.
     The words are `server/views/savedViewWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/problem.njk" import problem %}
 {#- One of the Matrix's two tables (slice GG2d): a caption saying how it is sorted and which rows are shown, each column's header a link
     that sorts the whole set by it (`aria-sort` on the sorted one), a row header for each row, and the row's place in the route's answer as
     `data-id` (never an id of the store's), then the page links. With scripts on, `modules/matrix.ts` makes it an ARIA grid. -#}
@@ -138,6 +139,9 @@
 {{ smallerViewForm(view.form, overCap, csrfToken) }}
 <p><a href="{{ view.form.backHref }}">{{ view.form.backWords }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>
 <div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
