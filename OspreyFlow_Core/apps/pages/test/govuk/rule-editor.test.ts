@@ -381,3 +381,51 @@ describe("the area drawn on a map, with scripts on (R113, part 4)", () => {
     expect((JSON.parse(doc(none.html).getElementById("page-data")?.textContent ?? "{}") as { basemap?: unknown }).basemap).toBeNull();
   });
 });
+
+describe("the pages review of 14:16 (ADR-146 Amendment 9)", () => {
+  const PATTERN_PAGE = `/rules?case=${CASE}&draft=rule-ed-2`;
+  const LISTED_RULE = (recording(REC).answers.find((a) => a.request === `GET ${R}`)?.body as Record<string, unknown>[])[0];
+  const PATTERN_WORLD = {
+    [`GET /v1/investigations/${CASE}/patterns`]: { patterns: [{ id: "sp-1", pattern_id: "pat-ring", version: 2, name: "Phone ring round Wing F", owner_id: "sub-writer", created_at: "2026-12-01T09:00:00Z", definition: { nodes: [], edges: [] } }] },
+    [`GET ${R}`]: [{ ...LISTED_RULE, id: "rule-ed-2", name: "The ring" }],
+    [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } },
+    [`POST ${R}/rule-ed-2/test`]: { rule_id: "rule-ed-2", version: 2, days: null, would_raise: 1, words: "The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor" },
+  };
+
+  it("RV1 (M3): a pattern is tested now, in its own words, never over a period", async () => {
+    const page = await openPage(PATTERN_PAGE, { recording: with_(PATTERN_WORLD) });
+    const buttons = Array.from(doc(page.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim());
+    expect(buttons).toContain("Test the pattern now");
+    expect(buttons).not.toContain("Test over the last 30 days");
+    const tested = await submit(page, { button: "Test the pattern now" }, {});
+    expect(tested.text).toContain("The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor");
+    expect(tested.text).not.toContain("Over the last 30 days");
+  });
+
+  it("RV2 (S3): a pattern over its cap is said in the refusal's own words, never as a breakdown to try again", async () => {
+    const refusal = { error: "rule_change_refused", message: "More than 200 nodes match “Phone ring round Wing F”; not alerted on in part." };
+    const rec: Recording = { answers: [{ request: `POST ${R}/rule-ed-2/test`, status: 409, body: refusal }, ...with_(PATTERN_WORLD).answers.filter((a) => a.request !== `POST ${R}/rule-ed-2/test`)] };
+    const page = await openPage(PATTERN_PAGE, { recording: rec });
+    const tested = await submit(page, { button: "Test the pattern now" }, {});
+    expect(tested.status).toBe(409);
+    expect(tested.text).toContain("not alerted on in part");
+    expect(tested.text).not.toContain("Try again");
+  });
+
+  it("RV3 (M5): the area page's map says what to do without it, in its own words, never the case map's table", async () => {
+    const page = await openPage(`${DRAFT}&link=at_location`, { recording: REC });
+    const data = JSON.parse(doc(page.html).getElementById("page-data")?.textContent ?? "{}") as { words?: Record<string, string> };
+    for (const key of ["noBasemap", "basemapNotBuilt", "mapFailed", "noWebgl"]) {
+      expect(data.words?.[key], key).toMatch(/Type the corners in the box below\.$/);
+      expect(data.words?.[key], key).not.toContain("table");
+    }
+  });
+
+  it("RV4 (S8, S9): a single place link is chosen already; A draft never runs. is a body paragraph", async () => {
+    const area = await openPage(`${DRAFT}&link=at_location`, { recording: REC });
+    expect((doc(area.html).querySelector("input[name=link_type][value=present_at]") as HTMLInputElement | null)?.checked).toBe(true);
+    const page = await openPage(DRAFT, { recording: REC });
+    const said = Array.from(doc(page.html).querySelectorAll("main p")).find((p) => (p.textContent ?? "").trim() === "A draft never runs.");
+    expect(said?.classList.contains("govuk-body")).toBe(true);
+  });
+});
