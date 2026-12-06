@@ -371,7 +371,11 @@ async def test_a_later_version_citing_a_hidden_item_never_hides_what_was_publish
     await service.close(CASE, dossier, PRIYA, "supported")
     second = await service.publish(CASE, dossier, PRIYA)
     assert [(p.dossier_id, p.version) for p in await service.published(CASE, OFFICIAL_READER)] == [(dossier, first.version)]
-    assert (await service.read_published(CASE, dossier, OFFICIAL_READER)).version == first.version
+    theirs = await service.read_published(CASE, dossier, OFFICIAL_READER)
+    assert theirs.version == first.version
+    # Re-check M-R1 (rules 3 and 7): the frozen read lists only the publications this reader may read, up to the version sent.
+    assert theirs.published == [first.version]
+    assert (await service.read_published(CASE, dossier, PRIYA)).published == [first.version, second.version]
     assert (await service.read_published(CASE, dossier, PRIYA)).version == second.version
     # The first withdrawn: nothing published is theirs, and the read is the one not-found answer for a dossier not theirs.
     await service.withdraw(CASE, dossier, first.version, PRIYA, "Superseded.")
@@ -379,6 +383,22 @@ async def test_a_later_version_citing_a_hidden_item_never_hides_what_was_publish
     with pytest.raises((DossierNotFoundError, NotPublishedError)) as refused:
         await service.read_published(CASE, dossier, OFFICIAL_READER)
     assert isinstance(refused.value, DossierNotFoundError)
+
+
+async def test_a_cited_dossiers_later_version_never_hides_it_in_a_publication() -> None:
+    """Re-check M-R2 (R131, the conductor's call): inside a publication, a cited dossier is shown when the version it pins is within
+    what this reader may read of it; a later version of the cited dossier that cites a hidden item does not hide it."""
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    cited = await _closed_dossier(service, "Vance runs the supply", "node-vance")
+    citing = await service.start(CASE, PRIYA, "The supply runs through the wing")
+    await service.cite(CASE, citing.id, PRIYA, cited, 4, "for", "")
+    await service.conclude(CASE, citing.id, PRIYA, "Yes.", "likely")
+    await service.close(CASE, citing.id, PRIYA, "supported")
+    await service.publish(CASE, citing.id, PRIYA)
+    await service.reopen(CASE, cited, PRIYA)
+    await service.add_item(CASE, cited, PRIYA, "node-source", "for", "")
+    (entry,) = (await service.read_published(CASE, citing.id, OFFICIAL_READER)).entries
+    assert (entry.kind, entry.ref, entry.version, entry.title) == ("dossier", cited, 4, "Vance runs the supply")
 
 
 async def test_a_withdrawal_needs_its_reason() -> None:
