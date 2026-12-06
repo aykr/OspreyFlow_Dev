@@ -573,10 +573,17 @@ class DossierStorage(Protocol):
         ...
 
 
-def _restoring(held: StoredVersion, then: StoredVersion | None) -> DossierContent:
+async def _restoring(
+    held: StoredVersion, then: StoredVersion | None, lookup: Lookup
+) -> DossierContent:
+    """An earlier version's content, brought back. Each dossier it cites is checked as a new
+    citation is, under the same lock: a restore never closes a loop (the FS2 review, M1)."""
     _open(held.content)
     if then is None:
         raise VersionNotFoundError
+    for entry in then.content.entries:
+        if entry.kind == "dossier":
+            await _check_citable(held.dossier_id, entry.ref, entry.version, lookup)
     return then.content
 
 
@@ -652,7 +659,7 @@ class InMemoryDossiers:
         self, case_id: str, dossier_id: str, version: int, by: str, at: datetime
     ) -> StoredVersion:
         async def make(held: StoredVersion, lookup: Lookup) -> tuple[DossierContent, int | None]:
-            return _restoring(held, await lookup(dossier_id, version)), version
+            return await _restoring(held, await lookup(dossier_id, version), lookup), version
 
         return await self._append(case_id, dossier_id, by, at, make)
 
@@ -925,7 +932,7 @@ class DossierStore:
         self, case_id: str, dossier_id: str, version: int, by: str, at: datetime
     ) -> StoredVersion:
         async def make(held: StoredVersion, lookup: Lookup) -> tuple[DossierContent, int | None]:
-            return _restoring(held, await lookup(dossier_id, version)), version
+            return await _restoring(held, await lookup(dossier_id, version), lookup), version
 
         return await self._append(case_id, dossier_id, by, at, make)
 
