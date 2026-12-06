@@ -43239,13 +43239,15 @@ as one not there. Two of its parts read past the item, and each is a decision re
 canvas snapshot, unfiltered (ADR-124 decision 8), and no per-step changes. The route asks the store
 for each step's label, time and one fact, whether its snapshot holds this item's id
 (`InvestigationHistoryStore.steps_holding`: `nodes @> [{"id": …}]`, no body read), and says the
-steps at which that changed: added to the canvas, taken off it. The caller may already see the item,
+steps at which that changed: added to the canvas, taken off it. A step's label is its shown label, as
+the history list gives it: a relabel's free text is "Changed", so it can never name another item. The caller may already see the item,
 so its membership tells them nothing of any other; a step with no snapshot (an edit to the brief) is
 left out, as it never changed the canvas.
 
 **Decision 2: the other cases the caller may open that hold the item — an information flow.** Among
 the cases `InvestigationStore.list_for` gives the caller (the cases they hold a level in, as every
-case list reads them), those whose working set stores the item's id (`held_among`, by id alone) are
+case list reads them), those whose working set stores the item's id (`WorkingSetService.canvas_stores_item`, over
+`held_among`, by id alone) are
 named, by name only. Why the caller learns nothing about cases they cannot open:
 - the cases are filtered to the caller's own before anything else is asked of them, so a case they
   cannot open is never asked whether it holds the item, and its answer can move nothing;
@@ -43267,6 +43269,13 @@ the caller joins nothing. No load, recipe, run or source id is sent, nor a sourc
 locator or excerpt hash (rule 7: documents are shown by title through the documents route alone);
 no account id (who confirmed it). Rule 5: a model-made item says it stays inferred until a person
 confirms it.
+
+**The three reads that take no reader are fenced.** `canvas_stores_item`, `steps_holding` and
+`RecipeRunStore.run_of_load` each answer for any case or load, with no principal, and are safe only
+behind the narrowing above. `services/api/item_provenance.py` is the one module that may name them
+(`tests/test_item_provenance_reads_confined.py`, shown red by a planted caller of each), so a later
+route that reached one directly, past the reader filter, turns a test red (the review of the route,
+S1).
 
 **Not covered yet: the dossiers that cite the item.** FS2's dossier store is not on this branch; the
 page names the part as not built. When it is built it needs its own rule 3 cases — a dossier the

@@ -119,7 +119,7 @@ class _WorkingSet(Protocol):
         self, investigation_id: str, principal: Principal, node_id: NodeId
     ) -> list[NodeId]: ...
 
-    async def holds(self, investigation_id: str, node_id: NodeId) -> bool: ...
+    async def canvas_stores_item(self, investigation_id: str, node_id: NodeId) -> bool: ...
 
 
 async def _loaded(
@@ -191,7 +191,7 @@ async def item_provenance(
     for case, _level in await cases.list_for(principal):
         if case.id == investigation_id:
             continue
-        if not await working_set.holds(case.id, item.id):
+        if not await working_set.canvas_stores_item(case.id, item.id):
             continue
         if len(others) == OTHER_CASES_MOST:
             limited = True

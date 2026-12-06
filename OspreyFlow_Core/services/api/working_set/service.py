@@ -1006,7 +1006,7 @@ class WorkingSetService:
             return []
         return sorted(n for n, cluster in clusters.items() if cluster == own and n != node_id)
 
-    async def holds(self, investigation_id: str, node_id: NodeId) -> bool:
+    async def canvas_stores_item(self, investigation_id: str, node_id: NodeId) -> bool:
         """FC4 (ADR-112 Amendment 15, decision 2): whether this case's working set stores
         `node_id`, by id alone. A caller asks it only of a case the reader may open, about an item
         the reader may see; the answer alone is never said for any other case."""
