@@ -132,7 +132,7 @@ async def _start(store: DossierStorage, case: str, hypothesis: str = "Ryan Vance
     return dossier
 
 
-def _plain(change):  # noqa: ANN001, ANN202 - a pure transition as the store's change
+def _plain(change):
     async def apply(content: DossierContent, _lookup: object) -> DossierContent:
         return change(content)
 
@@ -279,7 +279,7 @@ async def test_a_citation_is_pinned_and_never_a_loop(store: DossierStorage) -> N
     b = await _start(store, case, "Ryan Vance runs the handset supply")
     c = await _start(store, case, "Callum Vance throws the packages")
 
-    def cite(citing: str, cited: str, version: int):  # noqa: ANN202
+    def cite(citing: str, cited: str, version: int):
         return lambda content, look: with_citation(content, citing, _cite(cited, version), look)
 
     pinned = await store.change(case, a, PRIYA, NOW, cite(a, b, 1))  # A cites B at version 1
@@ -324,7 +324,7 @@ async def test_two_citations_made_together_cannot_close_a_loop(store: DossierSto
     b = await _start(store, case, "B")
 
     async def cite(citing: str, cited: str) -> bool:
-        async def change(content: DossierContent, look) -> DossierContent:  # noqa: ANN001
+        async def change(content: DossierContent, look) -> DossierContent:
             await asyncio.sleep(0)
             return await with_citation(content, citing, _cite(cited, 1), look)
 
