@@ -212,15 +212,18 @@ def section_problems(data: dict[str, Any]) -> list[str]:
 
 
 def key_path_problems(data: dict[str, Any]) -> list[str]:
-    """The map key's path (AD3s, O-A7 (a)), read in the module that carries it: the key field read in one place, sent once as
-    `{"key": key}` and in no other body, the session given fixed words only, nothing logged, and a redirect made from an id alone."""
+    """The map key's path (AD3s, O-A7 (a)), closed by the owner's R105 (ADR-147 Amendment 7: no key is entered here; the owner
+    enters it on the server): no key read from a form and none sent in any body, the form never passed on, the session given fixed
+    words only, nothing logged, and a redirect made from an id alone."""
     code = re.sub(r"//.*|/\*[\s\S]*?\*/", "", data["module"])
     found: list[str] = []
-    if len(re.findall(r"""field\(\s*req\.body\s*,\s*"key"\s*\)""", code)) != 1 or re.search(r"""req\.body\s*(?:\?\.)?\s*\[\s*["']key["']\s*\]|req\.body\.key\b""", code):
-        found.append("the key is not read from the form in exactly one place")
+    if re.search(r"""field\(\s*req\.body\s*,\s*"key"\s*\)|req\.body\s*(?:\?\.)?\s*\[\s*["']key["']\s*\]|req\.body\.key\b""", code):
+        found.append("a key is read from a form (R105: no key is entered here)")
     sends = re.findall(r"\bjson:\s*(.*?)\s*\}\);?\s*$", code, flags=re.MULTILINE)
-    if [s for s in sends if re.search(r"\bkey\b", s)] != ["{ key }"] or re.search(r"\bjson:\s*(?:req\.body|body)\b", code):
-        found.append('the key is not sent exactly once, as {"key": key}, or the form is passed on')
+    if [s for s in sends if re.search(r"\bkey\b", s)]:
+        found.append("a key is sent in a body (R105: no key is entered here)")
+    if re.search(r"\bjson:\s*(?:req\.body|body)\b", code):
+        found.append("the form is passed on")
     for assignment in re.findall(r"req\.session\.\w+\s*=\s*([^;]+);", code):
         if not assignment.strip().startswith("ADMIN_MAPS_WORDS."):
             found.append(f"the session is given something other than fixed words: {assignment.strip()!r}")
@@ -295,12 +298,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("Maps given another right", _replace("module", 'right: "manage_geospatial"', 'right: "administer_system"'), section_problems, "its right"),
     ("a key field read", _replace("words", 'const p = row["provider"];', 'const p = row["provider"];\n    const held = p["credential"];'), section_problems, "do not name"),
     ("a credential read for the form", _replace("words", 'credential_param: text(p["credential_param"]),', 'credential_param: text(p["credential"]),'), section_problems, "reads a key or a credential"),
-    ("the map key read twice",_replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key") ?? field(req.body, "key");'), key_path_problems, "exactly one place"),
-    ("the map form passed on", _replace("module", "json: { key }", "json: req.body"), key_path_problems, "form is passed on"),
-    ("a map key sent with an edit", _replace("module", "json: { provider } });", "json: { provider, key } });"), key_path_problems, "sent exactly once"),
-    ("the map key in the session", _replace("module", "req.session.mapsSaid = ADMIN_MAPS_WORDS.keySaid(", "req.session.mapsSaid = key + ADMIN_MAPS_WORDS.keySaid("), key_path_problems, "other than fixed words"),
-    ("the map key logged", _replace("module", 'const key = field(req.body, "key");', 'const key = field(req.body, "key");\n  console.info(key);'), key_path_problems, "logs"),
-    ("the map key in a redirect", _replace("module", "location: providerHref(", "location: `/admin?k=${key}` + providerHref("), key_path_problems, "other than the provider's id"),
+    ("a map key read again (R105)", _replace("module", "  return { kind: \"not-found\" };\n}\n\nexport const maps", "  const key = field(req.body, \"key\");\n  return { kind: \"not-found\" };\n}\n\nexport const maps"), key_path_problems, "read from a form"),
+    ("the map form passed on", _replace("module", "json: { provider } });", "json: req.body });"), key_path_problems, "form is passed on"),
+    ("a map key sent with an edit", _replace("module", "json: { provider } });", "json: { provider, key } });"), key_path_problems, "sent in a body"),
+    ("the form in the session", _replace("module", "req.session.mapsSaid = ADMIN_MAPS_WORDS.checkedAndAdded(", "req.session.mapsSaid = String(req.body) + ADMIN_MAPS_WORDS.checkedAndAdded("), key_path_problems, "other than fixed words"),
+    ("the form logged", _replace("module", "  const draft: AddDraft = {", "  console.info(req.body);\n  const draft: AddDraft = {"), key_path_problems, "logs"),
+    ("the form in a redirect", _replace("module", "location: providerHref(", "location: `/admin?k=${String(req.body)}` + providerHref("), key_path_problems, "other than the provider's id"),
     ("a provider walked", _replace("words", 'const p = row["provider"];', 'const p = row["provider"];\n    const all = Object.entries(p);'), section_problems, "walk of its properties"),
 ]
 

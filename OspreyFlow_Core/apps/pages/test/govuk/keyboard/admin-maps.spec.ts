@@ -21,9 +21,9 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 
-async function withMaps(run: (base: string) => Promise<void>): Promise<void> {
+async function withMaps(run: (base: string) => Promise<void>, more: Partial<Parameters<typeof mapsConduit>[0]> = {}): Promise<void> {
   const token = bearer();
-  const conduit = await mapsConduit({ readers: [{ token, rights: [MANAGE_GEOSPATIAL] }] });
+  const conduit = await mapsConduit({ readers: [{ token, rights: [MANAGE_GEOSPATIAL] }], ...more });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
@@ -112,21 +112,31 @@ test.describe("Admin › Maps with scripts on", () => {
     });
   });
 
-  test("MG20: by keyboard alone a key is set, the provider made the default, edited, and its key removed after its question", async ({ page }) => {
+  test("MG15: a tile server added from the approved list by keyboard alone: Add a base map by Enter, the server by the arrow keys, Add the tile server by Enter, the banner", async ({ page }) => {
+    const listed = { id: "listed-synthetic", label: "Listed tiles (synthetic)", kind: "raster", source: "https://tiles.listed.test/{z}/{x}/{y}.png", proxy: "required", attribution: "Listed Synthetic Ltd", licence: { id: "Listed-Terms-1", redistributable: false, client_scope: "per-deployment" } };
+    const other = { ...listed, id: "other-synthetic", label: "Other tiles (synthetic)", source: "https://tiles.other.test/{z}/{x}/{y}.png" };
+    await withMaps(async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}/admin?section=maps&add=1`);
+      await page.getByRole("radio", { name: /^Listed tiles \(synthetic\)/ }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: /^Other tiles \(synthetic\)/ })).toBeChecked();
+      await page.getByRole("button", { name: "Add the tile server", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps$`));
+      await expect(page.getByRole("alert")).toContainText("Other tiles (synthetic)");
+    }, { approvedServers: [listed, other] });
+  });
+
+  test("MG20: by keyboard alone the provider made the default, edited, and its key removed after its question; no key is entered here (R105)", async ({ page }) => {
     await withMaps(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=maps`);
       await page.getByRole("link", { name: "Hosted tiles (synthetic)", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=maps&provider=hosted-synthetic$`));
-      await page.locator("#key").focus();
-      await page.keyboard.type("sk-test-0000-synthetic");
-      // The button itself, by Tab and Enter: Enter in the field alone would submit a one-field form with no button at all.
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Replace the key", exact: true })).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert")).toContainText("the key is set");
-      await expect(page.locator("#key")).toHaveValue("");
+      // R105 (ADR-147 Amendment 7): the key was entered by the owner on the server; the page has no field for one.
+      await expect(page.locator("#key")).toHaveCount(0);
       await page.getByRole("button", { name: "Make this the default map", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("The map now opens on Hosted tiles (synthetic).");

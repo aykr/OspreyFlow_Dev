@@ -79,17 +79,12 @@
 {% if p.isDefault %}<p>{{ words.defaultMapSaid }}</p>
 {% elif p.ready %}<form method="post" action="{{ view.defaultAction }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-{{ button({ text: words.makeDefaultMap, kind: "secondary" }) }}
+{{ button({ text: words.makeDefaultMap }) }}
 </form>
 {% else %}<p>{{ words.defaultLater }}</p>
 {% endif %}{% if p.needsKey %}<h2>{{ words.keyPart }}</h2>
 <p>{% if p.keyState == "none" %}<strong>{{ words.keyNoneSaid }}</strong>{% elif p.keyState == "set" %}{{ words.keySetSaid }}{% else %}{{ p.key }}.{% endif %}</p>
-{% if p.offersKey %}<form method="post" action="{{ view.keyAction }}" autocomplete="off">
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-{{ passwordField({ name: "key", label: words.keyFieldLabel(p.keyState == "set"), hint: words.keyFieldHint, error: view.error }) }}
-{{ button({ text: words.keyButton(p.keyState == "set") }) }}
-</form>
-{% endif %}{% if p.keyState == "set" %}<p><a href="{{ view.removeKeyHref }}" aria-label="{{ words.removeKeyLabel(p.label) }}">{{ words.removeKeyWords }}</a></p>
+{% if p.keyState == "set" %}<p><a href="{{ view.removeKeyHref }}" aria-label="{{ words.removeKeyLabel(p.label) }}">{{ words.removeKeyWords }}</a></p>
 {% endif %}<p>{{ words.keyCommand(p.id) }}</p>
 {% endif %}<p><a href="{{ view.editHref }}" aria-label="{{ words.editLabel(p.label) }}">{{ words.editProvider }}</a></p>
 {% if p.isDefault %}<p>{{ words.defaultKept }}</p>
@@ -105,7 +100,8 @@
 </form>
 <p><a href="/admin?section=maps">{{ words.backToMaps }}</a></p>
 {% elif view.kind == "add-map" %}
-{#- Add a base map (the 6 December prototype; M1b): a tile file on this server; a tile server waits on its approved list (M4). -#}
+{#- Add a base map (the 6 December prototype; M1b): a tile file on this server; or a tile server from the deployment's approved list
+    (R105; ADR-147 Amendment 7), by its id alone, never an address. -#}
 {% if view.errors | length %}{% set errs = [] %}{% for e in view.errors %}{% set errs = (errs.push({ text: e.text, href: ("#" + e.field) if e.field else none }), errs) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: errs }) }}
 {% endif %}<form method="post" action="{{ view.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -117,7 +113,15 @@
 <p>{{ words.checkSaid }}</p>
 {{ button({ text: words.checkAndAdd }) }}
 </form>
-<p><a href="/admin?section=maps">{{ words.backToMaps }}</a></p>
+<h2>{{ words.approvedPart }}</h2>
+{% if view.approved | length %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="way" value="approved">
+{% call(items) optionsOf(view.approved, "") %}{{ choose({ name: "server", id: "server", label: words.approvedField, hint: words.approvedHint, error: view.errorOf.server, items: items }) }}{% endcall %}
+{{ button({ text: words.addServer }) }}
+</form>
+{% else %}<p>{{ words.noApproved }}</p>
+{% endif %}<p><a href="/admin?section=maps">{{ words.backToMaps }}</a></p>
 {% elif view.kind == "provider-form" %}
 {% set d = view.draft %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
 {% endif %}<h2>{% if view.provider %}{{ words.editTitle(view.provider.label) }}{% else %}{{ words.addTitle }}{% endif %}</h2>

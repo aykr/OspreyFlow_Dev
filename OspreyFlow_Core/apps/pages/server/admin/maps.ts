@@ -8,7 +8,7 @@
  *   GET   /admin?section=maps&provider=<id>&edit=1                     the edit form         (POST the same: PUT …/providers/{id})
  *   GET   /admin?section=maps&provider=<id>&action=remove|remove-key   the question first    (POST the same with confirm=yes: DELETE)
  *   POST  /admin?section=maps&provider=<id>&action=default             PUT /v1/admin/maps/default, {"default": id}
- *   POST  /admin?section=maps&provider=<id>&action=key                 PUT …/providers/{id}/key, the body {"key": …} alone
+ *   POST  /admin?section=maps&add=1  way=approved, server=<id>          POST /v1/admin/maps/approved/{id}, no body (R105)
  *   GET   /admin?section=maps&area=new                                  the area form     (POST the same: PUT …/maps/areas, the whole list)
  *   GET   /admin?section=maps&area=<name>&action=remove                 the question      (POST the same with confirm=yes: the list without it)
  *   GET   /admin?section=maps&schedule=1                                the schedule      (POST the same: PUT …/maps/schedule)
@@ -29,6 +29,11 @@
  * `{"key": …}` and dropped. It is never put in the session (only fixed words are), a log line, an address, a redirect or a page. An edit
  * never carries a key, and its form says first that a changed address removes the key held. A form refused is drawn again from what the
  * Conduit holds, never from what was typed. This module logs nothing.
+ *
+ * **R105 (ADR-147 Amendment 7): no key is entered here.** A map key is entered by the deployment's owner on the server
+ * (`ospreyflow map key <id>`); the Conduit's key route refuses every caller, so this page draws no key field and a key posted to it is
+ * the page of a path nothing serves, sent nowhere. Remove key stays. A tile server is added only from the deployment's approved list,
+ * by its entry's id: the page never sends an address for one.
  */
 import type { Request } from "express";
 
@@ -181,7 +186,6 @@ function providerPage(status: number, provider: ProviderView, extra: { said?: st
     provider,
     said: extra.said,
     error: extra.error,
-    keyAction: href + "&action=key",
     removeKeyHref: href + "&action=remove-key",
     removeHref: href + "&action=remove",
     defaultAction: href + "&action=default",
@@ -346,7 +350,8 @@ type AddDraft = Partial<Record<"label" | "file" | "attribution" | "licence_id", 
  * licence. A tile server comes from an approved list (M4), never a free address, so this page offers none until that list is set. */
 function addMapPage(status: number, drawn: MapsView, draft: AddDraft, errors: { field?: string; text: string }[] = []): SectionOutcome {
   const files = drawn.files.map((f) => ({ value: f.source, label: f.usedBy === null ? f.name : ADMIN_MAPS_WORDS.fileUsed(f.name, f.usedBy) }));
-  const view = { kind: "add-map", files, draft, errors, errorOf: Object.fromEntries(errors.filter((e) => e.field).map((e) => [e.field, e.text])), action: ADD_HREF };
+  const approved = drawn.approved.map((a) => ({ value: a.id, label: ADMIN_MAPS_WORDS.approvedItem(a.label, a.attribution, a.licenceId) }));
+  const view = { kind: "add-map", files, approved, draft, errors, errorOf: Object.fromEntries(errors.filter((e) => e.field).map((e) => [e.field, e.text])), action: ADD_HREF };
   return page(status, view, true, { title: ADMIN_MAPS_WORDS.addMapTitle, ...(errors.length > 0 ? { errorTitle: true } : {}) });
 }
 
@@ -358,6 +363,17 @@ async function addBaseMap(req: Request, conduit: Conduit): Promise<SectionOutcom
   if (viewStops(view)) return view;
   const drawn = mapsView(view.body);
   if (drawn === undefined) return unreadable();
+  // R105: a tile server from the approved list, by its id alone; one the list does not offer is refused here, and nothing is sent.
+  if (field(req.body, "way") === "approved") {
+    const server = text(req, "server");
+    const entry = drawn.approved.find((a) => a.id === server);
+    if (entry === undefined) return addMapPage(400, drawn, {}, [{ field: "server", text: ADMIN_MAPS_WORDS.chooseServer }]);
+    const added = await write(conduit, { method: "POST", path: v1("admin", "maps", "approved", entry.id) });
+    const done = judgedWrite(added, (status, error) => addMapPage(status, drawn, {}, [{ text: error }]));
+    if (done !== "done") return done;
+    req.session.mapsSaid = ADMIN_MAPS_WORDS.checkedAndAdded(entry.label);
+    return { kind: "see-other", location: SECTION_HREF };
+  }
   const draft: AddDraft = { label: text(req, "label"), file: text(req, "file"), attribution: text(req, "attribution"), licence_id: text(req, "licence_id") };
   const missing = (Object.keys(ADMIN_MAPS_WORDS.addNeeds) as (keyof AddDraft)[]).filter((k) => !draft[k]);
   if (missing.length > 0) return addMapPage(400, drawn, draft, missing.map((k) => ({ field: k, text: ADMIN_MAPS_WORDS.addNeeds[k] as string })));
@@ -422,23 +438,6 @@ async function removeKey(req: Request, conduit: Conduit, held: ProviderView): Pr
   if (outcome !== "done") return outcome;
   req.session.mapsSaid = ADMIN_MAPS_WORDS.keyRemovedSaid(held.label);
   return { kind: "see-other", location: providerHref(held.id) };
-}
-
-async function setKey(req: Request, conduit: Conduit, held: ProviderView): Promise<SectionOutcome> {
-  const key = field(req.body, "key");
-  if (key === undefined || key === "") return providerPage(422, held, { error: ADMIN_MAPS_WORDS.keyEmpty });
-  // `MapKeyInput`'s bound, counted as Python counts a string: by code point.
-  if ([...key].length > 4096) return providerPage(422, held, { error: ADMIN_MAPS_WORDS.keyTooLong });
-  if (!held.offersKey) return providerPage(409, held, { error: ADMIN_MAPS_WORDS.keyNotTaken(held.label) });
-  const reply = await write(conduit, { method: "PUT", path: v1("admin", "maps", "providers", held.id, "key"), json: { key } });
-  if (reply === undefined) return providerPage(502, held, { error: ADMIN_MAPS_WORDS.notKnown });
-  if (reply.status === 401) return ended();
-  if (reply.status === 403 || reply.status === 404) return { kind: "not-found" };
-  if (reply.status === 200) {
-    req.session.mapsSaid = ADMIN_MAPS_WORDS.keySaid(held.label);
-    return { kind: "see-other", location: providerHref(held.id) };
-  }
-  return providerPage(statusOf(reply.status), held, { error: refusalWords(reply, key) });
 }
 
 // ---------------------------------------------------------------------- areas, the schedule, prefetch and verify (slice AD3t)
@@ -561,7 +560,8 @@ async function mapsPost(req: Request, access: Access): Promise<SectionOutcome> {
   if (query.action === "remove") return removeProvider(req, access.conduit, held);
   if (query.action === "default") return makeDefault(req, access.conduit, held);
   if (query.action === "remove-key") return removeKey(req, access.conduit, held);
-  return setKey(req, access.conduit, held);
+  // R105: no key is entered here (the owner's command on the server): a key posted is the page of a path nothing serves.
+  return { kind: "not-found" };
 }
 
 export const maps: AdminSection = {

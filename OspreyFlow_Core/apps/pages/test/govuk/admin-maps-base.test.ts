@@ -126,17 +126,17 @@ describe("Admin › Maps as the 6 December prototype (M1a)", () => {
     expect(ogc).toContain("It can be made the default once it is live.");
   });
 
-  it("MG35: a map's key: set, said as never shown again, Replace and Remove; none, said the map cannot be used until one is; no key part where none is needed; never the key", async () => {
+  it("MG35: a map's key: set, said as never shown again, and Remove (R105: never entered here, the owner's command named); none, said the map cannot be used until one is; no key part where none is needed; never the key", async () => {
     const w = await world({ view: ZOOMED });
     const hosted = await getAs(w, `${SECTION}&provider=hosted-synthetic`);
     const said = textOf(mainOf(hosted.text));
     expect(mainOf(hosted.text)).toContain("<h2>Key</h2>");
     expect(said).toContain("A key is set. It is never shown again.");
-    expect(mainOf(hosted.text)).toMatch(/<button\b[^>]*>\s*Replace the key\s*<\/button>/);
     expect(said).toContain("Remove the key");
-    // The second route (M1c), named now that it exists.
-    expect(said).toContain("A server administrator can also set it with the command ospreyflow map key hosted-synthetic.");
-    expect(mainOf(hosted.text)).toMatch(/<input\b(?=[^>]*type="password")(?=[^>]*name="key")(?![^>]*value="[^"])[^>]*>/);
+    // R105 (ADR-147 Amendment 7): no key is entered here; the owner's command on the server is the one way in, and the page says so.
+    expect(said).toContain("A key is entered by the deployment's owner on the server, with the command ospreyflow map key hosted-synthetic.");
+    expect(mainOf(hosted.text)).not.toMatch(/name="key"/);
+    expect(mainOf(hosted.text)).not.toMatch(/Replace the key|Save the key/);
     expect(mainOf((await getAs(w, `${SECTION}&provider=local-streets`)).text)).not.toContain("<h2>Key</h2>");
     // A key the installer named in osprey.yaml is said as such, never as one set here.
     const ogc = textOf(mainOf((await getAs(w, `${SECTION}&provider=ogc-synthetic`)).text));

@@ -38,7 +38,15 @@ export const ADMIN_MAPS_WORDS = {
   keyButton: (set: boolean): string => (set ? "Replace the key" : "Save the key"),
   removeKeyWords: "Remove the key",
   // The second route (M1c): the command line, through the same code and audit.
-  keyCommand: (id: string): string => `A server administrator can also set it with the command ospreyflow map key ${id}.`,
+  // R105 (ADR-147 Amendment 7): no key is entered here; the deployment's owner enters it on the server.
+  keyCommand: (id: string): string => `A key is entered by the deployment's owner on the server, with the command ospreyflow map key ${id}.`,
+  approvedPart: "A tile server from the approved list",
+  approvedField: "Tile server",
+  approvedHint: "The deployment's owner keeps this list. A tile server is never added by its address.",
+  approvedItem: (label: string, credit: string, licence: string): string => `${label} (${credit}; ${licence})`,
+  addServer: "Add the tile server",
+  chooseServer: "Choose a tile server from the list",
+  noApproved: "No tile server is approved for this deployment, so its map is its tile pack. The deployment's owner keeps the list.",
   removePart: "Remove this map",
   removeSaid: "People who chose it see the default map instead. Site plans are pinned by their own points, so they stay on whichever map is open.",
   removeMap: (label: string): string => `Remove ${label}`,
@@ -419,6 +427,8 @@ export interface MapsView {
   areaNames: string[];
   /** The map folder's tile files (M1b), each with the base map using it, by its label. */
   files: { name: string; source: string; usedBy: string | null }[];
+  /** R105: the approved tile servers, by id, name, credit and licence; never an address. */
+  approved: { id: string; label: string; attribution: string; licenceId: string }[];
   regions: string[];
   fetchable: boolean;
 }
@@ -505,8 +515,16 @@ export function mapsView(body: unknown): MapsView | undefined {
   if (schedule === undefined) return undefined;
   const files = folderFiles(basemap["files"], providers);
   if (files === undefined) return undefined;
+  // R105: the approved list, read strictly; a view from before it (no field) offers none.
+  const approved: MapsView["approved"] = [];
+  for (const a of (body["approved"] ?? []) as unknown[]) {
+    if (!isObject(a) || !isString(a["id"]) || !isString(a["label"]) || !isString(a["attribution"]) || !isString(a["licence_id"])) return undefined;
+    approved.push({ id: a["id"], label: a["label"], attribution: a["attribution"], licenceId: a["licence_id"] });
+  }
+  if (body["approved"] !== undefined && !Array.isArray(body["approved"])) return undefined;
   return {
     files,
+    approved,
     changedHere: body["changed_in_admin"],
     providers,
     basemaps,

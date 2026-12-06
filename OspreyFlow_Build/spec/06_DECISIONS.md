@@ -42209,6 +42209,48 @@ runtime name, source tag or `jlink` line differing from the Dockerfile's; a libr
 or given another library's licence; a client named; each planted in the real files, rule 15), and
 `tests/test_conduit_image_java_licence.py` (no Java in the final stage).
 
+### ADR-147, Amendment 7 (6 December 2026) — tile servers only from the deployment's approved list, and map keys only from the owner on the server
+
+Status: accepted on the owner's ruling R105 of 6 December 2026, about 11:40 (Maps 1: "the approved tile-server list is kept by
+Admin, in config. 0.7.5 and the demo use a downloaded tile pack: no public tile server and no key in 0.7.5. Any key later is entered
+by the owner himself"), with the conductor's agreement of 12:17 to the plan below and to keys (a). Number reserved by the conductor,
+6 December 12:17. Amendment 5 (reserved 15 November, "a provider chosen from a list") was never written; its row stands as it is.
+
+**Context.** *Admin › Maps* let a holder of `manage_geospatial` add a provider at any address outside the deployment (decision 2a)
+and enter its key (decision 2). The owner's ruling closes both for a deployment's people: a tile server comes from a list the
+deployment's owner keeps, never from an address typed in, and a key is entered only by the owner, on the server.
+
+**Decision.**
+
+1. **The list is the installer's, in `osprey.yaml`, under its own key `map_approved_servers:`** (each entry a `MapProvider`, as
+   `map:`'s are), never under `map:`, which the maps file replaces whole once *Admin › Maps* changes anything (decision 1).
+   0.7.5 ships it empty; the demo's map is its tile pack. `mapconfig_loader.load_approved_servers` reads it; an absent file or
+   key is an empty list.
+2. **The Conduit enforces it, not the page.** A provider whose address is hosted (anything but `file://`) is admitted only when
+   its address (`address_of`) is exactly an approved entry's, or it is the installer's own provider in `map:` (`MapAdmin.listed`):
+   on add and on edit (`MapAdminRefused`, 422, in words), and in the maps file as read (`_vetted` leaves the provider out and
+   logs its id), so a maps file edited or restored by hand cannot bring a free address back.
+3. **A server is added from the list by its entry's id**: `POST /v1/admin/maps/approved/{id}` (behind `manage_geospatial`; no
+   body; an id the list does not hold is 404), which adds the entry exactly as the list gives it. `GET /v1/admin/maps` offers
+   the list as `approved` (each entry's id, name, credit and licence id; never its address or a key). The page offers the list
+   as a choice, or says that no tile server is approved and the map is the tile pack.
+4. **No key is entered through a route.** `PUT /v1/admin/maps/providers/{id}/key` refuses every caller, 403, in words ("A map
+   key is entered by the owner on the server: `ospreyflow map key <id>`"), before any body is read. The owner's command on the
+   server (`ospreyflow map key`, `map_admin`'s `key`, the key handed over in the environment: WP part A, M1c) is the one way in;
+   it writes the map key file as before, under decision 2's rules. Remove key stays, for anyone the right lets in: taking a key
+   away gives nothing to anyone. The page draws no key field and says the command.
+
+**What it leaves.** An installer's providers in `map:` stand as they are, with any `env:` reference (decision 2a). The edit form
+still shows a provider's address; the Conduit refuses an address that is not on the list. An OGC service from the list is
+`endpoint`-addressed and held the same way.
+
+**The tests that fail if it is violated** (rule 12): `tests/services/api/test_map_approved_servers.py`. The list is read from its own
+key; an unlisted address is refused on add and edit and left out of a hand-edited maps file, shown red with `listed` planted to
+approve every address (`proofs/2026-12-06_b4-R105-approved-list-plant.txt`); a server is added from the list by its id; the view
+offers names and credits only; the key route refuses every caller and writes nothing; Remove key stays. The command's own case is
+`test_map_admin_commands.py`'s `test_key_comes_from_the_environment_and_is_set_as_admin_sets_it`. The page: `admin-maps-providers.test.ts`
+(MG14, MG15), `admin-maps-base.test.ts` (MG35), and the keyboard and scripts-off walks' MG15 and MG20.
+
 ### ADR-152, Amendment 2 (20 November 2026) — the fonts are listed once in `packages/design/fonts.json`, and a test fails if either front end loads a font the list does not name — Accepted by the owner, 20 November 2026
 
 Status: **Accepted by the owner, 20 November 2026**, in his ruling on "the rest of the design folder" (item 3). Built in slice PL4b3. This
