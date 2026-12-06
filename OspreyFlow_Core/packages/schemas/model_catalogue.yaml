@@ -1,0 +1,100 @@
+# The model catalogue (`06_DECISIONS.md` ADR-095 Amendment 3; the owner's R112 and R129): every model a deployment may use, shipped
+# with the release, and each job's default. Changing a model is an entry here and a setting in `osprey.yaml` (`models.<job>`); no code
+# names a model outside this file and the tests' fixtures. Read by `schemas.model_catalogue` alone, which refuses a key nobody reads.
+#
+# Each entry:
+#   name            what `osprey.yaml`, the gateway and the Conduit call it: its Ollama tag, or its Hugging Face id
+#   source          ollama (pulled by `ollama-models`) or huggingface (fetched by `whisper-models`)
+#   digest          the pin: an Ollama manifest's first 12 hex characters, or a Hugging Face commit (ADR-020); the licence
+#                   register (`spec/LICENCE_REGISTER.yaml`) holds the same pin, and `tests/schemas/test_model_catalogue.py` the two
+#                   to each other
+#   download_bytes  the download, read from the manifest's layers (Ollama) or the commit's files (Hugging Face), 6 December 2026
+#   publisher, origin, licence
+#                   who made the weights, where, and under what licence (the register's); "not yet confirmed" until M step 3
+#                   fills the register's rows for the owner to confirm
+#   context_tokens  the context the model is served with, where the deployment sets one (ADR-095 decision 2); else Ollama's own
+#   needs_gpu_gb    the GPU memory below which the model is not run on the GPU (doctor warns), where there is one
+#   jobs            what it may be chosen for: ask (Ask the case and Ask to search), extraction, vision, embedding, transcription;
+#                   conformance (the model port's proof, always pulled); ci_pipeline (CI's pipeline check alone, never pulled)
+
+models:
+  - name: qwen2.5:7b-instruct
+    source: ollama
+    digest: 845dbda0ea48
+    download_bytes: 4683086845
+    publisher: Alibaba Cloud (Qwen team)
+    origin: China
+    licence: Apache-2.0
+    context_tokens: 32768
+    jobs: [ask, extraction]
+
+  - name: qwen2.5:14b-instruct
+    source: ollama
+    digest: 7cdf5a0187d5
+    download_bytes: 8988123581
+    publisher: Alibaba Cloud (Qwen team)
+    origin: China
+    licence: Apache-2.0
+    context_tokens: 32768
+    needs_gpu_gb: 14
+    jobs: [ask, extraction]
+
+  - name: moondream:1.8b-v2-q4_K_M
+    source: ollama
+    digest: c865c80afc38
+    download_bytes: 1828103883
+    publisher: not yet confirmed
+    origin: not yet confirmed
+    licence: Apache-2.0
+    jobs: [vision]
+
+  - name: all-minilm:22m-l6-v2-fp16
+    source: ollama
+    digest: 1b226e2802db
+    download_bytes: 45960589
+    publisher: not yet confirmed
+    origin: not yet confirmed
+    licence: Apache-2.0
+    jobs: [embedding]
+
+  - name: Systran/faster-whisper-tiny.en
+    source: huggingface
+    digest: 0d3d19a32d3338f10357c0889762bd8d64bbdeba
+    download_bytes: 78093394
+    publisher: not yet confirmed
+    origin: not yet confirmed
+    licence: MIT
+    jobs: [transcription]
+
+  - name: qwen2.5:0.5b-instruct
+    source: ollama
+    digest: a8b0c5157701
+    download_bytes: 397820829
+    publisher: Alibaba Cloud (Qwen team)
+    origin: China
+    licence: Apache-2.0
+    jobs: [conformance]
+
+  - name: smollm2:360m
+    source: ollama
+    digest: 297281b699fc
+    download_bytes: 725565951
+    publisher: not yet confirmed
+    origin: not yet confirmed
+    licence: Apache-2.0
+    jobs: [ci_pipeline]
+
+# Each job's model when `osprey.yaml` names none. Step 1 changes no behaviour: Ask runs on the extraction model, as it did.
+defaults:
+  ask: qwen2.5:7b-instruct
+  extraction: qwen2.5:7b-instruct
+  vision: moondream:1.8b-v2-q4_K_M
+  embedding: all-minilm:22m-l6-v2-fp16
+  transcription: Systran/faster-whisper-tiny.en
+  conformance: qwen2.5:0.5b-instruct
+  ci_pipeline: smollm2:360m
+
+# With `resources.gpu: nvidia`, the job's model when `osprey.yaml` names none (ADR-135 Amendment 1 decision 3).
+gpu_defaults:
+  ask: qwen2.5:14b-instruct
+  extraction: qwen2.5:14b-instruct
