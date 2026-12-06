@@ -144,8 +144,7 @@ test.describe("batch 1's Studio actions by keyboard", () => {
         await expect(page.getByRole("alert")).toContainText("Registered 1 source: calls_2026.csv.");
         await expect(page.getByRole("region", { name: "Files loaded but not registered" }).getByRole("listitem")).toHaveText(["visits.csv"]);
       },
-      // ADR-140 Amendment 28 (the conductor's ruling Q2): the registrant may receive HC-1, the code the walk registers with.
-      { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES().slice(1), receivableCodes: ["HC-1"] },
+      { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES().slice(1) },
     );
   });
 

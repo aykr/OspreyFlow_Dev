@@ -29,7 +29,7 @@
 import type { ServerResponse } from "node:http";
 
 import type { Person } from "../support/fakeConduit.js";
-import { SCHEME, markingProblems } from "./sourceGovernanceConduit.js";
+import { SCHEME, codeProblems, markingProblems } from "./sourceGovernanceConduit.js";
 
 /** `READ_REFUSED_FOR_AUTHORS` and `READ_OVER_CAP_FOR_AUTHORS`, as `services/api/app.py` words them. */
 export const READ_REFUSED_FOR_AUTHORS =
@@ -181,12 +181,11 @@ export function answerRegister(res: ServerResponse, asked: RegisterAsked): boole
         : [`the marking must be one of the ${SCHEME.name} handling scheme's classifications`];
     if (problems.length > 0) return json(res, 422, { error: "source_marking_refused", problems });
   }
-  // ADR-140 Amendment 28 (the conductor's ruling Q2): a code the registrant may not receive, in the edit's words.
-  const code = ((sent["handling"] ?? {}) as Record<string, unknown>)["handling_code"];
-  if (typeof code === "string" && code !== "" && !(person.receivableCodes ?? []).includes(code)) {
-    const words = `the handling code ${code} is not one you may receive: a source's rows are never given a code the person declaring it could not read`;
-    return json(res, 422, { error: "source_marking_refused", problems: [words] });
-  }
+  // ADR-140 Amendment 28 (the conductor's ruling Q2, C-2237): a code the registrant could not read, in the edit's words.
+  const sentHandling = (sent["handling"] ?? {}) as Record<string, unknown>;
+  const code = sentHandling["handling_code"];
+  const codeRefused = typeof code === "string" && code !== "" ? codeProblems(code, sentHandling, person) : [];
+  if (codeRefused.length > 0) return json(res, 422, { error: "source_marking_refused", problems: codeRefused });
   const connection = world.connections.find((c) => c.id === sent["connection_id"]);
   if (connection === undefined) return json(res, 404, { detail: { error: "not_found", detail: NO_SUCH_CONNECTION } });
   const location = sent["location"] as string;

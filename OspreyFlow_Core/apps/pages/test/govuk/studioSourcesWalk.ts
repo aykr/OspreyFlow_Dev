@@ -213,8 +213,7 @@ const seedRegistering = (conduit: FakeConduit): void => {
 
 /** The list's person with sources of their own: a registration adds to them, so no walk sees another's. */
 export function registerPerson(): Partial<Person> {
-  // ADR-140 Amendment 28 (the conductor's ruling Q2): the registrant may receive HC-1, the code the walk registers with.
-  return { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES(), receivableCodes: ["HC-1"] };
+  return { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES() };
 }
 
 /** Tab to a radio group's first radio, then move by the arrow key until `name` is focused (and so chosen). */
