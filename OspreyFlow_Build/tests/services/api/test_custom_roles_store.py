@@ -112,18 +112,19 @@ async def test_a_role_stored_with_a_retired_drawing_right_reads_as_holding_submi
     assert not {"right:draw_on_boards", "right:promote_to_dataset"} & set(expanded.roles)
 
 
-async def test_a_role_stored_with_the_retired_link_type_right_reads_as_holding_submit_data(world: SimpleNamespace) -> None:
-    """FC8 part 2 (the conductor's answers, 15:27 and 22:21): `submit_data` replaces `propose_link_type`, as it replaced the
-    drawing rights. A role saved before reads as holding it, once, never a right that no longer exists; `propose_types` stays."""
+async def test_a_role_stored_with_the_retired_link_type_right_gains_nothing(world: SimpleNamespace) -> None:
+    """C-2332 (the conductor, 23:32, revising 15:27's answer 3): `propose_link_type` guarded no route, so it retires to nothing. A
+    role saved naming it reads as holding nothing in its place: mapping it to `submit_data` would give it a power it never had.
+    Red: the role read as holding `submit_data`."""
     made = await world.roles.create("Type desk", [Right.INVESTIGATE], by="adm-1")
     for table, key in (("custom_roles", "id"), ("custom_role_versions", "role_id")):
         await world.raw.execute(f"UPDATE {table} SET rights = $2 WHERE {key} = $1", made.id,
-                                ["investigate", "propose_link_type", "propose_types"])  # fmt: skip
+                                ["investigate", "propose_link_type"])  # fmt: skip
     role = await world.roles.get(made.id, date(2026, 12, 6))
     assert role is not None
-    assert role.rights == [Right.INVESTIGATE, Right.SUBMIT_DATA, Right.PROPOSE_TYPES]
+    assert role.rights == [Right.INVESTIGATE]
     expanded = await world.roles.expand(_who("p", [f"role:{made.id}"]))
-    assert "right:submit_data" in expanded.roles
+    assert "right:submit_data" not in expanded.roles
     assert "right:propose_link_type" not in expanded.roles
 
 
