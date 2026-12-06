@@ -1,5 +1,5 @@
 {
-  "about": "The same case's List view (FC6): its five events, newest first, as the events route sends them. Synthetic.",
+  "about": "The same case's List view (FC6): its five events, newest first, as the events route sends them. The kinds' counts (FC6 part 4) answer the case's five events by kind. Synthetic.",
   "answers": [
     {
       "request": "POST /v1/analytics/events",
@@ -112,6 +112,35 @@
           "dataset_ids": []
         }
       ]
+    },
+    {
+      "request": "POST /v1/analytics/histogram",
+      "when": {
+        "bucketing": "categorical"
+      },
+      "status": 200,
+      "body": {
+        "bucketing": "categorical",
+        "buckets": [
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "CALLED",
+            "count": 4
+          },
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "VISITED",
+            "count": 1
+          }
+        ],
+        "total": 5
+      }
     }
   ]
 }

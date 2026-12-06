@@ -1,5 +1,5 @@
 {
-  "about": "The same case's count over time with one event chosen (FC6): the events route answers the chosen event alone. Synthetic.",
+  "about": "The same case's count over time with one event chosen (FC6): the events route answers the chosen event alone. The kinds' counts (FC6 part 4) answer the case's five events by kind. Synthetic.",
   "answers": [
     {
       "request": "POST /v1/analytics/histogram",
@@ -86,6 +86,35 @@
           "dataset_ids": []
         }
       ]
+    },
+    {
+      "request": "POST /v1/analytics/histogram",
+      "when": {
+        "bucketing": "categorical"
+      },
+      "status": 200,
+      "body": {
+        "bucketing": "categorical",
+        "buckets": [
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "CALLED",
+            "count": 4
+          },
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "VISITED",
+            "count": 1
+          }
+        ],
+        "total": 5
+      }
     }
   ]
 }

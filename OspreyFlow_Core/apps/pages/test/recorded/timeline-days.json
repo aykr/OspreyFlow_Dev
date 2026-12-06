@@ -1,5 +1,5 @@
 {
-  "about": "A case's timeline for an analyst holding investigate: five events on two days in March 2026; the events route answers the week of 3 to 9 March, its two events of 4 March (FC6). Synthetic.",
+  "about": "A case's timeline for an analyst holding investigate: five events on two days in March 2026; the events route answers the week of 3 to 9 March, its two events of 4 March (FC6). The kinds' counts (FC6 part 4) answer the case's five events by kind. Synthetic.",
   "answers": [
     {
       "request": "POST /v1/analytics/histogram",
@@ -99,6 +99,35 @@
           "dataset_ids": []
         }
       ]
+    },
+    {
+      "request": "POST /v1/analytics/histogram",
+      "when": {
+        "bucketing": "categorical"
+      },
+      "status": 200,
+      "body": {
+        "bucketing": "categorical",
+        "buckets": [
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "CALLED",
+            "count": 4
+          },
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "VISITED",
+            "count": 1
+          }
+        ],
+        "total": 5
+      }
     }
   ]
 }

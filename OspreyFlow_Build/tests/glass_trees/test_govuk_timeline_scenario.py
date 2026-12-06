@@ -81,7 +81,8 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TL\d+): """)
 PAGE_TEST_NAME = "timeline.test.ts"
 PATH = "/cases/timeline"
 #: GG3c's rows, then GG3h's window of dates (TL17 to TL21), then FC6's list, week and event (TL22 to TL27) and Play (TL28 to TL31), each a case of the page test.
-EXPECTED_IDS = [f"TL{n}" for n in range(1, 32)]
+# FC6 part 4: TL32 to TL35, the kinds and the item.
+EXPECTED_IDS = [f"TL{n}" for n in range(1, 36)]
 JOURNEYS = ["A4", "A5", "A11", "B16", "B17", "B18"]
 ROW = "timeline-playback"
 ROW_NAME = "Timeline and playback"
@@ -131,6 +132,10 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "where Play starts and ends, of the reader's own events (rule 3)": ("TL29",),
     "the part a step swaps, never the player": ("TL30",),
     "a step: the server's own links, the swap, the end, the live line; by keys and with scripts off": ("TL31",),
+    "the kinds of event, each counted, sent in every read": ("TL32",),
+    "an item: read first, the one 404, every read narrowed": ("TL33",),
+    "the kinds and the item on every link, through Play": ("TL34",),
+    "the strict reader of the kinds' counts": ("TL35",),
 }
 
 #: What the scenario must say in its own words.
@@ -647,19 +652,19 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a census name for no field",
-        _replace("words", 'left: ["label"]', 'left: ["label", "minute"]'),
+        _replace("words", '"label", "count"], left: []', '"label", "count"], left: ["minute"]'),
         census_problems,
         "HistogramBucket.minute, which the model does not have",
     ),
     (
-        "a left-out field dropped from the scenario's sentence",
-        _in_section("Of `HistogramBucket`: `label`", "Of `HistogramBucket`: none"),
+        "a field the page leaves out that the scenario's sentence does not name",
+        _replace("words", '"hour", "label", "count"], left: []', '"hour", "count"], left: ["label"]'),
         census_problems,
         "left-out sentence names",
     ),
     (
         "a field both drawn and left out",
-        _replace("words", 'left: ["label"]', 'left: ["label", "count"]'),
+        _replace("words", '"label", "count"], left: []', '"label", "count"], left: ["count"]'),
         census_problems,
         "both drawn and left out",
     ),

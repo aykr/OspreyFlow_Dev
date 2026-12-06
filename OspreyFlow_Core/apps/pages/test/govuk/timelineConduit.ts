@@ -95,8 +95,8 @@ export interface Canned {
 export interface TimelineConduitOptions {
   readers: Reader[];
   cases: TimelineCase[];
-  /** Answers the nth histogram call (from 0) with this, in place of the count. */
-  histogram_answer?: (n: number) => Canned | undefined;
+  /** Answers the nth histogram call (from 0) with this, in place of the count; `asked` is the call's body as sent. */
+  histogram_answer?: (n: number, asked: Record<string, unknown>) => Canned | undefined;
   /** Answers the nth events call (from 0) with this, in place of the page of events. */
   events_answer?: (n: number) => Canned | undefined;
   holders_answer?: Canned;
@@ -325,7 +325,7 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
     const n = histograms;
     histograms += 1;
     if (options.no_answer === "histogram") return void req.socket.destroy();
-    const canned = options.histogram_answer?.(n);
+    const canned = options.histogram_answer?.(n, b as Record<string, unknown>);
     if (canned) return send(canned.status, canned.body);
     send(200, histogramOf(counted(found).filter(kept), { bucketing: bucketing as string, interval_seconds: interval as number | null }));
   };

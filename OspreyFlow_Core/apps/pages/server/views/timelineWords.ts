@@ -29,15 +29,15 @@ import type { EventsElsewhereParts } from "@ospreyflow/glass-shared";
 
 import { typeWords } from "./entityTypeWords.js";
 
-/** The bucketings `HistogramBucketing` has (`test_govuk_timeline_scenario.py` holds this list to the model's). The page asks for the
- * first two; an answer of any other is not the one asked. */
+/** The bucketings `HistogramBucketing` has (`test_govuk_timeline_scenario.py` holds this list to the model's). The page asks for each:
+ * the count over time, the grid, and (FC6 part 4) the kinds' counts; an answer of another than the one asked is not the route's. */
 export const BUCKETINGS = ["fixed_interval", "weekday_hour", "categorical"] as const;
 type Bucketing = (typeof BUCKETINGS)[number];
 
 /** Each model the page reads: the fields it draws and the fields it leaves out (Scenario TL names the same). */
 export const CENSUS = {
   Histogram: { drawn: ["bucketing", "buckets", "total"], left: [] },
-  HistogramBucket: { drawn: ["start", "end", "weekday", "hour", "count"], left: ["label"] },
+  HistogramBucket: { drawn: ["start", "end", "weekday", "hour", "label", "count"], left: [] },
   CaseEvents: { drawn: ["has_events", "held_by"], left: [] },
   CaseEventHolder: { drawn: ["investigation_id", "name"], left: [] },
   CaseEventPage: { drawn: ["total", "events"], left: [] },
@@ -141,6 +141,16 @@ export const TIMELINE_WORDS = {
   eventLine: (kind: string, when: string): string => `${kind} · ${when}`,
   eventItems: "Items:",
   showOnGraph: "Show on the graph",
+  // FC6 part 4 (the final prototype's Kinds of event and Only events with): the kinds' form and the item.
+  kindsHeading: "Kinds of event",
+  kindsLegend: "Show events of these kinds",
+  kindsShow: "Show these kinds",
+  kindsAll: "Show every kind",
+  kindCount: (kind: string, n: number): string => `${kind} (${formatNumber(n)})`,
+  itemHeading: "Only events with",
+  itemAny: "Show events with any item",
+  onlyWith: (name: string): string => `Only events with ${name}`,
+  noEventsNarrowed: "No events match the kinds and item chosen.",
   // FC6 part 3 (the final prototype's Play and Speed): shown only by the timeline module; with scripts off, Show one week at a time and
   // each week's Previous week and Next week do what Play does.
   playerHeading: "Play week by week",
@@ -256,6 +266,24 @@ export function cellsOf(body: unknown): { cells: Cell[]; total: number } | undef
 }
 
 /** `CaseEvents`, read strictly; `undefined` when the body is not the route's. */
+/** FC6 part 4: `Histogram` as the kinds' counts, read strictly; `undefined` when the body is not the route's answer to a `categorical`
+ * ask by `edge_type`: each bucket its `label` alone set, a count, and `total` their sum. In the route's order. */
+export function kindsOf(body: unknown): { kinds: { label: string; count: number }[]; total: number } | undefined {
+  if (!isObject(body)) return undefined;
+  const { bucketing, buckets, total } = body;
+  if (!isBucketing(bucketing) || bucketing !== "categorical" || !Array.isArray(buckets) || !isCount(total)) return undefined;
+  const kinds: { label: string; count: number }[] = [];
+  let sum = 0;
+  for (const item of buckets as unknown[]) {
+    if (!isObject(item)) return undefined;
+    const { start, end, weekday, hour, label, count } = item;
+    if (start !== null || end !== null || weekday !== null || hour !== null || !isText(label) || !isCount(count)) return undefined;
+    kinds.push({ label, count });
+    sum += count;
+  }
+  return sum === total ? { kinds, total } : undefined;
+}
+
 export function holdersOf(body: unknown): { has_events: boolean; held_by: { investigation_id: string; name: string | null }[] } | undefined {
   if (!isObject(body)) return undefined;
   const { has_events, held_by } = body;
@@ -310,10 +338,67 @@ export function eventsOf(body: unknown, offset: number, limit: number): { total:
 
 export type TimelineChoice = "time" | "week" | "list";
 
-/** The address of the page, of a case and a view (GR1a's query form). */
-/** A view's address; with a window, it keeps the window (GG3h), so a reader moving between the views keeps their dates. */
-export const timelineHref = (caseId: string, view: TimelineChoice, window: DateWindow | null = null, extra: { page?: number; event?: string } = {}): string =>
-  `/cases/timeline?case=${encodeURIComponent(caseId)}&view=${view}${window ? `&from=${window.from}&to=${window.to}` : ""}${extra.page === undefined ? "" : `&page=${extra.page}`}${extra.event === undefined ? "" : `&event=${encodeURIComponent(extra.event)}`}`;
+/** FC6 part 4: what narrows the page's events besides the window: the kinds chosen (none is every kind) and an item (`null`, any). */
+export interface Narrow {
+  kinds: readonly string[];
+  item: string | null;
+}
+export const NOT_NARROWED: Narrow = { kinds: [], item: null };
+/** Whether anything narrows the events (a view with nothing in it then says so, and asks no holders). */
+export const isNarrowed = (narrow: Narrow): boolean => narrow.kinds.length > 0 || narrow.item !== null;
+
+/** The address of the page, of a case and a view (GR1a's query form). A view's address keeps the window (GG3h) and the kinds and the item
+ * (FC6 part 4), so a reader moving between the views, the weeks or Play keeps what they chose. */
+export const timelineHref = (caseId: string, view: TimelineChoice, window: DateWindow | null = null, extra: { page?: number; event?: string; narrow?: Narrow } = {}): string =>
+  `/cases/timeline?case=${encodeURIComponent(caseId)}&view=${view}${window ? `&from=${window.from}&to=${window.to}` : ""}${narrowQuery(extra.narrow ?? NOT_NARROWED)}${extra.page === undefined ? "" : `&page=${extra.page}`}${extra.event === undefined ? "" : `&event=${encodeURIComponent(extra.event)}`}`;
+
+/** The kinds and the item as the address carries them: `&kind=…` each, then `&item=…`. */
+const narrowQuery = (narrow: Narrow): string =>
+  `${narrow.kinds.map((kind) => `&kind=${encodeURIComponent(kind)}`).join("")}${narrow.item === null ? "" : `&item=${encodeURIComponent(narrow.item)}`}`;
+
+/** The filter fields the kinds and the item add to a read: `edge_types` and `node_ids`, each only when chosen. */
+export const narrowFilter = (narrow: Narrow): Record<string, string[]> => ({
+  ...(narrow.kinds.length > 0 ? { edge_types: [...narrow.kinds] } : {}),
+  ...(narrow.item === null ? {} : { node_ids: [narrow.item] }),
+});
+
+/** The hidden fields a form carries so it keeps the kinds and the item. */
+export const narrowFields = (narrow: Narrow, keep: { kinds: boolean; item: boolean }): { name: string; value: string }[] => [
+  ...(keep.kinds ? narrow.kinds.map((kind) => ({ name: "kind", value: kind })) : []),
+  ...(keep.item && narrow.item !== null ? [{ name: "item", value: narrow.item }] : []),
+];
+
+/** The kinds' form: a box a kind the route counted, in its order, each with its count, all ticked when none is chosen; a kind chosen that
+ * the route did not count is drawn ticked at 0 (the reader's own word, so it tells nothing), so it can be unticked. With kinds chosen, the
+ * way back to every kind. `undefined` when there is no kind to draw. */
+export interface KindsPanel {
+  boxes: { value: string; text: string; checked: boolean }[];
+  fields: { name: string; value: string }[];
+  all?: string;
+}
+export function kindsPanel(caseId: string, view: TimelineChoice, window: DateWindow | null, narrow: Narrow, counted: { label: string; count: number }[]): KindsPanel | undefined {
+  const chosen = new Set(narrow.kinds);
+  const boxes = counted.map((k) => ({ value: k.label, text: TIMELINE_WORDS.kindCount(typeWords(k.label), k.count), checked: chosen.size === 0 || chosen.has(k.label) }));
+  const seen = new Set(counted.map((k) => k.label));
+  for (const kind of narrow.kinds) if (!seen.has(kind)) boxes.push({ value: kind, text: TIMELINE_WORDS.kindCount(typeWords(kind), 0), checked: true });
+  if (boxes.length === 0) return undefined;
+  return {
+    boxes,
+    fields: [
+      { name: "case", value: caseId },
+      { name: "view", value: view },
+      ...(window ? [{ name: "from", value: window.from }, { name: "to", value: window.to }] : []),
+      ...narrowFields(narrow, { kinds: false, item: true }),
+    ],
+    ...(narrow.kinds.length > 0 ? { all: timelineHref(caseId, view, window, { narrow: { kinds: [], item: narrow.item } }) } : {}),
+  };
+}
+
+/** The item chosen: its name as the route names it for the reader, and the way back to any item. */
+export interface ItemPanel {
+  name: string;
+  any: string;
+}
 
 /** The events a page of the List view holds. */
 export const PAGE_SIZE = 50;
@@ -434,6 +519,8 @@ export interface EventPanel {
   heading: string;
   line: string;
   items: { text: string; href: string }[];
+  /** FC6 part 4: each item's own events, as the item chosen. */
+  only: { text: string; href: string }[];
   onGraph: string;
 }
 
@@ -451,6 +538,11 @@ export interface TimelineView {
   play?: { end: string };
   /** FC6: the chosen event. */
   event?: EventPanel;
+  /** FC6 part 4: the kinds' form, and the item chosen. */
+  kinds?: KindsPanel;
+  item?: ItemPanel;
+  /** FC6 part 4: the window form's own hidden fields for the kinds and the item, so it keeps them. */
+  keep: { name: string; value: string }[];
   /** GG3h: the window form's state: the view, the dates as asked, the window in words and its links, or the refusal. */
   window: {
     view: TimelineChoice;
@@ -570,13 +662,14 @@ export function weekPanel(read: { total: number; events: CaseEvent[] }, choose: 
   };
 }
 
-/** The chosen event's panel. */
-export function eventPanel(caseId: string, e: CaseEvent): EventPanel {
+/** The chosen event's panel; `onlyWith` is the address of an item's own events on this view (FC6 part 4). */
+export function eventPanel(caseId: string, e: CaseEvent, onlyWith: (id: string) => string): EventPanel {
   const node = (id: string): string => `${caseGraphHref(caseId)}&node=${encodeURIComponent(id)}`;
   return {
     heading: TIMELINE_WORDS.what(e.source.label, e.target.label),
     line: TIMELINE_WORDS.eventLine(typeWords(e.kind), whenWords(e.at)),
     items: [e.source, e.target].map((end) => ({ text: end.label, href: node(end.id) })),
+    only: [e.source, e.target].map((end) => ({ text: TIMELINE_WORDS.onlyWith(end.label), href: onlyWith(end.id) })),
     onGraph: `${caseGraphHref(caseId)}&choose=${encodeURIComponent(e.source.id)}&choose=${encodeURIComponent(e.target.id)}`,
   };
 }
@@ -587,15 +680,17 @@ export function emptyBody(parts: EventsElsewhereParts | null): Body {
   return { kind: "elsewhere", lead: parts.lead, cases: parts.cases.map((c) => ({ name: c.name, href: caseGraphHref(c.investigation_id), after: c.after })) };
 }
 
-/** The page's view: the two views' links (the current one not a link), the body, the way back to the case. */
-export function timelineView(caseId: string, choice: TimelineChoice, body: Body, window: DateWindow | null = null): TimelineView {
+/** The page's view: the views' links (the current one not a link), the body, the way back to the case; each link keeps the window and
+ * the kinds and the item (FC6 part 4). */
+export function timelineView(caseId: string, choice: TimelineChoice, body: Body, window: DateWindow | null = null, narrow: Narrow = NOT_NARROWED): TimelineView {
   return {
     kind: "timeline",
     views: [
-      { text: TIMELINE_WORDS.overTime, href: choice === "time" ? null : timelineHref(caseId, "time", window) },
-      { text: TIMELINE_WORDS.byWeek, href: choice === "week" ? null : timelineHref(caseId, "week", window) },
-      { text: TIMELINE_WORDS.list, href: choice === "list" ? null : timelineHref(caseId, "list", window) },
+      { text: TIMELINE_WORDS.overTime, href: choice === "time" ? null : timelineHref(caseId, "time", window, { narrow }) },
+      { text: TIMELINE_WORDS.byWeek, href: choice === "week" ? null : timelineHref(caseId, "week", window, { narrow }) },
+      { text: TIMELINE_WORDS.list, href: choice === "list" ? null : timelineHref(caseId, "list", window, { narrow }) },
     ],
+    keep: narrowFields(narrow, { kinds: true, item: true }),
     body,
     caseHref: caseHref(caseId),
     // REQ-040: where a case's data is loaded, the next step for a case with no dated events.
@@ -607,7 +702,7 @@ export function timelineView(caseId: string, choice: TimelineChoice, body: Body,
           from: window.from,
           to: window.to,
           said: TIMELINE_WORDS.windowSaid(dateWords(window.from), dateWords(window.to)),
-          whole: timelineHref(caseId, choice),
+          whole: timelineHref(caseId, choice, null, { narrow }),
           light: `/cases/graph?case=${encodeURIComponent(caseId)}&from=${window.from}&to=${window.to}`,
         }
       : { view: choice, from: "", to: "" },

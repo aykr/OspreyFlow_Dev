@@ -295,8 +295,9 @@ function structureProblems(html: string): string[] {
   // FC6 part 3: the player's controls are the module's, inside its section, which is hidden until the module shows it.
   const player = /<section id="timeline-player"[^>]*>[\s\S]*?<\/section>/.exec(mainOf(page))?.[0];
   if (player !== undefined && !/^<section id="timeline-player"[^>]*\shidden>/.test(player)) found.push("the player is shown without a script");
-  const outsideWindow = mainOf(page).replace(player ?? "", "").replace(/<form method="get" action="\/cases\/timeline"[\s\S]*?<\/form>/, "");
-  if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's");
+  // FC6 part 4: the kinds' form is the second GET of this page's own path, labelled by its heading; no other form or control.
+  const outsideWindow = mainOf(page).replace(player ?? "", "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-window-heading"[\s\S]*?<\/form>/, "").replace(/<form method="get" action="\/cases\/timeline" aria-labelledby="timeline-kinds-heading"[\s\S]*?<\/form>/, "");
+  if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's and the kinds'");
   return found;
 }
 
@@ -323,10 +324,11 @@ const NEVER = ["investigation_not_found", "right_required", "investigate", "fixe
 /** Every id that may be in the page only as a link's `?case=` query: the case's, and each holder's. */
 function idProblems(html: string, ids: readonly string[]): string[] {
   const found = NEVER.filter((word) => strip(html).includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
-  // The case's id in a link's query, and in the window form's own `case` field (GG3h), which sends it as that query does.
+  // The case's id in a link's query, and in the window form's and the kinds' form's own `case` field (GG3h; FC6 part 4), which send it as
+  // that query does.
   const page = strip(html)
     .replace(/\shref="\/cases(?:\/timeline|\/graph)?\?case=[^"]*"/g, "")
-    .replace(/<input type="hidden" name="case" value="[^"]+">/, "");
+    .replace(/<input type="hidden" name="case" value="[^"]+">/g, "");
   for (const id of ids) if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)} outside a link's query`);
   return found;
 }
@@ -491,8 +493,12 @@ async function pagesFor(worlds: CensusWorlds, field: string, change?: (body: Rec
     return (await getAs(worlds.counts, `${pageOf(CASE, "list")}&event=ev-0099`)).text;
   }
   const week = field === "HistogramBucket.weekday" || field === "HistogramBucket.hour";
-  const body = histogramOf(FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE), week ? { bucketing: "weekday_hour" } : { bucketing: "fixed_interval", interval_seconds: DAY });
-  worlds.counts.fixture.histogram_answer = () => ({ status: 200, body: real(body) });
+  // FC6 part 4: a bucket's label is drawn by the kinds' counts (`categorical`), so it is tried there; every other field on the count or
+  // the grid, the kinds' read then answered as the fixture answers it.
+  const kinds = field === "HistogramBucket.label";
+  const seen = FORTY.filter((e) => (e.marking ?? 0) <= CLEARANCE).map(eventOf);
+  const body = histogramOf(seen, kinds ? { bucketing: "categorical" } : week ? { bucketing: "weekday_hour" } : { bucketing: "fixed_interval", interval_seconds: DAY });
+  worlds.counts.fixture.histogram_answer = (_n, asked) => ((asked["bucketing"] === "categorical") === kinds ? { status: 200, body: real(body) } : undefined);
   return (await getAs(worlds.counts, pageOf(CASE, week ? "week" : undefined))).text;
 }
 
@@ -625,9 +631,10 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(scriptsOffProblems(res.text), view).toEqual([]);
       const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
       // GG3h's window form comes after the views' links: its two date boxes and Show, in that order. FC6: List is the third view; on the
-      // count over time, Show one week at a time follows the form.
+      // count over time, Show one week at a time follows the forms. FC6 part 4: the kinds' form follows the window's: a box (FORTY's one
+      // kind, Called) and Show these kinds.
       const weekByWeek = view === "week" ? [] : [`${pageOf(CASE, "time")}&from=2026-03-02&to=2026-03-08`];
-      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", ...weekByWeek, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+      expect(focusable(res.text).map((s) => unescape(s.href ?? s.text))).toEqual(["#main", "/", "/account", "Sign out", other.href, pageOf(CASE, "list"), "", "", "Show", "", "Show these kinds", ...weekByWeek, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
       expect(focusable(res.text)[4]?.text).toBe(other.text);
     }
   });
@@ -949,7 +956,16 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
         return { ...CENSUS, [model]: to === "drawn" ? { drawn: [...d, field], left: without(l) } : { drawn: without(d), left: [...l, field] } };
       };
       const only = (census: Census, model: keyof typeof CENSUS): Census => ({ [model]: census[model] }) as Census;
-      expect(await censusProblems(only(moved("HistogramBucket", "label", "drawn"), "HistogramBucket"))).toEqual(["HistogramBucket.label is drawn but changes nothing"]);
+      // FC6 part 4: no field is left out now. A drawn field claimed as left out is red; and a drawn one whose change touches nothing the
+      // page draws (the label tried with a change that leaves it as it was) is red as drawn but changing nothing.
+      expect(await censusProblems(only(moved("HistogramBucket", "label", "left"), "HistogramBucket"))).toEqual(["HistogramBucket.label is left out but changes the page"]);
+      const tried = CHANGES["HistogramBucket.label"] as (body: Record<string, unknown>) => void;
+      CHANGES["HistogramBucket.label"] = () => undefined;
+      try {
+        expect(await censusProblems(only(CENSUS, "HistogramBucket"))).toEqual(["HistogramBucket.label is drawn but changes nothing"]);
+      } finally {
+        CHANGES["HistogramBucket.label"] = tried;
+      }
       expect(await censusProblems(only(moved("HistogramBucket", "count", "left"), "HistogramBucket"))).toEqual(["HistogramBucket.count is left out but changes the page"]);
       expect(await censusProblems(only(moved("CaseEventHolder", "name", "left"), "CaseEventHolder"))).toEqual(["CaseEventHolder.name is left out but changes the page"]);
     }, CENSUS_LIMIT_MS);
@@ -1039,7 +1055,8 @@ describe("a window of dates on the timeline (slice GG3h)", () => {
     const w = await world();
     const res = await getAs(w, windowed(CASE, "week"));
     expect(res.status).toBe(200);
-    expect(filters(w.conduit)).toEqual([{ investigation_scope: CASE, window: WINDOW }]);
+    // The grid's one read, then the kinds' counts (FC6 part 4), each with the window.
+    expect(filters(w.conduit)).toEqual([{ investigation_scope: CASE, window: WINDOW }, { investigation_scope: CASE, window: WINDOW }]);
     expect(res.text).toContain(`href="/cases/timeline?case=${CASE}&amp;view=time&amp;from=2026-03-03&amp;to=2026-03-09"`);
     expect(res.text).toContain('name="view" value="week"');
   });

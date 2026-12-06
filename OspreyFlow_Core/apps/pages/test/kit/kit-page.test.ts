@@ -27,6 +27,23 @@ describe("the kit's page opener", () => {
     await expect(openPage("/", { recording: without })).rejects.toThrow(/no recording: GET \/v1\/me\/needs-you/);
   });
 
+  it("K2d: an answer with a `when` is taken only for a body that sends those fields, before one with none (FC6 part 4)", async () => {
+    const asked = (bucketing: string): RequestInit => ({ method: "POST", headers: { authorization: "Bearer t", "content-type": "application/json" }, body: JSON.stringify({ filter: {}, bucketing }) });
+    const rec = { answers: [
+      { request: "POST /v1/analytics/histogram", status: 200, body: { said: "plain" } },
+      { request: "POST /v1/analytics/histogram", when: { bucketing: "categorical" }, status: 200, body: { said: "kinds" } },
+    ] };
+    const conduit = await recordedConduit(rec, "t");
+    expect(await (await fetch(`${conduit.url}/v1/analytics/histogram`, asked("categorical"))).json()).toEqual({ said: "kinds" });
+    expect(await (await fetch(`${conduit.url}/v1/analytics/histogram`, asked("fixed_interval"))).json()).toEqual({ said: "plain" });
+    // The order of the answers is not what decides: the plain answer listed first still loses to a `when` that fits.
+    const reversed = await recordedConduit({ answers: [rec.answers[1], rec.answers[0]] as typeof rec.answers }, "t");
+    expect(await (await fetch(`${reversed.url}/v1/analytics/histogram`, asked("categorical"))).json()).toEqual({ said: "kinds" });
+    expect(await (await fetch(`${reversed.url}/v1/analytics/histogram`, asked("fixed_interval"))).json()).toEqual({ said: "plain" });
+    await conduit.close();
+    await reversed.close();
+  });
+
   it("K2c: the recorded Conduit refuses a request without the person's bearer, as the real one does", async () => {
     const conduit = await recordedConduit(recording("home"), "the-person's-token");
     const none = await fetch(`${conduit.url}/v1/me`);

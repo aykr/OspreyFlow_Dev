@@ -6,10 +6,14 @@
 // It shows the player (`#timeline-player`): Play, which becomes Stop while playing, and the speed (three radios, a week every 2 seconds,
 // every second, or every 0.4 seconds). Each step opens the next week as the server drew it (`modules/timeline/play.ts`): first the page's
 // own Show one week at a time, then each shown week's Next week, read through the same address a person would follow, as the person; the
-// week's part of the page takes the place of the shown one, and the address becomes the week's (`history.replaceState`), so a reload or
-// a link shared shows the week the reader stopped on. Play stops by itself after the week holding the data block's last day, at Stop,
-// or when a week cannot be shown, and says so in the player's live line, as it says each week ("Playing · From … to … · 5 events this
-// week"). The player is outside the part a step swaps, so the focus stays on Play or Stop while the weeks change.
+// week's part of the page takes the place of the shown one, and the address becomes the week's, so a reload or a link shared shows the
+// week the reader stopped on. The first week of a run is pushed (`history.pushState`) and each after it replaces it
+// (`history.replaceState`), so one Back returns to the page Play was started from (review2's S2): the browser's Back on a pushed
+// address keeps this document, so the module loads the address Back reached (`popstate`).
+// Play stops by itself after the week holding the data block's last day, at Stop, when a week cannot be shown, or when the focus moves
+// into the week (a reader who Tabs into it to follow a link: review2's S3, as the prototype's player stops on a click), and says so in
+// the player's live line, as it says each week ("Playing · From … to … · 5 events this week"). The player is outside the part a step
+// swaps, so the focus stays on Play or Stop while the weeks change.
 //
 // WHAT IT REPORTS, on the player, for the tests (never a timer): `data-playing` (`on` or `off`), `data-week` (the shown week's first
 // day, or empty) and `data-speed` (milliseconds a week).
@@ -62,6 +66,11 @@ function start(): void {
   let timer: number | undefined;
   // Each Play is a run of its own: a step that comes back after Stop, or after a later Play, is dropped.
   let run = 0;
+  // Whether this run has pushed its first week yet: the first is pushed, the rest replace it.
+  let pushed = false;
+  // The address (path and query) this document shows: the page's own, then each week a step swapped in.
+  const here = (): string => `${window.location.pathname}${window.location.search}`;
+  let shown = here();
 
   const report = (): void => {
     player.setAttribute("data-playing", playing ? "on" : "off");
@@ -97,7 +106,10 @@ function start(): void {
     }
     if (mine !== run || !playing) return;
     if (fetched === undefined || !stepInto(document, fetched)) return halt(words.failed);
-    window.history.replaceState(null, "", href);
+    if (pushed) window.history.replaceState({ timeline: "played" }, "", href);
+    else window.history.pushState({ timeline: "played" }, "", href);
+    pushed = true;
+    shown = here();
     said.textContent = weekSaid(document, words.playing);
     report();
     timer = window.setTimeout(() => void step(mine), speed);
@@ -106,8 +118,20 @@ function start(): void {
   button.addEventListener("click", () => {
     if (playing) return halt(weekSaid(document, words.stopped));
     run += 1;
+    pushed = false;
     setPlaying(true);
     void step(run);
+  });
+  // S3: the focus moving into the part a step swaps stops play there, so the next step never takes the node the reader is on.
+  document.addEventListener("focusin", (event) => {
+    if (playing && event.target instanceof Element && event.target.closest("[data-part=stepped]") !== null) halt(weekSaid(document, words.stopped));
+  });
+  // S2: Back (or Forward) to another address than the one shown (the page Play started from, or a week it pushed): load it, so the page
+  // is the one the address names. A move within the page (the skip link's `#main`) changes no path or query, and is left alone.
+  window.addEventListener("popstate", () => {
+    if (here() === shown) return;
+    if (playing) setPlaying(false);
+    window.location.reload();
   });
   for (const radio of speeds) {
     radio.addEventListener("change", () => {

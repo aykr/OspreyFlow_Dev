@@ -27,7 +27,7 @@ test.describe("the timeline page with scripts", () => {
       await page.keyboard.press("Tab");
       await page.keyboard.type("2026-03-07");
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Show" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Show", exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.locator("#timeline-window-said")).toHaveText("From 3 March 2026 to 7 March 2026");
       // The 4th's and the 7th's events alone.
@@ -173,6 +173,18 @@ test.describe("the timeline page with scripts", () => {
       await expect(player).toBeVisible();
       await expect(player).toHaveAttribute("data-playing", "off");
       await expect(player).toHaveAttribute("data-speed", "1000");
+      // A move within the page (the skip link's #main) is not a Back to another address: the module leaves the page as it is, unreloaded
+      // (a mark set on the window survives) and the focus where the skip link put it.
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+      await page.evaluate(() => Object.assign(window, { timelineMark: "kept" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
+      await page.waitForTimeout(750);
+      expect(await page.evaluate(() => (window as unknown as { timelineMark?: string }).timelineMark)).toBe("kept");
+      await expect(page.getByRole("main")).toBeFocused();
+      // Opened again, so the history holds no `#main` of the skip link's for Back to land on: what follows proves Play's own push.
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
       // Review2's S4: Play reached by Tab from the page's start, and the speed by Tab from Play; Fast by the arrow from Normal.
       const play = page.getByRole("button", { name: "Play" });
       for (let i = 0; i < 60 && !(await play.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
@@ -257,8 +269,8 @@ test.describe("the timeline page with scripts", () => {
       await expect(page.getByRole("button", { name: "Show these kinds" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&kind=MET$`));
-      // The meeting of the 7th alone.
-      await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Saturday 7 March 2026"]);
+      // The meeting of the 7th alone: one event on one day, so counted by the hour (TL2).
+      await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Saturday 7 March 2026, 22:00 to 23:00"]);
       await page.getByRole("link", { name: "List", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=list&kind=MET$`));

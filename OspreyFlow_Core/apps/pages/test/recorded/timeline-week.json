@@ -1,5 +1,5 @@
 {
-  "about": "The same case's weekday and hour grid. Synthetic.",
+  "about": "The same case's weekday and hour grid. The kinds' counts (FC6 part 4) answer the case's five events by kind. Synthetic.",
   "answers": [
     {
       "request": "POST /v1/analytics/histogram",
@@ -64,6 +64,35 @@
           "dataset_ids": []
         }
       ]
+    },
+    {
+      "request": "POST /v1/analytics/histogram",
+      "when": {
+        "bucketing": "categorical"
+      },
+      "status": 200,
+      "body": {
+        "bucketing": "categorical",
+        "buckets": [
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "CALLED",
+            "count": 4
+          },
+          {
+            "start": null,
+            "end": null,
+            "weekday": null,
+            "hour": null,
+            "label": "VISITED",
+            "count": 1
+          }
+        ],
+        "total": 5
+      }
     }
   ]
 }
