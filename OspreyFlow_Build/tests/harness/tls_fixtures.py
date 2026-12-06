@@ -11,6 +11,7 @@ leaf first and then the intermediate, as `network.tls.certificate` takes it.
 from __future__ import annotations
 
 import datetime as dt
+import socket
 import subprocess
 import time
 import uuid
@@ -233,6 +234,13 @@ class RunningCaddy:
         return done.stdout.strip() == "true"
 
 
+def _free_port() -> int:
+    """A port of 127.0.0.1 free when asked: the kernel's choice, released at once."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
 @contextmanager
 def caddy(
     caddyfile: str,
@@ -261,9 +269,20 @@ def caddy(
         argv += ["--add-host", f"{host}:127.0.0.1"]
     if network:
         argv += ["--network", network]
-    if publish and not network:
-        argv += ["-p", "127.0.0.1::8443"]
-    docker(*argv, PROXY_IMAGE)
+    published = publish and not network
+    # The port is chosen free here, not left to Docker: rootless Docker's own choice on a shared
+    # server can be taken by the time it binds ("address already in use", G4's run 47652832107).
+    # That one refusal is retried once, on another free port, the refused container removed first;
+    # any other failure, or a second refusal, fails the test in Docker's words.
+    for attempt in (1, 2):
+        run = [*argv, "-p", f"127.0.0.1:{_free_port()}:8443"] if published else argv
+        done = docker(*run, PROXY_IMAGE, check=False)
+        if done.returncode == 0:
+            break
+        said = done.stderr or done.stdout
+        docker("rm", "-f", name, check=False)
+        if not (attempt == 1 and published and "address already in use" in said):
+            raise AssertionError(said)
     try:
         port: int | None = None
         if publish and not network:
