@@ -327,6 +327,12 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase, markingsUnread: true }));
         return;
       }
+      // R103 (REQ-044): the working set asks the right to investigate, as the views do; a reader without it is told the right, with
+      // the way Home, as the choice of a view tells it. The case's Map tab opens this page.
+      const right = rightRequired(members.status, members.json);
+      if (right !== undefined) {
+        return void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
+      }
       if (refused(members)) return notFound(res);
       const read = members.status === 200 ? readMembers(members.json) : undefined;
       if (read === undefined) throw new Unreadable();
