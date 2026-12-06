@@ -2037,8 +2037,8 @@ class ResourcesConfig(BaseModel):
     gpu: Literal["none", "nvidia"] = Field(
         default="none",
         description="Default: none — the local engine runs on the CPU. nvidia: the ollama service "
-        "reserves every NVIDIA GPU, and the extraction model is qwen2.5:14b-instruct unless "
-        "models.extraction names one. The NVIDIA driver and Container Toolkit are the "
+        "reserves every NVIDIA GPU, and the extraction model is the model catalogue's GPU "
+        "default unless models.extraction names one. The NVIDIA driver and Container Toolkit are the "
         "administrator's to install.",
     )
 
