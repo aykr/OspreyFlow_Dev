@@ -820,18 +820,11 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
   // GG4e2: the module's data, for the board's creator alone and only for a picture. Its places are the picture's own centres, in its
   // order; a link is drawn between two of them, as the picture draws it.
   const order = new Map(nodesRead.map((node, i) => [node.id, i]));
-  // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
-  // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page. They are
-  // `draw.mine` below, and (FE3) the items a dropped file may be the picture of.
-  const mine: OwnItem[] = may_draw
-    ? nodesRead.flatMap((node) => {
-        const itemId = itemIds[node.id];
-        const d = node.drawn;
-        if (d === undefined || !drawnIds.has(node.id) || !isFilled(itemId) || d.assertedBy !== read.createdBy) return [];
-        return [{ pictureHref: `${boardHref(caseId, boardId)}&picture=${encodeURIComponent(itemId)}`, itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
-      })
-    : [];
-  const mineIds = new Set(mine.map((m) => m.elementId));
+  // FE3 (R94): the items a dropped file may be the picture of, the reader's own by the same rule as `draw.mine` below (kept written out
+  // there, where the boards scenario's check reads what drawing compares).
+  const mineIds = new Set(
+    may_draw ? nodesRead.flatMap((node) => (node.drawn !== undefined && drawnIds.has(node.id) && isFilled(itemIds[node.id]) && node.drawn.assertedBy === read.createdBy ? [node.id] : [])) : [],
+  );
   const module: BoardModuleData | undefined =
     may_draw && picture?.kind === "picture"
       ? {
@@ -865,12 +858,19 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     promoteHref: may_promote ? `${boardHref(caseId, boardId)}&promote=1` : undefined,
     labels: Object.fromEntries(nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [[node.id, node.drawn.label]]))),
     drawnOrder: nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [node.id])),
+    // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
+    // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page.
     draw: may_draw
       ? {
           here: boardHref(caseId, boardId),
           addHref: addHref(caseId, boardId),
           linkHref: nodesRead.length > 1 ? linkHref(caseId, boardId) : undefined,
-          mine,
+          mine: nodesRead.flatMap((node) => {
+            const itemId = itemIds[node.id];
+            const d = node.drawn;
+            if (d === undefined || !drawnIds.has(node.id) || !isFilled(itemId) || d.assertedBy !== read.createdBy) return [];
+            return [{ pictureHref: `${boardHref(caseId, boardId)}&picture=${encodeURIComponent(itemId)}`, itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
+          }),
           nodeTypes: node_types as string[],
           linkTypes: link_types as string[],
           markings: markings as string[],
