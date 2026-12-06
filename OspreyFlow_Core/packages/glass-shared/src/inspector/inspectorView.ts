@@ -576,7 +576,9 @@ export interface InspectorNodeDetails {
 export interface InspectorNeighbour {
   id: string;
   linkType: string;
+  /** Its name as the canvas labels it; empty where the canvas has none (the item's type then names it). */
   name: string;
+  type?: string;
 }
 
 /** How many of an item's links the panel lists; the rest are said with the total (rule 2). */
@@ -675,7 +677,8 @@ export function nodeInspection(input: NodeInspection): InspectorView {
     if (details.neighbours) {
       // Each link by its type's name and its other end's, in that order; the first listed, the rest said with the total (rule 2).
       const listed = details.neighbours
-        .map((other) => ({ ...other, typeName: linkTypeName(other.linkType, typeNames) }))
+        // An item the canvas cannot name is said by its type, never as a link with no words (the review's S1).
+        .map((other) => ({ ...other, name: other.name.trim() !== "" ? other.name : INSPECTOR_WORDS.noName(other.type ?? "item"), typeName: linkTypeName(other.linkType, typeNames) }))
         .sort((a, b) => a.typeName.localeCompare(b.typeName) || a.name.localeCompare(b.name));
       const all = Math.max(total, listed.length);
       const shown = listed.slice(0, INSPECTOR_LINKS_LISTED);

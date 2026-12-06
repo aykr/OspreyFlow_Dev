@@ -377,6 +377,11 @@ Intentional breaks of common detector rules. Anything not listed here is a genui
 5. **Dense repeated rows in result tables.** Tabular data is repetitive; that is the point.
 6. **Tritanopia ΔE below threshold** in the 9-channel categorical palette — recorded in 3.4 with
    its structural mitigation rather than waved away.
+7. **The GOV.UK pages' side column at the smaller size** (R132, the owner, 6 December 2026; narrows R80's one
+   text size). The Inspector, Analyse, Metrics, the Query builder and every panel beside them take GOV.UK's
+   small body, 16px, against the page's 19px, so the column holds more without scrolling; its section headings
+   19px, its smaller headings 16px bold. Nowhere else on those pages. `packages/themes/govuk/plain.css` holds
+   it; `apps/pages/test/kit/frame-look.test.ts` FL3 measures it, red on a planted page in its FL0.
 
 ## 10. Pre-flight self-audit — foundations round
 

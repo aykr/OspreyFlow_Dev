@@ -309,12 +309,12 @@ function start(): void {
       const node = g.getNodeAttribute(focused, "data");
       const links: Record<string, number> = {};
       // PV-GRAPH item 5: each link's other end, by its name as the canvas labels it, for Links in this case.
-      const neighbours: { id: string; linkType: string; name: string }[] = [];
+      const neighbours: { id: string; linkType: string; name: string; type: string }[] = [];
       for (const id of g.edges(focused)) {
         const type = g.getEdgeAttribute(id, "data").type;
         links[type] = (links[type] ?? 0) + 1;
         const other = g.opposite(focused, id);
-        neighbours.push({ id: other, linkType: type, name: labelOfId(other) ?? "" });
+        neighbours.push({ id: other, linkType: type, name: labelOfId(other) ?? "", type: (g.getNodeAttribute(other, "data") as { type?: string } | undefined)?.type ?? "item" });
       }
       // G4 GRAPH (d, row 8): its provenance as the stream sent it, for the Inspector's Provenance part: how many source records, never which.
       const p = node.provenance as { state?: unknown; first_seen?: unknown; last_confirmed?: unknown; sources?: unknown; sources_withheld?: unknown } | undefined;

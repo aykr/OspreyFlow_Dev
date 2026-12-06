@@ -156,7 +156,7 @@ p.live-graph__help { margin: var(--sp-4) var(--sp-8); font-size: var(--fs-16); l
    Relationships, Neighbourhood risk) as one line that wraps only when the column is too narrow for it. */
 .inspector .inspector__heading { margin: 0 0 var(--sp-4); font-weight: 700; }
 .inspector__marking { margin: 0 0 var(--sp-8); }
-.inspector__marking .govuk-tag { font-size: var(--fs-14); line-height: var(--lh-14); padding: 0 var(--sp-4); }
+.inspector__marking .govuk-tag { padding: 0 var(--sp-4); }
 .inspector__lead { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-8); }
 .inspector__lead .govuk-button { margin: 0; }
 .inspector__jumps { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); margin: 0 0 var(--sp-12); padding: 0; list-style: none; }
