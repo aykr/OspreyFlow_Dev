@@ -143,7 +143,10 @@ test("RS8: an item in no group is offered no explanation; the group's id comes f
   await expect(group(page)).toHaveText("");
   await expect(why(page)).toHaveCount(0);
   // The Inspector's Links in this case name Dana Whitlock as a way to that item, whose address with no script is the live page's
-  // `&node=` (PV-GRAPH item 5): that item's own address, not the group's, so it is left out of what is searched.
+  // `&node=` (PV-GRAPH item 5): that item's own address, not the group's, so it is left out of what is searched. Each such address
+  // is first held to exactly the live page and that item's own id, nothing else carried (B1 items 1-4 review, S1).
+  const goes = await page.locator("#inspector a[data-inspector-go]").evaluateAll((links) => links.map((a) => [a.textContent ?? "", a.getAttribute("href") ?? ""]));
+  expect(goes).toEqual([["Dana Whitlock", "/cases/graph?case=k-harbour&node=p-dana-1"]]);
   const html = await page.evaluate(() => {
     const copy = document.documentElement.cloneNode(true) as HTMLElement;
     for (const a of Array.from(copy.querySelectorAll("#inspector a[data-inspector-go]"))) a.removeAttribute("href");
