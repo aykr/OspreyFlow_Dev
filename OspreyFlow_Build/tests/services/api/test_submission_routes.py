@@ -151,6 +151,46 @@ def test_an_item_a_verified_link_or_same_as_rests_on_is_not_changed(
     _sent_back_first(_edit(drawn["item_id"], "Mercer, J."))
 
 
+def _picture(board: str, node: str, data: bytes = b"first") -> Any:
+    return _as("alice").put(
+        f"/v1/investigations/{K}/boards/{board}/nodes/{node}/picture",
+        params={"name": "tall.png", "marking": "OFFICIAL", "source_note": "Gate camera"},
+        content=data,
+    )
+
+
+def test_an_item_a_verified_picture_rests_on_is_not_changed(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    # The FS1 recheck, S-C: a picture is the third kind that rests on a drawn node.
+    board = _board()
+    node = _item(board)
+    shown = _picture(board, node["element_id"])
+    assert shown.status_code == 201, shown.text
+    assert _verify(str(shown.json()["item_id"]), "bob")[0] == 200
+    _sent_back_first(_edit(node["item_id"], "Tall man"))
+
+
+def test_a_verified_picture_is_not_replaced_until_it_is_sent_back(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    # The FS1 recheck, S-A: a new picture supersedes the node's picture, so a Verified one is not
+    # replaced until it is sent back; refused before the file is kept.
+    board = _board()
+    node = _item(board)
+    first = _picture(board, node["element_id"])
+    picture = str(first.json()["item_id"])
+    assert _verify(picture, "bob")[0] == 200
+    files = dict(world.media.files)
+    _sent_back_first(_picture(board, node["element_id"], b"second"))
+    assert world.media.files == files
+    back = _as("bob").post(
+        f"/v1/investigations/{K}/submissions/{picture}/reject", json={"reason": "Wrong man"}
+    )
+    assert back.status_code == 200, back.text
+    assert _picture(board, node["element_id"], b"second").status_code == 201
+
+
 def test_a_rejection_returns_the_item_with_its_reason(subs: InMemorySubmissionStore) -> None:
     item = _drawn()
     answer = _as("bob").post(f"/v1/investigations/{K}/submissions/{item}/reject", json={"reason": "The date is wrong"})
