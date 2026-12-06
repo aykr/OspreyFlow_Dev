@@ -339,6 +339,41 @@ describe("Admin › Dashboards: the cases each dashboard pulls (ADR-052 Amendmen
     expect(unknown.status).toBe(404);
   });
 
+  it("DC3: the list says the cases each of the reader's unit's dashboards reads and nothing of another unit's; a dashboard's page says its unit and clearance; Register is the green button (FE10 gaps)", async () => {
+    const token = bearer();
+    const conduit = await dashboardsConduit({
+      readers: [{ token, rights: [MANAGE_DASHBOARDS], clearance: "SECRET", unit: NORTH }],
+      dashboards: [
+        { client_id: "osprey-dashboard-orders", account_id: "svc-1", name: "orders", clearance: "OFFICIAL", org_unit: NORTH, chosen: ["c-fm", "c-wf"] },
+        { client_id: "osprey-dashboard-south", account_id: "svc-2", name: "south", clearance: "OFFICIAL", org_unit: SOUTH, chosen: ["c-fm"] },
+      ],
+      cases: [{ id: "c-fm", name: "Fenwick Moor throw-overs" }, { id: "c-wf", name: "Wing F phones" }],
+    });
+    stops.push(conduit);
+    const app = createApp({
+      store: new MemorySessionStore({ clock: testClock() }),
+      identityProvider: providerFor(token),
+      sessionSecret: generateSecret(48),
+      pages: PAGES,
+      tree: "govuk",
+      forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    });
+    const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+    const w = { app, conduit, cookie, csrf: "" };
+    const list = (await getAs(w, DASHBOARDS)).text;
+    const rows = [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(mainOf(list))?.[1] ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => r[1] ?? "");
+    expect(mainOf(list)).toMatch(/<th\b[^>]*>\s*Cases it reads\s*<\/th>/);
+    expect(rows[0]).toMatch(/Fenwick Moor throw-overs<br>Wing F phones/);
+    expect(rows[1]).toContain("Another unit&#39;s");
+    expect(rows[1]).not.toMatch(/Fenwick Moor|Wing F/);
+    expect(mainOf(list)).toMatch(/<a href="\/admin\?section=dashboards&amp;new=1"[^>]*class="govuk-button"[^>]*>\s*Register a dashboard\s*<\/a>/);
+    const page = await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-orders`);
+    expect(said(page.text)).toContain(`Cases of ${NORTH}. It reads their figures at OFFICIAL or below. Each change is audited.`);
+    expect(conduit.calls.map((c) => `${c.method} ${c.url}`)).toContain("GET /v1/admin/dashboards/osprey-dashboard-orders");
+    // Another unit's dashboard is the routes' 404: not there, and nothing of it is said.
+    expect((await getAs(w, `${DASHBOARDS}&cases=osprey-dashboard-south`)).status).toBe(404);
+  });
+
   it("DC2: the list and a dashboard's page say what the prototype says, and nothing of the case Author's grant C4 removed (FE10)", async () => {
     const w = await dashWorld();
     const listPage = (await getAs(w, DASHBOARDS)).text;

@@ -83,7 +83,7 @@ interface World {
 async function world(options: Partial<Omit<DashboardsConduitOptions, "readers" | "dashboards">> & { rights?: string[]; clearance?: string } = {}): Promise<World> {
   const token = bearer();
   const { rights, clearance, ...rest } = options;
-  const conduit = await dashboardsConduit({ readers: [{ token, rights: rights ?? [MANAGE_DASHBOARDS], clearance: clearance ?? "SECRET" }], dashboards: WORLD, ...rest });
+  const conduit = await dashboardsConduit({ readers: [{ token, rights: rights ?? [MANAGE_DASHBOARDS], clearance: clearance ?? "SECRET", unit: "North unit" }], dashboards: WORLD, ...rest });
   conduits.push(conduit);
   const logs: string[] = [];
   const store = new MemorySessionStore({ clock: testClock() });
@@ -120,14 +120,14 @@ const register = (w: World, fields: Record<string, string> = {}) => post(w, { ac
 const REMOVE_ORDERS = `${LIST}&remove=osprey-dashboard-orders`;
 
 describe("Admin › Dashboard identities (the govuk tree)", () => {
-  it("DI1: the table: every identity in the order sent, its account, what it reads at, its figures' freshness, Choose cases and a Remove link", async () => {
+  it("DI1: the table: every identity in the order sent, its account, what it reads at, the cases it reads (another unit's not said), its figures' freshness, Choose cases and a Remove link", async () => {
     const w = await world();
     const res = await getAs(w, LIST);
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Dashboard identities");
     expect(rowsOf(res.text)).toEqual([
-      ["osprey-dashboard-orders", "svc-orders-0001", "OFFICIAL · North unit", "Pulled 2026-11-28 09:15 UTC · 2 cases", "Choose cases for osprey-dashboard-orders Remove osprey-dashboard-orders"],
-      ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", "Choose cases for osprey-dashboard-deliveries Remove osprey-dashboard-deliveries"],
+      ["osprey-dashboard-orders", "svc-orders-0001", "OFFICIAL · North unit", "None yet", "Pulled 2026-11-28 09:15 UTC · 2 cases", "Choose cases for osprey-dashboard-orders Remove osprey-dashboard-orders"],
+      ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Another unit's", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", "Choose cases for osprey-dashboard-deliveries Remove osprey-dashboard-deliveries"],
     ]);
     expect(mainOf(res.text)).toContain("<code>svc-orders-0001</code>");
     expect(mainOf(res.text)).toContain(`<a href="/admin?section=dashboards&amp;remove=osprey-dashboard-orders">Remove osprey-dashboard-orders</a>`);

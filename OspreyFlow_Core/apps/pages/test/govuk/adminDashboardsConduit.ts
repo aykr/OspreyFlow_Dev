@@ -34,6 +34,9 @@ export interface DashboardsReader {
   token: string;
   rights: string[];
   clearance?: string;
+  /** The reader's unit (`unit_among`): a dashboard of another unit is the one-dashboard and cases routes' 404, and the list's
+   * `cases_read` is null for it. Undefined: every dashboard is the reader's unit's. */
+  unit?: string;
 }
 
 export interface DashboardWorld {
@@ -71,7 +74,7 @@ export interface DashboardsConduit {
 
 const slug = (name: string): string => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export function identityOf(d: DashboardWorld): Record<string, unknown> {
+export function identityOf(d: DashboardWorld, casesRead: string[] | null = null): Record<string, unknown> {
   return {
     client_id: d.client_id,
     account_id: d.account_id,
@@ -84,6 +87,7 @@ export function identityOf(d: DashboardWorld): Record<string, unknown> {
     failed_at: d.failed_at ?? null,
     cases_pulled: d.cases_pulled ?? 0,
     removal_pending: false,
+    cases_read: casesRead,
   };
 }
 
@@ -120,7 +124,7 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
           : pulls
             ? ["GET", "PUT"]
             : one
-              ? ["DELETE"]
+              ? ["GET", "DELETE"]
               : undefined;
     if (!served) return send(404, { detail: "Not Found" });
     if (!served.includes(req.method ?? "")) return send(405, { detail: "Method Not Allowed" });
@@ -132,12 +136,19 @@ export async function dashboardsConduit(options: DashboardsConduitOptions): Prom
     if (path === "/v1/handling-scheme") return send(200, { classification: ORDER, handling_codes: [] });
     if (!reader.rights.includes(MANAGE_DASHBOARDS)) return send(403, REFUSAL);
     if (path === "/v1/admin/dashboards/sign-in") return send(200, { kind: options.kind ?? "keycloak" });
-    if (path === "/v1/admin/dashboards" && req.method === "GET") return send(200, world.map(identityOf));
+    const mine = (d: DashboardWorld): boolean => reader.unit === undefined || d.org_unit === reader.unit;
+    const namesRead = (d: DashboardWorld): string[] => (options.cases ?? []).filter((c) => (d.chosen ?? []).includes(c.id)).map((c) => c.name);
+    if (path === "/v1/admin/dashboards" && req.method === "GET") return send(200, world.map((d) => identityOf(d, mine(d) ? namesRead(d) : null)));
+    if (one && req.method === "GET") {
+      const d = world.find((w) => w.client_id === decodeURIComponent(one[1] as string));
+      if (d === undefined || !mine(d)) return send(404, { detail: { error: "dashboard_not_found" } });
+      return send(200, identityOf(d, namesRead(d)));
+    }
     // ADR-052 Amendment 14: the cases a dashboard pulls, `manage_dashboards`, a dashboard not held the route's 404; a PUT sets the whole
     // choice, refused whole (422 `case_refused`) when it names a case that is not an open case of the unit.
     if (pulls) {
       const d = world.find((w) => w.client_id === decodeURIComponent(pulls[1] as string));
-      if (d === undefined) return send(404, { detail: { error: "dashboard_not_found" } });
+      if (d === undefined || !mine(d)) return send(404, { detail: { error: "dashboard_not_found" } });
       const open = options.cases ?? [];
       if (req.method === "GET") return send(200, open.map((c) => ({ id: c.id, name: c.name, chosen: (d.chosen ?? []).includes(c.id) })));
       let parsed: unknown;
