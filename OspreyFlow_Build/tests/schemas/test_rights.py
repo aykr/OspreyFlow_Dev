@@ -43,7 +43,7 @@ TABLE: dict[str, set[str]] = {
     "edit_target_model": {D},
     # ADR-112 Amendment 4 (D9): a promotion's second person, the developer.
     "review_promotions": {D},
-    # R94 (the draft ADR-112 Amendment 10): submitted data. The two-person rule is the submission
+    # R94 (the draft ADR-112 Amendment 12): submitted data. The two-person rule is the submission
     # store's, per item, so no pair is forbidden for these.
     "submit_data": {A}, "verify_submitted": {A}, "merge_submitted": {D},
     # ADR-112 Amendment 8 (D12): the expert steps, granted singly by an administrator; no role.
@@ -64,7 +64,7 @@ def test_there_are_fifty_seven_rights_and_the_table_names_each_once() -> None:
     again with `write_sql_transforms` (ADR-112 Amendment 8, phase 8); fifty-three with
     `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5); fifty-four with R90's
     `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9); fifty-seven with
-    R94's `submit_data`, `verify_submitted` and `merge_submitted` (the draft ADR-112 Amendment 10)."""
+    R94's `submit_data`, `verify_submitted` and `merge_submitted` (the draft ADR-112 Amendment 12)."""
     assert len(Right) == 57
     assert set(TABLE) == {r.value for r in Right}
 
