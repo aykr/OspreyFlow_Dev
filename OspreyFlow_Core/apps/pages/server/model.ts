@@ -715,7 +715,7 @@ async function showLists(req: Request, res: Response, frame: Frame, over: ListsO
   res.status(status).render(
     "studio/model-reference-lists",
     context(req, frame, {
-      title: MODEL_WORDS.title,
+      title: LIVE_WORDS.listsTitle,
       rv: shown.view,
       liveWords: LIVE_WORDS,
       problem: shown.view.kind === "refused" ? null : (over.problem ?? null),
@@ -728,7 +728,7 @@ function listsRefused(req: Request, res: Response, frame: Frame, status: number)
   const datasetId = frame.datasetId as string;
   res.status(status).render(
     "studio/model-reference-lists",
-    context(req, frame, { title: MODEL_WORDS.title, rv: { kind: "refused", words: refusedWords(status) }, liveWords: LIVE_WORDS, problem: null, back: `/studio/model?${new URLSearchParams({ dataset: datasetId }).toString()}` }),
+    context(req, frame, { title: LIVE_WORDS.listsTitle, rv: { kind: "refused", words: refusedWords(status) }, liveWords: LIVE_WORDS, problem: null, back: `/studio/model?${new URLSearchParams({ dataset: datasetId }).toString()}` }),
   );
 }
 

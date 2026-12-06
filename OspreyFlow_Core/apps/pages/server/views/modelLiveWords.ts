@@ -54,6 +54,8 @@ export const LIVE_WORDS = {
   // --- the reference lists (slice IS2c2)
   listsLink: "Reference lists",
   listsHeading: "Reference lists",
+  // R125: the leaf's own page title, as the prototype draws it.
+  listsTitle: "Load data · Reference lists",
   listsIntro:
     "The lists this dataset's pipelines look values up in. A list is added here without making the domain model live, and given its rows from one of the dataset's own files in the ingest folder.",
   listsCaption: "The dataset's own lists",
