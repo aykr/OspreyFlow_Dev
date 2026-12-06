@@ -190,7 +190,8 @@ describe("Ask beside the graph (R50 B, F)", () => {
     ] as const) {
       const page = await openPage(OPEN, { recording: cited(citations.map((c) => ({ node_ids: [...c.node_ids] })), [...members]) });
       expect(page.status).toBe(200);
-      expect(docOf(page.html).querySelector("#graph-ask [data-ask-try]"), JSON.stringify(citations)).toBeNull();
+      // A boolean, so a planted red says its own reason (the FC3 review, S1: jsdom's printing of a node hid it).
+      expect(docOf(page.html).querySelector("#graph-ask [data-ask-try]") === null, JSON.stringify(citations)).toBe(true);
     }
     const rec = cited([{ node_ids: ["n-ryan", "n-phone"] }], ["n-ryan", "n-phone"]);
     // The graph's items unread: the strip then reads the person's clearance (`GET /v1/me`), answered here.
@@ -202,7 +203,7 @@ describe("Ask beside the graph (R50 B, F)", () => {
       ],
     };
     const page = await openPage(OPEN, { recording: unread });
-    expect(docOf(page.html).querySelector("#graph-ask [data-ask-try]")).toBeNull();
+    expect(docOf(page.html).querySelector("#graph-ask [data-ask-try]") === null, "the graph's items unread").toBe(true);
   });
 
   it("B8G6: any other ask of Ask (a typo, or twice) is the one 404, and nothing is opened", async () => {
