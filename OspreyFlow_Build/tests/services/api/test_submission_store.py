@@ -115,6 +115,22 @@ async def test_verify_is_another_persons_with_a_comment(store: SubmissionStore) 
     await _refused("wrong_state", store.verify("i-1", by="acct-other", comment="Again"))
 
 
+
+async def test_r127_q4_verify_records_the_pictures_its_verifier_read(store: SubmissionStore) -> None:
+    """R127 Q4's review, M1 (b): *Verify* keeps which of the node's pictures its verifier read, and
+    only those ride into the merge; a rejection or a send-back clears them with the verification."""
+    await _added(store)
+    done = await store.verify("i-1", by=VERIFIER, comment="Matches", pictures=["p-2", "p-1"])
+    assert done.verified_pictures == ("p-1", "p-2")
+    held = await store.get("i-1")
+    assert held is not None and held.verified_pictures == ("p-1", "p-2")
+    back = await store.reject("i-1", by=VERIFIER, reason="Wrong man")
+    assert back.verified_pictures == ()
+    await store.verify("i-1", by=VERIFIER, comment="Matches", pictures=["p-1"])
+    assert await store.sent_back("i-1", by=ADDER, words="Changed")
+    again = await store.get("i-1")
+    assert again is not None and again.verified_pictures == ()
+
 async def test_a_rejection_returns_the_item_to_added_with_its_reason(store: SubmissionStore) -> None:
     await _added(store)
     await _refused("own_item", store.reject("i-1", by=ADDER, reason="Mine"))
