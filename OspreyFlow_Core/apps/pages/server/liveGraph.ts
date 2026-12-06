@@ -247,9 +247,24 @@ async function askBeside(conduit: Conduit, caseId: string, rights: Reply | undef
   const cases = await ask(conduit, { path: v1("investigations") });
   if (cases?.status === 401) return "ended";
   const may = rights?.status === 200 && cases?.status === 200 ? offers(rights.json, cases.json, caseId) : undefined;
-  if (conversation === undefined) return { ...base, unread: true, may };
+  // PV-ASK (the owner, 6 December): where the form is not offered, why, in words; never nothing. Whether a model may answer is the
+  // case's engines (ADR-136 decision 3), read only where the person may ask.
+  const model = may?.ask === true ? await modelFor(conduit, caseId) : undefined;
+  if (model === "ended") return "ended";
+  const said = { may, mayUnread: may === undefined, model };
+  if (conversation === undefined) return { ...base, unread: true, ...said };
   const latest = conversation.kind === "conversation" ? conversation.entries[conversation.entries.length - 1] : undefined;
-  return { ...base, latest, may };
+  return { ...base, latest, ...said };
+}
+
+/** Whether an engine may answer Ask for this case: one offered for `extraction` and available to the case's data. */
+async function modelFor(conduit: Conduit, caseId: string): Promise<"ended" | "ready" | "none" | "unread"> {
+  const read = await ask(conduit, { path: v1("investigations", caseId, "models", "engines") });
+  if (read?.status === 401) return "ended";
+  if (read?.status !== 200 || typeof read.json !== "object" || read.json === null || !Array.isArray((read.json as { engines?: unknown }).engines)) return "unread";
+  const engines = (read.json as { engines: unknown[] }).engines;
+  const answers = engines.some((e) => typeof e === "object" && e !== null && (e as { available?: unknown }).available === true && Array.isArray((e as { roles?: unknown }).roles) && ((e as { roles: unknown[] }).roles).includes("extraction"));
+  return answers ? "ready" : "none";
 }
 
 interface Drawn {
@@ -430,7 +445,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
   // Continue, as the case's own page has been since slice C3.
   if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
-  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open#graph-ask`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, ...panels }));
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open`, investigates }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, marksAfterLoad: true, caseHeading: true, ...panels }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {

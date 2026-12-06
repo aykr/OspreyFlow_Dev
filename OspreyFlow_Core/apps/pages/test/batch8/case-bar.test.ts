@@ -100,7 +100,7 @@ function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/c
 
 /** Where each page's Ask goes: the Ask page, but on the graph page, which opens Ask beside the graph (R50 B; `graph-ask.test.ts`). */
 const askHrefOf = (path: string, caseId: string): string =>
-  path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open#graph-ask` : `/cases/ask?case=${caseId}`;
+  path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open` : `/cases/ask?case=${caseId}`;
 
 /** `described`: the page is whole, so the Ask link's description (said by the frame or the Ask panel, not the bar) is on it. */
 function expectAsk(bar: Element, href: string, name: string, described = true): void {

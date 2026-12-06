@@ -381,9 +381,14 @@ const ASKING_LEVELS: readonly string[] = ["editor", "author"];
 const LEVELS: readonly string[] = ["viewer", "editor", "author"];
 
 /** A post's body: the question and the whole case, and in a saved view its id (slice GA1d: of the whole case's search, only what the
- * view holds is read), and nothing else of the form (never its anti-forgery token). */
-export const askBody = (question: string, viewId?: string): { question: string; read_from: string; view_id?: string } =>
-  viewId === undefined ? { question, read_from: READ_FROM_CASE } : { question, read_from: READ_FROM_CASE, view_id: viewId };
+ * view holds is read), and nothing else of the form (never its anti-forgery token). Asked beside the graph (`back=graph`, the case's own
+ * conversation), Everything on the graph instead (PV-ASK, the conductor's 12:13 of 6 December; spec 08 GA1b): there the reader sees
+ * what it reads, and the whole case's search, which takes the question whole, finds no item by a question's words. */
+export const askBody = (question: string, viewId?: string, back?: string): { question: string; read_from: string; view_id?: string } =>
+  viewId !== undefined ? { question, read_from: READ_FROM_CASE, view_id: viewId } : { question, read_from: back === "graph" ? READ_FROM_GRAPH : READ_FROM_CASE };
+
+/** *Everything on the graph*: what the case's graph holds (`ReadFrom`, `packages/schemas/questions.py`). */
+export const READ_FROM_GRAPH = "graph";
 
 /**
  * A saved view's own conversation (slice GA1d; ADR-144 decision 4; scenario AC's rows AC46 to AC57): what the page says in place of the

@@ -46,7 +46,8 @@ describe("Ask beside the graph (R50 B, F)", () => {
   it("B8G1: on the graph page, the bar's 'Ask AI about this case' opens Ask beside the graph", async () => {
     const page = await openPage(GRAPH, { recording: "batch8-graph-ask" });
     const ask = Array.from(docOf(page.html).querySelectorAll("a")).find((a) => words(a).endsWith("Ask AI about this case"));
-    expect(ask?.getAttribute("href")).toBe("/cases/graph?case=c-harbour&ask=open#graph-ask");
+    // PV-ASK: no fragment, which would stop the question's `autofocus` (B8G8; `scripts-off/graph-batch8.spec.ts` B8S-ASK).
+    expect(ask?.getAttribute("href")).toBe("/cases/graph?case=c-harbour&ask=open");
   });
 
   it("B8G-AI: opened, the panel draws the sentence that answers are suggested by AI, and the bar's Ask link is described by it (owner, 12:21, point 2)", async () => {
