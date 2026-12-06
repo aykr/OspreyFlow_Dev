@@ -177,3 +177,42 @@ def test_the_catalogues_render_is_the_render_before_it(
         "CMD-SHELL",
         "ollama list | grep -q qwen2.5:0.5b-instruct && ollama list | grep -q all-minilm:22m-l6-v2-fp16",
     ]
+
+
+def test_the_vision_and_embedding_settings_are_pulled_and_routed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The review of M step 1, S5: with a second model catalogued for vision and for embedding (as
+    step 2 may add), choosing it in `osprey.yaml` pulls and routes it, as the Conduit is told it; the
+    default it replaces is neither pulled nor routed."""
+    from harness import render as rendering
+
+    from schemas import deployment
+    from schemas.model_catalogue import ModelCatalogue, load_catalogue
+
+    document = load_catalogue().model_dump()
+    common = {"source": "ollama", "download_bytes": 1, "publisher": "x", "origin": "x"}
+    document["models"] = [
+        *document["models"],
+        {**common, "name": "vision-two:1b", "digest": "a" * 12, "licence": "MIT", "jobs": ["vision"]},
+        {**common, "name": "embed-two:1b", "digest": "b" * 12, "licence": "MIT", "jobs": ["embedding"]},
+    ]
+    catalogue = ModelCatalogue.model_validate(document)
+    monkeypatch.setattr(deployment, "_CATALOGUE", catalogue)
+    monkeypatch.setattr(rendering, "_CATALOGUE", catalogue)
+    config = OspreyConfig(models=ModelsConfig(vision="vision-two:1b", embedding="embed-two:1b"))
+    pulls = [
+        line
+        for line in render_ollama_pull_script(config).splitlines()
+        if line.startswith("pull_and_verify ")
+    ]
+    assert "pull_and_verify vision-two:1b aaaaaaaaaaaa" in pulls
+    assert "pull_and_verify embed-two:1b bbbbbbbbbbbb" in pulls
+    assert not any("moondream" in p or "all-minilm" in p for p in pulls), pulls
+    routes = {
+        e["model_name"]: e["litellm_params"]["model"]
+        for e in yaml.safe_load(render_litellm_config(config))["model_list"]
+    }
+    assert routes["vision-two:1b"] == "ollama_chat/vision-two:1b"
+    assert routes["embed-two:1b"] == "ollama/embed-two:1b"
+    assert not {"moondream:1.8b-v2-q4_K_M", "all-minilm:22m-l6-v2-fp16"} & set(routes)
