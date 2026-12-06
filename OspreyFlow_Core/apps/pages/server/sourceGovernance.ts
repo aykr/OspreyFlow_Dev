@@ -52,6 +52,8 @@ interface EditView {
   codes: { value: string; label: string; selected: boolean }[];
   why: string | null;
   yours: string[];
+  /** R125's markings leaf: the page's own title ("Load data · Markings and handling codes"), the source named under it; `null` for the edit page. */
+  leafTitle?: string | null;
 }
 
 const sourceHref = (datasetId: string, sourceId: string): string => `/studio/sources?${new URLSearchParams({ dataset: datasetId, source: sourceId }).toString()}`;
@@ -72,7 +74,7 @@ function bare(frame: Frame, kind: EditView["kind"], sourceId: string, problem: s
 function render(req: Request, res: Response, frame: Frame, view: EditView, status = 200): void {
   res.status(status).render(
     "studio/source-edit",
-    context(req, frame, { title: view.kind === "default-marking" ? GOVERNANCE_WORDS.defaultTitle : GOVERNANCE_WORDS.governanceTitle, ev: view, gw: GOVERNANCE_WORDS }),
+    context(req, frame, { title: view.leafTitle ?? (view.kind === "default-marking" ? GOVERNANCE_WORDS.defaultTitle : GOVERNANCE_WORDS.governanceTitle), ev: view, gw: GOVERNANCE_WORDS }),
   );
 }
 
@@ -102,7 +104,7 @@ export async function showEdit(
   frame: Frame,
   sourceId: string,
   what: EditWhat,
-  over: { problem?: string[]; status?: number; form?: GovernanceForm; chosen?: string | null; yours?: GovernanceForm; lede?: string } = {},
+  over: { problem?: string[]; status?: number; form?: GovernanceForm; chosen?: string | null; yours?: GovernanceForm; lede?: string; leafTitle?: string } = {},
 ): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const datasetId = frame.datasetId as string;
@@ -131,7 +133,7 @@ export async function showEdit(
     : [];
   const keptCode = typeof s.handling["handling_code"] === "string" ? (s.handling["handling_code"] as string) : null;
   const stored = governanceFormOf(s.handling, s.legal_basis, s.refresh as unknown as Record<string, unknown>);
-  const base = { ...bare(frame, what, sourceId, over.problem ?? null), lede: over.lede ?? null, name: s.name, back: sourceHref(datasetId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
+  const base = { ...bare(frame, what, sourceId, over.problem ?? null), lede: over.lede ?? null, leafTitle: over.leafTitle ?? null, name: s.name, back: sourceHref(datasetId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
   if (what === "governance") {
     const form = over.form ?? stored;
     render(
