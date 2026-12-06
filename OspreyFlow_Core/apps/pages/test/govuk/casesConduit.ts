@@ -237,6 +237,9 @@ export interface CasesConduitOptions {
   paths?: Record<string, unknown[]>;
   /** FC2: each body the paths route was sent, as text. */
   paths_calls?: string[];
+  /** The review of FC2 (M3, S2): an answer for the members route, or for the paths route, once its gates have passed. */
+  members_answer?: Canned;
+  paths_answer?: Canned;
   list_answer?: Canned;
   case_answer?: Canned;
   brief_answer?: Canned;
@@ -627,9 +630,11 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       if (reader === undefined) return;
       return canned(options.me_answer, options.me_no_answer, () => send(200, meOf(reader)));
     }
-    // FC2 (R96, R97): the case's working set as the reader may see it (`GET …/working-set/members`, the case's level alone), and the
-    // paths route (`POST …/paths`, `require_case_read()`: investigate or read_cases, then the case at Viewer, then `PathRequest`:
-    // `max_hops` 1 to 8, `k` 1 to 10; a body FastAPI cannot read is its 422). Each answers what the options hold, nothing invented.
+    // FC2 (R96, R97): the case's working set as the reader may see it (`GET …/working-set/members`), and the paths route (`POST
+    // …/paths`), each as `app.py` declares it: `investigate` first (the members route's `CASE_GRAPH_READS`, R103; the paths route's own
+    // `require_right(Right.INVESTIGATE)`; the review of FC2, M2: `read_cases` is refused, as the real routes refuse it), then the case
+    // at Viewer, then, for paths, `PathRequest`: `max_hops` 1 to 8, `k` 1 to 10; a body FastAPI cannot read is its 422. Each answers
+    // what the options hold, nothing invented.
     const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths)$/.exec(path);
     if (analyseRoute) {
       const caseId = analyseRoute[1] as string;
@@ -638,10 +643,11 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       if (route === "paths" && method !== "POST") return send(405, { detail: "Method Not Allowed" });
       const reader = bearerOf();
       if (reader === undefined) return;
-      if (route === "paths" && !reader.rights.includes("investigate") && !reader.rights.includes("read_cases")) return send(403, rightRefusal("investigate"));
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
       const found = cases.find((c) => c.id === caseId);
       if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
-      if (route === "working-set/members") return send(200, options.members?.[caseId] ?? { nodes: [], edges: [] });
+      if (route === "working-set/members") return canned(options.members_answer, false, () => send(200, options.members?.[caseId] ?? { nodes: [], edges: [] }));
+      if (options.paths_answer) return send(options.paths_answer.status, options.paths_answer.body);
       let given: unknown;
       try {
         given = JSON.parse(sent);

@@ -12,7 +12,8 @@
  * - **Query** opens the query builder; **Metrics** names the most connected items on the case's graph, counted from what it holds
  *   ("Counts only what is in this case").
  * - A choice the form does not offer (an item not on the graph, the same item twice, a step count not offered) is said in words, and
- *   nothing is asked. Without the right to read cases' paths (investigate or read_cases), the panel says which right, and offers none.
+ *   nothing is asked. Without the right to investigate, which the paths and members routes both take, the panel says which right,
+ *   and offers none.
  *
  * Which test fails if it is broken (rule 12):
  *  - the panel missing, not where Find connections stood, its tabs not the prototype's, a tab not a plain link       -> AN1
@@ -21,7 +22,12 @@
  *  - an item off the graph named, or not counted                                                                      -> AN2
  *  - no route said as an empty answer, or not said                                                                   -> AN3
  *  - a choice the form does not offer asked of the route                                                              -> AN4
- *  - the panel offered to a reader the route refuses                                                                  -> AN5
+ *  - the panel offered to a reader the route refuses (read_cases alone, a Reports viewer: the review's M2)              -> AN5
+ *  - the graph's items past the cap or unread said as an empty graph (M3)                                            -> AN8
+ *  - rights not read said as a missing right (S1)                                                                     -> AN9
+ *  - a refusal of the paths route said as a passing fault (S2)                                                        -> AN10
+ *  - the 25 ceiling removed, or one item asked (M5)                                                                   -> AN7b
+ *  - items with no links said as an empty graph on Metrics (S4)                                                       -> AN6
  *  - Metrics not counted from the case's graph (ties by name), Query not reaching the query builder                  -> AN6
  */
 import { dirname, join } from "node:path";
@@ -40,7 +46,11 @@ import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
 import { byRole, casesConduit } from "./casesConduit.js";
-import type { Case, CasesConduit, Reader } from "./casesConduit.js";
+import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
+import { capOf } from "../../server/views/batchWords.js";
+
+/** The Reports viewer role's own rights, as `packages/schemas/rights.py`'s `REPORTS_VIEWER` gives them (R121's RV tests' list). */
+const REPORTS_VIEWER_RIGHTS = ["read_cases", "read_alert_queue", "read_reports", "read_report_feed", "read_data_feeds"];
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CASE = "c-harbour";
@@ -82,12 +92,12 @@ interface World {
   paths: string[];
 }
 
-async function world(rights: string[] = ["investigate"], level: "viewer" | "editor" = "viewer"): Promise<World> {
+async function world(rights: string[] = ["investigate"], level: "viewer" | "editor" = "viewer", more: Partial<CasesConduitOptions> = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights, levels: { [CASE]: level } };
   const paths: string[] = [];
   const conduit = await casesConduit(
-    byRole({ readers: [reader], cases: CASES, members: { [CASE]: MEMBERS }, paths: { "n-ryan>n-phone": [PATH_RYAN_PHONE], "n-callum>n-phone": [PATH_CALLUM_PHONE] }, paths_calls: paths }),
+    byRole({ readers: [reader], cases: CASES, members: { [CASE]: MEMBERS }, paths: { "n-ryan>n-phone": [PATH_RYAN_PHONE], "n-callum>n-phone": [PATH_CALLUM_PHONE] }, paths_calls: paths, ...more }),
   );
   conduits.push(conduit);
   const app = createApp({
@@ -196,15 +206,72 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect((await open(w, `${GRAPH}&analyse=elsewhere`)).status).toBe(404);
   });
 
-  it("AN5: a reader without the right to read cases' paths is told which right; no form, nothing asked", async () => {
-    // An Editor by their role (`work_cases`) holding neither `investigate` nor `read_cases`: the graph is theirs to open, the paths
-    // route's `require_case_read()` refuses them. A Viewer's role holds `read_cases`, which the route takes.
-    const w = await world([], "editor");
-    const { d } = await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`);
-    const panel = panelOf(d);
+  it("AN5: a reader without the right to investigate, the paths route's only right, is told which right; no form, nothing asked", async () => {
+    // The review of FC2, M2: the paths route declares `require_right(Right.INVESTIGATE)` alone (`app.py`), and the members route
+    // `CASE_GRAPH_READS` (investigate, R103). An Editor by their role holding no right; a Viewer holding `read_cases` alone; and a
+    // Reports viewer with the role's own rights (R100, R103, R121): each is refused by both routes, so each is told the right.
+    for (const [rights, level] of [[[], "editor"], [["read_cases"], "viewer"], [REPORTS_VIEWER_RIGHTS, "viewer"]] as const) {
+      const w = await world([...rights], level);
+      const { status, d } = await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`);
+      expect(status, rights.join(",")).toBe(200);
+      const panel = panelOf(d);
+      expect(panel?.querySelector("form#analyse-connected"), rights.join(",")).toBeNull();
+      expect(words(panel), rights.join(",")).toContain("You need the right to investigate cases to analyse this graph.");
+      expect(pathCalls(w), rights.join(",")).toEqual([]);
+      const metrics = panelOf((await open(w, `${GRAPH}&analyse=metrics`)).d);
+      expect(words(metrics), rights.join(",")).toContain("You need the right to investigate cases to analyse this graph.");
+      expect(metrics?.querySelector("[data-analyse-most]"), rights.join(",")).toBeNull();
+    }
+  });
+
+  it("AN8: the graph's items past the cap, or not read, are said so, never as an empty graph; an empty graph is said as one", async () => {
+    // The review of FC2, M3 (rules 2 and 3): the members route's typed 409 is the cap's refusal, in its own words; any other failure
+    // is unread; only a 200 with no items is an empty graph. On How are these connected? and on Metrics alike.
+    const cap = { error: "limit_exceeded", cap_kind: "working_set", cap: 500, would_be: 612, options: ["narrow", "page", "raise"] };
+    const capWords = capOf(cap) as string;
+    expect(capWords).toBeTruthy();
+    const EMPTY = "Nothing is on this case's graph yet, so there is nothing to analyse.";
+    for (const tab of ["connected", "metrics"]) {
+      const over = await world(["investigate"], "viewer", { members_answer: { status: 409, body: cap } });
+      const o = words(panelOf((await open(over, `${GRAPH}&analyse=${tab}`)).d));
+      expect(o, tab).toContain(capWords);
+      expect(o, tab).toContain("so it cannot be analysed here");
+      expect(o, tab).not.toContain(EMPTY);
+      const unread = await world(["investigate"], "viewer", { members_answer: { status: 500, body: { detail: "boom" } } });
+      const u = words(panelOf((await open(unread, `${GRAPH}&analyse=${tab}`)).d));
+      expect(u, tab).toContain("The items on this case's graph could not be read just now, so there is nothing to analyse. Try again in a moment.");
+      expect(u, tab).not.toContain(EMPTY);
+      const empty = await world(["investigate"], "viewer", { members: { [CASE]: { nodes: [], edges: [] } } });
+      expect(words(panelOf((await open(empty, `${GRAPH}&analyse=${tab}`)).d)), tab).toContain(EMPTY);
+      for (const w of [over, unread, empty]) expect(pathCalls(w)).toEqual([]);
+    }
+  });
+
+  it("AN9: rights that could not be read are said so, not as a missing right; no form, nothing asked", async () => {
+    // The review of FC2, S1: as the page's own tools say it (`LIVE_WORDS.toolsUnread`), apart from a right not held (R121).
+    const w = await world(["investigate"], "viewer", { rights_answer: { status: 500, body: { detail: "boom" } } });
+    const panel = panelOf((await open(w, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6`)).d);
+    expect(words(panel)).toContain("Whether you may analyse this graph could not be read just now. Try again in a moment.");
+    expect(words(panel)).not.toContain("You need the right");
     expect(panel?.querySelector("form#analyse-connected")).toBeNull();
-    expect(words(panel)).toContain("You need the right to investigate cases to analyse this graph.");
     expect(pathCalls(w)).toEqual([]);
+  });
+
+  it("AN10: each refusal of the paths route is said for what it is, not as a passing fault", async () => {
+    // The review of FC2, S2: as `paths.ts` tells them apart: the right (403), the case (404), a request the route could not take (422);
+    // anything else is the passing fault. For two ends and for the chosen alike.
+    for (const [status, body, said] of [
+      [403, { detail: { error: "right_required", right: "investigate" } }, "You need the right to investigate cases to analyse this graph."],
+      [404, { detail: "Investigation not found" }, "This case could not be found, or you cannot open it, so nothing was found."],
+      [422, { detail: [{ type: "less_than_equal", loc: ["body", "max_hops"], msg: "x" }] }, "The connection could not be asked as chosen. Choose the items and steps again."],
+      [500, { detail: "boom" }, "The connection could not be found just now. Try again in a moment."],
+    ] as const) {
+      for (const query of ["&source=n-ryan&target=n-phone&steps=6", "&choose=n-ryan&choose=n-phone&steps=6"]) {
+        const w = await world(["investigate"], "viewer", { paths_answer: { status, body } });
+        const panel = panelOf((await open(w, `${GRAPH}&analyse=connected${query}`)).d);
+        expect(words(panel?.querySelector("[data-analyse-problem]")), `${status} ${query}`).toBe(said);
+      }
+    }
   });
 
   // The prototype's other way in (R97: "Analyse on 2 to 25 selected items"): the items chosen by Shift-click on the graph or on the
@@ -230,11 +297,31 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(w.paths).toEqual([]);
   });
 
+  it("AN7b: the 25 ceiling: one chosen, or 26 chosen all on the graph, said in words and nothing asked; 25 asked", async () => {
+    // The review of FC2, M5 (rules 2 and 12): 26 items on the graph, so with the ceiling removed 26 would ask 25 paths calls.
+    const many = Array.from({ length: 26 }, (_, i) => node(`n-${String(i).padStart(2, "0")}`, `Item ${String(i).padStart(2, "0")}`));
+    const w = await world(["investigate"], "viewer", { members: { [CASE]: { nodes: many, edges: [] } } });
+    const chooseOf = (n: number): string => many.slice(0, n).map((m) => `&choose=${m.id}`).join("");
+    for (const n of [1, 26]) {
+      const { d } = await open(w, `${GRAPH}&analyse=connected${chooseOf(n)}`);
+      expect(words(panelOf(d)?.querySelector("[data-analyse-problem]")), String(n)).toBe("Choose 2 to 25 items on the case's graph.");
+      expect(w.paths, String(n)).toEqual([]);
+    }
+    const { d } = await open(w, `${GRAPH}&analyse=connected${chooseOf(25)}`);
+    expect(panelOf(d)?.querySelector("[data-analyse-problem]")).toBeNull();
+    expect(w.paths).toHaveLength(24);
+  });
+
   it("AN6: Metrics names the most connected items on the case's graph, counted from what it holds; Query opens the query builder", async () => {
     const w = await world();
     const metrics = panelOf((await open(w, `${GRAPH}&analyse=metrics`)).d);
     expect(Array.from(metrics?.querySelectorAll("ol[data-analyse-most] li") ?? []).map(words)).toEqual(["Seized handset (2 links)", "Vance, Ryan (2 links)", "07700 900418 (1 link)"]);
     expect(words(metrics)).toContain("Counts only what is on this case's graph. A missing record changes the answer.");
+    // The review of FC2, S4: items with no link between them are not an empty graph.
+    const unlinked = await world(["investigate"], "viewer", { members: { [CASE]: { nodes: MEMBERS.nodes, edges: [] } } });
+    const none = panelOf((await open(unlinked, `${GRAPH}&analyse=metrics`)).d);
+    expect(words(none)).toContain("No item on this case's graph is linked to another yet.");
+    expect(words(none)).not.toContain("Nothing is on this case's graph yet");
     const query = panelOf((await open(w, `${GRAPH}&analyse=query`)).d);
     expect(query?.querySelector("a[href='/cases/patterns?case=c-harbour']")).not.toBeNull();
     expect(pathCalls(w)).toEqual([]);
