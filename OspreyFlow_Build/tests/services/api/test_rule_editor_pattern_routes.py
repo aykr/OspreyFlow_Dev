@@ -195,7 +195,8 @@ def test_a_pattern_draft_is_tested_in_its_dataset_and_deployed_by_another(
     tested = client.post(f"{_base(w)}/{rule_id}/test")
     assert tested.status_code == 200, tested.text
     assert tested.json()["would_raise"] == 1
-    assert "matched 1 node(s)" in tested.json()["words"]  # the review's M2: one node, ds-1's, not ds-2's too
+    # The review's M2: one item, ds-1's, not ds-2's too; the re-check's S-a: said as items, never "node(s)".
+    assert "matched 1 item:" in tested.json()["words"], tested.text
     refused = client.post(f"{_base(w)}/{rule_id}/make-live")
     assert (refused.status_code, refused.json()["error"]) == (409, "rule_writer_cannot_deploy")
     w.as_ = w.checker

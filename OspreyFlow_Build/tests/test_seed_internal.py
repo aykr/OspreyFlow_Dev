@@ -941,7 +941,8 @@ def test_the_prison_demo_seeds_its_alert_rules_after_its_data_with_the_conduit_s
     """The rule editor's review, S6 (WP-DEMO; R113; ADR-146 Amendment 9): the Prison Intelligence pack's seed is
     followed, in the same stopped window, by its alert rules: written by the demo admin (the case's Author by the
     pack's grants), deployed by the demo analyst (never the writer), in the pack's case and unit. Another pack
-    seeds none. (Without both personas the pack's own sharing refuses before anything runs.)"""
+    seeds none. An install without the demo accounts seeds none and says why
+    (`test_seed_without_demo_accounts.py`, `test_the_prison_pack_without_demo_accounts_seeds_no_alert_rules_and_says_why`)."""
     runner = Runner()
     lines = seed_internal.seed_internal(
         "prison-intelligence", repo, run=runner, lookup_subs=lambda d: SUBS,

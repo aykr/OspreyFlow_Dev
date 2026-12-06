@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { EDITOR_FLOWS } from "../ruleEditorWalk.js";
+import { EDITOR_FLOWS, withMode } from "../ruleEditorWalk.js";
 import { withRecording } from "../caseFlowServer.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
@@ -33,7 +33,7 @@ test.describe("the rule editor (R113, step 1), by keyboard", () => {
     test(name, async ({ page }) => {
       await withRecording(assets, world, async (base, conduit) => {
         await page.goto(`${base}/session/sign-in`);
-        await flow(page, tabTo, base, conduit);
+        await flow(page, withMode(tabTo, true), base, conduit);
         await expect(page.getByRole("main")).toBeVisible();
       });
     });

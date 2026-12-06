@@ -18,7 +18,8 @@
  *  - a link not chosen from the subject's own link types, or sent with its blanks missing                         -> RL1, RL2
  *  - a screening list offered that the dataset may not read, or for a subject that is not screened               -> RL3
  *  - a link's removal taking anything else with it                                                               -> RL4
- *  - an area's corners sent malformed, too few or too many, or off the globe; its link type not one to a Location -> RA1, RA2
+ *  - an area's corners sent malformed, too few or too many, or off the globe; its link type missing or not one to a
+ *    Location (a hand-posted one: the page chooses a single place link already, RV4)                              -> RA1, RA2
  *  - a saved area lost when its page is opened again                                                               -> RA3
  *  - a pattern rule from someone else's pattern, or sent with its blanks missing; a pattern draft deployable by its
  *    writer or offered a sentence's Preview                                                                         -> RP1 to RP3
@@ -288,6 +289,9 @@ describe("a drawn area: present at a place inside it (R113, part 4)", () => {
       [{ link_type: "present_at", area_name: "x", corners: "95, -1.61\n54.98, -1.60\n54.96, -1.62" }, "corners"],
       [{ link_type: "present_at", area_name: "x", corners: "54.97 -1.61\n54.98, -1.60\n54.96, -1.62" }, "corners"],
       [{ link_type: "present_at", area_name: "", corners: CORNERS }, "area_name"],
+      // The re-check's M-R1: no link type sent (posted by hand: the page chooses the one), and a link that is not to a Location.
+      [{ link_type: "", area_name: "x", corners: CORNERS }, "link_type"],
+      [{ link_type: "owns", area_name: "x", corners: CORNERS }, "link_type"],
     ] as [Record<string, string>, string][]) {
       const wrong = await submit(page, { button: "Set the link" }, fields);
       expect(wrong.status, field).toBe(400);
@@ -388,7 +392,7 @@ describe("the pages review of 14:16 (ADR-146 Amendment 9)", () => {
     [`GET /v1/investigations/${CASE}/patterns`]: { patterns: [{ id: "sp-1", pattern_id: "pat-ring", version: 2, name: "Phone ring round Wing F", owner_id: "sub-writer", created_at: "2026-12-01T09:00:00Z", definition: { nodes: [], edges: [] } }] },
     [`GET ${R}`]: [{ ...LISTED_RULE, id: "rule-ed-2", name: "The ring" }],
     [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } },
-    [`POST ${R}/rule-ed-2/test`]: { rule_id: "rule-ed-2", version: 2, days: null, would_raise: 1, words: "The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor" },
+    [`POST ${R}/rule-ed-2/test`]: { rule_id: "rule-ed-2", version: 2, days: null, would_raise: 1, words: "The drawn pattern “Phone ring round Wing F” matched 3 items: Vance, Ryan, Okafor" },
   };
 
   it("RV1 (M3): a pattern is tested now, in its own words, never over a period", async () => {
@@ -397,7 +401,7 @@ describe("the pages review of 14:16 (ADR-146 Amendment 9)", () => {
     expect(buttons).toContain("Test the pattern now");
     expect(buttons).not.toContain("Test over the last 30 days");
     const tested = await submit(page, { button: "Test the pattern now" }, {});
-    expect(tested.text).toContain("The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor");
+    expect(tested.text).toContain("The drawn pattern “Phone ring round Wing F” matched 3 items: Vance, Ryan, Okafor");
     expect(tested.text).not.toContain("Over the last 30 days");
   });
 

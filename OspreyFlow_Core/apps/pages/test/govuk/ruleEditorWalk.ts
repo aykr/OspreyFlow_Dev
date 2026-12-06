@@ -34,6 +34,10 @@ export const DEPLOYER = swap({
   [`GET ${R}/rule-ed-1/draft`]: { ...DRAFT_BODY, tested_at: "2026-12-06T10:00:00Z", tested_by: "sub-writer", tested_days: 30 },
 });
 
+/** Whether the walk runs with scripts on: its specs mark their way of reaching (`withMode`). */
+const scriptsOn = (reach: Reach): boolean => (reach as Reach & { scriptsOn?: boolean }).scriptsOn === true;
+export const withMode = (reach: Reach, on: boolean): Reach => Object.assign(reach, { scriptsOn: on });
+
 async function press(page: Page, reach: Reach, target: Locator, key = "Enter"): Promise<void> {
   await expect(target).toBeVisible();
   await reach(page, target);
@@ -97,7 +101,8 @@ export async function addArea(page: Page, reach: Reach, base: string, conduit: R
   // The pages review's M5: with scripts on and no basemap, the map says what to do without it, and its keys line is hidden; with scripts
   // off, the map's region stays hidden. Either way the box does the work.
   await page.goto(`${base}${DRAFT}&link=at_location`);
-  if (await page.locator("#case-map").isVisible()) {
+  // The re-check's S-b: by the walk's own mode, never by what the page shows.
+  if (scriptsOn(reach)) {
     await expect(page.locator("#case-map-status")).toHaveText(/Type the corners in the box below\.$/);
     await expect(page.locator("#case-map-keys")).toBeHidden();
   } else {
@@ -178,7 +183,7 @@ export const PATTERN_TESTED_WORLD = swap({
   },
   [`GET ${R}`]: [{ ...(BASE.answers.find((a) => a.request === `GET ${R}`)?.body as Record<string, unknown>[])[0], id: "rule-ed-2", name: "The ring" }],
   [`GET ${R}/rule-ed-2/draft`]: { ...DRAFT_BODY, rule_id: "rule-ed-2", name: "The ring", params: { typology: "pattern", pattern_id: "pat-ring", max_matches: 200 } },
-  [`POST ${R}/rule-ed-2/test`]: { rule_id: "rule-ed-2", version: 2, days: null, would_raise: 1, words: "The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor" },
+  [`POST ${R}/rule-ed-2/test`]: { rule_id: "rule-ed-2", version: 2, days: null, would_raise: 1, words: "The drawn pattern “Phone ring round Wing F” matched 3 items: Vance, Ryan, Okafor" },
   [`POST ${R}/rule-ed-2/make-live`]: { id: "rule-ed-2", status: "active" },
 });
 export const PATTERN_DEPLOYER_WORLD = {
@@ -193,7 +198,7 @@ export async function patternTest(page: Page, reach: Reach, base: string): Promi
   await page.goto(`${base}/rules?case=${CASE}&draft=rule-ed-2`);
   await expect(page.getByRole("button", { name: "Deploy the rule" })).toHaveCount(0);
   await press(page, reach, page.getByRole("button", { name: "Test the pattern now" }));
-  await expect(page.getByText("The drawn pattern “Phone ring round Wing F” matched 3 node(s): Vance, Ryan, Okafor")).toBeVisible();
+  await expect(page.getByText("The drawn pattern “Phone ring round Wing F” matched 3 items: Vance, Ryan, Okafor")).toBeVisible();
 }
 
 export async function patternDeploy(page: Page, reach: Reach, base: string): Promise<void> {
