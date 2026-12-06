@@ -4569,7 +4569,7 @@ proposing the tool, is ADR-level and outside 0.7.5).
 **What it is.** From the Inspector's *Provenance* or the item's menu on the case's graph, `/cases/provenance?case=<id>&node=<id>`: where
 the item came from, read as the reader through `GET /v1/investigations/{id}/nodes/{node_id}/provenance`, which narrows every part to what
 they may see (rule 3; ADR-112 Amendment 15 has its two decisions and the fence on its reads that take no reader). Spec 02 §3.1 has the
-page's parts and words. The dossiers part waits for FS2's dossier store and its own rule 3 cases.
+page's parts and words. The dossiers part waits for FS2's dossier store and its own rule 3 cases. On the case map, a place's panel offers the same page by way of the map's own address (the conductor's ruling C-2237b), so the map's data block still carries no node id.
 
 | # | Scenario | Test |
 |---|---|---|
@@ -4588,6 +4588,11 @@ page's parts and words. The dossiers part waits for FS2's dossier store and its 
 | IP13 | By keyboard: the Inspector's *Provenance* beside *Expand*, by Tab and Enter, opens the page; its way back by Tab and Enter returns to the item (rule 13) | `apps/pages/test/govuk/keyboard/inspector.spec.ts` IK13 |
 | IP14 | By keyboard: *Provenance* in the item's menu by Enter opens the page (rule 13, `menu-item-provenance`) | `apps/pages/test/govuk/keyboard/live-graph.spec.ts` LF0 |
 | IP15 | With no script: the server's Inspector for `&node=` offers *Provenance*; Enter opens the page, whole; its way back returns to the item | `apps/pages/test/govuk/scripts-off/item-provenance.spec.ts` PO1 |
+| IP16 | On the case map (C-2237b): a place's address, `/cases/map/provenance?…&place=<i>`, is a 303 to its own item's page, read by the map's own reads alone; the dates kept change nothing; on the graph's map, by the case's working set in the map's own order | `apps/pages/test/govuk/case-map-provenance.test.ts` MPV1, MPV2, MPV7 |
+| IP17 | A view or place the reader can't see, or that is not there (a refused view, a case they cannot open, a level too low, a place past the last, a place whose geometry they cannot read), is the map's own 404, byte for byte alike; a malformed or incomplete address is the same 404 and asks nothing; a right refused is said, a 403 (planted red: a refusal in the page's own words; a loose place pattern) | `case-map-provenance.test.ts` MPV3, MPV4, MPV5, MPV7 |
+| IP18 | Each place's panel, the server's and the module's, offers *Provenance* at the place's own index, not its shown position (a boundary showing only the places inside renumbers them); no node id in the map's page or data block (planted red: the shown position) | `case-map-provenance.test.ts` MPV6 |
+| IP19 | By keyboard, with scripts: a place opened in place by `]` and Enter; *Provenance* in its panel by Tab and Enter opens the item's page (rule 13, `open-a-places-provenance-by-keyboard`) | `apps/pages/test/govuk/keyboard/case-map-respond.spec.ts` RS9 |
+| IP20 | With no script: a place's row opens the server's panel; *Provenance* there by Enter opens the item's page, whole | `apps/pages/test/govuk/scripts-off/case-map-provenance.spec.ts` MO1 |
 
 ## Scenario S — The Ingest Studio's frame and Releases as server-rendered pages (slice IS5a, Default tree)
 

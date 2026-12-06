@@ -104,6 +104,8 @@ export const ONE_THING_PAGES: readonly OneThingPage[] = [
   { path: "/cases/dossier", needs: "an item", linkedFrom: "/cases/search" },
   // FC4 (C-2135): one item's provenance, from the Inspector's Provenance and the item's menu on the case's graph.
   { path: "/cases/provenance", needs: "an item", linkedFrom: "/cases/graph" },
+  // FC4 on the map (C-2237b): a place's Provenance, from a place's panel on the case map; it answers with a 303 to the item's page.
+  { path: "/cases/map/provenance", needs: "a place on the case map", linkedFrom: "/cases/map" },
 ];
 
 export const OTHER_PLACES: readonly OtherPlace[] = [

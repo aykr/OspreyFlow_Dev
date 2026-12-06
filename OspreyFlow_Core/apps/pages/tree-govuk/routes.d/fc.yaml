@@ -1,3 +1,4 @@
 # The FC lines' GOV.UK paths (0.7.5, group 4's frame lane, B1), read after `../routes.yaml` (`server/gathered.ts`).
 routes:
   - /cases/provenance
+  - /cases/map/provenance

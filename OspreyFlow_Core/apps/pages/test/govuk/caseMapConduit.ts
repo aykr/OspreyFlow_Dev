@@ -107,6 +107,9 @@ export interface CaseMapConduitOptions {
   answers?: Record<string, { status: number; body: unknown }>;
   /** Each subject's sightings, by item id, for the trail (0.7.5 batch 7, piece 5); none when not given. */
   sightings?: Record<string, { occurred_at: string; lat: number; lon: number }[]>;
+  /** FC4 (C-2135, C-2237b): each item's provenance, by item id, as `GET …/nodes/{node}/provenance` answers it; an item not given is the
+   * route's one 404, as one the reader may not see. */
+  provenance?: Record<string, Record<string, unknown>>;
 }
 
 export interface Seen {
@@ -340,6 +343,19 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
       if (path === "/v1/me/rights") {
         if (typeof who === "string") return unauthorised();
         return send(res, 200, { rights: [...who.rights].sort() });
+      }
+      // FC4 (C-2135): one item's provenance, as `item_provenance_route` declares it: `investigate`, then the case at Viewer, then the
+      // item through the graph's access step, where one the reader may not see and one not there are the one 404.
+      const provenanceRoute = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/provenance$/.exec(path);
+      if (provenanceRoute) {
+        if (typeof who === "string") return unauthorised();
+        if (method !== "GET") return send(res, 405, { detail: "Method Not Allowed" });
+        if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        const [, caseId, nodeId] = provenanceRoute as unknown as [string, string, string];
+        const found = options.cases.find((c) => c.id === caseId);
+        if (!found || found.owning_unit !== who.unit || !who.cases.includes(caseId)) return send(res, 404, NOT_FOUND_CASE);
+        const item = options.provenance?.[nodeId];
+        return item === undefined ? send(res, 404, { detail: "Not Found" }) : send(res, 200, item);
       }
       const caseRoute = /^\/v1\/investigations\/([^/]+)\/(map\/places|map\/gazetteers|datasets)$/.exec(path);
       if (caseRoute) {

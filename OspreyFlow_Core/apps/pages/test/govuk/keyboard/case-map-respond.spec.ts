@@ -18,6 +18,7 @@
 //  - a layer switch that reloads, does not change the map at once, or is not said; 3D bringing back a layer
 //    switched off                                                                                              -> RS7
 //    (shown red on 3 December with the switches not applied again after 3D: buildings reported drawn)
+//  - a place's panel without Provenance, or Provenance not opening the place's own item's page (FC4, C-2237b)  -> RS9
 import { expect, test } from "@playwright/test";
 import { ringLinks } from "../caseMapGraphWorld.js";
 import type { Item } from "../savedViewConduit.js";
@@ -27,7 +28,7 @@ import { assertAllCovered, registerCovered } from "../../../../provedActions.js"
 import { OFFERED_MAP_RESPOND_ACTIONS } from "../../../server/views/batch7RespondWords.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { READY, TWELVE_PATH, openMap, withCaseMap } from "../caseMapServer.js";
+import { READY, TWELVE_PATH, depotProvenance, openMap, withCaseMap } from "../caseMapServer.js";
 
 const REGISTRY = "CASE_MAP_RESPOND_ACTIONS";
 const DRAWN = '#map[data-layers-state="ready"]';
@@ -330,6 +331,32 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
         await expect(page.locator("#case-map")).toBeHidden();
       });
     });
+  });
+
+  // FC4 (C-2135, C-2237b; rule 13): a place opened in place, with scripts, offers its item's Provenance; Tab and Enter open the item's
+  // page by way of the map's own address (a 303), and no id was on the map.
+  test("RS9: Provenance in a place's panel, by Tab and Enter, opens the place's item's Provenance page", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await withCaseMap(
+      assets,
+      async ({ base }) => {
+        await drawn(page, base);
+        expect(await page.content()).not.toMatch(/k-depot-\d/);
+        await focusMap(page);
+        await page.keyboard.press("]");
+        await page.keyboard.press("]");
+        await page.keyboard.press("Enter");
+        await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot B");
+        const link = page.locator(DETAIL).getByRole("link", { name: "Provenance", exact: true });
+        await tabTo(page, `${DETAIL} a[data-respond="provenance"]`);
+        await expect(link).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/\/cases\/provenance\?case=k-depots&node=k-depot-1$/);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Depot B");
+        registerCovered(REGISTRY, "open-a-places-provenance-by-keyboard");
+      },
+      { provenance: depotProvenance(1) },
+    );
   });
 
   test("every responsive action the page offers was proved by keyboard above", () => {

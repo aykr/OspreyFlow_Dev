@@ -66,6 +66,32 @@ const VIEWS: View[] = [
 
 export const TWELVE_PATH = `/cases/map?case=${CASE}&view=k-twelve`;
 export const NONE_PATH = `/cases/map?case=${CASE}&view=k-none`;
+
+/** FC4 (C-2237b): depot `i`'s provenance, as `GET …/nodes/k-depot-<i>/provenance` answers it (`ItemProvenance`), keyed by its item id for
+ * the conduit's `provenance` option. */
+export function depotProvenance(i: number): Record<string, Record<string, unknown>> {
+  const label = `Depot ${String.fromCharCode(65 + i)}`;
+  return {
+    [`k-depot-${i}`]: {
+      node: { id: `k-depot-${i}`, label, entity_type: "Location" },
+      state: "asserted",
+      stays_inferred: false,
+      extracted_by: null,
+      extraction_confidence: null,
+      first_seen: "2026-03-03T00:00:00Z",
+      last_confirmed: null,
+      drawn: false,
+      sources_withheld: false,
+      sources_per_item: true,
+      facts: [{ name: "name", value: label }],
+      loaded: { pipeline: "Depots loader", run_started_at: "2026-03-02T06:00:00Z", run_finished_at: "2026-03-02T06:05:00Z" },
+      cluster: null,
+      in_this_case: [],
+      other_cases: [],
+      other_cases_limited: false,
+    },
+  };
+}
 export const READY = '#map[data-map-state="ready"]';
 
 export interface CaseMapServer {

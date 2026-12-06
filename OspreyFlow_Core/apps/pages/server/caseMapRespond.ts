@@ -17,6 +17,7 @@
  * words, events or `null`, links by name), the chosen place and the module's words: the module draws the hover card and the detail from
  * these, so the page with scripts on says what the page with scripts off says.
  */
+import { placeProvenanceHref } from "./caseMapProvenance.js";
 import type { MapPartInput, MapPartOutput } from "./caseMapParts.js";
 import { readsOn } from "./views/analyticsGates.js";
 import { LAYER_WORDS, RESPOND_MODULE_WORDS, RESPOND_WORDS, SHAPE_WORDS } from "./views/batch7RespondWords.js";
@@ -29,6 +30,9 @@ export interface PlaceDetail {
   where: string;
   events: number | null;
   links: string[];
+  /** FC4 (C-2237b): the place's Provenance, the map's own address with the place's index among the map's places as the server numbers
+   * them (`placedOf`, before a boundary keeps only those inside), never an id; absent for a place whose item is not known here. */
+  provenance?: string;
 }
 
 /** `place`, read: a place's index in this render's places, nothing asked, or what is wrong with it. */
@@ -107,7 +111,14 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
   const nodeAt = nodesOfPlaces(places, input.indexOf, labelOf);
   const links = linksByPlace(input, nodeAt);
   // Each place's events, where the page read them (batch 6's hotspot histogram, after A1); `null` where it read none.
-  const details: PlaceDetail[] = places.map((p, i) => ({ where: p.where, events: input.events === undefined ? null : (input.events.get(p) ?? 0), links: links[i] ?? [] }));
+  const ownIndex = (i: number): number | undefined => {
+    const id = nodeAt[i];
+    return id === undefined ? undefined : input.indexOf.get(id);
+  };
+  const details: PlaceDetail[] = places.map((p, i) => {
+    const own = ownIndex(i);
+    return { where: p.where, events: input.events === undefined ? null : (input.events.get(p) ?? 0), links: links[i] ?? [], ...(own === undefined ? {} : { provenance: placeProvenanceHref(mapHref, own) }) };
+  });
   // A row's link keeps what numbers the places: the boundary and whether only the places inside are shown.
   const boundary = typeof query["boundary"] === "string" ? `&boundary=${encodeURIComponent(query["boundary"])}` : "";
   const inside = typeof query["inside"] === "string" && boundary !== "" ? `&inside=${encodeURIComponent(query["inside"])}` : "";
@@ -122,7 +133,7 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
   const detail =
     place === undefined || index === null
       ? undefined
-      : { name: place.name, type: place.type, where: place.where, events: details[index]?.events ?? null, links: details[index]?.links ?? [], closeHref: here };
+      : { name: place.name, type: place.type, where: place.where, events: details[index]?.events ?? null, links: details[index]?.links ?? [], closeHref: here, provenance: details[index]?.provenance };
   return {
     view: {
       rows,
