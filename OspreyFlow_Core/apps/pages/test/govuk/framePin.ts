@@ -13,7 +13,7 @@ import { buildAssets } from "../../scripts/assets.mjs";
 import { packStylesheet } from "../../../../packages/themes/govuk/pack.mjs";
 import type { Assets } from "./helpServer.js";
 
-/** The page's assets with the pack's stylesheet, as the built service serves them (`scripts/build.mjs`): the pin is in it. */
+/** The page's assets with the pack's stylesheet, as the built service serves them (`apps/pages/scripts/build.mjs`): the pin is in it. */
 export async function buildPackAssets(): Promise<Assets> {
   const dir = mkdtempSync(join(tmpdir(), "frame-pin-"));
   const pack = join(dir, "pack.css");
