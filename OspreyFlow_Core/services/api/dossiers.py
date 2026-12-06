@@ -269,10 +269,6 @@ class DossierContent(BaseModel):
     entries: list[StoredEntry] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
     conclusion: Conclusion | None = None
-    #: What the dossier's own words rest on, beyond what it cites: a migrated pack's notes, joined
-    #: into its conclusion, each keeping its marking (FS4). The store's query hides the dossier by
-    #: these as by its items' handlings.
-    rests_on: list[Handling] = Field(default_factory=list)
 
 
 class StoredVersion(BaseModel):
@@ -721,16 +717,6 @@ class InMemoryDossiers:
             for dossier_id, held in self.versions.items()
             if held[0].investigation_id == case_id
             and all(entry_viewable(e, reader, scheme) for v in held for e in v.content.entries)
-            and all(
-                entry_viewable(
-                    StoredEntry(
-                        id="", kind="item", side="for", ref="", handlings=v.content.rests_on
-                    ),
-                    reader,
-                    scheme,
-                )
-                for v in held
-            )
         }
 
 
@@ -910,43 +896,6 @@ class DossierStore:
                 raise ValueError(f"dossier {dossier_id} exists")
         return made
 
-    async def import_dossier(
-        self,
-        case_id: str,
-        dossier_id: str,
-        versions: list[tuple[str, datetime, DossierContent]],
-        publications: list[Publication],
-    ) -> bool:
-        """A whole dossier written at once, with its versions in order and its publications, unless
-        one with this id exists; whether it wrote it. For a migration alone (`pack_migration.py`,
-        FS4), which no route reaches: it writes what it is given, as a migration must."""
-        if not versions:
-            raise ValueError("a dossier has at least one version")
-        by, at, content = versions[0]
-        first = _first(case_id, dossier_id, by, at, content, folded=False)
-        async with self._pool.acquire() as conn, conn.transaction():
-            await self._case_lock(conn, case_id)
-            if not await self._insert_first(conn, first):
-                return False
-            held = first
-            for by, at, content in versions[1:]:
-                held = _next(held, by, at, content, None)
-                await self._insert_version(conn, held)
-            for p in publications:
-                await conn.execute(
-                    "INSERT INTO dossier_publications (dossier_id, version, published_by, "
-                    "published_at, withdrawn_by, withdrawn_at, withdrawal_reason) "
-                    "VALUES ($1, $2, $3, $4, $5, $6, $7)",
-                    dossier_id,
-                    p.version,
-                    p.published_by,
-                    p.published_at,
-                    p.withdrawn_by,
-                    p.withdrawn_at,
-                    p.withdrawal_reason,
-                )
-        return True
-
     async def fold(
         self, case_id: str, dossier_id: str, by: str, at: datetime, content: DossierContent
     ) -> bool:
@@ -1071,17 +1020,12 @@ class DossierStore:
         self, case_id: str, reader: Principal, scheme: HandlingScheme
     ) -> set[str]:
         viewable, params = viewable_handlings_sql("e->'handlings'", reader, scheme, 2)
-        # The same parameters, for what the words rest on: `viewable_handlings_sql` numbers from 2
-        # in both, so one set of parameters serves both clauses.
-        words, _ = viewable_handlings_sql("w.content->'rests_on'", reader, scheme, 2)
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
                 "SELECT d.id FROM dossiers d WHERE d.investigation_id = $1 AND NOT EXISTS ("
                 "SELECT 1 FROM dossier_versions v, "
                 "jsonb_array_elements(v.content->'entries') AS e "
-                f"WHERE v.dossier_id = d.id AND NOT {viewable}) "
-                "AND NOT EXISTS (SELECT 1 FROM dossier_versions w "
-                f"WHERE w.dossier_id = d.id AND NOT {words})",
+                f"WHERE v.dossier_id = d.id AND NOT {viewable})",
                 case_id,
                 *params,
             )

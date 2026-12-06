@@ -46,6 +46,10 @@ from datetime import UTC, datetime
 
 import asyncpg
 import pytest
+from conduit_common.identity import new_id
+from ontology.handling import load_uk_le_scheme
+from ontology.yardstick import load_phia_yardstick
+from schemas.domain import Handling, Judgement, Principal
 from services.api.config import PostgresConfig
 from services.api.dossiers import (
     MAX_TEXT_CHARS,
@@ -67,8 +71,8 @@ from services.api.dossiers import (
     UnknownConfidenceError,
     VersionNotFoundError,
     closed_as,
-    reopened_content,
     content_from_judgement,
+    reopened_content,
     started,
     with_citation,
     with_comment,
@@ -78,11 +82,6 @@ from services.api.dossiers import (
     with_pin_moved,
     without_entry,
 )
-
-from conduit_common.identity import new_id
-from ontology.handling import load_uk_le_scheme
-from ontology.yardstick import load_phia_yardstick
-from schemas.domain import Handling, Judgement, Principal
 
 SCHEME = load_uk_le_scheme()
 LABELS = load_phia_yardstick().labels()
@@ -506,19 +505,3 @@ async def test_a_restore_cannot_close_a_citation_loop(store: DossierStorage) -> 
     back = await store.restore(case, c, 2, PRIYA, LATER)
     assert [(e.ref, e.version) for e in back.content.entries] == [(b, 1)]
 
-
-async def test_what_the_dossiers_own_words_rest_on_counts_in_the_query(store: DossierStorage) -> None:
-    """A migrated pack's notes (FS4; the conductor's 14:16 direction) join the dossier's words, each keeping its marking: the
-    handlings the words rest on (`rests_on`) count in the store's query as an item's do, in any version."""
-    from services.api.packs import item_visible
-
-    case = new_id()
-    expected: dict[str, list[Handling]] = {}
-    for combo in [(h,) for h in HANDLINGS]:
-        dossier = new_id()
-        await store.create(case, dossier, PRIYA, NOW, started("Notes kept as words").model_copy(update={"rests_on": list(combo)}))
-        await store.change(case, dossier, PRIYA, NOW, _plain(lambda c: c.model_copy(update={"rests_on": []})))
-        expected[dossier] = list(combo)
-    for reader in READERS:
-        want = {d for d, hs in expected.items() if item_visible(hs, reader, SCHEME)}
-        assert await store.readable_ids(case, reader, SCHEME) == want, reader.id

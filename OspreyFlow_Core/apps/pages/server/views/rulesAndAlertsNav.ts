@@ -29,7 +29,6 @@ export type LeafId =
   | "alerts-closed"
   | "figures"
   | "trends"
-  | "packs"
   | "published"
   | "feeds"
   | "dashboards";
@@ -56,7 +55,6 @@ const leaf = (id: LeafId, text: string, path: string, tail = "", right: string |
 export const REPORTS_LEAVES: readonly Leaf[] = [
   leaf("figures", "Figures", "/reports"),
   leaf("trends", "Trends", "/reports/trends", "", "run_analysis"),
-  leaf("packs", "Packs", "/packs", "", "record_assessment"),
   leaf("published", "Published", "/reports/published", "", "read_reports"),
   leaf("feeds", "Data feeds", "/reports/data-feeds", "", "read_data_feeds"),
   leaf("dashboards", "Dashboards", "/reports/dashboards", "", "read_reports"),

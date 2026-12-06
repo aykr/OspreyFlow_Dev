@@ -47,7 +47,7 @@
 //                             `help/roles`, which reads a record the workspace holds)
 //   marking/highestMarking   the marking order's `highestMarking` and `screenMarking`, out of the React strip's file (slice F2)
 //   export/withheldSentence, export/api, alerts/api, alerts/names, alerts/closingReasons, patterns/api,
-//   models/modelDeadline, reports/api, caseHttp, dashboards, trendsApi, packsApi, packText
+//   models/modelDeadline, reports/api, caseHttp, dashboards, trendsApi, packText
 //                             the Conduit clients of the export, the alert queue and rules, the patterns and the reports,
 //                             and the words they and the print document share (PL4 slice D3a: each calls `fetch` and takes
 //                             the bearer token as an argument; `WITHHELD_SENTENCE` came out of the status bar's React file)
@@ -180,7 +180,6 @@ export * from "./reports/caseHttp";
 export * from "./reports/dashboards";
 export * from "./reports/trendsApi";
 export * from "./reports/packText";
-export * from "./reports/packsApi";
 export * from "./dossier/models";
 export * from "./dossier/api";
 export * from "./inspector/emailDocuments";

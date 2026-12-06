@@ -50,7 +50,7 @@ test.describe("Trends with scripts", () => {
       await page.goto(`${s.base}${PAGE}&trend=trend-ferry`);
       await page.getByRole("link", { name: /^Delete/ }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByText("Packs that hold it keep the figures they were given.")).toBeVisible();
+      await expect(page.getByText("Dossiers that cite it keep their copy.")).toBeVisible();
       await page.getByRole("button", { name: "Yes, delete it" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByText("The trend is deleted.")).toBeVisible();

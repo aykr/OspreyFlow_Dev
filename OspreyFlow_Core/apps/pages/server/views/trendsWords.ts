@@ -27,7 +27,7 @@ export const TRENDS_WORDS = {
       : `${title} would draw ${wouldBe} periods, more than the ${cap} a trend can show, so nothing is drawn.`,
   limitHow: "Choose a shorter period, monthly intervals or fewer series when it is built again.",
   delete: "Delete",
-  confirmDelete: (title: string): string => `Delete the trend ${title}? Packs that hold it keep the figures they were given.`,
+  confirmDelete: (title: string): string => `Delete the trend ${title}? Dossiers that cite it keep their copy.`,
   yesDelete: "Yes, delete it",
   cancel: "Cancel",
   deleted: "The trend is deleted.",
@@ -88,17 +88,6 @@ export function readDossiers(body: unknown): { id: string; title: string }[] | u
   for (const d of body["dossiers"] as unknown[]) {
     if (!isObject(d) || !isText(d["id"]) || !isText(d["hypothesis"]) || !isText(d["status"])) return undefined;
     if (d["status"] === "working") out.push({ id: d["id"], title: d["hypothesis"] });
-  }
-  return out;
-}
-
-/** The case's packs (`ReportPack` list), by id and title alone; `undefined` when it is not one. */
-export function readPacks(body: unknown): { id: string; title: string }[] | undefined {
-  if (!isList(body)) return undefined;
-  const out: { id: string; title: string }[] = [];
-  for (const p of body) {
-    if (!isObject(p) || !isText(p["id"]) || !isText(p["title"])) return undefined;
-    out.push({ id: p["id"], title: p["title"] });
   }
   return out;
 }

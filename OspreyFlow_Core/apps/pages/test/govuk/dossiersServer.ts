@@ -5,7 +5,8 @@
  */
 import type { Page } from "@playwright/test";
 
-import { CASE, dossiersConduit } from "./dossiersConduit.js";
+import { CASE, PEOPLE, dossiersConduit } from "./dossiersConduit.js";
+import type { World } from "./dossiersConduit.js";
 import type { Assets } from "./helpServer.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -15,9 +16,10 @@ import { bearer } from "../support/studioWorld.js";
 
 export const DOSSIERS_PAGE = `/cases/dossiers?case=${CASE}`;
 
-export async function withDossiers(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
+/** `as` is the world's person signed in (Priya Shah by default); `world` the fixture's world (the prototype's by default). */
+export async function withDossiers(assets: Assets, run: (base: string) => Promise<void>, as = "priya", world?: World): Promise<void> {
   const token = bearer();
-  const conduit = await dossiersConduit([{ token, key: "priya" }]);
+  const conduit = await dossiersConduit([{ token, key: as }], world);
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
@@ -34,7 +36,7 @@ export async function withDossiers(assets: Assets, run: (base: string) => Promis
       assets,
       identityProvider: {
         async signIn() {
-          return { subject: "sub-keyboard", displayName: "Priya Shah", accessToken: token, refreshToken: "not-used", idpSessionExpiresAt: Date.now() + 3_600_000 };
+          return { subject: "sub-keyboard", displayName: PEOPLE[as]?.name ?? "Priya Shah", accessToken: token, refreshToken: "not-used", idpSessionExpiresAt: Date.now() + 3_600_000 };
         },
       },
     },

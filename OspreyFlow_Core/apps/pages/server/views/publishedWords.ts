@@ -1,143 +1,112 @@
 /**
- * The words of the published packs page, and its strict readers (slice GR6a1; ADR-152 decisions 5, 6 and 10; FUNCTIONS row
- * `reports-published`; scenario PB). React's words (`apps/workspace/src/reports/PublishedTab.tsx`): "Published packs", each pack
- * "{title} · Version {n}, {date}", and "No pack has been published in this case yet." A version's items are read and drawn by
- * `packItemWords.ts`, the one reader the Packs page uses. Who published is named as the route sends the name, "someone" otherwise,
- * never the id. Nothing here is a call or a right. Plain words, British English.
+ * The words of Reports › Published, and its strict readers (FC12; the owner's rulings R98, R100 and R124; the final prototype's
+ * `published` screen, 6 December 2026). Report packs are gone (R124, ADR-113 Amendment 6): what is published is a closed dossier's
+ * version (FS4). The list is `GET /v1/investigations/{case}/published/dossiers` (`PublishedDossierList`), one publication read is
+ * `GET …/published/dossiers/{dossier}` (`DossierView`, its newest live version, frozen), and a withdrawal is
+ * `POST …/dossiers/{dossier}/publications/{version}/withdraw` with its reason.
+ *
+ * Who published is named as the route sends the name, "someone" otherwise, never the id. Nothing here is a call or a right. Plain
+ * words, British English, the prototype's where it has them.
  */
-import { WITHHELD_ITEMS_SENTENCE, formatDay } from "@ospreyflow/glass-shared";
+import { formatDay } from "@ospreyflow/glass-shared";
 
-import { itemsOf } from "./packItemWords.js";
-import type { ItemView } from "./packItemWords.js";
-import { isDay, isList, isNumber, isObject, isText, optional } from "./packTrendsWords.js";
-import type { Fields } from "./packTrendsWords.js";
+import { STATUS_WORDS } from "./dossiersWords.js";
+
+export const PUBLISHED_PATH = "/reports/published";
 
 export const PUBLISHED_WORDS = {
-  title: "Published packs",
-  lede: "Each pack's newest version that has not been withdrawn. A published version is frozen: what it holds does not change.",
-  link: (title: string, version: number, day: string): string => `${title} · Version ${version}, ${day}`,
-  noPublished: "No pack has been published in this case yet.",
-  // 0.7.5 batch 4: REQ-040's next step, and REQ-044's words for a right not held.
-  noPublishedNext: "Publish a pack from the case's packs",
-  rightDoing: "read this case's published packs",
-  version: (version: number, day: string, by: string): string => `Version ${version}, published on ${day} by ${by}.`,
-  marking: (marking: string): string => `Marking of this version: ${marking}`,
-  withheld: WITHHELD_ITEMS_SENTENCE,
-  noItems: "This version holds no item you may see.",
-  toList: "All published packs of this case",
-  back: "Back to Home",
+  title: "Published",
+  lede: "Dossiers and reports. A published version is frozen: what it holds does not change. Reports viewers read these. Publish a closed dossier from its page.",
+  dossierHead: "Dossier",
+  conclusionHead: "Conclusion",
+  publishedHead: "Published",
+  actionHead: "Action",
+  detail: (version: number, marking: string): string => `Dossier · Version ${version} · Marking ${marking}`,
+  withdraw: "Withdraw",
+  noPublished: "No dossier has been published in this case yet.",
+  // REQ-040's next step: a closed dossier is published from its page.
+  noPublishedNext: "Open the case's dossiers",
   someone: "someone",
-  unreadable: "The published packs could not be read just now. Nothing is shown. Try again in a few minutes.",
-} as const;
-
-/** GR6a2: Export PDF, in React's words (`ExportControl.tsx`), said for a page that needs no script. */
-export const EXPORT_WORDS = {
-  exportPdf: "Export PDF",
-  ready: "The export is ready. Use your browser's Print to save it as a PDF.",
-  noReload: "Do not reload this page: that would export the pack again.",
-  cover: (by: string, day: string, level: string, entry: string): string => `Exported by ${by} on ${day}; handling level ${level}; OspreyFlow export ${entry}`,
-  version: (version: number, day: string, by: string): string => `Version ${version}, published on ${day} by ${by}.`,
-  needsOverride: "These items need a justification before they can be exported. Say why, and give the originator reference.",
-  someoneMayOverride: "Someone who may override must export this pack.",
-  justification: "Justification",
-  originatorReference: "Originator reference",
-  exportWithOverride: "Export with override",
-  refused: "Nothing in this pack can be exported by you.",
-  level: "Only an editor of this case can export a pack.",
+  // one publication, read as published
+  frozenLine: (version: number): string => `Dossier · Version ${version} · Published, so frozen`,
+  marking: (marking: string): string => `Marking: ${marking}`,
+  conclusionHeading: "Conclusion",
+  noConclusion: "No conclusion was written.",
+  evidence: (side: string, n: number): string => `Evidence ${side} (${n})`,
+  forWord: "for",
+  againstWord: "against",
+  itemHead: "Item",
+  commentHead: "Comment",
+  noEvidence: "None.",
+  gapsHeading: "Gaps",
+  noGaps: "No gaps were written.",
+  toList: "Back to Published",
+  // withdrawing
+  withdrawTitle: (version: number, hypothesis: string): string => `Withdraw version ${version} of “${hypothesis}” from Published`,
+  reasonLabel: "Why is it being withdrawn?",
+  reasonHint: "The version and its publication stay in the case record and its history.",
+  withdrawButton: "Withdraw from Published",
+  cancel: "Cancel",
+  reasonMissing: "Say why it is being withdrawn",
+  reasonLong: "The reason is at most 2,000 characters",
+  withdrawn: "Withdrawn. Reports viewers no longer see it; the case record keeps it.",
+  bannerTitle: "Done",
   errorTitle: "There is a problem",
-  exportDoing: "export a pack",
-  overrideDoing: "export an item that asks its originator first",
-  errors: {
-    justification: "Say why it may be exported",
-    justificationLong: "The justification is at most 2,000 characters",
-    reference: "Give the originator reference",
-    referenceLong: "The originator reference is at most 200 characters",
-  },
+  // refusals
+  rightDoing: "read this case's published dossiers",
+  withdrawDoing: "withdraw a published dossier",
+  cannotWithdraw: "Only an editor of this case with the right to record assessments can withdraw a publication.",
+  ended: "Your session has ended. Sign in again.",
+  unreadable: "Published could not be read just now. Nothing is shown. Try again in a few minutes.",
+  writeFailed: "The publication could not be withdrawn just now. Nothing has changed. Try again in a few minutes.",
+  back: "Back to Home",
 } as const;
 
-/** `POST …/packs/{id}/export`'s `PackExport`, strictly, as the print page draws it; `undefined` when it is not one. */
-export function readExport(body: unknown):
-  | { title: string; cover: string; version: string; level: string; withheld: boolean; items: ItemView[]; markings: string[] }
-  | undefined {
-  if (!isObject(body) || !isObject(body["mark"]) || !isText(body["title"]) || !isNumber(body["version"]) || !isDay(body["published_at"])) return undefined;
-  const mark = body["mark"];
-  if (!isText(mark["handling_level"]) || !isDay(mark["exported_at"]) || !isText(mark["exported_by"]) || !optional(mark, "exported_by_name", isText, true)) return undefined;
-  if (!isText(body["ledger_entry_id"]) || !isText(body["published_by"]) || !optional(body, "withheld", (v) => typeof v === "boolean", true)) return undefined;
-  const items = itemsOf(body);
-  if (items === undefined) return undefined;
-  const by = isText(mark["exported_by_name"]) ? mark["exported_by_name"] : PUBLISHED_WORDS.someone;
-  const publisher = isText(body["published_by_name"]) ? body["published_by_name"] : PUBLISHED_WORDS.someone;
-  return {
-    title: body["title"],
-    cover: EXPORT_WORDS.cover(by, formatDay(mark["exported_at"]), mark["handling_level"], body["ledger_entry_id"]),
-    version: EXPORT_WORDS.version(body["version"], formatDay(body["published_at"]), publisher),
-    level: mark["handling_level"],
-    withheld: body["withheld"] === true,
-    items: items.items,
-    markings: (body["items"] as Fields[]).map((i) => (isText(i["marking"]) ? i["marking"] : "")),
-  };
+export const publishedHref = (caseId: string, extra = ""): string => `${PUBLISHED_PATH}?case=${encodeURIComponent(caseId)}${extra}`;
+export const publicationHref = (caseId: string, dossierId: string): string => publishedHref(caseId, `&dossier=${encodeURIComponent(dossierId)}`);
+export const withdrawHref = (caseId: string, dossierId: string, version: number): string =>
+  publishedHref(caseId, `&dossier=${encodeURIComponent(dossierId)}&withdraw=${version}`);
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): v is string => typeof v === "string";
+const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
+const day = (v: unknown): v is string => str(v) && !Number.isNaN(new Date(v).getTime());
+const plainId = (v: unknown): v is string => str(v) && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(v);
+
+export interface Publication {
+  dossierId: string;
+  version: number;
+  hypothesis: string;
+  /** The status and confidence in words: "Not supported (unlikely)". */
+  conclusion: string;
+  marking: string;
+  by: string;
+  day: string;
 }
 
-/** The 422 `override_required`'s blocked items, by their labels as the route sent them; `undefined` when it is not one. */
-export function readBlocked(body: unknown): string[] | undefined {
-  if (!isObject(body) || body["error"] !== "override_required" || !isList(body["blocked"])) return undefined;
-  const labels: string[] = [];
-  for (const b of body["blocked"]) {
-    if (!isObject(b) || !isText(b["label"])) return undefined;
-    labels.push(b["label"]);
+/** "Not supported (unlikely)": a closed dossier's status, and its confidence where it has one, as the prototype says them. */
+export const conclusionWords = (status: string, confidence: string | null): string =>
+  `${STATUS_WORDS[status] ?? status}${confidence === null ? "" : ` (${confidence})`}`;
+
+/** `PublishedDossierList`, strictly, in the order sent (newest first); `undefined` when it is not one. */
+export function publicationsOf(body: unknown): Publication[] | undefined {
+  if (!isObj(body) || !Array.isArray(body["published"])) return undefined;
+  const out: Publication[] = [];
+  for (const p of body["published"] as unknown[]) {
+    if (!isObj(p) || !plainId(p["dossier_id"]) || !whole(p["version"]) || !str(p["hypothesis"]) || !str(p["status"]) || !str(p["marking"])) return undefined;
+    if (!str(p["published_by"]) || !day(p["published_at"])) return undefined;
+    if (p["confidence"] !== undefined && p["confidence"] !== null && !str(p["confidence"])) return undefined;
+    if (p["published_by_name"] !== undefined && p["published_by_name"] !== null && !str(p["published_by_name"])) return undefined;
+    out.push({
+      dossierId: p["dossier_id"],
+      version: p["version"],
+      hypothesis: p["hypothesis"],
+      conclusion: conclusionWords(p["status"], str(p["confidence"]) ? p["confidence"] : null),
+      marking: p["marking"],
+      by: str(p["published_by_name"]) ? p["published_by_name"] : PUBLISHED_WORDS.someone,
+      day: formatDay(p["published_at"]),
+    });
   }
-  return labels;
-}
-
-export const publishedHref =(caseId: string, packId?: string): string =>
-  `/reports/published?case=${encodeURIComponent(caseId)}${packId === undefined ? "" : `&pack=${encodeURIComponent(packId)}`}`;
-
-const plainId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);
-
-/** `GET …/published`'s list of `PublishedPackSummary`, strictly, in the order sent; `undefined` when it is not one. */
-export function readPublishedList(caseId: string, body: unknown): { text: string; href: string }[] | undefined {
-  const isSummary = (s: unknown): boolean =>
-    isObject(s) && plainId(s["pack_id"]) && isText(s["title"]) && isNumber(s["version"]) && isDay(s["published_at"]) && isText(s["published_by"]) &&
-    optional(s, "published_by_name", isText, true);
-  if (!isList(body) || !body.every(isSummary)) return undefined;
-  return (body as Record<string, unknown>[]).map((s) => ({
-    text: PUBLISHED_WORDS.link(s["title"] as string, s["version"] as number, formatDay(s["published_at"] as string)),
-    href: publishedHref(caseId, s["pack_id"] as string),
-  }));
-}
-
-export interface PublishedView {
-  title: string;
-  line: string;
-  marking: string | undefined;
-  withheld: boolean;
-  items: ItemView[];
-}
-
-/** `GET …/packs/{pack_id}/published`'s `PublishedPack`, strictly; `undefined` when it is not one (said as "could not be read"). */
-export function readPublishedPack(body: unknown): PublishedView | undefined {
-  if (
-    !isObject(body) ||
-    !isText(body["pack_id"]) ||
-    !isText(body["investigation_id"]) ||
-    !isText(body["title"]) ||
-    !isNumber(body["version"]) ||
-    !isDay(body["published_at"]) ||
-    !isText(body["published_by"]) ||
-    !optional(body, "published_by_name", isText, true) ||
-    typeof body["withheld"] !== "boolean" ||
-    !optional(body, "marking", isText, true)
-  ) {
-    return undefined;
-  }
-  const read = itemsOf(body);
-  if (read === undefined) return undefined;
-  const by = isText(body["published_by_name"]) ? body["published_by_name"] : PUBLISHED_WORDS.someone;
-  return {
-    title: body["title"],
-    line: PUBLISHED_WORDS.version(body["version"], formatDay(body["published_at"]), by),
-    marking: isText(body["marking"]) ? body["marking"] : undefined,
-    withheld: body["withheld"],
-    items: read.items,
-  };
+  return out;
 }

@@ -6,6 +6,7 @@
       "status": 200,
       "body": {
         "rights": [
+          "investigate",
           "run_analysis",
           "record_assessment",
           "read_reports",

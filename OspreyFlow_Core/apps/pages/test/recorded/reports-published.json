@@ -1,21 +1,130 @@
 {
-  "about": "Published packs for a reader who may read reports, export and override: case-estuary has published packs (the route's goldens), case-quiet none, case-locked is refused for read_reports, case-gone is not there. pack-export exports; pack-consult asks a justification first; pack-noexport is refused for the right to export. Synthetic.",
+  "about": "Reports › Published for a reader who may read reports and record assessments (R124: published dossiers, in place of the published packs): case-estuary has one published dossier, case-quiet none, case-locked is refused for read_reports, case-gone is not there, and d-never was never published.",
   "answers": [
-    {"request": "GET /v1/me/rights", "status": 200, "body": {"rights": ["read_reports", "export", "export_override", "record_assessment", "run_analysis", "read_data_feeds"]}},
-    {"request": "GET /v1/handling-scheme", "status": 200, "body": {"name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"]}},
-    {"request": "GET /v1/investigations/case-estuary/published", "status": 200, "body": [{"pack_id": "pack-pub-a", "published_at": "2026-11-10T15:00:00Z", "published_by": "someone-synthetic", "published_by_name": "Sam Synthetic", "title": "Estuary movements", "version": 2}, {"pack_id": "pack-pub-b", "published_at": "2026-11-12T15:00:00Z", "published_by": "someone-unnamed", "published_by_name": null, "title": "Quayside review", "version": 1}]},
-    {"request": "GET /v1/investigations/case-quiet/published", "status": 200, "body": []},
-    {"request": "GET /v1/investigations/case-locked/published", "status": 403, "body": {"detail": {"error": "right_required", "right": "read_reports"}}},
-    {"request": "GET /v1/investigations/case-locked/packs/pack-pub-read/published", "status": 403, "body": {"detail": {"error": "right_required", "right": "read_reports"}}},
-    {"request": "GET /v1/investigations/case-gone/published", "status": 404, "body": {"error": "investigation_not_found"}},
-    {"request": "GET /v1/investigations/case-estuary/packs/pack-pub-read/published", "status": 200, "body": {"investigation_id": "case-estuary", "items": [{"added_at": "2026-11-02T10:01:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-published-read-note", "kind": "note", "marking": "OFFICIAL", "note": "Seen from the quay on the Tuesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}, {"added_at": "2026-11-02T10:02:00Z", "added_by": "someone-synthetic", "alert": {"alert_id": "alert-kinds-1", "entities": [{"entity_type": "Person", "list_entry_on": null, "name": "Robin Quay", "node_id": "n-harbour-master"}], "explanation": "Robin Quay received five payments just under the reporting threshold in one week.", "hotlist_entry": null, "kind": "typology", "links": [{"edge_id": "e-paid-1", "source_name": "Estuary Ferries Ltd", "target_name": "Robin Quay", "type": "PAID"}], "match": "inferred", "node_ids": ["n-harbour-master"], "outcome": null, "raised_at": "2026-10-12T09:00:00Z", "reason": null, "severity": "high", "status": "open", "transactions": [{"amount": 9800.0, "occurred_at": "2026-10-06T14:00:00Z", "source_name": "Estuary Ferries Ltd", "target_name": "Robin Quay"}], "typology": "structuring", "window": {"valid_from": "2026-10-05T00:00:00Z", "valid_to": "2026-10-12T00:00:00Z"}}, "assessment": null, "entity": null, "id": "item-published-read-alert", "kind": "alert", "marking": "OFFICIAL", "note": null, "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}, {"added_at": "2026-11-02T10:04:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-published-read-trend", "kind": "trend", "marking": "OFFICIAL", "note": null, "replaced_at": null, "replaced_by": null, "trend": {"as_of": "2026-10-30T08:00:00Z", "definition": {"event_types": ["MET"], "filters": [], "group_by": null, "interval": "week", "measure": "count", "measure_field": null, "source": "events", "title": "Harbour meetings", "weeks": 8}, "marking": "OFFICIAL", "result": {"classifications": ["OFFICIAL"], "events": 1, "handlings": [{"classification": "OFFICIAL", "handling_code": "P", "originator": "unit-1", "owning_unit": "unit-1"}], "interval": "week", "measure": "count", "points": [{"period_start": "2026-10-05T00:00:00Z", "series": null, "value": 3.0}], "series": [], "total": 3.0, "unvalued": 0}, "window_start": "2026-09-04T00:00:00Z"}, "trend_id": "trend-item-published-read-trend"}, {"added_at": "2026-11-02T10:05:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": {"caption": "The ferry company the payments came from.", "entity_type": "Organisation", "name": "Estuary Ferries Ltd", "node_id": "n-ferry-company"}, "id": "item-published-read-entity", "kind": "entity", "marking": "OFFICIAL", "note": null, "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}], "marking": "OFFICIAL", "pack_id": "pack-pub-read", "published_at": "2026-11-20T15:00:00Z", "published_by": "someone-synthetic", "published_by_name": "Sam Synthetic", "title": "Quayside review", "version": 3, "withheld": true}},
-    {"request": "GET /v1/investigations/case-estuary/packs/pack-pub-a/published", "status": 200, "body": {"investigation_id": "case-estuary", "items": [{"added_at": "2026-11-02T10:01:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-published-read-note", "kind": "note", "marking": "OFFICIAL", "note": "Seen from the quay on the Tuesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}, {"added_at": "2026-11-02T10:02:00Z", "added_by": "someone-synthetic", "alert": {"alert_id": "alert-kinds-1", "entities": [{"entity_type": "Person", "list_entry_on": null, "name": "Robin Quay", "node_id": "n-harbour-master"}], "explanation": "Robin Quay received five payments just under the reporting threshold in one week.", "hotlist_entry": null, "kind": "typology", "links": [{"edge_id": "e-paid-1", "source_name": "Estuary Ferries Ltd", "target_name": "Robin Quay", "type": "PAID"}], "match": "inferred", "node_ids": ["n-harbour-master"], "outcome": null, "raised_at": "2026-10-12T09:00:00Z", "reason": null, "severity": "high", "status": "open", "transactions": [{"amount": 9800.0, "occurred_at": "2026-10-06T14:00:00Z", "source_name": "Estuary Ferries Ltd", "target_name": "Robin Quay"}], "typology": "structuring", "window": {"valid_from": "2026-10-05T00:00:00Z", "valid_to": "2026-10-12T00:00:00Z"}}, "assessment": null, "entity": null, "id": "item-published-read-alert", "kind": "alert", "marking": "OFFICIAL", "note": null, "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}, {"added_at": "2026-11-02T10:04:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-published-read-trend", "kind": "trend", "marking": "OFFICIAL", "note": null, "replaced_at": null, "replaced_by": null, "trend": {"as_of": "2026-10-30T08:00:00Z", "definition": {"event_types": ["MET"], "filters": [], "group_by": null, "interval": "week", "measure": "count", "measure_field": null, "source": "events", "title": "Harbour meetings", "weeks": 8}, "marking": "OFFICIAL", "result": {"classifications": ["OFFICIAL"], "events": 1, "handlings": [{"classification": "OFFICIAL", "handling_code": "P", "originator": "unit-1", "owning_unit": "unit-1"}], "interval": "week", "measure": "count", "points": [{"period_start": "2026-10-05T00:00:00Z", "series": null, "value": 3.0}], "series": [], "total": 3.0, "unvalued": 0}, "window_start": "2026-09-04T00:00:00Z"}, "trend_id": "trend-item-published-read-trend"}, {"added_at": "2026-11-02T10:05:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": {"caption": "The ferry company the payments came from.", "entity_type": "Organisation", "name": "Estuary Ferries Ltd", "node_id": "n-ferry-company"}, "id": "item-published-read-entity", "kind": "entity", "marking": "OFFICIAL", "note": null, "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}], "marking": "OFFICIAL", "pack_id": "pack-pub-read", "published_at": "2026-11-20T15:00:00Z", "published_by": "someone-synthetic", "published_by_name": "Sam Synthetic", "title": "Quayside review", "version": 3, "withheld": true}},
-    {"request": "GET /v1/investigations/case-estuary/packs/pack-export/published", "status": 200, "body": {"investigation_id": "case-estuary", "items": [{"added_at": "2026-11-02T10:01:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-export-quay", "kind": "note", "marking": "OFFICIAL", "note": "Seen at the quay on the Tuesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}, {"added_at": "2026-11-02T10:03:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-export-toll", "kind": "note", "marking": "OFFICIAL", "note": "Paid at the toll on the Wednesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}], "marking": "OFFICIAL", "pack_id": "pack-export", "published_at": "2026-11-20T15:00:00Z", "published_by": "someone-synthetic", "published_by_name": "Sam Synthetic", "title": "Estuary movements", "version": 1, "withheld": true}},
-    {"request": "POST /v1/investigations/case-estuary/packs/pack-export/export", "status": 200, "body": {"items": [{"added_at": "2026-11-02T10:01:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-export-quay", "kind": "note", "marking": "OFFICIAL", "note": "Seen at the quay on the Tuesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}, {"added_at": "2026-11-02T10:03:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-export-toll", "kind": "note", "marking": "OFFICIAL", "note": "Paid at the toll on the Wednesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}], "ledger_entry_id": "export-export-official-1", "mark": {"exported_at": "2026-11-23T09:00:00Z", "exported_by": "export-reader-official", "exported_by_name": null, "handling_level": "OFFICIAL", "investigation_id": "case-estuary", "osprey_mark": "OspreyFlow", "pack_id": "pack-export", "rests_on_retracted_evidence": false, "version": 1}, "policy": "disclose", "published_at": "2026-11-20T15:00:00Z", "published_by": "someone-synthetic", "published_by_name": "Sam Synthetic", "title": "Estuary movements", "version": 1, "withheld": true}},
-    {"request": "GET /v1/investigations/case-estuary/packs/pack-noexport/published", "status": 200, "body": {"investigation_id": "case-estuary", "items": [{"added_at": "2026-11-02T10:01:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-export-quay", "kind": "note", "marking": "OFFICIAL", "note": "Seen at the quay on the Tuesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}, {"added_at": "2026-11-02T10:03:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-export-toll", "kind": "note", "marking": "OFFICIAL", "note": "Paid at the toll on the Wednesday.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}], "marking": "OFFICIAL", "pack_id": "pack-export", "published_at": "2026-11-20T15:00:00Z", "published_by": "someone-synthetic", "published_by_name": "Sam Synthetic", "title": "Estuary movements", "version": 1, "withheld": true}},
-    {"request": "POST /v1/investigations/case-estuary/packs/pack-noexport/export", "status": 403, "body": {"detail": {"error": "right_required", "right": "export"}}},
-    {"request": "GET /v1/investigations/case-estuary/packs/pack-consult/published", "status": 200, "body": {"investigation_id": "case-estuary", "items": [{"added_at": "2026-11-02T10:00:00Z", "added_by": "someone-synthetic", "alert": null, "assessment": null, "entity": null, "id": "item-consult-source", "kind": "note", "marking": "OFFICIAL", "note": "A source asks to be consulted before this leaves the service.", "replaced_at": null, "replaced_by": null, "trend": null, "trend_id": null}], "marking": "OFFICIAL", "pack_id": "pack-consult", "published_at": "2026-11-20T15:00:00Z", "published_by": "someone-synthetic", "published_by_name": "Sam Synthetic", "title": "A source's report", "version": 1, "withheld": false}},
-    {"request": "POST /v1/investigations/case-estuary/packs/pack-consult/export", "status": 422, "body": {"blocked": [{"id": "item-consult-source", "kind": "node", "label": "note", "reason": "consult_originator"}], "detail": "a justification and an originator reference are both required to export past this block", "error": "override_required"}},
-    {"request": "GET /v1/investigations/case-estuary/packs", "status": 200, "body": []}
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "read_reports",
+          "export",
+          "export_override",
+          "record_assessment",
+          "run_analysis",
+          "read_data_feeds"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-estuary/published/dossiers",
+      "status": 200,
+      "body": {
+        "published": [
+          {
+            "dossier_id": "d-estuary",
+            "version": 2,
+            "hypothesis": "The ferry carries the parcels",
+            "status": "supported",
+            "confidence": "likely",
+            "marking": "OFFICIAL",
+            "published_by": "someone-synthetic",
+            "published_by_name": "Sam Synthetic",
+            "published_at": "2026-11-10T15:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-quiet/published/dossiers",
+      "status": 200,
+      "body": {
+        "published": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-locked/published/dossiers",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "read_reports"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-gone/published/dossiers",
+      "status": 404,
+      "body": {
+        "error": "investigation_not_found"
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-estuary/published/dossiers/d-estuary",
+      "status": 200,
+      "body": {
+        "id": "d-estuary",
+        "version": 2,
+        "latest_version": 2,
+        "hypothesis": "The ferry carries the parcels",
+        "status": "supported",
+        "question_id": null,
+        "marking": "OFFICIAL",
+        "entries": [
+          {
+            "id": "e-1",
+            "kind": "item",
+            "side": "for",
+            "ref": "n-ferry",
+            "comment": "Seen at the quay on each night.",
+            "title": "Estuary ferry",
+            "detail": "Vessel",
+            "marking": "OFFICIAL",
+            "version": null,
+            "latest_version": null
+          }
+        ],
+        "gaps": [
+          {
+            "id": "g-1",
+            "text": "No manifest for the March crossings."
+          }
+        ],
+        "conclusion": {
+          "text": "The crossings match the drops.",
+          "confidence": "likely"
+        },
+        "started_by": "someone-synthetic",
+        "started_by_name": "Sam Synthetic",
+        "started_at": "2026-11-01T09:00:00Z",
+        "made_by": "someone-synthetic",
+        "made_by_name": "Sam Synthetic",
+        "made_at": "2026-11-09T09:00:00Z",
+        "restored_from": null,
+        "folded": false,
+        "published": [
+          2
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-estuary/published/dossiers/d-never",
+      "status": 404,
+      "body": {
+        "error": "publication_not_found",
+        "detail": "That version is not published, or was withdrawn already."
+      }
+    }
   ]
 }

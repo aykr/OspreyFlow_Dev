@@ -155,7 +155,7 @@ describe("Trends on the GOV.UK tree", () => {
     const p = await as("trend-deleter");
     const asked = await p.get(trendPage("trend-ferry", "&delete=1"));
     expect(asked.status).toBe(200);
-    expect(words(asked.text)).toContain("Delete the trend Ferry crossings? Packs that hold it keep the figures they were given.");
+    expect(words(asked.text)).toContain("Delete the trend Ferry crossings? Dossiers that cite it keep their copy.");
     expect(writesOf(p)).toEqual([]);
     const res = await p.post(PAGE, { action: "delete", trend: "trend-ferry" });
     expect(res.status).toBe(303);

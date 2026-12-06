@@ -369,11 +369,10 @@ describe("the CSV download (the govuk tree)", () => {
 // ------------------------------------------------------------------------------------------------ the Reports places
 
 describe("the Reports places (the govuk tree)", () => {
-  // A later part's place stands in only while its own page is not yet in the page list (GR5a1's Packs page is, from GR5a1 on): one path
+  // A later part's place stands in only while its own page is not yet in the page list (R124 took the Packs page): one path
   // is one page.
   const LATER = [
     placeholder("reports-trends", "/reports/trends"),
-    placeholder("reports-packs", "/packs"),
     placeholder("reports-published", "/reports/published"),
     placeholder("reports-data-feeds", "/reports/data-feeds"),
   ].filter((later) => !PAGES.some((page) => page.path === later.path));
@@ -396,7 +395,6 @@ describe("the Reports places (the govuk tree)", () => {
     expect(placesOf((await analyst.get(`/reports?case=${MAIN}`)).text)).toEqual([
       "current Figures",
       `/reports/trends?case=${MAIN} Trends`,
-      `/packs?case=${MAIN} Packs`,
       `/reports/published?case=${MAIN} Published`,
       `/reports/data-feeds?case=${MAIN} Data feeds`,
     ]);
@@ -408,7 +406,6 @@ describe("the Reports places (the govuk tree)", () => {
     expect(placesOf((await some.get(`/reports?case=${MAIN}`)).text)).toEqual([
       "current Figures",
       ...(PAGES.some((page) => page.path === "/reports/trends") ? [`/reports/trends?case=${MAIN} Trends`] : []),
-      ...(PAGES.some((page) => page.path === "/packs") ?[`/packs?case=${MAIN} Packs`] : []),
       ...(PAGES.some((page) => page.path === "/reports/published") ? [`/reports/published?case=${MAIN} Published`] : []),
       `/reports/data-feeds?case=${MAIN} Data feeds`,
     ]);

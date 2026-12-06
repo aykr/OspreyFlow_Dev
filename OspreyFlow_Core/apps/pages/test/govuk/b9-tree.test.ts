@@ -129,7 +129,6 @@ function besideTheTree(html: string): string | null {
 const REPORTS: [string, string, string][] = [
   ["figures", "Figures", "/reports"],
   ["trends", "Trends", "/reports/trends"],
-  ["packs", "Packs", "/packs"],
   ["published", "Published", "/reports/published"],
   ["feeds", "Data feeds", "/reports/data-feeds"],
   ["dashboards", "Dashboards", "/reports/dashboards"],
@@ -286,13 +285,10 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
   it("B9T11: each Reports page draws no Rules and alerts tree but its own tab row, its page current, the tabs as the person's rights hold them (owner, 14:55)", async () => {
     const pages: [string, string, string, string[]][] = [
       // Dashboards' page is served in a tree only where its route is (`reports-dashboards-two`); the others' rights hold the rest.
-      ["/reports?case=case-wing", "reports-figures", "figures", ["trends", "packs", "published", "feeds"]],
-      ["/reports/trends?case=case-estuary", "reports-trends", "trends", ["packs", "published", "feeds"]],
-      ["/packs?case=case-estuary", "reports-packs", "packs", ["trends", "published", "feeds"]],
-      ["/packs?case=case-estuary&pack=pack-kinds", "reports-packs", "packs", ["trends", "published", "feeds"]],
-      ["/packs/trends?case=case-estuary&pack=pack-order", "reports-pack-trends", "packs", ["trends", "published", "feeds"]],
-      ["/reports/published?case=case-estuary", "reports-published", "published", ["trends", "packs", "feeds"]],
-      ["/reports/data-feeds?case=case-wing", "reports-data-feeds", "feeds", ["trends", "packs", "published"]],
+      ["/reports?case=case-wing", "reports-figures", "figures", ["trends", "published", "feeds"]],
+      ["/reports/trends?case=case-estuary", "reports-trends", "trends", ["published", "feeds"]],
+      ["/reports/published?case=case-estuary", "reports-published", "published", ["trends", "feeds"]],
+      ["/reports/data-feeds?case=case-wing", "reports-data-feeds", "feeds", ["trends", "published"]],
       ["/reports/dashboards?case=case-harbour", "reports-dashboards-two", "dashboards", ["figures", "published", "dashboards"]],
     ];
     for (const [path, rec, current, reports] of pages) {

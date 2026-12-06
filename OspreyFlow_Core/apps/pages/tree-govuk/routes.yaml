@@ -11,7 +11,6 @@ routes:
   - /help
   - /admin
   - /reports
-  - /packs/trends
   - /cases
   - /cases/boards
   - /alert-queue
@@ -30,7 +29,6 @@ routes:
   - /cases/sites
   - /reports/data-feeds
   - /alerts
-  - /packs
   - /reports/published
   - /rules
   - /watches

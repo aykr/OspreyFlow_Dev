@@ -50,7 +50,7 @@
     "version": "1.47"
   },
   "user-guide.md": {
-    "body": "e3334dac065b9a7e0e8896049bfcb96a98965f50a093a5b0020ae8c535c44f80",
+    "body": "97d7ef1b7a12076f26e4bb268dd27e099a5a7489ffbaaedaa18869ce465d740c",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
@@ -72,15 +72,14 @@
       "images/user/18-find-connections.png": "29f42fd0d166becfcc7b7edcea4096f15fb940f22509380ad8b57b7e401023e3",
       "images/user/19-export.png": "b28c8956e0c450791b4e7a83577c1085c2b5fdfe6af7db4eff20f4491e5abb54",
       "images/user/20-metrics.png": "bb0659af72c65773c860d4d261299171bc0a4a997318af3fec7ae326ee6bcdbc",
-      "images/user/21-alerts-in-reporting.png": "fe3bdcd4abd83a5fd65481fcced067cadd527138b27cef73b3fc6a2f6ecc0264",
       "images/user/22-rule-sentences.png": "64309e02b668b8de41cb656e0855f75e76a559c730b2133bbf40aebad23ccb0d",
       "images/user/23-screening-lists.png": "d26c9dd397623fde61cf5d794794d1c2b7408a420e52e100baf79093f82881ec",
       "images/user/24-aml-templates.png": "ba583a099a4777b93e91cfdaa574c8f905fad8bebde236c2afeb16793f857905",
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "8221e7329a7aeb41027262d491022135a58c982f149d70bbf6c0ec94e337cb8f",
-    "source": "7092b10001bbeba2011136167b8c126f4f3092fd4dcac6951f35b8442ea1bad8",
-    "version": "1.86"
+    "pdf": "4fd42b78d12c6361b800bd95ed738caa01ba3beafed363a679a86a62ba4015dd",
+    "source": "56df7e55216ab159faec4ef899df899cf4f4e2057052939cb9af4ddf8c26b2b2",
+    "version": "1.87"
   }
 }

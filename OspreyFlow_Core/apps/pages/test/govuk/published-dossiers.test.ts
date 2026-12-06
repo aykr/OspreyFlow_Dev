@@ -7,16 +7,19 @@
  * `read_published_dossier_route` ask `read_reports` and a Viewer's level; `withdraw_dossier_version_route` asks `record_assessment` and an
  * Editor's; an empty reason is the real 422; a withdrawn version the real 404).
  *
+ * Scenario PB of `spec/08_ACCEPTANCE_SCENARIOS.md`, held to this file by `tests/glass_trees/test_govuk_published_scenario.py`.
+ *
  * Which test fails if the invariant is broken (rule 12):
- *  - a publication not listed with its version, marking, conclusion, who and when, in the prototype's words                -> PU1
- *  - Withdraw offered to someone without the right to change dossiers                                                       -> PU2
- *  - a publication of a dossier the reader may not read listed, counted or named (rules 3, 4 and 7)                         -> PU2, PU3
- *  - none drawn as an empty table                                                                                           -> PU4
- *  - a publication read from the working version, or with a form on it, or a later version told (review S3)               -> PU5
- *  - a hidden or withdrawn publication read in part, or told apart from one never published                                 -> PU5
- *  - a reader without the right to read reports not told the right by name                                                  -> PU6
- *  - a withdrawal that needs a script, takes an empty reason, or leaves the publication listed                              -> PU7
- *  - a withdrawal posted by hand by someone without the right drawn as done                                                 -> PU8
+ *  - a publication not listed with its version, marking, conclusion, who and when, in the prototype's words                -> PB1
+ *  - Withdraw offered to someone without the right to change dossiers                                                       -> PB2
+ *  - a publication of a dossier the reader may not read listed, counted or named (rules 3, 4 and 7)                         -> PB2, PB3
+ *  - none drawn as an empty table                                                                                           -> PB4
+ *  - a publication read from the working version, or with a form on it, or a later version told (review S3)               -> PB5
+ *  - a hidden or withdrawn publication read in part, or told apart from one never published                                 -> PB5
+ *  - a reader without the right to read reports not told the right by name                                                  -> PB6
+ *  - a withdrawal that needs a script, takes an empty reason, or leaves the publication listed                              -> PB7
+ *  - a withdrawal posted by hand by someone without the right drawn as done                                                 -> PB8
+ *  - an id drawn: the dossier's, or who published it by account (rule 7; the scenario's LEFT_OUT census)                  -> PB1
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -33,26 +36,16 @@ import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { withoutCaseBar } from "../support/caseBar.js";
-import { CASE, PEOPLE, dossiersConduit, dossiersWorld } from "./dossiersConduit.js";
+import { CASE, dossiersConduit, dossiersWorld, publishedWorld } from "./dossiersConduit.js";
 import type { DossiersConduit, World } from "./dossiersConduit.js";
 
 const LIST = `/reports/published?case=${CASE}`;
+/** Scenario PB's census: the `PublishedDossier` fields the page never draws. */
+const LEFT_OUT = ["PublishedDossier.dossier_id", "PublishedDossier.published_by"];
 const conduits: DossiersConduit[] = [];
 afterEach(async () => {
   while (conduits.length > 0) await conduits.pop()?.stop();
 });
-
-/** The prototype's world with Callum Vance's closed dossier published (version 2), and the dossier citing a secret source too. */
-function publishedWorld(): World {
-  const world = dossiersWorld();
-  const callum = world.dossiers.find((d) => d.id === "d-callum")!;
-  callum.published = [2];
-  callum.publishedBy = { "2": { by: PEOPLE.alex!.id, at: "2026-12-05T10:00:00Z" } };
-  const secret = world.dossiers.find((d) => d.id === "d-secret")!;
-  secret.published = [1];
-  secret.publishedBy = { "1": { by: PEOPLE.priya!.id, at: "2026-12-05T11:00:00Z" } };
-  return world;
-}
 
 interface Signed {
   app: Express;
@@ -91,7 +84,7 @@ const writes = (w: Signed): string[] =>
   w.conduit.calls.filter((c) => c.url.startsWith("/v1/investigations") && c.method !== "GET").map((c) => `${c.method} ${c.url}`);
 
 describe("Reports › Published (FC12, R124)", () => {
-  it("PU1: each publication with its version, marking, conclusion, who and when, in the prototype's words; Withdraw for an editor", async () => {
+  it("PB1: each publication with its version, marking, conclusion, who and when, in the prototype's words; Withdraw for an editor", async () => {
     const w = await signedIn("alex");
     const page = await open(w, LIST);
     expect(page.status).toBe(200);
@@ -104,12 +97,16 @@ describe("Reports › Published (FC12, R124)", () => {
     ]);
     const link = main.querySelector("#published-table tbody a") as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(`/reports/published?case=${CASE}&dossier=d-callum`);
+    // The census (rule 7): the dossier's id is in the link's address alone, and who published is named, never their account.
+    expect(LEFT_OUT).toEqual(["PublishedDossier.dossier_id", "PublishedDossier.published_by"]);
+    expect(textIn(main)).not.toContain("d-callum");
+    expect(textIn(main)).not.toContain("acct-alex");
     // The Reports tab row: no Packs (R124).
     expect(Array.from(main.ownerDocument.querySelectorAll("[aria-label='Reports places'] a, [aria-label='Reports places'] [aria-current]")).map((a) => textIn(a))).not.toContain("Packs");
     await checkPage(page);
   });
 
-  it("PU2: a Reports viewer reads the list with no Withdraw, and nothing of a dossier they may not read", async () => {
+  it("PB2: a Reports viewer reads the list with no Withdraw, and nothing of a dossier they may not read", async () => {
     const w = await signedIn("reports");
     const page = await open(w, LIST);
     expect(page.status).toBe(200);
@@ -121,7 +118,7 @@ describe("Reports › Published (FC12, R124)", () => {
     await checkPage(page);
   });
 
-  it("PU3: a cleared reader is shown the publication the others are not", async () => {
+  it("PB3: a cleared reader is shown the publication the others are not", async () => {
     const w = await signedIn("priya");
     const page = await open(w, LIST);
     expect(rows(mainOf(page.html)).map((r) => r[0])).toEqual([
@@ -130,7 +127,7 @@ describe("Reports › Published (FC12, R124)", () => {
     ]);
   });
 
-  it("PU4: a case with nothing published says so, with no table", async () => {
+  it("PB4: a case with nothing published says so, with no table", async () => {
     const w = await signedIn("alex", dossiersWorld());
     const page = await open(w, LIST);
     expect(page.status).toBe(200);
@@ -139,7 +136,7 @@ describe("Reports › Published (FC12, R124)", () => {
     await checkPage(page);
   });
 
-  it("PU5: one publication read as published, frozen, read-only; a hidden or never-published one is the one not-found page", async () => {
+  it("PB5: one publication read as published, frozen, read-only; a hidden or never-published one is the one not-found page", async () => {
     const w = await signedIn("reports");
     const list = await open(w, LIST);
     const page = await follow(list, "Callum Vance throws the packages himself");
@@ -164,15 +161,15 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(never.text).toBe(absent.text);
   });
 
-  it("PU6: a reader without the right to read reports is told the right by name", async () => {
+  it("PB6: a reader without the right to read reports is told the right by name", async () => {
     const w = await signedIn("olu");
     const page = await open(w, LIST);
     expect(page.status).toBe(403);
-    expect(page.text).toContain("You need the right “read reports”");
+    expect(page.text).toContain("You need the right “Read reports”");
     await checkPage(page);
   });
 
-  it("PU7: Withdraw by form alone: a reason is asked for and kept in the record; the publication leaves the list", async () => {
+  it("PB7: Withdraw by form alone: a reason is asked for and kept in the record; the publication leaves the list", async () => {
     const w = await signedIn("alex");
     const list = await open(w, LIST);
     const form = await follow(list, "Withdraw Callum Vance throws the packages himself");
@@ -194,13 +191,13 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(done.text).toContain("No dossier has been published in this case yet.");
   });
 
-  it("PU8: a withdrawal posted by hand by a Reports viewer is the route's refusal, said with the right", async () => {
+  it("PB8: a withdrawal posted by hand by a Reports viewer is the route's refusal, said with the right", async () => {
     const w = await signedIn("reports");
     const list = await open(w, LIST);
     const res = await request(w.app).post(`${LIST}&dossier=d-callum&withdraw=2`).set("Cookie", w.cookie).type("form")
       .send({ action: "withdraw", version: "2", reason: "No", _csrf: (/name="_csrf" value="([^"]+)"/.exec(list.html) ?? [])[1] ?? "" });
     expect(res.status).toBe(403);
-    expect(textOf(res.text)).toContain("You need the right “record assessment”");
+    expect(textOf(res.text)).toContain("You need the right “Record assessment”");
     expect(writes(w)).toEqual([`POST /v1/investigations/${CASE}/dossiers/d-callum/publications/2/withdraw`]);
   });
 });

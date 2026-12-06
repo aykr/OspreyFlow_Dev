@@ -1,17 +1,17 @@
 /**
- * Published packs, a page of the GOV.UK tree (slice GR6a1; ADR-152 decisions 5, 6, 7, 10 and 12; FUNCTIONS row `reports-published`;
- * scenario PB; the reports and alerts briefs of 28 November 2026, every question answered (a)):
+ * Reports › Published, a page of the GOV.UK tree (FC12; the owner's rulings R98, R100 and R124; the final prototype's `published`
+ * screen). Report packs are gone (R124, ADR-113 Amendment 6): what is published is a closed dossier's version (FS4).
  *
- *   GET /reports/published?case={case id}                  each pack's newest published version, a link in React's words
- *   GET /reports/published?case={case id}&pack={pack id}   one published version, read as a reader, read-only
+ *   GET  /reports/published?case={case}                              the case's live publications this reader may read, newest first
+ *   GET  /reports/published?case={case}&dossier={d}                   one, read as published: its newest live version, frozen, read-only
+ *   GET  /reports/published?case={case}&dossier={d}&withdraw={v}      the withdrawal's form: a reason, kept in the record
+ *   POST /reports/published?case={case}&dossier={d}&withdraw={v}      the withdrawal, then a `303` back to the list, said once
  *
- * Its own row, `reports-published` (Q1 (a): one id is one page), under `/reports`, which the front proxy already sends here. It reads
- * through the same door a script's call takes (`conduit.ts`), as the person, and adds no access rule (decision 5): the list is
- * `GET /v1/investigations/{id}/published` and a version `GET …/packs/{pack_id}/published` (Q2 (a): the newest the route sends), each
- * asking the right to read reports and a Viewer's level. Any refusal is the unknown path's page, with none of the Conduit's words; a 401
- * the Studio's words to sign in again; a failure or a body the strict reader cannot read: "could not be read" (502). No form: `GET` is
- * the only method it answers. The Reports places' navigation (GR3c) is drawn above. The row's route stays empty until GR6a2 (export)
- * makes the function whole.
+ * It reads through the same door a script's call takes (`conduit.ts`), as the person, and adds no access rule (decision 5): the list
+ * and the read ask `read_reports` and a Viewer's level, the withdrawal `record_assessment` and an Editor's. A dossier the reader may not
+ * read is not in the list, and its read is the same 404 as one never published or withdrawn: all three are the unknown path's page
+ * (rules 3 and 7). Withdraw is drawn for a holder of `record_assessment` (`GET /v1/me/rights`); it is not a gate: the route decides,
+ * and a refusal for want of a right says the right by name (REQ-044). The Reports places' tab row is drawn above.
  */
 import type { Request, Response } from "express";
 
@@ -22,30 +22,39 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import type { Place } from "./views/alertMonitoringWords.js";
+import { SIDE_WORDS, dossierOf, dossiersHref } from "./views/dossiersWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { EXPORT_WORDS, PUBLISHED_WORDS, publishedHref, readBlocked, readExport, readPublishedList, readPublishedPack } from "./views/publishedWords.js";
+import { PUBLISHED_PATH, PUBLISHED_WORDS, conclusionWords, publicationHref, publicationsOf, publishedHref, withdrawHref } from "./views/publishedWords.js";
+import type { Publication } from "./views/publishedWords.js";
 import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
-import { packsHref } from "./views/packsWords.js";
+
+declare module "express-session" {
+  interface SessionData {
+    /** Published's last withdrawal, for the case it was done in: said once, then forgotten. */
+    publishedDone?: { caseId: string };
+  }
+}
 
 interface Settings {
   forward: ForwardSettings | undefined;
   log: (message: string) => void;
 }
 
-function draw(res: Response, status: number, view: Record<string, unknown>, title: string = PUBLISHED_WORDS.title): void {
-  res.status(status).render("published", { title, page: "published", words: PUBLISHED_WORDS, exportWords: EXPORT_WORDS, view });
+const W = PUBLISHED_WORDS;
+const MAX_REASON = 2000;
+
+function draw(res: Response, status: number, view: Record<string, unknown>, title: string = W.title, extra: Record<string, unknown> = {}): void {
+  res.status(status).render("published", { title, page: "published", words: W, view, ...extra });
 }
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 const unreadable = (res: Response, status = 502): void => draw(res, status, { kind: "unreadable" });
+const ended = (res: Response): void => draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
 
-/**
- * A refusal for want of a right, said with the right named and to ask an administrator (0.7.5 batch 4, REQ-044): the published routes ask
- * `read_reports`, and the export route `export`, in their decorators, before the case; the override is the person's own right. Each is
- * true of the person whatever the case, so saying it reveals nothing of a case or a pack (rule 3).
- */
+/** A refusal for want of a right, said with the right named and to ask an administrator (REQ-044): true of the person whatever the
+ * case, so saying it reveals nothing of a case or a dossier (rule 3). */
 const rightPage = (res: Response, right: string, doing: string): void =>
   draw(res, 403, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, doing, RIGHT_HELP) }, RIGHT_NEEDED_WORDS.title);
 
@@ -58,6 +67,23 @@ async function ask(conduit: Conduit, path: string, json?: unknown): Promise<Repl
   }
 }
 
+async function conduitAs(req: Request, res: Response): Promise<Conduit | undefined> {
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) {
+    unreadable(res, 503);
+    return undefined;
+  }
+  try {
+    return await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    settings.log("pages: published: the person's access could not be prepared (502)");
+    unreadable(res);
+    return undefined;
+  }
+}
+
 const servedPaths = (req: Request): ReadonlySet<string> => (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set();
 
 async function rightsOf_(conduit: Conduit): Promise<ReadonlySet<string> | undefined> {
@@ -65,138 +91,144 @@ async function rightsOf_(conduit: Conduit): Promise<ReadonlySet<string> | undefi
   return reply?.status === 200 ? rightsOf(reply.json) : undefined;
 }
 
-async function placesOf(req: Request, conduit: Conduit, caseId: string, rights?: ReadonlySet<string>): Promise<Place> {
-  return placesFor(servedPaths(req), rights ?? (await rightsOf_(conduit)), caseId, "published");
+/** A read answered by the page when it is not a 200 (the right named, the unknown path's page, or "could not be read"). */
+async function read(res: Response, conduit: Conduit, path: string): Promise<unknown> {
+  const reply = await ask(conduit, path);
+  if (reply === undefined || reply.status >= 500) return unreadable(res);
+  if (reply.status === 401) return ended(res);
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return rightPage(res, right, W.rightDoing);
+  if (reply.status >= 400) return notFound(res);
+  if (reply.status !== 200) return unreadable(res);
+  return reply.json ?? null;
+}
+
+interface Where {
+  caseId: string;
+  dossierId: string | undefined;
+  withdraw: number | undefined;
+}
+
+/** A withdrawal's address: the case, the dossier and the version. */
+interface Full {
+  caseId: string;
+  dossierId: string;
+  withdraw: number;
+}
+
+/** The case, and the dossier and version where the address names them; `undefined` for an address that is not the page's. */
+function whereOf(req: Request): Where | undefined {
+  const caseId = identifier(req.query["case"]);
+  if (caseId === undefined) return undefined;
+  const dossierId = req.query["dossier"] === undefined ? undefined : identifier(req.query["dossier"]);
+  if (req.query["dossier"] !== undefined && dossierId === undefined) return undefined;
+  const raw = req.query["withdraw"];
+  if (raw === undefined) return { caseId, dossierId, withdraw: undefined };
+  if (dossierId === undefined || typeof raw !== "string" || !/^[1-9][0-9]{0,5}$/.test(raw)) return undefined;
+  return { caseId, dossierId, withdraw: Number(raw) };
+}
+
+const listPath = (caseId: string): string => v1("investigations", caseId, "published", "dossiers");
+
+/** The list's rows, as the template draws them. */
+const rowsOf = (caseId: string, list: Publication[], mayWithdraw: boolean): Record<string, unknown>[] =>
+  list.map((p) => ({
+    ...p,
+    href: publicationHref(caseId, p.dossierId),
+    detail: W.detail(p.version, p.marking),
+    withdrawHref: mayWithdraw ? withdrawHref(caseId, p.dossierId, p.version) : undefined,
+  }));
+
+async function listPage(req: Request, res: Response, conduit: Conduit, caseId: string): Promise<void> {
+  const body = await read(res, conduit, listPath(caseId));
+  if (body === undefined) return;
+  const list = publicationsOf(body);
+  if (list === undefined) return unreadable(res);
+  const rights = await rightsOf_(conduit);
+  const places: Place = placesFor(servedPaths(req), rights, caseId, "published");
+  const done = req.session.publishedDone;
+  delete req.session.publishedDone;
+  const said = done !== undefined && done.caseId === caseId ? W.withdrawn : undefined;
+  draw(res, 200, { kind: "list", places, rows: rowsOf(caseId, list, rights?.has("record_assessment") === true), dossiersHref: dossiersHref(caseId) }, W.title, { said });
+}
+
+async function publicationPage(res: Response, conduit: Conduit, caseId: string, dossierId: string): Promise<void> {
+  const body = await read(res, conduit, v1("investigations", caseId, "published", "dossiers", dossierId));
+  if (body === undefined) return;
+  const dossier = dossierOf(body);
+  if (dossier === undefined) return unreadable(res);
+  const sides = (["for", "against"] as const).map((side) => {
+    const entries = dossier.entries.filter((e) => e.side === side);
+    return { side, heading: W.evidence(side === "for" ? W.forWord : W.againstWord, entries.length), entries, label: SIDE_WORDS[side] };
+  });
+  draw(res, 200, {
+    kind: "publication",
+    hypothesis: dossier.hypothesis,
+    line: W.frozenLine(dossier.version),
+    marking: W.marking(dossier.marking),
+    conclusion: dossier.conclusion === null ? undefined : { status: conclusionWords(dossier.status, dossier.conclusion.confidence), text: dossier.conclusion.text },
+    sides,
+    gaps: dossier.gaps,
+    toList: publishedHref(caseId),
+  }, dossier.hypothesis);
+}
+
+/** The withdrawal's form, for a publication in the list this reader is sent; anything else is the unknown path's page. */
+async function withdrawForm(res: Response, conduit: Conduit, where: Full, status = 200, typed = "", problem?: string): Promise<void> {
+  const body = await read(res, conduit, listPath(where.caseId));
+  if (body === undefined) return;
+  const list = publicationsOf(body);
+  if (list === undefined) return unreadable(res);
+  const shown = list.find((p) => p.dossierId === where.dossierId && p.version === where.withdraw);
+  if (shown === undefined) return notFound(res);
+  draw(res, status, {
+    kind: "withdraw",
+    heading: W.withdrawTitle(shown.version, shown.hypothesis),
+    action: withdrawHref(where.caseId, where.dossierId, where.withdraw),
+    cancel: publishedHref(where.caseId),
+    version: shown.version,
+    typed,
+    problem,
+  }, W.withdrawTitle(shown.version, shown.hypothesis));
 }
 
 async function publishedGet(req: Request, res: Response): Promise<void> {
-  const caseId = identifier(req.query["case"]);
-  const packId = req.query["pack"] === undefined ? undefined : identifier(req.query["pack"]);
-  if (caseId === undefined || (req.query["pack"] !== undefined && packId === undefined)) return notFound(res);
-  const settings = req.app.locals["studio"] as Settings;
-  const auth = req.session.auth;
-  if (!auth || !settings.forward) return unreadable(res, 503);
-  let conduit: Conduit;
-  try {
-    conduit = await conduitFor(settings.forward, auth, settings.log);
-  } catch (error) {
-    if (error instanceof SessionEnded) throw error;
-    settings.log("pages: published: the person's access could not be prepared (502)");
-    return unreadable(res);
-  }
-  const path = packId === undefined ? v1("investigations", caseId, "published") : v1("investigations", caseId, "packs", packId, "published");
-  const reply = await ask(conduit, path);
-  if (reply === undefined || reply.status >= 500) return unreadable(res);
-  if (reply.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  const right = rightRequired(reply.status, reply.json);
-  if (right !== undefined) return rightPage(res, right, PUBLISHED_WORDS.rightDoing);
-  if (reply.status >= 400) return notFound(res);
-  if (reply.status !== 200) return unreadable(res);
-  if (packId === undefined) {
-    const links = readPublishedList(caseId, reply.json);
-    if (links === undefined) return unreadable(res);
-    return draw(res, 200, { kind: "list", links, places: await placesOf(req, conduit, caseId), packsHref: packsHref(caseId) });
-  }
-  const version = readPublishedPack(reply.json);
-  if (version === undefined) return unreadable(res);
-  const rights = await rightsOf_(conduit);
-  // GR6a2: Export PDF drawn for a holder of `export` (not a gate: the route asks it, and an Editor's level).
-  draw(res, 200, { kind: "version", ...version, toList: publishedHref(caseId), places: await placesOf(req, conduit, caseId, rights),
-                   exportAction: rights?.has("export") === true ? publishedHref(caseId, packId) : undefined }, version.title);
+  const where = whereOf(req);
+  if (where === undefined) return notFound(res);
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  if (where.dossierId === undefined) return listPage(req, res, conduit, where.caseId);
+  if (where.withdraw === undefined) return publicationPage(res, conduit, where.caseId, where.dossierId);
+  return withdrawForm(res, conduit, { caseId: where.caseId, dossierId: where.dossierId, withdraw: where.withdraw });
 }
 
-// ------------------------------------------------------------------------------------------------ Export PDF (slice GR6a2)
-//
-// The export is the answer to the form's POST, drawn at once (Q1 (a)): it writes the export ledger, so no 303 sends the browser to a GET
-// that would export again, and the answer is not kept (`Cache-Control: no-store`). The page builds no PDF: it draws a print page, a cover
-// and one page per item, each marking at its top and foot, and the browser's Print saves it. An item that asks its originator first is the
-// route's 422, said in React's words; the override's fields are drawn only for a holder of `export_override` (`/v1/me/rights`), and an
-// override posted by anyone else is the route's own refusal (SE4b, `refuse_override_without_the_right`), answered as the unknown path's.
-
-/** The override's problems, each with the field it is about (REQ-008: in the summary, linked to the field, and said at the field). */
-function exportErrors(justification: string, reference: string): { justification?: string; reference?: string } {
-  const E = EXPORT_WORDS.errors;
-  const errors: { justification?: string; reference?: string } = {};
-  if (justification.trim() === "") errors.justification = E.justification;
-  else if (justification.length > 2000) errors.justification = E.justificationLong;
-  if (reference.trim() === "") errors.reference = E.reference;
-  else if (reference.length > 200) errors.reference = E.referenceLong;
-  return errors;
-}
-
-/** The summary's links, in the fields' order, each to its field's own id. */
-const summaryOf = (errors: { justification?: string; reference?: string }): { text: string; href: string }[] => [
-  ...(errors.justification === undefined ? [] : [{ text: errors.justification, href: "#export-justification" }]),
-  ...(errors.reference === undefined ? [] : [{ text: errors.reference, href: "#export-reference" }]),
-];
-
-const textField = (body: unknown, name: string): string => {
-  const value = typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;
-  return typeof value === "string" ? value : "";
-};
-
-async function exportPost(req: Request, res: Response): Promise<void> {
-  const caseId = identifier(req.query["case"]);
-  const packId = identifier(req.query["pack"]);
-  if (caseId === undefined || packId === undefined || textField(req.body, "action") !== "export") return notFound(res);
-  const overriding = textField(req.body, "override") === "1";
-  const justification = textField(req.body, "justification");
-  const reference = textField(req.body, "originator_reference");
-  const here = publishedHref(caseId, packId);
-  const blockedSent = (() => {
-    const value = typeof req.body === "object" && req.body !== null ? (req.body as Record<string, unknown>)["blocked"] : undefined;
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [];
-  })();
-  const errors = overriding ? exportErrors(justification, reference) : {};
-  const settings = req.app.locals["studio"] as Settings;
-  const auth = req.session.auth;
-  if (!auth || !settings.forward) return unreadable(res, 503);
-  let conduit: Conduit;
-  try {
-    conduit = await conduitFor(settings.forward, auth, settings.log);
-  } catch (error) {
-    if (error instanceof SessionEnded) throw error;
-    return unreadable(res);
+async function publishedPost(req: Request, res: Response): Promise<void> {
+  const where = whereOf(req);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  if (where === undefined || where.dossierId === undefined || where.withdraw === undefined || body["action"] !== "withdraw") return notFound(res);
+  const full: Full = { caseId: where.caseId, dossierId: where.dossierId, withdraw: where.withdraw };
+  const reason = typeof body["reason"] === "string" ? body["reason"] : "";
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  // REQ-008: the problem said in the summary, linked to the field, and at the field; nothing is sent.
+  if (reason.trim() === "") return withdrawForm(res, conduit, full, 400, reason, W.reasonMissing);
+  if (reason.length > MAX_REASON) return withdrawForm(res, conduit, full, 400, reason, W.reasonLong);
+  const sent = await ask(conduit, v1("investigations", full.caseId, "dossiers", full.dossierId, "publications", String(full.withdraw), "withdraw"), { reason: reason.trim() });
+  if (sent === undefined || sent.status >= 500) return draw(res, 502, { kind: "write-failed" });
+  if (sent.status === 401) return ended(res);
+  if (sent.status >= 200 && sent.status < 300) {
+    req.session.publishedDone = { caseId: full.caseId };
+    res.redirect(303, publishedHref(full.caseId));
+    return;
   }
-  if (summaryOf(errors).length > 0) {
-    // Catch-up, 29 November 2026: the override's fields are redrawn only for a holder of `export_override`, as on the 422; anyone else's
-    // hand-posted override is refused as the route's own refusal of it is answered (PB20): since 0.7.5 batch 4 (REQ-044), with the right
-    // named. Nothing is sent either way.
-    const rights = await rightsOf_(conduit);
-    if (rights?.has("export_override") !== true) return rightPage(res, "export_override", EXPORT_WORDS.overrideDoing);
-    return drawExport(res, 400, { kind: "override", action: here, blocked: blockedSent, mayOverride: true, errors: summaryOf(errors), justificationError: errors.justification, referenceError: errors.reference, justification, reference });
-  }
-  const body = overriding ? { justification, originator_reference: reference } : {};
-  const sent = await ask(conduit, v1("investigations", caseId, "packs", packId, "export"), body);
-  if (sent === undefined || sent.status >= 500) return unreadable(res);
-  if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  if (sent.status === 200) {
-    const read = readExport(sent.json);
-    if (read === undefined) return unreadable(res);
-    res.set("Cache-Control", "no-store");
-    return drawExport(res, 200, { kind: "print", ...read, toPack: here }, read.title);
-  }
-  const answer = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>) : {};
+  const right = rightRequired(sent.status, sent.json);
+  if (right !== undefined) return rightPage(res, right, W.withdrawDoing);
+  if (sent.status === 403) return draw(res, 403, { kind: "cannot" });
   if (sent.status === 422) {
-    const blocked = readBlocked(sent.json);
-    if (blocked === undefined) return unreadable(res);
-    const rights = await rightsOf_(conduit);
-    return drawExport(res, 422, { kind: "override", action: here, blocked, mayOverride: rights?.has("export_override") === true, errors: [] });
+    const detail = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>)["detail"] : undefined;
+    return withdrawForm(res, conduit, full, 400, reason, typeof detail === "string" ? detail : W.reasonMissing);
   }
-  if (sent.status === 403 && answer["error"] === "export_refused") return drawExport(res, 403, { kind: "exportRefused", toPack: here });
-  const refusedFor = rightRequired(sent.status, sent.json);
-  if (refusedFor !== undefined) return rightPage(res, refusedFor, refusedFor === "export_override" ? EXPORT_WORDS.overrideDoing : EXPORT_WORDS.exportDoing);
-  const detail = answer["detail"];
-  if (sent.status === 403 && typeof detail === "string") return drawExport(res, 403, { kind: "exportLevel", toPack: here });
   return notFound(res);
-}
-
-function drawExport(res: Response, status: number, view: Record<string, unknown>, title: string = PUBLISHED_WORDS.title): void {
-  res.status(status).render("published", { title, page: "published", words: PUBLISHED_WORDS, exportWords: EXPORT_WORDS, view });
-}
-
-async function publishedHandler(req: Request, res: Response): Promise<void> {
-  return req.method === "POST" ? exportPost(req, res) : publishedGet(req, res);
 }
 
 export const publishedPage: PageModule = {
@@ -204,5 +236,7 @@ export const publishedPage: PageModule = {
   path: "/reports/published",
   methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: publishedHandler,
+  handler: (req, res, next) => {
+    (req.method === "POST" ? publishedPost(req, res) : publishedGet(req, res)).catch(next);
+  },
 };

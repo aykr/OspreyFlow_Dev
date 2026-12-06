@@ -384,19 +384,6 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("GET", P + "/trends"): V,
     ("GET", P + "/trends/{trend_id}/figures"): V,
     ("DELETE", P + "/trends/{trend_id}"): E,
-    ("POST", P + "/packs"): E,
-    ("GET", P + "/packs"): V,
-    ("GET", P + "/packs/{pack_id}"): V,
-    ("POST", P + "/packs/{pack_id}/items"): E,
-    ("DELETE", P + "/packs/{pack_id}/items/{item_id}"): E,
-    ("PUT", P + "/packs/{pack_id}/order"): E,
-    ("POST", P + "/packs/{pack_id}/items/{item_id}/refresh"): E,
-    ("GET", P + "/packs/{pack_id}/history"): V,
-    ("POST", P + "/packs/{pack_id}/publish"): E,
-    ("POST", P + "/packs/{pack_id}/versions/{version}/withdraw"): E,
-    ("POST", P + "/packs/{pack_id}/export"): E,
-    ("GET", P + "/packs/{pack_id}/published"): V,
-    ("GET", P + "/published"): V,
 }
 
 

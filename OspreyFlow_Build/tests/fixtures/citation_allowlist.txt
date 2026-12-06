@@ -438,3 +438,11 @@ tests/test_licence_register_names_oidc.py
 # Amendment 3 still cites them, and is history that stays as written.
 tests/harness/test_refresh_silent_round_through_the_key.py
 tests/harness/test_refresh_silent_sign_in_keycloak.py
+
+# R124 (ADR-113 Amendment 6, 6 December 2026): the report pack pages, their scenario test, the pack export's route test and the
+# packs' migration were removed. Earlier decisions and the GR4b to GR5b away reports cite them, and are history that stays as written.
+apps/pages/server/packTrends.ts
+apps/pages/server/packs.ts
+tests/glass_trees/test_govuk_packs_scenario.py
+tests/services/api/test_pack_export.py
+services/api/pack_migration.py

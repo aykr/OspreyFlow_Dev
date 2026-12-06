@@ -172,7 +172,7 @@ def test_a_planted_recording_is_refused() -> None:
         {"request": "GET /v1/alerts/alert-1", "status": 200, "body": {}},
     ]}
     assert any("place:rules" in p for p in _granted_problems("planted", alert, routes))
-    # The reports-packs shape: a right-checked read answered for a reader without the right.
+    # The shape the reports-packs page had (R124 took it): a right-checked read answered for a reader without the right.
     judgements = {"answers": [
         {"request": "GET /v1/me/rights", "status": 200, "body": {"rights": ["read_reports"]}},
         {"request": "GET /v1/investigations/c-1/judgements", "status": 200, "body": []},

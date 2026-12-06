@@ -1,4 +1,9 @@
-"""The pack routes' goldens (slice GR4b, then the Packs parts): `GET /v1/investigations/{id}/packs/{pack_id}` (`read_pack`),
+"""**No longer a golden route** (the owner's ruling R124 of 6 December 2026, ADR-113 Amendment 6): no route serves a report pack, so
+this module computes nothing and is not in `page_goldens.ROUTES`. Its stand-ins (`Cases`, `Names`, `Audit`, `NothingCited`,
+`WorldAlerts`, `WorldJudgements`, `_reader`, `_scheme`, `_answer`, `_giving`) are the trend goldens' (`trend_routes.py`) until 0.7.6,
+when the pack store goes and they move to a module of their own. What follows is the record of what the module was.
+
+The pack routes' goldens (slice GR4b, then the Packs parts): `GET /v1/investigations/{id}/packs/{pack_id}` (`read_pack`),
 `PUT …/packs/{pack_id}/order` (`reorder_pack`) and `GET …/packs/{pack_id}/published` (`read_published_pack`), all in
 `services/api/app.py`, run in process over synthetic worlds for the GOV.UK pack pages (`apps/pages/test/govuk/
 pack-trends-order.test.ts` first).
@@ -86,7 +91,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-import pytest
 from schemas.domain import Handling, Principal
 
 from .shapes import Ask, Golden, Happen
@@ -959,7 +963,6 @@ class WorldAlerts:
         return None
 
     async def cited_by_ids(self, alert_ids: Any) -> dict[str, Any]:
-        from schemas.domain import Alert, AlertMode
 
         return {i: _alert_of(i) for i in alert_ids if i in ALERTS}
 
@@ -997,78 +1000,3 @@ def _giving(value: Any) -> Any:
         return value
 
     return give
-
-
-def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Every golden of `chosen` asked of the app in a world of its own, the asks in order and each world event between them."""
-    from fastapi.testclient import TestClient
-    from services.api import alert_queue, packs
-    from services.api import app as app_module
-
-    monkeypatch.setattr(alert_queue, "monitoring_queue", queue_as_the_reader)
-    monkeypatch.setattr(alert_queue, "explain_with_evidence", explained_as_the_reader)
-    monkeypatch.setattr(app_module, "_trend_figures", figures_as_the_reader)
-    from services.api.app import (
-        app,
-        get_alerts_store,
-        get_analytics,
-        get_audit,
-        get_graph,
-        get_handling_scheme,
-        get_investigations,
-        get_judgements_store,
-        get_ontology,
-        get_pack_store,
-        get_principal,
-        get_principal_names,
-        get_trend_store,
-        get_typology_rules,
-        get_working_set,
-    )
-
-    scheme = _scheme()
-    out: dict[str, Any] = {}
-    for golden in chosen:
-        reader = READERS[golden.reader]
-        store, audit, nothing = _world(golden.world), Audit(), NothingCited()
-        # The real store's ids are random: each world's makes are numbered from one, so a golden is the same bytes alone or in a run.
-        made = iter(f"{'pack-made' if golden.world == 'create' else f'item-{golden.world}-made'}-{n}" for n in range(1, 100))
-        monkeypatch.setattr(packs, "new_id", lambda made=made: next(made))
-        # Each stand-in is handed over by a function of no parameter: FastAPI reads a parameter's default as a query
-        # parameter's and copies it for each request, which would give every request a fresh copy of the world.
-        app.dependency_overrides.update({
-            get_principal: _giving(reader.principal),
-            get_investigations: _giving(Cases(reader)),
-            get_pack_store: _giving(store),
-            get_graph: _giving(nothing),
-            get_analytics: _giving(nothing),
-            get_handling_scheme: _giving(scheme),
-            get_audit: _giving(audit),
-            get_principal_names: Names,
-            get_alerts_store: WorldAlerts,
-            get_trend_store: WorldTrends,
-            get_judgements_store: WorldJudgements,
-            get_ontology: _giving(_ontology()),
-            get_working_set: _giving(None),
-            get_typology_rules: _giving(None),
-        })  # fmt: skip
-        client = TestClient(app)
-        answers = []
-        for ask in golden.asks:
-            if isinstance(ask, Happen):
-                happen(ask.name, store, golden.world)
-                continue
-            response = client.request(ask.method, ask.path, params=ask.query, json=ask.json,
-                                      headers={"Authorization": "Bearer golden"})  # fmt: skip
-            answers.append(_answer(ask, response))
-        STORES[golden.name], AUDITS[golden.name] = store, audit
-        out[golden.name] = {
-            "route": ROUTE_ID,
-            "world": golden.world,
-            "reader": golden.reader,
-            "clearance": reader.principal.clearance,
-            "level": reader.level,
-            "written_by": f"python -m scripts.page_goldens --write {ROUTE_ID}",
-            "answers": answers,
-        }
-    return out

@@ -75,7 +75,6 @@ describe("Figures against the UX rows (batch 4, R6)", () => {
     expect(reportsPlaces(page.html).map((p) => [p.text, p.href])).toEqual([
       ["Figures", null],
       ["Trends", "/reports/trends?case=case-wing"],
-      ["Packs", "/packs?case=case-wing"],
       ["Published", "/reports/published?case=case-wing"],
       ["Data feeds", "/reports/data-feeds?case=case-wing"],
       ["Dashboards", "/reports/dashboards?case=case-wing"], // merged with the dashboards builder: its place, last

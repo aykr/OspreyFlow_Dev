@@ -17899,6 +17899,60 @@ option, as ADR-124 unit U9b (declared in ADR-124 Amendment 13), after an adversa
   boolean, at any depth. It was red against the integers. The live `test_packs.py` asserts the
   booleans, including a true history flag from an earlier snapshot hidden from the reader.
 
+### ADR-113, Amendment 6 (6 December 2026) — report packs removed; dossiers publish
+
+**Decided by the owner** (R124: `OWNER_DECISIONS_2026-12-06_1450.md` #1, and the addendum of about 15:10 to
+`OWNER_DECISIONS_2026-12-06_1500.md`). It supersedes R118, which had the packs migrate into dossiers. No deployment holds report
+packs, and 0.7.5 installs fresh, so **packs are removed and dossiers replace them, with no migration.** Of the two ways sized (lane
+B5, `2026-12-06_1452_b5-R124-sizing.md`), the conductor took **(b), the smaller**: nothing about packs can be reached in 0.7.5, and
+the store code goes in 0.7.6.
+
+- **What goes now.**
+  - **The Conduit's routes.** The 13 routes under `/v1/investigations/{id}/packs…` go, and so does the packs-only
+    `GET /v1/investigations/{id}/published` (decisions 3 to 7; Amendments 1 to 3). The Conduit no longer connects the pack store at
+    start. `packages/glass-shared`'s pack calls (`reports/packsApi.ts`), which nothing called, go too.
+  - **The pages.** Packs (`/packs`) and trends shown together (`/packs/trends`) go, with their words, keyboard and scripts-off specs,
+    goldens and recordings. Packs comes off the Reports tab row and the case's parts, and Published's pack read and Export PDF go.
+    The rows `reports-packs` and `reports-trends-shown-together` leave `FUNCTIONS.yaml`. Scenarios PK and TS leave
+    `spec/08_ACCEPTANCE_SCENARIOS.md`.
+  - **The migration.** `services/api/pack_migration.py`, `DossierStore.import_dossier`, `PackStore.every_pack` and
+    `DossierContent.rests_on` go, with their tests. `rests_on` went because nothing but the migration wrote it. The saved results keep
+    their own handlings, and the alerts' `rests_on` is a local name, not this field.
+  - **The guides.** The user guide (1.87) no longer mentions a report pack. Its pack screenshot is gone.
+- **What replaces it.** "Publish a closed version" stays a dossier feature (FS4, R98). Reports › Published (`/reports/published`,
+  FC12) lists the case's live publications of dossiers this reader may read, newest first. It reads one frozen, and withdraws one
+  with a reason. Its routes are `GET …/published/dossiers`, `GET …/published/dossiers/{dossier}` and
+  `POST …/dossiers/{dossier}/publications/{version}/withdraw`.
+  - The two reads ask `read_reports` and a Viewer's level, as the published packs did. They are open to a Reports viewer (R100), and
+    `test_case_route_rights_sweep.py`'s `OPENED_BY_REPORTS` names them.
+  - Scenario PB is rewritten for them. Reports built on the canvas join the list with FS6.
+- **The 0.7.6 leftovers**, unreachable in 0.7.5 and named here so that none is forgotten:
+  - `services/api/packs.py`: `PackStore`, `export_pack`, and the item builders and readers.
+  - `packages/schemas/packs.py`, with its generated TypeScript (`PackDraft`, `PublishedPack`, `PackExport` and the rest), and the
+    report pack tables (`report_packs`, `report_pack_versions`, `report_pack_items`).
+  - The store tests: `test_pack_store.py`, `test_pack_store_query.py`, `test_pack_export_withheld.py`,
+    `test_pack_alert_list_entry.py`, and the two pure rules kept in `test_packs.py`.
+  - **The shared helpers other areas import:**
+    - `packs.item_visible`, which the dossier store's, the alerts' and the ledger's tests hold their visibility to;
+    - `packs.alert_item`, in `test_repoint_journal_callers_live.py`;
+    - `packs.readable` and `export_pack`, in `test_ledger_monitoring_storyline.py`;
+    - `packs._item`, in `test_document_legal_basis_stored.py`.
+
+    Each moves to a home of its own before the store goes.
+  - **The pages' leftovers:**
+    - the shared readers and `trendView` left in `apps/pages/server/views/packTrendsWords.ts`, named so that no other lane's import
+      changed now;
+    - the trend goldens' stand-ins left in `tests/glass_trees/page_goldens/pack_routes.py`, which is no longer a golden route;
+    - `export.py`'s `report_pack` export kind and the audit names (`create_pack`, `publish_pack`, `export_pack`), which older audit
+      rows still carry.
+- **Tests.**
+  - `test_report_packs_removed.py`: no pack route in the table, no pack store at start, and no pack in the user guide.
+  - `report-packs-removed.test.ts`: no `/packs` page, no Packs tab or case part, and no drawn words naming a report pack.
+  - `published-dossiers.test.ts` PB1 to PB8: Published on dossiers, its access control included.
+  - Each was red before the change and is green after it.
+- **CI.** `ci.yml` and the Makefile name the two removed test files, `test_pack_export.py` and `test_pack_alert_item.py`. Their lines
+  go to the owner as a diff (`2026-12-06_b5-R124-owner.diff`).
+
 ### ADR-124, Amendment 14 (25 October 2026) — U10a: link changes
 
 Decided by the coordinator under the owner's instruction of 24 October 2026 to take the recommended

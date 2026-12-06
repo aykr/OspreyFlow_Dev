@@ -38,8 +38,8 @@ export interface Person {
 }
 
 export const PEOPLE: Record<string, Person> = {
-  priya: { id: "acct-priya", name: "Priya Shah", level: "author", rights: ["investigate", "record_assessment", "work_cases"], clearance: "SECRET" },
-  alex: { id: "acct-alex", name: "Alex Morgan", level: "editor", rights: ["investigate", "record_assessment"], clearance: "OFFICIAL" },
+  priya: { id: "acct-priya", name: "Priya Shah", level: "author", rights: ["investigate", "record_assessment", "work_cases", "read_reports"], clearance: "SECRET" },
+  alex: { id: "acct-alex", name: "Alex Morgan", level: "editor", rights: ["investigate", "record_assessment", "read_reports"], clearance: "OFFICIAL" },
   olu: { id: "acct-olu", name: "Olu Adeyemi", level: "viewer", rights: ["investigate"], clearance: "OFFICIAL" },
   reports: { id: "acct-rv", name: "Rae Viewer", level: "viewer", rights: ["read_cases", "read_reports"], clearance: "OFFICIAL" },
   stranger: { id: "acct-x", name: "Sam Stranger", level: undefined, rights: ["investigate", "record_assessment"], clearance: "OFFICIAL" },
@@ -191,6 +191,18 @@ export function dossiersWorld(): World {
         saved_by: PEOPLE.priya!.id, saved_at: T(4) },
     ],
   };
+}
+
+/** The prototype's world with Callum Vance's closed dossier published (version 2), and the dossier citing a secret source too. */
+export function publishedWorld(): World {
+  const world = dossiersWorld();
+  const callum = world.dossiers.find((d) => d.id === "d-callum")!;
+  callum.published = [2];
+  callum.publishedBy = { "2": { by: PEOPLE.alex!.id, at: "2026-12-05T10:00:00Z" } };
+  const secret = world.dossiers.find((d) => d.id === "d-secret")!;
+  secret.published = [1];
+  secret.publishedBy = { "1": { by: PEOPLE.priya!.id, at: "2026-12-05T11:00:00Z" } };
+  return world;
 }
 
 export interface Call {
