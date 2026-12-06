@@ -435,8 +435,11 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
   if (leaf !== undefined && (SOURCE_LEAF_VIEWS as readonly string[]).includes(leaf)) {
     const chosen = plainId(one(asked));
     if (asked === undefined) await showChooser(req, res, frame, leaf as SourceLeafView);
-    // The markings leaf is the source's own governance form (IS5b3): the marking and the handling code first, judged by the route.
-    else if (leaf === "markings" && chosen !== null && frame.datasetId !== null && frame.conduit !== undefined) await showEdit(req, res, frame, chosen, "governance");
+    // The markings leaf is the source's own governance form (IS5b3): the marking and the handling code first, judged by the route;
+    // a source id the page cannot use is the 404, said here and not left to a view that has no markings of its own (the review's S5).
+    else if (leaf === "markings" && chosen === null) renderSource(req, res, frame, bareSource(frame, "refused", refusalWords(404, undefined, SOURCES_WORDS.refusedWhat)), 404);
+    else if (leaf === "markings" && chosen !== null && frame.datasetId !== null && frame.conduit !== undefined)
+      await showEdit(req, res, frame, chosen, "governance", { lede: SOURCE_LEAF_WORDS.markingsLede });
     else await showLeaf(req, res, frame, chosen, leaf as SourceLeafView);
     return;
   }

@@ -94,7 +94,7 @@ export async function showEdit(
   frame: Frame,
   sourceId: string,
   what: EditWhat,
-  over: { problem?: string[]; status?: number; form?: GovernanceForm; chosen?: string | null; yours?: GovernanceForm } = {},
+  over: { problem?: string[]; status?: number; form?: GovernanceForm; chosen?: string | null; yours?: GovernanceForm; lede?: string } = {},
 ): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const datasetId = frame.datasetId as string;
@@ -122,7 +122,7 @@ export async function showEdit(
     : [];
   const keptCode = typeof s.handling["handling_code"] === "string" ? (s.handling["handling_code"] as string) : null;
   const stored = governanceFormOf(s.handling, s.legal_basis, s.refresh as unknown as Record<string, unknown>);
-  const base = { ...bare(frame, what, sourceId, over.problem ?? null), name: s.name, back: sourceHref(datasetId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
+  const base = { ...bare(frame, what, sourceId, over.problem ?? null), lede: over.lede ?? null, name: s.name, back: sourceHref(datasetId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
   if (what === "governance") {
     const form = over.form ?? stored;
     render(

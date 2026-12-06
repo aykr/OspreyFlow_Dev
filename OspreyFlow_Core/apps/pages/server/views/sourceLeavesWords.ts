@@ -18,6 +18,9 @@ export const SOURCE_LEAF_WORDS = {
   chooseProfile: "Choose a source to see its profile.",
   chooseMarkings: "Choose a source to set the marking and handling code of the items its pipelines load.",
   markingsTitle: "Load data · Markings and handling codes",
+  /** The prototype's own words over the markings leaf's form. */
+  markingsLede:
+    "Every item a pipeline loads gets a marking, and handling codes where needed. You can only set what is within your own clearance and codes.",
   noSources: "No source is registered for this dataset yet.",
   keys: { kind: "Kind", marking: "Highest marking", basis: "Legal basis", refreshed: "Refreshed", pipelines: "Pipelines that read it" },
   /** The Change links' words for a screen reader: "Change highest marking". */
