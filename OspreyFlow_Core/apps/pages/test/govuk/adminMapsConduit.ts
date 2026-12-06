@@ -58,6 +58,9 @@ export interface MapsConduitOptions {
   writeAnswer?: Canned;
   /** The next verify's answer (slice AD3t). */
   verifyAnswer?: Canned;
+  /** R105 (ADR-147 Amendment 7): the deployment's approved tile servers, whole, as `osprey.yaml` lists them; the view offers each one's
+   * id, label, credit and licence, never its address. Empty by default, as 0.7.5 ships. */
+  approvedServers?: Record<string, unknown>[];
 }
 export interface MapsConduit {
   url: string;
@@ -222,6 +225,8 @@ export async function mapsConduit(options: MapsConduitOptions): Promise<MapsCond
   const plans: Record<string, unknown>[] = [...(options.sitePlans ?? SITE_PLANS)].map((p) => ({ ...p }));
   const calls: Call[] = [];
   const view = structuredClone(options.view ?? mapsViewBody());
+  const approved = options.approvedServers ?? [];
+  view["approved"] = approved.map((p) => ({ id: p["id"], label: p["label"], attribution: p["attribution"], licence_id: (p["licence"] as Record<string, unknown>)["id"] }));
   let writeAnswer = options.writeAnswer;
   let verifyAnswer = options.verifyAnswer;
   const operate = (req: IncomingMessage, send: (status: number, json: unknown) => void, path: string, body: string): boolean => {
@@ -298,6 +303,25 @@ export async function mapsConduit(options: MapsConduitOptions): Promise<MapsCond
     view["areas"] = (areas as Record<string, unknown>[]).map((a) => before.find((b) => (b["area"] as Record<string, unknown>)["name"] === a["name"]) ?? { area: a, tiles: tilesOf(a as never), last_run: null });
     return refuse({ status: 200, body: view });
   };
+  const addApproved = (req: IncomingMessage, send: (status: number, json: unknown) => void, path: string): boolean => {
+    // R105: `POST /v1/admin/maps/approved/{id}`, behind the right, no body read; an id the list does not hold is 404, one already a
+    // provider 409; else the entry is added exactly as the list gives it.
+    const found = /^\/v1\/admin\/maps\/approved\/([^/]+)$/.exec(path);
+    if (!found) return false;
+    if (req.method !== "POST") return send(405, { detail: "Method Not Allowed" }), true;
+    const header = req.headers["authorization"];
+    const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+    const reader = options.readers.find((r) => r.token === token);
+    if (!reader) return send(401, { detail: "Not authenticated" }), true;
+    if (!reader.rights.includes(MANAGE_GEOSPATIAL)) return send(403, { detail: { error: "right_required", right: MANAGE_GEOSPATIAL } }), true;
+    const id = decodeURIComponent(found[1] as string);
+    const entry = approved.find((p) => p["id"] === id);
+    if (entry === undefined) return send(404, mapRefused(404, `There is no approved tile server ${id}.`).body), true;
+    const rows = view["providers"] as Record<string, unknown>[];
+    if (rows.some((r) => (r["provider"] as Record<string, unknown>)["id"] === id)) return send(409, mapRefused(409, `There is already a map provider ${id}.`).body), true;
+    rows.push({ provider: structuredClone(entry), tier: 3, key_state: "none", needs_key: needsKey(entry), key_set_at: null, key_set_by: null, state: needsKey(entry) ? "A key is needed" : "Ready", ready: !needsKey(entry) });
+    return send(200, view), true;
+  };
   const write = (req: IncomingMessage, send: (status: number, json: unknown) => void, path: string, body: string): boolean => {
     const providersPath = PROVIDERS_PATH.exec(path);
     const isDefault = path === "/v1/admin/maps/default";
@@ -313,6 +337,8 @@ export async function mapsConduit(options: MapsConduitOptions): Promise<MapsCond
     if (!reader.rights.includes(MANAGE_GEOSPATIAL)) return send(403, { detail: { error: "right_required", right: MANAGE_GEOSPATIAL } }), true;
     const refuse = (c: Canned): boolean => (send(c.status, c.body), true);
     const rows = view["providers"] as Record<string, unknown>[];
+    // R105 (ADR-147 Amendment 7): a map key is entered by the owner on the server; the route refuses every caller, before any body.
+    if (key && req.method === "PUT") return refuse(mapRefused(403, `A map key is entered by the owner on the server: \`ospreyflow map key ${id ?? ""}\`.`));
     const rowOf = (n: string): Record<string, unknown> | undefined => rows.find((r) => (r["provider"] as Record<string, unknown>)["id"] === n);
     // The body first, for a route that takes one (`_map_admin_body` runs before the service).
     let sent: unknown;
@@ -394,6 +420,7 @@ export async function mapsConduit(options: MapsConduitOptions): Promise<MapsCond
     };
     const path = new URL(req.url ?? "/", "http://fixture").pathname;
     if (operate(req, send, path, body)) return;
+    if (addApproved(req, send, path)) return;
     if (write(req, send, path, body)) return;
     // M2: Admin › Maps' site plans, as `admin_site_plans_route` and `admin_remove_site_plan_route` answer: the right first; then the
     // plans the reader's units hold at their clearance (the world's list); a plan not in that list is one 404, whatever the reason.
