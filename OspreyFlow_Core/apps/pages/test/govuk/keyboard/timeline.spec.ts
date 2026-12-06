@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { BUSY_ID, CASE_ID, CHOSEN_TAB_ORDER, ELSEWHERE_TAB_ORDER, EMPTY_ID, LIST_TAB_ORDER, THIS_WEEK_TAB_ORDER, TIME_TAB_ORDER, WEEK_TAB_ORDER, openTimeline, withTimeline } from "../timelineServer.js";
+import { BUSY_ID, CASE_ID, CHOSEN_TAB_ORDER, ELSEWHERE_TAB_ORDER, EMPTY_ID, LIST_TAB_ORDER, THIS_WEEK_TAB_ORDER, TIME_SCRIPTED_TAB_ORDER, WEEK_TAB_ORDER, openTimeline, withTimeline } from "../timelineServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -57,7 +57,7 @@ test.describe("the timeline page with scripts", () => {
         "Saturday 7 March 2026",
         "Sunday 8 March 2026",
       ]);
-      expect(await tabOrder(page)).toEqual(TIME_TAB_ORDER);
+      expect(await tabOrder(page)).toEqual(TIME_SCRIPTED_TAB_ORDER);
     });
   });
 
@@ -162,6 +162,60 @@ test.describe("the timeline page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08&event=ev-0004$`));
       await expect(page.getByRole("heading", { level: 2, name: "Caller 4 to Number 4" })).toBeVisible();
+    });
+  });
+
+  test("TK9: Play and Speed by keys alone: the speed chosen by the arrows, Enter on Play steps each week to the window's last and stops, the focus kept on it; Enter on Stop stops (FC6 part 3)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      // A window of 2 to 20 March: the weeks of the 2nd, the 9th and the 16th, the last holding the 20th.
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
+      const player = page.locator("#timeline-player");
+      await expect(player).toBeVisible();
+      await expect(player).toHaveAttribute("data-playing", "off");
+      await expect(player).toHaveAttribute("data-speed", "1000");
+      // Fast, by the arrow from Normal.
+      await page.getByRole("radio", { name: "Normal: a week a second" }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "Fast: a week every 0.4 seconds" })).toBeChecked();
+      await expect(player).toHaveAttribute("data-speed", "400");
+      // Shift+Tab from the speed reaches Play; Enter plays.
+      await page.keyboard.press("Shift+Tab");
+      const play = page.getByRole("button", { name: "Play" });
+      await expect(play).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Stop" })).toBeFocused();
+      await expect(player).toHaveAttribute("data-playing", "on");
+      // It plays to the week holding the 20th and stops by itself, each week the page's own: its address, its heading, its live line.
+      await expect(player).toHaveAttribute("data-playing", "off", { timeout: 10_000 });
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-16&to=2026-03-22$`));
+      await expect(player).toHaveAttribute("data-week", "2026-03-16");
+      await expect(page.locator("#timeline-player-said")).toHaveText("Played to the last week · From 16 March 2026 to 22 March 2026 · Nothing happened this week");
+      await expect(page.getByRole("heading", { level: 2, name: "Nothing happened this week" })).toBeVisible();
+      await expect(play).toBeFocused();
+      await expect(play).toHaveAttribute("aria-pressed", "false");
+      // Again from the start, slowly; Enter on Stop stops on the first week, which stays.
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
+      await page.getByRole("radio", { name: "Normal: a week a second" }).focus();
+      await page.keyboard.press("ArrowUp");
+      await expect(page.getByRole("radio", { name: "Slow: a week every 2 seconds" })).toBeChecked();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Enter");
+      await expect(player).toHaveAttribute("data-week", "2026-03-02");
+      await expect(page.getByRole("heading", { level: 2, name: "5 events this week" })).toBeVisible();
+      await expect(page.locator("#timeline-player-said")).toHaveText("Playing · From 2 March 2026 to 8 March 2026 · 5 events this week");
+      await expect(page.getByRole("button", { name: "Stop" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(player).toHaveAttribute("data-playing", "off");
+      await expect(page.locator("#timeline-player-said")).toHaveText("Stopped · From 2 March 2026 to 8 March 2026 · 5 events this week");
+      await expect(play).toBeFocused();
+      // Stopped is stopped: past the slow speed's wait, the week has not moved.
+      await page.waitForTimeout(2_500);
+      await expect(player).toHaveAttribute("data-week", "2026-03-02");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08$`));
+      // The week shown is the page's own: Enter on an event in it chooses it, as on the week's page.
+      await page.getByRole("link", { name: "Caller 4 to Number 4" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08&event=ev-0004$`));
     });
   });
 

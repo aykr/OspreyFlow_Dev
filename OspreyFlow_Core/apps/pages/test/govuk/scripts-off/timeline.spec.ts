@@ -79,4 +79,20 @@ test.describe("the timeline page with scripts switched off", () => {
       await expect(page.getByText("Showing 51 to 60 of 60 events.")).toBeVisible();
     });
   });
+
+  test("TO4: with no script the player stays hidden and adds no stop; Show one week at a time and Next week do what Play does (FC6 part 3)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-20");
+      await expect(page.locator("#timeline-player")).toBeHidden();
+      await expect(page.getByRole("button", { name: "Play" })).toHaveCount(0);
+      await openTimeline(page, base, CASE_ID);
+      expect(await tabOrder(page)).toEqual(TIME_TAB_ORDER);
+      await page.getByRole("link", { name: "Show one week at a time" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 2, name: "5 events this week" })).toBeVisible();
+      await page.getByRole("link", { name: "Next week" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-09&to=2026-03-15$`));
+    });
+  });
 });

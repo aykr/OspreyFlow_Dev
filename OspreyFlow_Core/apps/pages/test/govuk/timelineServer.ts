@@ -38,6 +38,8 @@ const TOP = ["a: Skip to main content", "a: Home", ...GLASS_PLACE_STOPS, ...NAV_
 const FOOT = ["a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 // FC6: List is the third view; on the count over time, Show one week at a time follows the window form.
 export const TIME_TAB_ORDER = [...TOP, "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Show one week at a time", ...FOOT];
+/** FC6 part 3: the count over time with scripts on: the module shows the player after the title, so Play and the checked speed come first. */
+export const TIME_SCRIPTED_TAB_ORDER = [...TOP, "button: Play", "input: ", "a: By weekday and hour", "a: List", ...WINDOW_STOPS, "a: Show one week at a time", ...FOOT];
 /** The grid's: the same, with the other views' links the count over time and the list, and no week by week. */
 export const WEEK_TAB_ORDER = [...TOP, "a: Over time", "a: List", ...WINDOW_STOPS, ...FOOT];
 /** A case with no events: the case named as holding them is a stop in the sentence, before the ways back. */
