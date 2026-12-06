@@ -522,6 +522,9 @@ export const BOARD_ACTIONS = defineActionRegistry("BOARD_ACTIONS", [
   // ADR-143 decision 8 (L3.4).
   "promote-drawn-items-by-keyboard",
   "close-the-promotion-sheet-by-escape",
+  // FE3 (R94, "Board to be made easier to draw on"): N on an item is the keyboard's double-click to add, and Arrange is a form.
+  "add-an-item-beside-another-by-the-n-key",
+  "arrange-the-board-by-keyboard",
 ] as const);
 
 /** The Ingest Studio's *Analyst promotions* (ADR-143 decision 10; Amendment 2 decision 1; L3.4):

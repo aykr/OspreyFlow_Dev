@@ -32,6 +32,9 @@ declare module "express-session" {
   interface SessionData {
     /** The item a picture page was asked for, by name: what the banner after it says (slice GG4f2). */
     picturing?: { board: string; node: string; label: string };
+    /** FE3 (R94): the reader's own items on the board last drawn for them, by element id, with their names: what the banner after a file
+     * dropped on one of them says, the board's own copy of the upload form having named no item. */
+    dropping?: { board: string; labels: Record<string, string> };
   }
 }
 
@@ -141,7 +144,10 @@ async function answered(ctx: DrawContext, call: Call, node: string, kept: Kept, 
   if (reply.status !== 201) return ctx.unreadable();
   const key = `${ctx.caseId}\n${ctx.boardId}`;
   const asked = ctx.req.session.picturing;
-  const label = asked !== undefined && asked.board === key && asked.node === node ? asked.label : "The item";
+  // FE3 (R94): a file dropped on the board is sent by the board's own copy of this form, so no picture page named the item: the board's
+  // last view kept its own items' names for it (`dropping`). Nothing is read back on the post.
+  const dropped = ctx.req.session.dropping;
+  const label = asked !== undefined && asked.board === key && asked.node === node ? asked.label : dropped !== undefined && dropped.board === key ? (dropped.labels[node] ?? "The item") : "The item";
   ctx.req.session.boardSaid = { board: key, words: BOARDS_WORDS.pictureAdded(label) };
   delete ctx.req.session.picturing;
   ctx.res.redirect(303, boardHref(ctx.caseId, ctx.boardId));

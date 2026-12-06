@@ -56,21 +56,28 @@ export interface DrawContext {
   ended: () => void;
 }
 
-export type Drawing = { kind: "add" } | { kind: "add-type"; type: string } | { kind: "link"; source?: string; target?: string } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
+export type Drawing = { kind: "add"; at?: Position } | { kind: "add-type"; type: string; at?: Position } | { kind: "link"; source?: string; target?: string } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
 
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
 /** The drawing page a board's address asks for: `null` for none (the board itself, or GG4c's delete), `undefined` for an address that is
  * none of this page's (two pages' values at once, a value repeated or not plain, a `type` without `add=item`). */
 export function drawingAsked(query: Request["query"]): Drawing | null | undefined {
-  const { add, type, change, withdraw, source, target } = query;
+  const { add, type, change, withdraw, source, target, x, y } = query;
   const asked = [add, change, withdraw, query["delete"]].filter((value) => value !== undefined).length;
   if (asked > 1) return undefined;
+  // FE3 (R94): the place a double-click on the board chose, only with `add=item`, both given once, each a fraction of the board.
+  let at: Position | undefined;
+  if (x !== undefined || y !== undefined) {
+    at = add === "item" && typeof x === "string" && typeof y === "string" ? placeOf(x, y) : undefined;
+    if (at === undefined) return undefined;
+  }
+  const placed = at === undefined ? {} : { at };
   // GG4e2: the link form's two ends, chosen by the board module; only with `add=link`, each once and plain.
   if ((source !== undefined || target !== undefined) && add !== "link") return undefined;
   for (const end of [source, target]) if (end !== undefined && !plain(end)) return undefined;
   if (add !== undefined) {
-    if (add === "item") return type === undefined ? { kind: "add" } : plain(type) ? { kind: "add-type", type } : undefined;
+    if (add === "item") return type === undefined ? { kind: "add", ...placed } : plain(type) ? { kind: "add-type", type, ...placed } : undefined;
     if (add !== "link" || type !== undefined) return undefined;
     return { kind: "link", ...(typeof source === "string" ? { source } : {}), ...(typeof target === "string" ? { target } : {}) };
   }
@@ -282,7 +289,8 @@ export async function drawGet(ctx: DrawContext, view: BoardView, drawing: Drawin
   if (draw === undefined) return ctx.notFound();
   const back = boardHref(ctx.caseId, ctx.boardId);
   if (drawing.kind === "add") {
-    const types = draw.nodeTypes.map((type) => ({ text: type, href: addTypeHref(ctx.caseId, ctx.boardId, type) }));
+    const where = drawing.at === undefined ? "" : `&x=${drawing.at.x}&y=${drawing.at.y}`;
+    const types = draw.nodeTypes.map((type) => ({ text: type, href: `${addTypeHref(ctx.caseId, ctx.boardId, type)}${where}` }));
     return ctx.render(BOARDS_WORDS.chooseTypeTitle, { kind: "choose-type", types, back });
   }
   if (draw.grades === undefined) return ctx.unreadable();
@@ -290,7 +298,7 @@ export async function drawGet(ctx: DrawContext, view: BoardView, drawing: Drawin
     if (!draw.nodeTypes.includes(drawing.type)) return ctx.notFound();
     const required = await requiredFor(ctx, drawing.type);
     if (required === undefined) return;
-    const form = itemForm(ctx, draw, drawing.type, required, {}, nextPlace(draw.taken), []);
+    const form = itemForm(ctx, draw, drawing.type, required, {}, drawing.at ?? nextPlace(draw.taken), []);
     return ctx.render(form.title, form);
   }
   if (drawing.kind === "link") {

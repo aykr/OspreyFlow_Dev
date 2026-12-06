@@ -216,7 +216,11 @@ function promoteCallProblems(calls: readonly Call[], ticked: string[], token: st
 
 /** The board's promotions: never a name, a reason, a command or an id. */
 function promotionsProblems(html: string): string[] {
-  return ["Pat Proposer", "Robin Reviewer", "acct-", "ospreyflow revert-load", "load-p", "Not graded enough", "p-old", "ds-port"].filter((word) => mainOf(html).includes(word)).map((word) => `the page shows ${word}`);
+  // A load's id is matched where a word starts: FE3's drop form posts `action=upload-picture`, whose "upload-picture" holds "load-p".
+  const main = mainOf(html);
+  return ["Pat Proposer", "Robin Reviewer", "acct-", "ospreyflow revert-load", "load-p", "Not graded enough", "p-old", "ds-port"]
+    .filter((word) => (word === "load-p" ? /(?<![A-Za-z])load-p/.test(main) : main.includes(word)))
+    .map((word) => `the page shows ${word}`);
 }
 
 /** The deployment's highest marking, named nowhere. */

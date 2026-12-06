@@ -4,7 +4,11 @@
     the suggested matches, each a suggestion with its tag; its promotions; drawing's links and the reader's own items, each with its
     three actions named in its own words; and the creator's share (a grey button: not the page's main action) and delete. -#}
 {% from "ui/button.njk" import button %}
+{% from "ui/fileUpload.njk" import fileUpload %}
 {% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/textarea.njk" import textarea %}
 {% from "ui/table.njk" import table %}
 {% from "ui/tag.njk" import tag %}
 {#- A table of the pack's: `columns` its head, `rows` each [{ text } or { html }], the first cell each row's header. -#}
@@ -29,8 +33,44 @@
 {% if view.empty %}
 <p>{{ words.emptyBoard }}</p>
 {% else %}
+{#- FE3 (R94): Arrange, a plain form above the picture, the same with a script and without: five arrangements as radios (REQ-006: a short
+    choice), and the item Hierarchy starts from, by name, its value its place in the picture's order (no id on the page). -#}
+{% if view.arrange %}
+<form method="post" action="{{ view.own.here }}" class="board-arrange" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="arrange">
+{% set ways = [] %}{% for l in arrangeLayouts %}{% set ways = (ways.push({ value: l.value, text: l.text, checked: loop.first }), ways) %}{% endfor %}
+{{ radios({ name: "layout", id: "arrange-layout", legend: words.arrangeLabel, items: ways, inline: true }) }}
+{% if view.arrange.tops.length < 7 %}{% set tops = [] %}{% for t in view.arrange.tops %}{% set tops = (tops.push({ value: loop.index0 | string, text: t, checked: loop.first }), tops) %}{% endfor %}
+{{ radios({ name: "top", id: "arrange-top", legend: words.arrangeTopLabel, items: tops, inline: true }) }}
+{% else %}{% set tops = [] %}{% for t in view.arrange.tops %}{% set tops = (tops.push({ value: loop.index0 | string, text: t, selected: loop.first }), tops) %}{% endfor %}
+{{ select({ name: "top", id: "arrange-top", label: words.arrangeTopLabel, items: tops }) }}
+{% endif %}
+{{ button({ text: words.arrangeButton, kind: "secondary" }) }}
+</form>
+{% endif %}
 {% include "board-picture.njk" %}
-{% if moves %}<p class="board-picture__said" id="board-moves" role="status" aria-live="polite"></p>{% endif %}
+{% if moves %}<p class="board-picture__said" id="board-moves" role="status" aria-live="polite"></p>
+{#- FE3: what the module adds, said only once it runs (it shows this); with no script none of it is true. -#}
+<p class="board-hint" id="board-hint" hidden>{{ words.boardHint }}</p>
+{#- FE3: a file dropped on one of the reader's own items opens this, its picture's upload (the picture page's own fields), filled with the
+    file and the item by the module. Hidden, and so never a stop, until then; with no script each item's picture page is the way. -#}
+{% if view.draw and view.draw.mine.length %}
+<section class="board-drop" id="board-drop" hidden aria-labelledby="board-drop-title">
+<h2 id="board-drop-title" tabindex="-1">{{ words.dropTitle }}</h2>
+<form method="post" action="{{ view.own.here }}" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="upload-picture">
+<input type="hidden" name="node" value="">
+{% set marks = [] %}{% for m in view.draw.markings %}{% set marks = (marks.push({ value: m, text: m }), marks) %}{% endfor %}
+{{ radios({ name: "marking", id: "drop-marking", legend: words.markingLegend, items: marks }) }}
+{{ textarea({ name: "source_note", id: "drop-note", label: words.noteLabel, hint: words.noteHint, rows: 3 }) }}
+{{ fileUpload({ name: "file", id: "drop-file", label: words.fileLabel, hint: words.fileHint }) }}
+{{ button({ text: words.dropButton }) }}
+</form>
+</section>
+{% endif %}
+{% endif %}
 <h2>{{ words.drawnCaption }}</h2>
 {% if view.drawn.length %}
 {% set rows = [] %}{% for r in view.drawn %}{% set row = [{ html: (r.label | escape) ~ '<p>' ~ (words.drawnNote | escape) ~ '</p>' }] %}{% for cell in r.cells %}{% set row = (row.push({ text: cell }), row) %}{% endfor %}{% set rows = (rows.push(row), rows) %}{% endfor %}

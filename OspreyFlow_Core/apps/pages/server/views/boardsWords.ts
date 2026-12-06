@@ -196,6 +196,15 @@ export const BOARDS_WORDS = {
   added: (label: string): string => `${label} added to the board, with a watch for it.`,
   linked: (label: string): string => `${label} drawn.`,
   changedSaid: (label: string): string => `${label} changed.`,
+  // FE3 (R94): the board made easier to draw on. Arrange's form and what it says once done; the words a script shows above the board; the
+  // drop's form, the picture page's own fields under a heading the script names.
+  arrangeLabel: "Arrange",
+  arrangeTopLabel: "Item at the top, for Hierarchy",
+  arrangeButton: "Arrange",
+  arranged: (said: string): string => `The board is arranged: ${said}.`,
+  boardHint: "Double-click an empty space to add an item there, or press N on an item to add one beside it. Drag from the ● on an item to another to link them. Drop a picture on one of your own items to attach it.",
+  dropTitle: "Attach a picture",
+  dropButton: "Attach the picture",
   /** The React editor's sentence (`BoardEditor.tsx`, `withdraw`): what the route's `Withdrawn` names, the links this board showed by name and
    * any other as "on another board", and its picture; nothing of what the reader may not see, which the route never names. */
   withdrawnSaid: (label: string, here: string[], elsewhere: number, picture: boolean): string => {
@@ -653,6 +662,8 @@ export interface BoardView {
    * in the picture's order (the picture itself holds no id), the links by their ends' places in that order, the surface, and GG4d's
    * link form. It is the page's data block, never text. */
   module: BoardModuleData | undefined;
+  /** Arrange's form (FE3, R94): offered with the module, on a board of two items or more; each item's name, in the picture's order. */
+  arrange: { tops: string[] } | undefined;
 }
 
 export interface BoardModuleData {
@@ -660,9 +671,12 @@ export interface BoardModuleData {
   case: string;
   board: string;
   surface: { width: number; height: number };
-  items: { id: string; x: number; y: number }[];
+  /** Each item's id and centre; `picture` when it is one of the reader's own drawn items, which a dropped file may be the picture of (FE3). */
+  items: { id: string; x: number; y: number; picture: boolean }[];
   links: { from: number; to: number }[];
   linkForm: string | null;
+  /** GG4d's choice of type, where a double-click on the board adds an item, the place it chose added to it (FE3, R94). */
+  addForm: string;
 }
 
 /** A grade's parts, each the values the deployment's scheme allows (`grading_grades`), or `undefined` when the route sent none it can read. */
@@ -806,6 +820,18 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
   // GG4e2: the module's data, for the board's creator alone and only for a picture. Its places are the picture's own centres, in its
   // order; a link is drawn between two of them, as the picture draws it.
   const order = new Map(nodesRead.map((node, i) => [node.id, i]));
+  // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
+  // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page. They are
+  // `draw.mine` below, and (FE3) the items a dropped file may be the picture of.
+  const mine: OwnItem[] = may_draw
+    ? nodesRead.flatMap((node) => {
+        const itemId = itemIds[node.id];
+        const d = node.drawn;
+        if (d === undefined || !drawnIds.has(node.id) || !isFilled(itemId) || d.assertedBy !== read.createdBy) return [];
+        return [{ pictureHref: `${boardHref(caseId, boardId)}&picture=${encodeURIComponent(itemId)}`, itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
+      })
+    : [];
+  const mineIds = new Set(mine.map((m) => m.elementId));
   const module: BoardModuleData | undefined =
     may_draw && picture?.kind === "picture"
       ? {
@@ -813,9 +839,10 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
           case: caseId,
           board: boardId,
           surface: { width: picture.width, height: BOARD_SURFACE_HEIGHT },
-          items: nodesRead.map((node, i) => ({ id: node.id, x: picture.items[i]?.x ?? 0, y: picture.items[i]?.y ?? 0 })),
+          items: nodesRead.map((node, i) => ({ id: node.id, x: picture.items[i]?.x ?? 0, y: picture.items[i]?.y ?? 0, picture: mineIds.has(node.id) })),
           links: edgesRead.flatMap((edge) => (order.has(edge.source) && order.has(edge.target) ? [{ from: order.get(edge.source) as number, to: order.get(edge.target) as number }] : [])),
           linkForm: nodesRead.length > 1 ? linkHref(caseId, boardId) : null,
+          addForm: addHref(caseId, boardId),
         }
       : undefined;
   return {
@@ -838,19 +865,12 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     promoteHref: may_promote ? `${boardHref(caseId, boardId)}&promote=1` : undefined,
     labels: Object.fromEntries(nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [[node.id, node.drawn.label]]))),
     drawnOrder: nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [node.id])),
-    // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
-    // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page.
     draw: may_draw
       ? {
           here: boardHref(caseId, boardId),
           addHref: addHref(caseId, boardId),
           linkHref: nodesRead.length > 1 ? linkHref(caseId, boardId) : undefined,
-          mine: nodesRead.flatMap((node) => {
-            const itemId = itemIds[node.id];
-            const d = node.drawn;
-            if (d === undefined || !drawnIds.has(node.id) || !isFilled(itemId) || d.assertedBy !== read.createdBy) return [];
-            return [{ pictureHref: `${boardHref(caseId, boardId)}&picture=${encodeURIComponent(itemId)}`, itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
-          }),
+          mine,
           nodeTypes: node_types as string[],
           linkTypes: link_types as string[],
           markings: markings as string[],
@@ -864,6 +884,8 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
       : undefined,
     markings: [...nodesRead.map((node) => node.marking), ...edgesRead.map((edge) => edge.marking)],
     module,
+    // FE3 (R94): Arrange, with the module and two items or more; the top item chosen by name, its value its place in the picture's order.
+    arrange: module !== undefined && nodesRead.length > 1 ? { tops: nodesRead.map((node) => itemLabel(node)) } : undefined,
   };
 }
 

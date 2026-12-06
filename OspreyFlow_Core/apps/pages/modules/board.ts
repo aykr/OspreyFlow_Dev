@@ -7,7 +7,13 @@
 //
 // Every place is an SVG attribute set with `setAttribute` (`x`, `y`, `x1`…); no style is ever written (decision 8), and no markup as a
 // string (decision 3). An item is named by its label alone; its id is only in the data block and the link form's address (rule 7).
-import { MOVE_WORDS, fractionOf, linkFormHref, moveQueue, nudge, sendMove } from "./board/move.js";
+//
+// FE3 (R94, "Board to be made easier to draw on"): a double-click on an empty space opens GG4d's choice of type with that place, and N on
+// an item opens it with the place beside the item; a file dropped on one of the reader's own drawn items fills and shows the picture's
+// upload form the page holds hidden below the board (`#board-drop`), which the reader completes and sends as the picture page's form.
+// The module shows the board's hint (`#board-hint`), which says what it adds. With no script none of this exists, and the page's own
+// links and forms are the way: *Add an item*, each item's picture page, *Draw a link*, and *Arrange* (a form, never the module's).
+import { MOVE_WORDS, besidePlace, fractionOf, linkFormHref, moveQueue, nudge, quickAddHref, sendMove } from "./board/move.js";
 import type { Place } from "./board/move.js";
 
 interface BoardData {
@@ -15,9 +21,10 @@ interface BoardData {
   case: string;
   board: string;
   surface: { width: number; height: number };
-  items: { id: string; x: number; y: number }[];
+  items: { id: string; x: number; y: number; picture?: boolean }[];
   links: { from: number; to: number }[];
   linkForm: string | null;
+  addForm?: string;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -94,6 +101,12 @@ function start(): void {
     box.setAttribute("aria-label", `${names[i] ?? ""}. ${MOVE_WORDS.keys}`);
     box.classList.add("board-picture__item--movable");
     box.addEventListener("keydown", (event) => {
+      // FE3: N adds an item beside this one, by GG4d's choice of type with the place.
+      if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && data.addForm !== undefined) {
+        event.preventDefault();
+        window.location.assign(quickAddHref(data.addForm, besidePlace(places[i] as Place, data.surface), data.surface));
+        return;
+      }
       if (event.key === "Enter") {
         event.preventDefault();
         if (linkFrom === null) {
@@ -123,7 +136,7 @@ function start(): void {
   });
 
   // Dragging an item, and its link handle, by pointer: the point in the picture's own units.
-  const pointOf = (event: PointerEvent): Place => {
+  const pointOf = (event: MouseEvent): Place => {
     const box = svg.getBoundingClientRect();
     const view = svg.viewBox.baseVal;
     return { x: ((event.clientX - box.left) / box.width) * view.width, y: ((event.clientY - box.top) / box.height) * view.height };
@@ -174,6 +187,54 @@ function start(): void {
       svg.append(handle);
     });
   }
+
+  // FE3: a double-click on an empty space adds an item there.
+  if (data.addForm !== undefined) {
+    const addForm = data.addForm;
+    svg.addEventListener("dblclick", (event) => {
+      const at = pointOf(event);
+      if (itemAt(at) !== -1) return;
+      event.preventDefault();
+      window.location.assign(quickAddHref(addForm, at, data.surface));
+    });
+  }
+
+  // FE3: a file dropped on one of the reader's own drawn items fills the picture's form below the board and shows it.
+  const drop = document.getElementById("board-drop");
+  const dropForm = drop?.querySelector("form");
+  const dropTitle = document.getElementById("board-drop-title");
+  const dropNode = dropForm?.querySelector<HTMLInputElement>("input[name='node']");
+  const dropFile = dropForm?.querySelector<HTMLInputElement>("input[type='file']");
+  const carriesFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes("Files");
+  svg.addEventListener("dragover", (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    svg.classList.add("board-picture--drop");
+  });
+  svg.addEventListener("dragleave", () => svg.classList.remove("board-picture--drop"));
+  svg.addEventListener("drop", (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    svg.classList.remove("board-picture--drop");
+    const file = event.dataTransfer?.files[0];
+    if (file === undefined) return;
+    const i = itemAt(pointOf(event));
+    const name = names[i] ?? "";
+    if (i === -1) return say(MOVE_WORDS.dropNoItem);
+    if (data.items[i]?.picture !== true || !drop || !dropTitle || !dropNode || !dropFile) return say(MOVE_WORDS.dropNotYours(name));
+    const one = new DataTransfer();
+    one.items.add(file);
+    dropFile.files = one.files;
+    dropNode.value = data.items[i]?.id ?? "";
+    dropTitle.textContent = MOVE_WORDS.dropFor(file.name, name);
+    drop.hidden = false;
+    say(MOVE_WORDS.dropOpened(name));
+    dropTitle.focus();
+  });
+
+  // What the module adds, said now that it runs.
+  const hint = document.getElementById("board-hint");
+  if (hint) hint.hidden = false;
 }
 
 start();

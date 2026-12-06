@@ -328,8 +328,11 @@ const hiddenProblems = (html: string): string[] =>
   [/\b4 drawn items\b/, /\b4\b/, /withheld|cannot see|may not see|not shown to you|hidden/i].filter((re) => re.test(mainText(html))).map((re) => `the page says ${re}`);
 /** The two hidden fields a write's form holds (slice GG4c): the anti-forgery token and which write it is. Only these two, as written,
  * are set aside: any other hidden field is read with the rest. And the address of a drawing link to one of the reader's own items (slice
- * GG4d: an item's id travels in a link's query, as a board's does, never in text): only that attribute, as written, is set aside. */
-const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw|picture)=[^"&]+"/g;
+ * GG4d: an item's id travels in a link's query, as a board's does, never in text): only that attribute, as written, is set aside. FE3 (R94)
+ * adds the creator's Arrange form and the drop's picture form, whose `action` fields are set aside as GG4c's are, with the drop form's
+ * empty `node` (the module fills it) and the `hidden` attribute on the two parts only a script shows, each as written. */
+const FORM_FIELDS =
+  /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete|arrange|upload-picture)">|<input type="hidden" name="node" value="">|<p class="board-hint" id="board-hint" hidden>|<section class="board-drop" id="board-drop" hidden aria-labelledby="board-drop-title">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw|picture)=[^"&]+"/g;
 const neverProblems = (html: string): string[] => NEVER.filter((word) => mainOf(withoutCaseBar(html)).replace(FORM_FIELDS, "").includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
 
 // ------------------------------------------------------------------------------------------------ what the page should draw
@@ -1254,6 +1257,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       expect(hiddenProblems(real.replace("</main>", "<p>Some items are withheld from you.</p></main>"))).not.toEqual([]);
       expect(neverProblems(real.replace("</main>", "<p>1 item is hidden from you</p></main>"))).not.toEqual([]);
       expect(neverProblems(real.replace("White van", "Hidden informant"))).not.toEqual([]);
+      // FE3: only its own fields, as written, are set aside: a hidden field or a hidden part of another shape is still read.
+      expect(neverProblems(real.replace("</main>", '<input type="hidden" name="node" value="d-x"></main>'))).not.toEqual([]);
+      expect(neverProblems(real.replace("</main>", '<p class="board-note" hidden>x</p></main>'))).not.toEqual([]);
       // A document said by its identifier, or by its kind.
       for (const said of ["doc-photo-7", "A document of the case"]) {
         const planted = real.replace(">B21 (5x5x5)<", `>${said}<`);

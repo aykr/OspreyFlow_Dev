@@ -701,6 +701,16 @@ Under the GOV.UK brand the forms are GOV.UK fields and an error summary, statuse
 type choice and the link's type radios (decision 13). On the analysis canvas a drawn node and a
 drawn link are dashed amber too (decision 4).
 
+**Easier to draw on** (R94, 0.7.5 FE3; the GOV.UK pages' board). A double-click on an empty space
+opens the choice of type with that place (`&add=item&x=…&y=…`, fractions of the board), carried to
+the type's form; *N* on an item does the same a row below it. *Arrange* is a plain form above the
+picture for the board's creator: Tidy (a grid), Organic (linked items pull together), Hierarchy
+(from the chosen item down), Cluster by type, or Circle, worked out by the page's server
+(`apps/pages/server/views/boardArrange.ts`) and sent as one `PUT …/layout` of every item the picture shows. A
+file dropped on one of the creator's own drawn items fills and shows that item's picture form below
+the board, which still asks the marking and the source note; with no script, each item's picture
+page is the way. Drag from an item's handle to another to link them is GG4e2's.
+
 Every action is proved by keyboard in `keyboard/boards.spec.ts` (`BOARD_ACTIONS`); the pointer
 gestures are cases of their own there. `a11y/every-harness.spec.ts` scans the board, its forms and its
 question in dark, light and GOV.UK.
