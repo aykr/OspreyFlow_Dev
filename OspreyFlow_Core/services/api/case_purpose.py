@@ -116,6 +116,14 @@ class TooManyDossiersError(CasePurposeError):
         super().__init__(f"An answer can name at most {MAX_DOSSIERS} dossiers.")
 
 
+class DossiersWithOpenError(CasePurposeError):
+    status_code = 422
+    error = "dossiers_with_open"
+
+    def __init__(self) -> None:
+        super().__init__("A question opened again names no dossier.")
+
+
 class DossierNotFoundError(CasePurposeError):
     """The dossier does not exist, or this person may not read it: one answer for both (rule 3)."""
 
@@ -220,6 +228,21 @@ def without_question(
     return _touched(held, by, now, questions=kept, carried=carried)
 
 
+def named_dossiers(dossiers: list[str]) -> list[str]:
+    """The dossiers an answer names, each once, in the order named: one at least
+    (`DossierRequiredError`) and ten at most (`TooManyDossiersError`), each refused by name. Decided
+    from the request alone, before any dossier is looked up (the FS5 review, S1)."""
+    named: list[str] = []
+    for dossier in (d.strip() for d in dossiers):
+        if dossier and dossier not in named:
+            named.append(dossier)
+    if not named:
+        raise DossierRequiredError
+    if len(named) > MAX_DOSSIERS:
+        raise TooManyDossiersError
+    return named
+
+
 def with_answer(
     held: StoredPurpose,
     question_id: str,
@@ -233,14 +256,7 @@ def with_answer(
     they were, and are not counted against the ten (rule 3); what the person names replaces the
     rest."""
     current = _one(held, question_id)
-    named: list[str] = []
-    for dossier in (d.strip() for d in dossiers):
-        if dossier and dossier not in named:
-            named.append(dossier)
-    if not named:
-        raise DossierRequiredError
-    if len(named) > MAX_DOSSIERS:
-        raise TooManyDossiersError
+    named = named_dossiers(dossiers)
     kept = [d for d in current.dossiers if d in hidden]
     changed = current.model_copy(
         update={
@@ -253,11 +269,24 @@ def with_answer(
     return _touched(held, by, now, questions=_replaced(held, changed))
 
 
-def with_reopened(held: StoredPurpose, question_id: str, by: str, now: datetime) -> StoredPurpose:
-    """Open again: the answer, its person and its dossiers go."""
-    changed = _one(held, question_id).model_copy(
-        update={"status": "open", "answered_by": None, "answered_at": None, "dossiers": []}
-    )
+def with_reopened(
+    held: StoredPurpose,
+    question_id: str,
+    by: str,
+    now: datetime,
+    hidden: frozenset[str] = frozenset(),
+) -> StoredPurpose:
+    """Open again (the FS5 review, S2): the dossiers its person may read go; one they may not read
+    stays, as a re-answer keeps it, so the question stays answered for whoever may read that one.
+    With none left it is open: the answer, its person and its time go."""
+    current = _one(held, question_id)
+    kept = [d for d in current.dossiers if d in hidden]
+    if kept:
+        changed = current.model_copy(update={"dossiers": kept})
+    else:
+        changed = current.model_copy(
+            update={"status": "open", "answered_by": None, "answered_at": None, "dossiers": []}
+        )
     return _touched(held, by, now, questions=_replaced(held, changed))
 
 
@@ -428,7 +457,11 @@ class CaseQuestionDossier(BaseModel):
 
 
 class CaseQuestion(BaseModel):
-    """No who: the person who answered is kept, not sent, as the brief's was."""
+    """No who: the person who answered is kept, not sent, as the brief's was. The status is per
+    reader (the FS5 review, M1): `answered`, with its time, only to a reader who may read at least
+    one of the dossiers it names; to any other it is `open` with no time, exactly as a question
+    never answered, since an answer always names a dossier and an empty list would tell of a
+    hidden one."""
 
     id: str
     text: str
@@ -439,7 +472,8 @@ class CaseQuestion(BaseModel):
 
 class CasePurpose(BaseModel):
     """What the Glass reads. No count and no last-changed time: each would let a reader notice a
-    dossier they may not read (rule 3)."""
+    dossier they may not read (rule 3). A question's `answered_at` is sent only with a dossier this
+    reader may read."""
 
     purpose: str = ""
     questions: list[CaseQuestion] = Field(default_factory=list)
@@ -460,7 +494,9 @@ class QuestionStatusBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: QuestionStatus
-    dossiers: list[str] = Field(default_factory=list, max_length=MAX_DOSSIERS)
+    #: No list cap here (the FS5 review, S1): the service refuses an eleventh dossier by name, after
+    #: a dossier named twice is counted once.
+    dossiers: list[str] = Field(default_factory=list)
 
 
 # --- the service ----------------------------------------------------------------------------
@@ -511,12 +547,13 @@ class CasePurposeService:
                 title = titles[dossier]
                 if title is not None:
                     shown.append(CaseQuestionDossier(id=dossier, title=title))
+            answered = question.status == "answered" and bool(shown)
             questions.append(
                 CaseQuestion(
                     id=question.id,
                     text=question.text,
-                    status=question.status,
-                    answered_at=question.answered_at,
+                    status="answered" if answered else "open",
+                    answered_at=question.answered_at if answered else None,
                     dossiers=shown,
                 )
             )
@@ -575,7 +612,7 @@ class CasePurposeService:
         (`test_case_purpose_status.py`). Each dossier named must be one this person may read in
         this case; one they may not is refused as one that does not exist (rule 3)."""
         _one(await self._store.get(investigation_id), question_id)
-        for dossier in {d.strip() for d in dossiers if d.strip()}:
+        for dossier in named_dossiers(dossiers):
             if await self._dossier_title(investigation_id, dossier, principal) is None:
                 raise DossierNotFoundError
         now = self._now()
@@ -583,24 +620,36 @@ class CasePurposeService:
         async def change(locked: StoredPurpose) -> StoredPurpose:
             # Which named dossiers this person may not read is decided against the row the lock
             # holds, so one named by another person meanwhile is kept, not dropped.
-            hidden: set[str] = set()
-            for dossier in _one(locked, question_id).dossiers:
-                if await self._dossier_title(investigation_id, dossier, principal) is None:
-                    hidden.add(dossier)
-            return with_answer(locked, question_id, dossiers, principal.id, now, frozenset(hidden))
+            hidden = await self._hidden_from(investigation_id, locked, question_id, principal)
+            return with_answer(locked, question_id, dossiers, principal.id, now, hidden)
 
         held = await self._store.update_async(investigation_id, change)
         return await self._view(held, principal)
 
+    async def _hidden_from(
+        self, investigation_id: str, held: StoredPurpose, question_id: str, reader: Principal
+    ) -> frozenset[str]:
+        """The dossiers `held`'s question names that `reader` may not read, looked up once each."""
+        hidden: set[str] = set()
+        for dossier in _one(held, question_id).dossiers:
+            if await self._dossier_title(investigation_id, dossier, reader) is None:
+                hidden.add(dossier)
+        return frozenset(hidden)
+
     async def reopen(
         self, investigation_id: str, question_id: str, principal: Principal
     ) -> CasePurpose:
+        """Open again what this person may read of the answer (S2): a dossier they may not read is
+        kept, decided against the row the lock holds."""
         now = self._now()
-        return await self._change(
-            investigation_id,
-            principal,
-            lambda p: with_reopened(p, question_id, principal.id, now),
-        )
+
+        async def change(locked: StoredPurpose) -> StoredPurpose:
+            hidden = await self._hidden_from(investigation_id, locked, question_id, principal)
+            return with_reopened(locked, question_id, principal.id, now, hidden)
+
+        _one(await self._store.get(investigation_id), question_id)
+        held = await self._store.update_async(investigation_id, change)
+        return await self._view(held, principal)
 
     def _whole(
         self, held: StoredPurpose, by: str, purpose: str, questions: list[str]

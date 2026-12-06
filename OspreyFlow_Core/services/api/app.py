@@ -677,6 +677,7 @@ from .case_purpose import (
     CasePurposeError,
     CasePurposeService,
     CasePurposeStore,
+    DossiersWithOpenError,
     InMemoryCasePurposes,
     PurposeTextBody,
     QuestionStatusBody,
@@ -4627,7 +4628,10 @@ async def create_investigation(
         result_cardinality=1,
     )
     if purpose.strip() or questions:
-        # R97: the creator is the case's first Author, so the purpose is theirs to write.
+        # R97: the creator is the case's first Author, so the purpose is theirs to write. Checked
+        # whole above, so only the store failing here can leave the case made without its purpose
+        # (the FS5 review, S4): the case then answers 500 and its Author adds the purpose in Case
+        # settings; the case's own audit entry above records that it was made.
         await case_purpose.start(investigation.id, principal, purpose, questions)
     return await with_derived_packs(investigation, datasets, models)
 
@@ -9440,8 +9444,13 @@ async def _purpose_changed(
     principal: Principal,
     case_id: str,
     action: str,
+    *,
+    step: bool = True,
     **query: Any,
 ) -> None:
+    """Audited by id; a History step unless `step=False`: an answer or a reopening names dossiers a
+    reader may not read, so, as the brief's attach and detach, it is no step every reader sees (the
+    FS5 review, M1)."""
     await audit.record(
         principal=principal,
         action=action,
@@ -9449,7 +9458,8 @@ async def _purpose_changed(
         resolved_query=query,
         result_cardinality=1,
     )
-    await _record_purpose_edit(history, case_id, principal)
+    if step:
+        await _record_purpose_edit(history, case_id, principal)
 
 
 @app.get(
@@ -9565,15 +9575,11 @@ async def set_case_question_status_route(
         action = "case_question_answered"
     else:
         if body.dossiers:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"error": "dossiers_with_open",
-                        "message": "A question opened again names no dossier."},
-            )  # fmt: skip
+            raise DossiersWithOpenError
         held = await case_purpose.reopen(investigation.id, question_id, principal)
         action = "case_question_reopened"
     await _purpose_changed(
-        audit, history, principal, investigation.id, action, question_id=question_id
+        audit, history, principal, investigation.id, action, step=False, question_id=question_id
     )
     return held
 
