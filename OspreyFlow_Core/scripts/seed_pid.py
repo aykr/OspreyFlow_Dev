@@ -1394,6 +1394,7 @@ async def seed_dossiers(
     text, confidence = DOSSIER_CONCLUSION
     await service.conclude(case_id, callum, author, text, confidence)
     await service.close(case_id, callum, author, "not_supported")
+    await service.publish(case_id, callum, author)  # FS4: Reports > Published holds a dossier
     saved_results = 0
     if results is not None:
         request = ConnectionsRequest(source=found["brother"].id, target=found["relay_2"].id)
@@ -1412,8 +1413,8 @@ def dossier_lines(summary: DossierSummary, author_id: str) -> list[str]:
         said = f"dossiers: none written, since no reference found {', '.join(summary.missing)}"
     else:
         said = (
-            f"dossiers: {summary.written} written as {author_id}, one citing another, one closed, "
-            f"{summary.results} saved result cited; no question marked"
+            f"dossiers: {summary.written} written as {author_id}, one citing another, one closed "
+            f"and published, {summary.results} saved result cited; no question marked"
         )
     return [said, f"check {'ok' if summary.ok else 'FAILED'}: the case's dossiers are there"]
 
