@@ -172,3 +172,6 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .search-layout__side h2 { margin-top: 0; }
 .search-layout__results { flex: 1 1 30rem; min-width: 0; }
 .app-nav-search__error { display: block; margin: 0; }
+/* The organisation's initials beside its name in the black header when no logo is uploaded (the governing prototype, 6 December
+   2026): a white-ruled box, at the one text size (R79) and the name's weight. */
+.app-header__initials { display: inline-block; min-width: 1.5em; padding: 0 4px; border: 2px solid currentColor; line-height: 1.25; text-align: center; font-size: 1rem; font-weight: 700; }
