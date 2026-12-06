@@ -1,5 +1,5 @@
-"""`geo.geopdf` (SITE-STEP2, ADR-010 Amendment 3 decision 4): a GeoPDF plan is placed from the chosen
-page's own geospatial measure (ISO 32000-2 12.10: the page's `/VP` viewports, a `/Measure` of
+"""`geo.geopdf` (SITE-STEP2, ADR-010 Amendment 3 decision 4): a GeoPDF plan is placed from the
+chosen page's own geospatial measure (ISO 32000-2 12.10: the page's `/VP` viewports, a `/Measure` of
 `/Subtype /GEO` with `/GPTS`, latitude and longitude, paired with `/LPTS` in the viewport's unit
 square, and its `/GCS`, by `/EPSG` or `/WKT`).
 
@@ -17,9 +17,10 @@ import io
 import zlib
 
 import pytest
+from pyproj import Transformer
+
 from geo.geotiff import NO_COORDINATES, NO_SYSTEM, Placed, Unplaced, unknown_system
 from geo.site_plan_file import read_plan
-from pyproj import Transformer
 
 #: The page, in points; drawn at 150 to the inch (decision 3), so 800 by 600 pixels.
 PAGE_W, PAGE_H = 384, 288
@@ -47,16 +48,18 @@ def _measure(gpts: bytes, lpts: bytes | None = UNIT_SQUARE, gcs: bytes | None = 
 
 
 class Page:
-    def __init__(self, measure: bytes | None = None, bbox: tuple[float, ...] | None = None, rotate: int = 0) -> None:
+    def __init__(
+        self, measure: bytes | None = None, bbox: tuple[float, ...] | None = None, rotate: int = 0
+    ) -> None:
         self.measure = measure
         self.bbox = bbox or (0, 0, PAGE_W, PAGE_H)
         self.rotate = rotate
 
 
 def geopdf(pages: list[Page], *, packed: bool = False) -> bytes:
-    """A PDF of `pages`. Each page's viewport names its measure by reference. `packed`: the pages and
-    measures in one Flate-compressed object stream, found through an xref stream, as most writers
-    since PDF 1.5 do."""
+    """A PDF of `pages`. Each page's viewport names its measure by reference. `packed`: the pages
+    and measures in one Flate-compressed object stream, found through an xref stream, as most
+    writers since PDF 1.5 do."""
     direct: dict[int, bytes] = {}
     inside: dict[int, bytes] = {}
     kids: list[int] = []
@@ -82,8 +85,13 @@ def geopdf(pages: list[Page], *, packed: bool = False) -> bytes:
         )
         kids.append(page_no)
     direct[1] = b"<< /Type /Catalog /Pages 2 0 R >>"
-    direct[2] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % k for k in kids), len(kids))
-    where: dict[int, tuple[int, int, int]] = {}  # number -> (type, field 2, field 3) of its xref row
+    direct[2] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (
+        b" ".join(b"%d 0 R" % k for k in kids),
+        len(kids),
+    )
+    where: dict[
+        int, tuple[int, int, int]
+    ] = {}  # number -> (type, field 2, field 3) of its xref row
     out = io.BytesIO()
     out.write(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n")
     for no in sorted(direct):
@@ -94,7 +102,9 @@ def geopdf(pages: list[Page], *, packed: bool = False) -> bytes:
         xref = out.tell()
         out.write(b"xref\n0 %d\n0000000000 65535 f \n" % size)
         for no in range(1, size):
-            out.write(b"%010d 00000 n \n" % where[no][1] if no in where else b"0000000000 65535 f \n")
+            out.write(
+                b"%010d 00000 n \n" % where[no][1] if no in where else b"0000000000 65535 f \n"
+            )
         out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (size, xref))
         return out.getvalue()
     stm_no, xref_no = n, n + 1
@@ -163,8 +173,17 @@ def test_the_measure_is_read_from_a_compressed_object_stream_found_through_an_xr
 
 
 def test_a_planted_wrong_point_moves_the_corners() -> None:
-    # The north-east point a hundredth of a degree further east: the measure is what places the plan.
-    gpts = b"[%r %r %r %r %r %r %r %r]" % (SOUTH, WEST, NORTH, WEST, NORTH, EAST + 0.01, SOUTH, EAST)
+    # The north-east point a hundredth of a degree further east: the measure places the plan.
+    gpts = b"[%r %r %r %r %r %r %r %r]" % (
+        SOUTH,
+        WEST,
+        NORTH,
+        WEST,
+        NORTH,
+        EAST + 0.01,
+        SOUTH,
+        EAST,
+    )
     placed = _placed(geopdf([Page(_measure(gpts))]))
     assert placed.corners[1].lon != pytest.approx(EAST, abs=1e-4)
 
@@ -174,8 +193,12 @@ def test_a_projected_measure_on_part_of_the_page_places_the_whole_page() -> None
     viewport's corners, the image's corners are worked out beyond them on the grid, then turned to
     WGS84."""
     x0, y0, x1, y1 = 48.0, 36.0, 336.0, 252.0
-    e0, n0, e1, n1 = 445_000.0, 170_000.0, 445_600.0, 170_450.0  # 600 m by 450 m, as the box is 4:3
-    to_ll = Transformer.from_crs("EPSG:27700", "EPSG:4277", always_xy=True)  # GPTS: the grid's own datum
+    # 60 km by 45 km (4:3, as the box is): wide enough that a fit in latitude and longitude, not
+    # on the grid, is out by more than the tolerance, so this case proves the projected reading.
+    e0, n0, e1, n1 = 400_000.0, 150_000.0, 460_000.0, 195_000.0
+    to_ll = Transformer.from_crs(
+        "EPSG:27700", "EPSG:4277", always_xy=True
+    )  # GPTS: the grid's own datum
     pts = [(e0, n0), (e0, n1), (e1, n1), (e1, n0)]  # with UNIT_SQUARE's (0,0), (0,1), (1,1), (1,0)
     lonlat = [to_ll.transform(e, n) for e, n in pts]
     gpts = b"[" + b" ".join(b"%r %r" % (lat, lon) for lon, lat in lonlat) + b"]"
@@ -224,7 +247,14 @@ def test_a_measure_naming_a_system_this_service_does_not_know_is_not_placed() ->
 
 
 def test_points_in_a_line_place_nothing() -> None:
-    gpts = b"[%r %r %r %r %r %r]" % (SOUTH, WEST, NORTH, EAST, (SOUTH + NORTH) / 2, (WEST + EAST) / 2)
+    gpts = b"[%r %r %r %r %r %r]" % (
+        SOUTH,
+        WEST,
+        NORTH,
+        EAST,
+        (SOUTH + NORTH) / 2,
+        (WEST + EAST) / 2,
+    )
     lpts = b"[0 0 1 1 0.5 0.5]"
     assert _unplaced(geopdf([Page(_measure(gpts, lpts=lpts))])) == NO_COORDINATES
 
@@ -234,7 +264,9 @@ def test_a_turned_page_is_not_placed_and_says_why() -> None:
     assert "turned" in why
 
 
-def test_a_page_tree_that_loops_or_a_measure_of_the_wrong_shape_is_not_placed_never_an_error() -> None:
+def test_a_page_tree_that_loops_or_a_measure_of_the_wrong_shape_is_not_placed_never_an_error() -> (
+    None
+):
     for measure in (
         b"<< /Type /Measure /Subtype /GEO /GPTS 7 /GCS << /EPSG 4326 >> >>",
         b"<< /Type /Measure /Subtype /GEO /GPTS [1 2 3] /LPTS [0 0] /GCS << /EPSG 4326 >> >>",

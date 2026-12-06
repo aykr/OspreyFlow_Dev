@@ -4,9 +4,9 @@ Read by its bytes, never by its name or the content type a browser claims: a PDF
 a TIFF. Checked against the caps and refused in words before anything is stored. Drawn as the one
 image the site keeps: a PNG or JPEG as sent; a PDF's chosen page rendered by `pypdfium2` (R106, no
 poppler), and a TIFF's raster read by `tifffile` (R106, no GDAL), each written as a PNG
-(`geo.png_write`). A GeoTIFF comes back placed from its own tags (`geo.geotiff`); a PDF or a TIFF
-whose coordinates cannot be read comes back `Unplaced`, to be pinned by three points; a PNG or JPEG
-is not looked at for any.
+(`geo.png_write`). A GeoTIFF comes back placed from its own tags (`geo.geotiff`), a GeoPDF from
+its page's measure (`geo.geopdf`); a PDF or a TIFF whose coordinates cannot be read comes back
+`Unplaced`, to be pinned by three points; a PNG or JPEG is not looked at for any.
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ from typing import Literal
 
 import numpy as np
 
-from geo.geotiff import NO_COORDINATES, Placed, Unplaced, placement_of_tiff
+from geo.geopdf import placement_of_pdf
+from geo.geotiff import Placed, Unplaced, placement_of_tiff
 from geo.image_dimensions import UnsupportedImageFormatError, image_dimensions
 from geo.png_write import encode_png
 
@@ -138,6 +139,7 @@ def _pdf(data: bytes, page: int) -> PlanRead:
             scale = min(PDF_PIXELS_PER_INCH / 72, MAX_SIDE_PX / max(width_pt, height_pt))
             bitmap = sheet.render(scale=scale, rev_byteorder=True, fill_color=(255, 255, 255, 255))
             pixels = np.ascontiguousarray(bitmap.to_numpy()[:, :, :3])
+            crop, rotation = sheet.get_cropbox(), sheet.get_rotation()
         finally:
             sheet.close()
     finally:
@@ -148,7 +150,8 @@ def _pdf(data: bytes, page: int) -> PlanRead:
         image=encode_png(pixels),
         width=width,
         height=height,
-        placement=Unplaced(NO_COORDINATES),
+        # Decision 4: a GeoPDF placed from the chosen page's own measure; any other PDF not placed.
+        placement=placement_of_pdf(data, page, crop, rotation, width, height),
         pages=count,
     )
 
