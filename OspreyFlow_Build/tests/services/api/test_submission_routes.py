@@ -306,6 +306,10 @@ def test_an_end_the_reader_may_not_read_never_moves_their_token(
     made = _link(board, seen["element_id"], hidden["element_id"])
     assert made.status_code == 201, made.text
     link = str(made.json()["item_id"])
+    # Since review3's second S1 the store's own query holds the link to its ends too, and would not
+    # give Bob this row at all; the row here keeps the link's own handling alone, as a store that
+    # did would, so the second line's marker branch is still exercised.
+    subs.handlings[link] = subs.handlings[link][:1]
     before = _content(link, "bob")
     # What Bob reads: the link by its body, its readable end through the graph as him.
     bob = PEOPLE["bob"]
@@ -448,7 +452,7 @@ def test_a_drawn_items_handling_reaches_its_submission_and_an_edit_refreshes_it(
     board = _board()
     one, two = _item(board), _item(board, label="Unknown female")
     link = str(_link(board, one["element_id"], two["element_id"]).json()["item_id"])
-    assert [h.classification for h in subs.handlings[link]] == ["OFFICIAL"]
+    assert [h.classification for h in subs.handlings[link]] == ["OFFICIAL", "OFFICIAL", "OFFICIAL"]
 
 
 def test_a_link_whose_end_the_reader_may_not_view_takes_the_missing_items_path(

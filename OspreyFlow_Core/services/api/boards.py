@@ -204,24 +204,34 @@ class Boards:
     submissions: SubmissionStore | None = None
 
     async def _register(
-        self, item: BoardItem, watch: DrawnWatch | None, handling: Handling
+        self, item: BoardItem, watch: DrawnWatch | None, handling: Handling, principal: Principal
     ) -> None:
         """The board's registry and, for R94, the submission store: each item drawn is *Added* by
-        its drawer, with its element's handling as written (rule 3: the store's query filters on
-        it, review3's M1).
+        its drawer, with what it rests on (rule 3: the store's query filters on it, review3's M1):
+        its element's handling as written, and for a link, "same as" or picture each end's too, as
+        its drawer reads them now (review3's second S1). An end not read leaves the row unknown,
+        viewable by no one until the start-up sync reads it (`submission_handlings.py`).
 
         Two writes, not one (the FS1 review, S5): should the second fail, the item is held with no
         submission until the next start, whose migration gives it one, *Added* by its drawer, and
         not marked as held before submitted data began (`submissions.py`'s `connect`)."""
         await self.items.add(item, watch)
-        if self.submissions is not None:
-            await self.submissions.add(
-                item.item_id,
-                case_id=item.case_id,
-                dataset_id=item.dataset_id,
-                by=item.author,
-                handlings=[handling],
-            )
+        if self.submissions is None:
+            return
+        handlings: list[Handling] | None = [handling]
+        if item.kind != "node":
+            ends = [e for e in (item.source, item.target) if e is not None]
+            read = {n.id: n.handling for n in await self.graph.get_nodes(ends, principal)}
+            known = len(ends) == 2 and all(e in read for e in ends)
+            handlings = [handling, *(read[e] for e in ends)] if known else None
+        # `None` (an end not read) is not known: the row is shown to no one until the sync reads it.
+        await self.submissions.add(
+            item.item_id,
+            case_id=item.case_id,
+            dataset_id=item.dataset_id,
+            by=item.author,
+            handlings=handlings,
+        )
 
     async def readable_items(self, case_id: str, principal: Principal) -> dict[str, BoardItem]:
         """The case's live items whose element the reader may read, by item id: each element read
@@ -664,7 +674,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, item_id=item_id,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self._register(item, watch, write.handling)
+        await self._register(item, watch, write.handling, principal)
         await self.views.update_board(
             board.case_id, board.id, principal.id,
             layout={node_id: NodePosition(x=given.x, y=given.y)},
@@ -740,7 +750,7 @@ class Boards:
             source=given.source, target=given.target,
         )  # fmt: skip
         watch = new_watch(item, dataset_id=into.watched)
-        await self._register(item, watch, write.handling)
+        await self._register(item, watch, write.handling, principal)
         return DrawnItemMade(element_id=edge_id, item_id=item_id, watch_id=watch.id)
 
     async def move(
@@ -932,8 +942,17 @@ class Boards:
                 )],
             )  # fmt: skip
         if self.submissions is not None and handling != element.handling:
-            # Review3's M1: the store's query filters on the element's handling as now written.
+            # Review3's M1: the store's query filters on the element's handling as now written,
+            # and (its second S1) on each end's, so a link, "same as" or picture resting on this
+            # item takes its raised handling too, only while its row holds what was read.
             await self.submissions.set_handlings(item.item_id, [handling])
+            for other in await self._resting_on(case_id, item):
+                held = await self.submissions.handlings_of(other.item_id)
+                if held is None:
+                    continue
+                raised = [handling if h == element.handling else h for h in held]
+                if raised != held:
+                    await self.submissions.replace_handlings(other.item_id, held, raised)
         await self._sent_back_if_verified_meanwhile(case_id, item, principal)
         return DrawnItemMade(element_id=element.id, item_id=item.item_id)
 
@@ -1137,6 +1156,7 @@ class Boards:
             ),
             None,
             edges[0].handling,
+            principal,
         )  # fmt: skip
         return ids[0]
 
@@ -1216,7 +1236,7 @@ class Boards:
             author=principal.id, dataset_id=into.dataset_id, source=document_id,
             target=subject.element_id,
         )  # fmt: skip
-        await self._register(item, None, link.handling)
+        await self._register(item, None, link.handling, principal)
         return DrawnItemMade(element_id=edge_id, item_id=item.item_id)
 
     async def _no_verified_picture(

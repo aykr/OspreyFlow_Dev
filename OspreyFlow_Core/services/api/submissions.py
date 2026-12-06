@@ -192,7 +192,7 @@ class SubmissionStore(Protocol):
         case_id: str,
         dataset_id: str,
         by: str,
-        handlings: Sequence[Handling],
+        handlings: Sequence[Handling] | None,
         kind: SubmissionKind = "element",
     ) -> Submission: ...
     async def get(
@@ -202,6 +202,11 @@ class SubmissionStore(Protocol):
     async def set_handlings(self, item_id: str, handlings: Sequence[Handling]) -> None: ...
     async def unfilled(self) -> list[tuple[str, str]]: ...
     async def fill_handlings(self, item_id: str, handlings: Sequence[Handling]) -> bool: ...
+    async def handlings_of(self, item_id: str) -> list[Handling] | None: ...
+    async def element_handlings(self) -> list[tuple[str, str, list[Handling] | None]]: ...
+    async def replace_handlings(
+        self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
+    ) -> bool: ...
     async def verify(self, item_id: str, *, by: str, comment: str) -> Submission: ...
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
@@ -253,7 +258,7 @@ class InMemorySubmissionStore:
         case_id: str,
         dataset_id: str,
         by: str,
-        handlings: Sequence[Handling],
+        handlings: Sequence[Handling] | None,
         kind: SubmissionKind = "element",
     ) -> Submission:
         if item_id in self.items:
@@ -269,7 +274,8 @@ class InMemorySubmissionStore:
             kind=kind,
         )
         self.items[item_id] = made
-        self.handlings[item_id] = list(handlings)
+        if handlings is not None:  # `None` is not known yet: viewable by no one
+            self.handlings[item_id] = list(handlings)
         self._record(item_id, "added", by, now)
         return made
 
@@ -302,6 +308,30 @@ class InMemorySubmissionStore:
     async def fill_handlings(self, item_id: str, handlings: Sequence[Handling]) -> bool:
         """The start-up fill: an item's handlings, only where not known yet. Whether it wrote."""
         if item_id not in self.items or item_id in self.handlings:
+            return False
+        self.handlings[item_id] = list(handlings)
+        return True
+
+    async def handlings_of(self, item_id: str) -> list[Handling] | None:
+        """The row's handlings, unscoped: for the board's refresh and the sync alone, never passed
+        to a reader. `None` for an item not held, or one whose handlings are not known yet."""
+        held = self.handlings.get(item_id)
+        return None if held is None else list(held)
+
+    async def element_handlings(self) -> list[tuple[str, str, list[Handling] | None]]:
+        """Each element's row, `(item_id, case_id, handlings or None)`, for the start-up sync."""
+        return sorted(
+            (i, s.case_id, None if i not in self.handlings else list(self.handlings[i]))
+            for i, s in self.items.items()
+            if s.kind == "element"
+        )
+
+    async def replace_handlings(
+        self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
+    ) -> bool:
+        """The row's handlings replaced, only while it still holds `expected` (what its writer
+        read), so a change made since is never written over. Whether it wrote."""
+        if self.handlings.get(item_id) != list(expected):
             return False
         self.handlings[item_id] = list(handlings)
         return True
@@ -491,6 +521,11 @@ def _handlings_json(handlings: Sequence[Handling]) -> str:
     return json.dumps([h.model_dump(mode="json") for h in handlings])
 
 
+def _handlings_from(held: str | list[object]) -> list[Handling]:
+    raw = json.loads(held) if isinstance(held, str) else held
+    return [Handling.model_validate(h) for h in raw]
+
+
 def _viewable(reader: Principal, scheme: HandlingScheme, position: int) -> tuple[str, list[object]]:
     """The reader's filter for this table's `WHERE`: handlings known, and every one viewable."""
     sql, params = viewable_handlings_sql("handlings", reader, scheme, position)
@@ -535,7 +570,7 @@ class PostgresSubmissionStore:
         case_id: str,
         dataset_id: str,
         by: str,
-        handlings: Sequence[Handling],
+        handlings: Sequence[Handling] | None,
         kind: SubmissionKind = "element",
     ) -> Submission:
         now = datetime.now(UTC)
@@ -551,7 +586,7 @@ class PostgresSubmissionStore:
                 dataset_id,
                 by,
                 now,
-                _handlings_json(handlings),
+                None if handlings is None else _handlings_json(handlings),
                 kind,
             )
             if record is None:
@@ -747,6 +782,41 @@ class PostgresSubmissionStore:
                     conn, row["item_id"], "merged", by, now, f"Loaded by promotion {promotion_id}"
                 )
         return len(rows)
+
+    async def handlings_of(self, item_id: str) -> list[Handling] | None:
+        async with self._pool.acquire() as conn:
+            held = await conn.fetchval(
+                "SELECT handlings FROM submission_states WHERE item_id = $1", item_id
+            )
+        return None if held is None else _handlings_from(held)
+
+    async def element_handlings(self) -> list[tuple[str, str, list[Handling] | None]]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT item_id, case_id, handlings FROM submission_states "
+                "WHERE kind = 'element' ORDER BY item_id"
+            )
+        return [
+            (
+                r["item_id"],
+                r["case_id"],
+                None if r["handlings"] is None else _handlings_from(r["handlings"]),
+            )
+            for r in rows
+        ]
+
+    async def replace_handlings(
+        self, item_id: str, expected: Sequence[Handling], handlings: Sequence[Handling]
+    ) -> bool:
+        async with self._pool.acquire() as conn:
+            done = await conn.fetchval(
+                "UPDATE submission_states SET handlings = $2::jsonb "
+                "WHERE item_id = $1 AND handlings = $3::jsonb RETURNING item_id",
+                item_id,
+                _handlings_json(handlings),
+                _handlings_json(expected),
+            )
+        return done is not None
 
     async def of_case(
         self,

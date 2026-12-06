@@ -1242,7 +1242,7 @@ from .studio_staging import (
     staging_gate,
 )
 from .studio_verify import RowTemplateMissingError, run_verify
-from .submission_handlings import fill_submission_handlings
+from .submission_handlings import sync_submission_handlings
 from .submissions import (
     InMemorySubmissionStore,
     PostgresSubmissionStore,
@@ -1445,17 +1445,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     board_item_store = await PostgresBoardItemStore.connect(config.postgres.dsn)
     # R94 (FS1): submitted data's states, after the board's registry, whose items it migrates once.
     submission_store = await PostgresSubmissionStore.connect(config.postgres.dsn)
-    # Review3's M1 (rule 3): a submission whose handlings are not known yet (made before the store's
-    # query filtered on them) gets them from its element. Until then it is viewable by no one, so a
-    # failure here hides, never shows; the next start tries again.
+    # Review3's M1 (rule 3): each submission's handlings, read again from its element and ends: an
+    # unknown row filled, a stale one refreshed (`submission_handlings.py`). An unknown row is
+    # viewable by no one, so a failure here hides, never shows; the next start tries again, and
+    # `ospreyflow doctor` says how many wait.
     try:
-        filled = await fill_submission_handlings(
+        synced = await sync_submission_handlings(
             submission_store, board_item_store, graph, handling_scheme, await org_units.names()
         )
-        if filled:
-            logger.info("submission handlings: %d filled from the graph", filled)
+        logger.info(
+            "submission handlings: %d filled, %d refreshed, %d unknown",
+            synced.filled,
+            synced.refreshed,
+            synced.unknown,
+        )
     except Exception:
-        logger.exception("submission handlings: the fill failed; unknown rows stay hidden")
+        logger.exception("submission handlings: the sync failed; unknown rows stay hidden")
     promotion_store = await PostgresPromotionStore.connect(config.postgres.dsn)
     app.state.datasets = datasets_store
     litellm_client = LiteLLMClient(LiteLLMConfig.from_env())

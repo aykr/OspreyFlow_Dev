@@ -446,6 +446,8 @@ def _doctor(args: argparse.Namespace, probes: Probes, product: Path, env: Mappin
             joins_by_email=server is None and joins_by_email(base),
             # ADR-135 Amendment 2 decision 9: an installed deployment's model keys, as it says.
             model_states=getattr(probes, "model_key_states", lambda: None)(),
+            # Review3's second S2: submitted items the Conduit could not read the markings of.
+            submissions_waiting=getattr(probes, "submissions_waiting", lambda: None)(),
         )
         + _backups_checks(probes, product, made, env)
     )  # fmt: skip

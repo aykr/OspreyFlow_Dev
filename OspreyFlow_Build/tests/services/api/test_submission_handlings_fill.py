@@ -82,7 +82,7 @@ async def test_the_sync_reads_each_element_and_its_ends_as_stored_and_leaves_the
     graph = _Graph({"e-open": OPEN, "e-secret": SECRET, "e-link": OPEN, "e-same": UNIT_2_ONLY, "e-loaded": UNIT_2_ONLY,
                     "e-half": OPEN, "e-nobody": NO_UNIT, "e-gone": OPEN})  # fmt: skip
     report = await sync_submission_handlings(subs, items, graph, SCHEME, UNITS)  # type: ignore[arg-type]
-    assert (report.filled, report.refreshed, report.unknown) == (4, 0, 2)
+    assert (report.filled, report.refreshed, report.unknown) == (4, 0, 3)
     assert subs.handlings["i-open"] == [OPEN] and subs.handlings["i-secret"] == [SECRET]
     # A link rests on its ends: its own handling and each end's.
     assert subs.handlings["i-link"] == [OPEN, OPEN, SECRET]
