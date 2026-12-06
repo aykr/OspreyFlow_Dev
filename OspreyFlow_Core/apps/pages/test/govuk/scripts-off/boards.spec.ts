@@ -164,4 +164,39 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("alert")).toContainText("Promoted into Port records.");
     }, PROMOTES);
   });
+
+  // FE3 (R94): with no script, Arrange is the same form; the module's hint and the drop's form stay hidden and are never a stop; an item
+  // added at a place is the address's own (`&x=`, `&y=`), carried to the type's form.
+  test("BO8: Arrange completes by its form with no script; the hint and the drop's form are not shown; a place in the address reaches the form", async ({ page }) => {
+    const layoutCalls: string[] = [];
+    const world = { ...(JSON.parse(JSON.stringify(VIEW_WORLD())) as ReturnType<typeof VIEW_WORLD>), layout_calls: layoutCalls };
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await expect(page.locator("#board-hint")).toBeHidden();
+        await expect(page.locator("#board-drop")).toBeHidden();
+        const dropFields = page.locator("#board-drop input:not([type='hidden']), #board-drop textarea, #board-drop button");
+        expect(await dropFields.count()).toBeGreaterThan(3);
+        expect(await dropFields.evaluateAll((els) => els.every((el) => (el as HTMLElement).offsetParent === null))).toBe(true);
+        await page.getByRole("radio", { name: "Hierarchy (from the chosen item down)" }).focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("radio", { name: "Tall man" }).focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Arrange", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Hierarchy.");
+        expect(layoutCalls).toHaveLength(1);
+        const sent = (JSON.parse(layoutCalls[0] as string) as { positions: Record<string, { y: number }> }).positions;
+        expect(sent["k-tall"]?.y).toBeLessThan(sent["k-vessel"]?.y as number);
+        await openBoards(page, base, `${QUAY_PATH}&add=item&x=0.4&y=0.7`);
+        await page.getByRole("link", { name: "Person", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator("form input[name='x']")).toHaveValue("0.4");
+        await expect(page.locator("form input[name='y']")).toHaveValue("0.7");
+      },
+      DRAWS,
+      world,
+    );
+  });
 });

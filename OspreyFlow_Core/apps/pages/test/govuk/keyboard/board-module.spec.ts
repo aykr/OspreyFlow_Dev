@@ -91,6 +91,85 @@ test.describe("the board module with scripts", () => {
     );
   });
 
+  // FE3 (R94): the board made easier to draw on, by keyboard. N on an item is the double-click's way: GG4d's choice of type with the place
+  // a row below the item, carried to the type's form; Arrange is a form of radios and a button; a picture, the drop's way, is the item's
+  // own picture page by its link.
+  test("BM5: N on an item opens the choice of type with the place beside it, and Enter on a type keeps the place to the form", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await expect(page.locator("#board-hint")).toBeVisible();
+        const x = await item(page, "Tall man").evaluate((el) => Number(el.getAttribute("x")) + Number(el.getAttribute("width")) / 2);
+        const y = await item(page, "Tall man").evaluate((el) => Number(el.getAttribute("y")) + Number(el.getAttribute("height")) / 2);
+        await item(page, "Tall man").focus();
+        await page.keyboard.press("n");
+        const fx = Math.round((x / 960) * 1000) / 1000;
+        const fy = Math.round(((y + 64) / 480) * 1000) / 1000;
+        await expect(page).toHaveURL(new RegExp(`&add=item&x=${fx}&y=${fy}$`));
+        const person = page.getByRole("link", { name: "Person", exact: true });
+        await person.focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`&add=item&type=Person&x=${fx}&y=${fy}$`));
+        await expect(page.locator("form input[name='x']")).toHaveValue(String(fx));
+        await expect(page.locator("form input[name='y']")).toHaveValue(String(fy));
+        expect(world.layout_calls).toEqual([]);
+        registerCovered("BOARD_ACTIONS", "add-an-item-beside-another-by-the-n-key");
+      },
+      DRAWS,
+      world,
+    );
+  });
+
+  test("BM6: Arrange by keyboard: Circle chosen by an arrow, the button by Tab and Enter; one move of every item, and the board says so", async ({ page }) => {
+    const world = fresh();
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        const tidy = page.getByRole("group", { name: "Arrange", exact: true }).getByRole("radio", { name: "Tidy (a grid)" });
+        await expect(tidy).toBeChecked();
+        await tidy.focus();
+        for (let i = 0; i < 4; i += 1) await page.keyboard.press("ArrowRight");
+        await expect(page.getByRole("radio", { name: "Circle" })).toBeChecked();
+        for (let i = 0; i < 2; i += 1) await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Arrange", exact: true })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("The board is arranged: Circle.");
+        expect(world.layout_calls).toHaveLength(1);
+        expect(Object.keys((JSON.parse(world.layout_calls[0] as string) as { positions: Record<string, unknown> }).positions).sort()).toEqual(["k-tall", "k-vessel"]);
+        registerCovered("BOARD_ACTIONS", "arrange-the-board-by-keyboard");
+      },
+      DRAWS,
+      world,
+    );
+  });
+
+  test("BM7: a picture by keyboard, the drop's way: the item's Picture link by Enter, the marking by Space, the note typed, the file chosen, Upload by Enter", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base, QUAY_PATH);
+        await page.getByRole("link", { name: "Picture Tall man" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("A picture of Tall man");
+        await page.getByRole("radio", { name: "OFFICIAL" }).first().focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("textbox", { name: "Source note" }).focus();
+        await page.keyboard.type("Taken at the quay");
+        // The file chooser is the browser's own: the walk hands it the file, as a reader choosing one would.
+        await page.locator("#picture-file").setInputFiles({ name: "harbour.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
+        await page.getByRole("button", { name: "Upload the picture" }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
+        registerCovered("BOARD_ACTIONS", "add-a-picture-to-a-drawn-item-by-keyboard");
+      },
+      DRAWS,
+      fresh(),
+    );
+  });
+
   test("BM4: Escape stops a link before its second end; a reader who did not make the board has no item to stop on", async ({ page }) => {
     await withBoards(
       assets,
