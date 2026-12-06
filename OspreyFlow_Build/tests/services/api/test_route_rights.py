@@ -99,22 +99,23 @@ ROUTE_RIGHTS = {
     "start_batch_expansion": "investigate",
     "get_batch_expansion": "investigate",
     # ADR-143 decisions 4 to 7 (L3.3): boards, behind the case's level; reading needs investigate,
-    # drawing needs draw_on_boards at Editor. A drawing with no case also needs create_case, which
+    # drawing needs submit_data at Editor (R94, R127 Q3; FC8: each item drawn is submitted data). A drawing with no case also
+    # needs create_case, which
     # it names first.
     "list_boards": "investigate",
-    "make_board": "draw_on_boards",
+    "make_board": "submit_data",
     "open_board": "investigate",
-    "share_board": "draw_on_boards",
-    "delete_board": "draw_on_boards",
-    "declare_drawn_item": "draw_on_boards",
-    "draw_link": "draw_on_boards",
-    "move_board_items": "draw_on_boards",
-    "edit_drawn_item": "draw_on_boards",
-    "withdraw_drawn_item": "draw_on_boards",
+    "share_board": "submit_data",
+    "delete_board": "submit_data",
+    "declare_drawn_item": "submit_data",
+    "draw_link": "submit_data",
+    "move_board_items": "submit_data",
+    "edit_drawn_item": "submit_data",
+    "withdraw_drawn_item": "submit_data",
     "board_match_suggestions": "investigate",
-    "decide_board_match": "draw_on_boards",
-    "upload_drawn_picture": "draw_on_boards",
-    "choose_drawn_picture": "draw_on_boards",
+    "decide_board_match": "submit_data",
+    "upload_drawn_picture": "submit_data",
+    "choose_drawn_picture": "submit_data",
     "board_pictures": "investigate",
     "board_picture_file": "investigate",
     "list_drawn_watches": "investigate",
@@ -131,8 +132,7 @@ ROUTE_RIGHTS = {
     # review_promotions; a removed case's layer merged or deleted by one of the dataset's Authors
     # (ADR-145 Amendment 4 decision 3: owning needs no Studio right; the route asks it), or deleted
     # by an administrator.
-    "promotion_sheet": "promote_to_dataset",
-    "promote_drawn_items": "promote_to_dataset",
+    # FC8 (R127 Q3): the board's Promote sheet and its POST are gone; a promotion in flight is still read and decided.
     "list_board_promotions": "investigate",
     "list_dataset_promotions": "review_promotions",
     "promotion_details": "review_promotions",
@@ -680,9 +680,7 @@ def test_every_right_guards_at_least_one_route() -> None:
                # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
                # no route names it: what it opens is by the case's level, not a route's right.
                "read_cases",
-               # R94: `submit_data` guards the board's routes when FC8 moves them to it from
-               # `draw_on_boards` (the draft ADR-145 Amendment 23, question 3).
-               "submit_data"}  # fmt: skip
+               }  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet
 

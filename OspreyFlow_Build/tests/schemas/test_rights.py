@@ -28,8 +28,9 @@ TABLE: dict[str, set[str]] = {
     "investigate": {A, D}, "edit_graph": {A}, "confirm_inferred": {A}, "extract_files": {A},
     "resolve_entities": {A}, "record_assessment": {A}, "ask_model": {A}, "run_analysis": {A, D},
     "propose_link_type": {A, D},
-    # ADR-112 Amendment 4: the Analyst's drawing rights, and the Data Engineer's type acceptance.
-    "draw_on_boards": {A}, "promote_to_dataset": {A}, "propose_types": {A}, "accept_types": {D},
+    # ADR-112 Amendment 4: the Analyst's type proposals, and the Data Engineer's type acceptance. Its drawing rights,
+    # `draw_on_boards` and `promote_to_dataset`, are retired for `submit_data` (R94, R127 Q3; FC8).
+    "propose_types": {A}, "accept_types": {D},
     # ADR-112 Amendment 5 decisions 1 and 2: the Rule author's right; the drawn-dataset merge.
     "author_rules": {U}, "merge_datasets": {D},
     "read_alert_queue": {A, D, R, U}, "triage_alerts": {A, U}, "deploy_rules": {A, D},
@@ -59,13 +60,14 @@ TABLE: dict[str, set[str]] = {
 }  # fmt: skip
 
 
-def test_there_are_fifty_seven_rights_and_the_table_names_each_once() -> None:
+def test_there_are_fifty_five_rights_and_the_table_names_each_once() -> None:
     """Fifty-two until L3.2 removed `branch_case` with its routes (ADR-144 Amendment 1); fifty-two
     again with `write_sql_transforms` (ADR-112 Amendment 8, phase 8); fifty-three with
     `read_store_commands` (ADR-003 Amendment 2, batch 1 of 0.7.5); fifty-four with R90's
     `work_cases` and `read_cases` in place of `share_case` (ADR-112 Amendment 9); fifty-seven with
-    R94's `submit_data`, `verify_submitted` and `merge_submitted` (the draft ADR-112 Amendment 12)."""
-    assert len(Right) == 57
+    R94's `submit_data`, `verify_submitted` and `merge_submitted` (the draft ADR-112 Amendment 12); fifty-five
+    with `draw_on_boards` and `promote_to_dataset` retired for `submit_data` (R127 Q3; FC8)."""
+    assert len(Right) == 55
     assert set(TABLE) == {r.value for r in Right}
 
 
@@ -139,10 +141,19 @@ def test_the_super_user_preset_is_three_roles_and_gains_author_rules() -> None:
 
 def test_no_built_in_role_both_proposes_and_approves() -> None:
     """ADR-145 decision 7: the pairs, written out here by hand, and no built-in role holding one."""
-    assert {(a.value, b.value) for a, b in FORBIDDEN_PAIRS} == {
-        ("promote_to_dataset", "review_promotions"), ("propose_types", "accept_types")}
+    assert {(a.value, b.value) for a, b in FORBIDDEN_PAIRS} == {("propose_types", "accept_types")}
     for role, rights in ROLE_RIGHTS.items():
         assert forbidden_pairs_in(rights) == [], role
+
+
+def test_r127_retires_drawing_and_promoting_for_submit_data() -> None:
+    """R94 and R127 Q3 (FC8): the board is where data is submitted, so `submit_data` guards its writes and
+    `draw_on_boards` and `promote_to_dataset` are no rights at all; with promoting gone, ADR-145 decision 7's pair
+    (`promote_to_dataset`, `review_promotions`) goes with it. A token naming either grants nothing."""
+    values = {r.value for r in Right}
+    assert "draw_on_boards" not in values and "promote_to_dataset" not in values
+    assert rights_for(["right:draw_on_boards", "right:promote_to_dataset"]) == frozenset()
+    assert Right.SUBMIT_DATA in rights_for([A])
 
 
 def test_a_custom_role_confers_exactly_its_given_rights_and_only_when_read() -> None:
