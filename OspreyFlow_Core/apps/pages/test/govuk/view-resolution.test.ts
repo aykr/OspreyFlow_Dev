@@ -244,6 +244,8 @@ describe("a saved view's Not the same, scripts off (GG2h3; Link as the same move
     const hiddenLink = await ask(editor, confirm, { ...pair, node_b: "s" });
     expect(noLink[0]).toBe(422);
     expect(hiddenLink).toEqual(noLink);
+    // A link naming an item not in the case: the real route's answer (its read finds no link), the world's link_not_in_case.
+    expect(await ask(editor, confirm, { ...pair, node_b: "nowhere" })).toEqual(noLink);
     const long = await ask(editor, link, { ...pair, reason: "y".repeat(1001) });
     expect(long[0]).toBe(422);
     expect((long[1] as { detail: { input: string; type: string }[] }).detail[0]).toMatchObject({ type: "string_too_long", input: "y".repeat(1001) });
@@ -252,7 +254,7 @@ describe("a saved view's Not the same, scripts off (GG2h3; Link as the same move
     expect(await ask(editor, link, { ...pair, node_b: "nowhere" })).toEqual([404, { error: "node_not_in_working_set" }]);
     expect((await ask(editor, link, { ...pair, extra: 1 }))[0]).toBe(200);
     // Every call recorded with its body, in order.
-    expect(editor.calls.map((c) => c.status)).toEqual([401, 404, 200, 422, 422, 422, 404, 404, 200]);
+    expect(editor.calls.map((c) => c.status)).toEqual([401, 404, 200, 422, 422, 422, 422, 404, 404, 200]);
     expect(editor.calls.at(-1)?.body).toEqual({ ...pair, extra: 1 });
   });
 });

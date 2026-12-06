@@ -1,5 +1,6 @@
 /**
- * The fixture Conduit's manual link and split (slice GG2h3; ADR-080; scenario GW160 to GW152 and GV42 to GV47):
+ * The fixture Conduit's manual link (*Confirm* alone since C-2309) and split (slice GG2h3; ADR-080; scenario GW160 to GW169 and GV42 to
+ * GV47):
  * `POST /v1/investigations/{id}/resolution/link` and `…/split`. In the browser cases it is answered in front of the cases fixture by
  * `liveGraphServer.ts`'s front server; in the saved view's Vitest file by `savedViewServer.ts`'s.
  *
@@ -92,6 +93,8 @@ export function manualFixture(options: { caseId: string; readers: ManualReader[]
     const seen = (id: string): boolean => options.items().includes(id) && !(reader.hidden ?? []).includes(id);
     // C-2309: a link confirms only a SAME_AS the reader sees, read for them first; none, or one they may not see, is the one 422.
     const joined = (options.joined?.() ?? []).some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+    // A link naming an item not in the case: the real route's own answer (its read finds no link to it), `link_not_in_case`.
+    if (route === "link" && (!options.items().includes(a) || !options.items().includes(b))) return as("link_not_in_case");
     if (route === "link" && !(joined && seen(a) && seen(b))) return as("no_link");
     if (!seen(a) || !seen(b)) return as("not_in_case");
     options.push?.({ op: "reproject", reason: "manual_resolution", affected_cluster_ids: {} });

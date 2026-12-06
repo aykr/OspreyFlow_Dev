@@ -132,7 +132,7 @@ def runs() -> dict[str, tuple[int, Any, list[Any]]]:
 
 def test_the_world_names_every_kind_the_fixture_answers() -> None:
     names = set(world()["calls"])
-    for name in ("link", "split", "viewer", "no_right", "unshared", "elsewhere", "other_case", "hidden_end", "no_link", "not_in_case", "same_node", "too_long", "unknown_key"):
+    for name in ("link", "split", "viewer", "no_right", "unshared", "elsewhere", "other_case", "hidden_end", "no_link", "not_in_case", "link_not_in_case", "same_node", "too_long", "unknown_key"):
         assert name in names, name
 
 

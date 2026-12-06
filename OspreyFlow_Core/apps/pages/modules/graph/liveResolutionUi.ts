@@ -66,7 +66,8 @@ export function attachResolution(ctx: ResolutionContext): Resolution {
     asked = { kind, a, b, link };
     if (heading) heading.textContent = kind === "link" ? RESOLVE_WORDS.linkTitle : RESOLVE_WORDS.splitTitle;
     if (pair) pair.textContent = RESOLVE_WORDS.pair(ctx.nameOf(a), ctx.nameOf(b));
-    send.textContent = link !== null && kind === "link" ? RESOLVE_WORDS.confirm : kind === "link" ? RESOLVE_WORDS.link : RESOLVE_WORDS.split;
+    // A link is *Confirm as the same* alone since C-2309: the selection's *Link as the same* went to the board.
+    send.textContent = kind === "link" ? RESOLVE_WORDS.confirm : RESOLVE_WORDS.split;
     reason.value = "";
     if (problem) problem.textContent = "";
     box.hidden = false;

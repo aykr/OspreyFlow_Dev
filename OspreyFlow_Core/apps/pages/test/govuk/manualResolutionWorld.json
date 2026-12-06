@@ -173,6 +173,22 @@
     "error": "node_not_in_working_set"
    }
   },
+  "link_not_in_case": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "no-such-item",
+     "reason": "r"
+    }
+   },
+   "status": 422,
+   "body": {
+    "error": "no_link_to_confirm",
+    "detail": "There is no suggested link between these two to confirm. To say two items are the same, draw it on a board with Same as…."
+   }
+  },
   "same_node": {
    "asked": {
     "reader": "analyst",
