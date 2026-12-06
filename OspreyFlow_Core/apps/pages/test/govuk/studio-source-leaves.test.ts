@@ -127,6 +127,28 @@ describe("A source and its settings, and its profile (R125; the prototype's Sour
     }
   });
 
+  it("LS4 (rule 4; the leaves review's M2): every view, with a source and without (the chooser), refused alike to a reader without the right, to one whose dataset it is not and to a Reports viewer: no source named, no field of one drawn", async () => {
+    // The Reports viewer as the built-in role holds its rights (`schemas/rights.py`'s REPORTS_VIEWER).
+    const REPORTS_VIEWER = ["read_alert_queue", "read_cases", "read_data_feeds", "read_report_feed", "read_reports"];
+    const readers = {
+      noRight: await make(person({ rights: ["edit_pipelines"], sources: SEEDED() })),
+      denied: await make(person({ rights: RIGHTS, datasetsDenied: [DATASET], sources: SEEDED() })),
+      reportsViewer: await make(person({ rights: REPORTS_VIEWER, roles: ["reports_viewer"], sources: SEEDED() })),
+    };
+    for (const [who, w] of Object.entries(readers)) {
+      for (const v of ["settings", "profile", "markings"]) {
+        for (const path of [view(v), view(v, "src-calls")]) {
+          const res = await w.get(path);
+          expect([403, 404], `${who} ${path}: ${res.status}`).toContain(res.status);
+          for (const field of ["Call records 2026", "Exchange table", "calls_2026.csv", "Synthetic test basis", "caller"]) {
+            expect(res.text, `${who} ${path}`).not.toContain(field);
+          }
+          if (who !== "reportsViewer") expect(textOf(placeOf(res.text)), `${who} ${path}`).toBe(REFUSED_READ);
+        }
+      }
+    }
+  });
+
   it("LP1: Profile of a source: rows read, then each column's look, its empty rows, its distinct values and a finding read from the profile alone", async () => {
     const w = await make();
     const res = await w.get(view("profile", "src-calls"));
