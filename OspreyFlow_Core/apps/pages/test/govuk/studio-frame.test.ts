@@ -321,6 +321,25 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(model.map((i) => i.text)).toEqual(["The model: draft and make live"]);
   });
 
+  it("SF19: the side navigation is directly under the bar, and the heading, the state line, the dataset switch, the help and the Needs-you note are beside it in the content column (FE9)", async () => {
+    const w = await make(person({ cases: [caseRow(), other()] }));
+    const html = (await w.get(`/studio/runs?dataset=${DATASET}`)).text;
+    const main = html.slice(html.indexOf("<main"));
+    const nav = main.indexOf('aria-label="Load data&#39;s pages"');
+    const column = main.indexOf('class="govuk-grid-column-three-quarters"');
+    expect(nav).toBeGreaterThan(-1);
+    expect(column).toBeGreaterThan(nav);
+    for (const [part, at] of [
+      ["the heading", main.indexOf("<h1")],
+      ["the state line", main.indexOf('class="studio-state"')],
+      ["the switch", main.indexOf('id="studio-switch"')],
+      ["the help", main.indexOf('id="studio-help"')],
+      ["the Needs-you note", main.indexOf("studio-proposals-reminder")],
+    ] as const) {
+      expect(at, part).toBeGreaterThan(column);
+    }
+  });
+
   it("SF13: the dataset bar says whose datasets they are and that Load data works on a dataset directly, not through a case (FE9)", async () => {
     const w = await make(person({ cases: [caseRow(), other()] }));
     expect(textOf((await w.get(`/studio?dataset=${DATASET}`)).text).replace(/&#39;/g, "'")).toContain(
