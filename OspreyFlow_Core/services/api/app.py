@@ -5457,21 +5457,26 @@ class SubmissionView(BaseModel):
     rejected_at: datetime | None = None
     rejected_reason: str | None = None
     merged_by: str | None = None
+    #: A token of the element's content as this reader read it; *Verify* sends it back.
+    content: str = ""
     merged_at: datetime | None = None
 
 
 class VerifySubmissionBody(BaseModel):
     comment: str = Field(max_length=4000)
+    #: The item's `content` as the verifier read it (the FS1 recheck 2, M-4).
+    content: str = Field(min_length=1, max_length=64)
 
 
 class RejectSubmissionBody(BaseModel):
     reason: str = Field(max_length=4000)
 
 
-def _submission_view(held: Submission, item: BoardItem) -> SubmissionView:
-    return SubmissionView(
-        kind=item.kind, **{k: getattr(held, k) for k in SubmissionView.model_fields if k != "kind"}
-    )
+def _submission_view(held: Submission, item: BoardItem, content: str) -> SubmissionView:
+    fields = {
+        k: getattr(held, k) for k in SubmissionView.model_fields if k not in ("kind", "content")
+    }
+    return SubmissionView(kind=item.kind, content=content, **fields)
 
 
 def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
@@ -5485,16 +5490,17 @@ def _submission_refused(refusal: SubmissionRefused) -> HTTPException:
 
 async def _readable_submission(
     case_id: str, item_id: str, principal: Principal, boards: Boards, submissions: SubmissionStore
-) -> tuple[Submission, BoardItem]:
+) -> tuple[Submission, BoardItem, str]:
     held = await submissions.get(item_id)
     readable = (
-        await boards.readable_items(case_id, principal)
+        await boards.readable_content(case_id, principal)
         if held is not None and held.case_id == case_id
         else {}
     )
     if held is None or item_id not in readable:
         raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
-    return held, readable[item_id]
+    item, content = readable[item_id]
+    return held, item, content
 
 
 @app.get("/v1/investigations/{investigation_id}/submissions", dependencies=_READS_BOARDS)
@@ -5507,9 +5513,9 @@ async def list_submissions_route(
     """The case's submitted items and their states, those whose element the reader may read alone
     (rule 3). `investigate` alone, as the board's promotions list: it is part of how additions
     reach a dataset, so `read_cases` does not open it (the FS1 review, M3)."""
-    readable = await boards.readable_items(investigation.id, principal)
+    readable = await boards.readable_content(investigation.id, principal)
     return [
-        _submission_view(s, readable[s.item_id])
+        _submission_view(s, *readable[s.item_id])
         for s in await submissions.of_case(investigation.id)
         if s.item_id in readable
     ]
@@ -5530,13 +5536,15 @@ async def verify_submission_route(
 ) -> SubmissionView:
     """*Verify*: another person's item, with a comment (R94); Editor or above on the case (the
     draft's question 1 (a))."""
-    _, item = await _readable_submission(investigation.id, item_id, principal, boards, submissions)
+    _, item, content = await _readable_submission(
+        investigation.id, item_id, principal, boards, submissions
+    )
     try:
         done = await submissions.verify(item_id, by=principal.id, comment=body.comment)
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_verified", investigation.id, item_id=item_id)
-    return _submission_view(done, item)
+    return _submission_view(done, item, content)
 
 
 @app.post(
@@ -5553,13 +5561,15 @@ async def reject_submission_route(
     audit: AuditDep,
 ) -> SubmissionView:
     """*Reject*: back to *Added* with its reason, by anyone but its adder (R94)."""
-    _, item = await _readable_submission(investigation.id, item_id, principal, boards, submissions)
+    _, item, content = await _readable_submission(
+        investigation.id, item_id, principal, boards, submissions
+    )
     try:
         done = await submissions.reject(item_id, by=principal.id, reason=body.reason)
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_rejected", investigation.id, item_id=item_id)
-    return _submission_view(done, item)
+    return _submission_view(done, item, content)
 
 
 async def _queued(
@@ -5568,21 +5578,21 @@ async def _queued(
     datasets: DatasetStore,
     boards: Boards,
     submissions: SubmissionStore,
-) -> list[tuple[Submission, BoardItem]]:
+) -> list[tuple[Submission, BoardItem, str]]:
     """The verified items of the cases the caller's own case list holds (the adapter's `list_for`:
     under R90 a Data engineer works every case of their unit), each read through the graph as the
     caller scoped to that case's datasets, as a case route reads them (`case_reads`; rule 3).
     Nothing is filtered after retrieval."""
-    out: list[tuple[Submission, BoardItem]] = []
+    out: list[tuple[Submission, BoardItem, str]] = []
     for case, _level in await investigations.list_for(principal):
         verified = [held for held in await submissions.of_case(case.id) if held.state == "verified"]
         if not verified:
             continue
         read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)
-        readable = await boards.readable_items(
+        readable = await boards.readable_content(
             case.id, principal.model_copy(update={"datasets": read})
         )
-        out += [(held, readable[held.item_id]) for held in verified if held.item_id in readable]
+        out += [(held, *readable[held.item_id]) for held in verified if held.item_id in readable]
     return sorted(out, key=lambda pair: (pair[0].verified_at or pair[0].added_at, pair[0].item_id))
 
 
@@ -5596,7 +5606,7 @@ async def submissions_queue_route(
 ) -> list[SubmissionView]:
     """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases."""
     queued = await _queued(principal, investigations, datasets, boards, submissions)
-    return [_submission_view(held, item) for held, item in queued]
+    return [_submission_view(held, item, content) for held, item, content in queued]
 
 
 @app.post(
@@ -5615,16 +5625,16 @@ async def reject_queued_submission_route(
     """A merger's *Reject* from the queue: back to *Added* with its reason (R94). An item not in
     their queue is missing."""
     found = await _queued(principal, investigations, datasets, boards, submissions)
-    queued = {held.item_id: (held, item) for held, item in found}
+    queued = {held.item_id: (held, item, content) for held, item, content in found}
     if item_id not in queued:
         raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING)
-    held, item = queued[item_id]
+    held, item, content = queued[item_id]
     try:
         done = await submissions.reject(item_id, by=principal.id, reason=body.reason)
     except SubmissionRefused as refusal:
         raise _submission_refused(refusal) from refusal
     await _audit_board(audit, principal, "submission_rejected", held.case_id, item_id=item_id)
-    return _submission_view(done, item)
+    return _submission_view(done, item, content)
 
 
 async def _audit_board(

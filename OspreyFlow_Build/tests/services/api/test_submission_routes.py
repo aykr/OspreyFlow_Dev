@@ -57,8 +57,19 @@ def _drawn(who: str = "alice", marking: str = "OFFICIAL") -> str:
     return str(_item(board, who=who, marking=marking)["item_id"])
 
 
-def _verify(item: str, who: str, comment: str = "Matches the custody record") -> tuple[int, dict]:  # type: ignore[type-arg]
-    answer = _as(who).post(f"/v1/investigations/{K}/submissions/{item}/verify", json={"comment": comment})
+def _content(item: str, who: str) -> str:
+    """The item's content token as `who` reads it on the case's list; one they cannot read sends a
+    token of nothing, as a page that never showed it would."""
+    listed = _as(who).get(f"/v1/investigations/{K}/submissions")
+    rows = listed.json() if listed.status_code == 200 else []
+    return next((str(r["content"]) for r in rows if r["item_id"] == item), "none")
+
+
+def _verify(
+    item: str, who: str, comment: str = "Matches the custody record", content: str | None = None
+) -> tuple[int, dict]:  # type: ignore[type-arg]
+    body = {"comment": comment, "content": content or _content(item, who)}
+    answer = _as(who).post(f"/v1/investigations/{K}/submissions/{item}/verify", json=body)
     return answer.status_code, answer.json()
 
 

@@ -30,6 +30,7 @@ and the audit. A drawn link touching a withdrawn node goes with it; the watch en
 from __future__ import annotations
 
 import difflib
+import json
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -111,6 +112,22 @@ WITHDRAWAL_PREFIX = "board-withdrawal:"
 class BoardNotFound(Exception):
     """No board by that id in the case that the reader may see (absent, another's private board,
     another case's, or a view that is not a board), alike."""
+
+
+def content_token(element: Node | Edge) -> str:
+    """A token of what a drawn element says (the FS1 recheck 2, M-4): its type, properties, drawn
+    assertion (label, grading, source note and document), marking and, for a link, its ends. Any
+    edit changes it; a read never does. *Verify* holds to the token its verifier read."""
+    said = {
+        "type": element.type,
+        "properties": element.properties,
+        "drawn": element.provenance.drawn.model_dump(mode="json")
+        if element.provenance.drawn is not None
+        else None,
+        "marking": element.handling.classification,
+        "ends": [element.source, element.target] if isinstance(element, Edge) else None,
+    }
+    return sha256(json.dumps(said, sort_keys=True, default=str).encode()).hexdigest()[:32]
 
 
 class DrawingRefused(Exception):
@@ -199,12 +216,24 @@ class Boards:
         """The case's live items whose element the reader may read, by item id: each element read
         through the graph as the principal (rule 3), so an item the reader may not read is not
         there, exactly as a missing one."""
+        held = await self.readable_content(case_id, principal)
+        return {k: item for k, (item, _) in held.items()}
+
+    async def readable_content(
+        self, case_id: str, principal: Principal
+    ) -> dict[str, tuple[BoardItem, str]]:
+        """`readable_items` with each element's `content_token`, as this reader read it: what a
+        verifier saw, which *Verify* holds to (the FS1 recheck 2, M-4)."""
         live = [i for i in await self.items.in_case(case_id) if i.withdrawn_at is None]
         nodes = [i.element_id for i in live if i.kind == "node"]
         edges = [i.element_id for i in live if i.kind != "node"]
-        seen = {n.id for n in (await self.graph.get_nodes(nodes, principal) if nodes else [])}
-        seen |= {e.id for e in (await self.graph.get_edges(edges, principal) if edges else [])}
-        return {i.item_id: i for i in live if i.element_id in seen}
+        seen: dict[str, Node | Edge] = {
+            n.id: n for n in (await self.graph.get_nodes(nodes, principal) if nodes else [])
+        }
+        seen |= {e.id: e for e in (await self.graph.get_edges(edges, principal) if edges else [])}
+        return {
+            i.item_id: (i, content_token(seen[i.element_id])) for i in live if i.element_id in seen
+        }
 
     # --- where drawing goes ---------------------------------------------------------------
 
