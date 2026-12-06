@@ -100,8 +100,9 @@ export const PICTURE_LIVE_ACTIONS = ["menu-item-set-picture", "icons-menu-by-key
 /** GG4i3's match strictness and its explanation, each with its case in `keyboard/live-graph.spec.ts` (RS16a to RS16c). */
 export const RESOLUTION_LIVE_ACTIONS = ["match-strictness-by-keyboard", "menu-item-explain-cluster", "overlay-dismiss-cluster-explain"] as const;
 
-/** GG2h3's manual link and split of two selected items, each with its case in `keyboard/live-graph.spec.ts` (LR1 and LR2). */
-export const RESOLVE_LIVE_ACTIONS = ["menu-item-manual-link", "menu-item-manual-split"] as const;
+/** GG2h3's manual split of two selected items, with its case in `keyboard/live-graph.spec.ts` (LR2). Its manual link went to the board as
+ * *Same as…* (C-2309), and LR1 with it. */
+export const RESOLVE_LIVE_ACTIONS = ["menu-item-manual-split"] as const;
 
 /** The `LINK_MENU_ACTIONS` ids the live page offers (GG2h3: a same-as link's menu and its reason box), each with its case in
  * `keyboard/live-graph.spec.ts` (LR3 to LR8). */

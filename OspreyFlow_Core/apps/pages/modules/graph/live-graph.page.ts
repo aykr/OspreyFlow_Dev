@@ -402,7 +402,7 @@ function start(): void {
       canvas.focus();
       return;
     }
-    if ((action === "manualLink" || action === "manualSplit") && ring.length === 2) return resolution.open(action === "manualLink" ? "link" : "split", ring[0] as string, ring[1] as string);
+    if (action === "manualSplit" && ring.length === 2) return resolution.open("split", ring[0] as string, ring[1] as string);
     if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
     else if (action === "linksAmong") expansion.linksAmong([...ring]);
     else if (action === "saveView") openSave();
@@ -481,8 +481,9 @@ function start(): void {
     ...selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never))),
     // GG3h: Undo, while the selection is what Select what is lit chose.
     ...(lits.undoTo(ring) !== null ? (["undoLit"] as const) : []),
-    // GG2h3: a manual link or split of exactly two items, to a reader who may resolve entities at the Editor level.
-    ...(ring.length === 2 && mayResolve && expansion.canChange() ? (["manualLink", "manualSplit"] as const) : []),
+    // GG2h3: a manual split of exactly two items, to a reader who may resolve entities at the Editor level. Its *Link as the same*
+    // went to the board as *Same as…* (C-2309); *Confirm as the same* stays on a same-as link's menu.
+    ...(ring.length === 2 && mayResolve && expansion.canChange() ? (["manualSplit"] as const) : []),
   ];
   const removable = (): string[] => ring.filter((id) => !isDrawn(dataOf(id) as never));
   const removeSelected = (): void => {

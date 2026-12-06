@@ -14,8 +14,8 @@ export const SELECTION_WORDS = {
   clear: "Clear",
   // GG3h: offered in the bar and the menu while the selection is what Select what is lit chose.
   undoLit: "Undo select what is lit",
-  // GG2h3: offered with exactly two selected, to a reader who may resolve entities (`liveResolution.ts`); each asks why first.
-  manualLink: "Link as the same",
+  // GG2h3: offered with exactly two selected, to a reader who may resolve entities (`liveResolution.ts`); it asks why first. Its
+  // *Link as the same* went to the board as *Same as…* (C-2309).
   manualSplit: "Mark as not the same",
 } as const;
 

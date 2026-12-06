@@ -132,6 +132,7 @@ test.describe("a person's own same-as decisions on the live graph", () => {
     await expect(page.locator("#live-graph-resolve-pair")).toHaveText("Dana Whitlock and D. Whitlock");
     await reason(page).fill(`  ${REASON} `);
     await page.keyboard.press("Enter");
+    await expect(notice(page)).toHaveText("Marked Dana Whitlock and D. Whitlock as not the same. The graph is brought up to date from the case.");
     expect(server.manualCalls.map((c) => [c.route, c.status])).toEqual([["split", 200]]);
     // The body equals the pair and the trimmed reason: the route takes a reason, so it is asserted whole.
     expect(server.manualCalls[0]?.body).toEqual({ node_a: DANA, node_b: DW, reason: REASON });

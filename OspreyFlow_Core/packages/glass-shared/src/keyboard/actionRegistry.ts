@@ -93,7 +93,7 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "enter-expand",
   "backslash-open-menu",
   "menu-item-expand-by-edge-type",
-  "menu-item-manual-link",
+  // `menu-item-manual-link` went to the board as *Same as…* (C-2309).
   "menu-item-manual-split",
   "menu-item-explain-cluster",
   "menu-item-view-messages",
@@ -108,7 +108,7 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "overlay-dismiss-cluster-explain",
   // The pathfinder — the keyboard-walkthrough's own entry drew
   // the line this follows: a further canvas radial-menu item extends this registry rather than
-  // getting its own, the same shape `menu-item-manual-link`/`explain-cluster` already are.
+  // getting its own, the same shape `menu-item-manual-split`/`explain-cluster` already are.
   "menu-item-find-paths",
   "path-selector-cycles-highlighted-path",
   "overlay-dismiss-pathfinder-result",
