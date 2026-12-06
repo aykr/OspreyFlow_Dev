@@ -59,7 +59,7 @@ export interface SitesServer {
 export async function withSites(assets: Assets, run: (server: SitesServer) => Promise<void>, over: Partial<SitesConduitOptions> = {}): Promise<void> {
   const token = bearer();
   const conduit = await sitesConduit({
-    readers: [{ token, id: "acct-k", unit: UNIT, rights: ["investigate", "edit_graph"], levels: { [CASE]: "editor" } }],
+    readers: [{ token, id: "acct-k", unit: UNIT, rights: ["investigate", "edit_graph", "add_site_plans"], levels: { [CASE]: "editor" } }],
     cases: [{ id: CASE, owning_unit: UNIT }],
     sites: [plan(), plan({ id: "k-fresh", label: "New yard", control_points: null, grid_rows: null, grid_cols: null }), plan({ id: "k-turned", label: "Turned yard", control_points: TURNED })],
     archive: readFileSync(ARCHIVE_FILE),
