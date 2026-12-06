@@ -6,6 +6,8 @@ Amendments 25 to 27 and 30 to 32; Brief 2 sections 5, 7 and 8).
         --grant ACCOUNT=LEVEL ...        # the seed (through `seed_internal`; Conduit stopped)
     python -m scripts.seed_pid --reset-live --case-name ... [--show-ids]   # the rehearsal reset
     python -m scripts.seed_pid --check --case-name ...       # the demo numbers, loading nothing
+    python -m scripts.seed_pid --starting-graph --investigation-scope <case id>
+                                                             # the case's starting graph alone
     python -m scripts.seed_pid --release-batch-2             # chapter 9's files (Conduit stays up)
     python -m scripts.seed_pid --release-chapter-12          # chapter 12's files (Conduit stays up)
     python -m scripts.seed_pid --publish-reports-fallback    # chapter 4 fallback: publishes, loads
@@ -1148,8 +1150,10 @@ def _starting_parts(resources: Any, case_id: str, principal: Principal) -> dict[
     among the items are the ones it may see (`links_among`, rule 3), all or none against the cap
     (rule 2)."""
     working = WorkingSetService(
-        resources.graph, ValkeyWorkingSetStore(resources.valkey), resources.handling_scheme,
-        valkey=resources.valkey
+        resources.graph,
+        ValkeyWorkingSetStore(resources.valkey),
+        resources.handling_scheme,
+        valkey=resources.valkey,
     )
 
     async def find(entity_type: str, identifier: str, value: str) -> Any:
@@ -2394,6 +2398,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Run every demo number for the moment the stored loads reach; loads nothing.",
     )
     modes.add_argument(
+        "--starting-graph",
+        action="store_true",
+        help=(
+            "Put the demo case's starting items back on its graph, and nothing else (no load, "
+            "check, reset, brief or picture). For a case whose graph is empty."
+        ),
+    )
+    modes.add_argument(
         "--release-batch-2",
         action="store_true",
         help=(
@@ -2418,6 +2430,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args.mode = (
         "reset" if args.reset_live
         else "check" if args.check
+        else "starting" if args.starting_graph
         else "release" if args.release_batch_2
         else "release12" if args.release_chapter_12
         else "fallback" if args.publish_reports_fallback
@@ -2425,8 +2438,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )  # fmt: skip
     if args.mode == "seed":
         check_case_arguments(parser, args)
-    elif args.mode in ("reset", "check") and not (args.case_name or args.investigation_scope):
-        flag = "--reset-live" if args.mode == "reset" else "--check"
+    elif args.mode in ("reset", "check", "starting") and not (
+        args.case_name or args.investigation_scope
+    ):
+        flags = {"reset": "--reset-live", "check": "--check", "starting": "--starting-graph"}
+        flag = flags[args.mode]
         parser.error(f"{flag} needs --case-name or --investigation-scope")
     return args
 
@@ -2643,8 +2659,10 @@ async def _seed_into(
     brief = await _seed_brief_into(case_id, author, resources.audit)
     # WP-DEMO: the demo case's graph opens drawn (STARTING_GRAPH).
     starting = await seed_starting_graph(
-        plan, **_starting_parts(resources, case_id, await scope_to_case(base, case_id,
-        resources.datasets_store))
+        plan,
+        **_starting_parts(
+            resources, case_id, await scope_to_case(base, case_id, resources.datasets_store)
+        ),
     )
     draft = await store.get(reports_recipe_id())
     for line in summary_lines(results, run_as=base.id):
@@ -2809,9 +2827,7 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
         )
         # WP-DEMO: the reset puts the demo case's starting graph back (STARTING_GRAPH), so the graph
         # opens drawn after it too.
-        starting = await seed_starting_graph(
-            plan, **_starting_parts(resources, case_id, scoped)
-        )
+        starting = await seed_starting_graph(plan, **_starting_parts(resources, case_id, scoped))
         for line in starting_graph_lines(starting):
             print(line)
         return code if starting.ok else 1
@@ -2819,6 +2835,32 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
         await history.close()
         await store.close()
         await resources.close()
+
+
+async def _starting(args: argparse.Namespace) -> int:
+    """`--starting-graph` (6 December 2026): the case's starting graph alone (`STARTING_GRAPH`), for
+    a deployment whose case's set
+    is empty, through the case's working set as the seed's worker scoped to the case, as the seed's
+    own last step runs it. It
+    loads, checks, resets and writes nothing else, and asks no Author (the brief's step). Run twice,
+    each item is held once (the
+    working set keeps an item by its id)."""
+    config = ApiConfig.from_env()
+    base = engineer(args.org_unit, args.run_as)
+    case_id = await _find_case(config.postgres.dsn, args, base)
+    if case_id is None:
+        print("There is no such case, so no graph was drawn.")
+        return 1
+    plan = pid_plan.build_plan("demo")
+    resources = await build_run_resources(config)
+    try:
+        scoped = await scope_to_case(base, case_id, resources.datasets_store)
+        starting = await seed_starting_graph(plan, **_starting_parts(resources, case_id, scoped))
+    finally:
+        await resources.close()
+    for line in starting_graph_lines(starting):
+        print(line)
+    return 0 if starting.ok else 1
 
 
 async def _set_watches_quietly(store: _Schedules, principal: Principal, case_id: str) -> None:
@@ -2874,6 +2916,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return asyncio.run(_fallback(args, root))
         if args.mode == "check":
             return asyncio.run(_check(args))
+        if args.mode == "starting":
+            return asyncio.run(_starting(args))
         return asyncio.run(_seed(args, root))
     except REFUSALS as refusal:
         print(f"seed_pid: refused ({type(refusal).__name__}): {refusal}", file=sys.stderr)
