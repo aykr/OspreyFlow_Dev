@@ -299,7 +299,8 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     ]);
     const all = leaves.flatMap((g) => g.items);
     expect(all.filter((i) => i.current).map((i) => i.text)).toEqual(["Runs"]);
-    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}$`));
+    // Each on the same dataset; Reference lists the Model page's lists view (SF18).
+    for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}(&view=lists)?$`));
     // A page this tree does not serve has no leaf.
     const fewer = await make(person(), { pages: ALL_PAGES.filter((p) => p.id !== "studio-checks") });
     const names = leavesOf((await fewer.get(`/studio/runs?dataset=${DATASET}`)).text).flatMap((g) => g.items.map((i) => i.text));

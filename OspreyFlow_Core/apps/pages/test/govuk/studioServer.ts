@@ -43,6 +43,7 @@ export const LEAF_STOPS: readonly string[] = [
   "a: Runs",
   "a: Held rows",
   "a: Releases",
+  "a: Reference lists",
   "a: Screening lists",
   "a: Promotions from cases",
   "a: Drawn merges",

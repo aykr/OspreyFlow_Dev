@@ -298,6 +298,8 @@ export async function loadFrame(
     (req.app.locals["pagePathsById"] as ReadonlyMap<string, string> | undefined) ?? new Map<string, string>(),
     datasetId,
     options.path,
+    // The open view of the page, where a leaf names one (the Model page's reference lists).
+    one(req.query["view"]),
   );
   // Each tab's path is the page that is the place in this tree (slice F1: said on the page's module, read once by `createApp`),
   // from the page list alone: it asks the Conduit nothing, and is the same for everyone.

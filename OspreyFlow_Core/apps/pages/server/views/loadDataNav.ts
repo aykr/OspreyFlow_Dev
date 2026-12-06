@@ -14,14 +14,17 @@ export interface Step {
   n: number;
   caption: string;
   label: string;
-  /** The FUNCTIONS ids of the step's pages: the first served is where the step goes; any of them open marks the step. */
+  /** The FUNCTIONS ids of the step's pages: the first served is where the step goes. */
   pages: readonly string[];
+  /** The side navigation's groups the step is: a leaf of any of them open marks the step. */
+  groups: readonly string[];
 }
 
 export interface LeafGroup {
   heading: string;
   /** `tool`: the prototype marks the leaf ↗, a tool page (the model, the dataset map, the pipeline editor); decorative only. */
-  leaves: readonly { id: string; text: string; tool?: true }[];
+  /** `view`: a view of the page the leaf opens (`&view=…`), as the Model page's reference lists (`view=lists`). */
+  leaves: readonly { id: string; text: string; tool?: true; view?: string }[];
 }
 
 export const LOAD_DATA_NAV_WORDS = {
@@ -53,19 +56,24 @@ export const GROUPS: readonly LeafGroup[] = [
   },
   { heading: "Runs", leaves: [{ id: "studio-runs", text: "Runs" }, { id: "studio-runs-held", text: "Held rows" }] },
   { heading: "Releases", leaves: [{ id: "studio-releases", text: "Releases" }] },
-  { heading: "Lists", leaves: [{ id: "studio-screening-lists", text: "Screening lists" }] },
+  {
+    heading: "Lists",
+    leaves: [{ id: "studio-model-text", text: "Reference lists", view: "lists" }, { id: "studio-screening-lists", text: "Screening lists" }],
+  },
   { heading: "From analysts' cases", leaves: [{ id: "studio-runs-promotions", text: "Promotions from cases" }, { id: "studio-runs-drawn-merge", text: "Drawn merges" }] },
 ];
 
-const ids = (...headings: string[]): string[] => GROUPS.filter((g) => headings.includes(g.heading)).flatMap((g) => g.leaves.map((l) => l.id));
+const ids = (...headings: string[]): string[] => [
+  ...new Set(GROUPS.filter((g) => headings.includes(g.heading)).flatMap((g) => g.leaves.filter((l) => l.view === undefined).map((l) => l.id))),
+];
 
 export const STEPS: readonly Step[] = [
-  { n: 1, caption: "What a dataset holds", label: "Domain model", pages: ids("Domain model") },
-  { n: 2, caption: "Connect, map and test", label: "Sources and pipelines", pages: ids("Sources", "Pipelines") },
-  { n: 3, caption: "Load, undo, promote", label: "Runs, releases and lists", pages: ids("Runs", "Releases", "Lists") },
-  { n: 4, caption: "From analysts' cases", label: "Review submitted data", pages: ids("From analysts' cases") },
+  { n: 1, caption: "What a dataset holds", label: "Domain model", pages: ids("Domain model"), groups: ["Domain model"] },
+  { n: 2, caption: "Connect, map and test", label: "Sources and pipelines", pages: ids("Sources", "Pipelines"), groups: ["Sources", "Pipelines"] },
+  { n: 3, caption: "Load, undo, promote", label: "Runs, releases and lists", pages: ids("Runs", "Releases", "Lists"), groups: ["Runs", "Releases", "Lists"] },
+  { n: 4, caption: "From analysts' cases", label: "Review submitted data", pages: ids("From analysts' cases"), groups: ["From analysts' cases"] },
   // FC15's page; words alone until this tree serves it.
-  { n: 5, caption: "Where it all came from", label: "Provenance report", pages: ["studio-provenance"] },
+  { n: 5, caption: "Where it all came from", label: "Provenance report", pages: ["studio-provenance"], groups: [] },
 ];
 
 export interface DrawnStep {
@@ -86,12 +94,15 @@ export interface DrawnNav {
  * The strip and the side navigation for a dataset, from the pages this tree serves (`pathsById`, FUNCTIONS id to path) and the open
  * page's path (`openPath`: the frame alone, `/studio`, is none of them). Asks the Conduit nothing; the same for everyone.
  */
-export function loadDataNav(pathsById: ReadonlyMap<string, string>, datasetId: string, openPath: string): DrawnNav {
-  const on = (path: string): string => `${path}?dataset=${encodeURIComponent(datasetId)}`;
-  const openId = [...pathsById.entries()].find(([id, path]) => path === openPath && GROUPS.some((g) => g.leaves.some((l) => l.id === id)))?.[0];
+export function loadDataNav(pathsById: ReadonlyMap<string, string>, datasetId: string, openPath: string, openView?: string): DrawnNav {
+  const on = (path: string, view?: string): string =>
+    `${path}?dataset=${encodeURIComponent(datasetId)}${view === undefined ? "" : `&view=${encodeURIComponent(view)}`}`;
+  // The open leaf: of the leaves whose page is open, the one of the open view, else the page's own (a view no leaf names is the page's).
+  const placed = GROUPS.flatMap((g) => g.leaves.map((leaf) => ({ leaf, group: g.heading }))).filter(({ leaf }) => pathsById.get(leaf.id) === openPath);
+  const open = placed.find(({ leaf }) => leaf.view !== undefined && leaf.view === openView) ?? placed.find(({ leaf }) => leaf.view === undefined);
   const steps = STEPS.map((step) => {
     const first = step.pages.map((id) => pathsById.get(id)).find((path): path is string => path !== undefined);
-    return { n: step.n, caption: step.caption, label: step.label, href: first === undefined ? null : on(first), current: openId !== undefined && step.pages.includes(openId) };
+    return { n: step.n, caption: step.caption, label: step.label, href: first === undefined ? null : on(first), current: open !== undefined && step.groups.includes(open.group) };
   });
   const groups = GROUPS.map((group) => ({
     heading: group.heading,
@@ -100,7 +111,7 @@ export function loadDataNav(pathsById: ReadonlyMap<string, string>, datasetId: s
       if (path === undefined) return [];
       // No count here: the waiting proposals are said by the frame's Needs-you inset, which a refused page never draws (MP9).
       const mark = leaf.tool ? { mark: "↗" } : {};
-      return [leaf.id === openId ? { text: leaf.text, current: true, ...mark } : { text: leaf.text, href: on(path), ...mark }];
+      return [open?.leaf === leaf ? { text: leaf.text, current: true, ...mark } : { text: leaf.text, href: on(path, leaf.view), ...mark }];
     }),
   })).filter((group) => group.items.length > 0);
   return { steps, side: { label: LOAD_DATA_NAV_WORDS.pagesLabel, groups } };
