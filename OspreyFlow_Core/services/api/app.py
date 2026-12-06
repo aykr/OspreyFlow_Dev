@@ -1278,6 +1278,7 @@ from .typology_rules import (
     RuleDatasetFixed,
     RuleFiles,
     RuleUntested,
+    RuleWriterCannotDeploy,
     TypologyRuleNotFoundError,
     TypologyRuleStore,
 )
@@ -3530,6 +3531,7 @@ async def _rule_change_refused_handler(request: Request, exc: RuleChangeRefused)
     error = (
         "rule_dataset_fixed" if isinstance(exc, RuleDatasetFixed)
         else "rule_untested" if isinstance(exc, RuleUntested)
+        else "rule_writer_cannot_deploy" if isinstance(exc, RuleWriterCannotDeploy)
         else "rule_change_refused"
     )  # fmt: skip
     return JSONResponse(
@@ -18316,19 +18318,31 @@ async def preview_rule_sentence(
     audit: AuditDep,
     body: RulePreviewRequest,
     handling_scheme: HandlingSchemeDep,
+    datasets: DatasetsDep,
+    models: TargetModelsDep,
     influencers_store: OptionalStrengthInfluencersDep = None,
 ) -> RulePreview:
     """Decision 3: "Preview on the last 90 days" — the rule run as the caller over the case's stored
     data, counted only over what they may see (rules 3 and 7). It raises no alert and writes no
     rule, pattern or graph element; the read is audited as every read is. Past the working-set
-    limit it is refused with `limit_exceeded` (rule 2)."""
+    limit it is refused with `limit_exceeded` (rule 2). ADR-146 Amendment 9: a preview naming the
+    rule's dataset (`dataset_id`, one of the case's own, else 404 as one that does not exist) runs
+    within that dataset alone, against its model, as *Test* does, so a match in another dataset
+    of the case is not counted."""
     sentence = body.sentence
-    check_sentence(sentence, ontology)
+    reader, model = principal, ontology
+    if body.dataset_id is not None:
+        dataset = await rule_editor.declared_dataset(investigation.id, body.dataset_id, datasets)
+        reader = principal.model_copy(update={"datasets": rule_editor.rule_reach(dataset)})
+        model = await rule_editor.dataset_ontology(
+            dataset, ontology, datasets=datasets, models=models
+        )
+    check_sentence(sentence, model)
     preview = await preview_sentence(
-        sentence, principal,
+        sentence, reader,
         await _sentence_context(
-            sentence, principal, investigation.id, graph=graph, analytics=analytics,
-            ontology=ontology, hotlists_store=hotlists_store, screening_lists=screening_lists,
+            sentence, reader, investigation.id, graph=graph, analytics=analytics,
+            ontology=model, hotlists_store=hotlists_store, screening_lists=screening_lists,
             influencers_store=influencers_store, scheme=handling_scheme,
         ),
     )  # fmt: skip
@@ -18336,7 +18350,10 @@ async def preview_rule_sentence(
         principal=principal,
         action="rule_previewed",
         investigation_id=investigation.id,
-        resolved_query={"sentence": sentence.model_dump(mode="json")},
+        resolved_query={
+            "sentence": sentence.model_dump(mode="json"),
+            "dataset_id": body.dataset_id,
+        },
         result_cardinality=preview.would_raise,
     )
     return preview
@@ -18736,14 +18753,16 @@ async def make_rule_live(
     datasets: DatasetsDep,
     audit: AuditDep,
 ) -> TypologyRule:
-    """ADR-146 decision 3: the tested draft goes live (409 `rule_untested` before its test), at
-    once, or where the dataset's policy asks for a second person (ADR-145 A3, Amendment 6), on the
-    approval of someone who neither wrote it nor asked."""
+    """ADR-146 decision 3: the tested draft goes live (409 `rule_untested` before its test).
+    R113 (Amendment 9): deployed by a holder of `deploy_rules` at the case's Author level, never by
+    the draft's writer (409 `rule_writer_cannot_deploy`, whatever they hold), and at once: the
+    deployer is the second person, so a dataset's second-person policy (ADR-145 A3) is met by them,
+    with no third."""
     rule = await typology_rules.get_listed(rule_id, investigation.id, principal)
     if rule.dataset_id is None:
         raise RuleChangeRefused("this rule names no dataset; it is converted before it changes")
     dataset = await rule_editor.declared_dataset(investigation.id, rule.dataset_id, datasets)
-    second = await rule_editor.needs_second_person(dataset, datasets)
+    second = False  # Amendment 9: the deployer, never the writer, is the second person.
     made = await typology_rules.make_live(
         rule_id, investigation.id, principal, second_person=second
     )

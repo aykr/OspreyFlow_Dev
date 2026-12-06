@@ -422,6 +422,9 @@ class RulePreview(BaseModel):
 
 class RulePreviewRequest(BaseModel):
     sentence: RuleSentence
+    #: ADR-146 Amendment 9: the rule's one dataset, one of the case's own; the preview then runs
+    #: within it alone, as *Test* does. Left out, it runs over the reader's reach in the case.
+    dataset_id: str | None = Field(default=None, min_length=1, max_length=120)
 
 
 ALL_MODELS = (

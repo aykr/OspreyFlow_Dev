@@ -184,6 +184,11 @@ class RuleUntested(RuleChangeRefused):
     """ADR-146 decision 3: a rule cannot go live untested, nor on a test of an older draft."""
 
 
+class RuleWriterCannotDeploy(RuleChangeRefused):
+    """R113 (ADR-146 Amendment 9): a rule is deployed by a holder of Deploy alert rules, never by
+    the person who wrote the draft, whatever rights they hold."""
+
+
 @dataclass(frozen=True)
 class RuleFiles:
     """The `.bpmn` and `.dmn` saved beside one version (ADR-146 decision 3 and Amendment 5), the
@@ -737,6 +742,13 @@ class TypologyRuleStore:
             if row is None:
                 raise RuleChangeRefused("this rule has no draft to make live")
             draft = _row_to_version(row)
+            if draft.proposed_by == principal.id:
+                # R113 (ADR-146 Amendment 9): read under the draft's lock, so a save racing a Deploy
+                # cannot make the deployer the writer of what goes live.
+                raise RuleWriterCannotDeploy(
+                    "you wrote this draft, so you never deploy it: another holder of Deploy alert "
+                    "rules deploys it"
+                )
             if draft.tested_at is None:
                 raise RuleUntested("a rule goes live only once its draft is tested")
             if second_person:
