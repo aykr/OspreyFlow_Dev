@@ -513,6 +513,10 @@ class ScheduleRunView(BaseModel):
     file: str | None = None
     #: ADR-110 Amendment 6 point 9: what the run cost; withheld like the counts.
     metering: RunMetering | None = None
+    #: FC15 part 2: the links the run merged into and the rows a full snapshot withdrew; withheld
+    #: like the counts, and `None` for a run recorded before them (not recorded, never 0).
+    links_merged: int | None = None
+    rows_withdrawn: int | None = None
 
 
 class AdminSchedule(BaseModel):

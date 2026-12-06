@@ -32,6 +32,8 @@ export type RowsStaged = number | null;
 export type ParquetBytes = number | null;
 export type ObjectStoreBytes = number | null;
 export type GraphWrites = number;
+export type LinksMerged = number | null;
+export type RowsWithdrawn = number | null;
 export type Runs = ProvenanceRun[];
 
 /**
@@ -87,6 +89,8 @@ export interface ScheduleRunView {
   failure?: Failure;
   file?: File;
   metering?: RunMetering | null;
+  links_merged?: LinksMerged;
+  rows_withdrawn?: RowsWithdrawn;
   [k: string]: unknown;
 }
 /**

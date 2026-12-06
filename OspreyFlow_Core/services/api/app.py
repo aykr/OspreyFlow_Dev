@@ -20882,6 +20882,8 @@ def _schedule_run_view(
             "failure": run.failure,
             "file": run.source_file.rsplit("|", 2)[0] if run.source_file else None,
             "metering": run.metering,
+            "links_merged": run.links_merged,
+            "rows_withdrawn": run.rows_withdrawn,
         }
     )
 

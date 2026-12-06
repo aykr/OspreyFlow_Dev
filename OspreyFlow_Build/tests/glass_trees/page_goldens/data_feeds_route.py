@@ -70,6 +70,7 @@ def runs_of(recipe_id: str) -> list[Any]:
         nodes_referenced=None if failed else 3, edges_created=None if failed else 20, rows_rejected=None if failed else 1,
         rows_held=None if failed else 2, load_id=None if failed else f"load-{recipe_id}",
         failure="The source file could not be opened." if failed else None,
+        links_merged=None if failed else 5, rows_withdrawn=None if failed else 4,
     )]  # fmt: skip
 
 
