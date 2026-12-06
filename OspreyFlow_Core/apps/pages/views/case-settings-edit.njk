@@ -1,0 +1,33 @@
+{#- Case settings' two pages of their own (the owner's ruling R90): the case's name changed (`settings-name`), and the case handed over to
+    another Analyst of its unit (`settings-author`), each offered to the case's Author holding `work_cases`, each one plain form posted to
+    `/cases` with the anti-forgery token, complete without a script. A refusal is said in the error summary, linked to the field, and
+    beside the field, the words typed kept. The Hand over chooses the new Author from the people who may be it (`…/author-candidates`),
+    as radios named, each sending the person's account id (the access pages review M1). The words are `server/views/caseSettingsWords.ts`'s. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/radios.njk" import radios %}
+{% set field = "case-name" if view.kind == "settings-name" else "new-author" %}
+<p>{{ settingsWords.caseIs(view.name) }}</p>
+{% if problem %}{{ errorSummary({ title: settingsWords.problem, errors: [{ text: problem.text, href: "#" + field }] }) }}
+{% endif %}<form method="post" action="/cases" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ caseId }}">
+{% if view.kind == "settings-name" %}
+<input type="hidden" name="action" value="rename">
+<h1>{{ settingsWords.renameTitle }}</h1>
+{{ textField({ name: "name", id: field, label: settingsWords.name, hint: settingsWords.renameHint, value: typed if typed !== undefined else view.rawName, error: problem.text if problem else none, width: "full" }) }}
+{{ button({ text: settingsWords.save }) }}
+{% else %}
+<input type="hidden" name="action" value="hand">
+<h1>{{ settingsWords.handTitle }}</h1>
+<p>{{ settingsWords.handSays }}</p>
+{% if candidates and candidates.length %}
+{{ radios({ name: "account", id: field, legend: settingsWords.newAuthor, hint: settingsWords.newAuthorHint(view.unit), items: candidates, error: problem.text if problem else none }) }}
+{{ button({ text: settingsWords.handOver }) }}
+{% else %}
+<p>{{ settingsWords.noCandidate(view.unit) }}</p>
+{% endif %}
+{% endif %}
+</form>
+<p><a href="{{ settingsHref }}">{{ settingsWords.toSettings }}</a></p>

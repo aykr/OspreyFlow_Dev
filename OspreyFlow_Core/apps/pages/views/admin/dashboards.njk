@@ -7,6 +7,7 @@
     button, and a removal's button is red (it destroys). An account id and the secret are raw values shown on purpose (REQ-009). -#}
 {% extends "admin/frame.njk" %}
 {% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/notification.njk" import notification %}
 {% from "ui/radios.njk" import radios %}
@@ -19,10 +20,22 @@
 {% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
 {% endif %}<p>{{ words.intro }}</p>
 {% if view.rows | length %}{% set head = [] %}{% for c in words.columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}
-{% set rows = [] %}{% for d in view.rows %}{% set accountCell %}<span data-raw><code>{{ d.accountId }}</code></span>{% endset %}{% set removeCell %}<a href="{{ d.remove.href }}">{{ d.remove.words }}</a>{% endset %}{% set rows = (rows.push([{ text: d.clientId }, { html: accountCell }, { text: d.readsAt }, { text: d.figures }, { html: removeCell }]), rows) %}{% endfor %}
+{% set rows = [] %}{% for d in view.rows %}{% set accountCell %}<span data-raw><code>{{ d.accountId }}</code></span>{% endset %}{% set removeCell %}<a href="{{ d.cases.href }}">{{ d.cases.words }}</a> <a href="{{ d.remove.href }}">{{ d.remove.words }}</a>{% endset %}{% set rows = (rows.push([{ text: d.clientId }, { html: accountCell }, { text: d.readsAt }, { text: d.figures }, { html: removeCell }]), rows) %}{% endfor %}
 {{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% else %}<p>{{ words.noDashboards }}</p>
 {% endif %}<p><a href="{{ view.newHref }}">{{ words.registerLink }}</a></p>
+{% elif view.kind == "cases" %}
+{% if view.problem %}{{ errorSummary({ title: words.casesProblem, errors: [{ text: view.problem, href: "#case_ids" if view.items.length else none }] }) }}
+{% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}{% if view.items.length %}<form method="post" action="{{ action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="cases">
+<input type="hidden" name="client" value="{{ view.clientId }}">
+{{ checkboxes({ name: "case_ids", id: "case_ids", legend: words.casesLegend, hint: words.casesHint, items: view.items, error: view.problem }) }}
+{{ button({ text: words.casesSave }) }}
+</form>
+{% else %}<p>{{ words.noCases }}</p>
+{% endif %}<p><a href="{{ listHref }}">{{ words.backToDashboards }}</a></p>
 {% elif view.kind == "form" %}
 {% if view.errors | length %}{{ summaryOf(view.errors) }}
 {% endif %}<p>{{ words.intro }}</p>

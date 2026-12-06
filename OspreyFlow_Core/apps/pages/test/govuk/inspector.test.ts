@@ -40,7 +40,7 @@ import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader } from "./casesConduit.js";
 import { LINK_NOT_FOUND, RIGHT_REQUIRED, changeOf, contactOf, eventOf, inspectorFixture, noteOf } from "./inspectorConduit.js";
 import type { InspectorReader, InspectorWorld, Recorded } from "./inspectorConduit.js";
@@ -117,7 +117,7 @@ async function worlds(options: { readers?: (Omit<Partial<InspectorReader>, "leve
   const tokens = specs.map(() => bearer());
   const readers: InspectorReader[] = specs.map((s, i) => ({ token: tokens[i] as string, ...(s.level === null ? {} : { level: s.level ?? "viewer" }), rights: s.rights ?? ["investigate"] }));
   const caseReaders: Reader[] = readers.map((r) => ({ token: r.token, unit: UNIT, rights: r.rights ?? ["investigate"], levels: (r.level ? { [CASE]: r.level } : {}) as Reader["levels"] }));
-  const conduit = await casesConduit({ readers: caseReaders, cases: CASES, views: [] });
+  const conduit = await casesConduit(byRole({ readers: caseReaders, cases: CASES, views: [] }));
   conduits.push(conduit);
   const fixture = inspectorFixture({ caseId: CASE, readers, world: options.world ?? WORLD });
   const front = createServer((req, res) => {

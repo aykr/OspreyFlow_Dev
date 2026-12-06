@@ -1,0 +1,62 @@
+{#- Admin › Organisation and units (the owner's ruling R89; ADR-145 Amendment 21; the prototype's screen, wave 2f): the organisation's name
+    with Change (to Admin › Themes), the units as a table with their people, datasets and cases counted, each unit's name a link to its
+    page, a warning naming each person whose directory unit is not on the list, and Add a unit, a plain form. A unit's page counts what
+    belongs to it and offers Remove only when nothing does. Complete without a script; a refusal is said in the error summary and at the
+    field, the words typed kept; a change done is said once. The words are `server/views/adminUnitsWords.ts`'s. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/warning.njk" import warning %}
+{% block section %}
+{% if view.kind == "list" %}
+{% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem, href: "#unit-name" }] }) }}
+{% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<h2 id="organisation">{{ words.organisationHeading }}</h2>
+{{ summaryList({ rows: [{ key: words.organisationHeading, value: view.organisation or words.noOrganisation, action: { href: themesHref, text: words.change, hidden: words.changeHidden } }] }) }}
+<p>{{ words.organisationSays }}</p>
+<h2 id="units">{{ words.unitsHeading }}</h2>
+<p>{{ words.unitsSays }}</p>
+{% if view.units.length %}
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for u in view.units %}{% set rows = (rows.push([{ html: '<a href="' + (u.href | escape) + '">' + (u.name | escape) + '</a>' }, { text: u.people if u.people !== none else words.notCounted }, { text: u.datasets if u.datasets !== none else words.notCounted }, { text: u.cases if u.cases !== none else words.notCounted }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}
+<p>{{ words.noUnits }}</p>
+{% endif %}
+{% if view.notOnTheList.length %}{{ warning({ text: words.notOnTheList(view.notOnTheList.length) }) }}
+<ul>{% for p in view.notOnTheList %}<li>{{ p }}</li>{% endfor %}</ul>
+{% endif %}<h2 id="add">{{ words.addHeading }}</h2>
+<form method="post" action="{{ sectionHref }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="add">
+{{ textField({ name: "name", id: "unit-name", label: words.unitName, hint: words.unitNameHint, value: view.typed, error: view.problem, width: "medium" }) }}
+{{ button({ text: words.add }) }}
+</form>
+{% elif view.kind == "unit" %}
+{% if view.problem %}{{ errorSummary({ title: words.problem, errors: [{ text: view.problem }] }) }}
+{% endif %}<h2 id="unit">{{ view.unit.name }}</h2>
+{{ summaryList({ rows: [{ key: words.people, value: view.unit.people if view.counted else words.notCounted }, { key: words.datasets, value: view.unit.datasets if view.counted else words.notCounted }, { key: words.cases, value: view.unit.cases if view.counted else words.notCounted }] }) }}
+<h2 id="remove">{{ words.removeHeading }}</h2>
+{% if view.empty or not view.counted %}
+<p>{{ words.removable if view.counted else words.uncounted }}</p>
+<form method="post" action="{{ sectionHref }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="remove">
+<input type="hidden" name="unit" value="{{ view.unit.name }}">
+{{ button({ text: words.remove, kind: "warning" }) }}
+</form>
+{% else %}
+<p>{{ words.notRemovable }}</p>
+{% endif %}
+<p><a href="{{ sectionHref }}">{{ words.toUnits }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+<p><a href="/admin">{{ words.back }}</a></p>
+{% endblock %}

@@ -32,8 +32,9 @@ from __future__ import annotations
 
 from ontology.handling import HandlingScheme, is_restricted
 from schemas.domain import Principal
+from schemas.units import units_of
 
-from .gremlin_literals import groovy_string_list_literal, groovy_string_literal
+from .gremlin_literals import groovy_string_list_literal
 
 
 class AccessFilter:
@@ -122,7 +123,8 @@ class AccessFilter:
             f"within({groovy_string_list_literal(self.allowed_classifications(principal))}))"
         )
 
-        unit = groovy_string_literal(principal.org_unit)
+        # R89: the record's unit among the person's units (`schemas.units`), never one unit by hand.
+        units = groovy_string_list_literal(units_of(principal))
         non_restricted = groovy_string_list_literal(self._non_restricted_codes)
         receivable_restricted = groovy_string_list_literal(
             self._receivable_restricted_codes(principal)
@@ -132,7 +134,7 @@ class AccessFilter:
             f'has("handling_code",within({non_restricted})),'
             "and("
             f'has("handling_code",within({receivable_restricted})),'
-            f'or(has("owning_unit",{unit}),has("originator",{unit}))'
+            f'or(has("owning_unit",within({units})),has("originator",within({units})))'
             ")"
             "))"
         )

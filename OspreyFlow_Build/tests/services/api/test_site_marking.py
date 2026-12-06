@@ -402,9 +402,9 @@ def test_the_marking_is_asked_in_the_stores_own_query(world: _World) -> None:
         assert world.call("GET", f"/{site_id}", None, reader).status_code == 404
         ((sql, args),) = world.pool.statements
         where = sql.split("WHERE", 1)[1]
-        assert "owning_unit = $2" in where
+        assert "owning_unit = ANY($2::text[])" in where  # the person's units (R89's one helper)
         assert "COALESCE(marking, $3) = ANY($4::text[])" in where
-        assert args == (site_id, "unit-1", "OFFICIAL", cleared)
+        assert args == (site_id, ["unit-1"], "OFFICIAL", cleared)
 
 
 def test_the_cases_list_leaves_out_a_site_above_the_reader_as_for_one_never_made(
@@ -432,9 +432,9 @@ def test_the_cases_list_leaves_out_a_site_above_the_reader_as_for_one_never_made
         assert hidden not in answer.text
         ((sql, args),) = world.pool.statements
         where = sql.split("WHERE", 1)[1]
-        assert "owning_unit = $2" in where
+        assert "owning_unit = ANY($2::text[])" in where  # the person's units (R89's one helper)
         assert "COALESCE(marking, $3) = ANY($4::text[])" in where
-        assert args[1:] == ("unit-1", "OFFICIAL", SCHEME.cleared_by(reader.clearance))
+        assert args[1:] == (["unit-1"], "OFFICIAL", SCHEME.cleared_by(reader.clearance))
     assert [s["id"] for s in world.call("GET", "", None, PUBLIC).json()] == [shown]
     assert [s["id"] for s in world.call("GET", "", None, SECRET).json()] == [shown, hidden]
 

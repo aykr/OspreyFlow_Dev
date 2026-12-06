@@ -4,6 +4,7 @@ clearance of the administrator who registers it (rule 3)."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -37,6 +38,21 @@ from schemas.admin import (
     SignInDelivery,
 )
 from schemas.domain import Principal
+
+
+@pytest.fixture(autouse=True)
+def _units_on_the_list() -> Iterator[None]:
+    """R89 (ADR-145 Amendment 21): a person is given only a unit on the organisation's list; these
+    are the units this file gives."""
+    from services.api.org_units import InMemoryOrgUnitStore
+
+    before = getattr(app.state, "org_units", None)
+    app.state.org_units = InMemoryOrgUnitStore(
+        ["unit-1", "unit-2", "unit-3", "u", "intel", "verify", "x"]
+    )
+    yield
+    app.state.org_units = before
+
 
 ADMIN = Principal(id="admin-1", clearance="OFFICIAL", org_unit="verify", roles=["osprey-admin"])
 ANALYST = Principal(id="analyst-1", clearance="SECRET", org_unit="verify", roles=["analyst"])

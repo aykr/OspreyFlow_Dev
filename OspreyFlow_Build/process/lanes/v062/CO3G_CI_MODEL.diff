@@ -1,7 +1,7 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -941,11 +941,17 @@
+@@ -1071,11 +1071,17 @@ jobs:
        ARCADEDB_HTTP_PORT: "2480"
        ARCADEDB_ROOT_PASSWORD: playwithdata123
        VALKEY_HOST: localhost
@@ -18,9 +18,9 @@ diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 -      - name: Start Ollama and pull the ADR-020-pinned models
 +      - name: Start Ollama and pull this job's pinned models
          run: |
-           docker network create model-port-ci
-           docker run -d --name ollama --network model-port-ci -p 11434:11434 \
-@@ -960,10 +966,18 @@
+           # A cancelled run on the owner's runners leaves these behind; start clean (owner, 5 December 2026).
+           docker rm -f ollama speaches litellm 2>/dev/null || true
+@@ -1093,10 +1099,18 @@ jobs:
            # enforced by checking each pulled tag's own resulting manifest
            # digest instead, failing the job if a tag has moved upstream
            # rather than silently running a different model. Two models:
@@ -43,7 +43,7 @@ diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
            pull_and_verify() {
              model="$1"; expected="$2"
              docker exec ollama ollama pull "$model"
-@@ -974,7 +988,7 @@
+@@ -1107,7 +1121,7 @@ jobs:
                exit 1
              fi
            }

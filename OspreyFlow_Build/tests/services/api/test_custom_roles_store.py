@@ -108,17 +108,24 @@ async def test_the_store_refuses_a_second_role_of_the_same_name(world: SimpleNam
 # --- a team's level in a case ---------------------------------------------------------------------
 
 
-async def test_a_teams_level_is_gained_and_lost_with_membership(world: SimpleNamespace) -> None:
-    role = await world.roles.create("Intel desk", [Right.INVESTIGATE], by="adm-1")
+async def test_a_level_comes_with_a_custom_roles_right_and_goes_with_the_role(
+    world: SimpleNamespace,
+) -> None:
+    """R90 (ADR-052 Amendment 13): a team's Editor grant opens nothing any more; a custom role
+    holding `work_cases` makes its holder an Editor of every case of their unit, and the level
+    ends when they leave the role (its rights read from the token each request, as
+    `with_custom_rights` adds them)."""
+    role = await world.roles.create("Intel desk", [Right.WORK_CASES], by="adm-1")
     await world.roles.make_team(role.id, TeamInput(display_name="Intel", mailbox="i@example.org"),
                                 date(2026, 11, 8))  # fmt: skip
     author = _who("alice", [])
     case = await world.cases.create(author, name="Kestrel")
     await world.cases.set_grant(case.id, f"team:{role.id}", AccessLevel.EDITOR, by=author)
-    member = _who("bob", [f"role:{role.id}"])
+    member = _who("bob", [f"role:{role.id}", "right:work_cases"])
     assert await world.cases.effective_level(case.id, member) is AccessLevel.EDITOR
     assert [c.id for c, _ in await world.cases.list_for(member)] == [case.id]
-    await world.cases.get_authorized(case.id, member, need=AccessLevel.EDITOR)
+    granted_only = _who("bob", [f"role:{role.id}"])
+    assert await world.cases.effective_level(case.id, granted_only) is None
     left = _who("bob", [])
     assert await world.cases.effective_level(case.id, left) is None
     assert await world.cases.list_for(left) == []
@@ -126,15 +133,18 @@ async def test_a_teams_level_is_gained_and_lost_with_membership(world: SimpleNam
         await world.cases.get_authorized(case.id, left, need=AccessLevel.VIEWER)
 
 
-async def test_a_persons_level_is_the_highest_they_hold_in_their_name_or_a_teams(
+async def test_a_teams_author_grant_still_makes_its_members_authors(
     world: SimpleNamespace,
 ) -> None:
+    """A dataset's owners may be a team (ADR-145 Amendment 4, held with how additions reach a
+    dataset): a team's Author grant still makes each member an Author; a person's Viewer grant
+    gives nothing now (R90)."""
     author = _who("alice", [])
     case = await world.cases.create(author, name="Kestrel")
     await world.cases.set_grant(case.id, "team:r9", AccessLevel.AUTHOR, by=author)
     await world.cases.set_grant(case.id, "bob", AccessLevel.VIEWER, by=author)
     assert await world.cases.effective_level(case.id, _who("bob", ["role:r9"])) is AccessLevel.AUTHOR
-    assert await world.cases.effective_level(case.id, _who("bob", [])) is AccessLevel.VIEWER
+    assert await world.cases.effective_level(case.id, _who("bob", [])) is None
 
 
 # --- the People rows --------------------------------------------------------------------------------

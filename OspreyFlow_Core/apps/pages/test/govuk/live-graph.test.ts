@@ -29,7 +29,7 @@ import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { NOT_FOUND_CASE, casesConduit } from "./casesConduit.js";
+import { NOT_FOUND_CASE, byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader, View } from "./casesConduit.js";
 import { closedAddress } from "./pageChecks.js";
 
@@ -47,7 +47,8 @@ const MODULE_KEY = "modules/graph/live-graph.page.ts";
 const CASES: Case[] = [
   { id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
   { id: "c-empty", name: "Quiet case", created_at: "2026-10-03T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
-  { id: "c-nolevel", name: "Not yours", created_at: "2026-10-04T09:05:00Z", created_by: "acct-other", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
+  // R90: a case the reader holds no level on is another unit's (a same-unit case is the reader's role's level).
+  { id: "c-nolevel", name: "Not yours", created_at: "2026-10-04T09:05:00Z", created_by: "acct-other", owning_unit: "third-unit", domains: [], datasets: [], brief: { priority: "", requirements: [] } },
   { id: "c-elsewhere", name: "Another unit's", created_at: "2026-10-05T09:05:00Z", created_by: "acct-other", owning_unit: "other-unit", domains: [], datasets: [], brief: { priority: "", requirements: [] } },
 ] as Case[];
 const VIEWS: View[] = [
@@ -69,8 +70,8 @@ interface World {
 
 async function world(options: { tree?: "govuk"; conduitUrl?: string; views_answer?: { status: number; body: unknown } } = {}): Promise<World> {
   const token = bearer();
-  const reader: Reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer", "c-empty": "author", "c-elsewhere": "author" } };
-  const conduit = await casesConduit({ readers: [reader], cases: CASES, views: VIEWS, ...(options.views_answer ? { views_answer: options.views_answer } : {}) });
+  const reader: Reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer", "c-empty": "author" } };
+  const conduit = await casesConduit(byRole({ readers: [reader], cases: CASES, views: VIEWS, ...(options.views_answer ? { views_answer: options.views_answer } : {}) }));
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),

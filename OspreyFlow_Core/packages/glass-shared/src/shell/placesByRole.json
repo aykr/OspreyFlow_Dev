@@ -28,9 +28,9 @@
     "remove_case",
     "resolve_entities",
     "run_analysis",
-    "share_case",
     "trace_ownership",
-    "triage_alerts"
+    "triage_alerts",
+    "work_cases"
    ],
    "places": [
     "glass",
@@ -76,8 +76,8 @@
     "run_analysis",
     "run_pipelines",
     "schedule_pipelines",
-    "share_case",
-    "verify_pipelines"
+    "verify_pipelines",
+    "work_cases"
    ],
    "places": [
     "glass",
@@ -121,8 +121,7 @@
     "read_rule_audit",
     "remove_case",
     "revert_loads",
-    "schedule_pipelines",
-    "share_case"
+    "schedule_pipelines"
    ],
    "places": [
     "glass",
@@ -140,6 +139,7 @@
   "reports_viewer": {
    "rights": [
     "read_alert_queue",
+    "read_cases",
     "read_data_feeds",
     "read_report_feed",
     "read_reports"
@@ -472,6 +472,13 @@
    ],
    "answered_hidden": []
   },
+  "right:read_cases": {
+   "rights": [
+    "read_cases"
+   ],
+   "places": [],
+   "answered_hidden": []
+  },
   "right:read_data_feeds": {
    "rights": [
     "read_data_feeds"
@@ -604,15 +611,6 @@
     "read_pipeline_owned_externally"
    ]
   },
-  "right:share_case": {
-   "rights": [
-    "share_case"
-   ],
-   "places": [
-    "glass"
-   ],
-   "answered_hidden": []
-  },
   "right:trace_ownership": {
    "rights": [
     "trace_ownership"
@@ -638,6 +636,15 @@
     "preview_studio_recipe_graph",
     "verify_studio_recipe"
    ]
+  },
+  "right:work_cases": {
+   "rights": [
+    "work_cases"
+   ],
+   "places": [
+    "glass"
+   ],
+   "answered_hidden": []
   },
   "right:write_sql_transforms": {
    "rights": [
@@ -727,10 +734,10 @@
     "run_analysis",
     "run_pipelines",
     "schedule_pipelines",
-    "share_case",
     "trace_ownership",
     "triage_alerts",
-    "verify_pipelines"
+    "verify_pipelines",
+    "work_cases"
    ],
    "places": [
     "glass",

@@ -44,6 +44,7 @@ from services.api.investigations import (
 )
 
 from conduit_common.identity import new_id
+from schemas.admin import PersonAccount
 from schemas.domain import (
     Alert,
     AlertMode,
@@ -79,6 +80,35 @@ class _Case:
 
     async def list_grants(self, investigation_id: str) -> dict[str, AccessLevel]:
         return dict(self.levels) if investigation_id == self.case_id else {}
+
+    async def effective_level(
+        self, investigation_id: str, principal: Principal
+    ) -> AccessLevel | None:
+        return self.levels.get(principal.id) if investigation_id == self.case_id else None
+
+    async def authors(self, investigation_id: str) -> list[str]:
+        return sorted(a for a, held in (await self.list_grants(investigation_id)).items()
+                      if held is AccessLevel.AUTHOR)  # fmt: skip
+
+    async def get(self, investigation_id: str) -> Investigation:
+        return Investigation(id=investigation_id, name="A case", created_at=NOW,
+                             created_by="author", owning_unit="unit-a")  # fmt: skip
+
+
+class _People:
+    """The directory (R90: who works a case is each person it holds, asked of the case store): the
+    world's people, each enabled, of the case's unit."""
+
+    def __init__(self, world: _World) -> None:
+        self.world = world
+
+    async def list_people(self) -> list[PersonAccount]:
+        w = self.world
+        return [
+            PersonAccount(id=p.id, username=p.id, name=p.id, enabled=True, roles=list(p.roles),
+                          org_unit="unit-a", clearance=p.clearance)  # fmt: skip
+            for p in (w.owner, w.member, w.viewer, w.outsider, w.no_right)
+        ]
 
 
 class _Graph:
@@ -174,6 +204,10 @@ def world() -> Iterator[tuple[_World, TestClient]]:
     w = _World()
     previous = app.router.lifespan_context
     app.router.lifespan_context = _no_lifespan
+    # The directory, read where the route reads it (`get_identity_admin(request)`, not a
+    # dependency).
+    directory = getattr(app.state, "identity_admin", None)
+    app.state.identity_admin = _People(w)
     app.dependency_overrides.update({
         get_principal: lambda: w.as_,
         get_investigations: lambda: w.investigations,
@@ -195,6 +229,7 @@ def world() -> Iterator[tuple[_World, TestClient]]:
     finally:
         app.dependency_overrides.clear()
         app.router.lifespan_context = previous
+        app.state.identity_admin = directory
 
 
 async def _close(w: _World) -> None:

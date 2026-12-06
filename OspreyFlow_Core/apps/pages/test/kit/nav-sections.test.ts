@@ -1,7 +1,7 @@
 /**
  * The service navigation shows a section to a person who can open at least one page in it, and leads to the first such page (0.7.5
  * group 4; the owner's answer of 5 December 2026, 12:21, point 3). The sections' pages and each page's checks are
- * `server/navSections.json` (held to the Conduit's routes by `OspreyFlow_Build/tests/services/api/test_nav_sections_routes.py`); the
+ * `server/navSections.json` (held to the Conduit's routes by `tests/services/api/test_nav_sections_routes.py`); the
  * places' own entries are `places.json`'s. Which test fails if it is broken (rule 12):
  *  - a reader who can open a page of a section is drawn no link to it (the Figures reader, an alert's reader)      -> NS1
  *  - a reader who can open no page of a section is drawn its link (the queue's read alone; a watch keeper with no gate) -> NS2

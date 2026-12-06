@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.49** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
+**Version 2.50** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.50 | 2026-12-05 | The rights table: *Work cases* (`work_cases`) and *Read cases* (`read_cases`) in place of `share_case`, and a custom role holding either makes everyone given it an Editor, or a Viewer, of every case of their unit; a case is never given to one person (the owner's ruling R90; ADR-052 Amendment 13). |
 | 2.49 | 2026-12-05 | §8's `ospreyflow release export` row: a pipeline marked above what you may view is left out, and the command says so in the same words whatever was left out, never how many, as the command does since the security batch's S9 (the guide had said it says how many). Level with spec/10. PDF made again. |
 | 2.48 | 2026-12-01 | Appendix A: the `pages` section and `pages.enabled` are gone (0.7.5, the owner's ruling F1 of 1 December 2026: the page service is the front end of every install and there is no switch; a `pages:` key is now refused as unknown), and `network.public_origin`'s default is `https://ospreyflow.localhost`, as a Lite install writes it. §13: Lite's own certificate authority (`pki/`) is in no backup set, its key above all (the owner's ruling R13 of 2 December 2026); a restore says which root to trust, and a `pki/` without its key is given a new authority at the next apply. §1, §1a, §4.1, §5a, §6a, §8.2, §10 and §13: there is no guided install page (R12, the owner's ruling of 2 December 2026); §4.1 says so, and every install is answered in the terminal, by flags or from an answers file. §1 and §1a.1: Lite serves HTTPS at `https://ospreyflow.localhost` (a named deployment at `https://<name>.localhost:<port>`) with a certificate authority the install makes on this computer for the deployment alone, whose root you trust once (B20; the owner's ruling R2 of 1 December 2026); "Lite serves plain HTTP" and "Lite has no HTTPS option" are struck, and plain HTTP is refused for a `.localhost` name. §6a.2's proof-of-concept tables, written from the manifest: the page service's row where the workspace's was (D2, D3). Version set at merge. |
 | 2.47 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
@@ -2487,7 +2488,8 @@ Each right, in plain words:
 | Right | Lets a person |
 | --- | --- |
 | `create_case` | Start a case. |
-| `share_case` | Give people a level in a case. |
+| `work_cases` | Work every case of your unit; as a case's Author, rename it, change what it reads and hand it over. |
+| `read_cases` | Read every case of your unit: its views and reports, changing nothing. |
 | `remove_case` | Remove a case they are an Author of. |
 | `export` | Export from a case, through the export checks. |
 | `export_override` | Export an item that asks its originator first, with a reason. |
@@ -2537,6 +2539,8 @@ Each right, in plain words:
 | `read_audit` | Read the audit log. |
 | `read_export_ledger` | Read the record of what left the deployment. |
 | `manage_models` | Choose the models and their keys. |
+
+A custom role holding `work_cases` makes everyone given it an Editor of every case of their unit, and one holding `read_cases` a Viewer of every case of their unit (the owner's ruling R90): a case is never given to one person.
 
 **Someone with no role sees no datasets.** A person holding no role (or only a role this deployment
 does not know) is told no dataset's name or id anywhere: the list a new case chooses from and the

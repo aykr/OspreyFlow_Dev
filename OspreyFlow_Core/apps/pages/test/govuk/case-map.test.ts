@@ -514,9 +514,10 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(source).not.toMatch(/setAttribute\(\s*["']style["']/);
     expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|cssText/);
     const page = read(PAGES_DIR, "modules", "map", "case-map.page.ts");
-    const helper = /function setMapHeight\([^)]*\)[^{]*\{([\s\S]*?)\n\}/.exec(page)?.[1] ?? "";
-    expect(helper).toContain(".style.");
-    expect(page.replace(helper, "").match(/\.style\./g)).toBeNull();
+    // No CSSOM write of its own: the map's size and least height are the stylesheet's (`packages/design/caseMap.css`; glass-shared's
+    // CSSOM rule, `setFrameSize.test.ts`).
+    expect(page.match(/\.style\./g)).toBeNull();
+    expect(page).not.toContain("function setMapHeight");
     // Named as the Matrix names a place: the shared default label, a nameless one as its type.
     expect(data.places.map((p) => p.name)).toContain("A Location with no name");
   });

@@ -32,7 +32,8 @@ VERDICTS: dict[str, str] = {
     "services/api/drawn_merge.py": "fresh ids in the dataset merged into",
     "services/api/rule_evaluation.py": "Alert nodes and a screening match's listed party, fresh ids; no event "
     "names an Alert",
-    "services/extract/writer.py": "a fresh id (an extraction's node, its confirmation or retraction)",
+    # services/extract/writer.py wrote an extraction's Document until A12 (ca43ef93d): the accept writes none, the node
+    # already exists, and its confirmation or retraction is a replacement, not `upsert_nodes`.
     "services/ingest/engine.py": "created nodes take fresh ids; a matched node is written nothing; a Document "
     "merged by its hash is a HOLDS target, named by no event",
 }

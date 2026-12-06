@@ -1,6 +1,6 @@
 /**
  * The frame's look, measured (0.7.5 group 4, FRAME; the design-gap table's rows 1, 2 and 4, `~/v075-reports/2026-12-05_0659_design-gaps.md`).
- * The seven layers, their colours and the six frame checks of `OspreyFlow_Build/design/FRAME_SKETCH_v3_2026-12-05.html` are
+ * The seven layers, their colours and the six frame checks of `design/FRAME_SKETCH_v3_2026-12-05.html` are
  * `frame-layers.test.ts`'s; this file holds what lies under them.
  *
  * What was wrong (row 1's root cause): the GOV.UK tree was served the Default tree's view of `packages/design`, with every

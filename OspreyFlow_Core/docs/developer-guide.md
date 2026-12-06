@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.46** · 2026-12-02 · For OspreyFlow v0.7.0 · Issued
+**Version 1.47** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.47 | 2026-12-05 | The rights a developer holds: `work_cases` in place of `share_case` (the owner's ruling R90). |
 | 1.46 | 2026-12-02 | §9: an `osprey.yaml` saved whole is one the guided page of a release before 0.7.5 wrote; 0.7.5 has no guided page (R12, the owner's ruling of 2 December 2026). Version set at merge. |
 | 1.45 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 1.44 | 2026-11-21 | §1: the lead-in to the tiers and ports no longer says everything between the tiers crosses one of four ports. It says what crosses the four ports, that three narrower ports sit beside them, and that the relational store, the working-set store and the search index are not behind a port (DC1c round 7). PDF made again. |
@@ -138,7 +139,7 @@ act), and their **rights** (what they may do). A right never widens what a perso
 | `read_held_rows`, `decide_held_rows` | See, release and reject rows a rule held |
 | `read_data_feeds`, `operate_schedules` | See what feeds a case; Admin → Operations |
 | `load_screening_lists`, `deploy_rules`, `read_rule_audit`, `read_alert_queue` | Screening lists and the rules that judge loads |
-| `create_case`, `share_case`, `investigate`, `run_analysis`, `read_reports` | Work in cases alongside analysts |
+| `create_case`, `work_cases`, `investigate`, `run_analysis`, `read_reports` | Work in cases alongside analysts |
 
 It also carries `revert_loads`, for reverting a load (section 6.4). It attaches rules to a pipeline (section 3.8a) but does not write them: a rule written as a
 sentence needs the analyst's `keep_watches` as well as `deploy_rules`, so an analyst writes it in

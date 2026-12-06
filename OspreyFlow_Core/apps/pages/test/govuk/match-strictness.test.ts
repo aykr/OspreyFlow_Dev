@@ -27,7 +27,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Level } from "./casesConduit.js";
 import { RESOLUTION_WORLD, resolutionFixture, resolutionFront, resolutionSnapshot } from "./resolutionConduit.js";
 import type { ResolutionFixture, ResolutionOptions } from "./resolutionConduit.js";
@@ -58,7 +58,7 @@ async function world(options: { reader?: string; stored?: number | null; resolut
   const token = bearer();
   const level = (W.readers[reader]?.level ?? "viewer") as Level;
   const cases = [{ id: CASE, name: W.case_name, created_at: "2026-10-02T09:05:00Z", created_by: "acct-analyst", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }] as Case[];
-  const conduit = await casesConduit({ readers: [{ token, unit: UNIT, rights: W.answers.rights[reader]?.rights ?? [], levels: { [CASE]: level } }], cases, views: [], ...(options.list_answer ? { list_answer: options.list_answer } : {}) });
+  const conduit = await casesConduit(byRole({ readers: [{ token, unit: UNIT, rights: W.answers.rights[reader]?.rights ?? [], levels: { [CASE]: level } }], cases, views: [], ...(options.list_answer ? { list_answer: options.list_answer } : {}) }));
   stops.push(() => conduit.stop());
   const fixture = resolutionFixture({ caseId: CASE, tokens: [token], resolution: { readers: [reader], stored: options.stored ?? null, ...options.resolution } });
   const front = await resolutionFront(conduit.url, fixture);
@@ -254,7 +254,7 @@ describe("the fixture Conduit refuses as the real routes refused", () => {
     for (const [route, refusals] of Object.entries(W.refusals)) {
       for (const [name, refusal] of Object.entries(refusals)) {
         const fixture = resolutionFixture({ caseId: CASE, tokens, resolution: { readers, stored: refusal.asked.stored } });
-        const conduit = await casesConduit({ readers: [], cases: [] });
+        const conduit = await casesConduit(byRole({ readers: [], cases: [] }));
         stops.push(() => conduit.stop());
         const front = await resolutionFront(conduit.url, fixture);
         stops.push(front.stop);

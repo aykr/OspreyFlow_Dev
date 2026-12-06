@@ -54,7 +54,7 @@ from schemas.domain import (
     SourceRef,
 )
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import post_new_case
 
 UNIT = Principal(id="loader-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 TAG = f"{secrets.randbelow(10**8):08d}"
@@ -296,7 +296,7 @@ def test_a_case_that_adds_a_gazetteer_reads_copies_without_identifiers_and_still
     try:
         place_id = _run(_plant_gazetteer())
         with TestClient(app) as client:
-            made = client.post("/v1/investigations", headers=headers, json=new_case())
+            made = post_new_case(client, headers)
             assert made.status_code in (200, 201), made.text
             case_id = made.json()["id"]
             cases.append(case_id)
@@ -387,7 +387,7 @@ def test_a_case_that_adds_a_gazetteer_reads_copies_without_identifiers_and_still
             assert removed.status_code == 200, removed.text
             assert removed.json()["said"].startswith("The gazetteer is removed: its places stay")
             assert "copies_kept" not in removed.json()
-            other = client.post("/v1/investigations", headers=headers, json=new_case())
+            other = post_new_case(client, headers)
             other_id = other.json()["id"]
             cases.append(other_id)
             other_reads = client.get(

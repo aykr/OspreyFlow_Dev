@@ -1,6 +1,6 @@
 /**
  * One frame for every page (0.7.5 group 4, FRAME; the owner's frame ruling of 5 December 2026, 08:20, points a, b and g;
- * `OspreyFlow_Build/design/FRAME_SKETCH_v3_2026-12-05.html`, sections 1, 2 and 6; shown on every screen of
+ * `design/FRAME_SKETCH_v3_2026-12-05.html`, sections 1, 2 and 6; shown on every screen of
  * `OspreyFlow_prototype_2026-12-05.html`). The checks are `frameChecks.ts`'s, named there C1 to C6 as the sketch's section 6 lists them,
  * and L for each layer's own look (section 2). They run in `make design-check` (the owner's diff in `~/v075-reports/`).
  *

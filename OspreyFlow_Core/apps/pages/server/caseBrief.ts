@@ -3,7 +3,7 @@
  * FUNCTIONS row `cases-and-views`; scenario CS's rows CS86 to CS100):
  *
  *   GET  /cases?case=<id>&brief=1                the brief's page: the case, its brief, the list (the reader's level) and the rights, once
- *                                                each; the forms for the case's Author holding `share_case`
+ *                                                each; the forms for the case's Author holding `work_cases`
  *   GET  /cases?case=<id>&brief=1&change=<req>   one requirement's change form
  *   GET  /cases?case=<id>&brief=1&remove=<req>   the page that asks before a requirement is removed
  *   POST /cases (`action` brief-priority, brief-add, brief-change, brief-remove or brief-status, with `case`, and `requirement` for one)
@@ -14,8 +14,8 @@
  * does not have. `cases.ts` hands the address and the posts to this module and draws nothing of it.
  *
  * It reads and writes as the person (`conduit.ts`), with their bearer and nothing of the browser's. **The forms are an offer, never the
- * control**: they are drawn for the case's Author holding `share_case` (the list's level, `GET /v1/me/rights`); every write asks the
- * route, whose right (`SHARE_CASE`) and Author gate decide. **The status is the person's own act** (rule 5): the page suggests none.
+ * control**: they are drawn for the case's Author holding `work_cases` (R90) (the list's level, `GET /v1/me/rights`); every write asks the
+ * route, whose right (`WORK_CASES`) and Author gate decide. **The status is the person's own act** (rule 5): the page suggests none.
  * **A write is post, then `303` to a `GET`**; the call's body is built field by field (`briefCallOf`): `{text}` or `{status}`, never the
  * anti-forgery token, which the route's `extra="forbid"` would refuse. What was done is held in the session for the page to say once.
  *

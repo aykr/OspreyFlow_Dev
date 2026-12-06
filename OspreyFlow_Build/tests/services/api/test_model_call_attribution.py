@@ -64,6 +64,7 @@ import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
     app,
+    get_analytics,
     get_audit,
     get_case_views,
     get_document_content,
@@ -71,6 +72,7 @@ from services.api.app import (
     get_extraction_candidates,
     get_graph,
     get_investigations,
+    get_media,
     get_model,
     get_ontology,
     get_pattern_ask,
@@ -98,7 +100,9 @@ from adapters.model_litellm.errors import (
     ModelUnavailableError,
     TranscriptionFailedError,
 )
+from adapters.media_objectstore import reference_for
 from conduit_common.identity import now_utc
+from adapters.media_objectstore.testing import InMemoryMediaStore
 from schemas.domain import AuditStub, Node, Principal, Provenance, ProvenanceState, SourceRef
 from schemas.model import (
     ExtractionRequest,
@@ -375,8 +379,8 @@ PATHS: dict[str, Scenario] = {
         Scenario("ask", f"{BASE}/questions", "ask_question", _body_ask, [("ask", "extraction")],
              lambda: {**ANSWER, "answer": f"{ANSWER['answer']} {PROMPT}", "entities": []}),
         Scenario("run_extraction", f"{BASE}/ingest/extract", "run_extraction",
-             lambda: {"document_id": "doc-1", "text": f"Statement of: Dana MERCER. {PROMPT}",
-                      "profile": {"entity_types": ["Person"]}, "model": "caller-named-model"},
+             lambda: {"document_id": "doc-1", "profile": {"entity_types": ["Person"]},
+                      "model": "caller-named-model"},
              [("extract", "extraction")],
              lambda: {"Person": [{"family_name": "MERCER", "confidence": 0.9}]}),
         Scenario("email", f"{BASE}/links/e1/events/ev-1/extract", "extract_email",
@@ -398,21 +402,28 @@ PATHS: dict[str, Scenario] = {
 }  # fmt: skip
 
 
-class _OneDocument:
-    """The graph for the review queue's extraction: `doc-1`, a Document of the case marked as the
-    extraction was (the review of 5 December 2026 on group 3's gate: extract reads the Document as
-    the caller and takes its marking)."""
+class _HeldDocument:
+    """The graph for the review queue's extraction (A12, 5 December 2026): `doc-1`, a text file
+    the server holds, in the case's dataset `ds-1`; its text, in `media`, carries the prompt the
+    leak check looks for."""
 
-    async def get_nodes(self, node_ids: list[str], principal: Principal) -> list[Node]:
-        doc = Node(
-            id="doc-1", type="Document", datasets=["ds-1"], properties={"title": "Statement"},
+    def __init__(self) -> None:
+        text = f"Statement of: Dana MERCER. {PROMPT}".encode()
+        ref = reference_for(text, "text/plain")
+        self.media = InMemoryMediaStore()
+        self.media.files[ref] = text
+        self.node = Node(
+            id="doc-1", type="Document", datasets=["ds-1"],
+            properties={"title": "Statement.txt", "media_kind": "text", "object_ref": ref},
             provenance=Provenance(
                 state=ProvenanceState.ASSERTED, first_seen=now_utc(),
                 sources=[SourceRef(document_id="upload:Statement.txt", locator="whole file", excerpt_hash="")],
             ),
             handling=HANDLING, audit=AuditStub(created_at=now_utc(), created_by="analyst-1"),
         )  # fmt: skip
-        return [doc] if "doc-1" in node_ids else []
+
+    async def get_nodes(self, node_ids: list[str], principal: Principal) -> list[Node]:
+        return [self.node] if self.node.id in node_ids else []
 
 
 class Run:
@@ -435,7 +446,8 @@ class Run:
             routes=_routes(hosted_default=hosted, no_local=no_local),
             egress=_AnyDatasetMayGo(egress) if hosted else None,
         )
-        # Extraction reads the datasets from the principal's scope; the other paths from the case.
+        # Extraction reads the datasets from the held Document (`ds-1`); the other paths from the
+        # case. The principal reads that dataset when the call may go to a hosted engine.
         self.principal = (
             principal.model_copy(update={"datasets": ["ds-1"]})
             if hosted and path.name == "run_extraction"
@@ -483,11 +495,14 @@ class Run:
                 get_search_working_set: lambda: None,
             }
         elif name == "run_extraction":
+            held = _HeldDocument()
             overrides |= {
                 get_model: lambda: self.routed,
                 get_extraction_candidates: lambda: InMemoryCandidates(),
                 get_ontology: lambda: ONTOLOGY,
-                get_graph: _OneDocument,
+                get_graph: lambda: held,
+                get_media: lambda: held.media,
+                get_analytics: lambda: None,  # a text upload reads no event
             }
         elif name == "email":
             email = asyncio.run(_email_service())[0]

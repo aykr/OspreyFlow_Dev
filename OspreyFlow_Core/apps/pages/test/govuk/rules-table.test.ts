@@ -1,5 +1,5 @@
 /**
- * All alert rules as the final prototype draws it (`OspreyFlow_Build/design/PROTOTYPE_FINAL_2026-12-05.html`, screen `rules`, step 6; group
+ * All alert rules as the final prototype draws it (`design/PROTOTYPE_FINAL_2026-12-05.html`, screen `rules`, step 6; group
  * 4's gap row 15): the heading, a green *Write a new rule*, a table of Rule, About, State (a tag: Deployed, Draft, Stopped), Severity and
  * Raised, and *Changes to rules · Held rows · Screening lists* under it. The filters stay, folded, over the columns the table shows.
  * Which test fails (rule 12): a column out of the prototype's five or order, the state as bare words, Write a new rule a plain link, the

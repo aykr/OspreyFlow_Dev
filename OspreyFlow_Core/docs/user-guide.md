@@ -38,11 +38,12 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.86** · 2026-12-05 · For OspreyFlow v0.7.0 · Issued
+**Version 1.87** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 1.86 | 2026-12-05 | §5.2 and §5.6, the live graph as 0.7.5 group 4 lays it out (the owner's ruling R79; the agreed design): the case's views as tabs above it (**Graph**, **Map**, **Timeline**, **Board**), then one title row with the jumps, the rest under **More tools**; the Graph | Map switch replaced by the tabs (FE2, R100); the graph and its side column the window's height, the side column held in view; the legend, zoom and selection bar on the canvas, the legend with how many of each type; the selected item at the top of the Inspector, with its **Provenance**; the timeline open when the case has dated events; each fold under the graph saying what it holds. New captures of the graph and the Inspector. |
+| 1.87 | 2026-12-06 | §5.2 and §5.6, the live graph as 0.7.5 group 4 lays it out (the owner's ruling R79; the agreed design): the case's views as tabs above it (**Graph**, **Map**, **Timeline**, **Board**), then one title row with the jumps, the rest under **More tools**; the Graph | Map switch replaced by the tabs (FE2, R100); the graph and its side column the window's height, the side column held in view; the legend, zoom and selection bar on the canvas, the legend with how many of each type; the selected item at the top of the Inspector, with its **Provenance**; the timeline open when the case has dated events; each fold under the graph saying what it holds. New captures of the graph and the Inspector. FE1 (R96, and the owner's ruling of 6 December): **Search this case** at the end of the row of links at the top, that row and the marking pinned as you scroll, and the case's name the main heading on its views. |
+| 1.86 | 2026-12-05 | The domain packs' table: the demo case reading the crime pack is *Fenwick Moor throw-overs*, its new name. |
 | 1.85 | 2026-12-05 | The graph page, the map and the trail, Rules and alerts, and Load data, as 0.7.5's pages build them (`2627cd48a`): a new §6a, *Load data: sources, pipelines and held rows*; §7 is *Rules and alerts*, with *All alert rules*, *Hotlists, and rules over several items*, *Held rows* and *Alerts from the typologies*. The switch between Graph and Map and Play on the map (R62, R68; `7411e812e`) in §5.2, §5.3 and §5.6. PDF made again. |
 | 1.84 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
 | 1.83 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
@@ -334,7 +335,7 @@ and choices fit it). Every pack stays available to the cases you create.
 
 | Starter | The demonstration cases it brings | The cases' domain |
 | --- | --- | --- |
-| `…-crime` | Prison Intelligence Dataset (synthetic demo); HMP fixture (synthetic demo) | NIEM |
+| `…-crime` | Fenwick Moor throw-overs; HMP fixture (synthetic demo) | NIEM |
 | `…-aml` | Operation Ledger (synthetic demo), with its synthetic screening lists | FIBO |
 | `…-fraud` | Fixture Corp (synthetic demo); PaySim only if your administrator downloads and adds it | FIBO |
 | `…-cyber` | Cyber intrusion (synthetic demo): a STIX 2.1 threat case | STIX |
@@ -381,15 +382,18 @@ working on it.
 **The page** uses the window's width. **The title row** holds the page's heading and the jumps to the graph's own pages,
 on one line.
 
-**The case's views.** Every page of a case opens with the case's name and its views as tabs: **Graph**, this page,
+**The case's views.** Every page of a case opens with the case's name and its views as tabs. On the views themselves the case's
+name is the page's main heading, and the view's own name (the graph's title, say) the heading under it: **Graph**, this page,
 **Map**, the case's graph as it stands now, on a map (section 5.3), **Timeline** and **Board**; a screen reader names
 them *Views of this case*. Under them, *This case* links to **Where to start**, **Reports** and **Case settings**, with the
 case's other pages under **More tools**; each is offered only if your rights open it. Dates chosen on the graph's
 timeline go with **Graph** and **Map**. All are plain links, so they work from the keyboard and without scripts.
 
-**The case bar**, at the top, has **Search this case** ("People, numbers, places, documents"; section 5.5),
-**Ask AI about this case**, which opens Ask beside the graph (section 6), with "Answers are suggested by
-AI. Check them against the case before you rely on them.", and **About this case**.
+**Search this case** ("People, numbers, places, documents"; section 5.5) is at the end of the row of links at the top, before
+**Your account**; outside a case the same place searches your cases. That row and the protective marking above it stay at the top of
+the window as you scroll. **The case bar**, under them, says where you are and has **Ask AI about this case**, which opens Ask
+beside the graph (section 6), with "Answers are suggested by AI. Check them against the case before you rely on them.", and
+**About this case**.
 
 **The jumps**, on the title row, are the graph's own pages (a screen reader names them *Work with this case's graph*), each a link
 that works without scripts. **Where to start**, **Find connections**, **Find paths** and **Saved views** are on the row itself, each

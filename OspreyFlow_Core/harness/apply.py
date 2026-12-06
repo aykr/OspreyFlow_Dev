@@ -644,9 +644,19 @@ def create_investigation(
             with urllib.request.urlopen(request, timeout=30) as response:
                 return str(_json.loads(response.read().decode())["id"])
 
+        # R86 (ADR-099 Amendment 17): a case names an existing dataset and never makes one, so
+        # the seed's dataset is made first (`POST /v1/datasets`), or found when already made.
         name = seed_case_dataset_name(datasets)
+        refusal = ""
+        made = urllib.request.Request(
+            f"{api_url}/v1/datasets",
+            data=_json.dumps({"name": name}).encode(),
+            headers={**bearer, "Content-Type": "application/json"},
+            method="POST",
+        )
         try:
-            return make_case({"new_dataset_name": name})
+            with urllib.request.urlopen(made, timeout=30) as response:
+                return make_case({"dataset_ids": [_json.loads(response.read().decode())["id"]]})
         except urllib.error.HTTPError as error:
             refusal = error.read().decode()[:300]
             if error.code != 422 or "dataset_refused" not in refusal:

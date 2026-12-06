@@ -44,7 +44,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { NOT_THE_CREATOR, VIEW_NOT_FOUND, casesConduit, caseViewOf, meOf, rightRefusal } from "./casesConduit.js";
+import { NOT_THE_CREATOR, VIEW_NOT_FOUND, byRole, casesConduit, caseViewOf, meOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, View } from "./casesConduit.js";
 import { withoutCaseBar } from "../support/caseBar.js";
 
@@ -84,10 +84,12 @@ const CASES: Case[] = [
     brief: { priority: "Who moves the cargo at night?", requirements: [] },
   },
   { id: "c-ferry", name: "Quay routes", created_at: "2026-11-20T16:00:00Z", created_by: ME, owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
-  { id: "c-unshared", name: "Unshared case", created_at: "2026-10-06T09:00:00Z", created_by: OTHER, owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } },
+  // R90: a case the reader holds no level on is another unit's (a same-unit case is the reader's role's level).
+  { id: "c-unshared", name: "Unshared case", created_at: "2026-10-06T09:00:00Z", created_by: OTHER, owning_unit: "third-unit", domains: [], datasets: [], brief: { priority: "", requirements: [] } },
   { id: "c-elsewhere", name: "Elsewhere case", created_at: "2026-10-05T09:00:00Z", created_by: OTHER, owning_unit: "other-unit", domains: [], datasets: [], brief: { priority: "", requirements: [] } },
 ];
-const LEVELS: Reader["levels"] = { "c-harbour": "viewer", "c-ferry": "author", "c-elsewhere": "author" };
+// R90: a holder of read_cases is a Viewer of every case of their unit, and Author of the one they hold the grant for.
+const LEVELS: Reader["levels"] = { "c-harbour": "viewer", "c-ferry": "author" };
 
 const hidden = (label: string): { label: string; readers: string[] } => ({ label, readers: ["somebody-else"] });
 const many = (n: number, label: (i: number) => string): { label: string }[] => Array.from({ length: n }, (_, i) => ({ label: label(i) }));
@@ -141,7 +143,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: options.levels ?? LEVELS, hidden: [], account: ME };
   const { rights: _r, levels: _l, conduitUrl: _c, unknownBearer: _u, ...answers } = options;
-  const conduit = await casesConduit({ readers: options.unknownBearer === true ? [] : [reader], cases: options.cases ?? CASES, views: options.views ?? VIEWS, ...answers });
+  const conduit = await casesConduit(byRole({ readers: options.unknownBearer === true ? [] : [reader], cases: options.cases ?? CASES, views: options.views ?? VIEWS, ...answers }));
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),

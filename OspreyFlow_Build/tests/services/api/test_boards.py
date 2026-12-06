@@ -215,6 +215,9 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         "working_set": WorkingSetService(graph, FakeWorkingSetStore(), SCHEME),
         # No proposed link types unless a test gives the case some (`_case_types`).
         "link_types": None,
+        # No analytics store (`Boards.analytics`'s None): else an earlier module's lifespan leaves its closed one here, and
+        # a marking raised by an edit answers 503 (found by B3 running test_route_rights.py before this file).
+        "analytics": None,
     }  # fmt: skip
     for key, value in state.items():
         monkeypatch.setattr(app.state, key, value, raising=False)
@@ -845,14 +848,15 @@ def test_a_private_board_is_invisible_to_another_member(world: SimpleNamespace) 
     assert _as("alice").get(f"/v1/investigations/{K}/views").json() == []
 
 
-def test_drawing_needs_the_right_and_reading_needs_investigate(
+def test_drawing_needs_the_right_and_a_reports_viewer_only_reads(
     world: SimpleNamespace,
 ) -> None:
+    """R90: a Reports viewer reads the case's shared boards (`read_cases`) and draws nothing."""
     board = _board()
     _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share")
     answer = _as("rita").post(f"/v1/investigations/{K}/boards", json={"name": "x"})
     assert answer.status_code == 403
-    assert _as("rita").get(f"/v1/investigations/{K}/boards").status_code == 403
+    assert _as("rita").get(f"/v1/investigations/{K}/boards").status_code == 200
 
 
 def test_a_type_outside_the_model_and_a_link_off_the_board_are_refused(

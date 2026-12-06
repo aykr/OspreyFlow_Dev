@@ -9,6 +9,7 @@ own unit's); `give_case_its_dataset` records it as the case's."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from services.api.config import PostgresConfig
@@ -38,16 +39,45 @@ async def give_case_its_dataset(investigation_id: str, principal: Principal) -> 
         await store.close()
 
 
-def new_case(name: str | None = None, **body: object) -> dict[str, object]:
-    """A `POST /v1/investigations` body for a case over a new, empty dataset of the caller's unit
-    (ADR-099 Amendment 12 item 6: a case names one dataset, or a new one; the Conduit no longer
-    makes one for a case that names none). The dataset's name is unique, so a test may make many."""
+def post_new_case(
+    client: Any, headers: dict[str, str] | None = None, name: str | None = None, **body: object
+) -> Any:
+    """`POST /v1/investigations` for a case over a new, empty dataset of the caller's unit, made
+    first (`POST /v1/datasets`): since R86 (ADR-099 Amendment 17) New case only names an existing
+    dataset of the unit, and a dataset is made apart from any case. The dataset's name is unique,
+    so a test may make many. The case's answer is returned, as the client gave it."""
     from uuid import uuid4
 
-    made: dict[str, object] = {"new_dataset_name": f"Test data {uuid4().hex[:12]}", **body}
+    sent = headers or {}
+    made = _made_as_load_data_would(client, sent, f"Test data {uuid4().hex[:12]}")
+    assert made.status_code == 201, made.text
+    case: dict[str, object] = {"dataset_ids": [made.json()["id"]], **body}
     if name is not None:
-        made["name"] = name
-    return made
+        case["name"] = name
+    return client.post("/v1/investigations", headers=sent, json=case)
+
+
+def _made_as_load_data_would(client: Any, headers: dict[str, str], name: str) -> Any:
+    """`POST /v1/datasets` for the caller's unit, its Load data right (C2, R101: `edit_pipelines`, a Data engineer's) taken
+    as held for this one request: the dataset an engineer of the unit would have made before the case. Every other check
+    the route makes (the caller, their unit) stands. If the right on the route changes, this fails, naming it."""
+    from fastapi.routing import APIRoute
+
+    from schemas.rights import Right
+
+    app = client.app
+    route = next(r for r in app.routes
+                 if isinstance(r, APIRoute) and r.path == "/v1/datasets" and "POST" in (r.methods or ()))  # fmt: skip
+    checks = [d.call for d in route.dependant.dependencies
+              if getattr(d.call, "required_right", None) == Right.EDIT_PIPELINES]  # fmt: skip
+    assert checks, "POST /v1/datasets no longer asks edit_pipelines: change post_new_case with it"
+    for check in checks:
+        app.dependency_overrides[check] = lambda: None
+    try:
+        return client.post("/v1/datasets", headers=headers, json={"name": name})
+    finally:
+        for check in checks:
+            app.dependency_overrides.pop(check, None)
 
 
 #: The layer `in_a_case_with_a_layer` holds for a test.

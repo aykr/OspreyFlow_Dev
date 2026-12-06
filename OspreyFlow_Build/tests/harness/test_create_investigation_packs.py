@@ -78,6 +78,13 @@ def _handler(seen: _Conduit) -> type[BaseHTTPRequestHandler]:
                 self._token(urllib.parse.parse_qs(raw.decode()))
             elif self.path == "/v1/investigations":
                 self._investigations(raw)
+            elif self.path == "/v1/datasets":
+                # R86: the seed makes its dataset first; this stand-in holds none, so any name is
+                # free (the dataset rules are `test_seed_case_names_a_dataset.py`'s).
+                if self.headers.get("Authorization") != f"Bearer {EXCHANGED_TOKEN}":
+                    self._refuse(401, "not signed in")
+                else:
+                    self._reply(201, {"id": f"ds-{seen.token_requests}"})
             else:
                 self._refuse(404, "no such route")
 
@@ -153,7 +160,7 @@ def _create(seen: _Conduit, **kwargs: Any) -> str:
 def _packs_sent(seen: _Conduit) -> list[dict[str, Any]]:
     """Each posted body without the dataset it names."""
     return [
-        {k: v for k, v in body.items() if k != "new_dataset_name"}
+        {k: v for k, v in body.items() if k != "dataset_ids"}
         for body in seen.investigation_posts
     ]
 

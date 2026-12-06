@@ -12,7 +12,7 @@ import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import { ownershipConduit, ownershipWorld } from "./ownershipConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
@@ -40,10 +40,10 @@ export const ENTITY_TAB_ORDER = ["a: Skip to main content", "a: Home", ...FRAME_
 export async function withOwnership(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
   const owners = await ownershipConduit({ world: ownershipWorld(), tokens: { [token]: "analyst" } });
-  const cases = await casesConduit({
+  const cases = await casesConduit(byRole({
     readers: [{ token, unit: WORLD.unit, rights: ["investigate", "trace_ownership"], levels: { [CASE_ID]: "viewer" } }],
     cases: [{ id: CASE_ID, name: "Harbour watch", created_at: "2026-08-01T09:00:00Z", created_by: "acct-analyst", owning_unit: WORLD.unit, domains: [], datasets: [], brief: { priority: "", requirements: [] } }],
-  });
+  }));
   // One front: the place's own reads to its fixture, every other path to the cases fixture.
   const front: Server = createServer((req, res) => {
     const ours = /^\/v1\/investigations\/[^/]+\/(?:ownership|kyc)\/|^\/v1\/investigations\/[^/]+\/suggest$/.test((req.url ?? "").split("?")[0] ?? "");

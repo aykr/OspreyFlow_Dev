@@ -262,10 +262,10 @@ class SiteStore:
         added later that reads sites asks the same."""
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT * FROM sites WHERE id = $1 AND owning_unit = $2 "
+                "SELECT * FROM sites WHERE id = $1 AND owning_unit = ANY($2::text[]) "
                 "AND COALESCE(marking, $3) = ANY($4::text[])",
                 site_id,
-                principal.org_unit,
+                principal.units,
                 unmarked_reads_as(self._scheme),
                 self._scheme.cleared_by(principal.clearance),
             )
@@ -281,10 +281,10 @@ class SiteStore:
         was there."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT * FROM sites WHERE investigation_id = $1 AND owning_unit = $2 "
+                "SELECT * FROM sites WHERE investigation_id = $1 AND owning_unit = ANY($2::text[]) "
                 "AND COALESCE(marking, $3) = ANY($4::text[]) ORDER BY created_at, id",
                 investigation_id,
-                principal.org_unit,
+                principal.units,
                 unmarked_reads_as(self._scheme),
                 self._scheme.cleared_by(principal.clearance),
             )

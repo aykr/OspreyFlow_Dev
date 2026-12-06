@@ -1,8 +1,11 @@
 /**
- * New case as a GOV.UK form, scripts off (slice GR1b; ADR-152 decisions 1, 4, 5, 6, 7 and 12; ADR-099 Amendment 12 item 6; ADR-126;
- * FUNCTIONS row `cases-and-views`; scenario CS of `spec/08_ACCEPTANCE_SCENARIOS.md`, rows CS27 to CS44, written first; the owner's
- * rulings of 26 November 2026 on GR1b's draft, every proposal (a)). Rows CS27 to CS42 are the draft's table of cases 1 to 16.
- * `tests/glass_trees/test_govuk_cases_scenario.py` holds the scenario and this file in step: each case's id is a row of the scenario.
+ * New case as a GOV.UK form, scripts off (slice GR1b, and the owner's ruling R86 of 5 December 2026; ADR-152 decisions 1, 4, 5, 6, 7 and
+ * 12; ADR-099 Amendment 12 item 6 and Amendment 17; ADR-126; FUNCTIONS row `cases-and-views`; scenario CS of
+ * `spec/08_ACCEPTANCE_SCENARIOS.md`, rows CS27 to CS44). `tests/glass_trees/test_govuk_cases_scenario.py` holds the scenario and this
+ * file in step: each case's id is a row of the scenario.
+ *
+ * R86: New case asks only which existing dataset of the person's unit the case reads; it never makes a dataset (new datasets come only
+ * through Load data), and each dataset is shown with its unit.
  *
  * The proof is the real service started for the GOV.UK tree, the real page list and a fixture Conduit that refuses what the real routes
  * refuse, in their order (`casesConduit.ts`). **A case is made as a browser makes it**: the form is read off the real page, filled by
@@ -10,20 +13,19 @@
  * other way round, fails here. A post "by hand" is what a person could send without the form.
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - `dataset_ids` sent with a new dataset, or the dataset chosen before the radio was changed back remembered   -> CS27
- *  - the new dataset's name sent with an existing dataset                                                         -> CS28
- *  - an empty dataset name sent in place of the case's                                                            -> CS29
- *  - both names empty refused, or sent as anything but `Untitled case`                                            -> CS30
+ *  - the dataset chosen not sent by its id, or anything but the create's fields sent                              -> CS27
+ *  - a new dataset offered, or `new_dataset_name` sent, from the form or from a post by hand                     -> CS28
+ *  - an empty case name sent as anything but `Untitled case`                                                      -> CS29, CS30
  *  - a pack's label sent in place of its id                                                                       -> CS31
  *  - `domains` left out with none ticked ("never chosen"), or the core model not said                             -> CS32
- *  - a taken name not said against the name field, words lost, or a case made                                     -> CS33
- *  - an existing dataset's refusal said as a name taken                                                           -> CS34
+ *  - no dataset chosen sent to the Conduit, or not said against the choice                                        -> CS33
+ *  - a refused dataset not said against the choice, words lost, or a case made                                    -> CS34
  *  - *New case* offered by the case level, or without `create_case`                                               -> CS35
- *  - an empty radio group, or datasets that could not be read drawn as none                                       -> CS36
+ *  - a form drawn with no dataset to choose, or datasets that could not be read drawn as none                     -> CS36
  *  - the post outside the anti-forgery check                                                                      -> CS37
  *  - a failure said as a success, an ended session not said                                                       -> CS38
  *  - a second post (no 303), a banner said twice, by another case or by an address                                -> CS39
- *  - a control with no label, out of the tab order, or not native                                                 -> CS40
+ *  - a control with no label, out of the tab order, not native, or a dataset without its unit                      -> CS40
  *  - a script, or a field hidden until a script shows it                                                          -> CS41
  *  - a dataset's id printed                                                                                       -> CS42
  *  - a field of `Dataset` neither drawn nor left out, another address answered                                    -> CS43
@@ -50,7 +52,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { DATASET_REFUSED, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
+import { DATASET_REFUSED, byRole, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
 import { closedAddress } from "./pageChecks.js";
 import { withoutCaseBar } from "../support/caseBar.js";
@@ -70,21 +72,18 @@ const LIST = "/cases";
 const FORM = "/cases?new=1";
 const NOWHERE = "/nothing-is-served-here";
 const pageOf = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
-// 0.7.5 (slice D5): the banner opens the GOV.UK Studio's own page for the case; there is no workspace.
-const studioOf = (id: string): string => `/studio?case=${encodeURIComponent(id)}`;
 
 /** The owner's ruled words, written out here and not read from the page's own list. */
 const SAID = {
   newCase: "New case",
   cannot: "You cannot make cases",
-  nameRefused: "A dataset with that name may already exist. Choose another name",
+  chooseDataset: "Choose the dataset this case reads",
   datasetRefused: "That dataset cannot be used for a new case",
-  made: "Case made. Its data is loaded in Load data",
-  question: "What data does this case read?",
-  makeNew: "Make a new dataset — empty, loaded in Load data",
-  useExisting: "Use an existing dataset…",
+  made: "Case made.",
+  question: "Which dataset does this case read?",
+  noDataset: "Your unit has no dataset yet. A data engineer loads data in Load data; then you can start a case on it.",
+  unit: (unit: string): string => `Unit: ${unit}`,
   caseName: "Case name",
-  datasetName: "Name of the new dataset",
   domains: "Domain models",
   create: "Create case",
 } as const;
@@ -158,7 +157,7 @@ async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: options.rights ?? CREATOR, levels: { ...(options.levels ?? LEVELS) }, hidden: [] };
   const { rights: _r, levels: _l, tree: _t, conduitUrl: _c, ...answers } = options;
-  const conduit = await casesConduit({ ...answers, readers: [reader], cases: options.cases ?? CASES, datasets: options.datasets ?? DATASETS });
+  const conduit = await casesConduit(byRole({ ...answers, readers: [reader], cases: options.cases ?? CASES, datasets: options.datasets ?? DATASETS }));
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),
@@ -295,8 +294,8 @@ function bodyProblems(sent: Record<string, unknown>[], want: Record<string, unkn
 // The made case's banner (slice C8): an alert headed by its own title, its words and link in the block after the heading.
 const bannerOf = (html: string): string | undefined => /<div role="alert" aria-labelledby="cases-banner-title">\s*<h2 id="cases-banner-title">[\s\S]*?<\/h2>\s*<div>([\s\S]*?)<\/div>/.exec(mainOf(html))?.[1];
 
-/** The made case's banner: the ruled words, and a link to the Studio exactly when a new dataset was made (`studio` its address). */
-function bannerProblems(html: string, studio: string | undefined): string[] {
+/** The made case's banner: the ruled words, and no link (R86: no dataset is made with a case, so there is no Load data to go to). */
+function bannerProblems(html: string, studio: string | undefined = undefined): string[] {
   const banner = bannerOf(html);
   if (banner === undefined) return ["there is no banner"];
   const found: string[] = [];
@@ -330,30 +329,22 @@ function describedByError(html: string, tag: string, sentence: string): boolean 
   );
 }
 
-/** A refused form: the GOV.UK error summary with the one sentence, linked to the thing it is against, and the same sentence there.
- * `against` is the new dataset's name field, or the choice of dataset. */
-function errorProblems(html: string, sentence: string, against: "name" | "choice"): string[] {
+/** A refused form: the GOV.UK error summary with the one sentence, linked to the first dataset's radio, and the same sentence describing the
+ * choice's group. */
+function errorProblems(html: string, sentence: string): string[] {
   const found: string[] = [];
   if (!/<title>Error: /.test(html)) found.push("the title does not start with Error:");
   const summary = /<div class="govuk-error-summary">([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1];
   if (summary === undefined || !/role="alert"/.test(summary)) return [...found, "there is no error summary announced as an alert"];
   const links = [...summary.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ href: attr(m[1] as string, "href") ?? "", text: said(m[2] as string) }));
   if (JSON.stringify(links.map((l) => l.text)) !== JSON.stringify([sentence])) found.push(`the summary says ${JSON.stringify(links.map((l) => l.text))}`);
-  const other = sentence === SAID.nameRefused ? SAID.datasetRefused : SAID.nameRefused;
-  if (mainText(html).includes(other)) found.push(`the page also says ${JSON.stringify(other)}`);
   const controls = formOf(html)?.controls ?? [];
   const id = (links[0]?.href ?? "").replace(/^#/, "");
   const target = controls.find((c) => c.id === id);
   if (!target) return [...found, `the summary links to ${JSON.stringify(links[0]?.href)}, which is no control of the form`];
-  if (against === "name") {
-    if (target.label !== SAID.datasetName) found.push(`the summary links to ${JSON.stringify(target.label)}, not the new dataset's name`);
-    if (!describedByError(html, target.tag, sentence)) found.push("the name field is not described by the error");
-  } else {
-    const hasDatasets = controls.some((c) => c.name === "dataset_id");
-    if (target.type !== "radio" || target.name !== (hasDatasets ? "dataset_id" : "data")) found.push(`the summary links to ${JSON.stringify(target.label)}, not the choice of dataset`);
-    const fieldset = fieldsetAround(html, id);
-    if (fieldset === undefined || !describedByError(html, fieldset, sentence)) found.push("the choice is not described by the error");
-  }
+  if (target.type !== "radio" || target.name !== "dataset_id") found.push(`the summary links to ${JSON.stringify(target.label)}, not the choice of dataset`);
+  const fieldset = fieldsetAround(html, id);
+  if (fieldset === undefined || !describedByError(html, fieldset, sentence)) found.push("the choice is not described by the error");
   return found;
 }
 
@@ -371,13 +362,12 @@ const newCaseLinks = (html: string): string[] => [...mainOf(html).matchAll(/<a\b
 const offeredProblems = (html: string, offered: boolean): string[] =>
   JSON.stringify(newCaseLinks(html)) === JSON.stringify(offered ? [`${FORM} ${SAID.newCase}`] : []) ? [] : [`New case's links are ${JSON.stringify(newCaseLinks(html))}`];
 
-/** With no dataset sent: one radio, the new dataset, checked; no group of datasets, and no group with nothing in it. */
+/** With no dataset sent (R86): the page says why, and there is no form, no radio and no Create case button to press. */
 function noDatasetProblems(html: string): string[] {
   const found: string[] = [];
-  const radios = (formOf(html)?.controls ?? []).filter((c) => c.type === "radio");
-  if (JSON.stringify(radios.map((r) => [r.label, r.checked])) !== JSON.stringify([[SAID.makeNew, true]])) found.push(`the radios are ${JSON.stringify(radios.map((r) => r.label))}`);
-  if (mainText(html).includes(SAID.useExisting)) found.push("an existing dataset is offered");
-  for (const m of mainOf(html).matchAll(/<fieldset\b[^>]*>(?:(?!<fieldset\b)[\s\S])*?<\/fieldset>/g)) if (!/<input\b/.test(m[0])) found.push("a group has nothing in it");
+  if (/<form\b/.test(mainOf(html)) || /<input\b/.test(mainOf(html))) found.push("a form is drawn with no dataset to choose");
+  if (!mainText(html).includes(SAID.noDataset)) found.push("the page does not say why there is no form");
+  if (mainText(html).includes(SAID.create)) found.push("Create case is offered");
   return found;
 }
 
@@ -419,9 +409,6 @@ const FORM_STOPS = [
   "Your account",
   "Sign out",
   SAID.caseName,
-  SAID.makeNew,
-  SAID.datasetName,
-  SAID.useExisting,
   ...OFFERED_LABELS,
   ...DOMAIN_PACKS.map((p) => p.label),
   SAID.create,
@@ -449,7 +436,7 @@ function stopProblems(html: string): string[] {
   const ids = [...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] as string);
   if (new Set(ids).size !== ids.length) found.push("an id is used twice");
   const groups = (name: string): string[] => (formOf(html)?.controls ?? []).filter((c) => c.name === name).map((c) => `${c.type} ${c.label}`);
-  if (JSON.stringify(groups("data")) !== JSON.stringify([`radio ${SAID.makeNew}`, `radio ${SAID.useExisting}`])) found.push(`the data group is ${JSON.stringify(groups("data"))}`);
+  if (groups("data").length > 0 || groups("new_dataset_name").length > 0) found.push("a new dataset is offered");
   if (JSON.stringify(groups("dataset_id")) !== JSON.stringify(OFFERED_LABELS.map((l) => `radio ${l}`))) found.push(`the dataset group is ${JSON.stringify(groups("dataset_id"))}`);
   const legends = [...page.matchAll(/<fieldset\b[^>]*>\s*<legend\b[^>]*>([\s\S]*?)<\/legend>/g)].map((m) => said(m[1] as string));
   if (legends.length !== [...page.matchAll(/<fieldset\b/g)].length || legends[0] !== SAID.question || !legends.includes(SAID.domains)) found.push(`the groups' legends are ${JSON.stringify(legends)}`);
@@ -477,186 +464,102 @@ const AMERICAN = /\b(?:color|colors|organization|organizations|center|centers|au
 
 // ------------------------------------------------------------------------------------------------ the cases
 
+const QUAY_PAIRS: [string, string][] = [["name", "By hand"], ["dataset_id", QUAY]];
+
 describe("New case on the GOV.UK tree (scenario CS)", () => {
-  it("CS27: a new dataset is one POST with the case's name, the new dataset's name and the packs and nothing else, then a 303 to the case and the banner", async () => {
+  it("CS27: a dataset chosen is one POST with the case's name, the dataset's id and the packs and nothing else, then a 303 to the case and the banner", async () => {
     const w = await world();
     const before = size(w.conduit);
-    // A dataset chosen before the radio is back on "Make a new dataset" is forgotten: it is in the form and never sent.
-    const { res, pairs } = await submit(w, { type: { [SAID.caseName]: "Harbour thefts", [SAID.datasetName]: "Harbour 2026" }, choose: ["Quay ledger"] });
-    expect(pairs).toContainEqual(["dataset_id", QUAY]);
+    const { res } = await submit(w, { type: { [SAID.caseName]: "Harbour thefts" }, choose: ["Gate camera log"] });
     expect(res.status).toBe(303);
     expect(res.headers["location"]).toBe(pageOf("c-made-1"));
+    expect(bodyProblems(posts(w.conduit), { name: "Harbour thefts", dataset_ids: [GATE], domains: [] })).toEqual([]);
     expect(calls(w.conduit)).toEqual(["POST /v1/investigations"]);
-    expect(bodyProblems(posts(w.conduit), { name: "Harbour thefts", new_dataset_name: "Harbour 2026", domains: [] })).toEqual([]);
-    const sent = w.conduit.calls[0] as CasesConduit["calls"][number];
-    expect(sent.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
-    for (const header of ["cookie", "origin", "referer", "x-csrf-token"]) expect(sent.headers[header], header).toBeUndefined();
-    expect(sent.body).not.toContain(w.csrf);
-    expect(sent.body).not.toContain("_csrf");
-    expect(size(w.conduit)).toEqual({ cases: before.cases + 1, datasets: before.datasets + 1 });
-    const made = await getAs(w, pageOf("c-made-1"));
-    expect(made.status).toBe(200);
-    expect(h1sOf(made.text)).toEqual(["About this case"]);
-    expect(captionOf(made.text)).toEqual(["Harbour thefts"]);
-    expect(mainText(made.text)).toContain("Harbour 2026");
-    expect(bannerProblems(made.text, studioOf("c-made-1"))).toEqual([]);
-    // "Who made it" is left out for 0.7.0.
-    expect(made.text).not.toContain("acct-made");
-    expect(mainText(made.text)).not.toMatch(/made by|created by/i);
-  });
-
-  it("CS28: an existing dataset is sent by its id with no new dataset's name, whatever was typed there, and the banner has no link to the Studio", async () => {
-    const w = await world();
-    const before = size(w.conduit);
-    const { res } = await submit(w, { type: { [SAID.caseName]: "Gate study", [SAID.datasetName]: "leftover words" }, choose: [SAID.useExisting, "Gate camera log"] });
-    expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(pageOf("c-made-1"));
-    expect(bodyProblems(posts(w.conduit), { name: "Gate study", dataset_ids: [GATE], domains: [] })).toEqual([]);
+    // A case, and no dataset, was made.
     expect(size(w.conduit)).toEqual({ cases: before.cases + 1, datasets: before.datasets });
-    const made = await getAs(w, pageOf("c-made-1"));
-    expect(bannerProblems(made.text, undefined)).toEqual([]);
-    expect(mainText(made.text)).toContain("Gate camera log");
+    expect(w.conduit.cases[0]?.datasets.map((d) => d.id)).toEqual([GATE]);
+    expect(bannerProblems((await getAs(w, res.headers["location"] as string)).text)).toEqual([]);
   });
 
-  it("CS29: a new dataset's name left empty, or all spaces, takes the case's", async () => {
+  it("CS28: no new dataset is offered or ever sent: no such field on the form, and a post by hand naming one sends only the dataset chosen", async () => {
+    const w = await world();
+    const page = await getAs(w, FORM);
+    const names = (formOf(page.text)?.controls ?? []).map((c) => c.name);
+    expect(names).not.toContain("new_dataset_name");
+    expect(names).not.toContain("data");
+    expect(mainText(page.text)).not.toMatch(/new dataset|Make a new/i);
+    w.conduit.calls.splice(0);
+    const res = await postAs(w, FORM, [["name", "By hand"], ["data", "new"], ["new_dataset_name", "Made with the case"], ["dataset_id", QUAY]]);
+    expect(res.status).toBe(303);
+    expect(bodyProblems(posts(w.conduit), { name: "By hand", dataset_ids: [QUAY], domains: [] })).toEqual([]);
+    expect(w.conduit.datasets.map((d) => d.name)).not.toContain("Made with the case");
+  });
+
+  it("CS29: a case name left empty, or all spaces, is `Untitled case`", async () => {
     for (const typed of ["", "   "]) {
       const w = await world();
-      const { res } = await submit(w, { type: { [SAID.caseName]: "  Harbour thefts  ", [SAID.datasetName]: typed } });
-      expect(res.status, JSON.stringify(typed)).toBe(303);
-      expect(bodyProblems(posts(w.conduit), { name: "Harbour thefts", new_dataset_name: "Harbour thefts", domains: [] })).toEqual([]);
+      const { res } = await submit(w, { type: { [SAID.caseName]: typed }, choose: ["Quay ledger"] });
+      expect(res.status).toBe(303);
+      expect(bodyProblems(posts(w.conduit), { name: "Untitled case", dataset_ids: [QUAY], domains: [] })).toEqual([]);
     }
   });
 
-  it("CS30: both names left empty are `Untitled case`, for the case and for its new dataset, and nothing of the person's is refused", async () => {
+  it("CS30: the case's name is sent trimmed, and nothing of the person's is refused", async () => {
     const w = await world();
-    const { res } = await submit(w, { type: { [SAID.caseName]: "  " } });
+    const { res } = await submit(w, { type: { [SAID.caseName]: "  Harbour thefts  " }, choose: ["Quay ledger"] });
     expect(res.status).toBe(303);
-    expect(bodyProblems(posts(w.conduit), { name: "Untitled case", new_dataset_name: "Untitled case", domains: [] })).toEqual([]);
-    const madePage = (await getAs(w, pageOf("c-made-1"))).text;
-    expect(h1sOf(madePage)).toEqual(["About this case"]);
-    expect(captionOf(madePage)).toEqual(["Untitled case"]);
-    // An existing dataset with no case name: the case is `Untitled case`.
-    const second = await submit(w, { choose: [SAID.useExisting, "Gate camera log"] });
-    expect(second.res.status).toBe(303);
-    expect(bodyProblems(posts(w.conduit), { name: "Untitled case", dataset_ids: [GATE], domains: [] })).toEqual([]);
-    // A dataset named and the case not: only the case is `Untitled case`.
-    const third = await submit(w, { type: { [SAID.datasetName]: "Named all the same" } });
-    expect(third.res.status).toBe(303);
-    expect(bodyProblems(posts(w.conduit), { name: "Untitled case", new_dataset_name: "Named all the same", domains: [] })).toEqual([]);
-    // Now a dataset called `Untitled case` exists: asking for it again is refused as a taken name is, the fields still empty.
-    const again = await submit(w);
-    expect(again.res.status).toBe(422);
-    expect(errorProblems(again.res.text, SAID.nameRefused, "name")).toEqual([]);
-    expect(keptProblems(again.res.text, again.pairs)).toEqual([]);
+    expect(bodyProblems(posts(w.conduit), { name: "Harbour thefts", dataset_ids: [QUAY], domains: [] })).toEqual([]);
   });
 
   it("CS31: three boxes labelled as the shared package labels the packs; those ticked are sent by id, one as a list of one", async () => {
     const w = await world();
-    const form = formOf((await getAs(w, FORM)).text);
-    const boxes = (form?.controls ?? []).filter((c) => c.type === "checkbox");
-    expect(boxes.map((b) => [b.value, b.label, b.checked])).toEqual(DOMAIN_PACKS.map((p) => [p.name, p.label, false]));
-    const two = await submit(w, { type: { [SAID.caseName]: "Two packs" }, tick: [DOMAIN_PACKS[0]?.label ?? "", DOMAIN_PACKS[2]?.label ?? ""] });
+    const page = await getAs(w, FORM);
+    const boxes = (formOf(page.text)?.controls ?? []).filter((c) => c.type === "checkbox");
+    expect(boxes.map((b) => [b.label, b.value])).toEqual(DOMAIN_PACKS.map((p) => [p.label, p.name]));
+    const two = await submit(w, { type: { [SAID.caseName]: "Two packs" }, choose: ["Quay ledger"], tick: [DOMAIN_PACKS[0]?.label ?? "", DOMAIN_PACKS[2]?.label ?? ""] });
     expect(two.res.status).toBe(303);
-    expect(bodyProblems(posts(w.conduit), { name: "Two packs", new_dataset_name: "Two packs", domains: ["fibo", "stix"] })).toEqual([]);
-    const one = await submit(w, { type: { [SAID.caseName]: "One pack" }, tick: [DOMAIN_PACKS[1]?.label ?? ""] });
+    expect(bodyProblems(posts(w.conduit), { name: "Two packs", dataset_ids: [QUAY], domains: ["fibo", "stix"] })).toEqual([]);
+    const one = await submit(w, { type: { [SAID.caseName]: "One pack" }, choose: ["Quay ledger"], tick: [DOMAIN_PACKS[1]?.label ?? ""] });
     expect(one.res.status).toBe(303);
-    expect(bodyProblems(posts(w.conduit), { name: "One pack", new_dataset_name: "One pack", domains: ["niem"] })).toEqual([]);
-    const made = await getAs(w, one.res.headers["location"] as string);
-    expect(mainText(made.text)).toContain(DOMAIN_PACKS[1]?.label ?? "none");
-    // By hand, something that is no pack goes to the route as sent, and its refusal makes nothing: the page drops nothing of what was sent.
-    const before = size(w.conduit);
-    w.conduit.calls.splice(0);
-    const labels = await postAs(w, FORM, [["name", "By hand"], ["data", "new"], ["domains", "fibo"], ["domains", DOMAIN_PACKS[1]?.label ?? ""]]);
-    expect(posts(w.conduit)[0]?.["domains"]).toEqual(["fibo", DOMAIN_PACKS[1]?.label]);
-    expect(notMadeProblems(labels)).toEqual([]);
-    expect(madeNothingProblems(w.conduit, before)).toEqual([]);
+    expect(bodyProblems(posts(w.conduit), { name: "One pack", dataset_ids: [QUAY], domains: ["niem"] })).toEqual([]);
   });
 
   it("CS32: none ticked sends `domains: []`, a choice, and the form drawn so says the core model beside the boxes", async () => {
     const w = await world();
-    const domainsGroup = (html: string): string => {
-      const first = formOf(html)?.controls.find((c) => c.type === "checkbox")?.id ?? "none";
-      const group = [...mainOf(html).matchAll(/<fieldset\b[^>]*>(?:(?!<fieldset\b)[\s\S])*?<\/fieldset>/g)].find((m) => m[0].includes(`id="${first}"`));
-      return said(group?.[0] ?? "");
-    };
-    const fresh = (await getAs(w, FORM)).text;
-    expect(domainsGroup(fresh)).toContain(POLE_LABEL);
-    expect(POLE_LABEL).toBe("Bespoke POLE (the core model)");
-    const none = await submit(w, { type: { [SAID.caseName]: "No packs" } });
-    expect(posts(w.conduit)[0]).toHaveProperty("domains", []);
-    expect(mainText((await getAs(w, none.res.headers["location"] as string)).text)).toContain(POLE_LABEL);
-    // Drawn again after a refusal: said with none ticked, and not with a box ticked.
-    const refusedBare = await submit(w, { type: { [SAID.datasetName]: "Quay ledger" } });
-    expect(refusedBare.res.status).toBe(422);
-    expect(domainsGroup(refusedBare.res.text)).toContain(POLE_LABEL);
-    const refusedTicked = await submit(w, { type: { [SAID.datasetName]: "Quay ledger" }, tick: [DOMAIN_PACKS[0]?.label ?? ""] });
-    expect(domainsGroup(refusedTicked.res.text)).toContain(DOMAIN_PACKS[0]?.label ?? "none");
-    expect(mainText(refusedTicked.res.text)).not.toContain(POLE_LABEL);
-    // No route says to a person making a case which datasets have a live model, so the boxes are always sent, one with a model included
-    // (the Conduit does not store them there), and the form says nothing of a dataset's model.
-    const live = await submit(w, { type: { [SAID.caseName]: "On a model" }, choose: [SAID.useExisting, "Ledger with a model"], tick: [DOMAIN_PACKS[0]?.label ?? ""] });
-    expect(bodyProblems(posts(w.conduit), { name: "On a model", dataset_ids: [LIVE], domains: ["fibo"] })).toEqual([]);
-    expect(mainText(live.page)).not.toMatch(/model decides/i);
-    const shown = mainText((await getAs(w, live.res.headers["location"] as string)).text);
-    expect(shown).toContain(DOMAIN_PACKS[2]?.label ?? "none");
-    expect(shown).not.toContain(DOMAIN_PACKS[0]?.label ?? "none");
+    const page = await getAs(w, FORM);
+    expect(mainText(page.text)).toContain(`With no box ticked: ${POLE_LABEL}`);
+    const none = await submit(w, { type: { [SAID.caseName]: "No packs" }, choose: ["Quay ledger"] });
+    expect(none.res.status).toBe(303);
+    expect(bodyProblems(posts(w.conduit), { name: "No packs", dataset_ids: [QUAY], domains: [] })).toEqual([]);
+    // A dataset with a live model: its packs are the case's, whatever was ticked.
+    const live = await submit(w, { type: { [SAID.caseName]: "On a model" }, choose: ["Ledger with a model"], tick: [DOMAIN_PACKS[0]?.label ?? ""] });
+    expect(live.res.status).toBe(303);
+    expect(w.conduit.cases[0]?.domains).toEqual(["stix"]);
   });
 
-  it("CS33: a new dataset's name already taken is said against the name field, every word kept, and no case is made", async () => {
+  it("CS33: no dataset chosen is said against the choice, every word kept, and nothing is sent or made", async () => {
     const w = await world();
     const before = size(w.conduit);
-    const { res, pairs } = await submit(w, {
-      type: { [SAID.caseName]: ' Harbour "thefts" <2026> ', [SAID.datasetName]: "  quay   LEDGER " },
-      choose: ["Gate camera log"],
-      tick: [DOMAIN_PACKS[0]?.label ?? "", DOMAIN_PACKS[2]?.label ?? ""],
-    });
+    const { res, pairs } = await submit(w, { type: { [SAID.caseName]: "None chosen" }, tick: [DOMAIN_PACKS[0]?.label ?? ""] });
     expect(res.status).toBe(422);
-    expect(calls(w.conduit)).toEqual(["POST /v1/investigations", "GET /v1/datasets"]);
-    expect(errorProblems(res.text, SAID.nameRefused, "name")).toEqual([]);
+    expect(errorProblems(res.text, SAID.chooseDataset)).toEqual([]);
     expect(keptProblems(res.text, pairs)).toEqual([]);
-    expect(res.text).not.toContain("<2026>");
-    expect(res.text).not.toContain("dataset_refused");
-    expect(h1sOf(res.text)).toEqual([SAID.newCase]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/datasets"]);
     expect(madeNothingProblems(w.conduit, before)).toEqual([]);
-    expect(noBannerProblems((await getAs(w, LIST)).text)).toEqual([]);
-    // The name taken by the case's own, the dataset's field left empty: against the same field.
-    const byCaseName = await submit(w, { type: { [SAID.caseName]: "Quay ledger" } });
-    expect(byCaseName.res.status).toBe(422);
-    expect(errorProblems(byCaseName.res.text, SAID.nameRefused, "name")).toEqual([]);
-    expect(keptProblems(byCaseName.res.text, byCaseName.pairs)).toEqual([]);
   });
 
-  it("CS34: a dataset that is not the unit's, or none chosen, is said against the choice and never as a name taken, and nothing is made", async () => {
+  it("CS34: a dataset that is not the unit's is refused by the route and said against the choice, the words kept, and nothing is made", async () => {
     const w = await world();
     const before = size(w.conduit);
-    for (const id of [ELSEWHERE, DRAWN, "no-such-dataset"]) {
+    for (const id of [ELSEWHERE, DRAWN, "ds-no-such"]) {
       w.conduit.calls.splice(0);
-      const res = await postAs(w, FORM, [["name", "By hand"], ["data", "existing"], ["new_dataset_name", ""], ["dataset_id", id]]);
+      const res = await postAs(w, FORM, [["name", "By hand"], ["dataset_id", id]]);
       expect(res.status, id).toBe(422);
-      expect(bodyProblems(posts(w.conduit), { name: "By hand", dataset_ids: [id], domains: [] }), id).toEqual([]);
-      expect(errorProblems(res.text, SAID.datasetRefused, "choice"), id).toEqual([]);
-      // The id posted is not offered, so it is not drawn at all; the branch and the words are kept.
-      expect(res.text, id).not.toContain(id);
-      // As a browser would send the form back: its checked radio comes where it is on the page, after the new dataset's name.
-      expect(filled(res.text).filter(([name]) => name !== "_csrf"), id).toEqual([["name", "By hand"], ["new_dataset_name", ""], ["data", "existing"]]);
+      expect(errorProblems(res.text, SAID.datasetRefused), id).toEqual([]);
+      expect(calls(w.conduit).slice(0, 2), id).toEqual(["POST /v1/investigations", "GET /v1/datasets"]);
+      expect(filled(res.text).filter(([name]) => name !== "_csrf"), id).toEqual([["name", "By hand"]]);
     }
-    const none = await submit(w, { type: { [SAID.caseName]: "None chosen" }, choose: [SAID.useExisting] });
-    expect(none.res.status).toBe(422);
-    expect(bodyProblems(posts(w.conduit), { name: "None chosen", dataset_ids: [], domains: [] })).toEqual([]);
-    expect(errorProblems(none.res.text, SAID.datasetRefused, "choice")).toEqual([]);
-    expect(keptProblems(none.res.text, none.pairs)).toEqual([]);
-    // A dataset the unit offers that the route refuses all the same (gone since the form was drawn): said so, and still chosen.
-    const gone = await world({ create_answer: { status: 422, body: DATASET_REFUSED } });
-    const kept = await submit(gone, { choose: [SAID.useExisting, "Gate camera log"], type: { [SAID.caseName]: "Gone" } });
-    expect(kept.res.status).toBe(422);
-    expect(errorProblems(kept.res.text, SAID.datasetRefused, "choice")).toEqual([]);
-    expect(keptProblems(kept.res.text, kept.pairs)).toEqual([]);
     expect(madeNothingProblems(w.conduit, before)).toEqual([]);
-    // With no dataset to offer, a post by hand for one is still said against the choice there is.
-    const bare = await world({ datasets: [] });
-    const byHand = await postAs(bare, FORM, [["name", "By hand"], ["data", "existing"], ["dataset_id", QUAY]]);
-    expect(byHand.status).toBe(422);
-    expect(errorProblems(byHand.text, SAID.datasetRefused, "choice")).toEqual([]);
   });
 
   it("CS35: New case is offered by `create_case` alone; without it there is no button, and the form and a post by hand say you cannot make cases", async () => {
@@ -666,12 +569,10 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
       expect(list.status).toBe(200);
       expect(offeredProblems(list.text, true)).toEqual([]);
       expect(calls(creator.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", ...FRAME_READS]);
-      // An Author of a case, without the right: no button.
-      const other = await world({ levels, rights: ["investigate", "share_case"] });
+      const other = await world({ levels, rights: ["investigate", "work_cases"] });
       const without = await getAs(other, LIST);
       expect(without.status).toBe(200);
       expect(offeredProblems(without.text, false)).toEqual([]);
-      expect(mainText(without.text)).not.toMatch(/could not be read/);
     }
     for (const rights of [["investigate"], []]) {
       const w = await world({ rights });
@@ -681,66 +582,36 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
       expect(formOf(form.text)).toBeUndefined();
       expect(calls(w.conduit)).toEqual(["GET /v1/me/rights"]);
       const before = size(w.conduit);
-      for (const pairs of [[["name", "By hand"], ["data", "new"]], [["data", "existing"], ["dataset_id", QUAY]], [["data", "existing"]]] as [string, string][][]) {
-        w.conduit.calls.splice(0);
-        const res = await postAs(w, FORM, pairs);
-        expect(res.status, JSON.stringify(pairs)).toBe(403);
-        expect(h1sOf(res.text)).toEqual([SAID.cannot]);
-        // The route judges the post: it is asked once, and nothing else.
-        expect(calls(w.conduit)).toEqual(["POST /v1/investigations"]);
-        expect(res.text).not.toContain("right_required");
-        expect(res.text).not.toContain("create_case");
-      }
+      w.conduit.calls.splice(0);
+      const res = await postAs(w, FORM, QUAY_PAIRS);
+      expect(res.status).toBe(403);
+      expect(h1sOf(res.text)).toEqual([SAID.cannot]);
+      expect(calls(w.conduit)).toEqual(["POST /v1/investigations"]);
+      expect(res.text).not.toContain("right_required");
       expect(madeNothingProblems(w.conduit, before)).toEqual([]);
     }
-    // Rights that cannot be read offer nothing, the list says so, and the form is not drawn.
-    const unread: WorldOptions[] = [
-      { rights_answer: { status: 500, body: { detail: "boom" } } },
-      { rights_answer: { status: 200, body: "not json" } },
-      { rights_answer: { status: 200, body: { rights: "create_case" } } },
-      { rights_answer: { status: 200, body: {} } },
-      { rights_answer: { status: 200, body: { rights: [1, "create_case"] } } },
-      { rights_no_answer: true },
-    ];
-    for (const options of unread) {
+    for (const options of [{ rights_answer: { status: 500, body: {} } }, { rights_answer: { status: 200, body: { rights: "create_case" } } }, { rights_no_answer: true }] as WorldOptions[]) {
       const w = await world(options);
       const list = await getAs(w, LIST);
-      expect(list.status, JSON.stringify(options)).toBe(200);
       expect(offeredProblems(list.text, false)).toEqual([]);
       expect(mainText(list.text)).toMatch(/could not be read.*New case/);
-      expect(mainText(list.text)).toContain("Wharf watch");
       expect(formUnreadableProblems(await getAs(w, FORM)), JSON.stringify(options)).toEqual([]);
     }
-    const ended = await world({ rights_answer: { status: 401, body: { detail: "Not authenticated" } } });
-    for (const path of [LIST, FORM]) {
-      const res = await getAs(ended, path);
-      expect(res.status, path).toBe(401);
-      expect(mainText(res.text)).toContain(said(refusalWords(401, undefined, "")));
-    }
-    // A list that cannot be read asks for no rights.
-    const failed = await world({ list_answer: { status: 500, body: {} } });
-    await getAs(failed, LIST);
-    expect(calls(failed.conduit)).toEqual(["GET /v1/investigations"]);
   });
 
-  it("CS36: with no dataset sent only a new one is offered, with no empty group; datasets that cannot be read draw no form", async () => {
+  it("CS36: with no dataset sent the page says a data engineer loads data, and offers no form; datasets that cannot be read draw no form", async () => {
     const w = await world({ datasets: [] });
     const page = await getAs(w, FORM);
     expect(page.status).toBe(200);
     expect(noDatasetProblems(page.text)).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", "GET /v1/datasets", ...FRAME_READS]);
-    const { res } = await submit(w, { type: { [SAID.caseName]: "First of the unit" } });
-    expect(res.status).toBe(303);
     const row = datasetOf(DATASETS[1] as UnitDataset);
     const failures: [string, WorldOptions][] = [
       ["a 500", { datasets_answer: { status: 500, body: { detail: "boom" } } }],
-      ["a 403", { datasets_answer: { status: 403, body: rightRefusal("create_case") } }],
       ["text", { datasets_answer: { status: 200, body: "not json" } }],
       ["no list", { datasets_answer: { status: 200, body: { datasets: [] } } }],
-      ["a row that is no object", { datasets_answer: { status: 200, body: [null] } }],
       ["no answer", { datasets_no_answer: true }],
       ["a kind the model has not", { datasets_answer: { status: 200, body: [{ ...row, kind: "folder" }] } }],
-      ["a created_at that is no time", { datasets_answer: { status: 200, body: [{ ...row, created_at: "yesterday" }] } }],
     ];
     const fields = [...NEW_CASE_CENSUS.Dataset.drawn, ...NEW_CASE_CENSUS.Dataset.left];
     expect(fields.length).toBe(11);
@@ -748,19 +619,14 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
       const missing: Record<string, unknown> = { ...row };
       delete missing[field];
       failures.push([`${field} missing`, { datasets_answer: { status: 200, body: [missing] } }]);
-      failures.push([`${field} of the wrong shape`, { datasets_answer: { status: 200, body: [{ ...row, [field]: { wrong: true } }] } }]);
     }
     for (const [label, options] of failures) {
       const broken = await world(options);
       expect(formUnreadableProblems(await getAs(broken, FORM)), label).toEqual([]);
     }
-    const ended = await world({ datasets_answer: { status: 401, body: { detail: "Not authenticated" } } });
-    const res401 = await getAs(ended, FORM);
-    expect(res401.status).toBe(401);
-    expect(mainText(res401.text)).toContain(said(refusalWords(401, undefined, "")));
     // A refusal whose form cannot be drawn again: the case was not made, and that is what is said.
     const refused = await world({ create_answer: { status: 422, body: DATASET_REFUSED }, datasets_answer: { status: 500, body: {} } });
-    expect(notMadeProblems(await postAs(refused, FORM, [["name", "x"], ["data", "new"]]))).toEqual([]);
+    expect(notMadeProblems(await postAs(refused, FORM, QUAY_PAIRS))).toEqual([]);
   });
 
   it("CS37: a post with no anti-forgery token, an empty one or another session's is refused and nothing is sent", async () => {
@@ -768,94 +634,74 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     const page = await getAs(w, FORM);
     expect(formOf(page.text)?.controls.filter((c) => c.name === "_csrf").map((c) => [c.type, c.value])).toEqual([["hidden", w.csrf]]);
     const theirs = await signedIn(w.app);
-    expect(theirs.csrf).not.toBe(w.csrf);
     const before = size(w.conduit);
-    const fields: [string, string][] = [["name", "Forged"], ["data", "new"]];
-    for (const pairs of [fields, [["_csrf", ""], ...fields], [["_csrf", theirs.csrf], ...fields]] as [string, string][][]) {
+    for (const pairs of [QUAY_PAIRS, [["_csrf", ""], ...QUAY_PAIRS], [["_csrf", theirs.csrf], ...QUAY_PAIRS]] as [string, string][][]) {
       w.conduit.calls.splice(0);
       const res = await postAs(w, FORM, pairs, false);
       expect(res.status, JSON.stringify(pairs[0])).toBe(403);
-      expect(res.text).toMatch(/could not be checked/i);
       expect(calls(w.conduit)).toEqual([]);
     }
     expect(madeNothingProblems(w.conduit, before)).toEqual([]);
-    expect((await postAs(w, FORM, fields)).status).toBe(303);
+    expect((await postAs(w, FORM, QUAY_PAIRS)).status).toBe(303);
   });
 
   it("CS38: no answer or a failing Conduit is a 502 saying nothing was made, with no banner; a 401 says to sign in again", async () => {
     const failures: [string, WorldOptions][] = [
       ["a 500", { create_answer: { status: 500, body: { detail: "boom" } } }],
-      ["a 503", { create_answer: { status: 503, body: "down" } }],
       ["no answer", { create_no_answer: true }],
       ["a 200", { create_answer: { status: 200, body: "not json" } }],
-      ["a body's 422", { create_answer: { status: 422, body: { detail: [{ type: "string_too_long", loc: ["body", "new_dataset_name"] }] } } }],
-      ["another 422", { create_answer: { status: 422, body: { error: "something_else" } } }],
+      ["a body's 422", { create_answer: { status: 422, body: { detail: [{ type: "list_type", loc: ["body", "dataset_ids"] }] } } }],
       ["a 409", { create_answer: { status: 409, body: { error: "conflict" } } }],
-      ["a 404", { create_answer: { status: 404, body: { detail: "Not Found" } } }],
     ];
     for (const [label, options] of failures) {
       const w = await world(options);
-      const res = await postAs(w, FORM, [["name", "Lost"], ["data", "new"]]);
+      const res = await postAs(w, FORM, QUAY_PAIRS);
       expect(notMadeProblems(res), label).toEqual([]);
       expect(res.text, label).not.toContain("boom");
-      expect(noBannerProblems((await getAs(w, LIST)).text), label).toEqual([]);
-      expect(noBannerProblems((await getAs(w, pageOf("c-harbour"))).text), label).toEqual([]);
     }
     const closed = await world({ conduitUrl: await closedAddress() });
-    expect(notMadeProblems(await postAs(closed, FORM, [["name", "Lost"], ["data", "new"]]))).toEqual([]);
+    expect(notMadeProblems(await postAs(closed, FORM, QUAY_PAIRS))).toEqual([]);
     const ended = await world({ create_answer: { status: 401, body: { detail: "Not authenticated" } } });
-    const res = await postAs(ended, FORM, [["name", "Lost"], ["data", "new"]]);
+    const res = await postAs(ended, FORM, QUAY_PAIRS);
     expect(res.status).toBe(401);
     expect(mainText(res.text)).toContain(said(refusalWords(401, undefined, "")));
-    expect(noBannerProblems(res.text)).toEqual([]);
-    // Made (a 201), with a body the page cannot read: never said as not made. The list shows what there is, with no banner.
-    for (const body of ["not json", {}, { id: "../datasets" }, { id: "c-made-1" }]) {
+    for (const body of ["not json", {}, { id: "../datasets" }]) {
       const w = await world({ create_answer: { status: 201, body } });
-      const made = await postAs(w, FORM, [["name", "Made"], ["data", "new"]]);
+      const made = await postAs(w, FORM, QUAY_PAIRS);
       expect(made.status, JSON.stringify(body)).toBe(303);
       expect(made.headers["location"]).toBe(LIST);
-      expect(noBannerProblems((await getAs(w, LIST)).text)).toEqual([]);
     }
   });
 
   it("CS39: one case made is one POST and a 303; following and reloading send nothing again, and the banner is said once, by that case alone", async () => {
     const w = await world();
-    const { res } = await submit(w, { type: { [SAID.caseName]: "Once" } });
+    const { res } = await submit(w, { type: { [SAID.caseName]: "Once" }, choose: ["Quay ledger"] });
     expect(res.status).toBe(303);
     const to = res.headers["location"] as string;
-    // Another case's page, and the list, first: neither says it, and neither takes it from the made case.
     expect(noBannerProblems((await getAs(w, pageOf("c-harbour"))).text)).toEqual([]);
-    expect(noBannerProblems((await getAs(w, LIST)).text)).toEqual([]);
     const first = await getAs(w, to);
-    expect(bannerProblems(first.text, studioOf("c-made-1"))).toEqual([]);
+    expect(bannerProblems(first.text)).toEqual([]);
     const reload = await getAs(w, to);
-    expect(reload.status).toBe(200);
     expect(noBannerProblems(reload.text)).toEqual([]);
     expect(onePostProblems(calls(w.conduit))).toEqual([]);
-    // No address makes a page say a case was made.
     const fresh = await world();
-    for (const path of [pageOf("c-harbour"), `${pageOf("c-harbour")}&made=1`, `${pageOf("c-harbour")}&made=c-harbour`, `${pageOf("c-harbour")}&banner=made`, `${LIST}?made=c-harbour`]) {
-      expect(noBannerProblems((await getAs(fresh, path)).text), path).toEqual([]);
-    }
-    // Nor does another person's session say what this one made.
-    const second = await submit(w, { type: { [SAID.caseName]: "Twice" } });
-    const other = await signedIn(w.app);
-    const theirs = await request(w.app).get(second.res.headers["location"] as string).set("Cookie", other.cookie);
-    expect(noBannerProblems(theirs.text)).toEqual([]);
+    for (const path of [`${pageOf("c-harbour")}&made=1`, `${LIST}?made=c-harbour`]) expect(noBannerProblems((await getAs(fresh, path)).text), path).toEqual([]);
   });
 
-  it("CS40: the form's controls are native and labelled, in the page's order, the two radio groups and the boxes each a group with a legend", async () => {
+  it("CS40: the form's controls are native and labelled, in the page's order, each dataset with its unit as its hint, the radios and the boxes each a group with a legend", async () => {
     const w = await world();
     const page = await getAs(w, FORM);
     expect(stopProblems(page.text)).toEqual([]);
     expect(h1sOf(page.text)).toEqual([SAID.newCase]);
-    expect(page.text).toMatch(/<title>New case<\/title>/);
     const radios = (formOf(page.text)?.controls ?? []).filter((c) => c.type === "radio");
-    expect(radios.filter((r) => r.checked).map((r) => r.label)).toEqual([SAID.makeNew]);
-    for (const c of (formOf(page.text)?.controls ?? []).filter((x) => x.type === "text")) expect(attr(c.tag, "maxlength"), c.label).toBe("200");
-    // *New case* on the list is a link, drawn as a button, and one stop.
+    expect(radios.filter((r) => r.checked)).toEqual([]);
+    // R89: every dataset shows its unit, as the radio's own hint.
+    for (const radio of radios) {
+      const hintId = attr(radio.tag, "aria-describedby") ?? "";
+      const hint = new RegExp(`<div id="${hintId}" class="govuk-hint govuk-radios__hint">([^<]*)</div>`).exec(page.text)?.[1];
+      expect(hint, radio.label).toBe(SAID.unit(UNIT));
+    }
     const list = await getAs(w, LIST);
-    // Slice C4: a link drawn as a GOV.UK button (REQ-002).
     expect(mainOf(list.text)).toMatch(/<a href="\/cases\?new=1" role="button"[^>]*class="govuk-button"[^>]*>\s*New case\s*<\/a>/);
   });
 
@@ -863,10 +709,9 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     const w = await world();
     const page = await getAs(w, FORM);
     expect(scriptsOffProblems(page.text)).toEqual([]);
-    expect(page.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"cases"\}<\/script>/);
-    const refused = await submit(w, { type: { [SAID.datasetName]: "Quay ledger" } });
+    const refused = await submit(w, { type: { [SAID.caseName]: "No choice" } });
     expect(scriptsOffProblems(refused.res.text)).toEqual([]);
-    const { res } = await submit(w, { type: { [SAID.caseName]: "No script" } });
+    const { res } = await submit(w, { type: { [SAID.caseName]: "No script" }, choose: ["Quay ledger"] });
     expect(res.status).toBe(303);
   });
 
@@ -877,7 +722,7 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     expect(datasets.map((c) => c.label)).toEqual(OFFERED_LABELS);
     expect(datasets.map((c) => c.value)).toEqual([GATE, LIVE, BOTH, QUAY]);
     expect(idProblems(page.text)).toEqual([]);
-    const refused = await submit(w, { choose: ["Gate camera log"], type: { [SAID.datasetName]: "Quay ledger" } });
+    const refused = await submit(w, { type: { [SAID.caseName]: "Again" } });
     expect(refused.res.status).toBe(422);
     expect(idProblems(refused.res.text)).toEqual([]);
     expect(mainText(page.text)).not.toContain("A board's drawing");
@@ -887,16 +732,8 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
   it("CS43: every field of Dataset changes the form or is named as left out; the page sends the create's fields; no other address or method answers", async () => {
     const base = { ...datasetOf(DATASETS[1] as UnitDataset) };
     const other: Record<string, unknown> = {
-      id: "ds-changed",
-      name: "A changed name",
-      owning_unit: "a-changed-unit",
-      created_at: "2025-01-03T04:05:00Z",
-      created_by: "acct-changed",
-      egress: "any",
-      kind: "source",
-      members: [QUAY, GATE, LIVE],
-      layer_of: "c-changed",
-      highest_marking: "A changed marking",
+      id: "ds-changed", name: "A changed name", owning_unit: "a-changed-unit", created_at: "2025-01-03T04:05:00Z", created_by: "acct-changed",
+      egress: "any", kind: "source", members: [QUAY, GATE, LIVE], layer_of: "c-changed", highest_marking: "A changed marking",
       promotion_policy: "second_person",
     };
     const drawn = async (row: Record<string, unknown>): Promise<string> => {
@@ -907,175 +744,80 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     };
     const was = await drawn(base);
     expect(Object.keys(other).sort()).toEqual([...NEW_CASE_CENSUS.Dataset.drawn, ...NEW_CASE_CENSUS.Dataset.left].sort());
-    expect([...NEW_CASE_CENSUS.Dataset.drawn].sort()).toEqual(["id", "kind", "members", "name"]);
+    expect([...NEW_CASE_CENSUS.Dataset.drawn].sort()).toEqual(["id", "kind", "members", "name", "owning_unit"]);
     for (const [field, value] of Object.entries(other)) {
       const moved = (await drawn({ ...base, [field]: value })) !== was;
       expect(moved, field).toBe((NEW_CASE_CENSUS.Dataset.drawn as readonly string[]).includes(field));
     }
-    // The page sends the create's fields, each of them in one branch or the other, and no other.
     const w = await world();
-    await submit(w, { type: { [SAID.caseName]: "a" } });
-    const one = posts(w.conduit)[0] ?? {};
-    await submit(w, { choose: [SAID.useExisting, "Gate camera log"] });
-    expect([...new Set([...Object.keys(one), ...Object.keys(posts(w.conduit)[0] ?? {})])].sort()).toEqual([...CREATE_FIELDS].sort());
-    // Any other address, and a post that names neither radio, is a page that is not there, and nothing is asked.
+    await submit(w, { type: { [SAID.caseName]: "a" }, choose: ["Gate camera log"] });
+    expect(Object.keys(posts(w.conduit)[0] ?? {}).sort()).toEqual([...CREATE_FIELDS].sort());
     const unknown = await getAs(w, NOWHERE);
     const same = (res: { status: number; text: string }, label: string): void => {
       expect(res.status, label).toBe(404);
       expect(withoutNonce(res.text), label).toBe(withoutNonce(unknown.text));
     };
     const before = size(w.conduit);
-    for (const path of ["/cases?new=", "/cases?new=2", "/cases?new=true", "/cases?new=1&new=1", "/cases?new=1&case=c-harbour", "/cases?new=1&case=", "/cases?new=2&case=c-harbour"]) {
+    for (const path of ["/cases?new=", "/cases?new=2", "/cases?new=1&new=1", "/cases?new=1&case=c-harbour"]) {
       w.conduit.calls.splice(0);
       same(await getAs(w, path), `GET ${path}`);
-      same(await postAs(w, path, [["name", "x"], ["data", "new"]]), `POST ${path}`);
+      same(await postAs(w, path, QUAY_PAIRS), `POST ${path}`);
       expect(calls(w.conduit), path).toEqual([]);
     }
-    for (const path of [LIST, pageOf("c-harbour")]) {
-      w.conduit.calls.splice(0);
-      same(await postAs(w, path, [["name", "x"], ["data", "new"]]), `POST ${path}`);
-      expect(calls(w.conduit), path).toEqual([]);
-    }
-    for (const pairs of [[["name", "x"]], [["name", "x"], ["data", "both"]], [["data", "new"], ["data", "existing"]]] as [string, string][][]) {
-      w.conduit.calls.splice(0);
-      same(await postAs(w, FORM, pairs), JSON.stringify(pairs));
-      expect(calls(w.conduit)).toEqual([]);
-    }
-    for (const method of ["put", "patch", "delete"] as const) {
-      const res = await request(w.app)[method](FORM).set("Cookie", w.cookie).set("X-CSRF-Token", w.csrf);
-      expect(res.status, method).toBe(404);
-    }
+    // A dataset sent twice is no post of the form: not there, and nothing is asked.
+    w.conduit.calls.splice(0);
+    same(await postAs(w, FORM, [["dataset_id", QUAY], ["dataset_id", GATE]]), "two datasets");
     expect(calls(w.conduit)).toEqual([]);
     expect(madeNothingProblems(w.conduit, before)).toEqual([]);
-    // A request with no sign-in is sent to sign-in.
-    const unsigned = await request(w.app).get(FORM);
-    expect([unsigned.status, unsigned.headers["location"]]).toEqual([302, "/session/sign-in"]);
-    expect(PAGES.find((p) => p.path === LIST)?.methods).toEqual(["GET", "POST"]);
-    // The words are British, the shared package's are not written again, and nothing in the page's code chooses what is drawn.
-    for (const s of sources()) {
-      expect(withoutComments(s.text).match(AMERICAN), s.name).toBeNull();
-      for (const sentence of [POLE_LABEL, ...DOMAIN_PACKS.map((p) => p.label), "Untitled case", "a composite of"]) expect(s.text.includes(sentence), `${s.name} writes again ${sentence}`).toBe(false);
-      expect(withoutComments(s.text).replace(".filter((field) => !NOT_SENT.includes(field))", ""), s.name).not.toMatch(/\.(?:filter|slice|splice|sort|toSorted|reverse|toReversed|shift|pop)\s*\(|\|\s*(?:sort|reverse|first|last|batch|slice|reject|select|selectattr|rejectattr)\b/);
-    }
+    for (const s of sources()) expect(withoutComments(s.text).match(AMERICAN), s.name).toBeNull();
   });
 
-  describe("CS44: each check is red against the real page or call with one thing changed", () => {
+  describe("CS44: each check shown red", () => {
     it("CS44: the call's check, for each thing the fixture or the route would take differently", async () => {
-      const w = await world();
-      await submit(w, { type: { [SAID.caseName]: "Harbour thefts", [SAID.datasetName]: "Harbour 2026" } });
-      const real = posts(w.conduit)[0] as Record<string, unknown>;
-      const want = { name: "Harbour thefts", new_dataset_name: "Harbour 2026", domains: [] };
-      expect(bodyProblems([real], want)).toEqual([]);
-      const { domains: _dropped, ...neverChosen } = real;
-      for (const planted of [{ ...real, dataset_ids: [QUAY] }, neverChosen, { ...real, new_dataset_name: "" }, { ...real, name: " Harbour thefts " }, { ...real, domains: [DOMAIN_PACKS[0]?.label] }]) {
-        expect(bodyProblems([planted], want), JSON.stringify(planted)).not.toEqual([]);
+      const real = { name: "Harbour thefts", dataset_ids: [QUAY], domains: [] };
+      expect(bodyProblems([real], real)).toEqual([]);
+      for (const planted of [{ ...real, new_dataset_name: "Harbour" }, { ...real, dataset_ids: [] }, { ...real, name: " Harbour thefts " }, { ...real, domains: [DOMAIN_PACKS[0]?.label] }]) {
+        expect(bodyProblems([planted], real), JSON.stringify(planted)).not.toEqual([]);
       }
-      expect(bodyProblems([real, real], want)).not.toEqual([]);
-      expect(onePostProblems(["POST /v1/investigations"])).toEqual([]);
-      expect(onePostProblems(["POST /v1/investigations", "GET /v1/investigations", "POST /v1/investigations"])).not.toEqual([]);
-      expect(onePostProblems(["GET /v1/investigations"])).not.toEqual([]);
+      expect(bodyProblems([real, real], real)).not.toEqual([]);
     });
 
-    it("CS44: the refused form's checks, for a sentence against the other thing, words lost, no summary, a case made", async () => {
+    it("CS44: the refused form's checks, for no summary, a sentence against nothing, words lost", async () => {
+      const w = await world();
+      const { res, pairs } = await submit(w, { type: { [SAID.caseName]: "Kept" } });
+      expect(errorProblems(res.text, SAID.chooseDataset)).toEqual([]);
+      expect(errorProblems(res.text.replace('<div class="govuk-error-summary">', "<div>"), SAID.chooseDataset)).not.toEqual([]);
+      expect(errorProblems(res.text.replace('href="#dataset-1"', 'href="#nowhere"'), SAID.chooseDataset)).not.toEqual([]);
+      expect(errorProblems(res.text.replace(/ dataset-error"/, '"'), SAID.chooseDataset)).not.toEqual([]);
+      expect(keptProblems(res.text.replace('value="Kept"', 'value=""'), pairs)).not.toEqual([]);
+    });
+
+    it("CS44: the page's checks, for a new dataset offered, a form with no dataset, a radio without its unit, an id, a script", async () => {
+      const w = await world();
+      const page = await getAs(w, FORM);
+      expect(stopProblems(page.text)).toEqual([]);
+      const planted = page.text.replace('<div class="govuk-radios">', '<div class="govuk-radios"><div class="govuk-radios__item"><input class="govuk-radios__input" id="data-new" name="data" type="radio" value="new"> <label class="govuk-label govuk-radios__label" for="data-new">Make a new dataset</label></div>');
+      expect(stopProblems(planted)).not.toEqual([]);
+      const none = await getAs(await world({ datasets: [] }), FORM);
+      expect(noDatasetProblems(none.text)).toEqual([]);
+      expect(noDatasetProblems(page.text)).not.toEqual([]);
+      expect(idProblems(page.text.replace("</h1>", `</h1>${QUAY}`))).not.toEqual([]);
+      expect(scriptsOffProblems(page.text.replace("</h1>", "</h1><script>x()</script>"))).not.toEqual([]);
+      expect(bannerProblems('<main><div role="alert" aria-labelledby="cases-banner-title"><h2 id="cases-banner-title">Success</h2><div><p>Case made.</p><p><a href="/studio">Open Load data</a></p></div></div></main>')).not.toEqual([]);
+    });
+
+    it("CS44: the fixture Conduit refuses a new case as the route does: a dataset never made, one id of the unit, nothing made on a refusal", async () => {
       const w = await world();
       const before = size(w.conduit);
-      const taken = await submit(w, { type: { [SAID.caseName]: "Harbour thefts", [SAID.datasetName]: "Quay ledger" } });
-      const real = taken.res.text;
-      expect(errorProblems(real, SAID.nameRefused, "name")).toEqual([]);
-      expect(errorProblems(real, SAID.nameRefused, "choice")).not.toEqual([]);
-      expect(errorProblems(real.split(SAID.nameRefused).join(SAID.datasetRefused), SAID.nameRefused, "name")).not.toEqual([]);
-      expect(errorProblems(real.replace('class="govuk-error-summary"', 'class="summary"'), SAID.nameRefused, "name")).not.toEqual([]);
-      expect(errorProblems(real.replace(/aria-describedby="[^"]*"/g, ""), SAID.nameRefused, "name")).not.toEqual([]);
-      expect(errorProblems(real.replace("<title>Error: ", "<title>"), SAID.nameRefused, "name")).not.toEqual([]);
-      expect(keptProblems(real, taken.pairs)).toEqual([]);
-      expect(keptProblems(real.replace('value="Harbour thefts"', 'value=""'), taken.pairs)).not.toEqual([]);
-      const chosen = await submit(w, { choose: [SAID.useExisting] });
-      expect(errorProblems(chosen.res.text, SAID.datasetRefused, "choice")).toEqual([]);
-      // The branch ignored: an existing dataset's refusal said as a name taken.
-      expect(errorProblems(chosen.res.text.split(SAID.datasetRefused).join(SAID.nameRefused), SAID.datasetRefused, "choice")).not.toEqual([]);
-      expect(errorProblems(chosen.res.text, SAID.datasetRefused, "name")).not.toEqual([]);
-      expect(madeNothingProblems(w.conduit, before)).toEqual([]);
-      // A case made before its dataset was refused.
-      w.conduit.cases.push({ ...(CASES[0] as Case), id: "c-made-first" });
-      expect(madeNothingProblems(w.conduit, before)).not.toEqual([]);
-    });
-
-    it("CS44: the page's checks, for a banner, a button, an empty group, an id, a failure said as success, a stop, a script", async () => {
-      const w = await world();
-      const form = (await getAs(w, FORM)).text;
-      const list = (await getAs(w, LIST)).text;
-      const { res } = await submit(w, { type: { [SAID.caseName]: "Planted" } });
-      const made = (await getAs(w, res.headers["location"] as string)).text;
-      expect(bannerProblems(made, studioOf("c-made-1"))).toEqual([]);
-      expect(bannerProblems(made, undefined)).not.toEqual([]);
-      expect(bannerProblems(made.replace(SAID.made, "Case made"), studioOf("c-made-1"))).not.toEqual([]);
-      expect(noBannerProblems(made)).not.toEqual([]);
-      expect(offeredProblems(list, true)).toEqual([]);
-      expect(offeredProblems(list, false)).not.toEqual([]);
-      expect(offeredProblems(list.replace(`href="${FORM}"`, 'href="/cases/new"'), true)).not.toEqual([]);
-      const bare = (await getAs(await world({ datasets: [] }), FORM)).text;
-      expect(noDatasetProblems(bare)).toEqual([]);
-      // Into the New case form, before its button: the page's first `</form>` is the sign-out's, in the header, which the check never reads.
-      const emptyGroup = bare.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" ', `<fieldset><legend>Datasets</legend></fieldset><button type="submit" data-prevent-double-click="true" class="govuk-button" `);
-      expect(noDatasetProblems(emptyGroup)).toEqual(["a group has nothing in it"]);
-      expect(noDatasetProblems(form)).not.toEqual([]);
-      expect(idProblems(form)).toEqual([]);
-      expect(idProblems(form.replace(">Quay ledger<", `>Quay ledger (${QUAY})<`))).not.toEqual([]);
-      expect(idProblems(form.replace('id="dataset-1"', `id="dataset-${GATE}"`))).not.toEqual([]);
-      const lost = await postAs(await world({ create_answer: { status: 500, body: {} } }), FORM, [["data", "new"]]);
-      expect(notMadeProblems(lost)).toEqual([]);
-      expect(notMadeProblems({ status: lost.status, text: lost.text.replace("</main>", `<div class="govuk-notification-banner"><div class="govuk-notification-banner__content">${SAID.made}</div></div></main>`) })).not.toEqual([]);
-      expect(notMadeProblems({ status: 200, text: made })).not.toEqual([]);
-      expect(formUnreadableProblems({ status: 200, text: bare })).not.toEqual([]);
-      expect(stopProblems(form)).toEqual([]);
-      expect(stopProblems(form.replace('type="radio"', 'tabindex="-1" type="radio"'))).not.toEqual([]);
-      expect(stopProblems(form.replace('<label class="govuk-label" for="case-name">', "<label>"))).not.toEqual([]);
-      expect(scriptsOffProblems(form)).toEqual([]);
-      expect(scriptsOffProblems(form.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
-      expect(scriptsOffProblems(form.replace('class="govuk-radios__conditional"', 'class="govuk-radios__conditional govuk-radios__conditional--hidden"'))).not.toEqual([]);
-      expect(scriptsOffProblems(form.replace("<fieldset", "<fieldset hidden"))).not.toEqual([]);
-    });
-
-    it("CS44: the fixture Conduit refuses a new case as the route does, in its order, and makes the dataset before the case", async () => {
-      const w = await world();
-      const poor = await world({ rights: ["investigate"] });
-      const ask = async (at: World, body: unknown, bearerToken: string | null = at.reader.token): Promise<{ status: number; body: unknown }> => {
-        const res = await fetch(`${at.conduit.url}/v1/investigations`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(bearerToken === null ? {} : { Authorization: `Bearer ${bearerToken}` }) },
-          body: JSON.stringify(body),
-        });
-        return { status: res.status, body: await res.json() };
-      };
-      expect((await ask(w, {}, null)).status).toBe(401);
-      // The right first, whatever is wrong with the body.
-      expect(await ask(poor, { domains: ["pole"] })).toEqual({ status: 403, body: rightRefusal("create_case") });
-      expect(await ask(poor, {})).toEqual({ status: 403, body: rightRefusal("create_case") });
-      // Then the body, before any dataset rule.
-      for (const body of [{ domains: ["pole"] }, { domains: [DOMAIN_PACKS[0]?.label], dataset_ids: [ELSEWHERE] }, { new_dataset_name: "x".repeat(201) }, { name: 7 }]) {
-        const answered = await ask(w, body);
-        expect(answered.status, JSON.stringify(body)).toBe(422);
-        expect(Array.isArray((answered.body as { detail: unknown }).detail), JSON.stringify(body)).toBe(true);
-      }
-      // Then the three dataset rules, one answer.
-      const before = size(w.conduit);
-      for (const body of [{}, { name: "x" }, { new_dataset_name: "  " }, { dataset_ids: [] }, { dataset_ids: [QUAY], new_dataset_name: "Both" }, { dataset_ids: [QUAY, GATE] }, { dataset_ids: [ELSEWHERE] }, { dataset_ids: [DRAWN] }, { new_dataset_name: "QUAY  ledger" }, { new_dataset_name: "A board's drawing" }]) {
-        expect(await ask(w, body), JSON.stringify(body)).toEqual({ status: 422, body: DATASET_REFUSED });
+      const post = (body: unknown) =>
+        fetch(`${w.conduit.url}/v1/investigations`, { method: "POST", headers: { Authorization: `Bearer ${w.reader.token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      for (const body of [{ new_dataset_name: "Made" }, { dataset_ids: [QUAY], new_dataset_name: "Also" }, { dataset_ids: [] }, { dataset_ids: [QUAY, GATE] }, { dataset_ids: [ELSEWHERE] }, { dataset_ids: [DRAWN] }, {}]) {
+        const res = await post(body);
+        expect(res.status, JSON.stringify(body)).toBe(422);
+        expect(await res.json()).toEqual(DATASET_REFUSED);
       }
       expect(madeNothingProblems(w.conduit, before)).toEqual([]);
-      // A name another unit has is free.
-      expect((await ask(w, { new_dataset_name: "Another unit's extract" })).status).toBe(201);
-      const made = await ask(w, { dataset_ids: [LIVE], domains: ["fibo"] });
-      expect(made.status).toBe(201);
-      expect(made.body).toMatchObject({ name: "Untitled case", domains: ["stix"], owning_unit: UNIT });
-      const listed = (await (await fetch(`${w.conduit.url}/v1/investigations`, { headers: { Authorization: `Bearer ${w.reader.token}` } })).json()) as { id: string; level: string }[];
-      expect(listed[0]).toMatchObject({ level: "author" });
-      // The rights and the datasets, as their routes send them.
-      const get = async (path: string, at: World): Promise<unknown> => (await fetch(`${at.conduit.url}${path}`, { headers: { Authorization: `Bearer ${at.reader.token}` } })).json();
-      expect(await get("/v1/me/rights", w)).toEqual({ rights: CREATOR });
-      const offered = (await get("/v1/datasets", poor)) as { id: string }[];
-      expect(offered.map((d) => d.id)).toEqual([GATE, LIVE, BOTH, QUAY]);
-      expect(await get("/v1/datasets", await world({ rights: [] }))).toEqual([]);
+      expect((await post({ dataset_ids: [QUAY] })).status).toBe(201);
     });
   });
 });

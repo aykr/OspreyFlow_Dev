@@ -27,7 +27,10 @@ env:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -42,7 +45,10 @@ jobs:
       - run: node scripts/no_react_check.mjs
 
   typecheck:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -58,7 +64,10 @@ jobs:
       - run: npm run typecheck
 
   licence-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -83,7 +92,10 @@ jobs:
   # session this job was added). See OspreyFlow_Build/tools/authorized_query_check.py's own docstring for what it
   # checks and its own disclosed limits.
   authorized-query-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -98,7 +110,10 @@ jobs:
   # DEMO_GUIDE.md update fails here rather than being found at publication. See
   # OspreyFlow_Build/tools/demo_guide_check.py's own docstring.
   demo-guide-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -111,7 +126,10 @@ jobs:
   # ADR-140 Amendment 9 decision 1 (L1.8): no "target model" in the Glass's copy. See
   # OspreyFlow_Build/tools/ui_words_check.py's own docstring.
   ui-words-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -125,7 +143,10 @@ jobs:
   # new drift fails immediately while existing debt stays enumerated and countable. See
   # OspreyFlow_Build/tools/domain_model_coverage_check.py's own docstring.
   domain-model-coverage-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -137,7 +158,10 @@ jobs:
   # OspreyFlow_Build/tests/fixtures/route_coverage_allowlist.txt. See OspreyFlow_Build/tools/route_coverage_check.py's own
   # docstring, including why paths are normalised before comparing.
   route-coverage-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -151,7 +175,10 @@ jobs:
   # documentation-to-documentation references only and how it differs from the still-open
   # doc_citations_check.py question.
   product-tree-link-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -162,7 +189,10 @@ jobs:
   # ADR-144 Amendment 1: no case's branch named in the Glass, the Conduit or packages/schemas; a
   # pipeline's branch kept by file, a git flag by token. See OspreyFlow_Build/tools/no_branches_check.py.
   no-branches-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -175,7 +205,10 @@ jobs:
   # OspreyFlow_Build/tests/fixtures/decision_log_publication_allowlist.txt (6 known references, found on this
   # gate's own first real run). See OspreyFlow_Build/tools/decision_log_publication_check.py's own docstring.
   decision-log-publication-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -189,7 +222,10 @@ jobs:
   # test_worker.py) on this gate's own first real run. See
   # OspreyFlow_Build/tools/test_file_coverage_check.py's own docstring.
   citation-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -199,6 +235,8 @@ jobs:
   slice-line-check:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
     # Second runner (R75, 4 December 2026): this job runs on the runner labelled `suite`, beside conformance.
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, osprey, suite]
     steps:
       - uses: actions/checkout@v4
@@ -207,7 +245,10 @@ jobs:
       - run: ../OspreyFlow_Build/scripts/slice_line/tests/run.sh
 
   test-file-coverage-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -216,7 +257,10 @@ jobs:
       - run: uv run pytest -c ../OspreyFlow_Build/pytest.ini ../OspreyFlow_Build/tests/test_test_file_coverage_check.py
 
   trivy:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -240,7 +284,11 @@ jobs:
   # base-OS packages this service never touches with no upstream fix yet —
   # failing forever on those is noise, not a gate.
   trivy-image-ingest:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/ingest/Dockerfile -t ospreyflow/ingest:ci .
@@ -258,7 +306,11 @@ jobs:
   # apps/pages' Dockerfile: the page service, the Glass on every install from 0.7.5 (ADR-152 Amendment 7), in the place
   # of the deleted workspace's scan (spec/06_DECISIONS.md ADR-049's rule 8 repayment holds for it as it did for that).
   trivy-image-pages:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f apps/pages/Dockerfile -t ospreyflow/pages:ci .
@@ -276,7 +328,11 @@ jobs:
   # harness/Dockerfile — Stage 2 §5b's own bootstrap image (spec/05_DEPLOYMENT.md §2's "one Docker
   # command"), paid here as a rule-8 repayment the same way apps/workspace's was at Stage 2 §5a.
   trivy-image-harness:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f harness/Dockerfile -t ospreyflow/harness:ci .
@@ -294,7 +350,11 @@ jobs:
   # services/api's Dockerfile, Phase 3's own — same reasoning as
   # trivy-image-ingest above.
   trivy-image-api:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/api/Dockerfile -t ospreyflow/api:ci .
@@ -319,7 +379,11 @@ jobs:
   # Amendment 7: Superset's 64, and the recogniser's filelock). Same gate as the ones above.
   # services/ner/Dockerfile: the name-recognition sidecar (ADR-098).
   trivy-image-ner:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/ner/Dockerfile -t ospreyflow/ner:ci .
@@ -336,7 +400,11 @@ jobs:
 
   # services/worker/Dockerfile: the pipeline worker.
   trivy-image-worker:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/worker/Dockerfile -t ospreyflow/worker:ci .
@@ -353,7 +421,11 @@ jobs:
 
   # services/report_sync/Dockerfile: the report sync service (ADR-111 Amendment 2).
   trivy-image-report-sync:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/report_sync/Dockerfile -t ospreyflow/report-sync:ci .
@@ -373,7 +445,10 @@ jobs:
   # review queue pending, all through the gateway's measured stand-in served over HTTP. The Conduit's own
   # runs skip the Laurium cases, with the reason.
   laurium-service:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -384,7 +459,10 @@ jobs:
 
   # ADR-135 Amendment 6: the source leg (the Conduit's build context, lock and Dockerfiles), offline.
   no-langchain-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -394,7 +472,11 @@ jobs:
 
   # deploy/superset/Dockerfile: the reference dashboard (ADR-111).
   trivy-image-superset:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f deploy/superset/Dockerfile -t ospreyflow/superset:ci deploy/superset
@@ -411,7 +493,11 @@ jobs:
 
   # ADR-135 Amendment 6 (P12 part 2): Laurium's own image, built from its folder alone, scanned as every image of ours.
   trivy-image-laurium:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f services/laurium/Dockerfile -t ospreyflow/laurium:ci services/laurium
@@ -427,7 +513,10 @@ jobs:
           exit-code: "1"
 
   schemas-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -441,7 +530,10 @@ jobs:
   # ADR-148 decision 14: the cloud-platform profile held to the shared platform's rules, Helm and
   # OpenTofu as their pinned images (Docker is on the runner).
   cp-policy-check:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -450,7 +542,10 @@ jobs:
         working-directory: .
 
   conformance-guard:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -470,7 +565,10 @@ jobs:
   # ADR-114 decision 10: the Small modules for both clouds — formatted, valid, and planned against
   # mock providers by their own tests — with no cloud credentials.
   opentofu:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     steps:
       - uses: actions/checkout@v4
       - run: make -C OspreyFlow_Build opentofu-check
@@ -479,6 +577,8 @@ jobs:
   conformance:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
     # Second runner (R75, 4 December 2026): the conformance parts run on the runner labelled `conformance`.
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, osprey, conformance]
     # CO3d (the owner, 27 November 2026 about 11:15, item 3; 28 November about 07:20, item 2): the job runs in
     # two parts, so a lost runner (8de2b2a and 023d2f9 left no log at all) costs half the suite, not all of it.
@@ -846,6 +946,13 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_org_units_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_case_author_routes_store.py
+          ../OspreyFlow_Build/tests/services/api/test_reports_viewer_case_reads.py
+          ../OspreyFlow_Build/tests/services/api/test_new_case_reads_an_existing_dataset_store.py
+          ../OspreyFlow_Build/tests/services/api/test_admin_cases_and_reach_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_dashboard_cases_route_store.py
+          ../OspreyFlow_Build/tests/services/api/test_undeclared_unit_opens_nothing_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           ../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
@@ -909,7 +1016,10 @@ jobs:
   # no volume mounts) — the same limitation the `conformance` job's own
   # MinIO step already works around, here for two containers instead of one.
   conformance-model:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, models]
     # ArcadeDB + Valkey, added to unlock `test_phase6_extraction_and_resolution.py` — the one file
     # needing ArcadeDB, Valkey and Ollama/LiteLLM together, a combination neither this job nor
     # `conformance` individually provided (`07_BUILD_PLAN.md`'s own "Gaps with no owning phase"
@@ -967,6 +1077,9 @@ jobs:
       - run: uv sync
       - name: Start Ollama and pull the ADR-020-pinned models
         run: |
+          # A cancelled run on the owner's runners leaves these behind; start clean (owner, 5 December 2026).
+          docker rm -f ollama speaches litellm 2>/dev/null || true
+          docker network rm model-port-ci 2>/dev/null || true
           docker network create model-port-ci
           docker run -d --name ollama --network model-port-ci -p 11434:11434 \
             ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3
@@ -1045,13 +1158,17 @@ jobs:
   # skipped and only the vision test file run.
   conformance-model-vision:
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, models]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
       - run: uv sync
       - name: Start Ollama and pull the ADR-020-pinned vision model
         run: |
+          # A cancelled run on the owner's runners leaves these behind; start clean (owner, 5 December 2026).
+          docker rm -f ollama speaches litellm 2>/dev/null || true
+          docker network rm model-port-ci 2>/dev/null || true
           docker network create model-port-ci
           docker run -d --name ollama --network model-port-ci -p 11434:11434 \
             ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3
@@ -1084,13 +1201,44 @@ jobs:
   test:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
     # Second runner (R75, 4 December 2026): this job runs on the runner labelled `suite`, beside conformance.
-    runs-on: [self-hosted, osprey, suite]
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Split into three parts (owner, 5 December 2026): part 0 on the server's suite runner, parts 1 and 2 on
+    # the GCP runners labelled `shard`. Each part keeps whole test files together (by a stable hash of the path).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: 0, runner: [self-hosted, osprey, suite] }
+          - { shard: 1, runner: [self-hosted, osprey, gcp, shard] }
+          - { shard: 2, runner: [self-hosted, osprey, gcp, shard] }
+    runs-on: ${{ matrix.runner }}
+    env:
+      OSPREY_SHARDS: "3"
+      OSPREY_SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: uv sync
+      - name: Test split plugin (keeps a third of the test files, by a stable hash of each file's path)
+        run: |
+          mkdir -p "$RUNNER_TEMP/shard" && cat > "$RUNNER_TEMP/shard/osprey_shard.py" <<'EOF'
+          import os, zlib
+          def pytest_collection_modifyitems(config, items):
+              n = int(os.environ.get('OSPREY_SHARDS', '1')); k = int(os.environ.get('OSPREY_SHARD', '0'))
+              if n <= 1:
+                  return
+              keep, drop = [], []
+              for it in items:
+                  f = it.nodeid.split('::', 1)[0]
+                  (keep if zlib.crc32(f.encode()) % n == k else drop).append(it)
+              if drop:
+                  config.hook.pytest_deselected(items=drop)
+              items[:] = keep
+          EOF
+          echo "PYTHONPATH=$RUNNER_TEMP/shard" >> "$GITHUB_ENV"
       - run: npm ci
       # L1.9 (ADR-148; rule 15): the S3 connector's stand-in, SeaweedFS at the build's own pinned image,
       # with the synthetic identities its live test reads as (`test_s3_connector_live.py`, which this
@@ -1102,13 +1250,13 @@ jobs:
           curl -fsSLO https://get.helm.sh/helm-v3.16.3-linux-amd64.tar.gz
           echo "f5355c79190951eed23c5432a3b920e071f4c00a64f75e077de0dd4cb7b294ea  helm-v3.16.3-linux-amd64.tar.gz" | sha256sum -c -
           tar -xzf helm-v3.16.3-linux-amd64.tar.gz && echo "$dir/linux-amd64" >> "$GITHUB_PATH"
-      - run: docker rm -f s3-standin 2>/dev/null || true
+      - run: docker rm -f s3-standin-${{ matrix.shard }} 2>/dev/null || true
       - run: >-
-          docker run -d --name s3-standin -p 127.0.0.1:58333:8333
+          docker run -d --name s3-standin-${{ matrix.shard }} -p 127.0.0.1:5833${{ matrix.shard }}:8333
           -v ${{ github.workspace }}/OspreyFlow_Build/tests/connectors/golden/seaweedfs_s3.json:/etc/seaweedfs/s3.json:ro
           chrislusf/seaweedfs:4.48 server -s3 -dir=/data -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
           -volume.max=10 -master.volumeSizeLimitMB=64 -master.volumePreallocate=false
-          && (for i in $(seq 1 30); do curl -fs http://127.0.0.1:58333/healthz && exit 0; sleep 2; done; exit 1)
+          && (for i in $(seq 1 30); do curl -fs http://127.0.0.1:5833${{ matrix.shard }}/healthz && exit 0; sleep 2; done; exit 1)
       # Everything the `conformance`/`conformance-model` jobs above already cover against a live
       # store or a live model runs here instead against nothing — every other test runs here.
       # **What is actually still excluded, current as of the reconciliation below, not the
@@ -1128,9 +1276,9 @@ jobs:
       # See `conformance-model`'s own comment above for the outcome of extending that job to cover
       # it (attempted the same session).
       - env:
-          OSPREY_S3_STANDIN: 127.0.0.1:58333
+          OSPREY_S3_STANDIN: 127.0.0.1:5833${{ matrix.shard }}
         run: >-
-          uv run pytest -c ../OspreyFlow_Build/pytest.ini --ignore=../OspreyFlow_Build/tests/conformance/graph_port --ignore=../OspreyFlow_Build/tests/test_worker_isolation_live.py
+          uv run pytest -c ../OspreyFlow_Build/pytest.ini -p osprey_shard --junitxml=${{ runner.temp }}/junit-${{ matrix.shard }}.xml --ignore=../OspreyFlow_Build/tests/conformance/graph_port --ignore=../OspreyFlow_Build/tests/test_worker_isolation_live.py
           --ignore=../OspreyFlow_Build/tests/conformance/analytics_port --ignore=../OspreyFlow_Build/tests/test_analytics_clickhouse.py
           --ignore=../OspreyFlow_Build/tests/test_media_blob.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_statelessness_clickhouse.py
@@ -1275,6 +1423,13 @@ jobs:
           --ignore=../OspreyFlow_Build/tests/services/api/test_dataset_ontology_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_store_commands_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_hotlist_values_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_org_units_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_case_author_routes_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_reports_viewer_case_reads.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_new_case_reads_an_existing_dataset_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_admin_cases_and_reach_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_dashboard_cases_route_store.py
+          --ignore=../OspreyFlow_Build/tests/services/api/test_undeclared_unit_opens_nothing_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_working_set_members_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_link_ends_route_store.py
           --ignore=../OspreyFlow_Build/tests/services/api/test_item_documents_route_store.py
@@ -1318,9 +1473,17 @@ jobs:
           ../OspreyFlow_Build/tests
       # The shared package's own unit tests (ADR-152 decision 6).
       - run: npm test --workspace packages/glass-shared
+        if: matrix.shard == 0
+      - name: Keep each part's per-test timings (used to even out the parts)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-${{ matrix.shard }}
+          path: ${{ runner.temp }}/junit-${{ matrix.shard }}.xml
+          retention-days: 14
       - name: Remove the S3 stand-in (a self-hosted runner keeps it otherwise)
         if: ${{ always() }}
-        run: docker rm -f s3-standin 2>/dev/null || true
+        run: docker rm -f s3-standin-${{ matrix.shard }} 2>/dev/null || true
 
   # The page service's front-end tests (0.7.5, F5 and P4): its vitest suite with the kit (recorded Conduit answers,
   # accessibility, scripts off, the every-page rules), its type check, the GOV.UK scenario tests, and its Playwright keyboard
@@ -1328,6 +1491,10 @@ jobs:
   test-pages:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
     # Second runner (R75, 4 December 2026): this job runs on the runner labelled `suite`, beside conformance.
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Back on the server's suite runner (owner's approval pending, 6 December 2026): on the shared GCP machine its slowest
+    # test timed out while the test parts ran beside it. The server runner finishes test part 0 and slice-line-check inside conformance's time.
     runs-on: [self-hosted, osprey, suite]
     steps:
       - uses: actions/checkout@v4
@@ -1347,6 +1514,14 @@ jobs:
       # the GOV.UK tree's keyboard and scripts-off specs, each against the real pages server started in the case (a free port, the
       # in-memory store, a fake Conduit, the assets built to a scratch folder). No stack, Valkey or Python.
       - run: npm run test:keyboard --workspace apps/pages
+      # The frame (0.7.5 group 4; the owner's frame ruling of 5 December 2026, point g): `make design-check`, which with the owner's
+      # Makefile diff (`v075-reports/2026-12-05_0845_g4-frame-design-check-Makefile.diff`) holds the design detector, the colour drift
+      # check, the frame's six checks on every page of the route table (FRAME_SKETCH_v3 section 6) and the live graph's marking strip
+      # spec, which `test:keyboard` does not pick up (it runs `keyboard/` and `scripts-off/` alone). It reads the venv `uv sync` made and
+      # the Chromium installed above.
+      - name: make design-check
+        working-directory: .
+        run: make -C OspreyFlow_Build design-check
 
   # **The five token-exchange tests, against a real Keycloak — round 13cc, owner ruling R8.**
   #
@@ -1359,7 +1534,10 @@ jobs:
   # The realm is this repository's own (harness/realm.py + harness/keycloak_admin.py), not one
   # built to suit the test.
   token-exchange-idp-test:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -1373,7 +1551,10 @@ jobs:
   # decision 2); the build also checks every model file against services/ner/models.sha256 (ADR-098
   # Amendment 5). spaCy and transformers are not installed here, so their cases do not run.
   conformance-recognise:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -1393,7 +1574,13 @@ jobs:
   # the rendered Caddyfile run by the very Caddy the product pins (`harness.site.PROXY_IMAGE`), its
   # binary copied out of that image, on all three names (the access-control test of each).
   access-key-proxy-test:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # On the server's suite runner (fix5, owner's approval pending, 6 December 2026): it failed on the GCP docker-root
+    # runner in run 47568641473 and passes on the server, 67 of 67, as this job runs it (CI=true; Caddy taken from
+    # caddy:2.11.4-alpine with docker create and cp, which the server runner's own Docker does). Docker is used
+    # only to take Caddy out of its image; the proxy itself runs as a process.
+    runs-on: [self-hosted, osprey, suite]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -1414,7 +1601,10 @@ jobs:
   # started with exactly the rendered command, two real Conduits at their pools' ceiling, every other
   # client's allowance and the reserve, at once (docker; the render's own cases run in `test`).
   postgres-connections-test:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    runs-on: [self-hosted, osprey, gcp, light]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -1426,7 +1616,11 @@ jobs:
           -c ../OspreyFlow_Build/pytest.ini -p no:randomly ../OspreyFlow_Build/tests/harness/test_postgres_connections_live.py
 
   harness-image-exit-test:
-    runs-on: ubuntu-latest
+    # Self-hosted runners on a public repository: never run a pull request from a fork (owner, 5 December 2026).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Moved from ubuntu-latest to the owner's GCP runners (owner, 5 December 2026); fallback: runs-on: ubuntu-24.04
+    # Needs the ordinary (root) Docker socket: builds an image and scans or runs it there (owner, 5 December 2026).
+    runs-on: [self-hosted, osprey, gcp, docker-root]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

@@ -49,7 +49,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import {
   BAD_NAME_WORDS,
   CEILING,
@@ -698,10 +698,10 @@ async function memoryGrowthOf(app: Express, path: string, cookie: string, csrf: 
 /** Whether GR1a's case page offers "Add a file" to a reader with these rights and this level (its own fixture, `casesConduit.ts`). */
 async function addLinkOffered(rights: string[], level: "viewer" | "editor" | "author"): Promise<boolean> {
   const token = bearer();
-  const cases = await casesConduit({
+  const cases = await casesConduit(byRole({
     readers: [{ token, unit: UNIT, rights, levels: { [CASE]: level } }],
     cases: [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }],
-  });
+  }));
   stops.push(() => cases.stop());
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),

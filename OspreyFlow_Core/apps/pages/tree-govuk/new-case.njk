@@ -1,8 +1,9 @@
-{#- New case (slice GR1b; ADR-099 Amendment 12 item 6; ADR-126; scenario CS27 to CS44), a partial of `cases.njk`: one plain form, posted
-    once, complete without a script. The data the case reads is asked as GOV.UK radios with conditional content, **both shown**: with no
-    script nothing is hidden, and the server reads only the chosen radio's field. With no dataset to offer there is only the new one,
-    and no empty group. A dataset's radio is named by its label; its id is its value alone. The error summary and each field's error
-    are marked up as the GOV.UK Design System marks them up. The words are `server/views/casesWords.ts`'s. -#}
+{#- New case (slice GR1b; ADR-099 Amendment 12 item 6 and Amendment 17, the owner's ruling R86; ADR-126; scenario CS27 to CS44), a partial
+    of `cases.njk`: one plain form, posted once, complete without a script. The case reads one existing dataset of the person's unit,
+    chosen as GOV.UK radios, each with its unit as its hint; a new dataset is never made here (new datasets come only through Load data).
+    With no dataset to offer, the page says why and offers no form to post. A dataset's radio is named by its label; its id is its value
+    alone. The error summary and the choice's error are marked up as the GOV.UK Design System marks them up. The words are
+    `server/views/casesWords.ts`'s. -#}
 {% from "ui/button.njk" import button %}
 {% if view.error %}
 <div class="govuk-error-summary">
@@ -14,9 +15,8 @@
 </div>
 </div>
 {% endif %}
-{% set nameWrong = view.error and view.error.against == "name" %}
-{% set choiceWrong = view.error and view.error.against == "choice" %}
 <h1>{{ words.newCase }}</h1>
+{% if view.datasets.length %}
 <form method="post" action="{{ view.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <div class="govuk-form-group">
@@ -25,31 +25,13 @@
 <input class="input govuk-input" id="case-name" name="name" type="text" maxlength="200" value="{{ view.name }}" aria-describedby="case-name-hint">
 </div>
 <div class="govuk-form-group{% if view.error %} govuk-form-group--error{% endif %}">
-<fieldset class="govuk-fieldset"{% if choiceWrong and not view.datasets.length %} aria-describedby="data-error"{% endif %}>
+<fieldset class="govuk-fieldset" aria-describedby="dataset-hint{% if view.error %} dataset-error{% endif %}">
 <legend class="govuk-fieldset__legend">{{ words.dataQuestion }}</legend>
-{% if choiceWrong and not view.datasets.length %}<p id="data-error" class="govuk-error-message">{{ words.errorPrefix }} {{ view.error.says }}</p>
-{% endif %}<div class="govuk-radios">
-<div class="govuk-radios__item"><input class="govuk-radios__input" id="data-new" name="data" type="radio" value="new"{% if not view.existing %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="data-new">{{ words.makeNew }}</label></div>
-<div class="govuk-radios__conditional">
-<label class="govuk-label" for="new-dataset-name">{{ words.newDatasetName }}</label>
-<p id="new-dataset-name-hint" class="govuk-hint">{{ words.newDatasetHint }}</p>
-{% if nameWrong %}<p id="new-dataset-name-error" class="govuk-error-message">{{ words.errorPrefix }} {{ view.error.says }}</p>
-{% endif %}<input class="input govuk-input{% if nameWrong %} govuk-input--error{% endif %}" id="new-dataset-name" name="new_dataset_name" type="text" maxlength="200" value="{{ view.newDatasetName }}" aria-describedby="new-dataset-name-hint{% if nameWrong %} new-dataset-name-error{% endif %}">
-</div>
-{% if view.datasets.length %}
-<div class="govuk-radios__item"><input class="govuk-radios__input" id="data-existing" name="data" type="radio" value="existing"{% if view.existing %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="data-existing">{{ words.useExisting }}</label></div>
-<div class="govuk-radios__conditional">
-<fieldset class="govuk-fieldset" aria-describedby="dataset-hint{% if choiceWrong %} dataset-error{% endif %}">
-<legend class="govuk-fieldset__legend">{{ words.datasetLegend }}</legend>
 <p id="dataset-hint" class="govuk-hint">{{ words.datasetHint }}</p>
-{% if choiceWrong %}<p id="dataset-error" class="govuk-error-message">{{ words.errorPrefix }} {{ view.error.says }}</p>
+{% if view.error %}<p id="dataset-error" class="govuk-error-message">{{ words.errorPrefix }} {{ view.error.says }}</p>
 {% endif %}<div class="govuk-radios">
-{% for dataset in view.datasets %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ dataset.htmlId }}" name="dataset_id" type="radio" value="{{ dataset.value }}"{% if dataset.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ dataset.htmlId }}">{{ dataset.label }}</label></div>
+{% for dataset in view.datasets %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ dataset.htmlId }}" name="dataset_id" type="radio" value="{{ dataset.value }}" aria-describedby="{{ dataset.htmlId }}-hint"{% if dataset.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ dataset.htmlId }}">{{ dataset.label }}</label> <div id="{{ dataset.htmlId }}-hint" class="govuk-hint govuk-radios__hint">{{ dataset.hint }}</div></div>
 {% endfor %}</div>
-</fieldset>
-</div>
-{% endif %}
-</div>
 </fieldset>
 </div>
 <div class="govuk-form-group">
@@ -63,5 +45,8 @@
 </div>
 {{ button({ text: words.createButton }) }}
 </form>
+{% else %}
+<p>{{ words.noDatasetToRead }}</p>
+{% endif %}
 <p><a href="/cases">{{ words.toCases }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>

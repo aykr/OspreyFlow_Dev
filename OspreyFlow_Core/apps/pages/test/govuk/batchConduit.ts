@@ -19,7 +19,7 @@ import { createServer, request as forward } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { CasesConduitOptions } from "./casesConduit.js";
 
 export type Level = "viewer" | "editor" | "author";
@@ -169,7 +169,7 @@ export function batchFixture(options: { caseId: string; readers: BatchReader[]; 
 
 /** The cases fixture with the batch routes answered in front of it: one address for the page's server half, as the real Conduit has. */
 export async function batchConduit(options: { caseId: string; readers: BatchReader[]; world: BatchWorld; cases: CasesConduitOptions }) {
-  const cases = await casesConduit(options.cases);
+  const cases = await casesConduit(byRole(options.cases));
   const fixture = batchFixture(options);
   const front = createServer((req, res) => {
     const chunks: Buffer[] = [];

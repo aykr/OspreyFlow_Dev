@@ -37,7 +37,7 @@ import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import type * as Stub from "../../server/types/glassShared.js";
-import { casesConduit } from "./casesConduit.js";
+import { byRole, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader } from "./casesConduit.js";
 
 // The build's declaration of the panel ids, held to the package's own both ways (as the other pages' stubs are).
@@ -59,7 +59,7 @@ afterEach(async () => {
 async function world(): Promise<{ app: Express; conduit: CasesConduit; cookie: string }> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer" } };
-  const conduit = await casesConduit({ readers: [reader], cases: CASES, views: [{ id: "v-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }] });
+  const conduit = await casesConduit(byRole({ readers: [reader], cases: CASES, views: [{ id: "v-quay", case_id: CASE, name: "Quay sketch", created_by: "acct-reader", created_at: "2026-11-10T09:30:00Z", shared: true, items: [] }] }));
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),
