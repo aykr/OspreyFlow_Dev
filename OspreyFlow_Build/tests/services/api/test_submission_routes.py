@@ -193,39 +193,71 @@ def _picture(board: str, node: str, data: bytes = b"first") -> Any:
     )
 
 
-def test_an_item_a_verified_picture_rests_on_is_not_changed(
+def test_r127_q4_a_picture_is_no_submitted_item_of_its_own(
     subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
 ) -> None:
-    # The FS1 recheck, S-C: a picture is the third kind that rests on a drawn node.
+    """The owner's R127, Q4 (R94, "each with its artefact"): a picture goes with its drawn node. It
+    makes no submission: the case's list and Load data's queue hold its node alone, and Verify or
+    Reject on the picture's id is the missing item's answer."""
     board = _board()
     node = _item(board)
     shown = _picture(board, node["element_id"])
     assert shown.status_code == 201, shown.text
-    assert _verify(str(shown.json()["item_id"]), "bob")[0] == 200
-    _sent_back_first(_edit(node["item_id"], "Tall man"))
+    picture = str(shown.json()["item_id"])
+    assert picture not in subs.items
+    assert subs.items[node["item_id"]].state == "added"
+    listed = _as("bob").get(f"/v1/investigations/{K}/submissions").json()
+    assert [r["item_id"] for r in listed] == [node["item_id"]]
+    assert _verify(picture, "bob", content="anything") == (404, {"detail": MISSING})
+    refused = _as("bob").post(
+        f"/v1/investigations/{K}/submissions/{picture}/reject", json={"reason": "Wrong man"}
+    )
+    assert (refused.status_code, refused.json()["detail"]) == (404, MISSING)
+    assert _verify(node["item_id"], "bob")[0] == 200
+    assert [r["item_id"] for r in _as("erin").get("/v1/submissions/queue").json()] == [
+        node["item_id"]
+    ]
 
 
-def test_a_verified_picture_is_not_replaced_until_it_is_sent_back(
+def test_r127_q4_verifying_a_node_verifies_the_picture_its_verifier_saw(
     subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
 ) -> None:
-    # The FS1 recheck, S-A: a new picture supersedes the node's picture, so a Verified one is not
-    # replaced until it is sent back; refused before the file is kept.
+    """R127 Q4 and the FS1 recheck 2, M-4: the node's content holds its picture, so a picture
+    replaced after the verifier read the node breaks the hold, in words; read again, it verifies."""
     board = _board()
     node = _item(board)
-    first = _picture(board, node["element_id"])
-    picture = str(first.json()["item_id"])
-    assert _verify(picture, "bob")[0] == 200
+    assert _picture(board, node["element_id"]).status_code == 201
+    read = _content(node["item_id"], "bob")
+    assert _picture(board, node["element_id"], b"second").status_code == 201
+    status, body = _verify(node["item_id"], "bob", content=read)
+    assert (status, body["detail"]["error"]) == (409, "changed_since_read")
+    assert _verify(node["item_id"], "bob")[0] == 200
+
+
+def test_r127_q4_a_verified_nodes_picture_is_not_changed_until_the_node_is_sent_back(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
+    """R127 Q4, after the FS1 recheck's S-A: a picture is part of its node, so once the node is
+    Verified no picture is added or replaced, uploaded or chosen, until the node is sent back;
+    refused before the file is kept."""
+    board = _board()
+    node = _item(board)
+    assert _picture(board, node["element_id"]).status_code == 201
+    assert _verify(node["item_id"], "bob")[0] == 200
     files = dict(world.media.files)
     _sent_back_first(_picture(board, node["element_id"], b"second"))
     assert world.media.files == files
-    # Choosing a picture the case holds supersedes it too.
     chosen = _as("alice").post(
         f"/v1/investigations/{K}/boards/{board}/nodes/{node['element_id']}/picture",
         json={"document_id": "img-1", "marking": "OFFICIAL"},
     )
     _sent_back_first(chosen)
+    # A Verified node with no picture yet takes none either: that too changes what was verified.
+    bare = _item(board, label="Unknown female")
+    assert _verify(bare["item_id"], "bob")[0] == 200
+    _sent_back_first(_picture(board, bare["element_id"]))
     back = _as("bob").post(
-        f"/v1/investigations/{K}/submissions/{picture}/reject", json={"reason": "Wrong man"}
+        f"/v1/investigations/{K}/submissions/{node['item_id']}/reject", json={"reason": "Wrong man"}
     )
     assert back.status_code == 200, back.text
     assert _picture(board, node["element_id"], b"second").status_code == 201

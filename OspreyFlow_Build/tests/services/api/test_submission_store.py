@@ -256,6 +256,39 @@ async def test_the_board_items_already_held_are_migrated(dsn: str) -> None:
 
 
 @pytest.mark.store
+async def test_r127_q4_the_migration_makes_no_picture_submission_and_removes_one_made_before(
+    dsn: str,
+) -> None:
+    """R127 Q4: a picture goes with its node, so no start gives a picture item a submission, and
+    a start after FS1's first removes the picture rows (and their events) that FS1 made."""
+    at = datetime(2026, 11, 20, tzinfo=UTC)
+    items = await PostgresBoardItemStore.connect(dsn)
+    try:
+        await items.add(BoardItem(item_id="b-node", board_id="b-1", case_id=CASE, kind="node", element_id="e-node",
+                                  author=ADDER, dataset_id=DS, created_at=at), None)  # fmt: skip
+        await items.add(BoardItem(item_id="b-pic", board_id="b-1", case_id=CASE, kind="picture", element_id="e-pic",
+                                  author=ADDER, dataset_id=DS, created_at=at, source="doc-1", target="e-node"), None)  # fmt: skip
+    finally:
+        await items.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert await store.get("b-node") is not None
+        assert await store.get("b-pic") is None
+        # As FS1 made it before Q4: the picture's own row and its event.
+        await store.add("b-pic", case_id=CASE, dataset_id=DS, by=ADDER)
+        assert await store.get("b-pic") is not None
+    finally:
+        await store.close()
+    again = await PostgresSubmissionStore.connect(dsn)
+    try:
+        assert await again.get("b-pic") is None
+        assert await again.history("b-pic") == []
+        assert (await again.get("b-node")) is not None
+    finally:
+        await again.close()
+
+
+@pytest.mark.store
 async def test_a_write_holds_to_the_state_it_read(dsn: str) -> None:
     """Both transitions read the verified item before either writes (each read waits until both have read), so only the write
     held to the state it read stops the second from being applied over the first."""
