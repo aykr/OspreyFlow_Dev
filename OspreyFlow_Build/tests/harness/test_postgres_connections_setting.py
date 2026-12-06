@@ -452,3 +452,18 @@ def test_the_amendment_is_written_and_reserved() -> None:
     assert "v062 PL2b" in row and row.rstrip().endswith("| written |")
     deployment = (BUILD / "spec" / "05_DEPLOYMENT.md").read_text(encoding="utf-8")
     assert "resources.postgres_max_connections" in deployment
+
+
+def test_the_words_name_the_computed_number_and_the_floor_the_constants_make() -> None:
+    """Rule 12 (land-f1 round 2, run 47668921822): the setting's description, which Appendix A of
+    both guides is generated from, and spec 05 write the computed number and the floor as numbers.
+    Each is pinned here to the constants it is made of, so a raised pool ceiling cannot leave them
+    saying the old numbers."""
+    from schemas.deployment import ResourcesConfig
+
+    said = ResourcesConfig.model_fields["postgres_max_connections"].description or ""
+    assert f"the computed number ({profiles.POSTGRES_MAX_CONNECTIONS})" in said, said
+    assert f"Not less than {profiles.POSTGRES_MAX_CONNECTIONS_FLOOR}," in said, said
+    spec = (Path(__file__).parents[2] / "spec" / "05_DEPLOYMENT.md").read_text(encoding="utf-8")
+    assert f"Unset, the computed {profiles.POSTGRES_MAX_CONNECTIONS} of Amendment 43" in spec
+    assert f"whole number from {profiles.POSTGRES_MAX_CONNECTIONS_FLOOR} to 262121" in spec
