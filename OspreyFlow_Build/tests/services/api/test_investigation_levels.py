@@ -79,7 +79,8 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     ("DELETE", P + "/nodes"): E,
     ("GET", P + "/resolution/threshold"): V,
     ("PUT", P + "/resolution/threshold"): E,
-    # The graph's manual *Same as* moved to the board (FC8 part 2): `…/boards/{board_id}/same-as`.
+    # C-2309: Confirm on a scored SAME_AS alone; a new same-as is the board's (`…/boards/{board_id}/same-as`).
+    ("POST", P + "/resolution/link"): E,
     ("POST", P + "/resolution/split"): E,
     ("GET", P + "/resolution/explain/{cluster_id}"): V,
     ("POST", P + "/compute/{metric}"): V,

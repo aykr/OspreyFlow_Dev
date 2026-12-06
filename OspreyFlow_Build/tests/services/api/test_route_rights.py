@@ -163,7 +163,8 @@ ROUTE_RIGHTS = {
     "remove_nodes": "investigate",
     "get_resolution_threshold_route": "investigate",
     "set_resolution_threshold_route": "investigate",
-    # The graph's manual *Same as* moved to the board (FC8 part 2): `board_same_as`.
+    # C-2309: Confirm on a scored SAME_AS alone; a new same-as is the board's (`board_same_as`).
+    "link_resolution_route": "resolve_entities",
     "split_resolution_route": "resolve_entities",
     "explain_resolution_route": "investigate",
     "compute_metric_route": "run_analysis",

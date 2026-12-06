@@ -297,6 +297,7 @@ from schemas.dataset_model import (
     TargetModelDraftSave,
 )
 from schemas.domain import (
+    SAME_AS,
     Alert,
     AlertAssignee,
     AlertAssignInput,
@@ -1043,6 +1044,7 @@ from .questions import (
 )
 from .recipe_run import (
     RecipeRunDeps,
+    _evaluate_watches_best_effort,
     _owner_resolver,
     _rule_gate,
     run_drawn_watches_best_effort,
@@ -6671,9 +6673,94 @@ def _clean_reason(reason: str | None) -> str | None:
     return text or None
 
 
-# The graph's manual *Same as* (`POST …/resolution/link`) moved to the board as submitted data
-# (FC8 part 2; R94; the conductor, 22:21): `board_same_as`. *Not the same* stays here, deciding
-# existing data.
+#: What a link asked for a pair with no `SAME_AS` the reader sees answers (C-2309): the same words
+#: whether none is held or one they may not see is (rule 3).
+_NO_LINK_TO_CONFIRM = (
+    "There is no suggested link between these two to confirm. To say two items are the same, draw "
+    "it on a board with Same as…."
+)
+
+
+class NoLinkToConfirmError(Exception):
+    """A link asked for a pair with no `SAME_AS` the reader sees (C-2309): new data, the board's."""
+
+
+@app.exception_handler(NoLinkToConfirmError)
+async def _no_link_to_confirm_handler(request: Request, exc: NoLinkToConfirmError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"error": "no_link_to_confirm", "detail": _NO_LINK_TO_CONFIRM},
+    )
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/resolution/link",
+    dependencies=[Depends(require_right(Right.RESOLVE_ENTITIES))],
+)
+async def link_resolution_route(
+    investigation: InvestigationEditorDep,
+    body: ManualAssertionRequest,
+    principal: PrincipalDep,
+    working_set: WorkingSetDep,
+    audit: AuditDep,
+    valkey: Annotated[Valkey, Depends(get_valkey)],
+    handling_scheme: HandlingSchemeDep,
+    config: ConfigDep,
+    graph: GraphDep,
+    hotlists_store: HotlistsStoreDep,
+    monitors_store: MonitorsStoreDep,
+    patterns_store: PatternsStoreDep,
+    alerts_store: AlertsStoreDep,
+    principal_resolver: PrincipalResolverDep,
+    watch_reach: WatchReachDep,
+    ontology: OntologyDep,
+) -> ResolutionOutcome:
+    """*Confirm* on a scored `SAME_AS` alone (C-2309, the conductor, 6 December 2026; FC8 part 2):
+    a review decision on existing data. A pair the reader sees no `SAME_AS` between, read for them
+    through the adapter (`edges_among`, rule 3: a link or an end they may not see is absent), is
+    refused before anything is written, in the same words whether no link is held or one they may
+    not see is: a new "same as" is drawn on a board (`board_same_as`).
+
+    Phase 7 Stage 6c: a manual link is a `SAME_AS` write that can grow a saved pattern's own
+    match set (`06_DECISIONS.md` ADR-037's own change-stream amendment names manual assertion as
+    one of its three producers) — evaluated synchronously here, the identical shape and the
+    identical `run_studio_recipe`'s own docstring reasoning for why only this principal's own
+    hotlists/monitors can fire from it. `split_resolution_route` below does not call evaluation at
+    all — a `NOT_SAME_AS` write can only shrink a match set, never grow one."""
+    if body.node_a != body.node_b and not await graph.edges_among(
+        [body.node_a, body.node_b], principal, edge_types=[SAME_AS]
+    ):
+        raise NoLinkToConfirmError
+    outcome, entry = await resolution_module.link(working_set, investigation.id, body, principal)
+    await publish_delta(valkey, investigation.id, outcome.delta)
+    if entry is not None:
+        await _evaluate_watches_best_effort(
+            entry,
+            principal=principal,
+            graph=graph,
+            handling_scheme=handling_scheme,
+            config=config,
+            hotlists_store=hotlists_store,
+            monitors_store=monitors_store,
+            patterns_store=patterns_store,
+            alerts_store=alerts_store,
+            audit=audit,
+            valkey=valkey,
+            investigation_id=investigation.id,
+            action_on_failure="watch_evaluation_failed",
+            principal_resolver=principal_resolver,
+            watch_reach=watch_reach,
+            ontology=ontology,
+        )
+    await audit.record(
+        principal=principal,
+        action="manual_link",
+        investigation_id=investigation.id,
+        resolved_query={"node_a": body.node_a, "node_b": body.node_b},
+        result_cardinality=outcome.affected,
+        justification=_clean_reason(body.reason),
+    )
+    return outcome
 
 
 @app.post(
