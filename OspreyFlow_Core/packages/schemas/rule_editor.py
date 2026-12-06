@@ -48,7 +48,9 @@ class RuleTestResult(BaseModel):
 
     rule_id: str
     version: int = Field(ge=1)
-    days: int = Field(ge=1)
+    #: The period it ran over; none for a drawn pattern, matched against what is stored now (ADR-146
+    #: Amendment 9 decision 4; the pages review's M3).
+    days: int | None = Field(default=None, ge=1)
     would_raise: int = Field(ge=0)
     words: str
 

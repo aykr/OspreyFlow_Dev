@@ -691,7 +691,7 @@ class TypologyRuleStore:
         *,
         version: int,
         saved_at: datetime,
-        days: int,
+        days: int | None,
         would_raise: int,
     ) -> RuleVersion:
         """*Test*'s result kept on the draft it ran on. Refused when the draft was saved again

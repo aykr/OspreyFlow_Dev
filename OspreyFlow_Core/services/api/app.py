@@ -18826,15 +18826,16 @@ async def test_rule_draft(
             raise RuleChangeRefused(str(refused)) from refused
         await typology_rules.record_test(
             rule_id, investigation.id, principal, version=draft.version,
-            saved_at=draft.proposed_at, days=RULE_TEST_DAYS, would_raise=len(findings),
+            saved_at=draft.proposed_at, days=None, would_raise=len(findings),
         )  # fmt: skip
         await audit.record(
             principal=principal, action="rule_tested", investigation_id=investigation.id,
-            resolved_query={"rule_id": rule_id, "version": draft.version, "days": RULE_TEST_DAYS},
+            resolved_query={"rule_id": rule_id, "version": draft.version, "now": True},
             result_cardinality=0,
         )  # fmt: skip
+        # The pages review's M3: matched against what is stored now, so no period is claimed.
         return RuleTestResult(
-            rule_id=rule_id, version=draft.version, days=RULE_TEST_DAYS,
+            rule_id=rule_id, version=draft.version, days=None,
             would_raise=len(findings),
             words=findings[0].words if findings else "The drawn pattern matched nothing.",
         )  # fmt: skip

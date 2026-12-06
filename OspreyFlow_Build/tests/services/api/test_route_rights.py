@@ -441,6 +441,9 @@ ROUTE_RIGHTS = {
     "list_rule_datasets": "author_rules",
     "save_new_rule_draft": "author_rules",
     "save_rule_draft": "author_rules",
+    # ADR-146 Amendment 9 decision 4 (R113, part 5): a rule over several items drafted from a saved pattern.
+    "save_new_pattern_rule_draft": "author_rules",
+    "save_pattern_rule_draft": "author_rules",
     "read_rule_draft": "read_alert_queue",
     "test_rule_draft": "author_rules",
     "make_rule_live": "deploy_rules",
