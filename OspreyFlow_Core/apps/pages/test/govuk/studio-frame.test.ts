@@ -370,7 +370,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const after = main.indexOf('class="studio-after"');
     expect(h1).toBeGreaterThan(column);
     expect(place).toBeGreaterThan(h1);
-    expect(textOf(main.slice(main.indexOf("</h1>", h1) + 5, place)).trim()).toBe("");
+    expect(textOf(main.slice(main.indexOf("</h1>", h1) + 5, main.lastIndexOf("<", place))).trim()).toBe("");
     expect(after, "the frame's own parts, after the content").toBeGreaterThan(place);
     for (const [part, at] of [
       ["the state line", main.indexOf('class="studio-state"')],

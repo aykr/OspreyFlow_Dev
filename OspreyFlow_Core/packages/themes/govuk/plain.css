@@ -178,6 +178,24 @@ main, main *, .app-footer * { scroll-margin-top: 90px; }
 .app-steps__step--current a { font-weight: 700; color: #0b0c0c; text-decoration: none; }
 .app-steps__caption { font-size: 14px; color: #505a5f; }
 
+/* C-2314: Load data's Dataset bar (the prototype's loaddata): one compact grey band above the side navigation and the content, its
+   switch on one line: "Dataset", the radios (fewer than seven: R9, REQ-006) or the select, and the grey button, the hint under them. */
+.app-dataset-bar { background: #f3f2f1; padding: 10px 15px; margin: 0 0 25px; }
+.app-dataset-bar form { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; }
+.app-dataset-bar .govuk-form-group { margin: 0; }
+.app-dataset-bar .govuk-fieldset, .app-dataset-bar .govuk-form-group:has(> select) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.app-dataset-bar .govuk-fieldset__legend { float: left; margin: 0; font-size: 19px; font-weight: 700; }
+.app-dataset-bar .govuk-label { margin: 0; font-size: 19px; font-weight: 700; }
+.app-dataset-bar .govuk-radios--inline { order: 1; margin: 0; }
+.app-dataset-bar .govuk-radios__item { margin-bottom: 0; }
+/* The hint takes the switch's own width and never widens it (`contain`), so the button stays on the radios' line. */
+.app-dataset-bar .govuk-hint { order: 2; flex-basis: 100%; contain: inline-size; margin: 0; font-size: 16px; }
+.app-dataset-bar .govuk-select { order: 1; }
+.app-dataset-bar .govuk-button { margin: 0; }
+.app-dataset-bar__one { display: inline-block; margin: 0 20px 0 0; }
+.app-dataset-bar__label { font-weight: 700; margin-right: 15px; }
+.app-dataset-bar__hint { display: inline-block; margin: 0; font-size: 16px; color: #505a5f; }
+
 /* The Admin index's cards (the 6 December prototype's `admin`): each group's sections side by side, a card each. */
 /* The Admin index's cards, three to a row as the 6 December prototype has them (one on a narrow screen); the lede spaced from the first group. */
 .app-admin-lede { margin: 0 0 30px; }

@@ -72,7 +72,7 @@ function ashLike(over: Partial<Person> = {}): Person {
 
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 function placeOf(html: string): string {
-  const found = /<div class="studio-place">([\s\S]*?)<\/div>\s*(?:<\/main>|$)/.exec(strip(html));
+  const found = /<div class="studio-place">([\s\S]*?)<\/div>\s*<div class="studio-after">/.exec(strip(html));
   return found ? (found[1] as string) : "";
 }
 /** The load section of the map: from its heading to the end of its section. */

@@ -49,7 +49,7 @@ const PAGE = `${LIST}&pipeline=r1`;
 const REFUSED = "Reading the load rules is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const SAVED = (n: number): string => `Saved: ${n} rule(s) attached to this pipeline. Run Test to see the alerts its sample would raise.`;
 
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const puts = (w: World) => w.conduit.calls.filter((c) => c.method === "PUT" && c.path.endsWith("/checks"));

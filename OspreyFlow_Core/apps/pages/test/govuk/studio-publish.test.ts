@@ -56,7 +56,7 @@ const page = (id: string): string => `${LIST}&pipeline=${id}`;
 const REFUSED = "Reading this pipeline is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
 const NOT_TESTED = "This draft hasn't passed Test since its last edit — run Test again before deploying.";
 
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const buttonsOf = (html: string): string[] => [...placeOf(html).matchAll(/<button type="submit" class="govuk-button"[^>]*>([^<]*)<\/button>/g)].map((m) => m[1] as string);

@@ -80,7 +80,7 @@ const strip = (html: string): string => withoutDrawing(html).replace(/<!--[\s\S]
 
 /** The Studio's place block: what this page draws beyond the frame. */
 function placeOf(html: string): string {
-  const found = /<div class="studio-place">([\s\S]*?)<\/div>\s*(?:<\/main>|$)/.exec(strip(html));
+  const found = /<div class="studio-place">([\s\S]*?)<\/div>\s*<div class="studio-after">/.exec(strip(html));
   return found ? (found[1] as string) : "";
 }
 

@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 const PAGE = `/studio?dataset=${DATASET}&view=access`;
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 function recordOf(html: string): [string, string][] {
   const list = /<dl[^>]*id="dataset-access"[^>]*>([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
   return [...list.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);

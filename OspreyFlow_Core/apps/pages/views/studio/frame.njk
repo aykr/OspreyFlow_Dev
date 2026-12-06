@@ -7,6 +7,8 @@
     the press of the switch's button. Every Studio page extends this and fills `place`. With no dataset open (the unit has none, or
     the one asked for is not the unit's) the page offers the switch, or says there is none, and draws no place. -#}
 {% extends "layout.njk" %}
+{#- C-2314: a working page, the window's width (the theme frame's rule: `packages/themes/govuk/frame.njk` names Load data). -#}
+{% set frameWidth = "full" %}
 {% from "ui/radios.njk" import radios as frameRadios %}
 {% from "ui/select.njk" import select as frameSelect %}
 {% from "ui/button.njk" import button as frameButton %}
@@ -23,10 +25,10 @@
 {% endfor %}</ol></div></nav>
 {% endif %}{% endblock %}
 {% block content %}
-{#- FE9 (the prototype's `loaddata`): the side navigation directly under the bar; the heading and everything after it beside it, in
-    the content column. With no dataset open there is no navigation, and the content is drawn alone. -#}
-{% call frameSideNav(f.nav.side if f.nav else none) %}
-<h1>{{ studioHeading }}</h1>
+{#- C-2314 (the prototype's `loaddata`): one compact Dataset bar, the window's width, above the side navigation and the content; it
+    holds the switch (or, with one dataset, its name). Then the side navigation, and beside it the heading directly over the page's own
+    content; the state line, the help and the Needs-you note after the content. With no dataset open there is no navigation, and the
+    content is drawn alone. -#}
 {#- Keyed by the dataset, never a case (owner's ruling R102; FC14): the switch is a GET form of the unit's datasets, with no case. -#}
 {%- set switchHtml -%}
 <form method="get" action="{{ f.path }}" id="studio-switch" novalidate>
@@ -38,20 +40,34 @@
 {{ frameButton({ text: words.switchButton, kind: "secondary" }) }}
 </form>
 {%- endset -%}
+{% if not f.datasetsProblem and f.datasets | length > 0 %}<div class="app-dataset-bar">
+{% if f.datasets | length > 1 or not f.datasetId %}{{ switchHtml | safe }}
+{% else %}{% for d in f.datasets %}<p class="app-dataset-bar__one"><span class="app-dataset-bar__label">{{ words.datasetLabel }}</span> {{ d.name }}</p>
+<p class="app-dataset-bar__hint">{{ navWords.datasetHint }}</p>{% endfor %}
+{% endif %}</div>
+{% endif %}
+{% call frameSideNav(f.nav.side if f.nav else none) %}
+<h1>{{ studioHeading }}</h1>
+
 {% if not f.datasetId and not f.datasetsProblem %}
 {% if f.datasets | length == 0 %}{% if f.switchProblem %}<p role="alert">{{ f.switchProblem }}</p>
 {% endif %}<p>{{ words.noDataset }}</p>
-{% else %}{{ switchHtml | safe }}
 {% endif %}
 {% if refusal %}<p role="alert">{{ refusal }}</p>{% endif %}
 {% else %}
 {% if f.datasetsProblem %}
 {{ frameProblem({ happened: words.problemTitle, todo: f.datasetsProblem }) }}
-{% else %}
-{% if f.strip %}<p class="studio-state">{{ stateLine }}</p>{% endif %}
-{% if f.datasets | length > 1 %}{{ switchHtml | safe }}
 {% endif %}
+{% if f.pipelinesProblem %}{% if f.pipelinesProblem.refused %}<p role="note">{{ f.pipelinesProblem.words }}</p>{% else %}<p role="alert">{{ f.pipelinesProblem.words }}</p>{% endif %}{% endif %}
+{% if f.openingNote %}<div role="status">{{ frameInset({ text: f.openingNote }) }}</div>{% endif %}
+{%- set reminderHtml -%}{% if f.reminder %}<div class="studio-proposals-reminder">{{ frameInset({ html: '<p><a href="' + (f.reminder.href | escape) + '" aria-describedby="studio-proposals-tip">' + (f.reminder.text | escape) + '</a></p><p id="studio-proposals-tip" role="note">' + (f.reminder.tip | escape) + '</p>' }) }}</div>
 {% endif %}
+{% if f.needsUnread %}<p role="status">{{ needsWords.unreadProposals }}</p>{% endif %}{%- endset -%}
+<div class="studio-place">
+{% block place %}<p>{{ words.choosePlace }}</p>{% endblock %}
+</div>
+<div class="studio-after">
+{% if f.strip and not f.datasetsProblem %}<p class="studio-state">{{ stateLine }}</p>{% endif %}
 {%- set helpHtml -%}
 <p>{{ words.help.intro }}</p>
 <h2>{{ words.help.roles }}</h2>
@@ -62,13 +78,7 @@
 {% else %}<p>{{ words.rightsUnreadable }}</p>{% endif %}
 {%- endset -%}
 {{ frameDetails({ id: "studio-help", summary: words.help.title, html: helpHtml }) }}
-{% if f.pipelinesProblem %}{% if f.pipelinesProblem.refused %}<p role="note">{{ f.pipelinesProblem.words }}</p>{% else %}<p role="alert">{{ f.pipelinesProblem.words }}</p>{% endif %}{% endif %}
-{% if f.openingNote %}<div role="status">{{ frameInset({ text: f.openingNote }) }}</div>{% endif %}
-{% if f.reminder %}<div class="studio-proposals-reminder">{{ frameInset({ html: '<p><a href="' + (f.reminder.href | escape) + '" aria-describedby="studio-proposals-tip">' + (f.reminder.text | escape) + '</a></p><p id="studio-proposals-tip" role="note">' + (f.reminder.tip | escape) + '</p>' }) }}</div>
-{% endif %}
-{% if f.needsUnread %}<p role="status">{{ needsWords.unreadProposals }}</p>{% endif %}
-<div class="studio-place">
-{% block place %}<p>{{ words.choosePlace }}</p>{% endblock %}
+{{ reminderHtml | safe }}
 </div>
 {% endif %}
 {% endcall %}

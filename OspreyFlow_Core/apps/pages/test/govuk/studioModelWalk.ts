@@ -95,8 +95,6 @@ export const MODEL_TAB_ORDER: string[] = [
   // One dataset: named in the heading, no switch (batch 1, slice 14).
   // The side navigation (FE9), this page its open leaf.
   ...leafStopsBut("The model: draft and make live"),
-  // FE9: the frame's own parts, beside the side navigation, after it.
-  "summary: Roles, teams and Authors",
   // Batch 1, slice 15: the three panels. The starting point's packs as tick boxes and their save; the types (no stop); the
   // reference lists' page; then See the impact and make it live, and the versions.
   "input: Financial fraud and AML (FIBO)",
@@ -130,6 +128,8 @@ export const MODEL_TAB_ORDER: string[] = [
   "summary: Show YAML",
   // Slice IS2c1: under the live model's table, the link to the version history.
   "a: See the version history",
+  // C-2314: the frame's own parts after the page's content.
+  "summary: Roles, teams and Authors",
   ...FOOTER_TAB_STOPS,
 ];
 
