@@ -8,7 +8,8 @@
  *
  * Every read and write is made as the person and the Conduit authorises each (rules 3 and 4); the rights the words say are the route's,
  * all of them (the brief's question 2, (a)), and a post is sent whatever the page guesses. The markings offered are the handling
- * scheme's classifications at or below the reader's own clearance (`GET /v1/me`), with the one the source keeps: this narrows what is
+ * scheme's classifications at or below the reader's own clearance (`GET /v1/me`), with the one the source keeps, and the handling codes
+ * the reader may receive with the one it keeps (ADR-140 Amendment 28): this narrows what is
  * offered, never what is allowed (question 1, (a)); the route judges each, SE2's rule, and its `problems` are said as they come. Nothing is
  * sent that the form did not show: a governance edit is exactly `SourceGovernanceInput`, a default marking exactly
  * `{"default_marking": …}`, null to clear it. A race (409 `source_changed`) is said, the form read again as stored, and what the person
@@ -115,6 +116,11 @@ export async function showEdit(
   }
   const clearance = meReply?.status === 200 && typeof (meReply.json as { clearance?: unknown })?.clearance === "string" ? ((meReply.json as { clearance: string }).clearance) : null;
   const current = typeof s.handling["classification"] === "string" ? (s.handling["classification"] as string) : null;
+  // ADR-140 Amendment 28: the codes the reader may receive (`GET /v1/me`), and the one the source keeps; none offered past them.
+  const receivable = meReply?.status === 200 && Array.isArray((meReply.json as { receivable_handling_codes?: unknown })?.receivable_handling_codes)
+    ? ((meReply.json as { receivable_handling_codes: unknown[] }).receivable_handling_codes.filter((c): c is string => typeof c === "string"))
+    : [];
+  const keptCode = typeof s.handling["handling_code"] === "string" ? (s.handling["handling_code"] as string) : null;
   const stored = governanceFormOf(s.handling, s.legal_basis, s.refresh as unknown as Record<string, unknown>);
   const base = { ...bare(frame, what, sourceId, over.problem ?? null), name: s.name, back: sourceHref(datasetId, sourceId), yours: over.yours === undefined ? [] : yoursOf(over.yours, stored) };
   if (what === "governance") {
@@ -127,7 +133,9 @@ export async function showEdit(
         ...base,
         form,
         markings: offeredMarkings(scheme.classification, clearance, current).map((m) => ({ value: m, label: m, checked: m === form.classification, id: `governance-classification-${m.replace(/[^A-Za-z0-9-]/g, "-")}` })),
-        codes: scheme.codes.map(([code, label]) => ({ value: code, label: `${code}: ${label}`, selected: code === form.handling_code })),
+        codes: scheme.codes
+          .filter(([code]) => receivable.includes(code) || code === keptCode)
+          .map(([code, label]) => ({ value: code, label: `${code}: ${label}`, selected: code === form.handling_code })),
         why: whyNot(frame.rights, GOVERNANCE_NEEDS),
       },
       over.status ?? 200,
