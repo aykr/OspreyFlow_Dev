@@ -16,7 +16,7 @@
 </div>
 <div class="welcome-start">
 {% if view.who.length %}<h2 class="welcome-start__heading">{{ words.startHeading }}</h2>{% endif %}
-<div class="welcome-start__home">{{ button({ text: words.home, href: "/", kind: "secondary", attributes: { "data-welcome": "home" } }) }}</div>
+<div class="welcome-start__home">{{ button({ text: words.home, href: "/", attributes: { "data-welcome": "home" } }) }}</div>
 </div>
 {% for r in view.roles %}<section class="welcome-role"{% if view.several %} aria-labelledby="welcome-role-{{ loop.index }}"{% endif %}>
 {% if view.several %}<h3 class="welcome-role__heading" id="welcome-role-{{ loop.index }}">{{ r.heading }}</h3>{% endif %}
