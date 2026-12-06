@@ -131,7 +131,8 @@ describe("the case bar on every case page (R50 B)", () => {
   it("B8B2: Home, Admin, Help, the case list and a page outside /cases naming a case have no bar", async () => {
     const pages: [string, Recording | string][] = [
       ["/", "home"],
-      ["/admin", "batch8-admin"],
+      // The index's cards each read their section's own route for their line (AX20): the index recording answers those.
+      ["/admin", joined("batch8-admin", "admin-index")],
       ["/help?case=c-quay", "batch8-admin"],
       ["/cases", "batch8-cases-list"],
     ];
