@@ -9,6 +9,7 @@
  *  - "Choose a case" said with a case chosen, or no plain "Change case" beside it                              -> CFU3
  *  - Change case losing which alerts were shown (open or closed)                                               -> CFU3
  *  - the navigation's search on a Rules and alerts page searching every case when one is chosen               -> CFU4
+ *  - the case's search offered to a reader whose rights are known to lack investigate (a Reports viewer)      -> CFU10
  *  - a rule started from a case with one dataset asking which (ADR-146 Amendment 8)                             -> CFU5
  *  - a rule started from a case with several offering any but the route's (the case's own: the Conduit's
  *    `test_a_rule_is_declared_only_on_the_cases_own_source_or_composite` holds the route)                     -> CFU6
@@ -101,6 +102,19 @@ describe("the chosen case flows through (R109)", () => {
     // With none chosen, it is still a search of your cases.
     const list = await openPage("/alert-queue", { recording: FLOW });
     expect(doc(list.html).querySelector("form[data-frame-search]")?.getAttribute("action")).toBe("/cases");
+  });
+
+  it("CFU10 (B1's R121 check): a Reports viewer, whose rights lack investigate, is never offered the case's search, which would refuse them", async () => {
+    const viewer = await openPage(QUEUE, { recording: withRights(FLOW, ["read_alert_queue", "read_reports", "read_data_feeds"]) });
+    expect(viewer.status).toBe(200);
+    const form = doc(viewer.html).querySelector("form[data-frame-search]");
+    expect(form?.getAttribute("action")).toBe("/cases");
+    expect(form?.querySelector("input[type=hidden][name=case]")).toBeNull();
+    expect(form?.querySelector("label")?.textContent?.trim()).toBe("Search your cases");
+    expect(viewer.text).not.toContain("Search this case");
+    // With the rights unread, it is the case's own, as before (the route refuses: drawing is never the gate).
+    const unread = await openPage(QUEUE, { recording: { answers: [{ request: "GET /v1/me/rights", status: 503, body: {} }, ...recording(FLOW).answers.filter((a) => a.request !== "GET /v1/me/rights")] } });
+    expect(doc(unread.html).querySelector("form[data-frame-search]")?.getAttribute("action")).toBe("/cases/search");
   });
 });
 
