@@ -103,7 +103,7 @@ import yaml
 from scripts.case_seed import add_case_arguments, check_case_arguments, parse_grant, scope_for
 from scripts.revert_load import build_revert_deps
 from services.api.audit import AuditWriter
-from services.api.case_purpose import CasePurposeService, CasePurposeStore
+from services.api.case_brief import CaseBriefService, CaseBriefStore
 from services.api.config import ApiConfig, PostgresConfig
 from services.api.dataset_scope import scope_to_case
 from services.api.datasets import DatasetRefusedError, PostgresDatasetStore
@@ -1186,20 +1186,21 @@ def inferred_lines(summary: InferredSummary) -> list[str]:
     return lines
 
 
-# --- the case's purpose (R97; the draft ADR-128 Amendment 7, Decision 4): its four questions -----
+# --- the case brief (ADR-128 decision 3): the priority requirement and its four ------------------
 #
 # Script chapter 1: "who is orchestrating throw overs, where and when do packages arrive, how are
-# they organised, and what can be done to disrupt them", as the case's purpose, with one question
-# per clause, in the script's order, in place of the brief. Written whole, in one step, as the
-# case's Author, only when the case holds no purpose: a second seed writes nothing, and an Author's
-# own purpose is never overwritten. Every question is written open: the seed answers nothing
-# (rule 5) and names no dossier (the dossiers that answer them are the analyst's, made in the demo).
+# they organised, and what can be done to disrupt them", with the four information requirements
+# shown as the case's brief. One requirement per clause, in the script's order. Written whole, in
+# one step, as the case's Author, only when the case holds no brief: a second seed writes nothing,
+# and an analyst's own brief is never overwritten. Every requirement is written open: the seed marks
+# nothing answered (rule 5), and attaches nothing (the saved trend, pattern and assessment it would
+# attach are the analyst's, made in the demo).
 
-PURPOSE = (
+BRIEF_PRIORITY = (
     "Who is orchestrating the throw-overs, where and when do the packages arrive, how are they "
     "organised, and what can be done to disrupt them?"
 )
-QUESTIONS = (
+BRIEF_REQUIREMENTS = (
     "Who is orchestrating the throw-overs?",
     "Where and when do the packages arrive?",
     "How are the throw-overs organised?",
@@ -1213,14 +1214,13 @@ class _CaseLevels(Protocol):
     ) -> Any: ...
 
 
-def purpose_author(grant_texts: Sequence[str], seeder: Principal) -> Principal:
-    """Who the purpose is written as (ADR-128 Amendment 4, kept by Amendment 7): the account the
-    seed's own `--grant`
+def brief_author(grant_texts: Sequence[str], seeder: Principal) -> Principal:
+    """Who the brief is written as (ADR-128 Amendment 4): the account the seed's own `--grant`
     makes the case's Author. The pack's grants (ADR-113 decision 8) make the demo admin the Author
     and the engineer who runs the seed an Editor, so writing as the seeder would always be refused.
     With no account granted Author, the seeder made the case and is its Author. Two are refused by
     name rather than one guessed. The account is given the seeder's clearance and unit and no
-    role: the purpose needs the Author level, not a right."""
+    role: the brief needs the Author level, not a right."""
     authors = [
         account
         for account, level in (parse_grant(text) for text in grant_texts)
@@ -1230,69 +1230,70 @@ def purpose_author(grant_texts: Sequence[str], seeder: Principal) -> Principal:
         return seeder
     if len(authors) > 1:
         raise SeedRefusal(
-            f"{', '.join(authors)} are each granted author, so the purpose's author is not clear: "
+            f"{', '.join(authors)} are each granted author, so the brief's author is not clear: "
             "grant author to one account."
         )
     return seeder.model_copy(update={"id": authors[0], "roles": []})
 
 
 async def require_author(cases: _CaseLevels, case_id: str, principal: Principal) -> None:
-    """The purpose is its case's Author's to write (`purpose_author` names who that is). An account
+    """The brief is its case's Author's to write (`brief_author` names who that is). An account
     that is not the Author is refused by name before anything is written, not written through the
     store as someone with no standing."""
     try:
         await cases.get_authorized(case_id, principal, need=AccessLevel.AUTHOR)
     except (InvestigationNotFoundError, InsufficientAccessError) as error:
         raise SeedRefusal(
-            f"{principal.id} is not the Author of case {case_id}, so the purpose is not written: "
+            f"{principal.id} is not the Author of case {case_id}, so the brief is not written: "
             "give that account the Author level, or run the seed as the case's Author."
         ) from error
 
 
 @dataclass
-class PurposeSummary:
-    #: The step wrote the purpose now (False: the case already held one).
+class BriefSummary:
+    #: The step wrote the brief now (False: the case already held one).
     written: bool = False
-    #: How many questions the purpose read back holds.
-    questions: int = 0
-    #: The purpose read back holds a purpose and at least one question.
+    #: How many requirements the brief read back holds.
+    requirements: int = 0
+    #: The brief read back holds a priority requirement and at least one requirement.
     ok: bool = False
 
 
-class _PurposeWriter(Protocol):
+class _BriefWriter(Protocol):
     async def seed_if_empty(
-        self, investigation_id: str, principal: Principal, purpose: str, questions: list[str]
+        self, investigation_id: str, principal: Principal, priority: str, requirements: list[str]
     ) -> bool: ...
 
     async def read(self, investigation_id: str, principal: Principal) -> Any: ...
 
 
-async def seed_purpose(service: _PurposeWriter, case_id: str, author: Principal) -> PurposeSummary:
-    """Writes the PID's purpose when the case has none, then reads it back as the author: what is
+async def seed_brief(service: _BriefWriter, case_id: str, author: Principal) -> BriefSummary:
+    """Writes the PID's brief when the case has none, then reads it back as the author: what is
     reported is what the store holds, not what the write returned."""
-    written = await service.seed_if_empty(case_id, author, PURPOSE, list(QUESTIONS))
+    written = await service.seed_if_empty(case_id, author, BRIEF_PRIORITY, list(BRIEF_REQUIREMENTS))
     held = await service.read(case_id, author)
-    return PurposeSummary(
+    return BriefSummary(
         written=written,
-        questions=len(held.questions),
-        ok=bool(held.purpose) and len(held.questions) > 0,
+        requirements=len(held.requirements),
+        ok=bool(held.priority) and len(held.requirements) > 0,
     )
 
 
-def purpose_lines(summary: PurposeSummary, author_id: str) -> list[str]:
+def brief_lines(summary: BriefSummary, author_id: str) -> list[str]:
     if summary.written:
         said = (
-            f"case purpose: the purpose and {summary.questions} questions written, as "
-            f"{author_id}, all open"
+            f"case brief: the priority requirement and {summary.requirements} information "
+            f"requirements written, as {author_id}, all open"
         )
     else:
         said = (
-            f"case purpose: the case already holds a purpose ({summary.questions} questions), "
-            "left alone"
+            f"case brief: the case already holds a brief ({summary.requirements} information "
+            "requirements), left alone"
         )
     return [
         said,
-        f"check {'ok' if summary.ok else 'FAILED'}: the case holds a purpose and questions",
+        f"check {'ok' if summary.ok else 'FAILED'}: the case holds a brief with a priority "
+        "requirement and information requirements",
     ]
 
 
@@ -1794,10 +1795,10 @@ def demo_check_lines(results: Sequence[CheckResult]) -> tuple[list[str], bool]:
     return lines, all(r.ok for r in results)
 
 
-def exit_code(*, files_ok: bool, pictures_ok: bool, demo_ok: bool, purpose_ok: bool = True) -> int:
+def exit_code(*, files_ok: bool, pictures_ok: bool, demo_ok: bool, brief_ok: bool = True) -> int:
     """0 only when every file was read whole, every picture found, every demo number held and the
-    case's purpose is there."""
-    return 0 if files_ok and pictures_ok and demo_ok and purpose_ok else 1
+    case's brief is there."""
+    return 0 if files_ok and pictures_ok and demo_ok and brief_ok else 1
 
 
 # --- the seed ------------------------------------------------------------------------------------
@@ -2381,28 +2382,21 @@ async def _require_author_of(case_id: str, persona: Principal) -> None:
         await cases.close()
 
 
-async def _no_dossier(case_id: str, dossier_id: str, reader: Principal) -> str | None:
-    return None
-
-
-async def _seed_purpose_into(
-    case_id: str, author: Principal, audit: AuditWriter
-) -> PurposeSummary:
-    """Writes the purpose through the case purpose service as the case's Author, which `_seed_into`
-    has confirmed, and audits the write when it was made (as another case change is). The seed
-    names no dossier, so none is resolved."""
-    store = await CasePurposeStore.connect(PostgresConfig.from_env().dsn)
+async def _seed_brief_into(case_id: str, author: Principal, audit: AuditWriter) -> BriefSummary:
+    """Writes the brief through the case brief service as the case's Author, which `_seed_into` has
+    confirmed, and audits the write when it was made (as another case edit is)."""
+    store = await CaseBriefStore.connect(PostgresConfig.from_env().dsn)
     try:
-        summary = await seed_purpose(CasePurposeService(store, _no_dossier), case_id, author)
+        summary = await seed_brief(CaseBriefService(store, {}), case_id, author)
     finally:
         await store.close()
     if summary.written:
         await audit.record(
             principal=author,
-            action="case_purpose_seed",
+            action="case_brief_seed",
             investigation_id=case_id,
             resolved_query={},
-            result_cardinality=summary.questions,
+            result_cardinality=summary.requirements,
         )
     return summary
 
@@ -2420,11 +2414,10 @@ async def _seed_into(
         for line in resolution_warning():
             print(line)
     case_id = await scope_for(args, seeder=base, dataset=PID)
-    # R97 (ADR-128 Amendment 7, Decision 4): the purpose is written as the case's Author, so an
-    # account that is not is refused here, before a file is written, and not after the loads.
-    # Amendment 4: that is the account the seed's grants make Author, which on a deployment is not
-    # the engineer who runs it.
-    author = purpose_author(args.grant, base)
+    # ADR-128: the brief is written as the case's Author, so an account that is not is refused
+    # here, before a file is written, and not after the loads. Amendment 4: that is the account the
+    # seed's grants make Author, which on a deployment is not the engineer who runs it.
+    author = brief_author(args.grant, base)
     await _require_author_of(case_id, author)
     plan = pid_plan.build_plan("demo")
     print(f"Writing the files into {listed_folder(root)} ...", flush=True)
@@ -2559,7 +2552,7 @@ async def _seed_into(
         checks=checks,
         watches=watches,
     )
-    purpose = await _seed_purpose_into(case_id, author, resources.audit)
+    brief = await _seed_brief_into(case_id, author, resources.audit)
     draft = await store.get(reports_recipe_id())
     for line in summary_lines(results, run_as=base.id):
         print(line)
@@ -2573,7 +2566,7 @@ async def _seed_into(
         print(line)
     for line in inferred_lines(inferred[0]):
         print(line)
-    for line in purpose_lines(purpose, author.id):
+    for line in brief_lines(brief, author.id):
         print(line)
     file_lines, files_ok = check_lines(results, rows)
     for line in file_lines:
@@ -2596,7 +2589,7 @@ async def _seed_into(
         files_ok=files_ok,
         pictures_ok=summary.ok and inferred[0].ok,
         demo_ok=demo_ok,
-        purpose_ok=purpose.ok,
+        brief_ok=brief.ok,
     )
 
 

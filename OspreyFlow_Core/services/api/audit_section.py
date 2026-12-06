@@ -237,9 +237,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     "read_promotion", "list_removed_case_layers", "read_layer_merge",
     # Case's L3.9: a drawn merge's sheet and its dry run, each reading the drawing for a merge.
     "read_drawn_merge_sheet", "dry_run_drawn_merge",
-    # Written by scripts, not routes: a seed's case purpose (R97, FS5; it was the brief's), a sweep
-    # closing synthetic instants.
-    "case_purpose_seed", "close_paysim_instants",
+    # Written by scripts, not routes: a seed's case brief, a sweep closing synthetic instants.
+    "case_brief_seed", "close_paysim_instants",
     # L3.7 (ADR-143 Amendment 6): the operator's whole-deployment change of grading scheme, run by
     # `scripts/grading_change.py` outside any case; no analyst asserts anything, so not *Analyst
     # assertions*.

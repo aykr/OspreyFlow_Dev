@@ -292,15 +292,14 @@ def seed_lines() -> list[str]:
         seed_pid.PictureSummary(attached=5, skipped=2, missing=["principal"],
                                 refused=[("brother", "UploadRefusedError: refused")]), 8,
     )  # fmt: skip
-    # R97 (ADR-128 Amendment 7): the purpose step's lines (written, left alone, failed) and the
-    # refusal of a persona who is not the case's Author, each from the real function, and the
-    # purpose's own texts.
+    # ADR-128: the brief step's lines (written, left alone, failed) and the refusal of a persona who
+    # is not the case's Author, each from the real function, and the brief's own texts.
     for summary in (
-        seed_pid.PurposeSummary(written=True, questions=4, ok=True),
-        seed_pid.PurposeSummary(written=False, questions=4, ok=True),
-        seed_pid.PurposeSummary(written=False, questions=0, ok=False),
+        seed_pid.BriefSummary(written=True, requirements=4, ok=True),
+        seed_pid.BriefSummary(written=False, requirements=4, ok=True),
+        seed_pid.BriefSummary(written=False, requirements=0, ok=False),
     ):
-        lines += seed_pid.purpose_lines(summary, seed_pid.ENGINEER_USERNAME)
+        lines += seed_pid.brief_lines(summary, seed_pid.ENGINEER_USERNAME)
 
     class NotTheAuthor:
         async def get_authorized(self, *args: Any, **kwargs: Any) -> None:
@@ -312,7 +311,7 @@ def seed_lines() -> list[str]:
         asyncio.run(seed_pid.require_author(NotTheAuthor(), "c", seed_pid.engineer()))
     except seed_pid.SeedRefusal as refusal:
         lines.append(str(refusal))
-    lines += [seed_pid.PURPOSE, *seed_pid.QUESTIONS]
+    lines += [seed_pid.BRIEF_PRIORITY, *seed_pid.BRIEF_REQUIREMENTS]
 
     class Empty:
         """A store that holds nothing: every demo number fails and says what it could not find."""
@@ -412,7 +411,7 @@ def scan_seed() -> list[Hit]:
     hits: list[Hit] = []
     for name in (
         "FOLDER", "INCOMING", "ENGINEER_USERNAME", "WORKER_UNIT", "LEGAL_BASIS", "BACKUP_COMMAND",
-        "RESTORE_COMMAND", "FALLBACK_SKIPS", "PURPOSE", "QUESTIONS",
+        "RESTORE_COMMAND", "FALLBACK_SKIPS", "BRIEF_PRIORITY", "BRIEF_REQUIREMENTS",
     ):  # fmt: skip
         hits += _scan(f"seed constant {name}", str(getattr(seed_pid, name)))
     for line in seed_lines():

@@ -438,7 +438,3 @@ tests/test_licence_register_names_oidc.py
 # Amendment 3 still cites them, and is history that stays as written.
 tests/harness/test_refresh_silent_round_through_the_key.py
 tests/harness/test_refresh_silent_sign_in_keycloak.py
-# FS5 (R97, 6 December 2026): the seed's brief step became its purpose step (the draft ADR-128 Amendment 7, Decision 4),
-# and tests/test_seed_pid_brief.py became tests/test_seed_pid_purpose.py with the same three Author cases. ADR-128
-# Amendment 4 still cites the old name, and is history that stays as written until Amendment 7 is filed.
-tests/test_seed_pid_brief.py
