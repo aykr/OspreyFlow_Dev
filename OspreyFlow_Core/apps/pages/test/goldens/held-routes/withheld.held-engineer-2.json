@@ -11,6 +11,7 @@
         "rights": [
           "accept_types",
           "add_ingest_files",
+          "add_site_plans",
           "create_case",
           "decide_held_rows",
           "deploy_rules",
@@ -250,6 +251,7 @@
         "rights": [
           "accept_types",
           "add_ingest_files",
+          "add_site_plans",
           "create_case",
           "decide_held_rows",
           "deploy_rules",
@@ -435,6 +437,7 @@
         "rights": [
           "accept_types",
           "add_ingest_files",
+          "add_site_plans",
           "create_case",
           "decide_held_rows",
           "deploy_rules",

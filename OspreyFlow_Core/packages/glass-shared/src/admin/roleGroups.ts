@@ -23,6 +23,8 @@ export const RIGHT_GROUPS: { label: string; rights: string[] }[] = [
              "add_ingest_files", "revert_loads", "edit_target_model", "review_promotions", "accept_types", "merge_datasets"],  // prettier-ignore
   },
   { label: "Reporting", rights: ["read_reports", "read_report_feed", "read_data_feeds"] },
+  // ADR-112 Amendment 11 (the 6 December prototype): the Maps group.
+  { label: "Maps", rights: ["add_site_plans"] },
   {
     label: "Administration",
     rights: ["administer_system", "manage_people", "manage_organisation", "manage_dashboards", "operate_schedules", "manage_ontology",

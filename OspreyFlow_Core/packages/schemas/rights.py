@@ -123,6 +123,10 @@ class Right(StrEnum):
     READ_EXPORT_LEDGER = "read_export_ledger"  # A8
     # ADR-112 Amendment 7 (ADR-135 Amendment 2): model engines, each job's model and their keys.
     MANAGE_MODELS = "manage_models"  # A9
+    # Maps (ADR-112 Amendment 11; WP part A, M3, the 6 December prototype): add a site plan to a
+    # case and pin it on the map. The Analyst and the Data engineer hold it; a site plan's grid,
+    # whose cells become graph items, still asks `edit_graph`.
+    ADD_SITE_PLANS = "add_site_plans"  # M1
 
 
 R = Right
@@ -133,7 +137,7 @@ ANALYST = frozenset({
     R.DRAW_ON_BOARDS, R.PROMOTE_TO_DATASET, R.PROPOSE_TYPES,
     R.READ_ALERT_QUEUE, R.TRIAGE_ALERTS, R.DEPLOY_RULES, R.READ_RULE_AUDIT, R.READ_HELD_ROWS,
     R.DECIDE_HELD_ROWS, R.TRACE_OWNERSHIP, R.KEEP_WATCHES, R.MANAGE_STRENGTH_INFLUENCERS,
-    R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS,
+    R.ADD_INGEST_FILES, R.READ_REPORTS, R.READ_DATA_FEEDS, R.ADD_SITE_PLANS,
 })  # fmt: skip
 DATA_ENGINEER = frozenset({
     R.CREATE_CASE, R.WORK_CASES, R.INVESTIGATE, R.RUN_ANALYSIS, R.PROPOSE_LINK_TYPE,
@@ -142,7 +146,7 @@ DATA_ENGINEER = frozenset({
     R.EDIT_PIPELINES, R.VERIFY_PIPELINES, R.PUBLISH_PIPELINES, R.RUN_PIPELINES,
     R.SCHEDULE_PIPELINES, R.ADD_INGEST_FILES, R.REVERT_LOADS, R.EDIT_TARGET_MODEL,
     R.REVIEW_PROMOTIONS, R.ACCEPT_TYPES, R.MERGE_DATASETS, R.READ_REPORTS, R.READ_DATA_FEEDS,
-    R.OPERATE_SCHEDULES,
+    R.OPERATE_SCHEDULES, R.ADD_SITE_PLANS,
 })  # fmt: skip
 ADMIN = frozenset({
     R.REMOVE_CASE, R.READ_RULE_AUDIT, R.LOAD_SCREENING_LISTS, R.SCHEDULE_PIPELINES,

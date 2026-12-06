@@ -57,14 +57,14 @@ describe("a case's list of site plans (slice S1, to A11's answer)", () => {
     expect(map.url).toBe("/cases/map?case=c-harbour");
   }, 30_000);
 
-  it("SL2: a reader without the right to edit the graph sees the list, no upload, and which right adding a plan needs", async () => {
+  it("SL2: a reader without the right to add site plans sees the list, no upload, and which right adding a plan needs (ADR-112 Amendment 11)", async () => {
     const page = await openPage(LIST, { recording: "sites-list-viewer" });
     expect(page.status).toBe(200);
     await checkPage(page);
     expect(rows(page.html)).toHaveLength(2);
     expect(doc(page.html).querySelector("main input[type='file']")).toBeNull();
     expect(page.html).not.toContain("add=1");
-    expect(mainText(page.html)).toContain("“Edit graph”");
+    expect(mainText(page.html)).toContain("“Add site plans”");
     expect(mainText(page.html)).toMatch(/ask an administrator/i);
   }, 30_000);
 

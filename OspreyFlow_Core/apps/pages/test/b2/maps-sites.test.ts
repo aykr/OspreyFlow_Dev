@@ -225,7 +225,7 @@ describe("Maps and sites, with scripts off (B2 FE8)", () => {
     const pin = await openPage(PIN, { recording: "b2-maps-sites-viewer" });
     expect(pin.status).toBe(403);
     await checkPage(pin);
-    expect(mainText(pin.html)).toContain("“Edit graph”");
+    expect(mainText(pin.html)).toContain("“Add site plans”");
     expect(doc(pin.html).querySelector("main form")).toBeNull();
     const sites = await openPage(SITES, { recording: "b2-maps-sites-viewer" });
     expect(sites.status).toBe(200);

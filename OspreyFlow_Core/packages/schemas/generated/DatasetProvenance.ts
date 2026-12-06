@@ -47,9 +47,10 @@ export interface DatasetProvenance {
   runs: Runs;
 }
 /**
- * One row of *Where the items come from*. `kind`: a pipeline the reader may see (`name` its name), what was merged from
- * analysts' cases, other loads (a pipeline the reader's listing does not hold, a gazetteer, a site's grid: never named), or what no
- * load wrote (drawn or typed). `last_loaded`: a pipeline's latest finished run, else none.
+ * One row of *Where the items come from*. `kind`: a pipeline the reader may see (`name` its
+ * name), what was merged from analysts' cases, other loads (a pipeline the reader's listing does
+ * not hold, a gazetteer, a site's grid: never named), or what no load wrote (drawn or typed).
+ * `last_loaded`: a pipeline's latest finished run, else none.
  */
 export interface ItemsFromSource {
   kind: Kind;
@@ -58,8 +59,8 @@ export interface ItemsFromSource {
   last_loaded?: LastLoaded;
 }
 /**
- * A run of the period: its pipeline's name, and the run as the run ledger shows it to the reader (counts withheld where they may
- * not view its source).
+ * A run of the period: its pipeline's name, and the run as the run ledger shows it to the
+ * reader (counts withheld where they may not view its source).
  */
 export interface ProvenanceRun {
   pipeline: Pipeline;

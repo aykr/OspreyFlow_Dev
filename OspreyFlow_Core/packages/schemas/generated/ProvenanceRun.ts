@@ -28,8 +28,8 @@ export type LinksMerged = number | null;
 export type RowsWithdrawn = number | null;
 
 /**
- * A run of the period: its pipeline's name, and the run as the run ledger shows it to the reader (counts withheld where they may
- * not view its source).
+ * A run of the period: its pipeline's name, and the run as the run ledger shows it to the
+ * reader (counts withheld where they may not view its source).
  */
 export interface ProvenanceRun {
   pipeline: Pipeline;

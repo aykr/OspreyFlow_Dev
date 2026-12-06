@@ -62,7 +62,8 @@ export const SITE_WORDS = {
   onlyPicture: "Only a PNG or JPEG picture can be a site plan.",
   tooLarge: (bytes: number): string => `The picture is too large: a site plan is at most ${(bytes / (1024 * 1024)).toLocaleString("en-GB", { maximumFractionDigits: 2 })} MB.`,
   tooMany: "Upload one picture at a time.",
-  noRight: "You may not change site plans: it needs the right to edit the graph.",
+  // ADR-112 Amendment 11: Add site plans, not Edit graph, adds and pins a site plan.
+  noRight: "You need the right “Add site plans” to add a site plan.",
   notEditor: "You may not change this case's site plans: it needs the case's Editor level.",
   uploadFailed: "The site plan could not be uploaded just now. Nothing was saved. Try again in a few minutes.",
   title: (label: string): string => `Site plan: ${label}`,

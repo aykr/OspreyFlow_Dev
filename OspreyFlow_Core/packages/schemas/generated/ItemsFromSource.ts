@@ -6,9 +6,10 @@ export type Items = number;
 export type LastLoaded = string | null;
 
 /**
- * One row of *Where the items come from*. `kind`: a pipeline the reader may see (`name` its name), what was merged from
- * analysts' cases, other loads (a pipeline the reader's listing does not hold, a gazetteer, a site's grid: never named), or what no
- * load wrote (drawn or typed). `last_loaded`: a pipeline's latest finished run, else none.
+ * One row of *Where the items come from*. `kind`: a pipeline the reader may see (`name` its
+ * name), what was merged from analysts' cases, other loads (a pipeline the reader's listing does
+ * not hold, a gazetteer, a site's grid: never named), or what no load wrote (drawn or typed).
+ * `last_loaded`: a pipeline's latest finished run, else none.
  */
 export interface ItemsFromSource {
   kind: Kind;

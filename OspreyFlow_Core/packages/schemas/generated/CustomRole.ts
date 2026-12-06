@@ -58,7 +58,8 @@ export type Right =
   | "manage_geospatial"
   | "read_audit"
   | "read_export_ledger"
-  | "manage_models";
+  | "manage_models"
+  | "add_site_plans";
 export type Rights = Right[];
 export type ChangedBy = string;
 export type ChangedAt = string;

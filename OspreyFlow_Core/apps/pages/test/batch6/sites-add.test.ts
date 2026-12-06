@@ -58,11 +58,11 @@ describe("adding a site plan: the upload-and-calibrate page (slice S2)", () => {
     expect(added.url).toBe(ADD);
   }, 30_000);
 
-  it("SA2: a reader without the right to edit the graph is told which right adding a plan needs, with no form", async () => {
+  it("SA2: a reader without the right to add site plans is told which right adding a plan needs, with no form (ADR-112 Amendment 11)", async () => {
     const page = await openPage(ADD, { recording: "sites-add-viewer" });
     expect(page.status).toBe(403);
     await checkPage(page);
-    expect(mainText(page.html)).toContain("“Edit graph”");
+    expect(mainText(page.html)).toContain("“Add site plans”");
     expect(mainText(page.html)).toMatch(/ask an administrator/i);
     expect(mainText(page.html)).not.toMatch(/page not found/i);
     expect(doc(page.html).querySelector("main form")).toBeNull();

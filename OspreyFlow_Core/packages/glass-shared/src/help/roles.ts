@@ -99,6 +99,7 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   read_audit: "Read the audit log.",
   read_export_ledger: "Read the record of what left the deployment.",
   manage_models: "Choose the models and their keys.",
+  add_site_plans: "Add a site plan to a case and pin it on the map.",
 };
 
 /** A right whose id is not its name on screen: the screens say "domain model", the code keeps
@@ -107,6 +108,8 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
 const RIGHT_NAMES: Partial<Record<Right, string>> = {
   edit_target_model: "Edit domain model",
   manage_organisation: "Manage the organisation",
+  // The 6 December prototype's names (WP part A, M3): the maps an administrator manages.
+  manage_geospatial: "Manage maps",
 };
 
 /** A right's name in words: `review_promotions` reads "Review promotions". Admin's labels take it from

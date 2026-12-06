@@ -96,10 +96,16 @@ async function ask(conduit: Conduit, call: Call): Promise<Reply> {
   }
 }
 
-async function mayEdit(conduit: Conduit): Promise<boolean> {
+/** The person's rights, as the Conduit says them; none when they cannot be read. */
+async function rightsHeld(conduit: Conduit): Promise<string[]> {
   const reply = await ask(conduit, { path: v1("me", "rights") });
   const rights = reply.status === 200 ? (reply.json as Record<string, unknown> | undefined)?.["rights"] : undefined;
-  return Array.isArray(rights) && rights.includes("edit_graph");
+  return Array.isArray(rights) ? rights.filter((r): r is string => typeof r === "string") : [];
+}
+
+/** ADR-112 Amendment 11: a site plan is added and pinned with Add site plans; its grid, which writes the graph, with Edit graph. */
+async function mayEdit(conduit: Conduit): Promise<boolean> {
+  return (await rightsHeld(conduit)).includes("add_site_plans");
 }
 
 /** The deployment's classifications, lowest first, for the upload's marking (ADR-010 Amendment 2); `undefined` if they cannot be read. */
@@ -204,7 +210,9 @@ async function mapRefsOf(res: Response, conduit: Conduit): Promise<MapRefs> {
 }
 
 async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: string, site: SiteRead, over: { status?: number; steps?: StepState; gridProblem?: string } = {}): Promise<void> {
-  const edit = await mayEdit(conduit);
+  const held = await rightsHeld(conduit);
+  const edit = held.includes("add_site_plans");
+  const grid = held.includes("edit_graph");
   const providers = await ask(conduit, { path: v1("map", "providers") });
   const basemap = providers.status === 200 ? basemapOf(providers.json) : null;
   const flash = req.session.siteSaid;
@@ -230,7 +238,7 @@ async function drawSite(req: Request, res: Response, conduit: Conduit, caseId: s
     // B2 FE8: a site is pinned by three matching points on its own page, step 3 of Add a site.
     pinHref: edit ? pinHref(caseId, site.id) : undefined,
     pinText: site.points === null ? MAPS_WORDS.pinIt : MAPS_WORDS.pinAgain,
-    offerGrid: edit && site.points !== null,
+    offerGrid: grid && site.points !== null,
     // The upload-and-calibrate steps (0.7.5 batch 6, slice S2): which comes next, for a reader who may take it.
     nextStep: !edit ? undefined : site.points === null ? MAPS_WORDS.notPinned : undefined,
     step: steps.step,

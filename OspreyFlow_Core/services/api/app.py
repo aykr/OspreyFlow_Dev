@@ -11120,7 +11120,7 @@ async def list_sites(
 @app.post(
     "/v1/investigations/{investigation_id}/sites",
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
 )
 async def create_site(
     request: Request,
@@ -11206,7 +11206,7 @@ async def get_site_image(site: SiteViewerDep, storage: SiteImageStorageDep) -> R
 
 @app.patch(
     "/v1/investigations/{investigation_id}/sites/{site_id}/control-points",
-    dependencies=[Depends(require_right(Right.EDIT_GRAPH))],
+    dependencies=[Depends(require_right(Right.ADD_SITE_PLANS))],
 )
 async def set_site_control_points(
     site: SiteEditorDep,
