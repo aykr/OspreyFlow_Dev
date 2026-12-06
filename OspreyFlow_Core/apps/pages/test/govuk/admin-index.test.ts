@@ -533,7 +533,7 @@ describe("the fixture Conduit refuses what the real routes refuse", () => {
 
 /** Every Admin section's recorded answers in one world (`test/recorded/admin-*.json`), and the three sections with no recording given here,
  * synthetic: Organisation and units, Cases and Menu. An administrator holding every administration right. */
-function everySection(over: Record<string, { status: number; body: unknown }> = {}): Recording {
+function everySection(over: Record<string, { status: number; body?: unknown }> = {}): Recording {
   // Each section's own recording first: a recording answers the first request that matches, and People's also holds Roles' read.
   const names = ["roles", "datasets", "grading-scheme", "models", "maps", "demo-packs", "dashboards", "themes", "system", "operations", "audit", "connections", "people", "index"];
   const given = [
@@ -600,5 +600,21 @@ describe("the index's cards, each with its one line", () => {
     expect(lines["Roles and rights"]).toBe("6 built-in roles · 1 custom");
     // Every read the index made is a GET, made as the person (the recording answers no other bearer), of a route the section itself reads.
     expect(page.calls.every((c) => c.startsWith("GET "))).toBe(true);
-  }, 60_000);
+    // Rule 4 for each line: each card's own route refused in turn, that card alone has no line.
+    const OWN: [string, string][] = [
+      ["GET /v1/admin/units", "Organisation and units"], ["GET /v1/admin/people", "People"], ["GET /v1/admin/roles", "Roles and rights"],
+      ["GET /v1/grading-scheme", "Grading scheme"], ["GET /v1/admin/datasets", "Datasets"], ["GET /v1/admin/cases", "Cases"],
+      ["GET /v1/admin/connections", "Connections"], ["GET /v1/admin/models", "Models"], ["GET /v1/admin/maps", "Maps"],
+      ["GET /v1/admin/maps/site-plans", "Maps"], ["GET /v1/admin/demo-packs", "Demo packs"], ["GET /v1/admin/menu", "Menu"],
+      ["GET /v1/admin/dashboards", "Dashboards"], ["GET /v1/appearance", "Themes"], ["GET /v1/admin/system", "System"],
+      ["GET /v1/admin/schedules", "Operations"], ["GET /v1/admin/audit?offset=0&limit=50", "Audit"],
+    ];
+    for (const [request, card] of OWN) {
+      // The refused read keeps its answer's own body: only the status says it was refused, so the line must go by the status alone.
+      const refusedOne = await openPage("/admin", { recording: everySection({ [request]: { status: 403 } }) });
+      const seen = linesOf(refusedOne.html);
+      expect(seen[card], request).toBeUndefined();
+      expect(Object.values(seen).filter((l) => l !== undefined).length, request).toBeGreaterThan(10);
+    }
+  }, 120_000);
 });
