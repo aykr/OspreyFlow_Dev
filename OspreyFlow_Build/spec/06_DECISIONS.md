@@ -43425,41 +43425,64 @@ as R109); Analysts lose both".*
    longer list them, and `placesByRole.json` is written again from the routes. The guides' role
    sentences already give held rows to the Data Engineer alone.
 
-### ADR-140, Amendment 28 (6 December 2026) — a governance edit's fourth check: a handling code the person may receive — the conductor's reservation of 6 December 2026 (R125's leaves review, M1)
+### ADR-140, Amendment 28 (6 December 2026) — a governance edit's fourth check: a handling code the person could read — the conductor's reservation of 6 December 2026 (R125's leaves review, M1), corrected by C-2237
 
 **Context.** Amendment 19's checks on a source's governance edit (`PATCH /v1/datasets/{id}/sources/{source}/governance`,
 `services/api/sources.py`) judge the marking alone: one of the scheme's classifications, never above the person's own clearance,
 never above the deployment's highest marking, never below the source's own. Nothing judged the handling code. A person could give
-a source's rows a code they may not receive, and so mark rows they could not then read: the very reason the clearance check exists.
-R125's Markings and handling codes leaf draws the prototype's own words, "You can only set what is within your own clearance and
-codes", so the code had to be judged as well.
+a source's rows a code that would put them out of the person's own reach, and so mark rows they could not then read: the very
+reason the clearance check exists. R125's Markings and handling codes leaf draws the prototype's own words, "You can only set what
+is within your own clearance and codes", so the code had to be judged as well.
+
+**Correction (C-2237, 6 December 2026).** As first written, decisions 1, 3 and 4 refused any code not in the person's
+`receivable_handling_codes`. That was wider than reading: `ontology.handling.principal_may_view`, the rule every read uses, needs a
+code received only when the scheme marks it `restricted`, and then only in the rows' own unit. So a person who could read `P` rows
+could not register a `P` source unless `P` was in their list (the leaves review's M1). The decisions below are the corrected rule.
 
 **Decision.**
-1. **A fourth check.** A governance edit that gives a source a handling code is refused unless the code is one of the person's own
-   `receivable_handling_codes`. The refusal is the route's existing 422 `governance_marking_refused`, its `problems` in words:
-   "the handling code {code} is not one you may receive: a source's rows are never given a code the person declaring it could not
-   read". Every problem is told at once, with the marking's (`governance_marking_problems`).
-2. **Only a code the edit changes is judged**, as only a marking the edit changes is. A code kept as the source has it is not newly
-   refused, so a source given a code before this amendment stays editable in its other declarations. **An edit never removes a
-   source's code** (the conductor's ruling S-R1, 6 December 2026): removing it is a loosening, refused as a lowered marking is
-   ("an edit never lowers a marking") and as `HandlingLoosenedError` refuses a pipeline's: "the handling code is left out, which would
-   remove the source's code {code}: an edit never removes a handling code".
-3. **The page offers only the reader's own codes**, as it offers only markings at or below their clearance (IS5b3's question 1 (a)):
-   this narrows what is offered, never what is allowed, and a code sent by hand is refused by the route and said. **For a source with
-   no code, the form allows "no code"** (the conductor's ruling Q1), so a reader who may receive no code can still save a codeless
-   source; it is never a way to drop a code (decision 2).
-4. **Registration takes the same check** (the conductor's ruling Q2): `POST …/sources` refuses a code the registrant may not receive,
-   in the same words, `source_marking_refused`, before anything is read or kept.
+1. **A fourth check, judged as reading judges.** A governance edit that gives a source a handling code is refused when the person
+   could not read rows given it (`received_code_problems`, after `principal_may_view`):
+   - a code the scheme does not hold is refused: "the handling code {code} is not one of the {scheme} handling scheme's codes";
+   - an open code (any dissemination but `restricted`: in UK-LE, `P` and `C`) passes, whatever the person receives;
+   - a restricted code passes only when it is one of the person's `receivable_handling_codes` **and** the rows' own unit (the
+     handling's `owning_unit` or `originator`) is the person's: otherwise "the handling code {code} is restricted to those who
+     receive it, in the rows' own unit, and you may not read rows given it: a source's rows are never given a code the person
+     declaring it could not read".
 
-**Not changed.** The marking's three checks; the default-marking route. A code changed for another the person may receive is not
+   The refusal is the route's existing 422 `governance_marking_refused`. Every problem is told at once, with the marking's
+   (`governance_marking_problems`).
+2. **Only a code the edit changes is judged**, as only a marking the edit changes is, or a code whose units the edit changes (a
+   restricted code's readers depend on them). A code kept as the source has it, on the same units, is not newly refused, so a
+   source given a code before this amendment stays editable in its other declarations. **An edit never removes a source's code**
+   (the conductor's ruling S-R1, 6 December 2026): removing it is a loosening, refused as a lowered marking is ("an edit never
+   lowers a marking") and as `HandlingLoosenedError` refuses a pipeline's: "the handling code is left out, which would remove the
+   source's code {code}: an edit never removes a handling code".
+3. **The page offers the codes the reader could read rows given:** every open code, the restricted codes the reader receives, and
+   the one the source keeps. This is as it offers only markings at or below their clearance (IS5b3's question 1 (a)): it narrows
+   what is offered, never what is allowed. The route judges the rows' unit as well, and a code sent by hand is refused by the route
+   and said. A code whose dissemination the scheme does not say is offered only as a restricted one is, so the offer fails closed.
+   **For a source with no code, the form allows "no code"** (the conductor's ruling Q1), so a codeless source can be saved as it
+   is; it is never a way to drop a code (decision 2).
+4. **Registration takes the same check** (the conductor's ruling Q2, as C-2237 reads it): `POST …/sources` refuses a code the
+   registrant could not read rows given, by decision 1's rule and in its words, as `source_marking_refused`, before anything is
+   read or kept. A registrant who receives no code registers a source with an open code.
+
+**Not changed.** The marking's three checks; the default-marking route. A code changed for another the person could read is not
 judged for being less restrictive: the scheme orders classifications, not handling codes.
 
 **Tests that would fail** (rules 4, 12 and 15):
 - `tests/services/api/test_governance_edit_marking.py`:
-  `test_a_handling_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written` (red before the check),
-  `test_a_handling_code_the_editor_may_receive_is_accepted`, `test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`,
-  `test_an_edit_that_removes_the_handling_code_is_refused_as_a_loosening`,
-  `test_a_registration_with_a_code_the_registrant_may_not_receive_is_refused`;
-- the page: `apps/pages/test/govuk/studio-source-governance.test.ts`, the form offering the reader's own codes alone, and a code
-  outside them sent by hand refused in the route's words.
+  - refused: `test_a_restricted_code_the_editor_may_not_receive_is_refused_in_words_and_nothing_is_written`,
+    `test_a_restricted_code_for_another_units_rows_is_refused`, `test_a_code_the_scheme_does_not_hold_is_refused`,
+    `test_a_kept_restricted_code_moved_to_another_units_rows_is_judged`,
+    `test_an_edit_that_removes_the_handling_code_is_refused_as_a_loosening`,
+    `test_a_registration_with_a_code_the_registrant_may_not_receive_is_refused`;
+  - accepted (the check refusing what it should not): `test_a_restricted_code_the_editor_may_receive_is_accepted`,
+    `test_an_open_code_is_accepted_from_an_editor_who_receives_no_code`,
+    `test_an_edit_that_keeps_the_handling_code_is_not_newly_refused`,
+    `test_a_registrant_who_receives_no_code_registers_a_p_source` (C-2237's red);
+  - and every other Sources test, whose people receive no code (as they did before this amendment) and register `P` sources.
+- the page: `apps/pages/test/govuk/studio-source-governance.test.ts` LM3, the form offering the open codes, the reader's restricted
+  ones and the kept one, and a restricted code sent by hand refused in the route's words; the registration tests and walks, whose
+  registrants receive no code, against fakes that judge a code as the route does (rule 15).
 

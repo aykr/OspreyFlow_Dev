@@ -142,7 +142,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
 | ADR-152 Amendment 6 | Admin › Themes (AD4, the owner's answers of 29 Nov to the AD4 draft, every question (a)): `administer_system` alone; `appearance.yaml` (600) in a Conduit volume of its own, replacing osprey.yaml's appearance keys whole but `brand` and `govuk_identity`, which stay deployment settings shown in Admin as facts (decision 14's menu loses the switch); the logo's checks; the wider list typed and bounded; `GET /v1/appearance` before sign-in, the presentational keys only; the sign-in page at the next re-render; the general audit; the override said by the operator's command; amends decision 14 and X8 (draft AD4-0; Amendment 5 is PL7f's, proposed and not yet applied) | v062 conductor (draft AD4-0) | 2026-11-29 | reserved |
 | ADR-051 Amendment 6 | The demo admin is also the demo's rule author (batch 4; the owner's ruling R26, 3 December 2026, approved it as "Amendment 5", a number the 4 October amendment already held; renumbered at CI fix 3) | orchestrator | 2026-12-03 | written |
 | ADR-153 | Core ontology version 18: a vehicle's plate, a camera's kind, a read's position, and keeper of (the owner's ruling R48, 3 December 2026; demo12, chapter 12 of the prison demo) | orchestrator | 2026-12-03 | written |
-| ADR-140 Amendment 28 | A governance edit's fourth check: a handling code the person may receive (R125's leaves review, M1) | B4 (reserved by the conductor) | 2026-12-06 | written |
+| ADR-140 Amendment 28 | A governance edit's fourth check: a handling code the person could read (R125's leaves review, M1; corrected by C-2237) | B4 (reserved by the conductor) | 2026-12-06 | written |
 
 ## Baseline
 
