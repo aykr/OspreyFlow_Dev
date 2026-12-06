@@ -1051,6 +1051,35 @@ async function findPathsTo(page: Page, downs: number): Promise<void> {
 }
 
 // The B1 item 2 review, S1: items arriving while a route is lit are drawn in their type's look and then the route is lit again, so
+/** How many of the canvas's pixels are drawn in the tertiary text colour (an item's look where its type has no channel), read from a
+ * screenshot of the canvas with the parts laid over it (the legend, the routes' panel, the zoom buttons, the bar) set aside. */
+async function lookColourPixels(page: Page): Promise<number> {
+  const over = "#live-graph-legend, #live-graph-paths-result, .live-graph__zoom, #live-graph-selection";
+  await page.locator(over).evaluateAll((els) => els.forEach((el) => ((el as HTMLElement).style.visibility = "hidden")));
+  const look = await page.evaluate(() => getComputedStyle(document.getElementById("graph") as HTMLElement).getPropertyValue("--text-tertiary").trim());
+  // The canvas's own screenshot: the walk has scrolled the page, and the element's shot follows it there.
+  const shot = await canvasOf(page).screenshot();
+  await page.locator(over).evaluateAll((els) => els.forEach((el) => ((el as HTMLElement).style.visibility = "")));
+  return page.evaluate(
+    async ({ png, hex }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const c = document.createElement("canvas");
+      c.width = image.width;
+      c.height = image.height;
+      const ctx = c.getContext("2d") as CanvasRenderingContext2D;
+      ctx.drawImage(image, 0, 0);
+      const px = ctx.getImageData(0, 0, c.width, c.height).data;
+      const w = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if ([0, 1, 2].every((k) => Math.abs((px[i + k] ?? 0) - (w[k] ?? 0)) <= 6)) n += 1;
+      return n;
+    },
+    { png: shot.toString("base64"), hex: look },
+  );
+}
+
 // the route still stands out and the newcomer is quiet with the rest (`applyLooks` ends by re-lighting the route held).
 test("LF1b: a route lit by Find paths stays lit as an item arrives; the newcomer is drawn quiet with the rest", async ({ page }) => {
   await withLive(
@@ -1060,10 +1089,18 @@ test("LF1b: a route lit by Find paths stays lit as an item arrives; the newcomer
       await findPathsTo(page, 3);
       await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
       await expect(canvasOf(page)).toHaveAttribute("data-path-quiet", "3");
+      // What is drawn, not only counted (the S1 review): the items in the look's colour (the tertiary text colour, as no type here has a
+      // channel) are the route's three alone, before the newcomer and after it; were the looks drawn over the lit route, all seven
+      // would be.
+      const looked = await lookColourPixels(page);
+      expect(looked, "the route's three items drawn in their look").toBeGreaterThan(30);
       server.push({ op: "add", nodes: [nodeOf("g", "Person", { name: "Late arrival" })], edges: [] });
       await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "7");
       await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
       await expect(canvasOf(page)).toHaveAttribute("data-path-quiet", "4");
+      await page.waitForTimeout(200);
+      const after = await lookColourPixels(page);
+      expect(after, `in the look's colour: ${looked} before the newcomer, ${after} after`).toBeLessThan(looked * 1.3);
     },
     { snapshots: [LINE], paths: PATHS_CASE },
   );
