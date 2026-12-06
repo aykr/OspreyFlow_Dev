@@ -13,7 +13,6 @@
 {% elif lv.kind == "unreadable" %}
 <div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ lv.problem }}</p></div></div>
 {% elif lv.kind == "pipelines" %}
-<h2 class="govuk-heading-l">{{ lw.heading }}</h2>
 {% if lv.pipelines | length %}<p class="govuk-body">{{ lw.choose }}</p>
 <ul class="govuk-list">{% for p in lv.pipelines %}<li><a class="govuk-link" href="{{ p.href }}">{{ p.name }}</a></li>{% endfor %}</ul>
 {% else %}<p class="govuk-body">{{ lw.noPipelines }}</p>
@@ -26,8 +25,9 @@
 <p class="govuk-body"><a class="govuk-link" href="/studio/verify?dataset={{ f.datasetId | urlencode }}&amp;pipeline={{ lv.pipelineId | urlencode }}">{{ lw.testLink }}</a></p>
 {% endif %}
 <p class="govuk-body"><a class="govuk-link" href="{{ lv.back }}">{{ lw.back }}</a></p>
-<h2 class="govuk-heading-l">{{ lw.heading }}{% if lv.pipelineName %} <span class="govuk-caption-m">{{ lv.pipelineName }}</span>{% endif %}</h2>
-<p class="govuk-body">{{ lw.intro }}{% if lv.notChosen %}{{ lw.notChosen }}{% endif %}</p>
+{#- One heading, as the prototype draws it (the C-2314 review's S3): the page is Load rules; the pipeline is named under it. -#}
+{% if lv.pipelineName %}<h2 class="govuk-heading-l">{{ lv.pipelineName }}</h2>
+{% endif %}<p class="govuk-body">{{ lw.intro }}{% if lv.notChosen %}{{ lw.notChosen }}{% endif %}</p>
 {% if lv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ lv.problem }}</p></div></div>
 {% endif %}
 {% if lv.rows | length == 0 %}<p class="govuk-body">{{ lw.noRules }}</p>
