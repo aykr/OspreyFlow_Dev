@@ -12,9 +12,6 @@ from pathlib import Path
 
 import pyarrow.fs as pa_fs
 import pytest
-from demo_fixtures import site_plan_files
-from geo.geotiff import Placed
-from geo.site_plan_file import read_plan
 from scripts import seed_pid
 from services.api.config import PostgresConfig
 from services.api.site_images import object_key_for, read_site_image, write_site_image
@@ -22,12 +19,17 @@ from services.api.sites import Site, SiteStore
 from services.ingest.staging import ObjectStorageConfig
 
 from conduit_common.identity import new_id
+from demo_fixtures import site_plan_files
+from geo.geotiff import Placed
+from geo.site_plan_file import read_plan
 from ontology.handling import load_uk_le_scheme
 from schemas.domain import Principal
 
 AUTHOR = Principal(id="osprey-demo-admin", clearance="OFFICIAL", org_unit="fenwick-moor-security")
 OTHER_UNIT = Principal(id="someone-else", clearance="OFFICIAL", org_unit="another-unit")
 _STORAGE = ObjectStorageConfig.named("MINIO_SITE_IMAGES_BUCKET", "site-images")
+
+pytestmark = pytest.mark.store
 
 
 @pytest.fixture
@@ -49,6 +51,8 @@ class _Seeding:
         self.recorded: list[tuple[str, bool]] = []
 
     def write_image(self, object_key: str, data: bytes) -> None:
+        # A local filesystem, unlike the object store, makes no folder on writing a file.
+        self.media.create_dir(f"{_STORAGE.bucket}/{object_key.rsplit('/', 1)[0]}")
         write_site_image(data, storage=_STORAGE, object_key=object_key, fs=self.media)
         self.written.append(object_key)
 
@@ -84,16 +88,12 @@ async def test_the_seed_adds_both_plans_to_the_case_each_on_the_map(
         assert read_site_image(storage=_STORAGE, object_key=site.image_object_key, fs=media) == (
             read.image
         )
-        expected = (
-            read.placement.corners if isinstance(read.placement, Placed) else plan.corners
-        )
+        expected = read.placement.corners if isinstance(read.placement, Placed) else plan.corners
         assert expected is not None and site.control_points is not None
         assert [(c.px, c.py, c.lon, c.lat) for c in site.control_points] == [
             (c.px, c.py, c.lon, c.lat) for c in expected
         ]
-    assert seeding.recorded == [
-        (p.label, p.corners is None) for p in site_plan_files.SEED_PLANS
-    ]
+    assert seeding.recorded == [(p.label, p.corners is None) for p in site_plan_files.SEED_PLANS]
 
 
 async def test_a_second_seed_adds_nothing_and_audits_nothing(
@@ -105,9 +105,11 @@ async def test_a_second_seed_adds_nothing_and_audits_nothing(
     seeding.written.clear()
     seeding.recorded.clear()
     again = await seeding.seed(case_id)
-    assert again.ok and again.written == [] and again.kept == [
-        p.label for p in site_plan_files.SEED_PLANS
-    ]
+    assert (
+        again.ok
+        and again.written == []
+        and again.kept == [p.label for p in site_plan_files.SEED_PLANS]
+    )
     assert sorted(s.id for s in await store.list_of_case(case_id, AUTHOR)) == first
     assert seeding.written == [] and seeding.recorded == []
 

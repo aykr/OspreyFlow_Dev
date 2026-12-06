@@ -1,5 +1,5 @@
-"""The demo's two site plans (SITE-STEP2 step 8, ADR-010 Amendment 3): Fenwick Moor's two-page PDF,
-pinned by the seed from the plan's own frame, and Harwood Grange's GeoTIFF, placed from its own tags.
+"""The demo's two site plans (SITE-STEP2 step 8, ADR-010 Amendment 3): Fenwick Moor's PDF,
+pinned by the seed from the plan's own frame, and Harwood Grange's GeoTIFF, placed by its tags.
 
 Each committed file is the generator's bytes, so a change to the drawing is made in code and
 written again (`python -m demo_fixtures.site_plan_files --write`), never edited by hand. Each is
@@ -14,6 +14,7 @@ import math
 import numpy as np
 import pytest
 import tifffile
+
 from demo_fixtures import pid_plan, site_plan_files
 from geo.geotiff import Placed, Unplaced
 from geo.site_plan_file import read_plan
@@ -28,7 +29,9 @@ def _metres_apart(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.hypot(north, east)
 
 
-def _through(corners: tuple[object, ...], px: float, py: float, w: int, h: int) -> tuple[float, float]:
+def _through(
+    corners: tuple[object, ...], px: float, py: float, w: int, h: int
+) -> tuple[float, float]:
     """A pixel of the image to (latitude, longitude) through its four control points, as the
     map draws the plan (`geo.bilinear`: TL, TR, BR, BL)."""
     tl, tr, br, bl = corners
@@ -144,5 +147,7 @@ def _decode_png(data: bytes) -> np.ndarray:
         if data[at + 4 : at + 8] == b"IDAT":
             body += data[at + 8 : at + 8 + length]
         at += 12 + length
-    rows = np.frombuffer(zlib.decompress(body), dtype=np.uint8).reshape(height, 1 + width * channels)
+    rows = np.frombuffer(zlib.decompress(body), dtype=np.uint8).reshape(
+        height, 1 + width * channels
+    )
     return rows[:, 1:].reshape(height, width, channels)

@@ -141,7 +141,14 @@ from services.ingest.load_revert import Refusal as RevertRefusal
 from services.ingest.load_revert import RevertIncomplete, RevertRefused, RevertResult
 from services.ingest.pipeline import pipeline_rule_violations, pipeline_run_violations
 
-from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan, pid_writes
+from demo_fixtures import (
+    pid_chapter12,
+    pid_files,
+    pid_monitoring,
+    pid_plan,
+    pid_writes,
+    site_plan_files,
+)
 from demo_fixtures.datasets import PID
 from ontology.handling import load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
@@ -2512,6 +2519,21 @@ def _wire_the_seed(
         log.append(("brief", author.id))
         return brief_outcome[0]
 
+    # SITE-STEP2 step 8: the site-plan step's own stores (Postgres, the image bucket) are replaced;
+    # its logic, against a real `SiteStore`, is `services/api/test_seed_pid_sites_store.py`.
+    sites_outcome: list[seed_pid.SitesSummary] = [
+        seed_pid.SitesSummary(
+            written=[p.label for p in site_plan_files.SEED_PLANS], kept=[], ok=True
+        )
+    ]
+
+    async def seed_sites_into(
+        case_id: str, author: Principal, audit: Any, scheme: Any
+    ) -> seed_pid.SitesSummary:
+        log.append(("sites", author.id))
+        return sites_outcome[0]
+
+    monkeypatch.setattr(seed_pid, "_seed_sites_into", seed_sites_into)
     monkeypatch.setattr(seed_pid, "_require_author_of", require_author_of)
     monkeypatch.setattr(seed_pid, "_seed_brief_into", seed_brief_into)
     monkeypatch.setattr(seed_pid, "scope_for", scope_for)
@@ -2527,7 +2549,7 @@ def _wire_the_seed(
     resources = SimpleNamespace(
         ontology=ONTOLOGY, handling_scheme=SCHEME, datasets_store=None, recipe_runs=ledger,
         graph=graph, valkey=None, media=None, audit=None, run_deps=lambda: _deps_with(queue),
-        brief_outcome=brief_outcome,
+        brief_outcome=brief_outcome, sites_outcome=sites_outcome,
     )  # fmt: skip
     return resources, _Registry(log), log
 
@@ -2586,6 +2608,41 @@ async def test_the_seed_confirms_the_author_before_any_write_then_writes_the_bri
     assert dict(log)["brief"] == "a" == dict(log)["author"]
     assert "case brief: the priority requirement and 4 information requirements written" in out
     assert "check ok: the case holds a brief" in out
+
+
+async def test_the_seed_adds_the_site_plans_as_the_cases_author_after_the_brief_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """SITE-STEP2 step 8: the two plans are added as the account the brief is written as, which the
+    seed has confirmed is the case's Author, after the brief."""
+    resources, registry, log = _wire_the_seed(
+        monkeypatch, tmp_path, PlanGraph(PLAN, "seed"), _RunLedger()
+    )
+    code = await seed_pid._seed_into(
+        _seed_args(), _root(tmp_path), resources, registry, tmp_path / "repo", seed_pid.engineer()
+    )
+    out = capsys.readouterr().out
+    names = [n for n, _ in log]
+    assert code == 0, out
+    assert names.count("sites") == 1 and names.index("brief") < names.index("sites")
+    assert dict(log)["sites"] == dict(log)["author"]
+    for plan in site_plan_files.SEED_PLANS:
+        assert f"site plan: {plan.label}, added and pinned" in out
+    assert "check ok: the case holds each site plan once, on the map" in out
+
+
+async def test_site_plans_that_are_not_there_make_the_seed_exit_non_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    resources, registry, _ = _wire_the_seed(
+        monkeypatch, tmp_path, PlanGraph(PLAN, "seed"), _RunLedger()
+    )
+    resources.sites_outcome[0] = seed_pid.SitesSummary(written=[], kept=[], ok=False)
+    code = await seed_pid._seed_into(
+        _seed_args(), _root(tmp_path), resources, registry, tmp_path / "repo", seed_pid.engineer()
+    )
+    out = capsys.readouterr().out
+    assert code == 1 and "check FAILED: the case holds each site plan once" in out
 
 
 async def test_a_brief_that_is_not_there_makes_the_seed_exit_non_zero(
