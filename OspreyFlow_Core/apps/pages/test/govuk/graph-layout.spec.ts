@@ -126,6 +126,27 @@ async function pinnedFoot(page: Page): Promise<number> {
 }
 
 for (const width of [1280, 1440]) {
+  // The conductor's note of 10:44 (the Preview's demo graph, `screens/preview-1044/graph-built.png`, against the prototype's `graph`
+  // screen): on first open the items were where their ids scattered them, small and bunched, labels over each other. The first
+  // drawing is laid out (Organic, the layout the page offers first) and fitted: it fills at least half the room the legend leaves,
+  // across or down, and no two items' labels overlap.
+  test(`GLB8 at ${width}: the first drawing is laid out and fitted: it fills the room, its labels clear of each other`, async ({ page }) => {
+    await open(page, width, 900, async () => {
+      await expect(canvasOf(page)).toHaveAttribute("data-first-layout", "organic");
+      await expect.poll(async () => (await canvasOf(page).getAttribute("data-drawn-extent")) ?? "").not.toBe("");
+      await page.waitForTimeout(400);
+      const drawn = await drawnExtent(page);
+      const canvas = await box(canvasOf(page));
+      const legend = await box(page.locator("#live-graph-legend"));
+      const room = canvas.width - legend.width;
+      const across = (drawn.right - drawn.left) / room;
+      const down = (drawn.bottom - drawn.top) / canvas.height;
+      expect(Math.max(across, down), `the drawing fills ${across.toFixed(2)} across and ${down.toFixed(2)} down`).toBeGreaterThanOrEqual(0.5);
+      const labels = await canvasOf(page).getAttribute("data-label-overlaps");
+      expect(labels, "two labels drawn over each other").toBe("0");
+    });
+  });
+
   test(`GLB1 at ${width}: one title row; the toolbar one or two rows across the column; the canvas close under the title`, async ({ page }) => {
     await open(page, width, 900, async () => {
       // FE1 (the owner's ruling (b)): the case's name is the view's h1; the graph's own title, in the title row, its h2.
