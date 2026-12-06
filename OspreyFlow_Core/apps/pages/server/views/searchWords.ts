@@ -37,6 +37,8 @@ export const PAGE_SIZE = 20;
 export const SEARCH_WORDS = {
   // The governing prototype's search screen (6 December 2026): the page is the results; the words are the frame's Search's.
   title: "Search results",
+  /** The page's own leaf in Where you are, after the case (the final prototype: "Analyse networks › ‹case› › Search results"). */
+  whereHere: "Search results",
   // Slice DS: each result links to its item's documents, the dossier page, when the service serves it.
   dossier: (name: string): string => `Documents that mention ${name}`,
   errorTitle: "Error: Search results",

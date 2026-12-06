@@ -204,6 +204,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "button: Search");
         await tabTo(page, "a: Your account");
         await tabTo(page, "button: Sign out");
+        // Where you are: "Analyse networks › New case" (the final prototype; B7's S4), the place a parent crumb, so a link.
+        await tabTo(page, "a: Analyse networks");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
         // R86: the case names one existing dataset of the unit, a group of radios, none chosen; nothing makes a dataset here.
