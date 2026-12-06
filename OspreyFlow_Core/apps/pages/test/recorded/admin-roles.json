@@ -11,7 +11,6 @@
             "label": "Analyst",
             "rights": [
               "create_case",
-              "promote_to_dataset",
               "record_assessment"
             ],
             "gives": []
@@ -118,7 +117,6 @@
           "manage_geospatial",
           "manage_models",
           "manage_ontology",
-          "manage_people",
           "manage_people",
           "operate_schedules",
           "read_audit",

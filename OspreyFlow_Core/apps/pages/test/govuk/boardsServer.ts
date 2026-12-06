@@ -63,8 +63,6 @@ export const CONFIRM_TAB_ORDER = ["a: Skip to main content", "a: Home", ...GLASS
 export const EMPTY_PATH = `/cases/boards?case=${CASE}&board=k-empty`;
 /** The rights of a person who may make, share and delete boards. */
 export const DRAWS = ["investigate", "submit_data"];
-/** The rights of a person who may also promote from a board (slice GG4f3). */
-export const PROMOTES = ["investigate", "submit_data"];
 
 /** The boards, items and links the service is started against. */
 export interface BoardsWorld {

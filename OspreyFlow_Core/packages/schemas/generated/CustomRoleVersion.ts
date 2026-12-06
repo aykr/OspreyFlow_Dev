@@ -18,8 +18,6 @@ export type Right =
   | "ask_model"
   | "run_analysis"
   | "propose_link_type"
-  | "draw_on_boards"
-  | "promote_to_dataset"
   | "propose_types"
   | "submit_data"
   | "verify_submitted"

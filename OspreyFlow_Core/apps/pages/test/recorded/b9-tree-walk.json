@@ -37,7 +37,6 @@
           "create_case",
           "decide_held_rows",
           "deploy_rules",
-          "draw_on_boards",
           "edit_graph",
           "export",
           "export_override",
@@ -45,7 +44,6 @@
           "investigate",
           "keep_watches",
           "manage_strength_influencers",
-          "promote_to_dataset",
           "propose_link_type",
           "propose_types",
           "read_alert_queue",
@@ -57,11 +55,11 @@
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "work_cases",
+          "submit_data",
           "trace_ownership",
           "triage_alerts",
-          "submit_data",
-          "verify_submitted"
+          "verify_submitted",
+          "work_cases"
         ]
       }
     },

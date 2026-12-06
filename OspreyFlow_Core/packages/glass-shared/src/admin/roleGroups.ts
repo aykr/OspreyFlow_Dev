@@ -9,8 +9,8 @@ export const RIGHT_GROUPS: { label: string; rights: string[] }[] = [
   {
     label: "Investigation (the Glass)",
     rights: ["investigate", "edit_graph", "confirm_inferred", "extract_files", "resolve_entities", "record_assessment",
-             "ask_model", "run_analysis", "propose_link_type", "manage_strength_influencers", "draw_on_boards",
-             "promote_to_dataset", "propose_types", "submit_data", "verify_submitted"],  // prettier-ignore
+             "ask_model", "run_analysis", "propose_link_type", "manage_strength_influencers",
+             "propose_types", "submit_data", "verify_submitted"],  // prettier-ignore
   },
   {
     label: "Alerts and rules",

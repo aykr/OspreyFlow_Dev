@@ -9,7 +9,7 @@
     {
       "request": "GET /v1/me/rights",
       "status": 200,
-      "body": { "rights": ["add_ingest_files", "ask_model", "confirm_inferred", "create_case", "decide_held_rows", "deploy_rules", "draw_on_boards", "edit_graph", "export", "export_override", "extract_files", "investigate", "keep_watches", "manage_strength_influencers", "promote_to_dataset", "propose_link_type", "propose_types", "read_alert_queue", "read_data_feeds", "read_held_rows", "read_reports", "read_rule_audit", "record_assessment", "remove_case", "resolve_entities", "run_analysis", "work_cases", "trace_ownership", "triage_alerts", "submit_data", "verify_submitted"] }
+      "body": { "rights": ["add_ingest_files", "ask_model", "confirm_inferred", "create_case", "decide_held_rows", "deploy_rules", "submit_data", "edit_graph", "export", "export_override", "extract_files", "investigate", "keep_watches", "manage_strength_influencers", "propose_link_type", "propose_types", "read_alert_queue", "read_data_feeds", "read_held_rows", "read_reports", "read_rule_audit", "record_assessment", "remove_case", "resolve_entities", "run_analysis", "work_cases", "trace_ownership", "triage_alerts", "verify_submitted"] }
     },
     {
       "request": "GET /v1/handling-scheme",

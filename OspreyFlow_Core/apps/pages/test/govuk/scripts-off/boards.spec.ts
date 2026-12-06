@@ -8,7 +8,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 // Told apart by the element, not its words: the case bar's words box and the new-board name are both "input: " (0.7.5 batch 8).
 import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -152,16 +152,5 @@ test.describe("the boards page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("Picture added to Tall man.");
     }, DRAWS);
-  });
-
-  test("BO7: the promotion sheet is whole and promotes by its form with no script (slice GG4f3, BD99)", async ({ page }) => {
-    await withBoards(assets, async (base) => {
-      await openBoards(page, base, `${QUAY_PATH}&promote=1`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Promote into Port records");
-      await expect(page.getByText("Link: Boards at night (BOARDS, OFFICIAL)")).toBeVisible();
-      await page.getByRole("button", { name: "Promote" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("alert")).toContainText("Promoted into Port records.");
-    }, PROMOTES);
   });
 });

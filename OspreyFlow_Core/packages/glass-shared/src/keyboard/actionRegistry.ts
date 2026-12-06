@@ -519,9 +519,7 @@ export const BOARD_ACTIONS = defineActionRegistry("BOARD_ACTIONS", [
   "decide-not-the-same-on-a-suggested-match-by-keyboard",
   "start-a-drawing-with-no-case-by-keyboard",
   "go-back-to-the-boards-by-keyboard",
-  // ADR-143 decision 8 (L3.4).
-  "promote-drawn-items-by-keyboard",
-  "close-the-promotion-sheet-by-escape",
+  // ADR-143 decision 8's promotion by keyboard and its sheet's Escape went with the Promote… sheet (FC8; R127 Q3).
 ] as const);
 
 /** The Ingest Studio's *Analyst promotions* (ADR-143 decision 10; Amendment 2 decision 1; L3.4):

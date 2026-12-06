@@ -59,8 +59,6 @@ export const RIGHT_WORDS: Partial<Record<Right, string>> = {
   ask_model: "Ask the model a question about a case.",
   run_analysis: "Run analyses such as communities and centrality.",
   propose_link_type: "Propose a new type of link.",
-  draw_on_boards: "Draw on a case's boards.",
-  promote_to_dataset: "Propose a drawn item for the dataset.",
   submit_data: "Submit what they add on a board, for others to check.",
   verify_submitted: "Check another person's submitted data, with a comment, or send it back with a reason.",
   propose_types: "Propose a new entity type.",

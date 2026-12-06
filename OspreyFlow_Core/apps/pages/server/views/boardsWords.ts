@@ -40,7 +40,7 @@
  * into the items drawn and the items loaded, by the route's own `drawn` list: each item is in exactly one of the two tables. Plain words,
  * British English.
  */
-import { STATUS_WORDS, addsInWords, rightName, startingTicks, utcStampOf } from "@ospreyflow/glass-shared";
+import { STATUS_WORDS, addsInWords, rightName, utcStampOf } from "@ospreyflow/glass-shared";
 
 import { BOARD_SURFACE_HEIGHT, boardPicture } from "./boardPicture.js";
 import type { BoardPicture, Place } from "./boardPicture.js";
