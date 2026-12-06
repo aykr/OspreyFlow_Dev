@@ -237,6 +237,9 @@ export interface CasesConduitOptions {
   paths?: Record<string, unknown[]>;
   /** FC3 (the review's S2): each case's conversation as `GET …/questions` answers it (a list of `QuestionAnswer`). None: empty. */
   questions?: Record<string, unknown[]>;
+  /** FC4 (C-2135): each case's items' provenance, as `GET …/nodes/{node}/provenance` answers it (`ItemProvenance`). An item not
+   * listed is the route's 404 for one the reader may not see or that is not there: the same answer. */
+  provenance?: Record<string, Record<string, unknown>>;
   /** The FC3 review: an answer for the conversation route, once its gates have passed (a refusal or a failure to read). */
   questions_answer?: Canned;
   /** FC2: each body the paths route was sent, as text. */
@@ -641,6 +644,20 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
     // what the options hold, nothing invented.
     // FC3 (the review's S2): the case's conversation (`GET …/questions`), as `app.py`'s `list_questions_route` declares it:
     // `investigate`, then the case at Viewer; its answers are the options', nothing invented.
+    // FC4 (C-2135): one item's provenance, as `item_provenance_route` declares it: `investigate`, then the case at Viewer, then the
+    // item through the graph's access step, where one the reader may not see and one not there are the one 404 `{"detail":"Not Found"}`.
+    const provenanceRoute = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/provenance$/.exec(path);
+    if (provenanceRoute) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf();
+      if (reader === undefined) return;
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const caseId = provenanceRoute[1] as string;
+      const found = cases.find((c) => c.id === caseId);
+      if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
+      const item = options.provenance?.[caseId]?.[decodeURIComponent(provenanceRoute[2] as string)];
+      return item === undefined ? send(404, { detail: "Not Found" }) : send(200, item);
+    }
     const analyseRoute = /^\/v1\/investigations\/([^/]+)\/(working-set\/members|paths|questions)$/.exec(path);
     if (analyseRoute) {
       const caseId = analyseRoute[1] as string;

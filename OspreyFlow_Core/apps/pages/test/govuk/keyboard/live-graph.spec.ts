@@ -1106,6 +1106,32 @@ test("LF1b: a route lit by Find paths stays lit as an item arrives; the newcomer
   );
 });
 
+// FC4 (C-2135; rule 13): the item's menu offers Provenance, which opens the item's Provenance page by Enter.
+test("LF0: Provenance in the item's menu by Enter opens the item's Provenance page", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await onCanvas(page, base);
+      await expect(page.locator("#graph")).toHaveAttribute("data-selected-name", "Hale, Rowan");
+      await page.keyboard.press("\\");
+      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+      const item = page.getByRole("menuitem", { name: "Provenance" });
+      for (let i = 0; i < 30 && !(await item.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+      await expect(item).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/provenance\?case=k-harbour&node=a$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Hale, Rowan");
+      registerCovered("CANVAS_ACTIONS", "menu-item-provenance");
+    },
+    {
+      snapshots: [LINE],
+      provenance: {
+        a: { ...{"node": {"id": "sup", "label": "Harbour Freight Ltd", "entity_type": "Organisation"}, "state": "asserted", "stays_inferred": false, "extracted_by": null, "extraction_confidence": null, "first_seen": "2026-03-03T00:00:00Z", "last_confirmed": null, "confirmed_by": null, "drawn": false, "sources_withheld": false, "sources_per_item": true, "facts": [{"name": "name", "value": "Harbour Freight Ltd"}], "loaded": {"pipeline": "Companies House loader", "run_started_at": "2026-03-02T06:00:00Z", "run_finished_at": "2026-03-02T06:05:00Z"}, "cluster": null, "in_this_case": [], "other_cases": [], "other_cases_limited": false}, node: { id: "a", label: "Hale, Rowan", entity_type: "Person" } },
+      },
+    },
+  );
+});
+
 test("LF1: Find paths… from the item's menu, To by the arrow keys, Enter: one read, the first route lit", async ({ page }) => {
   await withLive(
     assets,

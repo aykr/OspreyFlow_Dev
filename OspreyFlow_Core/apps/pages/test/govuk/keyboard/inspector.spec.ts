@@ -330,7 +330,10 @@ test("IK12 (IN44): Tab to Neighbourhood risk in the inspector, Enter, and the ri
 // FE4 (R97; the final prototype's graph screen): the item open in the Inspector has Expand and, beside it, a grey Provenance button.
 const lead = (page: Page, which: "expand" | "provenance"): Locator => page.locator(`#inspector [data-inspector-lead="${which}"]`);
 
-test("IK13 (FE4, R97): Provenance beside Expand opens the item's own Provenance part and puts the focus on it; a Viewer is offered no Expand", async ({ page }) => {
+/** FC4 (C-2135): the item's provenance, as the route answers it. */
+const SUP_PROVENANCE = {"node": {"id": "sup", "label": "Harbour Freight Ltd", "entity_type": "Organisation"}, "state": "asserted", "stays_inferred": false, "extracted_by": null, "extraction_confidence": null, "first_seen": "2026-03-03T00:00:00Z", "last_confirmed": null, "confirmed_by": null, "drawn": false, "sources_withheld": false, "sources_per_item": true, "facts": [{"name": "name", "value": "Harbour Freight Ltd"}], "loaded": {"pipeline": "Companies House loader", "run_started_at": "2026-03-02T06:00:00Z", "run_finished_at": "2026-03-02T06:05:00Z"}, "cluster": null, "in_this_case": [], "other_cases": [], "other_cases_limited": false};
+
+test("IK13 (FE4, R97; FC4, C-2135): Provenance beside Expand, by Tab and Enter, opens the item's Provenance page; a Viewer is offered no Expand", async ({ page }) => {
   await withLive(
     assets,
     async ({ base }) => {
@@ -338,21 +341,22 @@ test("IK13 (FE4, R97): Provenance beside Expand opens the item's own Provenance 
       await page.keyboard.press("Control+Shift+ArrowRight");
       await page.keyboard.press("Control+Shift+ArrowRight");
       await expect(page.locator("#inspector-heading")).toHaveText("Organisation: Harbour Freight Ltd");
-      // The part folded first, so what is proved is that the button opens it, not that it was open.
-      await tabTo(page, part(page, "provenance").locator("summary"));
-      await page.keyboard.press("Enter");
-      await expect(part(page, "provenance")).toHaveJSProperty("open", false);
       await expect(lead(page, "expand")).toHaveCount(0);
       await expect(lead(page, "provenance")).toHaveText("Provenance");
       await expect(lead(page, "provenance")).toHaveClass(/govuk-button--secondary/);
+      await expect(lead(page, "provenance")).toHaveAttribute("href", "/cases/provenance?case=k-harbour&node=sup");
       await tabTo(page, lead(page, "provenance"));
       await page.keyboard.press("Enter");
-      await expect(part(page, "provenance")).toHaveJSProperty("open", true);
-      await expect(part(page, "provenance").locator("summary")).toBeFocused();
-      await expect(part(page, "provenance")).toContainText("Recorded");
+      await expect(page).toHaveURL(/\/cases\/provenance\?case=k-harbour&node=sup$/);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Provenance: Harbour Freight Ltd");
+      await expect(page.getByRole("heading", { level: 2, name: "Where each fact comes from" })).toBeVisible();
+      // The way back to the graph, by Tab and Enter, with the item open in the Inspector.
+      await tabTo(page, page.getByRole("link", { name: "Back to the case's graph" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/cases\/graph\?case=k-harbour&node=sup$/);
       registerCovered("INSPECTOR_ACTIONS", "open-an-items-provenance-from-the-inspector-by-keyboard");
     },
-    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD, provenance: { sup: SUP_PROVENANCE } },
   );
 });
 
