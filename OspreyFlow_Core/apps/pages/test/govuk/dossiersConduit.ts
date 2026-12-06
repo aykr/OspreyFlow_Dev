@@ -263,7 +263,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
   });
   const summary = (who: Person, d: Dossier): Record<string, unknown> => {
     const v = latest(d);
-    const shown = v.content.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined && e["kind"] !== "result");
+    const shown = v.content.entries.map((e) => entryView(who, e)).filter((e): e is Record<string, unknown> => e !== undefined && e["kind"] !== "result");
     return { id: d.id, hypothesis: v.content.hypothesis, status: v.content.status, question_id: v.content.question_id,
       for_count: shown.filter((e) => e["side"] === "for").length, against_count: shown.filter((e) => e["side"] === "against").length,
       versions: v.version, started_by: d.started_by, started_by_name: nameOf(d.started_by), started_at: d.started_at,
@@ -395,7 +395,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         if (then === undefined) return send(404, { error: "dossier_version_not_found", detail: "That dossier has no such version." });
         const lines = (c: Content): Record<string, string[]> => ({
           Hypothesis: [c.hypothesis], Status: [c.status === "working" ? "Working" : c.status === "supported" ? "Supported" : "Not supported"],
-          Items: c.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined && e["kind"] !== "result").map((e) => `${e["side"] === "for" ? "For" : "Against"}: ${e["title"]}`),
+          Items: c.entries.map((e) => entryView(who, e)).filter((e): e is Record<string, unknown> => e !== undefined && e["kind"] !== "result").map((e) => `${e["side"] === "for" ? "For" : "Against"}: ${e["title"]}`),
           "Analysis cited": [String(c.entries.filter((e) => e.kind === "result" && entryView(who, e) !== undefined).length)], Gaps: c.gaps.map((g) => g.text), Conclusion: [c.conclusion?.text ? `${c.conclusion.text} (${c.conclusion.confidence})` : "None"],
         });
         const a = lines(then.content);

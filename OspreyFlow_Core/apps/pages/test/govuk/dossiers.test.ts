@@ -84,6 +84,7 @@ const TABLES: Record<string, string> = {
   "Questions this case should answer": "questions-table",
   "Dossiers in this case": "dossiers-table",
   Versions: "versions-table",
+  "Saved results": "results-table",
 };
 const rowsOf = (main: Element, heading: string): string[][] => {
   let id = TABLES[heading];
@@ -124,7 +125,7 @@ describe("the case's Dossiers (FS2)", () => {
       ["A family network on Wing F organises the throw-overs Started by Priya Shah", "Working", "2", "0", "1", "Priya Shah 4 December"],
     ]);
     expect(page.text).not.toContain("Source 41");
-    expect(page.text).toContain("Saved results (0)");
+    expect(page.text).toContain("Saved results (1)"); // the one Alex may read (DO9)
     await checkPage(page);
 
     const priya = await open(await signedIn("priya"), PATH);
@@ -214,7 +215,7 @@ describe("the case's Dossiers (FS2)", () => {
     page = await submit(page, { button: "Save the conclusion" }, { text: "Vance runs the supply, with Fairlop receiving.", confidence: "likely" });
     expect(page.text).toContain("The conclusion is saved.");
     const takeOut = mainOf(page.html).querySelectorAll("button");
-    expect(Array.from(takeOut).filter((b) => textIn(b) === "Take out").length).toBe(4);
+    expect(Array.from(takeOut).filter((b) => textIn(b) === "Take out").length).toBe(5); // four items and the cited analysis
     page = await submit(page, { button: "Supported" }, {});
     expect(page.text).toContain("The dossier is closed as Supported.");
     expect(mainOf(page.html).querySelectorAll("form[method=post]")).toHaveLength(0);

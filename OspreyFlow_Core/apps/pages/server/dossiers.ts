@@ -45,6 +45,7 @@ import {
   dossiersHref,
   itemsOf,
   purposeOf,
+  resultsOf,
   rightRequired,
   rightsOf,
   routeSentence,
@@ -85,7 +86,7 @@ type Mode =
   | { kind: "answer"; question: string }
   | { kind: "dossier"; dossier: string; version?: number }
   | { kind: "versions"; dossier: string; compare?: number }
-  | { kind: "add"; dossier: string; what: "item" | "dossier" }
+  | { kind: "add"; dossier: string; what: "item" | "dossier" | "result" }
   | { kind: "question"; dossier: string };
 
 class Answered extends Error {}
@@ -221,6 +222,8 @@ async function drawMode(req: Request, res: Response, conduit: Conduit, caseId: s
       const purpose = purposeOf(await must(res, conduit, caseId, v1("investigations", caseId, "purpose")));
       const list = summariesOf(await must(res, conduit, caseId, v1("investigations", caseId, "dossiers")));
       if (purpose === undefined || list === undefined) return unreadable(res, caseId);
+      const results = mode.kind === "list" ? resultsOf(await must(res, conduit, caseId, v1("investigations", caseId, "results"))) : [];
+      if (results === undefined) return unreadable(res, caseId);
       const may = await offers(conduit, caseId);
       if (mode.kind === "answer") {
         const question = purpose.questions.find((q) => q.id === mode.question);
@@ -234,6 +237,7 @@ async function drawMode(req: Request, res: Response, conduit: Conduit, caseId: s
       return draw(res, caseId, status, {
         kind: "list", ...base, purpose: purpose.purpose, questions: questionRows(caseId, purpose, list, may.answer), mayChange: may.change, mayAnswer: may.answer,
         settingsHref: `/cases?case=${encodeURIComponent(caseId)}&settings=1`,
+        results,
         startHref: dossiersHref(caseId, "&start=1"),
         dossiers: list.map((d) => ({
           ...d, href: dossierHref(caseId, d.id), statusWords: STATUS_WORDS[d.status] ?? d.status, tag: STATUS_TAG[d.status] ?? "info", lastDay: dayOf(d.last_at),
@@ -278,6 +282,16 @@ async function drawMode(req: Request, res: Response, conduit: Conduit, caseId: s
           typedSide: problem?.typed?.["side"], typedComment: problem?.typed?.["comment"] ?? "",
         }, extra(W.addTitle));
       }
+      if (mode.what === "result") {
+        const results = resultsOf(await must(res, conduit, caseId, v1("investigations", caseId, "results")));
+        if (results === undefined) return unreadable(res, caseId);
+        const citedResults = new Set(dossier.entries.map((e) => e.ref));
+        return draw(res, caseId, status, {
+          kind: "add-result", ...base, ...head, mayChange: may.change && dossier.status === "working",
+          results: results.filter((r) => !citedResults.has(r.id)).map((r) => ({ value: r.id, text: r.title, hint: `${r.summary} · ${r.marking}`, checked: problem?.typed?.["result"] === r.id })),
+          typedSide: problem?.typed?.["side"], typedComment: problem?.typed?.["comment"] ?? "",
+        }, extra(W.citeResultTitle));
+      }
       const list = summariesOf(await must(res, conduit, caseId, v1("investigations", caseId, "dossiers")));
       if (list === undefined) return unreadable(res, caseId);
       const cited = new Set(dossier.entries.map((e) => e.ref));
@@ -319,6 +333,8 @@ async function drawMode(req: Request, res: Response, conduit: Conduit, caseId: s
           newer: e.kind === "dossier" && e.latest_version !== null && e.version !== null && e.latest_version > e.version ? e.latest_version : undefined,
         })),
       })),
+      analysis: dossier.entries.filter((e) => e.kind === "result").map((e) => ({ ...e, sideWords: SIDE_WORDS[e.side] ?? e.side })),
+      citeResultHref: dossierHref(caseId, dossier.id, "&add=result"),
       addItemHref: dossierHref(caseId, dossier.id, "&add=item"),
       citeHref: dossierHref(caseId, dossier.id, "&add=dossier"),
       gaps: dossier.gaps,
@@ -360,7 +376,7 @@ function modeOf(query: Record<string, unknown>): Mode | undefined {
   if (keys === "dossier,version") return whole(q["version"]) ? { kind: "dossier", dossier, version: Number(q["version"]) } : undefined;
   if (keys === "dossier,versions") return q["versions"] === "1" ? { kind: "versions", dossier } : undefined;
   if (keys === "compare,dossier,versions") return q["versions"] === "1" && whole(q["compare"]) ? { kind: "versions", dossier, compare: Number(q["compare"]) } : undefined;
-  if (keys === "add,dossier") return q["add"] === "item" || q["add"] === "dossier" ? { kind: "add", dossier, what: q["add"] } : undefined;
+  if (keys === "add,dossier") return q["add"] === "item" || q["add"] === "dossier" || q["add"] === "result" ? { kind: "add", dossier, what: q["add"] } : undefined;
   if (keys === "dossier,question") return q["question"] === "1" ? { kind: "question", dossier } : undefined;
   return undefined;
 }
@@ -442,6 +458,16 @@ async function callOf(conduit: Conduit, caseId: string, body: Record<string, unk
       if (pinned === undefined) return { status: read?.status === 404 ? 404 : 502, field: "cited", text: read?.status === 404 ? (routeSentence(read.json)?.detail ?? W.chooseOther) : W.writeFailed, typed };
       return { method: "POST", path: `${one}/citations`, json: { dossier_id: cited, version: pinned.latest_version, side, comment: typed.comment.trim() }, done: "cited", from: { kind: "add", dossier, what: "dossier" }, back: to };
     }
+    case "dossier-cite-result": {
+      const result = field(body, "result");
+      const side = field(body, "side");
+      const typed = { result, side, comment: field(body, "comment") };
+      const from: Mode = { kind: "add", dossier, what: "result" };
+      if (!plain(result)) return { status: 422, field: "result", text: W.chooseResult, typed };
+      if (side !== "for" && side !== "against") return { status: 422, field: "side", text: W.chooseSide, typed };
+      if (typed.comment.length > MAX_TEXT) return { status: 422, field: "comment", text: W.tooLong("comment"), typed };
+      return { method: "POST", path: `${one}/results`, json: { result_id: result, side, comment: typed.comment.trim() }, done: "resultCited", from, back: to };
+    }
     case "dossier-take-out": {
       const entry = field(body, "entry");
       return plain(entry) ? { method: "DELETE", path: `${one}/entries/${encodeURIComponent(entry)}`, done: "takenOut", from: at, back: to } : undefined;
@@ -491,6 +517,7 @@ function fromOf(body: Record<string, unknown>, caseId: string): Mode {
   if (action === "question-answer") return { kind: "answer", question: field(body, "question") };
   if (action === "dossier-item") return { kind: "add", dossier, what: "item" };
   if (action === "dossier-cite") return { kind: "add", dossier, what: "dossier" };
+  if (action === "dossier-cite-result") return { kind: "add", dossier, what: "result" };
   return plain(dossier) ? { kind: "dossier", dossier } : (void caseId, { kind: "list" });
 }
 
@@ -518,10 +545,11 @@ async function dossiersPost(req: Request, res: Response): Promise<void> {
     return draw(res, caseId, 403, { kind: "cannot", said: call.done === "answered" || call.done === "reopened" ? W.cannotAnswer : W.cannotChange }, { title: W.title });
   }
   const sentence = routeSentence(reply.json);
-  // A case or a dossier not there (or not this person's): the page of a path nothing serves.
+  // A case or a dossier not there (or not this person's): the page of a path nothing serves. A saved
+  // result not there is said on the page the form was on.
   if (reply.status === 404 && (sentence === undefined || sentence.error === "dossier_not_found" || sentence.error === "investigation_not_found")) return notFound(res);
   const typed: Record<string, string> = {};
-  for (const name of ["hypothesis", "node", "cited", "side", "comment", "confidence"]) typed[name] = field(body, name);
+  for (const name of ["hypothesis", "node", "cited", "result", "side", "comment", "confidence"]) typed[name] = field(body, name);
   typed["judgement"] = field(body, "text");
   typed["gap"] = field(body, "text");
   typed["dossiers"] = many(body, "dossiers").join(",");

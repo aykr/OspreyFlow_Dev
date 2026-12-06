@@ -60,6 +60,8 @@ export const DOSSIERS_WORDS = {
   startedBy: (name: string): string => `Started by ${name}`,
   noDossiers: "No dossiers yet.",
   resultsHeading: (n: number): string => `Saved results (${n})`,
+  resultHead: "Result",
+  savedHead: "Saved",
   noResults: "None yet. Save a result from the Analyse panel on the graph.",
   // one dossier
   backToList: "Dossiers",
@@ -78,6 +80,9 @@ export const DOSSIERS_WORDS = {
   noEvidence: "Nothing yet.",
   takeOut: "Take out",
   addItem: "Add an item",
+  citeResult: "Cite a saved result",
+  analysisHeading: (n: number): string => `Analysis cited (${n})`,
+  noAnalysis: "No analysis cited yet.",
   citeDossier: "Cite another dossier",
   dossierDetail: (version: number, status: string, marking: string): string => `Dossier, version ${version} · ${status} · ${marking}`,
   newer: (latest: number): string => `A newer version exists: version ${latest}.`,
@@ -133,6 +138,12 @@ export const DOSSIERS_WORDS = {
   citeLegend: "Dossier",
   noOthers: "There is no other dossier in this case to cite.",
   citeButton: "Cite the dossier",
+  citeResultTitle: "Cite a saved result",
+  citeResultLede: "A saved result is kept as it was found, with what was asked. Cite it for or against the hypothesis.",
+  resultLegend: "Saved result",
+  noResultsToCite: "There is no saved result in this case to cite. Save a result from the Analyse panel on the graph.",
+  citeResultButton: "Cite the result",
+  chooseResult: "Choose a saved result.",
   questionTitle: "Which question does this dossier address?",
   questionNone: "No question",
   questionButton: "Save the question",
@@ -154,6 +165,7 @@ export const DOSSIERS_WORDS = {
     started: "The dossier is started.",
     item: "The item is added.",
     cited: "The dossier is cited.",
+    resultCited: "The saved result is cited.",
     takenOut: "Taken out of the dossier.",
     pinned: "The citation now uses the newer version.",
     gap: "The gap is added.",
@@ -300,6 +312,27 @@ export function dossierOf(body: unknown): Dossier | undefined {
     started_by_name: str(body["started_by_name"]) ? body["started_by_name"] : "an analyst",
     made_by_name: str(body["made_by_name"]) ? body["made_by_name"] : "an analyst", made_at: str(body["made_at"]) ? body["made_at"] : "",
   };
+}
+
+export interface SavedResultRow {
+  id: string;
+  title: string;
+  summary: string;
+  marking: string;
+  savedBy: string;
+  savedDay: string;
+}
+
+/** The case's saved results this reader may read, from `GET …/results`. */
+export function resultsOf(body: unknown): SavedResultRow[] | undefined {
+  if (!isObj(body) || !Array.isArray(body["results"])) return undefined;
+  const out: SavedResultRow[] = [];
+  for (const r of body["results"] as unknown[]) {
+    if (!isObj(r) || !str(r["id"]) || !str(r["title"]) || !str(r["summary"]) || !str(r["marking"]) || !str(r["saved_at"])) return undefined;
+    out.push({ id: r["id"], title: r["title"], summary: r["summary"], marking: r["marking"],
+      savedBy: str(r["saved_by_name"]) ? r["saved_by_name"] : "an analyst", savedDay: dayOf(r["saved_at"]) });
+  }
+  return out;
 }
 
 export interface VersionRow {

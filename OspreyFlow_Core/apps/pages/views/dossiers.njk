@@ -96,8 +96,20 @@
 {% else %}
 <p>{{ words.noDossiers }}</p>
 {% endif %}
-<h2 id="results-heading">{{ words.resultsHeading(0) }}</h2>
+<h2 id="results">{{ words.resultsHeading(view.results.length) }}</h2>
+{% if view.results.length %}
+{% set rows = [] %}
+{% for r in view.results %}
+{% set resultHtml %}<strong>{{ r.title }}</strong><br>
+{{ r.summary }}{% endset %}
+{% set savedHtml %}{{ r.savedBy }}<br>
+{{ r.savedDay }}{% endset %}
+{% set rows = (rows.push([{ html: resultHtml }, { html: savedHtml }, { text: r.marking }]), rows) %}
+{% endfor %}
+<div id="results-table">{{ table({ head: [{ text: words.resultHead }, { text: words.savedHead }, { text: words.marking }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}
 <p>{{ words.noResults }}</p>
+{% endif %}
 {% elif view.kind == "start" %}
 {{ backLink({ href: listHref, text: words.backToList }) }}
 <p>{{ view.caption }}</p>
@@ -161,6 +173,28 @@
 {% endif %}
 {% endfor %}
 {% if view.mayChange %}<p><a href="{{ view.addItemHref }}">{{ words.addItem }}</a> · <a href="{{ view.citeHref }}">{{ words.citeDossier }}</a></p>
+{% endif %}
+<h2 id="analysis">{{ words.analysisHeading(view.analysis.length) }}</h2>
+{% if view.analysis.length %}
+{% set rows = [] %}
+{% for e in view.analysis %}
+{% set resultHtml %}<strong>{{ e.title }}</strong><br>
+{{ e.detail }}{% endset %}
+{% set actionHtml %}<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-take-out", caseId, view.dossier.id) }}<input type="hidden" name="entry" value="{{ e.id }}">
+{{ button({ text: words.takeOut, kind: "secondary", attributes: { "aria-label": words.takeOut + ": " + e.title } }) }}
+</form>{% endset %}
+{% set row = [{ html: resultHtml }, { text: e.sideWords }, { text: e.comment }] %}
+{% if view.mayChange %}{% set row = (row.push({ html: actionHtml }), row) %}{% endif %}
+{% set rows = (rows.push(row), rows) %}
+{% endfor %}
+{% set head = [{ text: words.resultHead }, { text: words.sideLegend }, { text: words.commentHead }] %}
+{% if view.mayChange %}{% set head = (head.push({ text: words.actionHead }), head) %}{% endif %}
+<div id="analysis-table">{{ table({ head: head, rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}
+<p>{{ words.noAnalysis }}</p>
+{% endif %}
+{% if view.mayChange %}<p><a href="{{ view.citeResultHref }}">{{ words.citeResult }}</a></p>
 {% endif %}
 <h2 id="gap">{{ words.gapsHeading }}</h2>
 {% if view.gaps.length %}<ul>
@@ -227,6 +261,25 @@
 {% set rows = (rows.push([{ html: labelHtml }, { html: thenHtml }, { html: nowHtml }]), rows) %}
 {% endfor %}
 <div id="compare-table">{{ table({ head: [{ text: words.whatHead }, { text: words.versionHead(view.compareVersion) }, { text: words.nowHead }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% endif %}
+{% elif view.kind == "add-result" %}
+{{ backLink({ href: view.dossierHref, text: view.dossier.hypothesis }) }}
+<p>{{ view.dossier.hypothesis }}</p>
+<h1>{{ words.citeResultTitle }}</h1>
+{% set sides = [{ value: "for", text: words.sideFor, checked: view.typedSide == "for" }, { value: "against", text: words.sideAgainst, checked: view.typedSide == "against" }] %}
+{% if not view.mayChange %}
+<p>{% if view.closed %}{{ words.closed }}{% else %}{{ words.cannotChange }}{% endif %}</p>
+{% elif not view.results.length %}
+<p>{{ words.noResultsToCite }}</p>
+{% else %}
+<p>{{ words.citeResultLede }}</p>
+<form method="post" action="/cases/dossiers" novalidate>
+{{ hidden(csrfToken, "dossier-cite-result", caseId, view.dossier.id) }}
+{{ radios({ name: "result", id: "result", legend: words.resultLegend, items: view.results, error: (problem.text if (problem and problem.field == "result") else none) }) }}
+{{ radios({ name: "side", id: "side", legend: words.sideLegend, items: sides, error: (problem.text if (problem and problem.field == "side") else none) }) }}
+{{ textarea({ name: "comment", id: "comment", label: words.commentLabel, hint: words.commentHint, value: view.typedComment, rows: 3, error: (problem.text if (problem and problem.field == "comment") else none) }) }}
+{{ button({ text: words.citeResultButton }) }} <a href="{{ view.dossierHref }}">{{ words.cancel }}</a>
+</form>
 {% endif %}
 {% elif view.kind == "add-item" or view.kind == "add-dossier" %}
 {{ backLink({ href: view.dossierHref, text: view.dossier.hypothesis }) }}

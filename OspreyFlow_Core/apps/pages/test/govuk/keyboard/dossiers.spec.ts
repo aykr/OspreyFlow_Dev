@@ -1,6 +1,6 @@
 // The GOV.UK tree's Dossiers page by keyboard alone, with scripts on and with scripts off (FS2; `CLAUDE.md` rule 13; ADR-152 decision 6
 // and I4). Each case proves its actions end to end: a dossier started; an item added and another dossier cited, each chosen on its own
-// page; a gap added, a conclusion saved and the dossier closed; an earlier version compared and restored; and a question marked answered
+// page; a saved result cited; a gap added, a conclusion saved and the dossier closed; an earlier version compared and restored; and a question marked answered
 // naming its dossier, then opened again. No `page.mouse`, no `.click()`, no script's focus on a field: Tab, Space, arrows, typing and
 // Enter only. The service is started for the `govuk` tree against a fixture that refuses what the real routes refuse and keeps what a
 // form saves.
@@ -65,6 +65,15 @@ async function startToClose(page: Page, base: string): Promise<void> {
   await page.keyboard.press("ArrowDown");
   await press(page, page.getByRole("button", { name: "Cite the dossier" }));
   await expect(page.getByText("The dossier is cited.")).toBeVisible();
+
+  // A saved result cited, for (FS3).
+  await press(page, page.getByRole("link", { name: "Cite a saved result" }));
+  await tabTo(page, page.locator("#result"));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.locator("#side"));
+  await page.keyboard.press("Space");
+  await press(page, page.getByRole("button", { name: "Cite the result" }));
+  await expect(page.getByText("The saved result is cited.")).toBeVisible();
 
   // A gap, a conclusion with a word from the yardstick, and closing.
   await tabTo(page, page.locator("#gap-text"));
