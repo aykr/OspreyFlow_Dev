@@ -293,6 +293,9 @@ CREATE TABLE IF NOT EXISTS submission_states (
             AND merged_by IS DISTINCT FROM verified_by)
     )
 );
+-- A table made before M2's switch (the FS1 review) gains its column; a row it holds is not the
+-- migration's, which is the safe reading with the switch closed.
+ALTER TABLE submission_states ADD COLUMN IF NOT EXISTS migrated BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS submission_states_by_case ON submission_states (case_id);
 CREATE INDEX IF NOT EXISTS submission_states_queue ON submission_states (dataset_id)
     WHERE state = 'verified';
