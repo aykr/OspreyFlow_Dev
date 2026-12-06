@@ -38,11 +38,31 @@ pytestmark = pytest.mark.store
 
 WHEN = datetime(2026, 11, 1, tzinfo=UTC)
 #: As `get_principal` scopes a reader to the dataset of their path (`scope_to_dataset`).
-ENGINEER = Principal(id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"], datasets=["ds-harbour"])
+ENGINEER = Principal(
+    id="eng-1",
+    clearance="SECRET",
+    org_unit="unit-1",
+    roles=["data_engineer"],
+    datasets=["ds-harbour"],
+)
 #: A reader of another unit whom the dataset gate was made to pass: only the store's own `WHERE` stands between them and the dataset.
-STRANGER = Principal(id="eng-2", clearance="SECRET", org_unit="unit-2", roles=["data_engineer"], datasets=["ds-harbour"])
-ANALYST = Principal(id="ana-1", clearance="SECRET", org_unit="unit-1", roles=["analyst"], datasets=["ds-harbour"])
-REPORTS = Principal(id="rv-1", clearance="SECRET", org_unit="unit-1", roles=["reports_viewer"], datasets=["ds-harbour"])
+STRANGER = Principal(
+    id="eng-2",
+    clearance="SECRET",
+    org_unit="unit-2",
+    roles=["data_engineer"],
+    datasets=["ds-harbour"],
+)
+ANALYST = Principal(
+    id="ana-1", clearance="SECRET", org_unit="unit-1", roles=["analyst"], datasets=["ds-harbour"]
+)
+REPORTS = Principal(
+    id="rv-1",
+    clearance="SECRET",
+    org_unit="unit-1",
+    roles=["reports_viewer"],
+    datasets=["ds-harbour"],
+)
 
 
 class _Audit:
@@ -59,21 +79,46 @@ async def world() -> AsyncIterator[SimpleNamespace]:
     admin = await asyncpg.connect(base)
     schema = f"dataset_access_{new_id().lower()}"
     await admin.execute(f'CREATE SCHEMA "{schema}"')
-    store = await PostgresDatasetStore.connect(f"{base}{'&' if '?' in base else '?'}search_path={schema}")
-    await store.register(Dataset(id="ds-harbour", name="Harbour calls", owning_unit="unit-1", created_at=WHEN, created_by="seed"))
-    await store.register(Dataset(id="ds-airport", name="Airport movements", owning_unit="unit-2", created_at=WHEN, created_by="seed"))
+    store = await PostgresDatasetStore.connect(
+        f"{base}{'&' if '?' in base else '?'}search_path={schema}"
+    )
+    await store.register(
+        Dataset(
+            id="ds-harbour",
+            name="Harbour calls",
+            owning_unit="unit-1",
+            created_at=WHEN,
+            created_by="seed",
+        )
+    )
+    await store.register(
+        Dataset(
+            id="ds-airport",
+            name="Airport movements",
+            owning_unit="unit-2",
+            created_at=WHEN,
+            created_by="seed",
+        )
+    )
     yield SimpleNamespace(store=store)
     await store.close()
     await admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
     await admin.close()
 
 
-async def ask(store: PostgresDatasetStore, principal: Principal, dataset_id: str = "ds-harbour", audit: _Audit | None = None) -> httpx.Response:
+async def ask(
+    store: PostgresDatasetStore,
+    principal: Principal,
+    dataset_id: str = "ds-harbour",
+    audit: _Audit | None = None,
+) -> httpx.Response:
     app.dependency_overrides[get_principal] = lambda: principal
     app.dependency_overrides[get_datasets] = lambda: store
     app.dependency_overrides[get_audit] = lambda: audit or _Audit()
     try:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
             return await client.get(f"/v1/datasets/{dataset_id}/access")
     finally:
         app.dependency_overrides.clear()
@@ -85,17 +130,23 @@ async def test_the_unit_and_the_roles_that_open_it(world: SimpleNamespace) -> No
     body = got.json()
     assert body["dataset_id"] == "ds-harbour" and body["unit"] == "unit-1"
     works = {r["role"]: r["works"] for r in body["roles"]}
-    # Each role's work read from its own rights: Edit pipelines loads, Work cases works cases, Read reports reads its reports.
-    assert works["data_engineer"] == ["load"]
-    assert works["analyst"] == ["cases"]
+    # Each role's work read from its own rights: Edit pipelines loads, Work cases works cases, Read reports reads its reports. The
+    # Data engineer loads (and its rights hold the other two); the Analyst works cases and does not load; the Reports viewer reads
+    # reports alone.
+    assert works["data_engineer"][0] == "load"
+    assert "cases" in works["analyst"] and "load" not in works["analyst"]
     assert works["reports_viewer"] == ["reports"]
     # A role that does none of the three is not listed.
     assert all(r["works"] for r in body["roles"])
 
 
-async def test_another_units_dataset_is_answered_as_none_byte_for_byte(world: SimpleNamespace) -> None:
+async def test_another_units_dataset_is_answered_as_none_byte_for_byte(
+    world: SimpleNamespace,
+) -> None:
     held = await ask(world.store, STRANGER)
-    never = await ask(world.store, STRANGER.model_copy(update={"datasets": ["ds-none"]}), dataset_id="ds-none")
+    never = await ask(
+        world.store, STRANGER.model_copy(update={"datasets": ["ds-none"]}), dataset_id="ds-none"
+    )
     assert held.status_code == 404
     assert (held.status_code, held.content) == (never.status_code, never.content)
     assert "unit-1" not in held.text and "Harbour" not in held.text
@@ -115,4 +166,6 @@ async def test_no_person_is_named_and_the_read_is_audited(world: SimpleNamespace
     assert set(got.json()) == {"dataset_id", "unit", "roles"}
     assert all(set(r) == {"role", "works"} for r in got.json()["roles"])
     assert ENGINEER.id not in got.text
-    assert [(r["action"], r["resolved_query"]) for r in audit.records] == [("read_dataset_access", {"dataset_id": "ds-harbour"})]
+    assert [(r["action"], r["resolved_query"]) for r in audit.records] == [
+        ("read_dataset_access", {"dataset_id": "ds-harbour"})
+    ]

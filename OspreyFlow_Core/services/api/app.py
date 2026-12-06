@@ -279,9 +279,12 @@ from schemas.dataset_load import (
     DatasetLoadStarted,
 )
 from schemas.dataset_model import (
+    DatasetAccess,
+    DatasetAccessRole,
     DatasetModelView,
     DatasetOwners,
     DatasetOwnerSetting,
+    DatasetWork,
     DrawnDatasetInput,
     HomeCase,
     MadeLive,
@@ -9459,7 +9462,6 @@ async def reject_email_candidate_route(
     return RejectedResponse()
 
 
-
 # --- the case's purpose and questions (R97; FS5) -------------------------------------------------
 #
 # Read at Viewer by anyone who may read the case, every change at Author with `work_cases` (as the
@@ -9616,6 +9618,7 @@ async def set_case_question_status_route(
         audit, history, principal, investigation.id, action, step=False, question_id=question_id
     )
     return held
+
 
 # --- the case brief (ADR-128 decision 3) --------------------------------------------------------
 #
@@ -13489,6 +13492,49 @@ _COMPOSITE_NEVER_MERGED = (
     "A composite case's layer is never merged into a dataset, only deleted: its items were drawn "
     "over several datasets at once."
 )
+
+
+#: R125: the work a role does on a dataset, and the right that says it does: a role whose own
+#: rights hold the right does the work.
+_DATASET_WORK: tuple[tuple[DatasetWork, Right], ...] = (
+    ("load", Right.EDIT_PIPELINES),
+    ("cases", Right.WORK_CASES),
+    ("reports", Right.READ_REPORTS),
+)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/access",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_access(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    datasets: DatasetsDep,
+    audit: AuditDep,
+) -> DatasetAccess:
+    """Who can work on this dataset (R125): its owning unit and, for each built-in role that
+    opens it, the work the role does there, read from the role's own rights. Access is by unit
+    and role, so no person is named or counted. Behind Edit pipelines, as Load data's other
+    reads. The dataset is read through the store's `list_for`, which asks the reader's units in
+    its own `WHERE`, so another unit's dataset is answered as none, byte for byte, even past the
+    gate (rule 3). Audited as a read."""
+    held = [d for d in await datasets.list_for(principal) if d.id == dataset_id]
+    if not held:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    roles = [
+        DatasetAccessRole(role=role, works=works)
+        for role in ROLE_RIGHTS
+        if (works := [work for work, right in _DATASET_WORK if right in rights_for([role])])
+    ]
+    await audit.record(
+        principal=principal,
+        action="read_dataset_access",
+        investigation_id=None,
+        resolved_query={"dataset_id": dataset_id},
+        result_cardinality=len(roles),
+    )
+    return DatasetAccess(dataset_id=dataset_id, unit=held[0].owning_unit, roles=roles)
 
 
 @app.get("/v1/datasets/{dataset_id}/removed-cases")
