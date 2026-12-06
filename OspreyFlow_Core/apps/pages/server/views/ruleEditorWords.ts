@@ -134,6 +134,10 @@ export const EDITOR_WORDS = {
   areaNameHint: "As the rule will say it, for example the perimeter road.",
   corners: "The area's corners",
   cornersHint: "One corner to a line, in order round the edge: a latitude and a longitude with a comma between, for example 54.9701, -1.6102. From 3 to 64 corners.",
+  // The rule, as a sentence (the prototype's steps 2 and 3; the pages review's S4).
+  sentenceHeading: "The rule, as a sentence",
+  sentenceUnsaid: "The rule could not be put into one sentence just now. Its parts are listed below.",
+  showPattern: "Show the drawn pattern",
   // A rule over several items (part 5).
   patternTitle: "A rule over several items",
   patternLede: "Choose one of your saved patterns, drawn in the query builder. The rule raises an alert when the pattern matches.",
@@ -461,6 +465,8 @@ export interface DraftVersion {
   sentence: Fields;
   /** Part 5: a rule over several items names its saved pattern, and holds no sentence. */
   patternId?: string;
+  /** A sentence rule's drawn pattern, saved as its writer's at every save (its "advanced" view in the query builder). */
+  drawnPatternId?: string;
 }
 
 export function readDraftVersion(body: unknown): DraftVersion | undefined {
@@ -473,5 +479,6 @@ export function readDraftVersion(body: unknown): DraftVersion | undefined {
     proposedBy: isText(body["proposed_by"]) ? body["proposed_by"] : "",
     tested: isText(body["tested_at"]),
     sentence: body["params"]["sentence"],
+    ...(isText(body["params"]["pattern_id"]) ? { drawnPatternId: body["params"]["pattern_id"] } : {}),
   };
 }

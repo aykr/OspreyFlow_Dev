@@ -89,6 +89,13 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
   const writer = who.id !== undefined && who.id === version.proposedBy;
   const mayDeploy = who.rights.has("deploy_rules");
   const deploy = writer ? { said: W.writer } : !mayDeploy ? { said: W.needsRight } : !version.tested ? { said: W.untested } : { offered: true };
+  // The rule as one sentence: the compile route's own words (it reads no store); a sentence it cannot say is said so.
+  let sentenceWords: string | undefined;
+  if (version.patternId === undefined) {
+    const compiled = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "rules", "sentence", "compile"), json: sentence });
+    const said = compiled?.status === 200 ? (compiled.json as Fields | null)?.["words"] : undefined;
+    sentenceWords = typeof said === "string" && said !== "" ? said : undefined;
+  }
   return {
     act: draftHref(caseId, ruleId),
     conditions,
@@ -102,6 +109,8 @@ export async function editorParts(conduit: Conduit, caseId: string, ruleId: stri
     linkHref: `${draftHref(caseId, ruleId)}&link=1`,
     tested: version.tested,
     deploy,
+    sentence: version.patternId === undefined ? (sentenceWords ?? W.sentenceUnsaid) : undefined,
+    showPattern: version.drawnPatternId === undefined ? undefined : `/cases/patterns?case=${encodeURIComponent(caseId)}&pattern=${encodeURIComponent(version.drawnPatternId)}`,
   };
 }
 
