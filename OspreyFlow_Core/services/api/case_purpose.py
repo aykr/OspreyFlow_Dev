@@ -145,7 +145,8 @@ class StoredQuestion(BaseModel):
     id: str
     text: str
     status: QuestionStatus = "open"
-    #: Who marked it answered and when: kept, not sent (the wire form carries the time only).
+    #: Who marked it answered and when: kept, not sent (the FS5 recheck, S-R1: a re-answer moves
+    #: the time, so a sent time would move for a reader whose dossiers did not change).
     answered_by: str | None = None
     answered_at: datetime | None = None
     #: The dossiers the answer names, by id, in the order named.
@@ -473,23 +474,22 @@ class CaseQuestionDossier(BaseModel):
 
 
 class CaseQuestion(BaseModel):
-    """No who: the person who answered is kept, not sent, as the brief's was. The status is per
-    reader (the FS5 review, M1): `answered`, with its time, only to a reader who may read at least
-    one of the dossiers it names; to any other it is `open` with no time, exactly as a question
-    never answered, since an answer always names a dossier and an empty list would tell of a
-    hidden one."""
+    """No who and no when: the person who answered and the time are kept, not sent. The status is
+    per reader (the FS5 review, M1): `answered` only to a reader who may read at least one of the
+    dossiers it names; to any other it is `open`, exactly as a question never answered, since an
+    answer always names a dossier and an empty list would tell of a hidden one. No time (the FS5
+    recheck, S-R1): a re-answer that adds a dossier one reader may not read moves it, and that
+    reader would see it move with nothing else changed."""
 
     id: str
     text: str
     status: QuestionStatus
-    answered_at: datetime | None = None
     dossiers: list[CaseQuestionDossier] = Field(default_factory=list)
 
 
 class CasePurpose(BaseModel):
     """What the Glass reads. No count and no last-changed time: each would let a reader notice a
-    dossier they may not read (rule 3). A question's `answered_at` is sent only with a dossier this
-    reader may read."""
+    dossier they may not read (rule 3). Nor a question's time of answer (the FS5 recheck, S-R1)."""
 
     purpose: str = ""
     questions: list[CaseQuestion] = Field(default_factory=list)
@@ -569,7 +569,6 @@ class CasePurposeService:
                     id=question.id,
                     text=question.text,
                     status="answered" if answered else "open",
-                    answered_at=question.answered_at if answered else None,
                     dossiers=shown,
                 )
             )
