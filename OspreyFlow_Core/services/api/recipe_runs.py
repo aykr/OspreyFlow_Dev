@@ -1134,6 +1134,11 @@ class RecipeRunStore:
                 )
         return [_row(r) for r in rows]
 
+    async def of_dataset(self, dataset_id: str, *, since: datetime | None) -> list[RecipeRun]:
+        """FC15, Load data's provenance report: the dataset's runs, newest first, since `since` or ever (`None`). Not written yet
+        (the red)."""
+        return []
+
     async def for_recipe(self, recipe_id: str, *, limit: int = 50) -> list[RecipeRun]:
         """The recipe's runs, newest first."""
         async with self._pool.acquire() as conn:
