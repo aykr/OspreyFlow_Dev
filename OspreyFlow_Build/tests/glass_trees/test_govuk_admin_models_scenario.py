@@ -62,7 +62,7 @@ EXPECTED_IDS = [f"MO{n}" for n in range(1, 43)]
 KEY_IDS = [f"MO{n}" for n in range(9, 20)]
 ENGINE_IDS = [f"MO{n}" for n in range(20, 32)]
 SETTINGS_IDS = [f"MO{n}" for n in range(32, 43)]
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 20)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)]
+BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)]
 
 
 def read(path: Path) -> str:

@@ -51,7 +51,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(DP\d+): """)
 PAGE_TEST_NAME = "admin-demo-packs.test.ts"
 EXPECTED_IDS = [f"DP{n}" for n in range(1, 7)]
 #: The ids before DP's in the `admin` row: AP's, AX's, OP's, SY's, MO's, MG's, GD's and AU's.
-BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 20)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 43)] + [f"GD{n}" for n in range(1, 7)] + [f"AU{n}" for n in range(1, 13)]
+BEFORE = [f"AP{n}" for n in range(1, 66)] + [f"AX{n}" for n in range(1, 22)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 34)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 43)] + [f"GD{n}" for n in range(1, 7)] + [f"AU{n}" for n in range(1, 13)]
 
 
 def read(path: Path) -> str:
