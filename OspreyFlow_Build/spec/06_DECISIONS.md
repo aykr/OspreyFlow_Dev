@@ -35001,6 +35001,36 @@ the notice without the error, the log with it); `::test_a_fault_acting_as_the_ow
 outage the resolver classifies as a refusal counts toward the pause; a fault elsewhere in acting as the owner
 writes no ledger row; the refusal half of the offline test checks only the planted shape.
 
+### ADR-110, Amendment 21 (6 December 2026) — what a run counts: Links updated and Rows withdrawn, and not recorded for a run from before
+
+**Context.** FC15's provenance report (Load data, step 5) lists each run's Added, Matched and Links added. The owner asked, on 6 December
+2026, for "changed" and "removed" as well. A run in this engine never rewrites an item's fields and never removes an item. Each row's item
+is created or matched by reference (`on_match`: `create`, `reference`, `reference_only`); a full snapshot withdraws the rows dropped from
+its source, taking back their timeline events while their items and links stay until their load is reverted (Amendment 15); and a run may
+merge into a link that was already there (ADR-127 decision 6). Counted literally, "changed" and "removed" would be 0 for every run.
+
+**Decision** (the owner's ruling (a), relayed at 09:09):
+
+1. The run ledger keeps two more counts for each run from now on, beside Added (`nodes_created`), Matched (`nodes_referenced`) and Links
+   added (`edges_created`):
+   - **Links updated** (`links_merged`): the existing links the run merged into, `len(merged_edge_ids)` of each of its loads.
+   - **Rows withdrawn** (`rows_withdrawn`): the rows a full snapshot no longer found, `rows_withdrawn` of each of its loads.
+   A pipeline's run is its branches' loads together.
+2. A run recorded before the two columns, or one that did not finish, holds NULL: the report says **Not recorded** for a finished run,
+   never 0. The columns have no default.
+3. The report's words say that withdrawn is not deleted: "their timeline events are taken back, and their items stay until their load is
+   reverted".
+4. The two are withheld with the run's other counts where the reader may not view its source (rule 3).
+5. An item's history (FC4) says created, matched, links updated and withdrawn, and no "fields changed" for a load: a run writes no field
+   of an item it matched.
+6. Making a run able to update or retire items (an updating `on_match`, a snapshot that retires its dropped rows' items) is not 0.7.5.
+
+**The tests that fail if it is violated** (rule 12): `tests/services/api/test_recipe_runs_counts_store.py`. A run's two counts are what its own
+load records hold, written through the real sink a run writes by, shown red on a sum that misses a branch
+(`test_the_counts_are_what_the_runs_records_hold`); a run from before reads `None` and the column has no default
+(`test_a_run_from_before_reads_not_recorded`). The route's withholding is `test_dataset_provenance_route.py`'s
+`test_pv_links_merged_and_rows_withdrawn`; the words are scenario PR7.
+
 ### ADR-140, Amendment 20 (11 November 2026) — L1.9 part 1 as built: the S3 and Athena connectors
 
 Status: built by studio-b at L1.9 part 1 on the test server, 11 November 2026, under Prompt L, and corrected after

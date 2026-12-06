@@ -1771,6 +1771,21 @@ for a minute, once per file (by name, size and modification time), one at a time
 the same checks; the run's trigger is `watch`. A refused or failed scheduled or watched run tells
 its owner in words, on their alerts (decision 10).
 
+### What a run counts (FC15; ADR-110 Amendment 21)
+
+Each run's record in the ledger counts, for Load data's provenance report (step 5):
+
+| Count | Column | What it is |
+| --- | --- | --- |
+| Added | `nodes_created` | Items the run created. |
+| Matched | `nodes_referenced` | Existing items a row was matched to by reference. A run never rewrites a matched item's fields. |
+| Links added | `edges_created` | Links the run wrote new. |
+| Links updated | `links_merged` | Links already there that the run merged into (`merged_edge_ids`). |
+| Rows withdrawn | `rows_withdrawn` | Rows a full snapshot no longer found. Their timeline events are taken back; their items and links stay until their load is reverted. Withdrawn is not deleted. |
+
+A pipeline's run counts its branches' loads together. A finished run recorded before Links updated and Rows withdrawn were kept says
+**Not recorded** for those two, never 0. Every count is withheld where the reader may not view the run's source (rule 3).
+
 ## 7. The review queue — where unstructured material actually lands
 
 Extraction produces candidates, not graph. The review queue is where a human turns one into the

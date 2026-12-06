@@ -4611,6 +4611,7 @@ the React words and the `studio-frame` and `studio-releases` rows of `apps/pages
 | PR4 | Access (rules 3 and 4): without Edit pipelines the report is one sentence and nothing of it; another unit's dataset is the frame's words; a refused promotions read is said in its part, the rest of the report shown. | the prototype's `provrep` | `govuk/studio-provenance.test.ts` | GOV.UK |
 | PR5 | Download the report (CSV): the page's numbers, the period's, as a file, no cell read by a spreadsheet as a formula; by keyboard and with scripts off. | the prototype's `provrep` | `govuk/studio-provenance.test.ts`, `keyboard/studio-provenance.spec.ts` PRK1, `scripts-off/studio-provenance.spec.ts` PRO1 | GOV.UK |
 | PR6 | The strip's step 5 is this page, marked open. | the prototype's `loaddata` | `govuk/studio-provenance.test.ts` | GOV.UK |
+| PR7 | Each run says Added, Matched, Links added, **Links updated** and **Rows withdrawn**; a finished run from before the last two were kept says Not recorded, never 0; a withheld run's five are Withheld; the page says that withdrawn rows' items stay until their load is reverted; the CSV carries the same; a count that is not a count makes the report unreadable (FC15 part 2; ADR-110 Amendment 21). | `apps/pages/server/views/provenanceWords.ts` "their items stay until their load is reverted" | `govuk/studio-provenance.test.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the React file it names: change the screen and the row's check fails until the row is read again.
 
