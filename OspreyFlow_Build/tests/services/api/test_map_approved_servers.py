@@ -164,3 +164,18 @@ def test_the_add_from_the_list_route(client: tuple[TestClient, MapAdmin]) -> Non
     assert added.status_code == 200
     assert any(p["provider"]["id"] == "listed-tiles" for p in added.json()["providers"])
     assert http.post("/v1/admin/maps/approved/free-tiles").status_code == 404
+
+
+def test_the_deployment_config_takes_the_list_and_ships_it_empty() -> None:
+    """`osprey.yaml` is validated whole (`OspreyConfig`, extra keys forbidden): the list is a field of its own, each entry a
+    `MapProvider`, and the committed file names it, empty, so the owner sees where it goes (R105: empty in 0.7.5)."""
+    from schemas.deployment import OspreyConfig
+
+    held = OspreyConfig.model_validate({"map_approved_servers": [LISTED]})
+    assert [p.id for p in held.map_approved_servers] == ["listed-tiles"]
+    with pytest.raises(ValueError):
+        OspreyConfig.model_validate({"map_approved_servers": [{"id": "no-licence", "label": "x"}]})
+    committed = Path(__file__).resolve().parents[4] / "OspreyFlow_Core" / "osprey.yaml"
+    raw = yaml.safe_load(committed.read_text())
+    assert raw["map_approved_servers"] == []
+    assert OspreyConfig.model_validate(raw).map_approved_servers == []
