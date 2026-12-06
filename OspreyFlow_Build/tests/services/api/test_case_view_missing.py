@@ -75,7 +75,9 @@ from .test_case_views import (  # noqa: F401  (`world` is a fixture)
 from .working_set.fakes import FakeGraphPort
 from .working_set.test_visible_link import node
 
-ASKERS = ("alice", "bob", "rita")
+#: Who opens a view: Alice (SECRET, the creator) and Bob (OFFICIAL, an Editor). A Reports viewer
+#: opens none since R103 (`test_a_reports_viewer_opens_no_view_and_learns_no_count`).
+ASKERS = ("alice", "bob")
 
 
 def _delete(world: _World, node_id: str, *, by: str = "alice") -> None:
@@ -104,10 +106,10 @@ def _shape(answer: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_a_deleted_item_the_reader_could_see_is_counted(world: _World) -> None:
-    """`near` is OFFICIAL, in the case's dataset: Bob, Alice and Rita could each see it. It is
-    deleted: each is told of one, and the items shown and `chosen` are what they may still see."""
+    """`near` is OFFICIAL, in the case's dataset: Bob and Alice could each see it. It is deleted:
+    each is told of one, and the items shown and `chosen` are what they may still see."""
     view_id = _saved(shared=True)
-    assert [_missing(who, view_id) for who in ASKERS] == [0, 0, 0]
+    assert [_missing(who, view_id) for who in ASKERS] == [0, 0]
     _delete(world, "near")
     for who in ASKERS:
         opened = _opened(who, view_id)
@@ -143,7 +145,6 @@ def test_an_item_never_visible_then_deleted_is_counted_nowhere(world: _World) ->
     assert after["missing"] == 0
     assert _shape(after) == _shape(before)
     assert _missing("alice", view_id) == 1
-    assert _missing("rita", view_id) == 1
 
 
 def test_the_never_visible_check_fails_with_every_deletion_counted(
@@ -210,10 +211,10 @@ def test_an_item_re_marked_above_one_reader_is_still_counted_for_those_who_may_s
     world: _World,
 ) -> None:
     """The filter is the reader's own: `near` re-marked SECRET and deleted is nothing to Bob, and
-    one deletion to Alice and Rita, who can read SECRET."""
+    one deletion to Alice, who can read SECRET."""
     view_id = _saved(shared=True)
     _re_marked_then_deleted(world)
-    assert [_missing(who, view_id) for who in ASKERS] == [1, 0, 1]
+    assert [_missing(who, view_id) for who in ASKERS] == [1, 0]
 
 
 def test_a_lowered_clearance_then_a_deletion_is_counted_nowhere(
@@ -325,14 +326,14 @@ def test_the_own_check_fails_with_the_deleters_count_for_all(
 
 
 def test_a_shared_view_counts_each_readers_own_visibility(world: _World) -> None:
-    """One shared view; `near` and `secret` deleted. Alice (SECRET) and Rita (SECRET, a Viewer) are
-    told of two, Bob (OFFICIAL) of one; a reader whose clearance is lowered after is told of one."""
+    """One shared view; `near` and `secret` deleted. Alice (SECRET) is told of two, Bob
+    (OFFICIAL) of one; a reader whose clearance is lowered after is told of one."""
     view_id = _saved(shared=True)
     _delete(world, "near")
     _delete(world, "secret")
-    assert {who: _missing(who, view_id) for who in ASKERS} == {"alice": 2, "bob": 1, "rita": 2}
+    assert {who: _missing(who, view_id) for who in ASKERS} == {"alice": 2, "bob": 1}
     # The same answer from the list: `chosen` is theirs too, and no list entry carries `missing`.
-    for who, sees in (("alice", 1), ("bob", 1), ("rita", 1)):
+    for who, sees in (("alice", 1), ("bob", 1)):
         (listed,) = _as(who).get(VIEWS).json()
         assert listed["chosen"] == sees
         assert "missing" not in listed
@@ -478,3 +479,15 @@ def test_no_response_log_or_audit_row_carries_what_the_reader_may_not_see(
             assert hidden not in line
     assert world.graph.count_deleted_visible_requests, "the count was made through the port"
     assert all(who.id == "bob" for _, who in world.graph.count_deleted_visible_requests)
+
+
+def test_a_reports_viewer_opens_no_view_and_learns_no_count(world: _World) -> None:
+    """R103 (ADR-112 Amendment 10): a case's saved views ask `investigate`, which a Reports viewer
+    does not hold. Rita (SECRET, a Viewer of the case by R90) is refused the list and the view
+    alike, by the right, and no answer of hers carries a count of any kind."""
+    view_id = _saved(shared=True)
+    for path in (VIEWS, f"{VIEWS}/{view_id}"):
+        answer = _as("rita").get(path)
+        assert answer.status_code == 403, (path, answer.text)
+        assert answer.json() == {"detail": {"error": "right_required", "right": "investigate"}}
+        assert "chosen" not in answer.text and "missing" not in answer.text
