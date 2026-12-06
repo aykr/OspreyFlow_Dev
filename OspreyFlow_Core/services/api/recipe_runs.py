@@ -1135,9 +1135,18 @@ class RecipeRunStore:
         return [_row(r) for r in rows]
 
     async def of_dataset(self, dataset_id: str, *, since: datetime | None) -> list[RecipeRun]:
-        """FC15, Load data's provenance report: the dataset's runs, newest first, since `since` or ever (`None`). Not written yet
-        (the red)."""
-        return []
+        """FC15, Load data's provenance report: the dataset's runs, newest first, since `since` or ever (`None`). The dataset is in
+        the query's own `WHERE` (rule 3): a run counted under it (`dataset_id`), or one made before that column and moved to it by
+        WP-DS's migration (`investigation_id`). Bounded by the period, never by a row count (rule 2): a report of part of the
+        period would be a wrong report."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT {_COLUMNS} FROM recipe_runs WHERE (dataset_id = $1 OR investigation_id = $1) "
+                "AND ($2::timestamptz IS NULL OR started_at >= $2) ORDER BY started_at DESC, run_id DESC",
+                dataset_id,
+                since,
+            )
+        return [_row(r) for r in rows]
 
     async def for_recipe(self, recipe_id: str, *, limit: int = 50) -> list[RecipeRun]:
         """The recipe's runs, newest first."""
