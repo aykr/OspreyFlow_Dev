@@ -23,7 +23,7 @@
 {%- macro panelFrame(frame) -%}
 {%- set ids = ["inspector", "metrics", "query-builder", "connections"] -%}
 {%- for passed in frame.side.panels -%}
-{%- if not (passed.id in ids) -%}{{ panel_frame_refuses_an_id_outside_the_workspaces_four() }}{%- endif -%}
+{%- if not (passed.id in ids) -%}{{ refuse("A side panel's id is one of inspector, metrics, query-builder and connections, not " + passed.id + ".") }}{%- endif -%}
 {%- endfor -%}
 {%- set sideName = frame.side.name %}
 <div class="panel-frames{% if frame.details %} panel-frames--details{% endif %}{% if frame.flow %} panel-frames--flow{% endif %}" data-panel-frames data-button-class="govuk-button govuk-button--secondary" data-fold-class="govuk-button govuk-button--secondary side-panel-header__toggle">
