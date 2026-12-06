@@ -34684,6 +34684,10 @@ Amendment 6 stand except where this says so; Amendment 8 (R109: a rule started f
    and is told no name or drawing where that read is refused; *Show the drawn pattern* opens that version
    (`/cases/patterns?…&pattern=…&version=N`, which the query builder reads, a version not held being the page of a path
    nothing serves). Saving there makes a new version as ever, which no rule runs until it is drafted, tested and deployed.
+   **A frequency is counted in pages** (the Preview's demo seed, 6 December 2026; rule 2): Test, a preview and a run ask
+   the frequency read for at most 1,000 subjects at once (`FREQUENCY_NODES_MAX`), up to four pages at a time, and merge the
+   answers, each subject's count being its own events' alone. On DuckDB (local-lite) the pages run in turn: at N subjects
+   Test makes N/1,000 reads in sequence.
    **The prototype's parts, built** (the S4 review's S3): *Write a new rule* says the rule as one sentence before any save,
    from the form's choices as they stand (the first type, Medium, the case team, after each load), with a hint that saving
    the draft says it with the writer's own; a pattern rule's severity is listed High, Medium, Low; and its drawn pattern is
