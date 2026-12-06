@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import shutil
+import struct
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -52,6 +53,7 @@ from schemas.map_admin import (
     LocalBasemap,
     MapAdminAction,
     MapAdminEntry,
+    MapFolderFile,
     MapKeyState,
     MapsAdminView,
     MapTier,
@@ -511,6 +513,39 @@ def admissible(provider: MapProvider, before: MapProvider | None) -> None:
         )
 
 
+#: A PMTiles v3 header (github.com/protomaps/PMTiles, spec/v3): 127 bytes, little-endian.
+_PMTILES_HEADER = 127
+
+
+def check_tile_file(path: Path, shown: str) -> tuple[int, int]:
+    """WP part A, M1b ("Check it and add it", for a tile file on this server): the file reads
+    as tiles, or the words why not. Its PMTiles v3 header is read: the magic and version, tiles
+    addressed, a level range the right way round, and the tile data the header says is there
+    present in the file. Answers the file's lowest and highest levels."""
+    try:
+        with path.open("rb") as f:
+            header = f.read(_PMTILES_HEADER)
+        size = path.stat().st_size
+    except OSError as error:
+        why = error.strerror or "it is not there"
+        raise _refused(f"The tile file {shown} could not be read: {why}.") from None
+    unreadable = f"The file {shown} is not a tile file this service can read"
+    if len(header) < _PMTILES_HEADER or header[:7] != b"PMTiles" or header[7] != 3:
+        raise _refused(f"{unreadable} (a PMTiles file, version 3).")
+    data_offset, data_length = struct.unpack_from("<QQ", header, 56)
+    (addressed,) = struct.unpack_from("<Q", header, 72)
+    low, high = header[100], header[101]
+    if low > high or high > 24:
+        raise _refused(f"{unreadable}: its levels run from {low} to {high}.")
+    if addressed == 0:
+        raise _refused(f"The tile file {shown} holds no tiles.")
+    if data_offset + data_length > size:
+        raise _refused(
+            f"The tile file {shown} is cut short: it has less tile data than it says it holds."
+        )
+    return low, high
+
+
 def _container_file(source: str | None) -> Path | None:
     if source is None or not source.startswith("file://"):
         return None
@@ -697,6 +732,37 @@ class MapAdmin:
             return f"Ready: fetched through the Conduit{cached}.", True
         return "Ready: fetched by the browser.", True
 
+    def _folder(self) -> Path:
+        return self._tiles_root / BUILT_FOLDER
+
+    def _checked_file(self, provider: MapProvider) -> MapProvider:
+        """A base map from a tile file (WP part A, M1b): its file is one of the map folder's and
+        reads as tiles, and its levels are the file's own. Any other source is as it was."""
+        local = _container_file(provider.source)
+        if local is None:
+            return provider
+        name = local.name
+        in_folder = str(local).startswith(f"{TILES_CONTAINER_PATH}/{BUILT_FOLDER}/")
+        if not in_folder or not name.endswith(".pmtiles") or not (self._folder() / name).is_file():
+            raise _refused(f"The tile file {_shown(name)} is not in the service's map folder.")
+        low, high = check_tile_file(self._folder() / name, _shown(name))
+        return provider.model_copy(update={"zoom_min": low, "zoom_max": high})
+
+    def map_files(self) -> list[MapFolderFile]:
+        """The map folder's tile files, by name, each with the base map whose source it is."""
+        users: dict[str, str] = {}
+        for p in self.config().providers:
+            local = _container_file(p.source)
+            if local is not None:
+                users[local.name] = p.id
+        try:
+            found = self._folder().iterdir()
+            names = sorted(f.name for f in found if f.is_file() and f.suffix == ".pmtiles")
+        except OSError:
+            return []
+        prefix = f"file://{TILES_CONTAINER_PATH}/{BUILT_FOLDER}/"
+        return [MapFolderFile(name=n, source=prefix + n, used_by=users.get(n)) for n in names]
+
     def basemap(self) -> BasemapState:
         from scripts.build_local_basemap import GEOFABRIK_REGIONS
 
@@ -717,6 +783,7 @@ class MapAdmin:
         fonts = [f for f in GLYPH_FONTS if (self._tiles_root / "fonts" / f / "0-255.pbf").is_file()]
         builder, ready = builder_state(self._tiles_root, self._java)
         return BasemapState(
+            files=self.map_files(),
             basemaps=basemaps, glyphs_installed=len(fonts) == len(GLYPH_FONTS),
             glyph_fonts=list(GLYPH_FONTS), builder_ready=ready, builder_state=builder,
             regions=sorted(GEOFABRIK_REGIONS),
@@ -802,6 +869,7 @@ class MapAdmin:
             if any(p.id == provider.id for p in config.providers):
                 raise MapAdminRefused(f"There is already a map provider {_shown(provider.id)}.")
             await asyncio.to_thread(admissible, provider, None)  # looks hosts up: off the loop
+            provider = await asyncio.to_thread(self._checked_file, provider)
             self._save_map(self._validated(config.default, [*config.providers, provider]))
             fields = provider.model_dump(mode="json", exclude_none=True)
             await self._record(by, "provider_added", provider.id, {

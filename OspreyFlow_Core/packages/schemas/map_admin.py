@@ -69,8 +69,20 @@ class LocalBasemap(BaseModel):
     built_at: datetime | None = None
 
 
+class MapFolderFile(BaseModel):
+    """A tile file in the service's map folder (WP part A, M1b: "Add a base map" from a tile
+    file on this server): its name, the source a base map from it names, and the base map that
+    uses it, if one does."""
+
+    name: str
+    source: str
+    used_by: str | None = None
+
+
 class BasemapState(BaseModel):
     basemaps: list[LocalBasemap]
+    #: The map folder's tile files (`*.pmtiles`), by name, each with the base map using it.
+    files: list[MapFolderFile] = Field(default_factory=list)
     #: The place-name glyphs the bundled style asks for (`scripts/fetch_basemap_glyphs.py`).
     glyphs_installed: bool
     glyph_fonts: list[str]
