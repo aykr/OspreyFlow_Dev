@@ -732,6 +732,29 @@ class Boards:
             )
         return item, element
 
+    async def _not_while_verified(self, case_id: str, item: BoardItem) -> None:
+        """R94 (the FS1 review, M1): what reaches the merger is what its verifier saw. An item
+        *Verified* is not changed, nor is an item a *Verified* link, "same as" or picture rests on
+        (an end of it), until it is sent back: a rejection returns it to *Added*, and its adder
+        may change it again. Refused in words, nothing written."""
+        if self.submissions is None:
+            return
+        if (held := await self.submissions.get(item.item_id)) and held.state == "verified":
+            raise DrawingRefused(
+                "sent_back_first",
+                "this item has been verified: ask for it to be sent back before changing it",
+            )
+        for other in await self.items.in_case(case_id):
+            ends = (other.source, other.target)
+            if other.withdrawn_at is not None or item.element_id not in ends:
+                continue
+            if (held := await self.submissions.get(other.item_id)) and held.state == "verified":
+                raise DrawingRefused(
+                    "sent_back_first",
+                    "a verified link or “same as” rests on this item: ask for it to be sent back "
+                    "before changing this item",
+                )
+
     async def edit(
         self, case_id: str, item_id: str, given: DrawnItemEdit, principal: Principal
     ) -> DrawnItemMade:
@@ -739,6 +762,7 @@ class Boards:
         holds the change). A marking is never lowered: the store would keep the higher one, so
         the request is refused rather than half done."""
         item, element = await self._own_item(case_id, item_id, principal)
+        await self._not_while_verified(case_id, item)
         drawn = element.provenance.drawn
         assert drawn is not None
         marking = given.marking or element.handling.classification
