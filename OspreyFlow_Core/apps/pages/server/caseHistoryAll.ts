@@ -22,7 +22,7 @@ import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { CASE_HISTORY_PATH, CASE_HISTORY_WORDS, KINDS, historyOf } from "./views/caseHistoryAllWords.js";
-import type { Kind } from "./views/caseHistoryAllWords.js";
+import type { HistoryRow, Kind } from "./views/caseHistoryAllWords.js";
 import { rightRequired } from "./views/dossiersWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 
@@ -55,6 +55,66 @@ function draw(res: Response, caseId: string, status: number, view: Record<string
   });
 }
 
+/** The History section as its includer draws it (`views/case-history-part.njk`), or the answer in its place, with the status. */
+export type HistorySection =
+  | { kind: "history"; status: 200; rows: HistoryRow[]; chosen: Kind | undefined; filters: { text: string; href: string; current: boolean }[] }
+  | { kind: "right"; status: 403; said: string }
+  | { kind: "ended"; status: 401 }
+  | { kind: "unreadable"; status: 502 }
+  | { kind: "not-found"; status: 404 };
+
+/**
+ * The seam for Case settings (B3's FE11; B5's reply of 15:41): the one `GET …/case-history`, read with `historyOf`, as the History page
+ * reads it. `mayRestore` is the includer's (the reader's level on the case: Editor or Author), asked only once the History is read, so
+ * the page's reads stay in their order; `hrefFor(kind)` is where each kind's tab links. The access is the route's: a refusal is
+ * answered, never drawn as an empty History (rule 2).
+ */
+export async function readCaseHistory(
+  conduit: Conduit,
+  caseId: string,
+  kind: Kind | undefined,
+  options: { mayRestore: boolean | (() => Promise<boolean>); hrefFor: (kind: Kind | undefined) => string },
+): Promise<HistorySection> {
+  const reply = await ask(conduit, v1("investigations", caseId, "case-history"));
+  if (reply === undefined) return { kind: "unreadable", status: 502 };
+  if (reply.status === 401) return { kind: "ended", status: 401 };
+  if (reply.status === 403) {
+    const right = rightRequired(reply.json);
+    return right !== undefined ? { kind: "right", status: 403, said: W.rightNeeded(right) } : { kind: "not-found", status: 404 };
+  }
+  if (reply.status === 404) return { kind: "not-found", status: 404 };
+  if (reply.status !== 200) return { kind: "unreadable", status: 502 };
+  const mayRestore = typeof options.mayRestore === "boolean" ? options.mayRestore : await options.mayRestore();
+  const read = historyOf(caseId, reply.json, mayRestore);
+  if (read === undefined) return { kind: "unreadable", status: 502 };
+  const total = KINDS.reduce((n, k) => n + read.counts[k], 0);
+  return {
+    kind: "history",
+    status: 200,
+    rows: kind === undefined ? read.rows : read.rows.filter((row) => row.kind === kind),
+    chosen: kind,
+    filters: [
+      { text: W.all(total), href: options.hrefFor(undefined), current: kind === undefined },
+      ...KINDS.map((k) => ({ text: `${W.kindFilter[k]} (${read.counts[k]})`, href: options.hrefFor(k), current: kind === k })),
+    ],
+  };
+}
+
+/** A read the page needs before the History: the case (its gate and name) or the case list (the level). */
+async function readOne(res: Response, caseId: string, conduit: Conduit, path: string): Promise<unknown> {
+  const reply = await ask(conduit, path);
+  if (reply === undefined) return draw(res, caseId, 502, { kind: "unreadable" });
+  if (reply.status === 401) return draw(res, caseId, 401, { kind: "ended" });
+  if (reply.status === 403) {
+    const right = rightRequired(reply.json);
+    if (right !== undefined) return draw(res, caseId, 403, { kind: "right", said: W.rightNeeded(right) }, W.rightTitle);
+    return notFound(res);
+  }
+  if (reply.status === 404) return notFound(res);
+  if (reply.status !== 200) return draw(res, caseId, 502, { kind: "unreadable" });
+  return reply.json ?? null;
+}
+
 async function historyAllGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const kind = req.query["kind"];
@@ -72,39 +132,28 @@ async function historyAllGet(req: Request, res: Response): Promise<void> {
     settings.log("pages: case history: the person's access could not be prepared (502)");
     return draw(res, caseId, 502, { kind: "unreadable" });
   }
-  const bodies: unknown[] = [];
-  for (const path of [v1("investigations", caseId), v1("investigations", caseId, "case-history"), v1("investigations")]) {
-    const reply = await ask(conduit, path);
-    if (reply === undefined) return draw(res, caseId, 502, { kind: "unreadable" });
-    if (reply.status === 401) return draw(res, caseId, 401, { kind: "ended" });
-    if (reply.status === 403) {
-      const right = rightRequired(reply.json);
-      if (right !== undefined) return draw(res, caseId, 403, { kind: "right", said: W.rightNeeded(right) }, W.rightTitle);
-      return notFound(res);
-    }
-    if (reply.status === 404) return notFound(res);
-    if (reply.status !== 200) return draw(res, caseId, 502, { kind: "unreadable" });
-    bodies.push(reply.json);
-  }
-  const [named, history, list] = bodies;
+  const named = await readOne(res, caseId, conduit, v1("investigations", caseId));
+  if (named === undefined) return;
   const name = typeof named === "object" && named !== null ? (named as Record<string, unknown>)["name"] : undefined;
-  const row = Array.isArray(list) ? (list as unknown[]).find((r) => typeof r === "object" && r !== null && (r as Record<string, unknown>)["id"] === caseId) : undefined;
-  const level = typeof row === "object" && row !== null ? (row as Record<string, unknown>)["level"] : undefined;
-  const read = historyOf(caseId, history, level === "editor" || level === "author");
-  if (typeof name !== "string" || read === undefined) return draw(res, caseId, 502, { kind: "unreadable" });
-  const chosen = kind as Kind | undefined;
-  const total = KINDS.reduce((n, k) => n + read.counts[k], 0);
+  // The case list (the reader's level) is read after the History, as it always was: only once the History is theirs.
+  let listAnswered = false;
+  const mayRestore = async (): Promise<boolean> => {
+    const list = await readOne(res, caseId, conduit, v1("investigations"));
+    if (list === undefined) {
+      listAnswered = true;
+      return false;
+    }
+    const row = Array.isArray(list) ? (list as unknown[]).find((r) => typeof r === "object" && r !== null && (r as Record<string, unknown>)["id"] === caseId) : undefined;
+    const level = typeof row === "object" && row !== null ? (row as Record<string, unknown>)["level"] : undefined;
+    return level === "editor" || level === "author";
+  };
   const base = `${CASE_HISTORY_PATH}?case=${encodeURIComponent(caseId)}`;
-  draw(res, caseId, 200, {
-    kind: "history",
-    name,
-    rows: chosen === undefined ? read.rows : read.rows.filter((r) => r.kind === chosen),
-    chosen,
-    filters: [
-      { text: W.all(total), href: base, current: chosen === undefined },
-      ...KINDS.map((k) => ({ text: `${W.kindFilter[k]} (${read.counts[k]})`, href: `${base}&kind=${k}`, current: chosen === k })),
-    ],
-  });
+  const section = await readCaseHistory(conduit, caseId, kind as Kind | undefined, { mayRestore, hrefFor: (k) => (k === undefined ? base : `${base}&kind=${k}`) });
+  if (listAnswered) return;
+  if (section.kind === "not-found") return notFound(res);
+  if (section.kind === "right") return draw(res, caseId, 403, section, W.rightTitle);
+  if (section.kind !== "history" || typeof name !== "string") return draw(res, caseId, section.kind === "ended" ? 401 : 502, { kind: section.kind === "ended" ? "ended" : "unreadable" });
+  draw(res, caseId, 200, { ...section, name });
 }
 
 export const caseHistoryAllPage: PageModule = {

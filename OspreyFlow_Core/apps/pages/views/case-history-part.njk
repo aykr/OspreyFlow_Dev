@@ -1,0 +1,33 @@
+{#- The case's History as one section (FS7; R96; the final prototype's `casesettings` screen, History at its foot), drawn by the History
+    page under its own <h1> and by Case settings under <h2 id="history"> (B3's FE11): the lede, the kinds as the theme's tab row of
+    plain links, each with its count as the Conduit sent it and linked where the includer says (`readCaseHistory`'s `hrefFor`), then
+    every entry newest first; or the right's, ended or unreadable sentence in its place. A case step's "Restore to before this" is a link
+    to the history's asking page, whose own form restores; no form here. The words are `server/views/caseHistoryAllWords.ts`'s. -#}
+{% from "ui/sideNav.njk" import sideNav %}
+{% from "ui/table.njk" import table %}
+{% macro caseHistoryPart(view, words, options) %}
+{% if options.heading == 2 %}<h2 id="history">{{ words.rightTitle if view.kind == "right" else words.title }}</h2>
+{% endif %}
+{% if view.kind == "history" %}
+<p>{{ words.lede }}</p>
+{% set items = [] %}{% for f in view.filters %}{% set items = (items.push({ text: f.text, href: f.href, current: f.current }), items) %}{% endfor %}
+{% call sideNav({ label: words.filtersLabel, layout: "tabs", groups: [{ heading: "", items: items }] }) %}{% endcall %}
+{% if view.rows.length %}
+{% set rows = [] %}
+{% for r in view.rows %}
+{% set actionHtml %}{% if r.restoreHref %}<a href="{{ r.restoreHref }}">{{ words.restore }}</a>{% elif r.openHref %}<a href="{{ r.openHref }}">{{ words.open }}</a>{% elif r.neverUndone %}{{ words.neverUndone }}{% endif %}{% endset %}
+{% set rows = (rows.push([{ text: r.when }, { text: r.who }, { text: r.kindWord }, { text: r.what }, { html: actionHtml }]), rows) %}
+{% endfor %}
+<div id="history-table">{{ table({ head: [{ text: words.whenHead }, { text: words.whoHead }, { text: words.kindHead }, { text: words.whatHead }, { text: words.actionHead }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}
+<p>{% if view.chosen %}{{ words.nothingOfKind }}{% else %}{{ words.nothing }}{% endif %}</p>
+{% endif %}
+{% elif view.kind == "right" %}
+<p role="alert">{{ view.said }}</p>
+<p>{{ words.rightNext }}</p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ words.ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+{% endmacro %}
