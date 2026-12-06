@@ -248,6 +248,33 @@ def test_verify_holds_to_the_content_its_verifier_read(subs: InMemorySubmissionS
     assert _verify(item, "bob", content=again)[0] == 200
 
 
+def test_verify_holds_to_a_links_ends_and_an_items_properties_as_read(
+    subs: InMemorySubmissionStore,
+) -> None:
+    # The FS1 recheck 3, M-5: a link's verifier verifies what it joins, so an edit of either end
+    # after they read it refuses their Verify of the link. S-I: a properties-only edit counts too.
+    board = _board()
+    one, two = _item(board), _item(board, label="Unknown female")
+    made = _link(board, one["element_id"], two["element_id"])
+    assert made.status_code == 201, made.text
+    link = str(made.json()["item_id"])
+    read = _content(link, "bob")
+    assert _edit(one["item_id"], "Tall man").status_code == 200  # the link is Added: allowed
+    status, body = _verify(link, "bob", content=read)
+    assert status == 409, body
+    assert body["detail"]["error"] == "changed_since_read"
+    assert _verify(link, "bob", content=_content(link, "bob"))[0] == 200
+    # S-I: the properties alone.
+    item = two["item_id"]
+    read = _content(item, "bob")
+    changed = _as("alice").patch(
+        f"/v1/investigations/{K}/board-items/{item}", json={"properties": {"family_name": "Short"}}
+    )
+    assert changed.status_code == 200, changed.text
+    status, body = _verify(item, "bob", content=read)
+    assert status == 409, body
+
+
 def test_a_rejection_returns_the_item_with_its_reason(subs: InMemorySubmissionStore) -> None:
     item = _drawn()
     answer = _as("bob").post(f"/v1/investigations/{K}/submissions/{item}/reject", json={"reason": "The date is wrong"})
