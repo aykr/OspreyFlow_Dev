@@ -13,7 +13,9 @@ Each invariant and the case that fails without it:
 - a case removed after it was chosen is no longer read (`test_a_removed_case_is_not_pulled`);
 - the Author's grant is gone: its route is refused and a grant row left from before opens nothing
   (`test_the_authors_grant_is_gone`);
-- a dashboard removed from Admin › Dashboards keeps no choice (`test_a_removed_dashboard_keeps_none`).
+- a dashboard removed from Admin › Dashboards keeps no choice (`test_a_removed_dashboard_keeps_none`);
+- another unit's dashboard is not removed, nor its cases revoked: the same 404, before the mart is
+  touched (rule 3: `test_another_units_dashboard_is_not_removed`).
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
 """
@@ -33,6 +35,7 @@ from services.api.app import (
     get_identity_admin,
     get_investigations,
     get_principal,
+    get_report_freshness,
 )
 from services.api.config import PostgresConfig
 from services.api.investigations import (
@@ -67,6 +70,17 @@ class _Directory:
 
     async def list_dashboards(self) -> list[DashboardIdentity]:
         return list(self.dashboards)
+
+
+class _NoMart:
+    """The reporting mart, which a removal past the unit gate would reach first (it stamps before the
+    identity provider is called). Reaching it at all is the failure."""
+
+    async def holds_rows(self, client_id: str) -> bool:
+        raise AssertionError(f"the removal went past the unit gate to the mart for {client_id}")
+
+    async def stamp(self, client_id: str) -> bool:
+        raise AssertionError(f"the removal stamped {client_id} past the unit gate")
 
 
 class _Audit:
@@ -111,6 +125,7 @@ async def call(
     app.dependency_overrides[get_audit] = lambda: w.audit
     app.dependency_overrides[get_investigations] = lambda: w.cases
     app.dependency_overrides[get_identity_admin] = lambda: w.directory
+    app.dependency_overrides[get_report_freshness] = _NoMart
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://t"
@@ -193,3 +208,18 @@ async def test_a_removed_dashboard_keeps_none(world: SimpleNamespace) -> None:
     await call(world, ADMIN, "PUT", CASES, {"case_ids": [world.a]})
     await world.cases.revoke_everywhere(DASH.id, by=ADMIN)
     assert await world.cases.list_for(DASH) == []
+
+
+async def test_another_units_dashboard_is_not_removed(world: SimpleNamespace) -> None:
+    """Rule 3 (found by B4 on FE10's list, 6 December 2026; carried onto landing G4 by the
+    conductor): Remove asked no unit, so an administrator of another unit removed a dashboard and
+    revoked every case it reads. Now it is the cases route's 404, refused before anything is revoked
+    or stamped."""
+    await call(world, ADMIN, "PUT", CASES, {"case_ids": [world.a]})
+    far = await call(world, FAR_ADMIN, "DELETE", "/v1/admin/dashboards/osprey-dashboard-north")
+    assert far.status_code == 404, far.text
+    assert far.json()["detail"] == {"error": "dashboard_not_found"}
+    assert [d.client_id for d in world.directory.dashboards] == [
+        "osprey-dashboard-north", "osprey-dashboard-south",
+    ]  # fmt: skip
+    assert [c.id for c, _ in await world.cases.list_for(DASH)] == [world.a], "nothing revoked"
