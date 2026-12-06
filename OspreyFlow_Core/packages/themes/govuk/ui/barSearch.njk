@@ -1,10 +1,12 @@
-{#- barSearch: the context bar's one-line search (the frame's layer 5, FRAME_SKETCH_v3; the frame review's S1, WCAG 2.2 3.3.2): its label
-    shown beside the box, then the box, then a secondary Search button, on one line. id, name, label, button (its words); value; hint (read
-    by a screen reader as the box's description, not shown). The form around it is the page's, so its action and landmark are the caller's.
+{#- barSearch: the frame's one-line search (since FE1 in the service navigation row, R96; before, the context bar's, FRAME_SKETCH_v3 layer 5;
+    the frame review's S1, WCAG 2.2 3.3.2): its label shown beside the box, then the box, then a secondary Search button, on one line. id,
+    name, label, button (its words); value; hint (read by a screen reader as the box's description, not shown); place ("nav" for the
+    service navigation's classes, else the context bar's). The form around it is the page's, so its action and landmark are the caller's.
     The pack's own markup, so a page template names no GOV.UK class (the seam check, `apps/pages/scripts/packSeam.mjs`). -#}
 {% macro barSearch(p) -%}
-<label class="app-context-bar__label" for="{{ p.id }}">{{ p.label }}</label>
+{%- set k = "app-nav-search" if p.place == "nav" else "app-context-bar" -%}
+<label class="{{ k }}__label" for="{{ p.id }}">{{ p.label }}</label>
 {% if p.hint %}<span class="govuk-visually-hidden" id="{{ p.id }}-hint">{{ p.hint }}</span>
-{% endif %}<input class="govuk-input app-context-bar__input" id="{{ p.id }}" name="{{ p.name }}" type="text"{% if p.value %} value="{{ p.value }}"{% endif %} autocomplete="off"{% if p.hint %} aria-describedby="{{ p.id }}-hint"{% endif %}>
-<button type="submit" class="govuk-button govuk-button--secondary app-context-bar__search" data-module="govuk-button">{{ p.button }}</button>
+{% endif %}<input class="govuk-input {{ k }}__input" id="{{ p.id }}" name="{{ p.name }}" type="text"{% if p.value %} value="{{ p.value }}"{% endif %} autocomplete="off"{% if p.hint %} aria-describedby="{{ p.id }}-hint"{% endif %}>
+<button type="submit" class="govuk-button govuk-button--secondary {{ k }}{{ '__button' if p.place == 'nav' else '__search' }}" data-module="govuk-button">{{ p.button }}</button>
 {%- endmacro %}

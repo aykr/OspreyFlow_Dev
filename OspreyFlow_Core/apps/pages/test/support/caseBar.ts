@@ -33,8 +33,11 @@ function withoutDiv(html: string, start: RegExp): string {
 /** The page as served, without the frame's context bar (and so without the case bar inside it), the bar's Ask description, and the case's
  * own navigation (FE2): each the frame's, not the page's. */
 export function withoutCaseBar(served: string): string {
-  return withoutDiv(withoutDiv(served.replace(ASK_SAID, ""), BAR_START), CASE_HEADER_START);
+  return withoutDiv(withoutDiv(served.replace(ASK_SAID, "").replace(NAV_SEARCH, ""), BAR_START), CASE_HEADER_START);
 }
+
+/** The frame's Search in the service navigation row (FE1, R96: `views/nav-search.njk`), the frame's as the context bar is. */
+const NAV_SEARCH = /<form class="app-nav-search" data-frame-search[\s\S]*?<\/form>\s*/;
 
 /** The context bar's first stop on a case's page: "Where you are"'s parent crumb, the place, a link to its first page (FRAME_SKETCH_v3). */
 export const CRUMB_STOP = "a: Analyse networks";

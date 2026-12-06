@@ -4,18 +4,13 @@
 
     - **Where you are**, a breadcrumb line on the left: the page's place, then the case's name on a case's page, where the place is a
       link to its first page (a parent crumb; the last crumb is where the page is, and is not a link) (`framePlaces.where`, `server/places.ts`); on a page in no place (Home, the account, a refusal), the page's own title.
-    - **Search**, a secondary button, on every page: inside a case, the case's search (`views/case-bar.njk`, from `caseBar`); outside one,
-      a search of your cases (the owner's ruling (a) of 5 December 2026): a GET to the case list with the words (`q`), which the list
-      passes to the Conduit's own filter (`GET /v1/investigations?q=`), the words kept in the box. Each box's label is shown (the frame
-      review's S1). On the case's search page itself the page's own form is the search, so the bar draws no second box there (no two
-      fields share a label).
+    - **Search** is no longer here: since FE1 (the owner's R96) it is the service navigation's (`views/nav-search.njk`).
     - **Ask AI**, only inside a case (`views/case-bar.njk`); hidden elsewhere in 0.7.5, since there is no case for it to answer about. The
       sentence that answers are suggested by AI is not in the bar (the owner's answer of 12:21, point 2): where the Ask panel is open on the
       page it is the panel's own; elsewhere the frame says it at the start of the main landmark, for a screen reader alone, as the Ask link's
       description (`packages/themes/govuk/frame.njk`).
 
     A GET form needs no script and gives a search an address. -#}
-{% from "ui/barSearch.njk" import barSearch %}
 {%- set where = framePlaces.where if framePlaces else none -%}
 <div class="app-context-bar" role="region" aria-label="Where you are" data-context-bar>
 <div class="app-frame-bar app-context-bar__inner">
@@ -28,8 +23,5 @@
 {%- if where.here %}<span class="app-context-bar__sep" aria-hidden="true"> › </span><span class="visually-hidden">, </span>{{ where.here }}{% endif -%}
 {%- else %}{{ title }}{% endif %}</p>
 {% if caseBar and caseBar.caseId %}{% include "case-bar.njk" %}
-{% else %}<form class="app-context-bar__search-form" method="get" action="/cases" role="search" aria-label="Your cases">
-{{ barSearch({ id: "context-bar-q", name: "q", label: "Search your cases", value: contextQ, button: "Search" }) }}
-</form>
 {% endif %}</div>
 </div>

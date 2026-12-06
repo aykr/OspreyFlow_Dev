@@ -9,11 +9,15 @@
      2. GOV.UK Frontend's Generic header, black: the deployment's logo and organisation, linking to Home, and nothing else (no service
         name, no section or account link). With the identity switch on and a gov.uk address (`frame.crown`) it is GOV.UK's own header;
      3. the service navigation, light grey: the service's name first (never the product's: REQ-062), the places (`framePlaces.links`,
-        the current one bold and black with a black underline), the wider list's links, then *Your account* and *Sign out* (a POST with
-        the anti-forgery token, which works with scripts off, drawn as a link);
+        the current one bold and black with a black underline), the wider list's links, the Search (FE1, R96: `views/nav-search.njk`,
+        the case's search inside a case, a search of your cases elsewhere, a secondary button), then *Your account* and *Sign out* (a
+        POST with the anti-forgery token, which works with scripts off, drawn as a link);
      4. the phase banner, with the component's own tag and no feedback link (there is no feedback page in 0.7.5);
-     5. the context bar (`views/context-bar.njk`): "Where you are" as a breadcrumb line, a secondary Search on every page, and Ask AI
-        only inside a case (`caseBar`, `apps/pages/server/caseBar.ts`);
+     5. the context bar (`views/context-bar.njk`): "Where you are" as a breadcrumb line, and Ask AI only inside a case (`caseBar`,
+        `apps/pages/server/caseBar.ts`);
+
+    The marking strip and the service navigation are pinned (FE1, R96): they stay at the window's top as the page scrolls, the black
+    Generic header going under the strip (`packages/design/primitives.css`, `.app-marking-pin` and `.app-frame-header`).
      6. the one main landmark, the page;
      7. the footer, light grey with no blue rule: the statements' links and "Run by" the organisation.
 
@@ -44,7 +48,7 @@
 {% endif %}</head>
 <body class="govuk-template__body">
 {{ govukSkipLink({ href: "#main", text: "Skip to main content" }) }}
-<div role="region" aria-label="Protective marking">{{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor, frameMarkingOrder if marksAfterLoad else none, frame.markingFloor) }}</div>
+<div class="app-marking-pin" role="region" aria-label="Protective marking">{{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor, frameMarkingOrder if marksAfterLoad else none, frame.markingFloor) }}</div>
 {%- set navigation = [] -%}
 {%- if framePlaces and framePlaces.links.length -%}{%- for place in framePlaces.links -%}{%- set navigation = (navigation.push({ text: place.name, href: place.href, active: place.current, current: place.current }), navigation) -%}{%- endfor -%}{%- endif -%}
 {#- A wider-list link to an `https://` address takes rel="noopener noreferrer" (slice AD4e), in the header and in the footer alike. -#}
@@ -54,6 +58,9 @@
     works with scripts off) whose button is drawn as a link. -#}
 {%- set account -%}{% if csrfToken %}<div class="app-account"><a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a>
 <form class="app-account__sign-out" method="post" action="/session/sign-out"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button type="submit" class="app-account__button">Sign out</button></form></div>{% endif %}{%- endset -%}
+{#- FE1 (R96): the Search, in the service navigation row before Your account (`views/nav-search.njk`): the case's search inside a case,
+    else a search of your cases. -#}
+{%- set navSearch -%}{% include "nav-search.njk" %}{%- endset -%}
 {#- The Generic header's words (layer 2): the appearance's logo (slice AD4c: decorative (the name is the text beside it, so its text
     alternative is empty); never with the GOV.UK identity) and the organisation's name. With no organisation set, the service's name, so the home link always has words. -#}
 {%- set homeWords -%}{% if frame.logo and not frame.identity %}<img class="app-header__logo" src="{{ frame.logo }}" alt="">{% endif %}<span class="app-generic-header__name">{{ frame.organisation or frame.headerName or "Home" }}</span>{%- endset -%}
@@ -61,7 +68,7 @@
     without one. -#}
 <header class="app-frame-header">
 {% if frame.crown %}{{ govukHeader({ homepageUrl: "https://www.gov.uk/" }) }}{% else %}{{ govukGenericHeader({ url: "/", logoHtml: homeWords, containerClasses: "app-frame-bar" }) }}{% endif %}
-{{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, classes: "app-service-navigation", slots: { end: { html: account, align: "inline" } if account else none } }) }}
+{{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, classes: "app-service-navigation", slots: { end: { html: '<div class="app-nav-end">' ~ navSearch ~ account ~ '</div>', align: "inline" } if (account or navSearch | trim) else none } }) }}
 </header>
 {% if frame.bannerWords %}<div class="app-phase" role="region" aria-label="Service phase">{{ govukPhaseBanner({ tag: { text: frame.phaseTag } if frame.phaseTag else none, text: frame.bannerWords, classes: "app-frame-bar" }) }}</div>
 {% endif %}{% include "context-bar.njk" %}

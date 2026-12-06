@@ -57,14 +57,27 @@
 .app-account__button { margin: 0; padding: 0; border: 0; background: none; color: #1d70b8; font: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; }
 .app-account__button:hover { text-decoration-thickness: 3px; }
 .app-account__button:focus { outline: 3px solid transparent; color: #0b0c0c; background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px #0b0c0c; text-decoration: none; }
+/* FE1 (R96): the Search in the service navigation row, before Your account: its label shown, a 34px box and a secondary Search, on one
+   line, 7px above and below so the row stays 49px. */
+.app-nav-end { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; }
+.app-nav-search { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 7px 0; }
+.app-nav-search__label { font-size: 1rem; line-height: 1.25; }
+.app-nav-search__input { width: 14rem; max-width: 100%; height: 34px; margin: 0; padding: 5px 8px; font-size: 1rem; line-height: 1.25; }
+.app-nav-search .govuk-button { margin: 0; padding: 6px 10px 5px; font-size: 1rem; line-height: 1.25; }
+/* FE1 (R96): the marking strip and the service navigation pinned at the window's top. The strip (29px) sticks at 0; the banner (the
+   black Generic header, 40px, then the navigation) sticks 11px above the top, so the black header goes under the strip and the
+   navigation sits directly beneath it. A field reached by Tab scrolls clear of both (WCAG 2.2 2.4.11). */
+.app-marking-pin { position: sticky; top: 0; z-index: 1001; }
+.app-frame-header { position: sticky; top: -11px; z-index: 1000; }
+html { scroll-padding-top: 90px; }
 /* 4. The phase banner: the component's own tag, 16px, a grey rule under it. */
 .app-phase { border-bottom: 1px solid #b1b4b6; }
 .app-phase .govuk-phase-banner { border-bottom: 0; padding-top: 8px; padding-bottom: 8px; }
 .app-phase .govuk-phase-banner__content { margin: 0; line-height: 24px; }
 .app-phase .govuk-phase-banner__content__tag { margin-right: 10px; }
-/* 5. The context bar: "Where you are" on the left, Search (and inside a case, Ask AI) on the right, 16px. */
+/* 5. The context bar: "Where you are" on the left and, inside a case, Ask AI on the right, 16px (the Search is the navigation's: FE1). */
 .app-context-bar { border-bottom: 1px solid #b1b4b6; background: #ffffff; font-size: 1rem; line-height: 1.25; }
-.app-context-bar__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+.app-context-bar__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 8px; min-height: 50px; box-sizing: border-box; }
 .app-context-bar__where { margin: 0 auto 0 0; font-size: 1rem; line-height: 1.25; }
 .app-context-bar__sep { color: #505a5f; }
 .app-context-bar__search-form, .app-context-bar__case { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
