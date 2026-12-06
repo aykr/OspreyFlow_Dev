@@ -240,9 +240,14 @@ class InvestigationHistoryStore:
         return int(status.split()[-1])
 
     async def list_steps(self, investigation_id: str) -> list[HistoryStepSummary]:
+        return [step for step, _ in await self.list_steps_by(investigation_id)]
+
+    async def list_steps_by(self, investigation_id: str) -> list[tuple[HistoryStepSummary, str]]:
+        """Each step, as `list_steps` gives it, with who made it (FS7: the case's History names
+        them)."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT id, label, created_at "
+                "SELECT id, label, created_at, created_by "
                 "FROM investigation_history WHERE investigation_id = $1 "
                 "ORDER BY seq ASC, created_at ASC",
                 investigation_id,
@@ -251,8 +256,14 @@ class InvestigationHistoryStore:
         # upgrade an old instance can still write a numbered label after `relabel` has run.
         shown = [row["label"] if row["label"] in _SHOWN_LABELS else CHANGED for row in rows]
         return [
-            HistoryStepSummary(
-                **{**dict(row), "label": label, "restorable": label not in NOT_RESTORABLE}
+            (
+                HistoryStepSummary(
+                    id=row["id"],
+                    label=label,
+                    created_at=row["created_at"],
+                    restorable=label not in NOT_RESTORABLE,
+                ),
+                row["created_by"],
             )
             for row, label in zip(rows, shown, strict=True)
         ]
