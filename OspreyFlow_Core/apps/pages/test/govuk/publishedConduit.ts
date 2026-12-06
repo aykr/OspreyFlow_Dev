@@ -37,7 +37,13 @@ export function reportPublished(): CanvasWorld {
 
 const toCanvas = (path: string): boolean => /^\/v1\/investigations\/[^/]+\/(published\/reports|canvas-reports)(\/|$)/.test(path);
 
-export async function publishedConduit(readers: { token: string; key: string }[], world?: World, canvas?: CanvasWorld): Promise<PublishedConduit> {
+/** A list broken on purpose (rule 2's test, review3 M1): the path's last two parts (`published/dossiers` or `published/reports`) answered
+ * with this status and body, the double not asked. */
+export type Broken = Record<string, { status: number; body: unknown }>;
+
+export async function publishedConduit(
+  readers: { token: string; key: string }[], world?: World, canvas?: CanvasWorld, broken: Broken = {},
+): Promise<PublishedConduit> {
   const dossiers = await dossiersConduit(readers, world);
   const reports: CanvasConduit = await reportCanvasConduit(readers, canvas);
   const calls: Call[] = [];
@@ -49,6 +55,12 @@ export async function publishedConduit(readers: { token: string; key: string }[]
       const method = req.method ?? "GET";
       const url = new URL(req.url ?? "/", "http://fixture");
       calls.push({ method, url: `${url.pathname}${url.search}`, ...(raw.length === 0 ? {} : { body: JSON.parse(raw.toString("utf8")) as unknown }) });
+      const wrong = broken[url.pathname.split("/").slice(-2).join("/")];
+      if (wrong !== undefined) {
+        res.writeHead(wrong.status, { "content-type": "application/json" });
+        res.end(JSON.stringify(wrong.body));
+        return;
+      }
       const target = new URL(`${url.pathname}${url.search}`, toCanvas(url.pathname) ? reports.url : dossiers.url);
       const headers: Record<string, string> = {};
       for (const name of ["authorization", "content-type"]) if (typeof req.headers[name] === "string") headers[name] = req.headers[name];

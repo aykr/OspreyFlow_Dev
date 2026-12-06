@@ -70,7 +70,7 @@ PAGE_TEST_NAME = "published-dossiers.test.ts"
 PATH = "/reports/published"
 ROW = "reports-published"
 #: The rows, in order (FC12).
-EXPECTED_IDS = [f"PB{n}" for n in range(1, 12)]
+EXPECTED_IDS = [f"PB{n}" for n in range(1, 13)]
 ROW_NAME = "Reports: published dossiers and reports, read and withdrawn"
 ROW_SLICE = "FC12"
 #: The models the census walks: the Conduit's own, in `dossier_service.py` and `report_canvas_service.py`.

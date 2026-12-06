@@ -25,6 +25,7 @@
  *  - a published report read from its draft (which asks investigate, so a Reports viewer is refused: R100), with a form,
  *    or a later version told; a never-published or missing report told apart                                            -> PB10
  *  - a report's withdrawal that needs a script, takes an empty reason, or leaves it listed                                  -> PB11
+ *  - half a list: one list unreadable (a 500 or a body not its shape) and the other drawn alone (rule 2)                    -> PB12
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -44,7 +45,7 @@ import { withoutCaseBar } from "../support/caseBar.js";
 import { CASE, PEOPLE, dossiersWorld, publishedWorld } from "./dossiersConduit.js";
 import type { World } from "./dossiersConduit.js";
 import { noReportPublished, publishedConduit, reportPublished } from "./publishedConduit.js";
-import type { PublishedConduit } from "./publishedConduit.js";
+import type { Broken, PublishedConduit } from "./publishedConduit.js";
 import type { CanvasWorld } from "./reportCanvasConduit.js";
 
 const LIST = `/reports/published?case=${CASE}`;
@@ -61,9 +62,9 @@ interface Signed {
   conduit: PublishedConduit;
 }
 
-async function signedIn(as: string, world: World = publishedWorld(), canvas: CanvasWorld = noReportPublished()): Promise<Signed> {
+async function signedIn(as: string, world: World = publishedWorld(), canvas: CanvasWorld = noReportPublished(), broken: Broken = {}): Promise<Signed> {
   const token = bearer();
-  const conduit = await publishedConduit([{ token, key: as }], world, canvas);
+  const conduit = await publishedConduit([{ token, key: as }], world, canvas, broken);
   conduits.push(conduit);
   const app = createApp({
     store: new MemorySessionStore({ clock: testClock() }),
@@ -292,5 +293,24 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(done.text).toContain("No dossier has been published in this case yet.");
     expect(writes(w)).toEqual([`POST /v1/investigations/${CASE}/canvas-reports/r-calls/publications/2/withdraw`]);
     expect(w.conduit.calls.find((c) => c.url.endsWith("/withdraw"))?.body).toEqual({ reason: "The weeks were counted again." });
+  });
+
+  it("PB12: either list unreadable, a 500 or a body not its shape, is the whole page's \"could not be read\", never the other list alone (rule 2)", async () => {
+    const cases: [string, Broken][] = [
+      ["the reports list a 500", { "published/reports": { status: 500, body: { detail: "Internal Server Error" } } }],
+      ["the reports list not its shape", { "published/reports": { status: 200, body: { published: [{ id: "r-calls", version: "two" }] } } }],
+      ["the dossiers list a 500", { "published/dossiers": { status: 500, body: { detail: "Internal Server Error" } } }],
+      ["the dossiers list not its shape", { "published/dossiers": { status: 200, body: { published: [{ dossier_id: "d-callum" }] } } }],
+    ];
+    for (const [what, broken] of cases) {
+      const w = await signedIn("alex", publishedWorld(), reportPublished(), broken);
+      const page = await open(w, LIST);
+      expect(page.status, what).toBe(502);
+      expect(page.text, what).toContain("Published could not be read just now. Nothing is shown. Try again in a few minutes.");
+      expect(mainOf(page.html).querySelector("#published-table"), what).toBeNull();
+      expect(page.text, what).not.toContain("Callum Vance throws the packages himself");
+      expect(page.text, what).not.toContain("Calls around the throw-overs");
+      await checkPage(page);
+    }
   });
 });
