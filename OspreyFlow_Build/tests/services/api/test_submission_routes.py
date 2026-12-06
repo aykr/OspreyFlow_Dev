@@ -231,6 +231,23 @@ def test_a_verified_picture_is_not_replaced_until_it_is_sent_back(
     assert _picture(board, node["element_id"], b"second").status_code == 201
 
 
+def test_verify_holds_to_the_content_its_verifier_read(subs: InMemorySubmissionStore) -> None:
+    # The FS1 recheck 2, M-4: Bob opens Alice's item; Alice changes it while it is Added; Bob's
+    # Verify carries what he read, so it is refused in words, and the item stays Added until he
+    # reads it again. What reaches the merger is what its verifier saw.
+    item = _drawn()
+    read = _content(item, "bob")
+    assert _edit(item, "Tall man").status_code == 200
+    status, body = _verify(item, "bob", content=read)
+    assert status == 409, body
+    assert body["detail"]["error"] == "changed_since_read"
+    assert "read it again" in body["detail"]["message"]
+    assert subs.items[item].state == "added"
+    again = _content(item, "bob")
+    assert again != read
+    assert _verify(item, "bob", content=again)[0] == 200
+
+
 def test_a_rejection_returns_the_item_with_its_reason(subs: InMemorySubmissionStore) -> None:
     item = _drawn()
     answer = _as("bob").post(f"/v1/investigations/{K}/submissions/{item}/reject", json={"reason": "The date is wrong"})
