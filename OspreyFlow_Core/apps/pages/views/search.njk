@@ -12,12 +12,19 @@
     in the pack's error summary above the form, each line a link to the part of the form it is about, which shows its own message. The
     results are the pack's table with a caption, column headers and a row header for each result holding its name; that a result is
     limited is said above the table. Nothing here counts, sorts or leaves a result out: the page draws what it is given, in the order
-    given. The words are `server/views/searchWords.ts`'s. -#}
+    given. The words are `server/views/searchWords.ts`'s.
+
+    FE5 (R97; the final prototype's search screen): How are these connected? Each result's first cell is its Choose box (`ui/choose.njk`),
+    the name still the row's header; the boxes join the GET form `search-connect` by their `form` attribute, since a row's name cell
+    holds the add's own POST form and forms do not nest. That form keeps the search's fields, hidden, and its secondary button sends
+    them with what is chosen (`server/searchConnect.ts`). -#}
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
 {% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/choose.njk" import choose %}
 {% from "ui/dateInput.njk" import dateInput %}
 {% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorMessage.njk" import errorMessage %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/inset.njk" import inset %}
 {% from "ui/notification.njk" import notification %}
@@ -50,6 +57,8 @@
 {% if view.kind == "refused" %}
 {% set summary = [] %}{% for error in view.errors %}{% set summary = (summary.push({ text: error.message, href: "#" + error.field }), summary) %}{% endfor %}
 {{ errorSummary({ title: words.problem, errors: summary }) }}
+{% elif connectError %}
+{{ errorSummary({ title: words.problem, errors: [connectError] }) }}
 {% endif %}
 <p>{{ words.lede }}</p>
 <form method="get" action="/cases/search">
@@ -73,20 +82,26 @@
 <p role="alert">{{ words.unreadable }}</p>
 {% elif view.kind == "results" %}
 <h2>{{ words.results }}</h2>
-{% if view.limited %}<p class="search-limited">{{ view.limited }}</p>
+{% if connect and not view.nothing %}<form method="get" action="/cases/search" id="{{ connect.form }}" class="search-connect">
+{% for kept in connect.keep %}<input type="hidden" name="{{ kept[0] }}" value="{{ kept[1] }}">{% endfor %}
+{{ button({ text: connect.words.button, kind: "secondary", name: "connect", value: "1" }) }}{% if connectError %}{{ errorMessage({ id: connect.errorId, text: connectError.text }) }}{% else %}<p class="search-connect__hint">{{ connect.words.hint }}</p>{% endif %}
+</form>
+{% endif %}{% if view.limited %}<p class="search-limited">{{ view.limited }}</p>
 {% endif %}<p>{{ view.summary }}</p>
 {% if view.dated %}<p>{{ view.dated }}</p>
 {% endif %}{% if view.nothing %}{{ emptyState({ text: view.nothing, next: { text: words.again, href: view.again } }) }}
 {% else %}
-{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set head = [{ text: connect.words.column, hidden: true }] if connect else [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
 {% set rows = [] %}
 {% for row in view.rows %}
 {% set nameCell %}{{ row.name }}{% if view.add %}<form method="post" action="{{ view.add.action }}" class="search-add"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="node" value="{{ row.node }}">{{ button({ text: seed.add, kind: "secondary", attributes: { "aria-label": seed.addLabel(row.name) } }) }}</form>{% endif %}{% endset %}
 {% set passageCell %}{% if row.passage.length %}{% for part in row.passage %}{% if part.match %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ words.noPassage }}{% endif %}{% if pagePaths and pagePaths.has("/cases/dossier") %}<p><a href="/cases/dossier?case={{ form.caseId | urlencode }}&amp;node={{ row.node | urlencode }}">{{ words.dossier(row.name) }}</a></p>{% endif %}{% endset %}
 {% set datasetsCell %}{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}{% endset %}
-{% set rows = (rows.push([{ html: nameCell }, { text: row.type }, { text: row.why }, { html: passageCell }, { text: row.date }, { html: datasetsCell }]), rows) %}
+{% set cells = [{ html: nameCell }, { text: row.type }, { text: row.why }, { html: passageCell }, { text: row.date }, { html: datasetsCell }] %}
+{% if connect %}{% set chooseCell %}{{ choose({ name: "choose", value: row.node, id: "choose-" + loop.index, label: connect.words.choose(row.name), form: connect.form, describedBy: connect.errorId if connectError else none, checked: row.node in connect.chosen }) }}{% endset %}{% set cells = [{ html: chooseCell }].concat(cells) %}{% endif %}
+{% set rows = (rows.push(cells), rows) %}
 {% endfor %}
-{{ table({ caption: view.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{{ table({ caption: view.caption, head: head, rows: rows, firstCellIsHeader: true, rowHeaderAt: 1 if connect else none }) }}
 {% endif %}{% if view.previous or view.next %}<nav aria-label="{{ words.pages }}">
 <p>{{ view.page }}</p>
 {% if view.previous %}<p><a href="{{ view.previous }}" rel="prev">{{ words.previous }}</a></p>

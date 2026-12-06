@@ -121,7 +121,7 @@ test("GS1: an Editor's Add to the case's graph is reached by Tab after its row; 
 test("CK1: results chosen by Space and How are these connected? by Enter: one is refused, linked and kept; two open the case's graph with both", async ({ page }) => {
   await withSearch(assets, async (base, conduit) => {
     await openSearch(page, base, "/cases/search?case=k-harbour&q=berth");
-    const first = page.getByRole("checkbox", { name: "Choose Berth operator 1" });
+    const first = page.getByRole("checkbox", { name: "Choose Berth operator 1", exact: true });
     const connect = page.getByRole("button", { name: "How are these connected?" });
     await expect(page.getByText("Choose 2 to 25 results.")).toBeVisible();
     await page.getByRole("button", { name: "Search", exact: true }).focus();
@@ -135,14 +135,14 @@ test("CK1: results chosen by Space and How are these connected? by Enter: one is
     await expect(connect).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toContainText("Choose between 2 and 25 results");
-    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 1" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 1", exact: true })).toBeChecked();
     expect(searches(conduit)).toHaveLength(2);
     await page.getByRole("link", { name: "Choose between 2 and 25 results" }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 1" })).toBeFocused();
+    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 1", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 2" })).toBeFocused();
+    await expect(page.getByRole("checkbox", { name: "Choose Berth operator 2", exact: true })).toBeFocused();
     await page.keyboard.press("Space");
     await page.getByRole("button", { name: "How are these connected?" }).focus();
     await page.keyboard.press("Enter");

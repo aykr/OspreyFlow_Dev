@@ -34,7 +34,7 @@ import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, u
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
 import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
 import { attachExpansion } from "./liveExpandUi.js";
-import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionActionsOf, shiftChoice } from "./liveSelection.js";
+import { SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, saveRequestOf, saveView, selectionActionsOf, shiftChoice } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
 import { MARK_WORDS, boardHref, boardOf, markCalls, reasonOf } from "./liveMarks.js";
@@ -78,6 +78,8 @@ interface PageData {
   words: LiveWords & { canvasLabel: string; connecting: string; noName: string; showBelow?: string; showBelowSays?: string };
   /** The R54 fixes' review (N2): whether the reader holds the right to investigate, as the page read it; absent when it could not. */
   investigates?: boolean;
+  /** FE5 (R97): what the case's search chose for How are these connected?, 2 to 25 ids (`server/searchConnect.ts`). */
+  choose?: string[];
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). G4 GRAPH (d, B; R79): the window's height
@@ -449,6 +451,8 @@ function start(): void {
   };
 
   // ------------------------------------------------------------------------------------------ the selection, the panel, the region
+  /** FE5: the search's choice as it arrived (the focus and the selection) and its words, until either changes. */
+  let arrival: { state: string; says: string } | undefined;
   const show = (): void => {
     const g = graph();
     // An item taken out by any reader's change leaves the selection (GG2g2).
@@ -473,7 +477,10 @@ function start(): void {
         panelDrawn.append(document.createTextNode(" "), link);
       }
     }
-    if (announce) announce.textContent = node ? [nodeSaid(node, g?.edges(focused as string).length ?? 0, LIVE_ACTION_WORDS), iconSaid(node, entityTypes, ownIcons)].filter((said) => said !== null).join(", ") : "";
+    // FE5: while the selection is still the search's choice as it arrived, what was chosen is what is said; any change says the item.
+    const arrived = arrival !== undefined && arrival.state === `${focused ?? ""}|${ring.join(",")}` ? arrival.says : undefined;
+    if (arrived === undefined) arrival = undefined;
+    if (announce) announce.textContent = arrived ?? (node ? [nodeSaid(node, g?.edges(focused as string).length ?? 0, LIVE_ACTION_WORDS), iconSaid(node, entityTypes, ownIcons)].filter((said) => said !== null).join(", ") : "");
     canvas.setAttribute("data-selected", String(ring.length));
     if (handle && focused !== null && handle.graph.hasNode(focused)) {
       const at = handle.renderer.graphToViewport({ x: Number(handle.graph.getNodeAttribute(focused, "x")), y: Number(handle.graph.getNodeAttribute(focused, "y")) });
@@ -1858,6 +1865,24 @@ function start(): void {
   // conversation selects nothing.
   const answerWanted = answerParam(location.search);
   let answerRead: Promise<unknown> | undefined = answerWanted === undefined ? undefined : readConversation(data.case);
+  // FE5 (R97): what the case's search chose, selected once as the graph is first drawn, the first focused so focusing the canvas keeps
+  // the choice; how many are not on the graph is said. FC2's analysis takes the selection from there (landing C2).
+  let searchChoice = data.choose;
+  const selectSearchChoice = (): void => {
+    const wanted = searchChoice;
+    searchChoice = undefined;
+    if (wanted === undefined || wanted.length === 0) return;
+    const got = chosenFromSearch(wanted, (id) => handle?.graph.hasNode(id) === true);
+    const first = got.ring[0];
+    if (first !== undefined) {
+      ring = got.ring;
+      focused = first;
+      link = null;
+    }
+    arrival = { state: `${focused ?? ""}|${ring.join(",")}`, says: got.says };
+    show();
+  };
+
   const selectAnswer = (): void => {
     const reading = answerRead;
     if (reading === undefined || answerWanted === undefined) return;
@@ -1959,6 +1984,8 @@ function start(): void {
     if (iconsBox && !iconsBox.hidden) drawIconPickers();
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
+    // FE5: the search's choice, once, with the graph whole (its own words said last, not lost to the item's above).
+    selectSearchChoice();
   };
 
   // ------------------------------------------------------------------------------------------ clear of the legend (the review's S1)

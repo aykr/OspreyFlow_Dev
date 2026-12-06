@@ -14,7 +14,7 @@
  *  - a second search to "check" a hand-made id                                                                                -> GW131
  *  - an expansion's choices offered past the cap; a part added                                                               -> GW132
  *  - another 409 read as the cap                                                                                              -> GW133
- *  - a node id in visible text                                                                                                 -> GW134
+ *  - a node id in visible text, or anywhere but an add form's hidden field and a Choose box's value (FE5)                          -> GW134
  *  - a fixture that accepts a Viewer's add, or refuses an unknown key the model drops                                         -> GW135
  *  - each check shown red against the real page                                                                               -> GW136
  */
@@ -227,10 +227,13 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     expect(textOf(mainOf(res.text))).not.toContain("Too many for the canvas");
   });
 
-  it("GW134: no node id is in the page's text but the add forms' hidden fields", async () => {
+  it("GW134: no node id is in the page's text but the add forms' hidden fields and the Choose boxes' values", async () => {
     const w = await world();
     const page = await getAs(w, searchPath(CASE));
-    const visible = mainOf(page.text).replace(/<input type="hidden"[^>]*>/g, "");
+    // FE5 (R97): a result's Choose box holds its item's id as its value, which leaves the page only as the graph's address.
+    const visible = mainOf(page.text)
+      .replace(/<input type="hidden"[^>]*>/g, "")
+      .replace(/<input\b[^>]*\sname="choose"[^>]*>/g, (tag) => (/\stype="checkbox"/.test(tag) ? tag.replace(/\svalue="[^"]*"/, "") : tag));
     for (const id of ["n-pier-office", "n-pier-store", "n-pier-hidden"]) expect(visible, id).not.toContain(id);
   });
 

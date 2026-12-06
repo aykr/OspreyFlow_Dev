@@ -42,14 +42,14 @@ test.describe("How are these connected? with scripts switched off", () => {
   test("CO1: one chosen is refused and kept; two chosen open the case's graph with both, by Space and Enter alone", async ({ page }) => {
     await withSearch(assets, async (base) => {
       await openSearch(page, base, "/cases/search?case=k-harbour&q=berth");
-      await page.getByRole("checkbox", { name: "Choose Berth operator 3" }).focus();
+      await page.getByRole("checkbox", { name: "Choose Berth operator 3", exact: true }).focus();
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "How are these connected?" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("link", { name: "Choose between 2 and 25 results" })).toBeVisible();
-      await expect(page.getByRole("checkbox", { name: "Choose Berth operator 3" })).toBeChecked();
+      await expect(page.getByRole("checkbox", { name: "Choose Berth operator 3", exact: true })).toBeChecked();
       await expect(page.getByRole("textbox", { name: "Words to search for" })).toHaveValue("berth");
-      await page.getByRole("checkbox", { name: "Choose Berth operator 5" }).focus();
+      await page.getByRole("checkbox", { name: "Choose Berth operator 5", exact: true }).focus();
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "How are these connected?" }).focus();
       await page.keyboard.press("Enter");

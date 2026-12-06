@@ -259,10 +259,16 @@ function tableOf(html: string): { caption: string; columns: string[]; rows: Row[
   const inner = found[1] as string;
   const caption = unescape(textOf(/<caption\b[^>]*>([\s\S]*?)<\/caption>/.exec(inner)?.[1] ?? ""));
   const head = /<thead\b[^>]*>([\s\S]*?)<\/thead>/.exec(inner)?.[1] ?? "";
-  const columns = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => unescape(textOf(m[1] as string)));
+  const allColumns = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => unescape(textOf(m[1] as string)));
+  // FE5 (R97): How are these connected?'s Choose box is each row's first cell when results are drawn, its column header said to a screen
+  // reader alone; the result's name stays the row's header (`search-connect.test.ts` CN1 holds the box itself). Set aside here, so
+  // every other check reads the row as before.
+  const chooses = allColumns[0] === "Choose";
+  const columns = chooses ? allColumns.slice(1) : allColumns;
   const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(inner)?.[1] ?? "";
   const rows = [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => {
-    const cells = [...(row[1] as string).matchAll(/<(t[hd])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((c) => unescape(textOf(c[2] as string)));
+    const all = [...(row[1] as string).matchAll(/<(t[hd])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((c) => unescape(textOf(c[2] as string)));
+    const cells = chooses ? all.slice(1) : all;
     return { head: cells[0] ?? "", cells: cells.slice(1) };
   });
   return { caption, columns, rows };
@@ -300,7 +306,14 @@ function fieldsOf(html: string): Field[] {
     };
   });
 }
-const named = (html: string, name: string): Field[] => fieldsOf(html).filter((f) => f.name === name);
+/** FE5 (R97): How are these connected?'s own GET form and each row's Choose cell, held by `search-connect.test.ts` (CN1 to CN3), set
+ * aside so the checks here read the search form alone, as the Add forms are (GG2f1b). Only that form, by its id, and only a cell that is
+ * a `choose` box and nothing else. */
+const withoutConnect = (html: string): string =>
+  html
+    .replace(/<form method="get" action="\/cases\/search" id="search-connect"[^>]*>[\s\S]*?<\/form>/g, "")
+    .replace(/<td\b[^>]*>\s*<div class="govuk-checkboxes govuk-checkboxes--small"[^>]*><div class="govuk-checkboxes__item"><input\b[^>]*\sname="choose"[^>]*><label\b[^>]*>[\s\S]*?<\/label><\/div><\/div>\s*<\/td>/g, "");
+const named = (html: string, name: string): Field[] => fieldsOf(withoutConnect(html)).filter((f) => f.name === name);
 const wordsKept = (html: string): string | undefined => named(html, "q")[0]?.value;
 const optionsOf = (html: string, name: string): { value: string; checked: boolean; label: string }[] =>
   named(html, name).map(({ value, checked, label }) => ({ value, checked, label }));
@@ -402,7 +415,11 @@ function failedProblems(html: string): string[] {
 
 /** No node's identifier anywhere. A dataset's or the case's only in an address: a link's, or what the form sends as the next one. */
 function idProblems(html: string, nodeIds: string[], addressIds: string[]): string[] {
-  const found = nodeIds.filter((id) => html.includes(id)).map((id) => `the page holds the record's identifier ${id}`);
+  // FE5 (R97): a result's Choose box holds its item's id as its value, which leaves the page only as the graph's address
+  // (`/cases/graph?…&choose=<id>`, `server/searchConnect.ts`), as an Editor's Add form already held it (GG2f1b). So an item's id may be
+  // in a `choose` box's value and nowhere else: never in a cell, a word or any other field.
+  const unchosen = html.replace(/<input\b[^>]*>/g, (tag) => (/\sname="choose"/.test(tag) && /\stype="checkbox"/.test(tag) ? tag.replace(/\svalue="[^"]*"/, "") : tag));
+  const found = nodeIds.filter((id) => unchosen.includes(id)).map((id) => `the page holds the record's identifier ${id}`);
   const outside = strip(html)
     .replace(/<a\b[^>]*>/g, (tag) => tag.replace(/\shref="[^"]*"/, ""))
     .replace(/<input\b[^>]*>/g, (tag) => (/\sname="(?:case|dataset)"/.test(tag) ? tag.replace(/\svalue="[^"]*"/, "").replace(/\s(?:id|name)="[^"]*"/g, "") : tag));
@@ -557,7 +574,7 @@ function pl8Problems(id: string): string[] {
 /** Every fault in the page's structure and form that a keyboard or a screen reader would meet (SP13). */
 function formProblems(html: string): string[] {
   // Each hit's Add to the case's graph (GG2f1b) is a form of its own, held by `graph-seed.test.ts`; the search form is held here.
-  html = html.replace(/<form method="post" action="[^"]*" class="search-add">[\s\S]*?<\/form>/g, "");
+  html = withoutConnect(html.replace(/<form method="post" action="[^"]*" class="search-add">[\s\S]*?<\/form>/g, ""));
   const page = strip(html);
   const main = mainOf(html);
   const found: string[] = [];
@@ -1132,7 +1149,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(formProblems((await getAs(w, path)).text), path).toEqual([]);
     }
     const res = await getAs(w, pageOf("c-harbour", { q: "kestrel" }));
-    expect(fieldsOf(res.text).filter((f) => f.type !== "hidden").map((f) => f.name || f.tag)).toEqual([
+    expect(fieldsOf(withoutConnect(res.text)).filter((f) => f.type !== "hidden").map((f) => f.name || f.tag)).toEqual([
       "q",
       "group", "group", "group", "group", "group", "group",
       "dataset", "dataset",
