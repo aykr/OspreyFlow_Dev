@@ -144,11 +144,34 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
     expect(said.some((p) => /link-blue ground/.test(p))).toBe(true);
   }, 60_000);
 
-  it("C3: the context bar's Search drawn as a primary button is found", async () => {
+  it("C3: the service navigation's Search drawn as a primary button is found", async () => {
     const real = await html("/cases?case=c-quay", "case-page");
-    const planted = real.replace("govuk-button govuk-button--secondary app-context-bar__search", "govuk-button app-context-bar__search");
+    const planted = real.replace("govuk-button govuk-button--secondary app-nav-search__button", "govuk-button app-nav-search__button");
     expect(planted).not.toBe(real);
-    expect((await frameProblems(planted, css, { inCase: true })).filter((p) => p.startsWith("C3"))).toEqual(["C3: the context bar has a primary button: \"Search\"", "C3: the context bar's Search is not secondary"]);
+    expect((await frameProblems(planted, css, { inCase: true })).filter((p) => p.startsWith("C3"))).toEqual(["C3: the service navigation's Search is not secondary"]);
+  }, 60_000);
+
+  // FE1 (R96): Search in the service navigation row, none in the context bar; the strip and that row pinned.
+  it("FE1: a Search left out of the service navigation, or one drawn in the context bar, is found", async () => {
+    const real = await html("/cases?case=c-quay", "case-page");
+    const form = /<form class="app-nav-search"[\s\S]*?<\/form>/.exec(real)?.[0];
+    expect(form).toBeDefined();
+    const gone = real.replace(form as string, "");
+    expect((await frameProblems(gone, css, { inCase: true })).filter((p) => p.startsWith("C3"))).toEqual(["C3: the service navigation has no Search"]);
+    const inBar = gone.replace('<p class="app-context-bar__where">', `${form as string}<p class="app-context-bar__where">`);
+    const said = await frameProblems(inBar, css, { inCase: true });
+    expect(said).toContain("L: the context bar has a search box: Search is the service navigation's (R96)");
+  }, 60_000);
+
+  it("FE1: a marking strip or a service navigation that scrolls away is found", async () => {
+    // A page taller than the window, so the scroll is read too.
+    const real = (await html("/cases?case=c-quay", "case-page")).replace("</main>", '<div style="height:3000px"></div></main>');
+    expect((await frameProblems(real, css, { inCase: true })).filter((p) => p.startsWith("P"))).toEqual([]);
+    const loose = real.replace("</body>", "<style>.app-marking-pin,.classification-strip,.app-frame-header{position:static}</style></body>");
+    const said = (await frameProblems(loose, css, { inCase: true })).filter((p) => p.startsWith("P"));
+    expect(said.some((p) => /^P: the marking strip is static at top \S+, not pinned at the top$/.test(p)), said.join("\n")).toBe(true);
+    expect(said).toContain("P: the service navigation is not pinned");
+    expect(said.some((p) => /scrolled, the marking strip is at -\d+px/.test(p))).toBe(true);
   }, 60_000);
 
   it("C3: two primary buttons in one working area (a second green button beside New case, the review's plant) are found", async () => {
@@ -196,10 +219,11 @@ describe("FX0: each check is red on a real page with one thing changed (rule 15)
     expect((await frameProblems(planted, css, { place: "Rules and alerts" })).filter((p) => p.startsWith("L"))).toContain('L: the service navigation marks no place current, not "Rules and alerts"');
   }, 60_000);
 
-  it("L: the context bar's box with its label hidden, and a footer of GOV.UK's own height, are found (review S1, S7)", async () => {
+  it("L: the Search box with its label hidden, and a footer of GOV.UK's own height, are found (review S1, S7)", async () => {
     const real = await html("/cases?case=c-quay", "case-page");
     const hidden = real.replace(/<label class="[^"]*" for="case-bar-q">/, '<label class="govuk-visually-hidden" for="case-bar-q">');
-    expect((await frameProblems(hidden, css, { inCase: true })).filter((p) => p.startsWith("L"))).toContain("L: the context bar's box case-bar-q has no label one can see");
+    expect(hidden).not.toBe(real);
+    expect((await frameProblems(hidden, css, { inCase: true })).filter((p) => p.startsWith("L"))).toContain("L: the service navigation's box case-bar-q has no label one can see");
     const tall = real.replace("</body>", "<style>.app-footer{padding-top:25px;padding-bottom:25px}</style></body>");
     expect((await frameProblems(tall, css, { inCase: true })).filter((p) => p.startsWith("L")).some((p) => /the footer is \d+px tall, not the sketch's 51px/.test(p))).toBe(true);
   }, 60_000);
