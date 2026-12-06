@@ -20,6 +20,7 @@
  *    `citation_loop` (409), `item_not_found` (404), `dossier_entry_not_found` (404), `dossier_version_not_found` (404).
  * A change that passes is kept (so the next read shows it) and answered as the route answers, with the dossier as its person sees it.
  */
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -124,6 +125,13 @@ export interface World {
   results: Result[];
 }
 
+/** Review M1 (rule 15): each version's change in the real service's words. `words.json` is held to
+ * `DossierService`'s own sentences by `test_dossier_service.py`'s
+ * `test_the_page_fixtures_version_words_are_the_services`; a key's `{name}`s are filled in here. */
+const WORDS = JSON.parse(readFileSync(new URL("../fixtures/dossier_versions/words.json", import.meta.url), "utf8")) as Record<string, string[]>;
+const say = (key: string, fill: Record<string, string | number> = {}): string[] =>
+  (WORDS[key] ?? [`(no words for ${key})`]).map((s) => s.replace(/\{(\w+)\}/g, (_m, name: string) => String(fill[name] ?? `{${name}}`)));
+
 const T = (day: number): string => `2026-12-0${day}T10:00:00Z`;
 const nameOf = (id: string): string => Object.values(PEOPLE).find((p) => p.id === id)?.name ?? id;
 
@@ -156,21 +164,21 @@ export function dossiersWorld(): World {
         { version: 1, made_by: PEOPLE.priya!.id, made_at: T(4), restored_from: null, content: content("A family network on Wing F organises the throw-overs", "q-3", [
           { id: "e-7", kind: "item", side: "for", ref: "n-vance", comment: "" },
           { id: "e-8", kind: "dossier", side: "for", ref: "d-handset", comment: "", version: 3 },
-        ]), changes: ["Started the dossier"] },
+        ]), changes: say("started") },
       ] },
       { id: "d-handset", started_by: PEOPLE.priya!.id, started_at: T(1), versions: [
-        { version: 1, made_by: PEOPLE.priya!.id, made_at: T(1), restored_from: null, content: handset, changes: ["Started the dossier"] },
-        { version: 2, made_by: PEOPLE.priya!.id, made_at: T(3), restored_from: null, content: v2, changes: ["Added 07700 900418 as evidence for", "Added a gap"] },
-        { version: 3, made_by: PEOPLE.alex!.id, made_at: T(4), restored_from: null, content: v3, changes: ["Added Fairlop, Dominic as evidence against"] },
+        { version: 1, made_by: PEOPLE.priya!.id, made_at: T(1), restored_from: null, content: handset, changes: say("started") },
+        { version: 2, made_by: PEOPLE.priya!.id, made_at: T(3), restored_from: null, content: v2, changes: [...say("added", { title: "07700 900418", side: "for" }), ...say("gap")] },
+        { version: 3, made_by: PEOPLE.alex!.id, made_at: T(4), restored_from: null, content: v3, changes: say("added", { title: "Fairlop, Dominic", side: "against" }) },
       ] },
       { id: "d-callum", started_by: PEOPLE.alex!.id, started_at: T(2), versions: [
-        { version: 1, made_by: PEOPLE.alex!.id, made_at: T(2), restored_from: null, content: { ...callum, status: "working" }, changes: ["Started the dossier"] },
-        { version: 2, made_by: PEOPLE.alex!.id, made_at: T(4), restored_from: null, content: callum, changes: ["Closed as Not supported"] },
+        { version: 1, made_by: PEOPLE.alex!.id, made_at: T(2), restored_from: null, content: { ...callum, status: "working" }, changes: say("started") },
+        { version: 2, made_by: PEOPLE.alex!.id, made_at: T(4), restored_from: null, content: callum, changes: say("closed_not_supported") },
       ] },
       { id: "d-secret", started_by: PEOPLE.priya!.id, started_at: T(3), versions: [
         { version: 1, made_by: PEOPLE.priya!.id, made_at: T(3), restored_from: null, content: content("Source 41 names the drop times", "q-2", [
           { id: "e-9", kind: "item", side: "for", ref: "n-source", comment: "" },
-        ]), changes: ["Started the dossier"] },
+        ]), changes: say("started") },
       ] },
     ],
     members: ["n-vance", "n-handset", "n-phone", "n-fairlop"],
@@ -402,7 +410,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       if (rest === "/dossiers" && method === "POST") {
         const h = text(body?.["hypothesis"], "hypothesis");
         if (typeof h !== "string") return send(422, h);
-        const d: Dossier = { id: next("d"), started_by: who.id, started_at: T(6), versions: [{ version: 1, made_by: who.id, made_at: T(6), restored_from: null, content: content(h, null), changes: ["Started the dossier"] }] };
+        const d: Dossier = { id: next("d"), started_by: who.id, started_at: T(6), versions: [{ version: 1, made_by: who.id, made_at: T(6), restored_from: null, content: content(h, null), changes: say("started") }] };
         world.dossiers.push(d);
         return send(201, view(who, d));
       }
@@ -442,7 +450,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       if (tail === "/reopen") {
         if (now.content.status === "working") return send(409, { error: "dossier_not_closed", detail: "Only a closed dossier's version can be published or reopened." });
         dossier.versions.push({ version: now.version + 1, made_by: who.id, made_at: T(6), restored_from: null,
-          content: { ...JSON.parse(JSON.stringify(now.content)) as Content, status: "working" }, changes: ["Reopened"] });
+          content: { ...JSON.parse(JSON.stringify(now.content)) as Content, status: "working" }, changes: say("reopened") });
         return send(200, view(who, dossier));
       }
       // Every change from here on: refused when closed, else a new version.
@@ -457,7 +465,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         const comment = text(body?.["comment"] ?? "", "comment", true);
         if (typeof comment !== "string") return send(422, comment);
         c.entries.push({ id: next("e"), kind: "item", side: body?.["side"] as "for" | "against", ref: item.id, comment });
-        said = [`Added ${item.name} as evidence ${String(body?.["side"])}`];
+        said = say("added", { title: item.name, side: String(body?.["side"]) });
       } else if (tail === "/citations") {
         const citedId = String(body?.["dossier_id"]);
         if (citedId === dossier.id) return send(409, { error: "citation_loop", detail: "A dossier cannot cite itself." });
@@ -468,7 +476,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
           return send(409, { error: "citation_loop", detail: "That dossier cites this one, directly or through another, so citing it would make a loop." });
         if (c.entries.some((e) => e.ref === citedId)) return send(409, { error: "already_cited", detail: "This dossier already cites that." });
         c.entries.push({ id: next("e"), kind: "dossier", side: body?.["side"] as "for" | "against", ref: citedId, comment: String(body?.["comment"] ?? ""), version: Number(body?.["version"]) });
-        said = [`Cited the dossier “${latest(cited).content.hypothesis}” as evidence ${String(body?.["side"])}`];
+        said = say("cited", { dossier: latest(cited).content.hypothesis, side: String(body?.["side"]) });
       } else if (tail === "/results") {
         const r = world.results.find((x) => x.id === body?.["result_id"]);
         if (r === undefined || !resultReadable(who, r)) return send(404, NO_RESULT);
@@ -479,23 +487,23 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         const t = text(body?.["text"], "gap");
         if (typeof t !== "string") return send(422, t);
         c.gaps.push({ id: next("g"), text: t });
-        said = ["Added a gap"];
+        said = say("gap");
       } else if (tail.startsWith("/gaps/")) {
         const id = tail.slice(6);
         if (!c.gaps.some((g) => g.id === id)) return send(404, { error: "dossier_gap_not_found", detail: "That gap is not in this dossier." });
         c.gaps = c.gaps.filter((g) => g.id !== id);
-        said = ["Took out a gap"];
+        said = say("removed_gap");
       } else if (tail === "/conclusion") {
         const confidence = (body?.["confidence"] as string | null | undefined) ?? null;
         if (confidence !== null && !BANDS.includes(confidence)) return send(422, { error: "unknown_confidence", detail: "Choose a confidence from the yardstick." });
         const t = text(body?.["text"] ?? "", "conclusion", true);
         if (typeof t !== "string") return send(422, t);
         c.conclusion = { text: t, confidence };
-        said = ["Changed the conclusion"];
+        said = say("conclusion");
       } else if (tail === "/close") {
         if (!c.conclusion?.text || c.conclusion.confidence === null) return send(422, { error: "conclusion_needed", detail: "Closing a dossier needs a conclusion and a confidence." });
         c.status = body?.["status"] as "supported" | "not_supported";
-        said = [`Closed as ${c.status === "supported" ? "Supported" : "Not supported"}`];
+        said = say(c.status === "supported" ? "closed_supported" : "closed_not_supported");
       } else if (tail === "/question") {
         const qid = (body?.["question_id"] as string | null | undefined) ?? null;
         if (qid !== null && !world.questions.some((x) => x.id === qid)) return send(404, { error: "question_not_found", detail: "That question is not in this case." });
@@ -506,17 +514,17 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         if (then === undefined) return send(404, { error: "dossier_version_not_found", detail: "That dossier has no such version." });
         Object.assign(c, JSON.parse(JSON.stringify(then.content)));
         restored = then.version;
-        said = [`Restored version ${then.version}`];
+        said = say("restored", { restored: then.version });
       } else {
         const em = /^\/entries\/([^/]+)(\/version)?$/.exec(tail)!;
         const entry = c.entries.find((e) => e.id === em[1] && entryView(who, e) !== undefined);
         if (entry === undefined) return send(404, { error: "dossier_entry_not_found", detail: "That is not cited in this dossier." });
         if (em[2] !== undefined) {
           entry.version = Number(body?.["version"]);
-          said = [`Used version ${entry.version} of the dossier`];
+          said = say("used_version", { version: entry.version, dossier: (() => { const d = find(who, entry.ref); return d?.versions[entry.version - 1]?.content.hypothesis ?? ""; })() });
         } else {
           c.entries = c.entries.filter((e) => e.id !== entry.id);
-          said = [`Took out ${String(entryView(who, entry)?.["title"])}`];
+          said = say("took_out", { title: String(entryView(who, entry)?.["title"]) });
         }
       }
       dossier.versions.push({ version: now.version + 1, made_by: who.id, made_at: T(6), restored_from: restored, content: c, changes: said });

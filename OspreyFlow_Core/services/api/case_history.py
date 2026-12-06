@@ -125,10 +125,12 @@ class CaseHistoryService:
 
     async def _dossier_entries(self, case_id: str, reader: Principal) -> list[HistoryEntry]:
         out: list[HistoryEntry] = []
-        rows = await self._dossiers.list_dossiers(case_id, reader)
+        # Review S5: what the reader sees, worked out once for every dossier's rows.
+        seen = await self._dossiers.seen_by(case_id, reader)
+        rows = await self._dossiers.list_dossiers(case_id, reader, seen)
         titles = {row.id: row.hypothesis for row in rows}
         for row in rows:
-            for version in await self._dossiers.history(case_id, row.id, reader):
+            for version in await self._dossiers.history(case_id, row.id, reader, seen):
                 said = "; ".join(_lower_first(c) for c in version.changes)
                 out.append(
                     HistoryEntry(

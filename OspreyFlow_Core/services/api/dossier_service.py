@@ -362,10 +362,16 @@ class DossierService:
         }
         return _Seen(readable, nodes, results)
 
+    async def seen_by(self, case_id: str, reader: Principal) -> _Seen:
+        """What this reader may read in the case, worked out once for a caller reading many
+        dossiers (review S5: the case's History)."""
+        return await self._seen(case_id, reader)
+
     async def _readable_latest(
-        self, case_id: str, dossier_id: str, reader: Principal
+        self, case_id: str, dossier_id: str, reader: Principal, seen: _Seen | None = None
     ) -> tuple[StoredVersion, _Seen]:
-        seen = await self._seen(case_id, reader)
+        if seen is None:
+            seen = await self._seen(case_id, reader)
         latest = await self.store.latest(case_id, dossier_id)
         if latest is None or dossier_id not in seen.readable:
             raise DossierNotFoundError
@@ -383,7 +389,7 @@ class DossierService:
     # --- views ----------------------------------------------------------------------------
 
     async def _entry_view(
-        self, case_id: str, entry: StoredEntry, seen: _Seen
+        self, case_id: str, entry: StoredEntry, seen: _Seen, *, frozen: bool = False
     ) -> DossierEntryView | None:
         """The entry as this reader is shown it, or None: a cited dossier they may not read."""
         if entry.kind == "item":
@@ -407,7 +413,9 @@ class DossierService:
                 comment=entry.comment, title=pinned.content.hypothesis,
                 detail=STATUS_WORDS[pinned.content.status],
                 marking=await self._marking(case_id, pinned.content, seen),
-                version=entry.version, latest_version=latest.version,
+                version=entry.version,
+                # Review S3 (R100): a published read tells nothing of a later version.
+                latest_version=None if frozen else latest.version,
             )  # fmt: skip
         result = seen.results.get(entry.ref)
         if result is None:
@@ -421,9 +429,9 @@ class DossierService:
         )  # fmt: skip
 
     async def _entries(
-        self, case_id: str, content: DossierContent, seen: _Seen
+        self, case_id: str, content: DossierContent, seen: _Seen, *, frozen: bool = False
     ) -> list[DossierEntryView]:
-        shown = [await self._entry_view(case_id, e, seen) for e in content.entries]
+        shown = [await self._entry_view(case_id, e, seen, frozen=frozen) for e in content.entries]
         return [e for e in shown if e is not None]
 
     async def _marking(self, case_id: str, content: DossierContent, seen: _Seen) -> str:
@@ -434,9 +442,9 @@ class DossierService:
         )
 
     async def _view(
-        self, case_id: str, held: StoredVersion, latest: int, seen: _Seen
+        self, case_id: str, held: StoredVersion, latest: int, seen: _Seen, *, frozen: bool = False
     ) -> DossierView:
-        entries = await self._entries(case_id, held.content, seen)
+        entries = await self._entries(case_id, held.content, seen, frozen=frozen)
         names = await self._names({held.started_by, held.made_by})
         content = held.content
         return DossierView(
@@ -472,8 +480,11 @@ class DossierService:
             ),
         )
 
-    async def list_dossiers(self, case_id: str, reader: Principal) -> list[DossierSummary]:
-        seen = await self._seen(case_id, reader)
+    async def list_dossiers(
+        self, case_id: str, reader: Principal, seen: _Seen | None = None
+    ) -> list[DossierSummary]:
+        if seen is None:
+            seen = await self._seen(case_id, reader)
         rows = [v for v in await self.store.list_latest(case_id) if v.dossier_id in seen.readable]
         names = await self._names({who for v in rows for who in (v.started_by, v.made_by)})
         out: list[DossierSummary] = []
@@ -512,10 +523,9 @@ class DossierService:
         return await self._view(case_id, held, latest.version, seen)
 
     async def history(
-        self, case_id: str, dossier_id: str, reader: Principal
+        self, case_id: str, dossier_id: str, reader: Principal, seen: _Seen | None = None
     ) -> list[DossierVersionRow]:
-        await self._readable_latest(case_id, dossier_id, reader)
-        seen = await self._seen(case_id, reader)
+        _, seen = await self._readable_latest(case_id, dossier_id, reader, seen)
         held = await self.store.history(case_id, dossier_id)
         names = await self._names({v.made_by for v in held})
         rows: list[DossierVersionRow] = []
@@ -833,8 +843,10 @@ class DossierService:
         ]
 
     async def read_published(self, case_id: str, dossier_id: str, reader: Principal) -> DossierView:
-        """The newest published version not withdrawn, as this reader is shown it."""
-        latest, seen = await self._readable_latest(case_id, dossier_id, reader)
+        """The newest published version not withdrawn, as this reader is shown it: nothing later
+        (review S3, R100), so the published version is sent as the latest, and a cited dossier's
+        entry carries no live latest version."""
+        _, seen = await self._readable_latest(case_id, dossier_id, reader)
         live = [
             p.version
             for p in await self.store.publications(case_id)
@@ -845,7 +857,7 @@ class DossierService:
         held = await self.store.version(case_id, dossier_id, max(live))
         if held is None:
             raise NotPublishedError
-        return await self._view(case_id, held, latest.version, seen)
+        return await self._view(case_id, held, held.version, seen, frozen=True)
 
     async def restore(
         self, case_id: str, dossier_id: str, principal: Principal, version: int
@@ -893,7 +905,12 @@ def _changes(
     if before.conclusion != after.conclusion:
         said.append("Changed the conclusion")
     if before.status != after.status:
-        said.append(f"Closed as {STATUS_WORDS[after.status]}")
+        # Review M1: a Reopen takes a closed dossier back to working; it is not a close.
+        said.append(
+            "Reopened the dossier"
+            if after.status == "working"
+            else f"Closed as {STATUS_WORDS[after.status]}"
+        )
     return said or ["Changed the dossier"]
 
 

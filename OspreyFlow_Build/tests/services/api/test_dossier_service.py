@@ -407,13 +407,16 @@ async def test_the_page_fixtures_version_words_are_the_services() -> None:
     said: dict[str, list[str]] = {"started": await last(made.id)}
     await service.add_item(CASE, made.id, PRIYA, "node-handset", "against", "")
     said["added"] = await last(made.id)
-    await service.cite(CASE, made.id, PRIYA, cited, 3, "for", "")
+    await service.cite(CASE, made.id, PRIYA, cited, 3, "against", "")
     said["cited"] = await last(made.id)
     dossier_entry = next(e for e in (await service.read(CASE, made.id, PRIYA)).entries if e.kind == "dossier")
     await service.use_version(CASE, made.id, PRIYA, dossier_entry.id, 4)
     said["used_version"] = await last(made.id)
-    await service.add_gap(CASE, made.id, PRIYA, "Who pays him?")
+    gap = await service.add_gap(CASE, made.id, PRIYA, "Who pays him?")
     said["gap"] = await last(made.id)
+    await service.remove_gap(CASE, made.id, PRIYA, gap.gaps[0].id)
+    said["removed_gap"] = await last(made.id)
+    await service.add_gap(CASE, made.id, PRIYA, "Who pays him?")
     await service.conclude(CASE, made.id, PRIYA, "Yes.", "likely")
     said["conclusion"] = await last(made.id)
     await service.close(CASE, made.id, PRIYA, "supported")
@@ -429,6 +432,6 @@ async def test_the_page_fixtures_version_words_are_the_services() -> None:
     await service.take_out(CASE, made.id, PRIYA, handset.id)
     said["took_out"] = await last(made.id)
 
-    fill = {"title": "07700 900418", "side": "against", "dossier": "Vance runs the supply", "version": 4, "restored": 2}
+    fill = {"title": "Seized handset", "side": "against", "dossier": "Vance runs the supply", "version": 4, "restored": 2}
     expected = {key: [t.format(**fill) for t in templates] for key, templates in words.items()}
     assert expected == said

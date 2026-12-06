@@ -356,13 +356,13 @@ describe("the case's Dossiers (FS2)", () => {
     page = await submit(page, { button: "Reopen" }, {});
     expect(page.text).toContain("The dossier is open again.");
     expect(Array.from(mainOf(page.html).querySelectorAll("button")).map((b) => textIn(b))).toContain("Save the conclusion");
-    // Review M1: the reopened version reads as a reopen, in the real service's words, not "Closed as Working".
-    const versions = await open(w, `${PATH}&dossier=d-callum&versions=1`);
-    expect(versions.text).toContain("Reopened the dossier");
-    expect(versions.text).not.toContain("Closed as Working");
     expect(writes(w)).toEqual([
       `POST /v1/investigations/${CASE}/dossiers/d-callum/publish`,
       `POST /v1/investigations/${CASE}/dossiers/d-callum/reopen`,
     ]);
+    // Review M1: the reopened version reads as a reopen, in the real service's words, not "Closed as Working".
+    const versions = await open(w, `${PATH}&dossier=d-callum&versions=1`);
+    expect(versions.text).toContain("Reopened the dossier");
+    expect(versions.text).not.toContain("Closed as Working");
   });
 });
