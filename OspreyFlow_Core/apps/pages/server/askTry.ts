@@ -13,6 +13,9 @@ export const TRY_MOST = 3;
 export interface AskTry {
   words: string;
   href: string;
+  /** The pair's ends, for the label's check (the FC3 review, S2); never drawn. */
+  source: string;
+  target: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -47,6 +50,8 @@ export function askTries(caseId: string, answer: unknown, onGraph: Map<string, s
       const source = ids[i] as string;
       const target = ids[j] as string;
       tries.push({
+        source,
+        target,
         words: `How is ${onGraph.get(source) ?? ""} connected to ${onGraph.get(target) ?? ""}?`,
         href: `/cases/graph?case=${encodeURIComponent(caseId)}&analyse=connected&source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}&steps=${ANALYSE_WORDS.stepsDefault}&via=ai#analyse`,
       });

@@ -136,6 +136,9 @@ export async function analysePanel(input: {
   held: unknown;
   members: MembersRead;
   ask: (call: Call) => Promise<Reply | undefined>;
+  /** FC3 (the review's S2): whether this pair is among the latest Ask answer's own Try pairs for this reader and case; asked only for
+   * `via=ai` past every check, so the label is never the address's alone. `ended` when the read said the session has ended. */
+  aiNamed?: (source: string, target: string) => Promise<boolean | "ended">;
 }): Promise<{ view: AnalyseView; lit?: Lit } | "ended"> {
   const { caseId, query } = input;
   const tab = input.tab ?? "connected";
@@ -187,7 +190,10 @@ export async function analysePanel(input: {
   if (reply?.status !== 200 || !Array.isArray(reply.json)) return { view: { ...asked, problem: pathsRefused(reply?.status) } };
   const route = reply.json[0] as Record<string, unknown> | undefined;
   // FC3 (C-2108): `via=ai` changes only this label, given here, past every check and the route's own answer: never the cap or a check.
-  const via = query["via"] === "ai" ? { via: words.viaAi } : {};
+  // The review's S2: and only where the pair is among the latest answer's own Try pairs, so no hand-made address can claim it.
+  const named = query["via"] === "ai" && input.aiNamed ? await input.aiNamed(source, target) : false;
+  if (named === "ended") return "ended";
+  const via = named ? { via: words.viaAi } : {};
   if (route === undefined) return { view: { ...asked, ...via, said: words.none(steps, labels.get(source) ?? "", labels.get(target) ?? "") } };
   const routeNodes = listOf(route, "nodes");
   const routeEdges = listOf(route, "edges");

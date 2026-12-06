@@ -434,6 +434,14 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
     held,
     members: membersRead(members),
     ask: (call) => ask(conduit, call),
+    // FC3 (the review's S2): the label is true only for a pair the latest answer's own Try offered this reader: read again here.
+    aiNamed: async (source, target) => {
+      const read = await ask(conduit, { path: v1("investigations", caseId, "questions") });
+      if (read?.status === 401) return "ended";
+      if (read?.status !== 200 || !Array.isArray(read.json) || askView(read.json) === undefined) return false;
+      const latest = (read.json as unknown[])[(read.json as unknown[]).length - 1];
+      return askTries(caseId, latest, graphNames(members)).some((t) => t.source === source && t.target === target);
+    },
   });
   if (analysed === "ended") return ended(res);
   // Defining a link type is offered to an Editor or Author holding `propose_types`, as its route takes it: their level read once, from
