@@ -274,7 +274,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
     questions: world.questions.map((q) => {
       const shown = q.dossiers.map((id) => find(who, id)).filter((d): d is Dossier => d !== undefined);
       const answered = q.status === "answered" && shown.length > 0;
-      return { id: q.id, text: q.text, status: answered ? "answered" : "open", answered_at: answered ? q.answered_at : null,
+      return { id: q.id, text: q.text, status: answered ? "answered" : "open",
         dossiers: shown.map((d) => ({ id: d.id, title: latest(d).content.hypothesis })) };
     }),
   });
@@ -330,7 +330,9 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
       const route = routes.find(([re, verb]) => re.test(rest) && verb === method);
       if (route === undefined) return send(500, { detail: `not modelled: ${method} ${path}` });
       const [re, , right, needs] = route;
-      const caseRead = re.source === "^$" || re.source === "^\\/purpose$";
+      // The case's own read takes `investigate` or `read_cases` (require_case_read); the purpose asks
+      // `investigate` since FS5's recheck (72c563132), as the dossiers do.
+      const caseRead = re.source === "^$";
       const held = who.rights.includes(right) || (caseRead && who.rights.includes("read_cases"));
       if (!held) return send(403, { detail: { error: "right_required", right } });
       if (caseId !== CASE || who.level === undefined) return send(404, { error: "investigation_not_found" });
