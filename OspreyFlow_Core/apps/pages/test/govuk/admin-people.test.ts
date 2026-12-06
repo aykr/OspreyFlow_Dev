@@ -936,3 +936,60 @@ describe("each check above is red against the real page, file or fixture with on
     expect(conduit.calls.length).toBeGreaterThan(30);
   });
 });
+
+// ------------------------------------------------------------------------------------------------ People's own body (the 6 December prototype)
+
+const STAFF: Account[] = [
+  account({ id: "p-zoe", username: "zoe.north", name: "Zoe North", roles: ["analyst"], org_unit: "unit-north", clearance: "SECRET" }),
+  account({ id: "p-amir", username: "amir.north", name: "Amir North", roles: ["data_engineer"], org_unit: "unit-north", clearance: "OFFICIAL", signed_in: false }),
+  account({ id: "p-ben", username: "ben.south", name: "Ben South", roles: ["analyst"], org_unit: "unit-south", clearance: "OFFICIAL", enabled: false }),
+];
+const peopleRowsOf = (html: string): string[][] =>
+  [...(/<tbody\b[\s\S]*?<\/tbody>/.exec(mainOf(html))?.[0] ?? "").matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((r) =>
+    [...(r[0] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string).replace(/\s+/g, " ").trim()),
+  );
+
+describe("People's own body as the 6 December prototype", () => {
+  it("AP66: Invite people is the green button; a Filter beside the table; the table's columns are the prototype's, sorted by name, each person's status one word", async () => {
+    const w = await world({ people: STAFF });
+    const res = await getAs(w, PATH);
+    expect(res.status).toBe(200);
+    expect(mainOf(res.text)).toMatch(/<a\b(?=[^>]*class="govuk-button")[^>]*href="\/admin\?section=people&amp;invite=1"[^>]*>\s*Invite people\s*<\/a>/);
+    const filter = /<form\b[^>]*method="get"[^>]*>([\s\S]*?)<\/form>/.exec(mainOf(res.text))?.[1] ?? "";
+    for (const words of ["Filter", "Name or sign-in name", "Unit", "Role", "Status"]) expect(textOf(filter)).toContain(words);
+    for (const name of ['name="name"', 'name="unit"', 'name="role"', 'name="status"']) expect(filter).toContain(name);
+    expect(textOf(mainOf(res.text))).toContain("3 people, sorted by name.");
+    expect(mainOf(res.text)).toMatch(/<th\b[^>]*>Name<\/th>\s*<th\b[^>]*>Sign-in name<\/th>\s*<th\b[^>]*>Unit<\/th>\s*<th\b[^>]*>Roles<\/th>\s*<th\b[^>]*>Clearance<\/th>\s*<th\b[^>]*>Status<\/th>/);
+    expect(peopleRowsOf(res.text)).toEqual([
+      ["Amir North", "amir.north", "unit-north", "Data engineer", "OFFICIAL", "Invited"],
+      ["Ben South", "ben.south", "unit-south", "Analyst", "OFFICIAL", "Disabled"],
+      ["Zoe North", "zoe.north", "unit-north", "Analyst", "SECRET", "Active"],
+    ]);
+  });
+
+  it("AP67: the filters narrow what the Conduit sent: by name or sign-in name, unit, role and status, each kept in the form; the count says what is shown", async () => {
+    const w = await world({ people: STAFF });
+    const names = async (query: string): Promise<string[]> => peopleRowsOf((await getAs(w, `${PATH}&${query}`)).text).map((r) => r[0] as string);
+    expect(await names("name=north")).toEqual(["Amir North", "Zoe North"]);
+    expect(await names("name=ben.south")).toEqual(["Ben South"]);
+    expect(await names("unit=unit-south")).toEqual(["Ben South"]);
+    expect(await names("role=data_engineer")).toEqual(["Amir North"]);
+    expect(await names("status=active")).toEqual(["Zoe North"]);
+    expect(await names("unit=unit-north&status=invited")).toEqual(["Amir North"]);
+    const one = await getAs(w, `${PATH}&name=zoe`);
+    expect(textOf(mainOf(one.text))).toContain("1 person shown of 3, sorted by name.");
+    expect(mainOf(one.text)).toContain('value="zoe"');
+    const none = await getAs(w, `${PATH}&name=nobody`);
+    expect(textOf(mainOf(none.text))).toContain("No one matches these filters.");
+  });
+
+  it("AP68: the filters read nothing more (rule 3): the same reads as the list, as the person; a filter value that is not one of the choices is the 404 page", async () => {
+    const w = await world({ people: STAFF });
+    await getAs(w, PATH);
+    const plain = calls(w.conduit);
+    w.conduit.calls.splice(0);
+    await getAs(w, `${PATH}&unit=unit-north&status=active&name=zoe`);
+    expect(calls(w.conduit)).toEqual(plain);
+    expect((await getAs(w, `${PATH}&status=sleeping`)).status).toBe(404);
+  });
+});
