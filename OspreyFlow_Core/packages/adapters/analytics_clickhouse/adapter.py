@@ -96,6 +96,7 @@ from schemas.analytics import (
     TrendPoint,
     TrendRequest,
     TrendResult,
+    WithheldRequest,
 )
 from schemas.domain import Handling, Interval, NodeId, Principal
 
@@ -336,6 +337,18 @@ class AnalyticsClickHouseAdapter:
             f"({filter_pred.where}) AND ({access_pred.where}) AND ({NOT_WAITING})",
             [*filter_pred.params, *access_pred.params],
         )
+
+    async def any_withheld(self, req: WithheldRequest, principal: Principal) -> bool:
+        """FS6: the port's docstring. One row at most, nothing counted or returned but its yes or
+        no."""
+        filter_pred = self._event_filter_predicate(req.filter)
+        access_pred = self._access.event_predicate(principal)
+        rows = await self._ch.rows(
+            f"SELECT 1 FROM events WHERE ({filter_pred.where}) AND ({NOT_WAITING}) "
+            f"AND NOT ({access_pred.where}) LIMIT 1",
+            [*filter_pred.params, *access_pred.params],
+        )
+        return bool(rows)
 
     async def _count(self, predicate: SqlPredicate) -> int:
         rows = await self._ch.rows(
