@@ -69,6 +69,7 @@ from .datasets import COMPOSITE, DRAWN, Dataset
 from .document_content import DOCUMENT_TYPE
 from .evidence_brief import display_name
 from .promotion_store import LayerGrant, PromotionRecord, PromotionStore, Status
+from .submissions import promotable
 
 #: The revert command shown to a reader holding `revert_loads` (ADR-127 Amendment 9).
 REVERT_COMMAND = "python -m scripts.revert_promotion {load_id} --reverted-by <your username>"
@@ -626,6 +627,7 @@ class Promotions:
         goes, left = await self._plan(
             reads, problems, list(dict.fromkeys(ticked)), dataset, proposer
         )
+        await self._older_than_submitted_data(goes)
         layer = goes[0].item.dataset_id if goes else ""
         record = await self._record(
             trigger="analyst_promotion", case_id=board.case_id, board_id=board.id,
@@ -634,6 +636,21 @@ class Promotions:
         if self.commits_at_once(dataset):
             return await self._commit(record, by=None)
         return record
+
+    async def _older_than_submitted_data(self, goes: Sequence[_Read]) -> None:
+        """The owner's Q2, behind one switch (`submissions.promotable`; the FS1 review, M2): with
+        it closed, an item drawn after submitted data began reaches a dataset by *Verify* and
+        *Merge*, never by this flow. Refused before anything is recorded or written."""
+        if self.boards.submissions is None:
+            return
+        for read in goes:
+            if not promotable(await self.boards.submissions.get(read.item.item_id)):
+                raise PromotionRefused(
+                    "submit_instead",
+                    f"{self._label(read)} was drawn after submitted data began: it reaches a "
+                    "dataset by Verify and Merge, not by a promotion.",
+                    status=409,
+                )
 
     # --- the checks, each its own call site (rule 15: each plant replaces exactly one) ------
 

@@ -58,6 +58,8 @@ class Submission:
     rejected_by: str | None = None
     rejected_at: datetime | None = None
     rejected_reason: str | None = None
+    #: Made by FS1's migration: an item held before submitted data began (M2's switch reads it).
+    migrated: bool = False
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,19 @@ class SubmissionEvent:
     by: str
     at: datetime
     words: str | None = None
+
+
+#: The owner's Q2 (B3's R94 draft): may the old promotion flow still take an item drawn after
+#: submitted data began? As built, (b): yes, until FC8 to FC11 replace that flow. The one switch the
+#: owner's ruling sets; `promotable` is the one check that reads it (the FS1 review, M2).
+NEW_ITEMS_MAY_BE_PROMOTED = True
+
+
+def promotable(held: Submission | None) -> bool:
+    """Whether the old promotion flow may take this item: any item while the switch is open; with
+    it closed, only one held before submitted data began (the migration's). An item with no
+    submission is refused then too: it is not known to be older."""
+    return NEW_ITEMS_MAY_BE_PROMOTED or (held is not None and held.migrated)
 
 
 class SubmissionRefused(Exception):
@@ -274,6 +289,7 @@ CREATE TABLE IF NOT EXISTS submission_states (
     rejected_by TEXT,
     rejected_at TIMESTAMPTZ,
     rejected_reason TEXT CHECK (char_length(rejected_reason) <= {COMMENT_MAX}),
+    migrated BOOLEAN NOT NULL DEFAULT false,
     -- R94's two-person rule, held by the table whatever writes to it.
     CONSTRAINT submission_verified_by_another CHECK (
         state <> 'verified'
@@ -306,12 +322,12 @@ CREATE INDEX IF NOT EXISTS submission_events_by_item ON submission_events (item_
 _MIGRATE_BOARD_ITEMS_SQL = f"""
 WITH made AS (
     INSERT INTO submission_states
-        (item_id, case_id, dataset_id, state, added_by, added_at, merged_by, merged_at)
+        (item_id, case_id, dataset_id, state, added_by, added_at, merged_by, merged_at, migrated)
     SELECT item_id, case_id, dataset_id,
            CASE WHEN promoted_at IS NULL THEN 'added' ELSE 'merged' END,
            author, created_at,
            CASE WHEN promoted_at IS NULL THEN NULL ELSE '{MIGRATED}' END,
-           promoted_at
+           promoted_at, true
     FROM board_items
     WHERE withdrawn_at IS NULL
     ON CONFLICT (item_id) DO NOTHING
@@ -326,7 +342,7 @@ SELECT item_id, 'merged', merged_by, merged_at FROM made WHERE state = 'merged'
 _COLUMNS = (
     "item_id, case_id, dataset_id, state, added_by, added_at, "
     "verified_by, verified_at, verified_comment, "
-    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason"
+    "merged_by, merged_at, rejected_by, rejected_at, rejected_reason, migrated"
 )
 
 
