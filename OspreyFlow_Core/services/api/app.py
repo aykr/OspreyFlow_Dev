@@ -5539,6 +5539,17 @@ async def verify_submission_route(
     _, item, content = await _readable_submission(
         investigation.id, item_id, principal, boards, submissions
     )
+    if body.content != content:
+        # The FS1 recheck 2, M-4: verified is what its verifier read. An edit landing after this
+        # read and before the store's write is sent back by the edit itself (S-B).
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "changed_since_read",
+                "message": "This item has changed since you opened it: read it again before "
+                "verifying it.",
+            },
+        )
     try:
         done = await submissions.verify(item_id, by=principal.id, comment=body.comment)
     except SubmissionRefused as refusal:
