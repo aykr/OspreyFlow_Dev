@@ -1375,7 +1375,23 @@ def command_parser() -> argparse.ArgumentParser:
         "not by --stage tiles, which registers nothing and reaches no database",
     )  # fmt: skip
     build.add_argument("--stage", choices=STAGES, default=None)
+    # WP part A, M1c: Admin › Maps' second routes. A key comes from `KEY_GIVEN` in the environment,
+    # never an argument (where `ps` and a shell's history would keep it).
+    key = sub.add_parser("key")
+    key.add_argument("provider")
+    key.add_argument("--by", required=True)
+    remove_key = sub.add_parser("remove-key")
+    remove_key.add_argument("provider")
+    remove_key.add_argument("--by", required=True)
+    add = sub.add_parser("add")
+    add.add_argument("file", help="a tile file in the service's map folder")
+    for flag in ("--label", "--credit", "--licence", "--by"):
+        add.add_argument(flag, required=True)
     return parser
+
+
+#: The environment variable a tile server's key is handed over in (`ospreyflow map key`).
+KEY_GIVEN = "OSPREY_MAP_KEY_GIVEN"
 
 
 async def _main(argv: Sequence[str]) -> int:
@@ -1405,6 +1421,31 @@ async def _main(argv: Sequence[str]) -> int:
             return 0 if report.passed else 1
         if args.verb == "build":
             return await _build_here(admin, args.by, args.region, args.unit, args.stage)
+        if args.verb == "key":
+            given = os.environ.get(KEY_GIVEN, "")
+            if not given:
+                print(f"No key was given ({KEY_GIVEN} is empty); nothing was set.", file=sys.stderr)
+                return 1
+            await admin.set_key(args.by, args.provider, SecretStr(given))
+            print(f"The key for {args.provider} is set. It is never shown again.")
+            return 0
+        if args.verb == "remove-key":
+            await admin.remove_key(args.by, args.provider)
+            print(f"The key for {args.provider} is removed.")
+            return 0
+        if args.verb == "add":
+            name = Path(args.file).name
+            ident = re.sub(r"[^a-z0-9]+", "-", args.label.lower()).strip("-")[:100] or "map"
+            provider = MapProvider.model_validate({
+                "id": ident, "label": args.label, "kind": "vector", "style": "bundled:osprey-dark",
+                "source": f"file://{TILES_CONTAINER_PATH}/{BUILT_FOLDER}/{name}",
+                "attribution": args.credit, "proxy": "none",
+                "licence": {"id": args.licence, "redistributable": False,
+                            "client_scope": "per-deployment"},
+            })  # fmt: skip
+            await admin.add_provider(args.by, provider)
+            print(f"{args.label} is checked and added, from {name}.")
+            return 0
     except MapAdminRefused as refused:
         print(refused.words, file=sys.stderr)
         return 1

@@ -339,6 +339,20 @@ def _parser() -> argparse.ArgumentParser:
     map_actions.add_parser("list", help="each provider, its tier, its key's state and its state")
     map_actions.add_parser("verify", help="check attribution, and a tier-4 service's CRS and zooms")
     map_actions.add_parser("prefetch", help="fetch every prefetch area's tiles now")
+    # WP part A, M1c: Admin › Maps' second routes, through the same code.
+    map_key = map_actions.add_parser(
+        "key", help="set or replace a tile server's key (from OSPREY_MAP_KEY, else asked for)"
+    )
+    map_key.add_argument("provider", help="the base map, as Admin › Maps' address names it")
+    map_remove_key = map_actions.add_parser("remove-key", help="remove a tile server's key")
+    map_remove_key.add_argument("provider")
+    map_add = map_actions.add_parser(
+        "add", help="add a base map from a tile file in the service's map folder, checked first"
+    )
+    map_add.add_argument("file", help="a tile file in the service's map folder")
+    map_add.add_argument("--name", required=True, help="the name people see")
+    map_add.add_argument("--credit", required=True, help="the credit shown on the map")
+    map_add.add_argument("--licence", required=True, help="the licence's identifier")
     build = map_actions.add_parser("build", help="build the tier-1 basemap in the Conduit")
     build.add_argument("region", help="a named region (rutland, great-britain, …)")
     build.add_argument(
@@ -1400,6 +1414,35 @@ def _map(args: argparse.Namespace, ctx: _Context) -> int:
             f"build the {args.region} basemap",
             [*in_conduit, "build", args.region, "--by", who, "--unit", args.unit],
         )
+        return 0
+    if args.action == "key":
+        # The key goes by name in the Docker client's environment (`-e`), never an argument, and
+        # is never printed (the owner's key rules; WP part A, M1c).
+        key = ctx.env.get("OSPREY_MAP_KEY") or ctx.ask_secret(f"The key for {args.provider}: ")
+        if not key:
+            print("No key was given; nothing was changed.", file=sys.stderr)
+            return 1
+        given = map_verbs.KEY_GIVEN
+        compose = [*_compose_of(directory), "exec", "-T", "-e", given, "api", *map_verbs.MAP_PATH]
+        ctx.step(
+            f"hand the key for {args.provider} to the Conduit",
+            [*compose, "key", args.provider, "--by", who],
+            env={given: key},
+        )
+        print(f"The key for {args.provider} is set. It is never shown again.")
+        return 0
+    if args.action == "remove-key":
+        ctx.step(
+            f"remove the key for {args.provider}",
+            [*in_conduit, "remove-key", args.provider, "--by", who],
+        )
+        return 0
+    if args.action == "add":
+        ctx.step(
+            f"check and add {args.file}",
+            [*in_conduit, "add", args.file, "--label", args.name, "--credit", args.credit,
+             "--licence", args.licence, "--by", who],
+        )  # fmt: skip
         return 0
     ctx.step(f"{args.action} the maps", [*in_conduit, args.action, "--by", who])
     return 0
