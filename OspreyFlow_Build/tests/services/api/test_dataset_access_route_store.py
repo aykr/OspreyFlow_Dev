@@ -9,6 +9,8 @@ the case that fails without it:
 - another unit's dataset is no dataset at all, even for a reader the dataset gate was made to pass: the unit is asked in the store's
   own `WHERE`, and the answer is byte for byte the answer for a dataset that does not exist
   (`test_another_units_dataset_is_answered_as_none_byte_for_byte`);
+- no role is listed with work its rights do not hold, so the administrator and the Rule author, who hold none of the three, are
+  not listed at all (the leaves review's S3: `test_no_role_is_listed_with_work_it_does_not_do`);
 - the read stays behind Edit pipelines, the Reports viewer included (`test_the_read_needs_edit_pipelines`);
 - nobody is named or counted, and the read is audited (`test_no_person_is_named_and_the_read_is_audited`).
 
@@ -33,6 +35,7 @@ from services.api.datasets import Dataset, PostgresDatasetStore
 
 from conduit_common.identity import new_id
 from schemas.domain import Principal
+from schemas.rights import ROLE_RIGHTS, Right
 
 pytestmark = pytest.mark.store
 
@@ -138,6 +141,24 @@ async def test_the_unit_and_the_roles_that_open_it(world: SimpleNamespace) -> No
     assert works["reports_viewer"] == ["reports"]
     # A role that does none of the three is not listed.
     assert all(r["works"] for r in body["roles"])
+
+
+async def test_no_role_is_listed_with_work_it_does_not_do(world: SimpleNamespace) -> None:
+    """The leaves review's S3: the route walks every built-in role, administrative ones included, so each listed work is checked
+    against the role's own bundle, both ways: a role is listed with exactly the works its rights hold, and one holding none of the
+    three (the administrator, the Rule author) is not listed. The role's rights alone decide, never the unit or the reader."""
+    got = await ask(world.store, ENGINEER)
+    assert got.status_code == 200, got.text
+    listed = {r["role"]: r["works"] for r in got.json()["roles"]}
+    right_of = {"load": Right.EDIT_PIPELINES, "cases": Right.WORK_CASES, "reports": Right.READ_REPORTS}
+    expected = {
+        role: works
+        for role, rights in ROLE_RIGHTS.items()
+        if (works := [w for w, r in right_of.items() if r in rights])
+    }
+    assert listed == expected
+    assert "osprey-admin" not in listed and "rule_author" not in listed
+    assert set(listed) == {"analyst", "data_engineer", "reports_viewer"}
 
 
 async def test_another_units_dataset_is_answered_as_none_byte_for_byte(
