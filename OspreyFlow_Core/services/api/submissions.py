@@ -71,10 +71,12 @@ class SubmissionEvent:
     words: str | None = None
 
 
-#: The owner's Q2 (B3's R94 draft): may the old promotion flow still take an item drawn after
-#: submitted data began? As built, (b): yes, until FC8 to FC11 replace that flow. The one switch the
-#: owner's ruling sets; `promotable` is the one check that reads it (the FS1 review, M2).
-NEW_ITEMS_MAY_BE_PROMOTED = True
+#: The owner's Q2 (B3's R94 draft), ruled as R127 (6 December 2026): the old promotion flow no
+#: longer takes an item drawn after submitted data began, which reaches a dataset by Verify and
+#: Merge; what was in flight keeps it (an item the migration made, and a promotion already
+#: recorded, which is decided as before: the switch is asked when a load is recorded). The one
+#: switch; `promotable` is the one check that reads it (the FS1 review, M2).
+NEW_ITEMS_MAY_BE_PROMOTED = False
 
 
 def promotable(held: Submission | None) -> bool:

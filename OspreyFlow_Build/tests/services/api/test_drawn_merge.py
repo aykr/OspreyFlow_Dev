@@ -44,7 +44,7 @@ from schemas.dataset_model import HomeCase
 from schemas.domain import SAME_AS, Principal, ProvenanceState
 
 from .test_boards import GRADE, PEOPLE, UNIT, _as, _item, _loaded
-from .test_promotions import HOME, pw, world  # noqa: F401  (the fixtures)
+from .test_promotions import HOME, _InFlight, pw, world  # noqa: F401  (the fixtures)
 
 PEOPLE.update(
     {
@@ -425,10 +425,11 @@ def test_a_drawn_merge_moves_what_it_loads_to_merged_and_nothing_else(
     mw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """M2 (the FS1 review), for `merge_datasets`: a drawn dataset's merge is a load, so each item
-    it writes is *Merged* by it and leaves the merge queue; an item left unticked stays as it was."""
+    it writes is *Merged* by it and leaves the merge queue; an item left unticked stays as it was.
+    Since R127 (Q2) the merge takes only what was in flight, so the items are the migration's."""
     from services.api.app import app
 
-    subs = InMemorySubmissionStore()
+    subs = _InFlight()
     monkeypatch.setattr(app.state, "submissions", subs, raising=False)
     drawn = _three(mw)
     left = _draw(mw, label="Unticked", source_note="Seen once")

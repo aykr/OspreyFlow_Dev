@@ -80,8 +80,21 @@ PEOPLE.update(
 )
 
 
+class _InFlight(InMemorySubmissionStore):
+    """The old flow's world since R127 (Q2): the old promotion route serves only what was in flight
+    when submitted data began, so every item drawn in these tests is made as the migration made the
+    items held then (`migrated`). A test about the closed route sets a plain store of its own
+    (`test_r127_q2_the_old_route_is_closed_to_an_item_drawn_after_fs1_and_open_to_one_in_flight`)."""
+
+    async def add(self, item_id: str, *, case_id: str, dataset_id: str, by: str) -> Any:
+        made = await super().add(item_id, case_id=case_id, dataset_id=dataset_id, by=by)
+        self.items[item_id] = replace(made, migrated=True)
+        return self.items[item_id]
+
+
 @pytest.fixture
 def pw(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:  # noqa: F811
+    monkeypatch.setattr(app.state, "submissions", _InFlight(), raising=False)
     cases, datasets = world.cases, world.datasets
     cases.seed(HOME, {"dana": AccessLevel.AUTHOR, "erin": AccessLevel.AUTHOR,
                       "sam": AccessLevel.AUTHOR})  # fmt: skip
@@ -413,8 +426,9 @@ def test_an_approved_promotion_takes_its_items_out_of_the_merge_queue(
 ) -> None:
     """M2 (the FS1 review): the old flow's load moves each item it writes to *Merged*, so the merge
     queue no longer holds it and FC11's merge cannot load it twice. A drawn dataset's merge is a
-    promotion (trigger `drawn_merge`) and commits by the same step."""
-    subs = InMemorySubmissionStore()
+    promotion (trigger `drawn_merge`) and commits by the same step. Since R127 (Q2) the old flow
+    takes only what was in flight, so the items are the migration's (`_InFlight`)."""
+    subs = _InFlight()
     monkeypatch.setattr(app.state, "submissions", subs, raising=False)
     _policy(pw, "second_person_reviews")
     board, made, link_item, _ = _drawn()
@@ -466,7 +480,8 @@ def test_r127_q2_the_old_route_is_closed_to_an_item_drawn_after_fs1_and_open_to_
     after FS1, which reaches a dataset by Verify and Merge, and stay open for what was already in
     flight. As ruled, with no switch set by the test: an item drawn now is refused in words and
     nothing is written; one held before submitted data began (the migration's) still goes; and a
-    promotion already awaiting review when the routes closed is decided, and committed, as before."""
+    promotion already awaiting review when the routes closed is decided, and committed, as
+    before."""
     from services.api import submissions as submissions_module
 
     subs = InMemorySubmissionStore()
@@ -477,7 +492,8 @@ def test_r127_q2_the_old_route_is_closed_to_an_item_drawn_after_fs1_and_open_to_
     refused = _promote(board, made["item_id"])
     assert refused.status_code == 409, refused.text
     assert refused.json()["error"] == "submit_instead"
-    assert pw.graph.node(made["element_id"]).datasets == [pw.items.items[made["item_id"]].dataset_id]
+    layer = pw.items.items[made["item_id"]].dataset_id
+    assert pw.graph.node(made["element_id"]).datasets == [layer]
 
     # In flight: an item held before submitted data began still goes by the old route.
     subs.items[made["item_id"]] = replace(subs.items[made["item_id"]], migrated=True)
