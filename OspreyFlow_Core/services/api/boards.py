@@ -1132,6 +1132,24 @@ class Boards:
         await self._register(item, None)
         return DrawnItemMade(element_id=edge_id, item_id=item.item_id)
 
+    async def _no_verified_picture(
+        self, case_id: str, subject: BoardItem, principal: Principal
+    ) -> None:
+        """R94 (the FS1 recheck, S-A): a new picture supersedes the node's picture, so a *Verified*
+        one is not replaced until it is sent back, as an edit is refused (`_not_while_verified`).
+        Asked before the file is kept."""
+        if self.submissions is None:
+            return
+        current = await self._current_picture(case_id, subject.element_id, principal)
+        shown = await self.items.by_element(case_id, current) if current is not None else None
+        if shown is not None and (held := await self.submissions.get(shown.item_id)):
+            if held.state == "verified":
+                raise DrawingRefused(
+                    "sent_back_first",
+                    "this node's picture has been verified: ask for it to be sent back before "
+                    "replacing it",
+                )
+
     async def _current_picture(
         self, case_id: str, subject: str, principal: Principal
     ) -> str | None:
@@ -1176,6 +1194,7 @@ class Boards:
                 status=422,
             )  # fmt: skip
         subject = await self._picture_subject(board, node_id, principal)
+        await self._no_verified_picture(board.case_id, subject, principal)
         self.check_marking(marking, await self.ceiling(board.case_id), principal)
         into = await self.into(board.case_id)
         ref = reference_for(data, content_type)
@@ -1230,6 +1249,7 @@ class Boards:
         (ADR-127 Amendment 27: a picture is never left unaudited). A Document whose stored file
         is not of a picture type is refused, whatever its `media_kind` says (SE9g)."""
         subject = await self._picture_subject(board, node_id, principal)
+        await self._no_verified_picture(board.case_id, subject, principal)
         found = await self.graph.get_nodes([given.document_id], principal)
         if (
             not found

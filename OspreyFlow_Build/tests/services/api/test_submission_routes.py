@@ -184,6 +184,12 @@ def test_a_verified_picture_is_not_replaced_until_it_is_sent_back(
     files = dict(world.media.files)
     _sent_back_first(_picture(board, node["element_id"], b"second"))
     assert world.media.files == files
+    # Choosing a picture the case holds supersedes it too.
+    chosen = _as("alice").post(
+        f"/v1/investigations/{K}/boards/{board}/nodes/{node['element_id']}/picture",
+        json={"document_id": "img-1", "marking": "OFFICIAL"},
+    )
+    _sent_back_first(chosen)
     back = _as("bob").post(
         f"/v1/investigations/{K}/submissions/{picture}/reject", json={"reason": "Wrong man"}
     )
