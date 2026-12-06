@@ -37,6 +37,12 @@ CASE_READ = re.compile(
 NOT_LOAD_DATA = {
     "views/savedViewWords.ts": "a case page's words, reached through the frame's shared `viewOverCap.ts`",
 }
+#: Reads inside a Load data module that are a case's name shown as words, never a case reached: each held to its exact hits, so a
+#: second read in the same module is caught. FC15 part 1's One item: an item history entry names the case a correction was made in
+#: (FC4's route, `case`, a name), which the history line says and never links to or asks of.
+NAMED_READS: dict[str, tuple[list[str], str]] = {
+    "views/provenanceWords.ts": (['["case"]'], "an item history entry's `case`, the name of the case a correction was made in, said as words"),
+}
 
 
 def load_data_modules(server: pathlib.Path = SERVER) -> list[pathlib.Path]:
@@ -68,6 +74,8 @@ def case_reads(
         if name in NOT_LOAD_DATA:
             continue
         hits = CASE_READ.findall(path.read_text())
+        if name in NAMED_READS and hits == NAMED_READS[name][0]:
+            continue
         if hits:
             found[name] = hits
     return found
@@ -125,3 +133,26 @@ def test_the_guard_finds_a_case_read_in_a_load_data_module(
     )
     found = case_reads(load_data_modules(server), server)
     assert set(found) == {"runsAgain.ts", "views/again.ts"}
+
+
+def test_a_named_read_is_held_to_its_count(tmp_path: pathlib.Path) -> None:
+    """Rule 15: the named read in `views/provenanceWords.ts` passes alone, and a second case read planted in the same module is
+    caught, as is the same read in any other module."""
+    server = tmp_path / "server"
+    (server / "views").mkdir(parents=True)
+    (server / "studio.ts").write_text('import { w } from "./views/provenanceWords.js";\nexport async function loadFrame() {}\n')
+    words = server / "views" / "provenanceWords.ts"
+    words.write_text('const caseName = e["case"];\n')
+    assert case_reads(load_data_modules(server), server) == {}
+    words.write_text('const caseName = e["case"];\nconst again = r["case"];\n')
+    assert case_reads(load_data_modules(server), server) == {"views/provenanceWords.ts": ['["case"]', '["case"]']}
+    words.write_text('const caseName = e["case"];\n')
+    (server / "studio.ts").write_text('import { w } from "./views/provenanceWords.js";\nexport async function loadFrame() {}\nconst c = q["case"];\n')
+    assert case_reads(load_data_modules(server), server) == {"studio.ts": ['["case"]']}
+
+
+def test_the_named_reads_are_real() -> None:
+    reached = {p.resolve().relative_to(SERVER.resolve()).as_posix(): p for p in load_data_modules()}
+    for name, (hits, _) in NAMED_READS.items():
+        assert name in reached, name
+        assert CASE_READ.findall(reached[name].read_text()) == hits, name
