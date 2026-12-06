@@ -111,6 +111,15 @@ async def test_the_flag_is_the_callers_own_and_a_body_naming_another_marks_only_
     assert [r["person_id"] for r in rows] == [ANALYST.id]
 
 
+async def test_the_persons_own_me_says_whether_they_have_seen_it(world: SimpleNamespace) -> None:
+    """`GET /v1/me` carries the flag (`welcome_seen`), so the home page sends a first sign-in to the Welcome page with no read
+    of its own; the person's own, never another's."""
+    assert (await call(world, ANALYST, "GET", "/v1/me")).json()["welcome_seen"] is False
+    await call(world, ANALYST, "POST", MARK)
+    assert (await call(world, ANALYST, "GET", "/v1/me")).json()["welcome_seen"] is True
+    assert (await call(world, ENGINEER, "GET", "/v1/me")).json()["welcome_seen"] is False
+
+
 @pytest.mark.parametrize(
     "roles",
     [
