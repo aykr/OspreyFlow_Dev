@@ -2261,6 +2261,8 @@ Each right, in plain words:
 | `propose_link_type` | Propose a new type of link. |
 | `draw_on_boards` | Draw on a case's boards. |
 | `promote_to_dataset` | Propose a drawn item for the dataset. |
+| `submit_data` | Submit what they add on a board, for others to check. |
+| `verify_submitted` | Check another person's submitted data, with a comment, or send it back with a reason. |
 | `propose_types` | Propose a new entity type. |
 | `read_alert_queue` | See the alerts in a case's queue. |
 | `triage_alerts` | Claim, close and hand back alerts. |
@@ -2284,6 +2286,7 @@ Each right, in plain words:
 | `review_promotions` | Review items proposed for a dataset. |
 | `accept_types` | Accept a proposed type into a domain model. |
 | `merge_datasets` | Merge a drawn dataset into another. |
+| `merge_submitted` | Merge checked data into its dataset, or send it back with a reason. |
 | `read_reports` | Read a case's figures and the dashboards. |
 | `read_report_feed` | Download a case's figures for a dashboard. |
 | `read_data_feeds` | See the data feeds a case's pipelines send. |
@@ -3354,6 +3357,6 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `resources.graph_heap_gib` | int or none | none | Overrides the graph store's heap (-Xmx), in GiB; at most 31. |
 | `resources.search_heap_gib` | float or none | none | Overrides OpenSearch's heap (-Xms and -Xmx), in GiB. |
 | `resources.postgres_shared_buffers_gib` | float or none | none | Overrides PostgreSQL's shared_buffers, in GiB. |
-| `resources.postgres_max_connections` | int or none | none | Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (660), from the pools the product's services open. Not less than 420, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run. |
+| `resources.postgres_max_connections` | int or none | none | Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (700), from the pools the product's services open. Not less than 440, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run. |
 | `resources.gpu` | `none` \| `nvidia` | `none` | The local engine runs on the CPU. nvidia: the ollama service reserves every NVIDIA GPU, and the extraction model is qwen2.5:14b-instruct unless models.extraction names one. The NVIDIA driver and Container Toolkit are the administrator's to install. |
 <!-- options:end -->

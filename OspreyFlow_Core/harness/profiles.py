@@ -207,7 +207,11 @@ def store_memory(resources: ResourcesConfig) -> StoreMemory:
 #: Conduit by `tests/harness/test_postgres_connections.py` (every `asyncpg.create_pool` it makes,
 #: two stores opened twice included), with Entra ID's people store (opened only when Entra is
 #: configured) added: 48 pools, 201 and 4, on 13 November 2026; the test fails past this.
-CONDUIT_POOL_CEILING = 220
+#: **6 December 2026 (land-f1 round 2, CI run 47668921822):** 221 and 4, past 220, once F1 added
+#: FS1's submission store (4) and FS5's case purpose store (5); raised to 240, the same room
+#: (15) over the measured 225 as 220 had over 205. The pools are left as they are (Amendment 43
+#: decision 3).
+CONDUIT_POOL_CEILING = 240
 #: Conduits allowed at their ceiling at once: the one a deployment runs, and a second (a replica,
 #: or a worker opening the same stores; a restart's old and new processes overlapping).
 CONDUITS_ALLOWED = 2
@@ -232,7 +236,7 @@ POSTGRES_MAX_CONNECTIONS = (
     + SUPERSET_AND_REPORT_SYNC_MAX
     + OPERATOR_RESERVE
 )
-#: ADR-114 Amendment 49: the least `resources.postgres_max_connections` may be set to, 420: the same
+#: ADR-114 Amendment 49: the least `resources.postgres_max_connections` may be set to, 440: the same
 #: sum with **one** Conduit at its ceiling instead of `CONDUITS_ALLOWED`. Below it a single Conduit,
 #: with the other clients and the reserve, cannot all be connected at once. Computed from the
 #: constants above, so a change to a pool changes the floor (the setting's refusal and its words
