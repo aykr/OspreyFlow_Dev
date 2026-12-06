@@ -1,0 +1,293 @@
+"""The dossiers as each reader reads them, and as each person changes them (FS2; R96, R97; the draft
+ADR-128 Amendment 7, Decision 2; rule 3; rule 4: every read path here has its access case).
+
+The store decides in its query who reads a dossier (`test_dossier_store.py`); this suite proves the
+service on top of it, with the graph read as the reader as its second line. The fake graph refuses
+what the adapter refuses (rule 15): a node whose handling the reader may not view is not there, for
+`get_node` and `get_nodes` alike, and a superseded node only through `include_superseded`.
+
+Each invariant and the case that fails without it:
+- a reader not shown every item a dossier has cited is not shown the dossier at all: not listed,
+  not readable, no title for FS5's questions
+  (`test_a_reader_not_shown_every_item_is_not_shown_the_dossier`);
+- an item reclassified since it was cited hides the dossier too, though its stored handling would
+  pass the query (`test_an_item_reclassified_since_hides_the_dossier`);
+- a cited dossier the reader may not read is left out entirely: no entry, no count, no marking
+  (`test_a_cited_dossier_the_reader_cannot_read_is_left_out`);
+- the marking is the highest of everything shown, a cited dossier's own marking included
+  (`test_the_marking_is_the_highest_of_what_it_cites`);
+- a cited dossier changed since its pin says so, and nothing moves the pin but the person
+  (`test_a_newer_version_of_a_cited_dossier_is_said`);
+- an item is read as its adder: one they may not see is refused as one that is not there, and its
+  handling is the one the graph gave them (`test_an_item_is_read_as_its_adder`);
+- a dossier cited must be one the person may read (`test_citing_a_dossier_you_cannot_read_is_refused`);
+- each version says what changed, naming only what this reader is shown
+  (`test_each_version_says_what_changed_to_this_reader`);
+- compare sets a version beside now, row by row (`test_compare_sets_a_version_beside_now`);
+- FS5's questions resolve their dossiers here, an assessment folded keeping its id
+  (`test_the_case_purpose_resolves_dossiers_here`);
+- a question named must be one of this case's (`test_a_dossier_addresses_only_this_cases_question`).
+
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+import pytest
+from services.api.case_purpose import InMemoryCasePurposes, with_question_added
+from services.api.dossier_service import DossierService
+from services.api.dossiers import (
+    CitedDossierNotFoundError,
+    DossierNotFoundError,
+    InMemoryDossiers,
+    ItemNotFoundError,
+    QuestionNotInCaseError,
+    content_from_judgement,
+)
+
+from ontology.handling import load_uk_le_scheme, principal_may_view
+from ontology.yardstick import load_phia_yardstick
+from schemas.domain import (
+    AuditStub,
+    Handling,
+    Judgement,
+    Node,
+    Principal,
+    Provenance,
+    ProvenanceState,
+)
+
+SCHEME = load_uk_le_scheme()
+NOW = datetime(2026, 12, 6, 13, 0, tzinfo=UTC)
+CASE = "case-fenwick"
+PRIYA = Principal(id="acct-priya", clearance="SECRET", org_unit="unit-1")
+OFFICIAL_READER = Principal(id="acct-olu", clearance="OFFICIAL", org_unit="unit-1")
+
+
+def _node(node_id: str, name: str, classification: str = "OFFICIAL", type_: str = "Person") -> Node:
+    return Node(
+        id=node_id,
+        type=type_,
+        properties={"name": name},
+        provenance=Provenance(state=ProvenanceState.ASSERTED, sources=[], first_seen=NOW),
+        handling=Handling(classification=classification, handling_code="P", originator="unit-1",
+                          owning_unit="unit-1"),  # fmt: skip
+        audit=AuditStub(created_at=NOW, created_by="seed"),
+    )
+
+
+class _Graph:
+    """Refuses as the adapter does: a node is there for a principal only when they may view its
+    handling; a superseded one only through `include_superseded`, which lifts nothing else."""
+
+    def __init__(self, *nodes: Node, superseded: dict[str, str] | None = None) -> None:
+        self.nodes = {n.id: n for n in nodes}
+        self.superseded = superseded or {}
+
+    def _sees(self, node: Node, who: Principal) -> bool:
+        return principal_may_view(node.handling, who, SCHEME)
+
+    async def get_node(self, node_id: str, principal: Principal, *, include_superseded: bool = False) -> Node | None:
+        node = self.nodes.get(node_id)
+        if node is None or not self._sees(node, principal):
+            return None
+        if node_id in self.superseded and not include_superseded:
+            return None
+        if node_id in self.superseded:
+            return node.model_copy(update={"audit": node.audit.model_copy(update={"superseded_by": self.superseded[node_id]})})
+        return node
+
+    async def get_nodes(self, node_ids: Sequence[str], principal: Principal) -> list[Node]:
+        return [n for i in node_ids if (n := await self.get_node(i, principal)) is not None]
+
+
+VANCE = _node("node-vance", "Vance, Ryan")
+HANDSET = _node("node-handset", "Seized handset", type_="Device")
+FAIRLOP = _node("node-fairlop", "Fairlop, Dominic")
+SECRET_SOURCE = _node("node-source", "Source 41", classification="SECRET")
+
+
+def _service(graph: _Graph, purposes: InMemoryCasePurposes | None = None) -> DossierService:
+    ids = iter(f"id-{n:03d}" for n in range(1000))
+    return DossierService(
+        InMemoryDossiers(), graph, SCHEME, load_phia_yardstick().labels(),
+        purposes=purposes or InMemoryCasePurposes(), now=lambda: NOW, new_id=lambda: next(ids),
+    )  # fmt: skip
+
+
+async def test_a_reader_not_shown_every_item_is_not_shown_the_dossier() -> None:
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    open_one = await service.start(CASE, PRIYA, "Vance runs the supply")
+    await service.add_item(CASE, open_one.id, PRIYA, "node-vance", "for", "Found in his cell.")
+    hidden = await service.start(CASE, PRIYA, "A source names the supplier")
+    await service.add_item(CASE, hidden.id, PRIYA, "node-source", "for", "")
+    # Taking the secret item out leaves it in version 2, so the dossier stays hidden.
+    read = await service.read(CASE, hidden.id, PRIYA)
+    await service.take_out(CASE, hidden.id, PRIYA, read.entries[0].id)
+
+    assert [d.id for d in await service.list(CASE, OFFICIAL_READER)] == [open_one.id]
+    assert {d.id for d in await service.list(CASE, PRIYA)} == {open_one.id, hidden.id}
+    with pytest.raises(DossierNotFoundError):
+        await service.read(CASE, hidden.id, OFFICIAL_READER)
+    with pytest.raises(DossierNotFoundError):
+        await service.history(CASE, hidden.id, OFFICIAL_READER)
+    assert await service.title(CASE, hidden.id, OFFICIAL_READER) is None
+    assert await service.title(CASE, hidden.id, PRIYA) == "A source names the supplier"
+    assert await service.title("another-case", open_one.id, PRIYA) is None
+
+
+async def test_an_item_reclassified_since_hides_the_dossier() -> None:
+    graph = _Graph(VANCE)
+    service = _service(graph)
+    dossier = await service.start(CASE, PRIYA, "Vance runs the supply")
+    await service.add_item(CASE, dossier.id, PRIYA, "node-vance", "for", "")
+    graph.nodes["node-vance"] = _node("node-vance", "Vance, Ryan", classification="SECRET")
+    assert await service.list(CASE, OFFICIAL_READER) == []
+    with pytest.raises(DossierNotFoundError):
+        await service.read(CASE, dossier.id, OFFICIAL_READER)
+
+
+async def test_a_cited_dossier_the_reader_cannot_read_is_left_out() -> None:
+    service = _service(_Graph(VANCE, HANDSET, SECRET_SOURCE))
+    inner = await service.start(CASE, PRIYA, "A source names the supplier")
+    await service.add_item(CASE, inner.id, PRIYA, "node-source", "for", "")
+    outer = await service.start(CASE, PRIYA, "A family network organises the throw-overs")
+    await service.add_item(CASE, outer.id, PRIYA, "node-vance", "for", "")
+    await service.add_item(CASE, outer.id, PRIYA, "node-handset", "against", "")
+    await service.cite(CASE, outer.id, PRIYA, inner.id, 2, "for", "The source says so.")
+
+    seen = await service.read(CASE, outer.id, OFFICIAL_READER)
+    assert [(e.kind, e.title) for e in seen.entries] == [("item", "Vance, Ryan"), ("item", "Seized handset")]
+    assert inner.id not in seen.model_dump_json()
+    (row,) = await service.list(CASE, OFFICIAL_READER)
+    assert (row.for_count, row.against_count) == (1, 1)
+    assert seen.marking == "OFFICIAL"
+
+    full = await service.read(CASE, outer.id, PRIYA)
+    assert [(e.kind, e.title) for e in full.entries][-1] == ("dossier", "A source names the supplier")
+    (row,) = [r for r in await service.list(CASE, PRIYA) if r.id == outer.id]
+    assert (row.for_count, row.against_count) == (2, 1)
+
+
+async def test_the_marking_is_the_highest_of_what_it_cites() -> None:
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    inner = await service.start(CASE, PRIYA, "A source names the supplier")
+    await service.add_item(CASE, inner.id, PRIYA, "node-source", "for", "")
+    outer = await service.start(CASE, PRIYA, "Vance runs the supply")
+    await service.add_item(CASE, outer.id, PRIYA, "node-vance", "for", "")
+    assert (await service.read(CASE, outer.id, PRIYA)).marking == "OFFICIAL"
+    await service.cite(CASE, outer.id, PRIYA, inner.id, 2, "for", "")
+    read = await service.read(CASE, outer.id, PRIYA)
+    assert read.marking == "SECRET"
+    assert [e.marking for e in read.entries] == ["OFFICIAL", "SECRET"]
+    empty = await service.start(CASE, PRIYA, "Cites nothing yet")
+    assert (await service.read(CASE, empty.id, PRIYA)).marking == SCHEME.classification[0]
+
+
+async def test_a_newer_version_of_a_cited_dossier_is_said() -> None:
+    service = _service(_Graph(VANCE, HANDSET))
+    inner = await service.start(CASE, PRIYA, "Vance has the handset")
+    outer = await service.start(CASE, PRIYA, "Vance runs the supply")
+    await service.cite(CASE, outer.id, PRIYA, inner.id, 1, "for", "")
+    await service.add_item(CASE, inner.id, PRIYA, "node-handset", "for", "")
+    (cited,) = (await service.read(CASE, outer.id, PRIYA)).entries
+    assert (cited.version, cited.latest_version) == (1, 2)
+    await service.use_version(CASE, outer.id, PRIYA, cited.id, 2)
+    (cited,) = (await service.read(CASE, outer.id, PRIYA)).entries
+    assert (cited.version, cited.latest_version) == (2, 2)
+
+
+async def test_an_item_is_read_as_its_adder() -> None:
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    dossier = await service.start(CASE, OFFICIAL_READER, "Vance runs the supply")
+    with pytest.raises(ItemNotFoundError):  # one not there for the adder, a 404
+        await service.add_item(CASE, dossier.id, OFFICIAL_READER, "node-source", "for", "")
+    with pytest.raises(ItemNotFoundError):
+        await service.add_item(CASE, dossier.id, OFFICIAL_READER, "node-nobody-holds", "for", "")
+    added = await service.add_item(CASE, dossier.id, OFFICIAL_READER, "node-vance", "for", "")
+    assert (added.entries[0].title, added.entries[0].detail, added.entries[0].marking) == (
+        "Vance, Ryan", "Person", "OFFICIAL",
+    )  # fmt: skip
+    stored = await service.store.latest(CASE, dossier.id)
+    assert stored is not None and stored.content.entries[0].handlings == [VANCE.handling]
+
+
+async def test_citing_a_dossier_you_cannot_read_is_refused() -> None:
+    service = _service(_Graph(VANCE, SECRET_SOURCE))
+    hidden = await service.start(CASE, PRIYA, "A source names the supplier")
+    await service.add_item(CASE, hidden.id, PRIYA, "node-source", "for", "")
+    mine = await service.start(CASE, OFFICIAL_READER, "Vance runs the supply")
+    with pytest.raises(CitedDossierNotFoundError):
+        await service.cite(CASE, mine.id, OFFICIAL_READER, hidden.id, 1, "for", "")
+    with pytest.raises(CitedDossierNotFoundError):
+        await service.cite(CASE, mine.id, OFFICIAL_READER, "no-such-dossier", 1, "for", "")
+
+
+async def test_each_version_says_what_changed_to_this_reader() -> None:
+    service = _service(_Graph(VANCE, FAIRLOP, SECRET_SOURCE))
+    inner = await service.start(CASE, PRIYA, "A source names the supplier")
+    await service.add_item(CASE, inner.id, PRIYA, "node-source", "for", "")
+    dossier = await service.start(CASE, PRIYA, "Vance runs the supply")
+    await service.add_item(CASE, dossier.id, PRIYA, "node-vance", "for", "")
+    await service.add_item(CASE, dossier.id, PRIYA, "node-fairlop", "against", "He may be the receiver.")
+    await service.add_gap(CASE, dossier.id, PRIYA, "No forensic report on the handset yet.")
+    await service.cite(CASE, dossier.id, PRIYA, inner.id, 2, "for", "")
+    await service.restore(CASE, dossier.id, PRIYA, 2)
+
+    def said(rows) -> list[tuple[int, list[str]]]:  # noqa: ANN001
+        return [(r.version, r.changes) for r in rows]
+
+    assert said(await service.history(CASE, dossier.id, PRIYA)) == [
+        (1, ["Started the dossier"]),
+        (2, ["Added Vance, Ryan as evidence for"]),
+        (3, ["Added Fairlop, Dominic as evidence against"]),
+        (4, ["Added a gap"]),
+        (5, ["Cited the dossier “A source names the supplier” as evidence for"]),
+        (6, ["Restored version 2"]),
+    ]
+    to_official = said(await service.history(CASE, dossier.id, OFFICIAL_READER))
+    assert to_official[4] == (5, ["Changed the dossier"])
+    assert "A source names" not in repr(to_official)
+
+
+async def test_compare_sets_a_version_beside_now() -> None:
+    service = _service(_Graph(VANCE, FAIRLOP))
+    dossier = await service.start(CASE, PRIYA, "Vance runs the supply")
+    await service.add_item(CASE, dossier.id, PRIYA, "node-vance", "for", "")
+    await service.add_item(CASE, dossier.id, PRIYA, "node-fairlop", "against", "")
+    rows = {r.label: r for r in await service.compare(CASE, dossier.id, PRIYA, 2)}
+    assert rows["Hypothesis"].then == rows["Hypothesis"].now == ["Vance runs the supply"]
+    assert not rows["Hypothesis"].changed
+    assert rows["Items"].then == ["For: Vance, Ryan"]
+    assert rows["Items"].now == ["For: Vance, Ryan", "Against: Fairlop, Dominic"]
+    assert rows["Items"].changed
+    assert rows["Conclusion"].now == ["None"]
+    with pytest.raises(LookupError):
+        await service.compare(CASE, dossier.id, PRIYA, 9)
+
+
+async def test_the_case_purpose_resolves_dossiers_here() -> None:
+    service = _service(_Graph(VANCE))
+    judgement = Judgement(
+        id="judgement-0001", investigation_id=CASE, statement="Vance runs the supply",
+        probability_band="likely", supporting=["node-vance"], author=PRIYA.id, created_at=NOW,
+    )  # fmt: skip
+    assert await service.fold(judgement) is True
+    assert await service.title(CASE, "judgement-0001", OFFICIAL_READER) == "Vance runs the supply"
+    assert content_from_judgement(judgement).entries[0].ref == "node-vance"
+
+
+async def test_a_dossier_addresses_only_this_cases_question() -> None:
+    purposes = InMemoryCasePurposes()
+    await purposes.update(CASE, lambda p: with_question_added(p, "q-1", "Who orchestrates?", PRIYA.id, NOW))
+    await purposes.update("other", lambda p: with_question_added(p, "q-9", "Elsewhere?", PRIYA.id, NOW))
+    service = _service(_Graph(), purposes)
+    made = await service.start(CASE, PRIYA, "Vance runs the supply", question_id="q-1")
+    assert made.question_id == "q-1"
+    with pytest.raises(QuestionNotInCaseError):
+        await service.start(CASE, PRIYA, "Elsewhere", question_id="q-9")
+    with pytest.raises(QuestionNotInCaseError):
+        await service.set_question(CASE, made.id, PRIYA, "q-9")
