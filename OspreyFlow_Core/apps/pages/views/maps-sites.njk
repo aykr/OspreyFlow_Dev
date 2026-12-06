@@ -5,6 +5,7 @@
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
 {% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/backLink.njk" import backLink %}
 {% from "ui/fileUpload.njk" import fileUpload %}
 {% from "ui/imageButton.njk" import imageButton %}
 {% from "ui/notification.njk" import notification %}
@@ -53,14 +54,15 @@
 <p>{{ mw.sitesLede }}</p>
 {% if view.says %}<p>{{ view.says }}</p>{% endif %}
 {% if view.sites and view.sites.length %}{% set rows = [] %}{% for s in view.sites %}{% set nameCell %}<a href="{{ s.href }}">{{ s.label }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: s.marking }, { text: s.plan }]), rows) %}{% endfor %}
-<div id="site-plans">{{ table({ caption: mw.sitesHeading, head: [{ text: mw.headers.site }, { text: mw.headers.marking }, { text: mw.headers.plan }], rows: rows, firstCellIsHeader: true }) }}</div>{% endif %}
+<div id="site-plans">{#- No caption: the "Sites" heading just above names the table, as the prototype draws it. -#}
+{{ table({ head: [{ text: mw.headers.site }, { text: mw.headers.marking }, { text: mw.headers.plan }], rows: rows, firstCellIsHeader: true }) }}</div>{% endif %}
 {% if view.addHref %}{{ button({ text: mw.add, href: view.addHref }) }}{% endif %}
 {% if view.needsEdit %}<p>{{ view.needsEdit }}</p>{% endif %}
 <p class="maps-note">{{ mw.clearance }}</p>
 {% endif %}
 
 {% elif view.kind == "add" %}
-<p class="maps-back"><a href="{{ view.toSites }}">{{ aw.toSites }}</a></p>
+{{ backLink({ href: view.toSites, text: aw.toSites }) }}
 <h2>{{ aw.title }}</h2>
 <ol class="maps-steps" aria-label="{{ aw.stepsLabel }}">
 {% for s in view.steps %}<li class="maps-steps__step maps-steps__step--{{ s.state }}"{% if s.state == "current" %} aria-current="step"{% endif %}>{{ s.text }}</li>
@@ -72,7 +74,7 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <input type="hidden" name="action" value="named">
-{{ textField({ id: "site-label", name: "label", label: aw.name, value: view.typed.label, error: view.fieldErrors.label or false }) }}
+{{ textField({ id: "site-label", name: "label", label: aw.name, value: view.typed.label, width: "medium", error: view.fieldErrors.label or false }) }}
 {% set items = [] %}{% for m in view.markings %}{% set items = (items.push({ value: m, text: m, checked: m == view.typed.marking }), items) %}{% endfor %}
 {{ radios({ id: "site-marking", name: "marking", legend: aw.marking, hint: aw.markingHint, items: items, error: view.fieldErrors.marking or false }) }}
 {{ button({ text: aw.continue, attributes: { "data-site": "named" } }) }}

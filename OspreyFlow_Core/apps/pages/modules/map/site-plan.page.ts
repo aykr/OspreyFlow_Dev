@@ -64,6 +64,8 @@ const ELEMENTS = {
 } as const;
 
 const MAP_HEIGHT_PX = 480;
+/** Add a site's maps sit beside the plan, at about its height (B2 FE8). */
+const STEP_MAP_HEIGHT_PX = 320;
 /** The points a site is placed by (step 3), and how a place on the map is written into a point's field. */
 const POINT_COUNT = 3;
 const DECIMALS = 6;
@@ -232,7 +234,7 @@ async function startPin(data: PinData): Promise<void> {
   const status = document.getElementById(ids.status);
   if (!region || !container || !status) return;
   region.hidden = false;
-  setMapHeight(container, MAP_HEIGHT_PX);
+  setMapHeight(container, STEP_MAP_HEIGHT_PX);
   const header = data.basemap ? await basemapHeader(data.basemap) : undefined;
   try {
     const handle = mountMap(container, pinStyle(data, window.location.origin, header !== undefined), { workerUrl: data.worker });
@@ -303,7 +305,7 @@ async function start(): Promise<void> {
   const status = document.getElementById(ids.status);
   if (!region || !container || !status) return;
   region.hidden = false;
-  setMapHeight(container, MAP_HEIGHT_PX);
+  setMapHeight(container, data.page === "site-check" ? STEP_MAP_HEIGHT_PX : MAP_HEIGHT_PX);
   const header = data.basemap ? await basemapHeader(data.basemap) : undefined;
   try {
     const handle = mountMap(container, styleOf(data, window.location.origin, header !== undefined), { workerUrl: data.worker });

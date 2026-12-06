@@ -30,7 +30,6 @@
 .maps-note { margin-top: var(--sp-16); }
 
 /* Add a site: the back link, then the four steps as a bar, done in green, the current one in the accent and bold, the rest grey. */
-.maps-back { margin: 0 0 var(--sp-16); font-size: var(--fs-16); }
 .maps-steps { display: flex; flex-wrap: wrap; list-style: none; margin: 0 0 var(--sp-24); padding: 0; font-size: var(--fs-16); }
 .maps-steps__step { margin: 0; padding: var(--sp-8) var(--sp-12) var(--sp-4); border-bottom: 4px solid var(--border-strong); }
 .maps-steps__step--done { border-bottom-color: var(--success); }
@@ -40,7 +39,9 @@
 .maps-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-16); margin: 0 0 var(--sp-24); }
 .maps-pair__heading { margin: 0 0 var(--sp-4); font-size: var(--fs-19); }
 .maps-pair__side input[type="image"] { display: block; max-width: 100%; height: auto; border: 1px solid var(--border-strong); }
-.maps-pair__map { height: 20rem; border: 1px solid var(--border-strong); }
+/* The steps' maps (scripts on): the module sets the canvas's height; the region holds it and the lines below it. */
+.maps-pair__map { border: 0; }
+.maps-pair__canvas { border: 1px solid var(--border-strong); }
 .maps-point { margin: 0 0 var(--sp-16); padding: var(--sp-8) var(--sp-16) 0; border: 1px solid var(--border); }
 .maps-point__legend { padding: 0 var(--sp-4); font-weight: 700; }
 .maps-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-16); }
