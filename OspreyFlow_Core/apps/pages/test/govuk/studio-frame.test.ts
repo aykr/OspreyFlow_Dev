@@ -65,7 +65,8 @@ function leavesOf(html: string): { heading: string; items: { text: string; href:
     heading,
     items: [...(lists[i] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => {
       const li = m[1] as string;
-      return { text: textOf(li).trim(), href: /href="([^"]*)"/.exec(li)?.[1]?.replace(/&amp;/g, "&") ?? null, current: /aria-current="page"/.test(li) };
+      // A leaf's name, without the ↗ some carry (SF17).
+      return { text: textOf(li).replace(" ↗", "").trim(), href: /href="([^"]*)"/.exec(li)?.[1]?.replace(/&amp;/g, "&") ?? null, current: /aria-current="page"/.test(li) };
     }),
   }));
 }
@@ -301,6 +302,44 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(textOf((await w.get(`/studio?dataset=${DATASET}`)).text).replace(/&#39;/g, "'")).toContain(
       "Your unit's datasets. Load data works on a dataset directly, not through a case.",
     );
+  });
+
+  it("SF14: the heading is the page's own title, and the bar says Load data › the dataset, Load data a link on the same dataset (FE9)", async () => {
+    const w = await make();
+    const runs = (await w.get(`/studio/runs?dataset=${DATASET}`)).text;
+    expect(textOf(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(runs)?.[1] ?? "").trim()).toBe("Runs");
+    const where = /<p class="app-context-bar__where">([\s\S]*?)<\/p>/.exec(runs)?.[1] ?? "";
+    expect(where).toMatch(/<a href="\/studio[^"]*">Load data<\/a>/);
+    // The bar says "Load data › {dataset}"; a screen reader hears a comma between the crumbs (the bar's hidden ", ").
+    expect(textOf(where).replace(/\s+/g, " ")).toContain(`Load data › , ${DATASET_NAME}`);
+    // The frame alone is Load data itself.
+    const frame = (await w.get(`/studio?dataset=${DATASET}`)).text;
+    expect(textOf(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(frame)?.[1] ?? "").trim()).toBe("Load data");
+  });
+
+  it("SF15: the strip is the window's width under the bar, before the main landmark, its title first (FE9)", async () => {
+    const w = await make();
+    const html = (await w.get(`/studio/runs?dataset=${DATASET}`)).text;
+    const strip = html.indexOf('aria-label="Load data, in order"');
+    expect(strip).toBeGreaterThan(html.indexOf('aria-label="Where you are"'));
+    expect(strip).toBeLessThan(html.indexOf("<main"));
+  });
+
+  it("SF16: no words name the five tabs that are gone: no Model tab, no 1 Model, no Pipelines tab (FE9)", async () => {
+    const w = await make();
+    for (const path of [`/studio?dataset=${DATASET}`, `/studio/runs?dataset=${DATASET}`, `/studio/dataset-map?dataset=${DATASET}`]) {
+      const said = textOf((await w.get(path)).text);
+      expect(said, path).not.toMatch(/Model tab|\b1 Model\b|Pipelines tab|Runs tab|Sources tab/);
+    }
+  });
+
+  it("SF17: the leaves the prototype marks ↗ (the model, the dataset map, the pipeline editor) carry the mark, hidden from a screen reader (FE9)", async () => {
+    const w = await make(person(), { pages: ALL_PAGES });
+    const html = (await w.get(`/studio/runs?dataset=${DATASET}`)).text;
+    for (const leaf of ["The model: draft and make live", "The dataset map", "Pipeline editor"]) {
+      expect(html, leaf).toMatch(new RegExp(`>${leaf}<span aria-hidden="true"> ↗</span></a>`));
+    }
+    expect(html).not.toMatch(/>Sources<span aria-hidden="true"> ↗/);
   });
 
   it("SF8: the help is a GOV.UK details element in the page: it opens with no navigation and says the person's own roles and rights", async () => {
