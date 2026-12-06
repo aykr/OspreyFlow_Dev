@@ -43238,3 +43238,34 @@ download sizes, the developer stack), red first; `tests/test_model_names_check.p
 by its own plant; `tests/licence_check/`, its plants moved to the catalogue's and the literal pull line's shapes;
 `tests/harness/test_deployment_models.py`, `test_gpu_render.py` and the render's own tests, unchanged in what they
 hold.
+
+### ADR-135, Amendment 16 (6 December 2026) — Ask's own role: Ask the case and Ask to search on the deployment's Ask model, every hosted engine as before — ACCEPTED (the owner's R129; landing M step 2)
+
+*Reserved by the conductor, 6 December 2026, 23:37. The owner's R129: "Ask (and Ask to search) defaults to
+`granite4:micro`; extraction defaults to `granite4:tiny-h`. One catalogue, a default per job, set in the settings
+file." The design was approved by the conductor at 23:36.*
+
+**Why.** Ask the case and Ask to search call `ModelPort.extract`, which the router sent under the `extraction` role,
+whose local model it takes ahead of the model a caller names. So Ask could only ever run on the extraction model, and
+R129's two defaults could not both hold.
+
+**Decisions.**
+1. **A role of its own.** `ExtractionRequest.role` is `extraction` or `ask`; Ask the case and Ask to search send `ask`.
+   `models.ask` (in `osprey.yaml`, checked against the model catalogue, ADR-095 Amendment 3) names Ask's local model;
+   unnamed, it is the extraction model where `models.extraction` is named (so a file written before Ask had a model of
+   its own routes as it did), else the catalogue's default for Ask, or its GPU default on an NVIDIA GPU. The render
+   tells the Conduit (`OSPREY_ASK_MODEL`) and pulls and routes the model, once, where it is not the extraction model.
+2. **Hosted engines are as they were (decisions 1 to 5; ADR-136).** A hosted engine serves Ask with its `ask` model
+   where `models.providers[].roles` names one, else with its `extraction` model. Ask's default engine is
+   `models.defaults.ask` where named and usable, else extraction's. Egress is decided exactly as for extraction: the
+   handling code and the datasets, never the role.
+3. **Nothing an analyst or an administrator sees changes yet.** `ask` is not a shown role: the system status, the
+   engines offered and Admin › Models list the four roles as before, and Ask's refusals name the extraction model
+   while Ask runs on it. Admin › Models shows Ask's model of its own in landing M step 5.
+
+**Tests.** `tests/services/api/test_model_routing_ask.py` (Ask on the extraction model routes as extraction does; with
+a model of its own Ask reaches it and extraction does not; a hosted engine with no `ask` model serves Ask with its
+extraction model, one with an `ask` model with that, and egress is decided as now; the Conduit reads Ask's model and
+an engine's `ask` route), `test_questions.py` and `test_pattern_ask.py` (each sends the role; red with the callers
+planted back to none), and `tests/harness/test_deployment_models.py` (the setting, the render, the Conduit's
+environment, the refresh), each red first.
