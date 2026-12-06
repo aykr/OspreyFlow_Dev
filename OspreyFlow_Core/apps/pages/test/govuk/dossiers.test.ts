@@ -23,6 +23,7 @@
  *  - citing a dossier or adding an item not reachable by form                                          -> DO8
  *  - a saved result the reader may not read listed or counted, or a cited one not drawn as analysis   -> DO9
  *  - citing a saved result not reachable by form                                                       -> DO10
+ *  - a closed dossier not offering Publish and Reopen to whom may use them, or either not working by form -> DO11
  */
 import type { Express } from "express";
 import { JSDOM } from "jsdom";
@@ -335,5 +336,27 @@ describe("the case's Dossiers (FS2)", () => {
     expect(rowsOf(mainOf(cited.html), "Analysis cited (1)").map((r) => r[0])).toEqual(["Drops named by Source 41 1 items and 0 links matched"]);
     const alex = await open(await signedIn("alex"), `${PATH}&dossier=d-family&add=result`);
     expect(alex.text).not.toContain("Source 41");
+  });
+
+  it("DO11: a closed dossier shows its conclusion, and Publish this version and Reopen work by form alone (FS4, R98)", async () => {
+    const viewer = await open(await signedIn("olu"), `${PATH}&dossier=d-callum`);
+    expect(viewer.text).toContain("The phone places him elsewhere on two of the nights.");
+    expect(viewer.text).toContain("Confidence: Unlikely");
+    expect(viewer.text).toContain("Closed. Read-only.");
+    expect(viewer.text).not.toContain("Publish this version");
+    expect(viewer.text).not.toContain("Reopen");
+    const w = await signedIn("alex");
+    let page = await open(w, `${PATH}&dossier=d-callum`);
+    page = await submit(page, { button: "Publish this version" }, {});
+    expect(page.text).toContain("This version is published and frozen. Reports viewers can read it in Reports, Published.");
+    expect(page.text).toContain("Version 2 is in Reports, Published.");
+    expect(page.text).not.toContain("Publish this version");
+    page = await submit(page, { button: "Reopen" }, {});
+    expect(page.text).toContain("The dossier is open again.");
+    expect(Array.from(mainOf(page.html).querySelectorAll("button")).map((b) => textIn(b))).toContain("Save the conclusion");
+    expect(writes(w)).toEqual([
+      `POST /v1/investigations/${CASE}/dossiers/d-callum/publish`,
+      `POST /v1/investigations/${CASE}/dossiers/d-callum/reopen`,
+    ]);
   });
 });

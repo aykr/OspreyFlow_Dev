@@ -101,6 +101,8 @@ export interface Dossier {
   started_by: string;
   started_at: string;
   versions: Version[];
+  /** Versions published and not withdrawn (FS4). */
+  published?: number[];
 }
 
 export interface Question {
@@ -259,7 +261,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
     question_id: v.content.question_id, marking: markingOf(who, v.content),
     entries: v.content.entries.map((e) => entryView(who, e)).filter((e) => e !== undefined), gaps: v.content.gaps, conclusion: v.content.conclusion,
     started_by: d.started_by, started_by_name: nameOf(d.started_by), started_at: d.started_at, made_by: v.made_by, made_by_name: nameOf(v.made_by),
-    made_at: v.made_at, restored_from: v.restored_from, folded: false,
+    made_at: v.made_at, restored_from: v.restored_from, folded: false, published: d.published ?? [],
   });
   const summary = (who: Person, d: Dossier): Record<string, unknown> => {
     const v = latest(d);
@@ -319,7 +321,7 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         [/^\/dossiers\/[^/]+$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/versions$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/compare$/, "GET", "investigate", "viewer"],
-        [/^\/dossiers\/[^/]+\/(items|citations|gaps|close|restore|results)$/, "POST", "record_assessment", "editor"],
+        [/^\/dossiers\/[^/]+\/(items|citations|gaps|close|restore|results|publish|reopen)$/, "POST", "record_assessment", "editor"],
         [/^\/results$/, "GET", "investigate", "viewer"],
         [/^\/results\/[^/]+$/, "GET", "investigate", "viewer"],
         [/^\/dossiers\/[^/]+\/(conclusion|question)$/, "PUT", "record_assessment", "editor"],
@@ -403,6 +405,20 @@ export async function dossiersConduit(readers: { token: string; key: string }[],
         const a = lines(then.content);
         const b = lines(now.content);
         return send(200, { version: asked, now: now.version, rows: Object.keys(a).map((label) => ({ label, then: a[label], now: b[label], changed: JSON.stringify(a[label]) !== JSON.stringify(b[label]) })) });
+      }
+      if (tail === "/publish") {
+        if (now.content.status === "working") return send(409, { error: "dossier_not_closed", detail: "Only a closed dossier's version can be published or reopened." });
+        if ((dossier.published ?? []).includes(now.version)) return send(409, { error: "already_published", detail: "That version is already published." });
+        dossier.published = [...(dossier.published ?? []), now.version];
+        return send(201, { dossier_id: dossier.id, version: now.version, hypothesis: now.content.hypothesis, status: now.content.status,
+          confidence: now.content.conclusion?.confidence ?? null, marking: markingOf(who, now.content), published_by: who.id,
+          published_by_name: who.name, published_at: T(6) });
+      }
+      if (tail === "/reopen") {
+        if (now.content.status === "working") return send(409, { error: "dossier_not_closed", detail: "Only a closed dossier's version can be published or reopened." });
+        dossier.versions.push({ version: now.version + 1, made_by: who.id, made_at: T(6), restored_from: null,
+          content: { ...JSON.parse(JSON.stringify(now.content)) as Content, status: "working" }, changes: ["Reopened"] });
+        return send(200, view(who, dossier));
       }
       // Every change from here on: refused when closed, else a new version.
       if (now.content.status !== "working") return send(409, { error: "dossier_closed", detail: "This dossier is closed, so it cannot be changed." });
