@@ -46,7 +46,7 @@ export async function opensTheListsByKeyboard(page: Page, base: string, conduit:
   const table = page.getByRole("table", { name: "Screening lists" });
   await expect(table.getByRole("rowheader")).toHaveText(["Sanctions sample A", "Watch list B"]);
   await expect(table.getByRole("columnheader")).toHaveText(["List", "Template", "Version", "Entries", "Last import", "Refreshed", "This dataset"]);
-  await expect(page.getByRole("link", { name: "2 Sources" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Load data's pages" }).locator('[aria-current="page"]')).toHaveText("Screening lists");
 }
 
 /** React's subscribe case: Tab to the list's Subscribe button and press Enter; the banner, and the list now read. */

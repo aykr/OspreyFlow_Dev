@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
 
 import type { FakeConduit, FakeModel, Person } from "../support/fakeConduit.js";
 import { CASE_ID, DATASET, DATASET_NAME, caseRow } from "../support/studioWorld.js";
-import { openStudio } from "./studioServer.js";
+import { STRIP_STOPS, leafStopsBut, openStudio } from "./studioServer.js";
 
 const ME = "alice-1";
 export const PATH = `/studio/model?dataset=${DATASET}`;
@@ -88,13 +88,12 @@ export const MODEL_TAB_ORDER: string[] = [
   "a: Load data",
   "a: Your account",
   "button: Sign out", "input: Search your cases", "button: Search",
+  // The strip (FE9), first in the main landmark.
+  ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
-  "a: 1 Model",
-  "a: 2 Sources",
-  "a: 3 Pipelines",
-  "a: 4 Runs",
-  "a: 5 Releases",
+  // The side navigation (FE9), this page its open leaf.
+  ...leafStopsBut("The model: draft and make live"),
   // Batch 1, slice 15: the three panels. The starting point's packs as tick boxes and their save; the types (no stop); the
   // reference lists' page; then See the impact and make it live, and the versions.
   "input: Financial fraud and AML (FIBO)",
@@ -169,8 +168,8 @@ export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise
   expect(conduit.models.get(DATASET)?.draft).toBeNull();
   await expect(page.getByRole("button", { name: "Open a draft" })).toBeVisible();
   // Open, by keyboard too (rule 13; the brief's case 9 names open, edit, save and discard; catch-up, 29 November 2026): Tab on
-  // from the last place to the form's button, Enter, and the Conduit holds a new draft.
-  await page.getByRole("link", { name: "5 Releases" }).focus();
+  // from the side navigation's last link (FE9) to the form's button, Enter, and the Conduit holds a new draft.
+  await page.getByRole("navigation", { name: "Load data's pages" }).getByRole("link").last().focus();
   for (let i = 0; i < 12 && (await focusedName(page)) !== "button: Open a draft"; i += 1) await page.keyboard.press("Tab");
   expect(await focusedName(page)).toBe("button: Open a draft");
   await page.keyboard.press("Enter");

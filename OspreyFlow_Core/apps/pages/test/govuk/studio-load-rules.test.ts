@@ -235,7 +235,7 @@ describe("load rules on the GOV.UK tree (Scenario CH)", () => {
     expect(res.text).not.toContain("Calls, an older version");
     expect(reads(w)).toEqual([]);
     // Pipelines is the open place.
-    expect(res.text).toMatch(/aria-current="page">3 Pipelines<\/a>/);
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Load rules</strong>');
   });
 
   it("CH8: a save without its anti-forgery token is refused, and the Conduit is never asked", async () => {

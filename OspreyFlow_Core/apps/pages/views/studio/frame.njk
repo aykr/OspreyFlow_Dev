@@ -13,16 +13,22 @@
 {% from "ui/details.njk" import details as frameDetails %}
 {% from "ui/inset.njk" import inset as frameInset %}
 {% from "ui/problem.njk" import problem as frameProblem %}
+{% from "ui/sideNav.njk" import sideNav as frameSideNav %}
 {% set page = "studio" %}
 {% block content %}
-<h1>{{ studioHeading }}</h1>
+{#- FE9: the five steps, in order, each its page on this dataset (`server/views/loadDataNav.ts`); the open page's step marked. -#}
+{% if f.nav %}<nav aria-label="{{ navWords.stepsLabel }}" class="app-steps"><p class="app-steps__title">{{ navWords.stepsTitle }}</p>
+<ol class="app-steps__list">{% for s in f.nav.steps %}<li class="app-steps__step{% if s.current %} app-steps__step--current{% endif %}"><span class="app-steps__caption">{{ s.n }}. {{ s.caption }}</span>
+{% if s.href %}<a href="{{ s.href }}"{% if s.current %} aria-current="step"{% endif %}>{{ s.label }}</a>{% else %}<span class="app-steps__label">{{ s.label }}</span>{% endif %}</li>
+{% endfor %}</ol></nav>
+{% endif %}<h1>{{ studioHeading }}</h1>
 {#- Keyed by the dataset, never a case (owner's ruling R102; FC14): the switch is a GET form of the unit's datasets, with no case. -#}
 {%- set switchHtml -%}
 <form method="get" action="{{ f.path }}" id="studio-switch" novalidate>
 {%- set items = [] -%}
 {%- for d in f.datasets -%}{%- set items = (items.push({ value: d.id, text: d.name, checked: d.selected, selected: d.selected }), items) -%}{%- endfor -%}
-{% if f.datasets | length < 7 %}{{ frameRadios({ name: "dataset", id: "studio-dataset", legend: words.datasetLabel, items: items, error: f.switchProblem, inline: f.datasets | length < 3 }) }}
-{% else %}{{ frameSelect({ name: "dataset", id: "studio-dataset", label: words.datasetLabel, items: items, error: f.switchProblem }) }}
+{% if f.datasets | length < 7 %}{{ frameRadios({ name: "dataset", id: "studio-dataset", legend: words.datasetLabel, hint: navWords.datasetHint, items: items, error: f.switchProblem, inline: f.datasets | length < 3 }) }}
+{% else %}{{ frameSelect({ name: "dataset", id: "studio-dataset", label: words.datasetLabel, hint: navWords.datasetHint, items: items, error: f.switchProblem }) }}
 {% endif %}
 {{ frameButton({ text: words.switchButton, kind: "secondary" }) }}
 </form>
@@ -56,10 +62,9 @@
 {% if f.reminder %}<div class="studio-proposals-reminder">{{ frameInset({ html: '<p><a href="' + (f.reminder.href | escape) + '" aria-describedby="studio-proposals-tip">' + (f.reminder.text | escape) + '</a></p><p id="studio-proposals-tip" role="note">' + (f.reminder.tip | escape) + '</p>' }) }}</div>
 {% endif %}
 {% if f.needsUnread %}<p role="status">{{ needsWords.unreadProposals }}</p>{% endif %}
-<nav aria-label="{{ words.placesLabel }}"><ul class="studio-places">{% for t in f.tabs %}<li><a href="{{ t.href }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }}</a></li>{% endfor %}</ul></nav>
-<div class="studio-place">
+{% call frameSideNav(f.nav.side if f.nav else none) %}<div class="studio-place">
 {% block place %}<p>{{ words.choosePlace }}</p>{% endblock %}
-</div>
+</div>{% endcall %}
 {% endif %}
 {% endblock %}
 {% block scripts %}{% set enhance = assetIfBuilt('modules/studio-frame.ts') %}{% if enhance %}<script type="module" src="{{ enhance }}"></script>{% endif %}{% endblock %}

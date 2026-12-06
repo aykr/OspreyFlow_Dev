@@ -14,7 +14,7 @@ import { ALL_RIGHTS, CASE_ID, DATASET, caseRow } from "../support/studioWorld.js
 import { focusedName, mapTabOrder } from "./studioDatasetMapWalk.js";
 import { seedGovernance } from "./sourceGovernanceConduit.js";
 import { FILES_CONNECTION, seedRegister } from "./sourceRegisterConduit.js";
-import { openStudio } from "./studioServer.js";
+import { STRIP_STOPS, leafStopsBut, openStudio } from "./studioServer.js";
 import { SOURCES, seed, source } from "./studioSourcesConduit.js";
 
 export const PATH = `/studio/sources?dataset=${DATASET}`;
@@ -54,13 +54,12 @@ export const SOURCES_TAB_ORDER = [
   "a: Load data",
   "a: Your account",
   "button: Sign out", "input: Search your cases", "button: Search",
+  // The strip (FE9), first in the main landmark.
+  ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
-  "a: 1 Model",
-  "a: 2 Sources",
-  "a: 3 Pipelines",
-  "a: 4 Runs",
-  "a: 5 Releases",
+  // The side navigation (FE9), this page its open leaf.
+  ...leafStopsBut("Sources"),
   "a: Call records 2026",
   "a: Subscribers",
   "a: Register a source",
@@ -85,14 +84,14 @@ const banner = (page: Page) => page.locator("main .govuk-notification-banner__co
 /** From the frame, Tab to the Sources tab and press Enter: the page opens with the table, and its stops are in order. */
 export async function opensSourcesByKeyboard(page: Page, base: string): Promise<void> {
   await openStudio(page, base);
-  await tabTo(page, "a: 2 Sources");
+  await tabTo(page, "a: Sources and pipelines");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${base}${PATH}`);
   const table = page.getByRole("table", { name: "Source tables" });
   await expect(table).toBeVisible();
   await expect(table.getByRole("rowheader")).toHaveText(["Call records 2026", "Subscribers"]);
   await expect(table.getByRole("columnheader")).toHaveText(["Source", "File", "Marking", "Legal basis", "Version", "Refresh"]); // Refresh: batch 1, slice 7
-  await expect(page.getByRole("link", { name: "2 Sources" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Load data's pages" }).locator('[aria-current="page"]')).toHaveText("Sources");
   expect(await mapTabOrder(page)).toEqual(SOURCES_TAB_ORDER);
 }
 

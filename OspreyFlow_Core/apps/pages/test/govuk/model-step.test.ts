@@ -709,12 +709,14 @@ describe("the Model step (Scenario MS)", () => {
     expect(bare.conduit.calls.filter((c) => c.path.includes("/model"))).toEqual([]);
     // The place is a link to the page (no longer to the workspace), the open one marked, and no other method is answered.
     const frame = await w.get(`/studio/releases?dataset=${DATASET}`);
-    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
-    const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "1 Model");
+    // FE9: the model's leaf in Load data's side navigation, and its step in the strip, open this page.
+    const nav = /<nav\b[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
+    const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "The model: draft and make live");
     expect(model?.[1]).toContain(`href="/studio/model?dataset=${DATASET}"`);
     expect(model?.[1]).not.toContain("data-opens-model");
-    const here = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec((await w.get(PATH)).text)?.[1] ?? "";
-    expect(here).toMatch(/<a [^>]*href="\/studio\/model\?dataset=[^"]*"[^>]*aria-current="page"[^>]*>1 Model/);
+    const here = (await w.get(PATH)).text;
+    expect(here).toContain('<strong class="app-side-nav__current" aria-current="page">The model: draft and make live</strong>');
+    expect(here).toMatch(/<a href="\/studio\/model\?dataset=[^"]*" aria-current="step">Domain model<\/a>/);
     expect((await w.post("/studio/model", { dataset: DATASET, action: "nonsense" })).status).toBe(400);
     const put = await request(w.app).put("/studio/model").set("Cookie", w.signed.cookie).type("form").send({ _csrf: w.signed.csrf });
     expect(put.status).toBe(404);
@@ -849,14 +851,14 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
   it("MS16: on the GOV.UK tree the Model tab is this page, marked here, and asks the workspace for nothing; the dataset map's model words are a link to it", async () => {
     const w = await mine();
     const map = await w.get(`/studio/dataset-map?dataset=${DATASET}`);
-    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
-    const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith("1 Model"));
+    const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
+    const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith("Domain model"));
     expect(tab?.[1]).toContain(`href="/studio/model?dataset=${DATASET}"`);
     expect(tab?.[1]).not.toContain("data-opens-model");
     expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?dataset=${DATASET}">1 Model</a>.`);
     const here = await w.get(PATH);
     expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk" data-brand="govuk">/);
-    expect(here.text).toMatch(/<a href="\/studio\/model\?dataset=[^"]*" aria-current="page">1 Model<\/a>/);
+    expect(here.text).toMatch(/<a href="\/studio\/model\?dataset=[^"]*" aria-current="step">Domain model<\/a>/);
   });
 
   it("MS1: the tables and forms are the GOV.UK tree's: govuk-table, labelled govuk-input fields in a fieldset, govuk-button; no Default class in the page", async () => {

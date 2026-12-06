@@ -140,7 +140,7 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
       "needs a person: rows held, or a run failed, was refused or was blocked",
     );
     expect(placeOf(res.text)).toContain(`<a class="govuk-link" href="/studio/publish?dataset=${DATASET}&amp;pipeline=r2">Run now or schedule Subscribers (v2)</a>`);
-    expect(res.text).toMatch(/aria-current="page">4 Runs<\/a>/);
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Runs</strong>');
   });
 
   it("RN2: a failed run and a held run on one day need a person", async () => {
@@ -247,9 +247,9 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     expect(runsCalls(w)[0]?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
   });
 
-  it("RN9: the GOV.UK Runs tab opens this page", async () => {
+  it("RN9: the strip's step 3 opens this page (FE9)", async () => {
     const w = await make();
-    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec((await w.get(`/studio?dataset=${DATASET}`)).text)?.[1] ?? "";
+    const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec((await w.get(`/studio?dataset=${DATASET}`)).text)?.[1] ?? "";
     expect(nav).toContain(`href="/studio/runs?dataset=${DATASET}"`);
     expect(DATASET_NAME).toBe("Harbour prison extract (synthetic)");
   });

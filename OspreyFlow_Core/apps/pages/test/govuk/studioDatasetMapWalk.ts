@@ -10,7 +10,7 @@ import type { Page } from "@playwright/test";
 import type { FakeConduit, Person } from "../support/fakeConduit.js";
 import { CASE_ID, DATASET, DATASET_NAME, caseRow } from "../support/studioWorld.js";
 // (A control is named by its label here, so the dataset select is "Dataset".)
-import { openStudio } from "./studioServer.js";
+import { STRIP_STOPS, leafStopsBut, openStudio } from "./studioServer.js";
 
 export const PATH = `/studio/dataset-map?dataset=${DATASET}`;
 
@@ -37,13 +37,12 @@ export const MAP_TAB_ORDER = [
   "a: Load data",
   "a: Your account",
   "button: Sign out", "input: Search your cases", "button: Search",
+  // The strip (FE9), first in the main landmark.
+  ...STRIP_STOPS,
   // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
-  "a: 1 Model",
-  "a: 2 Sources",
-  "a: 3 Pipelines",
-  "a: 4 Runs",
-  "a: 5 Releases",
+  // The side navigation (FE9), this page its open leaf.
+  ...leafStopsBut("The dataset map"),
   // The drawing leads the map (batch 1, slice 4): its filter, then each box a stop, column by column (named here by its text:
   // the box's title, then its drawn words, which are hidden from assistive technology). Calls and Visits record no file for their
   // sources. Add a pipeline closes the pipelines' column (slice 3), then the model's types, each not mapped yet (slice 2).
@@ -84,7 +83,7 @@ export async function focusedName(page: Page): Promise<string> {
 /** Tab through the page once, naming each stop by its label, until focus leaves the last. */
 export async function mapTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     // Two stops may share a name (the Model tab and the model's link): the walk ends when focus leaves the page or comes back
     // round to its first stop.
@@ -213,7 +212,7 @@ export async function panelWalk(page: Page, base: string): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("complementary", { name: "Supplier orders" })).toContainText("What happened");
   const close = page.getByRole("complementary", { name: "Supplier orders" }).getByRole("link", { name: "Close", exact: true });
-  for (let i = 0; i < 40 && !(await close.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  for (let i = 0; i < 80 && !(await close.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("complementary", { name: "Supplier orders" })).toHaveCount(0);

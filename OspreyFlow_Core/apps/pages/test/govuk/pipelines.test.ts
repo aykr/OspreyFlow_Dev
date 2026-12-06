@@ -630,7 +630,7 @@ describe("what a person may not see", () => {
         const res = await w.get(PATH);
         expect(res.status).toBe(200);
         expect(placeOf(tree, res.text)).toContain(`<a href="${LIST}">${DATASET_NAME}</a>`);
-        expect(res.text).not.toContain('aria-label="Load data places"');
+        expect(res.text).not.toContain('aria-label="Load data, in order"');
         expect(ROUTES.match(/^ {2}- \/studio\/pipelines$/gm)).toHaveLength(1);
         // A pipeline asked for with no dataset is a path nothing serves.
         expect((await w.get(`${PATH}?pipeline=r-visits`)).status).toBe(404);

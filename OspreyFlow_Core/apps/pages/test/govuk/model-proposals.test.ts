@@ -96,7 +96,9 @@ describe("the proposed link types on the GOV.UK tree (Scenario MP)", () => {
     // The heading counts those still to decide: three (the withheld one is not this reader's to decide).
     expect(res.text).toContain('<h2 class="govuk-heading-m" id="proposals-heading">Proposed link types (3 to decide)</h2>');
     // Model is the open place.
-    expect(res.text).toMatch(/<a href="\/studio\/model\?dataset=harbour-extract" aria-current="page">1 Model<\/a>/);
+    // FE9: the open page is its leaf in Load data's side navigation, and its step (Domain model) is marked in the strip.
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Proposals and versions</strong>');
+    expect(res.text).toMatch(/<a href="\/studio\/model\?dataset=harbour-extract" aria-current="step">Domain model<\/a>/);
   });
 
   it("MP2: a proposal above the reader's clearance is one line and its reason, with nothing of it in the page or an attribute, and no action", async () => {

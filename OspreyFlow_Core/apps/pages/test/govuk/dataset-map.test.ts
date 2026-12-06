@@ -909,12 +909,13 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     expect(res.text).toContain('<button type="submit" class="govuk-button">');
     const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).not.toMatch(/class="(?:btn|caption|label|input|tabs|table|select)\b/);
-    expect(tabsHref(res.text, "1 Model")).toBe(`/studio/model?dataset=${DATASET}`);
+    expect(tabsHref(res.text, "Domain model")).toBe(`/studio/model?dataset=${DATASET}`);
   });
 });
 
 /** A place's tab's address, from the frame's places nav. */
+/** The address of the strip's step whose label starts so (FE9: the five steps replaced the five place tabs). */
 function tabsHref(html: string, label: string): string | undefined {
-  const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith(label))?.[1];
 }

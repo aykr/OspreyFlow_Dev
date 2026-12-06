@@ -91,7 +91,7 @@ describe("Publish on the GOV.UK tree (Scenario PB)", () => {
       [`/studio/publish?dataset=${DATASET}&amp;pipeline=r1`, "Calls into events — draft (v3)"],
       [`/studio/publish?dataset=${DATASET}&amp;pipeline=r2`, "Subscribers — deployed (v2)"],
     ]);
-    expect(list.text).toMatch(/aria-current="page">3 Pipelines<\/a>/);
+    expect(list.text).toContain('<strong class="app-side-nav__current" aria-current="page">Deploy and run now</strong>');
   });
 
   it("PB2: Deploy posts one publish carrying the draft's own schedule and no other, then says the version deployed", async () => {

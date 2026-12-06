@@ -28,6 +28,8 @@ import type { PageModule, Places } from "./pages.js";
 import type { SessionStore } from "./sessionStore.js";
 import { MAX_FOLDER_BYTES, MAX_FOLDER_FILES, StagedTooLarge, heldBy } from "./staging.js";
 import type { Held, Staged } from "./staging.js";
+import { LOAD_DATA_NAV_WORDS, loadDataNav } from "./views/loadDataNav.js";
+import type { DrawnNav } from "./views/loadDataNav.js";
 import { UploadRefusal, drainBody, readUploadForm } from "./upload.js";
 import type { UploadedForm } from "./upload.js";
 import {
@@ -89,6 +91,8 @@ interface NeedsYou {
 /** Everything the frame draws, read as the person. */
 export interface Frame {
   path: string;
+  /** Load data's strip and side navigation (FE9), from the pages this tree serves; null with no dataset open. */
+  nav: DrawnNav | null;
   place: StudioPlace | "frame" | "dataset-map";
   conduit: Conduit | undefined;
   /** The words for a list of the unit's datasets that could not be read (or for a session that has ended); null when it was read. */
@@ -223,6 +227,7 @@ export async function loadFrame(
     runsByPipeline: null,
     tabs: [],
     reminder: null,
+    nav: null,
   };
   // A form that names no dataset is refused by its page with nothing read: a POST never opens on one it did not name.
   if (asked === null && req.method !== "GET") return empty;
@@ -289,6 +294,11 @@ export async function loadFrame(
   const datasetId = frame.datasetId;
   if (datasetId === null) return frame;
   await readStrip(frame, conduit, datasetId, req.method === "GET");
+  frame.nav = loadDataNav(
+    (req.app.locals["pagePathsById"] as ReadonlyMap<string, string> | undefined) ?? new Map<string, string>(),
+    datasetId,
+    options.path,
+  );
   // Each tab's path is the page that is the place in this tree (slice F1: said on the page's module, read once by `createApp`),
   // from the page list alone: it asks the Conduit nothing, and is the same for everyone.
   const placePaths = placesOfApp(req);
@@ -395,6 +405,7 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     page: "studio",
     csrfToken: req.session.auth?.csrfToken,
     words: STUDIO_WORDS,
+    navWords: LOAD_DATA_NAV_WORDS,
     // The frame's heading names the place and the dataset (batch 1, slice 14; the design's row 2), and one line says where it stands.
     studioHeading: studioHeading(frame),
     stateLine: frame.strip === null ? null : stateLine(frame.strip, frame.typesMapped),

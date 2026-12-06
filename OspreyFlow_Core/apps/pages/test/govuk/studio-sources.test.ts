@@ -73,7 +73,7 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     ]);
     expect(textOf(res.text)).toContain("Each source is registered once, with its marking, legal basis and refresh; every pipeline that reads it inherits them.");
     // Sources is the open place.
-    expect(res.text).toMatch(/<a href="\/studio\/sources\?dataset=harbour-extract" aria-current="page">2 Sources<\/a>/);
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Sources</strong>');
     // Each name links to the source's own page (slice IS5b2); below the table, Register a source links to its first step (IS5b4).
     expect([...placeOf(res.text).matchAll(/<th scope="row" class="govuk-table__header"><a class="govuk-link" href="([^"]*)">/g)].map((m) => m[1])).toEqual([
       "/studio/sources?dataset=harbour-extract&amp;source=src-calls",
@@ -189,12 +189,14 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     }
   });
 
-  it("SN8: on the GOV.UK tree the Sources tab is this page, marked open", async () => {
+  it("SN8: on the GOV.UK tree the strip's step 2 and the Sources leaf are this page, marked open (FE9)", async () => {
     const govuk = await make();
     const frame = await govuk.get(`/studio?dataset=${DATASET}`);
-    expect(frame.text).toMatch(/<a href="\/studio\/sources\?dataset=harbour-extract">2 Sources<\/a>/);
+    expect(frame.text).toMatch(/<a href="\/studio\/sources\?dataset=harbour-extract">Sources and pipelines<\/a>/);
+    expect(frame.text).toMatch(/<a class="govuk-link" href="\/studio\/sources\?dataset=harbour-extract">Sources<\/a>/);
     const own = await govuk.get(PAGE);
-    expect(own.text).toContain('href="/studio/sources?dataset=harbour-extract" aria-current="page">2 Sources</a>');
+    expect(own.text).toContain('<strong class="app-side-nav__current" aria-current="page">Sources</strong>');
+    expect(own.text).toContain('href="/studio/sources?dataset=harbour-extract" aria-current="step">Sources and pipelines</a>');
     // In the page itself: the frame's header marks its own place, the Ingest Studio, as current too (FRM1: HM2).
     expect((own.text.slice(own.text.indexOf("<main")).match(/aria-current="page"/g) ?? []).length).toBe(1);
   });

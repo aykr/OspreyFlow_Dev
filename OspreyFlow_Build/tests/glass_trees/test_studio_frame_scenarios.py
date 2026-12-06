@@ -91,7 +91,10 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the Working through the case line": ("SF3",),
     "the readiness strip, not live": ("SF4",),
     "the Needs-you reminder and its note, and the unread words": ("SF5",),
-    "five tabs as links, typed text lost on a tab switch": ("SF6",),
+    # FE9 (the prototype of 5 December 2026): the five steps replaced the five tabs; the side navigation and the bar are its own.
+    "five steps as links, typed text lost on a step": ("SF6",),
+    "the side navigation of the pages served (FE9)": ("SF12",),
+    "the dataset bar's words (FE9)": ("SF13",),
     "the rights gate": ("SF7",),
     "the help overlay, typed text surviving it": ("SF8", "SK4"),
     "the Needs-you jump as a link carrying the request": ("SF9",),

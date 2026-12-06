@@ -117,7 +117,7 @@ describe("Analyst promotions on the GOV.UK tree (Scenario RP)", () => {
     // Another dataset's promotion is not this dataset's.
     expect(p).not.toContain("promotion-other-ds");
     // The Runs place links here, and the frame has Runs open.
-    expect(res.text).toMatch(/aria-current="page">4 Runs<\/a>/);
+    expect(res.text).toContain('<strong class="app-side-nav__current" aria-current="page">Promotions from cases</strong>');
     expect(placeOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text)).toContain(`<a class="govuk-link" href="/studio/runs/promotions?dataset=${DATASET}">Analyst promotions</a>`);
   });
 

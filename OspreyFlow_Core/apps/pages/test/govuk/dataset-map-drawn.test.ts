@@ -320,7 +320,10 @@ describe("Add a pipeline on the map (batch 1, slice 3; gaps rows 18 and 20)", ()
     const w = await make(reader({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines" && r !== "add_ingest_files") }));
     const html = (await w.get(PATH)).text;
     expect(addBox(html)).toBeUndefined();
-    expect(html).not.toContain(CONNECT);
+    // The map's own place offers no Connect; Load data's side navigation still names the Connect page, which says in words
+    // what right it needs (presentation, never a gate: FE9, as Rules and alerts' tree).
+    const place = /<div class="studio-place">([\s\S]*?)<\/div>\s*<\/div><\/div>/.exec(html)?.[1] ?? html;
+    expect(place).not.toContain(CONNECT);
   });
 
   it("DM56: a source chosen offers Add a pipeline from this source, which opens Connect with that file chosen", async () => {

@@ -18,6 +18,7 @@ import { FRAME_PATHS } from "../support/frameRead.js";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ALL_PAGES } from "../../server/allPages.js";
 import { PAGES } from "../../server/pageList.js";
 import type { PageModule } from "../../server/pages.js";
 import { context, loadFrame, one } from "../../server/studio.js";
@@ -44,7 +45,7 @@ const other = (): ReturnType<typeof caseRow> =>
 /** The places nav's links, in order. */
 /** The strip's steps (FE9): each one's words, its address (null when its page is not served) and whether it is the open page's. */
 function stepsOf(html: string): { text: string; href: string | null; current: boolean }[] {
-  const nav = /<nav aria-label="Load data, in order">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const nav = /<nav\b[^>]*aria-label="Load data, in order"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => {
     const li = m[1] as string;
     return {
@@ -57,7 +58,7 @@ function stepsOf(html: string): { text: string; href: string | null; current: bo
 
 /** The side navigation's groups and leaves (FE9). */
 function leavesOf(html: string): { heading: string; items: { text: string; href: string | null; current: boolean }[] }[] {
-  const nav = /<nav class="app-side-nav" aria-label="Load data's pages">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const nav = /<nav\b[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   const headings = [...nav.matchAll(/<p [^>]*id="side-nav-group-\d+">([^<]*)<\/p>/g)].map((m) => textOf(m[1] as string).trim());
   const lists = [...nav.matchAll(/<ul [^>]*>([\s\S]*?)<\/ul>/g)].map((m) => m[1] as string);
   return headings.map((heading, i) => ({
@@ -234,7 +235,6 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const inset = /<div class="studio-proposals-reminder">([\s\S]*?)<\/div>\s*<\/div>/.exec(res.text)?.[1] ?? "";
     expect(inset).toMatch(/<a href="[^"]*" aria-describedby="studio-proposals-tip">2 proposed link types wait for you on the Model tab\.<\/a>/);
     expect(inset).toContain('id="studio-proposals-tip" role="note">Analysts proposed new link types for this dataset.');
-    expect(textOf(res.text)).toContain("1 Model · 2 proposed");
     // Another dataset's count is never summed in.
     expect(textOf(res.text)).not.toMatch(/\b7 proposed|\b5 proposed/);
 
@@ -273,13 +273,14 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
   });
 
   it("SF12: the side navigation lists the pages this tree serves, in the prototype's groups, each on the same dataset; the open one marked and not linked; a page not served is not drawn (FE9)", async () => {
-    const w = await make();
+    // The service's own pages: the base list and every batch's (`allPages.ts`), as `start.ts` serves them.
+    const w = await make(person(), { pages: ALL_PAGES });
     const leaves = leavesOf((await w.get(`/studio/runs?dataset=${DATASET}`)).text);
     expect(leaves.map((g) => g.heading)).toEqual(["Domain model", "Sources", "Pipelines", "Runs", "Releases", "Lists", "From analysts' cases"]);
     expect(leaves.flatMap((g) => g.items.map((i) => i.text))).toEqual([
       "The model: draft and make live", "Proposals and versions",
       "Sources", "The dataset map", "Connect a source", "Cloud storage and other services",
-      "Pipeline editor", "Test before loading", "Load rules", "Deploy and load now",
+      "Pipeline editor", "Test before loading", "Load rules", "Deploy and run now",
       "Runs", "Held rows",
       "Releases",
       "Screening lists",
@@ -289,15 +290,15 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(all.filter((i) => i.current).map((i) => i.text)).toEqual(["Runs"]);
     for (const item of all.filter((i) => !i.current)) expect(item.href, item.text).toMatch(new RegExp(`\\?dataset=${DATASET}$`));
     // A page this tree does not serve has no leaf.
-    const fewer = await make(person(), { pages: PAGES.filter((p) => p.id !== "studio-checks") });
+    const fewer = await make(person(), { pages: ALL_PAGES.filter((p) => p.id !== "studio-checks") });
     const names = leavesOf((await fewer.get(`/studio/runs?dataset=${DATASET}`)).text).flatMap((g) => g.items.map((i) => i.text));
     expect(names).not.toContain("Load rules");
     expect(names).toContain("Test before loading");
   });
 
   it("SF13: the dataset bar says whose datasets they are and that Load data works on a dataset directly, not through a case (FE9)", async () => {
-    const w = await make(person(), {}, [other()]);
-    expect(textOf((await w.get(`/studio?dataset=${DATASET}`)).text)).toContain(
+    const w = await make(person({ cases: [caseRow(), other()] }));
+    expect(textOf((await w.get(`/studio?dataset=${DATASET}`)).text).replace(/&#39;/g, "'")).toContain(
       "Your unit's datasets. Load data works on a dataset directly, not through a case.",
     );
   });

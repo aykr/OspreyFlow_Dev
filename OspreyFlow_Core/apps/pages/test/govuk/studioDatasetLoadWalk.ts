@@ -41,7 +41,7 @@ async function focusedName(page: Page): Promise<string> {
 
 /** Tab from where focus is until `name` has focus, counting the stops; fails if it is never reached. */
 async function tabTo(page: Page, name: string): Promise<void> {
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     if ((await focusedName(page)) === name) return;
   }

@@ -52,9 +52,21 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
       // Sources is a page of this tree since slice IS5b1 (as Pipelines since IS4a and Runs since IS5d1): Enter on its tab opens it.
-      await page.getByRole("link", { name: "2 Sources" }).focus();
+      await page.getByRole("link", { name: "Sources and pipelines" }).focus();
       await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/studio/sources?dataset=${DATASET}`);
+    });
+  });
+
+  test("GO4 (SF12): Enter on a leaf of the side navigation opens its page on the same dataset, and the leaf is then the open one (FE9; rule 13)", async ({ page }) => {
+    await withStudio(assets, async (base) => {
+      await openStudio(page, base);
+      const nav = page.getByRole("navigation", { name: "Load data's pages" });
+      await nav.getByRole("link", { name: "Load rules" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForURL(`${base}/studio/load-rules?dataset=${DATASET}`);
+      await expect(nav.locator('[aria-current="page"]')).toHaveText("Load rules");
+      await expect(nav.getByRole("link", { name: "Load rules" })).toHaveCount(0);
     });
   });
 });
