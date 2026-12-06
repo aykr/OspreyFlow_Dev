@@ -311,6 +311,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,
@@ -379,6 +380,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-new",
+            "pattern_version": 1,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -422,6 +424,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-seeded",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -466,6 +469,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,
@@ -824,6 +828,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,
@@ -892,6 +897,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-new",
+            "pattern_version": 1,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -935,6 +941,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "pat-seeded",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -979,6 +986,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-new",
+          "pattern_version": 1,
           "sentence": {
             "conditions": [],
             "frequency": null,

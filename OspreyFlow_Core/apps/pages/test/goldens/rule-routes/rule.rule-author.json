@@ -14,6 +14,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "p-sentence",
+            "pattern_version": null,
             "sentence": {
               "conditions": [
                 {
@@ -63,6 +64,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "p-scheduled",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -106,6 +108,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "p-scheduled",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -183,7 +186,6 @@
           "ask_model",
           "confirm_inferred",
           "create_case",
-          "decide_held_rows",
           "deploy_rules",
           "draw_on_boards",
           "edit_graph",
@@ -198,7 +200,6 @@
           "propose_types",
           "read_alert_queue",
           "read_data_feeds",
-          "read_held_rows",
           "read_reports",
           "read_rule_audit",
           "record_assessment",
@@ -254,6 +255,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "p-sentence",
+            "pattern_version": null,
             "sentence": {
               "conditions": [
                 {
@@ -303,6 +305,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "p-sentence",
+            "pattern_version": null,
             "sentence": {
               "conditions": [
                 {
@@ -360,6 +363,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "p-scheduled",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,
@@ -448,6 +452,7 @@
           "params": {
             "max_matches": 200,
             "pattern_id": "p-scheduled",
+            "pattern_version": null,
             "sentence": {
               "conditions": [],
               "frequency": null,

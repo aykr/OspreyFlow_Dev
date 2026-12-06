@@ -101,6 +101,7 @@
         "params": {
           "max_matches": 200,
           "pattern_id": "pat-seeded",
+          "pattern_version": null,
           "sentence": {
             "conditions": [],
             "frequency": null,
