@@ -141,6 +141,15 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
     expect(radiosOf(place, "classification")).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);
     expect(place.indexOf('name="classification"')).toBeLessThan(place.indexOf('name="handling_code"'));
     expect(place.indexOf('name="handling_code"')).toBeLessThan(place.indexOf('name="legal_basis"'));
+    // The leaves review's S4: the prototype's own words over the form, now true (ADR-140 Amendment 28).
+    expect(textOf(place)).toContain(
+      "Every item a pipeline loads gets a marking, and handling codes where needed. You can only set what is within your own clearance and codes.",
+    );
+    // The leaves review's S5: a source id the page cannot use is the 404, said directly, with nothing asked of a source.
+    const before = w.conduit.calls.length;
+    const bad = await w.get(`/studio/sources?dataset=${DATASET}&source=..&view=markings`);
+    expect(bad.status).toBe(404);
+    expect(w.conduit.calls.slice(before).filter((c) => /\/sources\/[^/]+/.test(c.path))).toEqual([]);
     const nav = /<nav[^>]*aria-label="Load data(?:&#39;|')s pages"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text)?.[1] ?? "";
     expect(textOf(/<strong[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/strong>/.exec(nav)?.[1] ?? "")).toBe("Markings and handling codes");
     // With no source: Choose a source, each linking to this leaf for that source.
