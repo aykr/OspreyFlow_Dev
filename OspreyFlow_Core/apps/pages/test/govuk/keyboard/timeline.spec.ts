@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_ID, ELSEWHERE_TAB_ORDER, EMPTY_ID, TIME_TAB_ORDER, WEEK_TAB_ORDER, openTimeline, withTimeline } from "../timelineServer.js";
+import { BUSY_ID, CASE_ID, CHOSEN_TAB_ORDER, ELSEWHERE_TAB_ORDER, EMPTY_ID, LIST_TAB_ORDER, THIS_WEEK_TAB_ORDER, TIME_TAB_ORDER, WEEK_TAB_ORDER, openTimeline, withTimeline } from "../timelineServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -114,6 +114,70 @@ test.describe("the timeline page with scripts", () => {
       await page.keyboard.press("Enter");
       // Opening a case opens its graph (R54).
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=${CASE_ID}$`));
+    });
+  });
+
+  test("TK6: Enter on List opens the list, whose stops come in order; Enter on an event chooses it; Enter on an item and on Show on the graph open the graph (FC6)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, CASE_ID);
+      await page.getByRole("link", { name: "List", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=list$`));
+      await expect(page.getByRole("table", { name: "Events, newest first" }).getByRole("row")).toHaveCount(6);
+      await expect(page.getByText("Showing 1 to 5 of 5 events.")).toBeVisible();
+      expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
+      await page.getByRole("link", { name: "Caller 2 to Number 2" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=list&event=ev-0002$`));
+      await expect(page.getByRole("heading", { level: 2, name: "Caller 2 to Number 2" })).toBeVisible();
+      await expect(page.getByText("Called · Wednesday 4 March 2026, 14:00")).toBeVisible();
+      expect(await tabOrder(page)).toEqual(CHOSEN_TAB_ORDER);
+      await page.getByRole("link", { name: "Number 2", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=${CASE_ID}&node=n-to-2$`));
+      await page.goBack();
+      await page.getByRole("link", { name: "Show on the graph" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=${CASE_ID}&choose=n-from-2&choose=n-to-2$`));
+    });
+  });
+
+  test("TK7: Enter on Show one week at a time opens the first week, its events listed; Next week and Previous week step it by keys alone (FC6)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, CASE_ID);
+      await page.getByRole("link", { name: "Show one week at a time" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08$`));
+      await expect(page.getByRole("heading", { level: 2, name: "5 events this week" })).toBeVisible();
+      expect(await tabOrder(page)).toEqual(THIS_WEEK_TAB_ORDER);
+      await page.getByRole("link", { name: "Next week" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-09&to=2026-03-15$`));
+      await expect(page.getByRole("heading", { level: 2, name: "Nothing happened this week" })).toBeVisible();
+      await page.getByRole("link", { name: "Previous week" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08$`));
+      // An event in the week chosen by Enter on its words.
+      await page.getByRole("link", { name: "Caller 4 to Number 4" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${CASE_ID}&view=time&from=2026-03-02&to=2026-03-08&event=ev-0004$`));
+      await expect(page.getByRole("heading", { level: 2, name: "Caller 4 to Number 4" })).toBeVisible();
+    });
+  });
+
+  test("TK8: on a list of 60, Enter on Next page opens the second page and Previous page the first (FC6)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, BUSY_ID, "list");
+      await expect(page.getByText("Showing 1 to 50 of 60 events.")).toBeVisible();
+      await page.getByRole("link", { name: "Next page" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${BUSY_ID}&view=list&page=2$`));
+      await expect(page.getByText("Showing 51 to 60 of 60 events.")).toBeVisible();
+      await expect(page.getByRole("table", { name: "Events, newest first" }).getByRole("row")).toHaveCount(11);
+      await page.getByRole("link", { name: "Previous page" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=${BUSY_ID}&view=list&page=1$`));
+      await expect(page.getByText("Showing 1 to 50 of 60 events.")).toBeVisible();
     });
   });
 });

@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_ID, ELSEWHERE_TAB_ORDER, EMPTY_ID, TIME_TAB_ORDER, WEEK_TAB_ORDER, openTimeline, withTimeline } from "../timelineServer.js";
+import { BUSY_ID, CASE_ID, CHOSEN_TAB_ORDER, ELSEWHERE_TAB_ORDER, EMPTY_ID, LIST_TAB_ORDER, THIS_WEEK_TAB_ORDER, TIME_TAB_ORDER, WEEK_TAB_ORDER, openTimeline, withTimeline } from "../timelineServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -52,6 +52,31 @@ test.describe("the timeline page with scripts switched off", () => {
       await page.getByRole("link", { name: "Back to Home" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+    });
+  });
+
+  test("TO3: the list, its pages, an event and its items, and the weeks all work by Enter with no script, their stops in the same order (FC6)", async ({ page }) => {
+    await withTimeline(assets, async (base) => {
+      await openTimeline(page, base, CASE_ID, "list");
+      await expect(page.getByRole("table", { name: "Events, newest first" }).getByRole("row")).toHaveCount(6);
+      expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
+      await page.getByRole("link", { name: "Caller 2 to Number 2" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 2, name: "Caller 2 to Number 2" })).toBeVisible();
+      expect(await tabOrder(page)).toEqual(CHOSEN_TAB_ORDER);
+      await page.getByRole("link", { name: "Show on the graph" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=${CASE_ID}&choose=n-from-2&choose=n-to-2$`));
+      await openTimeline(page, base, CASE_ID, "time", "&from=2026-03-02&to=2026-03-08");
+      await expect(page.getByRole("heading", { level: 2, name: "5 events this week" })).toBeVisible();
+      expect(await tabOrder(page)).toEqual(THIS_WEEK_TAB_ORDER);
+      await page.getByRole("link", { name: "Next week" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 2, name: "Nothing happened this week" })).toBeVisible();
+      await openTimeline(page, base, BUSY_ID, "list");
+      await page.getByRole("link", { name: "Next page" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText("Showing 51 to 60 of 60 events.")).toBeVisible();
     });
   });
 });
