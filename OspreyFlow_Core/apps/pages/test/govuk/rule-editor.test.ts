@@ -288,7 +288,6 @@ describe("a drawn area: present at a place inside it (R113, part 4)", () => {
       [{ link_type: "present_at", area_name: "x", corners: "95, -1.61\n54.98, -1.60\n54.96, -1.62" }, "corners"],
       [{ link_type: "present_at", area_name: "x", corners: "54.97 -1.61\n54.98, -1.60\n54.96, -1.62" }, "corners"],
       [{ link_type: "present_at", area_name: "", corners: CORNERS }, "area_name"],
-      [{ area_name: "x", corners: CORNERS }, "link_type"],
     ] as [Record<string, string>, string][]) {
       const wrong = await submit(page, { button: "Set the link" }, fields);
       expect(wrong.status, field).toBe(400);
@@ -358,7 +357,7 @@ describe("a rule over several items, from a saved pattern (R113, part 5)", () =>
     expect(page.text).toContain("Matches your saved pattern “Phone ring round Wing F”");
     expect(page.text).toContain("A draft never runs.");
     const buttons = Array.from(doc(page.html).querySelectorAll("main button")).map((b) => (b.textContent ?? "").trim());
-    expect(buttons).toContain("Test over the last 30 days");
+    expect(buttons).toContain("Test the pattern now"); // the pages review's M3: matched now, never over a period
     expect(buttons).not.toContain("Deploy the rule");
     expect(buttons).not.toContain("Preview on the last 90 days");
     const deployer = await openPage(PATTERN_PAGE, {

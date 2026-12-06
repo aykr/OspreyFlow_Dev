@@ -54,14 +54,19 @@ test.describe("a rule's area drawn on the map, by keyboard", () => {
       await page.keyboard.press("Enter");
       await expect(page.locator("#map")).toHaveAttribute("data-drawing", "on");
       await threeCorners(page);
+      // A mark on this page's window: a form sent would load another page, and the mark would be gone.
+      await page.evaluate(() => {
+        (window as unknown as { b6Stayed?: boolean }).b6Stayed = true;
+      });
       await page.keyboard.press("Enter");
       await expect(page.locator("#map")).toHaveAttribute("data-drawing", "off");
+      // The pages review's S1, asked first: finishing sends nothing; the form goes only when the person sets the link.
+      await page.waitForTimeout(500);
+      expect(await page.evaluate(() => (window as unknown as { b6Stayed?: boolean }).b6Stayed === true), "the form was sent on finishing the drawing").toBe(true);
+      expect(conduit.calls.filter((c) => c === PUT), "a draft saved on finishing the drawing").toEqual([]);
+      await expect(page).toHaveURL(`${base}${AREA}`);
       expect((await page.locator("#corners").inputValue()).split("\n").filter((l) => l.trim() !== "")).toHaveLength(3);
       await expect(page.locator("#corners")).toBeFocused();
-      // The pages review's S1: finishing sends nothing; the form goes only when the person sets the link.
-      await page.waitForTimeout(500);
-      expect(conduit.calls.filter((c) => c === PUT)).toEqual([]);
-      await expect(page).toHaveURL(`${base}${AREA}`);
       await tabTo(page, page.getByRole("textbox", { name: /The area's name/ }));
       await page.keyboard.type("the perimeter road");
       await expect(page.locator("input[name=link_type][value=present_at]")).toBeChecked(); // the one place link, chosen already

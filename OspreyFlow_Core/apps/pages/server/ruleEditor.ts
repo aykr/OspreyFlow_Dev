@@ -46,7 +46,7 @@ import {
 } from "./views/ruleEditorWords.js";
 import type { DraftVersion } from "./views/ruleEditorWords.js";
 import { RULES_PATH as RULES_BASE, rulesHref } from "./views/rulesWords.js";
-import { MODULE_WORDS, basemapOf } from "./views/caseMapWords.js";
+import { basemapOf } from "./views/caseMapWords.js";
 
 /** The case map's drawing words, said of an area (`modules/map/caseMapDraw.ts` reads them, `{n}` the corners so far). */
 const AREA_DRAW_WORDS = {
@@ -297,7 +297,8 @@ export async function linkPage(req: Request, res: Response, caseId: string): Pro
     mine !== undefined
       ? { link_type: String(mine["link_type"] ?? ""), other_type: String(mine["other_type"] ?? ""), steps: String(mine["steps"] ?? ""), list_id: String(mine["list_id"] ?? ""), area_name: String(area["name"] ?? ""), corners: cornersText(area["points"]) }
       : { link_type: field(req, "link_type"), other_type: field(req, "other_type"), steps: field(req, "steps"), list_id: field(req, "list_id"), area_name: field(req, "area_name"), corners: field(req, "corners") };
-  const radios = (list: { value: string; label: string }[], name: string) => list.map((x) => ({ ...x, checked: x.value === typed[name] }));
+  // The pages review's S8: a single choice is chosen already (still a radio, REQ-006).
+  const radios = (list: { value: string; label: string }[], name: string) => list.map((x) => ({ ...x, checked: x.value === typed[name] || (list.length === 1 && typed[name] === "") }));
   const links = kind === "at_location" ? placeLinksOf(o.offer.model, o.subject) : linkTypesOf(o.offer.model, o.subject);
   const screening = o.offer.lists.filter((l) => l.kind === "screening");
   const first: Record<string, string> = { linked: "link_type", at_location: "corners", within_steps: "other_type", on_hotlist: "", on_screening_list: "list_id" };
@@ -329,7 +330,7 @@ export async function linkPage(req: Request, res: Response, caseId: string): Pro
         page: "rule-area",
         basemap: providers?.status === 200 ? basemapOf(providers.json) : null,
         worker: (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js"),
-        words: MODULE_WORDS,
+        words: W.mapWords,
         draw: { words: AREA_DRAW_WORDS },
       };
     }
@@ -378,8 +379,16 @@ export async function editorAct(req: Request, res: Response, caseId: string): Pr
   if (act === "test") {
     const sent = await ask(o.conduit, { method: "POST", path: v1("investigations", caseId, "rules", o.ruleId, "test") });
     if (sent?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-    const n = sent?.status === 200 ? (sent.json as Fields | null)?.["would_raise"] : undefined;
-    return drawDraft(req, res, caseId, o.ruleId, typeof n === "number" ? 200 : 502, { result: typeof n === "number" ? W.tested(n) : W.testFailed });
+    const answer = sent?.status === 200 ? (sent.json as Fields | null) : undefined;
+    const n = answer?.["would_raise"];
+    // The pages review's S3: a refusal in words (a pattern over its cap: never counted in part) is said as itself, never "try again".
+    const refusal = sent?.status === 409 ? (sent.json as Fields | null)?.["message"] : undefined;
+    if (typeof refusal === "string") return drawDraft(req, res, caseId, o.ruleId, 409, { result: refusal });
+    if (typeof n !== "number") return drawDraft(req, res, caseId, o.ruleId, 502, { result: W.testFailed });
+    // The pages review's M3: a pattern is matched now, so its result is the match's own words; a sentence's, over its 30 days.
+    const words = answer?.["words"];
+    const pattern = o.draft.version.patternId !== undefined;
+    return drawDraft(req, res, caseId, o.ruleId, 200, { result: pattern ? (typeof words === "string" && words !== "" ? words : W.patternMatches(n)) : W.tested(n) });
   }
   if (act === "deploy") {
     const sent = await ask(o.conduit, { method: "POST", path: v1("investigations", caseId, "rules", o.ruleId, "make-live") });

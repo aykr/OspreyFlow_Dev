@@ -67,14 +67,20 @@ async function start(): Promise<void> {
   const status = document.getElementById("case-map-status");
   if (!data || !region || !container || !status) return;
   region.hidden = false;
-  if (!webgl2Available() || data.basemap === null) {
+  // The pages review's M5: the keys line is the map's, so it goes with the map.
+  const keys = document.getElementById("case-map-keys");
+  const noMap = (): void => {
     container.hidden = true;
+    if (keys) keys.hidden = true;
+  };
+  if (!webgl2Available() || data.basemap === null) {
+    noMap();
     say(status, (webgl2Available() ? data.words["noBasemap"] : data.words["noWebgl"]) ?? "", true);
     return;
   }
   const got = await header(data.basemap);
   if (typeof got === "string") {
-    container.hidden = true;
+    noMap();
     container.setAttribute(READY_ATTRIBUTE, got === "not-built" ? "not-built" : ERROR_VALUE);
     say(status, (got === "not-built" ? data.words["basemapNotBuilt"] : data.words["mapFailed"]) ?? "", true);
     return;

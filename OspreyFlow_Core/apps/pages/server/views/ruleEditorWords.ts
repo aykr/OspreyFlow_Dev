@@ -112,6 +112,13 @@ export const EDITOR_WORDS = {
   setLink: "Set the link",
   /** The area's map (with scripts on): the case map's drawing, its words for an area. */
   mapLabel: "Map for drawing the area",
+  /** The pages review's M5: the area page's own words when there is no map, each sending the person to the box. */
+  mapWords: {
+    noBasemap: "This service has no basemap to draw the area on. Type the corners in the box below.",
+    basemapNotBuilt: "The basemap has not been built yet, so the area cannot be drawn on a map. Type the corners in the box below.",
+    mapFailed: "The map could not be drawn just now. Type the corners in the box below.",
+    noWebgl: "This browser cannot draw the map (it needs WebGL 2). Type the corners in the box below.",
+  },
   mapDrawing: "Drawing the map…",
   mapKeys: "Move the map with the arrow keys; zoom with + and -.",
   drawGroup: "Draw the area on the map",
@@ -138,6 +145,9 @@ export const EDITOR_WORDS = {
   matches: (name: string): string => `Matches your saved pattern “${name}”`,
   matchesUnnamed: "Matches one of your saved patterns",
   patternTestNote: "Test shows what the pattern matches in this dataset now. A pattern has no preview over a period.",
+  /** The pages review's M3: a pattern is matched against what is stored now. */
+  patternTestButton: "Test the pattern now",
+  patternMatches: (n: number): string => `It matches ${n} ${n === 1 ? "item" : "items"} now.`,
   newPatternRule: "Save a pattern as a rule",
   // Preview, Test and Deploy.
   actionsHeading: "Preview, test and deploy",
