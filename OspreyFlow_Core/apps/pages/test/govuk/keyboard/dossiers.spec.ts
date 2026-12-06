@@ -135,3 +135,27 @@ test.describe("the Dossiers page with scripts off", () => {
     await withDossiers(assets, (base) => versionsAndQuestions(page, base));
   });
 });
+
+/** The case's History (FS7): a filter chosen, then Restore to before this reaching the history's asking page, by keyboard alone. */
+async function history(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}/cases/case-history?case=c-fenwick`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("History");
+  await press(page, page.getByRole("link", { name: /^Data \(/ }));
+  await expect(page).toHaveURL(`${base}/cases/case-history?case=c-fenwick&kind=data`);
+  await press(page, page.getByRole("link", { name: /^All/ }));
+  await press(page, page.getByRole("link", { name: "Restore to before this" }).first());
+  await expect(page).toHaveURL(`${base}/cases/history?case=c-fenwick&step=s-2`);
+}
+
+test.describe("the case's History", () => {
+  test("DK5: a filter chosen and Restore to before this followed, by keyboard alone", async ({ page }) => {
+    await withDossiers(assets, (base) => history(page, base));
+  });
+  test.describe("with scripts off", () => {
+    test.use({ javaScriptEnabled: false });
+    test("DK6: the same, with scripts off", async ({ page }) => {
+      await withDossiers(assets, (base) => history(page, base));
+    });
+  });
+});

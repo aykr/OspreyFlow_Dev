@@ -10,3 +10,10 @@ functions:
     scenario: "DO1, DO2, DO3, DO4, DO5, DO6, DO7, DO8"
     route: ""
     status: "planned"
+  - id: case-history-all
+    name: "History: the case's steps, dossier versions, data events and case events, in one list"
+    where: "apps/pages/server/caseHistoryAll.ts, apps/pages/server/views/caseHistoryAllWords.ts, apps/pages/views/case-history-all.njk"
+    slice: "FS7"
+    scenario: "CH1, CH2, CH3, CH4, CH5"
+    route: ""
+    status: "planned"

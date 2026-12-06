@@ -78,7 +78,7 @@ describe("the case's History (FS7)", () => {
     const table = rows(main);
     expect(table[0]).toEqual(["6 December", "Priya Shah", "Case step", "Expanded", "Restore to before this"]);
     expect(table.find((r) => r[3] === "Submitted: 07700 900418")).toEqual(["3 December", "Priya Shah", "Data", "Submitted: 07700 900418", "Never undone"]);
-    expect(table.find((r) => r[3].startsWith("Dossier “Ryan Vance runs the handset supply on Wing F”: version 3"))?.[4]).toBe("Open");
+    expect(table.find((r) => r[3]?.startsWith("Dossier “Ryan Vance runs the handset supply on Wing F”: version 3"))?.[4]).toBe("Open");
     expect(table[table.length - 1]).toEqual(["1 December", "Demo Analyst", "Case", "Created the case", ""]);
     expect(page.calls).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/case-history`, "GET /v1/investigations"]);
     await checkPage(page);

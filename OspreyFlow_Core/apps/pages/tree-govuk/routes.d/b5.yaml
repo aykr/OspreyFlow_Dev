@@ -1,3 +1,4 @@
 # Lane B5's GOV.UK routes (0.7.5, "Dossiers and reports"; slice L2's per-batch file). Read after ../routes.yaml, which no batch edits.
 routes:
   - /cases/dossiers
+  - /cases/case-history
