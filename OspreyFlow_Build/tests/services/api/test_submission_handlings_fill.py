@@ -162,3 +162,28 @@ async def test_a_gazetteer_copy_says_which_nodes_it_raised() -> None:
     await copy_places(_Places([secret, held_copy]), SCHEME, gazetteer=GAZ, case_dataset="case-a", by="eng",
                       unit="unit-1", on_raised=on_raised)  # fmt: skip
     assert told == [[held_copy.id]]
+
+
+async def test_a_failed_refresh_never_skips_the_events_request() -> None:
+    # Review3's final re-check, M1: the submissions refresh and the events' request for a raised copy depend on neither
+    # other. A refresh that fails still has the events requested to follow the raised marking, and the failure is raised.
+    import pytest
+    from services.api.case_gazetteers import copy_id, copy_places
+
+    from tests.services.api.test_case_gazetteers_routes import GAZ, PLACE, _Graph as _Places, _node
+
+    held_copy = _node(copy_id(PLACE.id, "case-a"), "case-a", gazetteer=GAZ, name="Cranford")
+    secret = PLACE.model_copy(update={"handling": PLACE.handling.model_copy(update={"classification": "SECRET"})})
+    requested: list[Any] = []
+
+    class _Analytics:
+        async def request_end_handling(self, requests: Any) -> None:
+            requested.extend(requests)
+
+    async def fails(ids: Sequence[str]) -> None:
+        raise ConnectionError("the submissions store did not answer")
+
+    with pytest.raises(ConnectionError):
+        await copy_places(_Places([secret, held_copy]), SCHEME, gazetteer=GAZ, case_dataset="case-a", by="eng",
+                          unit="unit-1", analytics=_Analytics(), on_raised=fails)  # fmt: skip
+    assert [node_id for node_id, _ in requested] == [held_copy.id]
