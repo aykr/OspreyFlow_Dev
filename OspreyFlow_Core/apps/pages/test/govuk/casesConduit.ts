@@ -237,6 +237,8 @@ export interface CasesConduitOptions {
   paths?: Record<string, unknown[]>;
   /** FC3 (the review's S2): each case's conversation as `GET …/questions` answers it (a list of `QuestionAnswer`). None: empty. */
   questions?: Record<string, unknown[]>;
+  /** The FC3 review: an answer for the conversation route, once its gates have passed (a refusal or a failure to read). */
+  questions_answer?: Canned;
   /** FC2: each body the paths route was sent, as text. */
   paths_calls?: string[];
   /** The review of FC2 (M3, S2): an answer for the members route, or for the paths route, once its gates have passed. */
@@ -652,7 +654,7 @@ export async function casesConduit(options: CasesConduitOptions): Promise<CasesC
       const found = cases.find((c) => c.id === caseId);
       if (!found || found.owning_unit !== reader.unit || levelOf(reader, found) === undefined) return send(404, NOT_FOUND_CASE);
       if (route === "working-set/members") return canned(options.members_answer, false, () => send(200, options.members?.[caseId] ?? { nodes: [], edges: [] }));
-      if (route === "questions") return send(200, options.questions?.[caseId] ?? []);
+      if (route === "questions") return canned(options.questions_answer, false, () => send(200, options.questions?.[caseId] ?? []));
       if (options.paths_answer) return send(options.paths_answer.status, options.paths_answer.body);
       let given: unknown;
       try {

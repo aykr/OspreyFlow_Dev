@@ -401,22 +401,35 @@ describe("the Analyse panel (FC2; R96, R97)", () => {
     expect(viewer?.querySelector("[data-analyse-via]")).toBeNull();
   });
 
-  it("AN14: a hand-made via=ai address whose pair is not among the latest answer's own Try pairs gets the tool's answer unlabelled", { timeout: 30_000 }, async () => {
-    const w = await world(["investigate"], "viewer", ASKED);
-    // The handset is not cited; the phone to Ryan is not offered that way round: each answered by the tool, no label.
-    for (const pair of ["source=n-handset&target=n-phone", "source=n-phone&target=n-ryan"]) {
-      const panel = panelOf((await open(w, `${GRAPH}&analyse=connected&${pair}&steps=6&via=ai`)).d);
-      expect(words(panel?.querySelector("[data-analyse-said]")), pair).not.toBe("");
-      expect(panel?.querySelector("[data-analyse-via]") === null, pair).toBe(true);
-    }
-    // No conversation at all: no label.
-    const none = await world(["investigate"], "viewer");
-    const bare = panelOf((await open(none, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
-    expect(words(bare?.querySelector("[data-analyse-said]"))).toBe("2 steps, shown on the graph:");
-    expect(bare?.querySelector("[data-analyse-via]") === null, "no conversation").toBe(true);
-    // An older answer's pair is not the latest's: no label.
+  // The FC3 review's S2, each way a hand-made `via=ai` address could claim the label, its own case and its own plant (the review of S2).
+  const unlabelled = async (w: World, pair: string): Promise<void> => {
+    const res = await open(w, `${GRAPH}&analyse=connected&${pair}&steps=6&via=ai`);
+    expect(res.status, pair).toBe(200);
+    const panel = panelOf(res.d);
+    expect(words(panel?.querySelector("[data-analyse-said]")), pair).not.toBe("");
+    expect(panel?.querySelector("[data-analyse-via]") === null, pair).toBe(true);
+  };
+  it("AN14a: an item the latest answer did not cite: the tool's answer unlabelled (planted red: the label taken from the address)", async () => {
+    await unlabelled(await world(["investigate"], "viewer", ASKED), "source=n-handset&target=n-phone");
+  });
+  it("AN14b: the answer's pair the other way round: unlabelled (planted red: the pair compared unordered)", async () => {
+    await unlabelled(await world(["investigate"], "viewer", ASKED), "source=n-phone&target=n-ryan");
+  });
+  it("AN14c: an older answer's pair, not the latest's: unlabelled (planted red: the first answer read in place of the latest)", async () => {
     const older = await world(["investigate"], "viewer", { questions: { [CASE]: [answerCiting([["n-ryan", "n-phone"]]), answerCiting([["n-callum", "n-handset"]])] } });
-    const was = panelOf((await open(older, `${GRAPH}&analyse=connected&source=n-ryan&target=n-phone&steps=6&via=ai`)).d);
-    expect(was?.querySelector("[data-analyse-via]") === null, "an older answer's pair").toBe(true);
+    await unlabelled(older, "source=n-ryan&target=n-phone");
+  });
+  it("AN14d: no conversation at all: unlabelled (planted red: an empty conversation taken as a match)", async () => {
+    await unlabelled(await world(["investigate"], "viewer"), "source=n-ryan&target=n-phone");
+  });
+  it("AN15: the conversation refused (403) or failing (500): fails closed, the tool's answer unlabelled on a 200 page", { timeout: 30_000 }, async () => {
+    for (const [status, body] of [
+      [403, { detail: { error: "right_required", right: "investigate" } }],
+      [500, { detail: "boom" }],
+    ] as const) {
+      const w = await world(["investigate"], "viewer", { ...ASKED, questions_answer: { status, body } });
+      await unlabelled(w, "source=n-ryan&target=n-phone");
+      expect(w.conduit.calls.some((c) => c.url.endsWith("/questions")), String(status)).toBe(true);
+    }
   });
 });
