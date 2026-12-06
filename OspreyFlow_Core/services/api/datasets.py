@@ -266,6 +266,9 @@ class DatasetStore(Protocol):
     ) -> Dataset: ...
     # ADR-136 decision 2: every dataset, for the Admin area; the egress of some; setting it.
     async def list_all(self) -> list[Dataset]: ...
+    #: Admin › Organisation and units (R89, C3): how many datasets each unit holds, of the reader's
+    #: units, or of every unit for a holder of Manage the organisation (`every_unit`).
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]: ...
     #: The security batch's S8 (AD3h): the datasets one unit holds, the unit asked in the read.
     async def list_of_unit(self, unit: str) -> list[Dataset]: ...
     async def egress_of(self, dataset_ids: Sequence[str]) -> dict[str, Dataset]: ...
@@ -724,6 +727,12 @@ class InMemoryDatasetStore:
 
     async def list_all(self) -> list[Dataset]:
         return sorted(self._offered(), key=lambda d: (d.owning_unit, d.name))
+
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
+        counted: dict[str, int] = {}
+        for d in self._offered():
+            counted[d.owning_unit] = counted.get(d.owning_unit, 0) + 1
+        return counted
 
     async def list_of_unit(self, unit: str) -> list[Dataset]:
         return sorted((d for d in self._offered() if d.owning_unit == unit), key=lambda d: d.name)
@@ -1339,6 +1348,12 @@ class PostgresDatasetStore:
                 f"SELECT {_COLUMNS} FROM datasets d WHERE {_OFFERED} ORDER BY d.owning_unit, d.name"
             )
         return [_row(r) for r in rows]
+
+    async def datasets_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
+        counted: dict[str, int] = {}
+        for d in await self.list_all():
+            counted[d.owning_unit] = counted.get(d.owning_unit, 0) + 1
+        return counted
 
     async def list_of_unit(self, unit: str) -> list[Dataset]:
         """`list_all`, of one unit: the unit asked in the query's own `WHERE` (rule 3), so another

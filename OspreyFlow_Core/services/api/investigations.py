@@ -486,6 +486,11 @@ class InvestigationStore:
             )
             await self._record(conn, investigation_id, by.id, "revoke", account_id, None)
 
+    async def dashboard_cases_read(self, account_id: str, principal: Principal) -> list[str]:
+        """The live cases chosen for a dashboard, by name, newest first, of the reader's units."""
+        chosen = await self.dashboard_choices(account_id)
+        return [c.name for c, _ in await self.admin_cases_of(principal.units) if c.id in chosen]
+
     async def dashboard_choices(self, account_id: str) -> set[str]:
         """The cases chosen for a dashboard identity (ADR-052 Amendment 14), live or not."""
         async with self._pool.acquire() as conn:
@@ -872,7 +877,7 @@ class InvestigationStore:
             found.append((Investigation(**fields), list(r["authors"])))
         return found
 
-    async def live_cases_by_unit(self) -> dict[str, int]:
+    async def live_cases_by_unit(self, principal: Principal, *, every_unit: bool) -> dict[str, int]:
         """How many live (not removed) cases each unit holds: Admin › Organisation and units'
         counts (R89), and what keeps a unit from being removed. Names nothing of any case; the
         route's right (`manage_people`) is the gate."""

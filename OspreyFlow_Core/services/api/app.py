@@ -11857,17 +11857,20 @@ class UnitInput(BaseModel):
 
 
 async def _belonging_by_unit(
-    people: Sequence[PersonAccount], datasets: DatasetStore, investigations: InvestigationStore
+    principal: Principal,
+    every_unit: bool,
+    people: Sequence[PersonAccount],
+    datasets: DatasetStore,
+    investigations: InvestigationStore,
 ) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
     """People, datasets and live cases, counted by the unit each belongs to."""
     by_people: dict[str, int] = {}
     for person in people:
         for unit in units_of(person):
             by_people[unit] = by_people.get(unit, 0) + 1
-    by_datasets: dict[str, int] = {}
-    for dataset in await datasets.list_all():
-        by_datasets[dataset.owning_unit] = by_datasets.get(dataset.owning_unit, 0) + 1
-    return by_people, by_datasets, await investigations.live_cases_by_unit()
+    by_datasets = await datasets.datasets_by_unit(principal, every_unit=every_unit)
+    by_cases = await investigations.live_cases_by_unit(principal, every_unit=every_unit)
+    return by_people, by_datasets, by_cases
 
 
 @app.get("/v1/admin/units", dependencies=[Depends(require_right(Right.MANAGE_PEOPLE))])
@@ -11885,8 +11888,10 @@ async def list_units_route(
     (C3; the owner's ruling R101)."""
     names = await units.names()
     people = await identity_admin.list_people()
-    by_people, by_datasets, by_cases = await _belonging_by_unit(people, datasets, investigations)
     across = Right.MANAGE_ORGANISATION in rights_for(principal.roles)
+    by_people, by_datasets, by_cases = await _belonging_by_unit(
+        principal, across, people, datasets, investigations
+    )
     rows = [
         UnitRow(
             name=name,
@@ -11958,8 +11963,10 @@ async def remove_unit_route(
     """A unit taken off the list, only when no person, dataset or live case belongs to it (409
     `unit_not_empty`, in words); a unit not on the list is 404 `unit_not_found`. Audited as
     `unit_removed` in the same transaction."""
+    # Only a holder of Manage the organisation removes a unit (the route's own right), and whether a
+    # unit is empty is asked of every unit: the count is not the reader's view, it is the guard.
     by_people, by_datasets, by_cases = await _belonging_by_unit(
-        await identity_admin.list_people(), datasets, investigations
+        principal, True, await identity_admin.list_people(), datasets, investigations
     )
     belonging = by_people.get(name, 0) + by_datasets.get(name, 0) + by_cases.get(name, 0)
     try:
@@ -20473,9 +20480,7 @@ async def _cases_read(
     list says neither its cases nor how many (FE10; rules 3 and 7)."""
     if not unit_among(dashboard.org_unit, principal):
         return None
-    chosen = await investigations.dashboard_choices(dashboard.account_id)
-    unit = [dashboard.org_unit] if dashboard.org_unit else []
-    return [case.name for case, _ in await investigations.admin_cases_of(unit) if case.id in chosen]
+    return await investigations.dashboard_cases_read(dashboard.account_id, principal)
 
 
 @app.get(
