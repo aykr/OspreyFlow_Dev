@@ -2474,6 +2474,8 @@ def _wire_the_seed(
     ) -> LoadReport:
         log.append(("run", Path(source_location).name))
         log.append(("run-scope", (kw["investigation_id"], tuple(kw["principal"].datasets or ()))))
+        if kw.get("refresh") is not None:
+            log.append(("refresh", (Path(source_location).name, kw["trigger"], kw["refresh"].withdraws)))
         return LoadReport(
             load_id=f"load-{len(log)}", recipe_id=recipe.recipe_id, recipe_version=recipe.version,
             rows_read=10, nodes_created=1,
@@ -2535,7 +2537,13 @@ async def test_the_seed_runs_end_to_end_over_fakes_and_prints_its_checks(
     )
     out = capsys.readouterr().out
     assert code == 0, out
-    assert [e for n, e in log if n == "run"] == [s.file for s in pid_files.seed_stages("seed")]
+    assert [e for n, e in log if n == "run"] == [
+        *(s.file for s in pid_files.seed_stages("seed")),
+        pid_files.OWNERS_REFRESH,
+    ], "the seed's own stages, then its withdrawal stage (test_seed_pid_withdrawal.py)"
+    assert [e for n, e in log if n == "refresh"] == [
+        (pid_files.OWNERS_REFRESH, "source_refresh", True)
+    ], "the withdrawal stage alone, a source refresh that withdraws"
     # Every recipe but the reports', the two monitoring recipes (ADR-127 Amendment 41) and chapter
     # 12's three (R38) included.
     assert [n for n, _ in log if n == "commit"] == ["commit"] * 21, "every recipe but the reports'"
