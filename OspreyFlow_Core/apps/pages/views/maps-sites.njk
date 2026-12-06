@@ -11,6 +11,7 @@
 {% from "ui/notification.njk" import notification %}
 {% from "ui/problem.njk" import problem %}
 {% from "ui/radios.njk" import radios %}
+{% from "ui/radioCards.njk" import radioCards %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
 {% block content %}
@@ -28,21 +29,14 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <input type="hidden" name="action" value="map">
-<fieldset class="maps-cards" aria-labelledby="maps-choose-heading"{% if view.problem %} aria-describedby="maps-choice-error"{% endif %}>
-{% if view.problem %}<p class="maps-cards__error" id="maps-choice-error">{{ view.problem }}</p>{% endif %}
-{% for c in view.cards %}<div class="maps-card">
-<input class="maps-card__input" type="radio" id="map-{{ c.id }}" name="map" value="{{ c.id }}"{% if c.checked %} checked{% endif %}>
-<label class="maps-card__label" for="map-{{ c.id }}">
-<svg class="maps-card__picture" viewBox="0 0 200 110" aria-hidden="true" focusable="false" data-basemap="{{ c.id }}">
+{% set cards = [] %}{% for c in view.cards %}{% set cardHtml %}<svg class="maps-card__picture" viewBox="0 0 200 110" aria-hidden="true" focusable="false" data-basemap="{{ c.id }}">
 {% if c.id == "site" %}<rect class="maps-card__land" width="200" height="110"/><rect class="maps-card__room" x="10" y="10" width="70" height="40"/><rect class="maps-card__room" x="90" y="10" width="50" height="40"/><rect class="maps-card__yard" x="10" y="60" width="40" height="40"/><rect class="maps-card__yard" x="60" y="60" width="40" height="40"/>
 {% elif c.id == "streets" %}<rect class="maps-card__land" width="200" height="110"/><path class="maps-card__road" d="M0 30 L200 20 M0 80 L200 90 M70 0 L75 110 M140 0 L130 110"/><rect class="maps-card__building" x="80" y="40" width="40" height="30"/>
 {% else %}<rect class="maps-card__land" width="200" height="110"/><path class="maps-card__road" d="M0 30 L200 20 M0 80 L200 90 M60 0 L70 110 M140 0 L130 110"/>{% endif %}
 </svg>
 <span class="maps-card__name">{{ c.name }}</span>
-<span class="maps-card__says">{{ c.says }}</span>
-</label>
-</div>
-{% endfor %}</fieldset>
+<span class="maps-card__says">{{ c.says }}</span>{% endset %}{% set cards = (cards.push({ value: c.id, id: "map-" + c.id, checked: c.checked, html: cardHtml }), cards) %}{% endfor %}
+{{ radioCards({ name: "map", block: "maps-card", labelledBy: "maps-choose-heading", error: view.problem, errorId: "maps-choice-error", items: cards }) }}
 {{ button({ text: mw.use, attributes: { "data-maps": "use" } }) }}
 </form>
 <p class="maps-note">{{ mw.note }}</p>
