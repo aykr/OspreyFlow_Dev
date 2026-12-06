@@ -23,6 +23,8 @@ R = Right
 PLACE_RIGHTS: dict[str, frozenset[Right]] = {
     "glass": frozenset(
         {
+            # The case map's site plans (ADR-112 Amendment 11, M1): their routes are the Glass's.
+            R.ADD_SITE_PLANS,
             R.ASK_MODEL,
             R.CONFIRM_INFERRED,
             R.CREATE_CASE,
