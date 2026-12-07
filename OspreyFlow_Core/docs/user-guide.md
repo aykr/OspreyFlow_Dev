@@ -38,11 +38,13 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.87** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.89** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 1.87 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
+| 1.89 | 2026-12-06 | §7.7: held rows are a data engineer's to see, release and reject, by the rights to read and decide them; an Analyst holds neither (ADR-112 Amendment 13; the owner's ruling R128). |
+| 1.88 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
+| 1.87 | 2026-12-06 | §5.2 and §5.6, the live graph as 0.7.5 group 4 lays it out (the owner's ruling R79; the agreed design): the case's views as tabs above it (**Graph**, **Map**, **Timeline**, **Board**), then one title row with the jumps, the rest under **More tools**; the Graph | Map switch replaced by the tabs (FE2, R100); the graph and its side column the window's height, the side column held in view; the legend, zoom and selection bar on the canvas, the legend with how many of each type; the selected item at the top of the Inspector, with its **Provenance**; the timeline open when the case has dated events; each fold under the graph saying what it holds. New captures of the graph and the Inspector. FE1 (R96, and the owner's ruling of 6 December): **Search this case** at the end of the row of links at the top, that row and the marking pinned as you scroll, and the case's name the main heading on its views. |
 | 1.86 | 2026-12-05 | The domain packs' table: the demo case reading the crime pack is *Fenwick Moor throw-overs*, its new name. |
 | 1.85 | 2026-12-05 | The graph page, the map and the trail, Rules and alerts, and Load data, as 0.7.5's pages build them (`2627cd48a`): a new §6a, *Load data: sources, pipelines and held rows*; §7 is *Rules and alerts*, with *All alert rules*, *Hotlists, and rules over several items*, *Held rows* and *Alerts from the typologies*. The switch between Graph and Map and Play on the map (R62, R68; `7411e812e`) in §5.2, §5.3 and §5.6. PDF made again. |
 | 1.84 | 2026-12-03 | The table of places: the places are named for their tasks, as the one glossary has them on screen (0.7.5 slice H1, `b8ab0a2d0`): *Analyse networks*, *Load data* and *Rules and alerts* (were the Glass, the Ingest Studio and Rules and Monitoring). |
@@ -358,7 +360,7 @@ added from outside, such as a VAST Challenge dataset, is a case of its own named
 | **Left rail** | **Explore**, **Ask & Chat** and **History**, those your rights allow: Explore, Ask & Chat and History each open their panel beside the view, and Ask & Chat's **Expand** makes it a page over the view (§6); a second press closes each again; **Help** (**?**), which opens the keys and the user guide over any view and closes again with a second press or Esc; and **Show names** |
 | **Canvas** | The graph, the map, the Matrix or the case's figures |
 | **Right column** | The Inspector, Metrics, the query builder and Find connections, stacked; **Full width** and **Hide** |
-| **Timeline** | Folded at the bottom until opened |
+| **Timeline** | Under the graph: open when the case has dated events, folded when it has none |
 | **Status bar** | How many nodes and links are drawn, how many dimmed by a filter, and how many hidden by handling |
 
 ### 5.1 Where to start
@@ -371,22 +373,32 @@ list** (section 5.5) is a fold here too.
 
 ### 5.2 The graph
 
-<!-- needs a new capture: shows the React graph before 0.7.5's pages -->
-![The graph, with its groups shown](images/user/05-canvas.png)
+![The live graph: the title row, the toolbar, the canvas with its legend, zoom and selection bar, and the Inspector beside it](images/user/05-canvas.png)
 
 **The live graph** (`/cases/graph`, opened from the case) is headed "Live graph: ‹case›": "See the people,
 things and links in this case, follow a link to what is next to it, and add what you find. Anyone's change
 to the case appears here without reloading the page." The graph is the case's own, shared by everyone
 working on it.
 
-**Graph | Map.** Under the page's heading, two links, **Graph**, this page, and **Map**, the case's graph as it stands
-now, on a map (section 5.3); a screen reader names them *Show this case as*. Both are plain links, so they work from the keyboard and without scripts.
+**The page** uses the window's width. **The title row** holds the page's heading and the jumps to the graph's own pages,
+on one line.
 
-**The case bar**, at the top, has **Search this case** ("People, numbers, places, documents"; section 5.5),
-**Ask AI about this case**, which opens Ask beside the graph (section 6), with "Answers are suggested by
-AI. Check them against the case before you rely on them.", and **About this case**.
+**The case's views.** Every page of a case opens with the case's name and its views as tabs. On the views themselves the case's
+name is the page's main heading, and the view's own name (the graph's title, say) the heading under it: **Graph**, this page,
+**Map**, the case's graph as it stands now, on a map (section 5.3), **Timeline** and **Board**; a screen reader names
+them *Views of this case*. Under them, *This case* links to **Where to start**, **Reports** and **Case settings**, with the
+case's other pages under **More tools**; each is offered only if your rights open it. Dates chosen on the graph's
+timeline go with **Graph** and **Map**. All are plain links, so they work from the keyboard and without scripts.
 
-**Work with this case's graph** lists the graph's own pages, each a link that works without scripts:
+**Search this case** ("People, numbers, places, documents"; section 5.5) is at the end of the row of links at the top, before
+**Your account**; outside a case the same place searches your cases. That row and the protective marking above it stay at the top of
+the window as you scroll. **The case bar**, under them, says where you are and has **Ask AI about this case**, which opens Ask
+beside the graph (section 6), with "Answers are suggested by AI. Check them against the case before you rely on them.", and
+**About this case**.
+
+**The jumps**, on the title row, are the graph's own pages (a screen reader names them *Work with this case's graph*), each a link
+that works without scripts. **Where to start**, **Find connections**, **Find paths** and **Saved views** are on the row itself, each
+named in full for a screen reader; **More tools** opens the rest, and works without scripts too. In full:
 **Where to start: the most connected items and starter questions** (section 5.1), **Build a query, with
 measures and cross-filter (query builder)** (section 5.10), **Explore the case**, **Find connections
 between two items** (section 5.8), **Find paths between two items**, **Add many items to the graph by
@@ -397,12 +409,17 @@ their identifiers** (section 5.5), **Saved views, each with its matrix view** (s
 out and why. The query builder's link promises measures and a cross-filter, which the query builder does
 not have.
 
-**The toolbar** starts with **Draw your graph**: '"Draw your graph" opens a whiteboard: sketch people,
+**The toolbar**, one or two rows across the graph, starts with **Draw your graph**: '"Draw your graph" opens a whiteboard: sketch people,
 places and links freely, then turn any of them into case data.' (section 5.14). With scripts on it also
 has **Layout** (Organic, Radial around selected node, Hierarchical, Circular, Group by type,
 Force-directed tree or Clustered bubbles), **Grid**, **Show previous positions**, **Clear the graph**,
 **Bubbles by** (entity type or community), **Labels** and **Icons** (both "Kept in this browser only:
 never sent, and not part of the case."), **Show links among the view** and **Export the chart**.
+
+**The canvas** is as tall as the window allows under what is above it on a first view, and grows with a taller window. **The
+legend** sits on the canvas, in a corner (**Move the legend** moves it to the next): the item types on the graph, each with how many,
+then the link types, each with its count. **Zoom in**, **Zoom out** and **Fit to view** sit at its lower left, and the selection bar
+at its foot. The drawing keeps a margin inside the canvas's edges, so an item is not hidden under them.
 
 **The graph needs scripts.** Without them the page says "The live graph needs scripts switched on." and
 points to the case's saved views, each of which can be read as tables on its own page.
@@ -415,8 +432,8 @@ timeline. With exactly two selected, someone who may resolve records, at Editor,
 same** and **Mark as not the same**, each asking "Why?" (required, kept with the change, up to 1,000
 characters). **Remove from view** and **Clear the graph** take items off the case's graph for everyone in
 the case ("Nothing is deleted from the data."), and **Show hidden links** brings back links you hid.
-**The Selected item** box under the graph names the item, its type and its group; an Editor who may edit
-the graph sets or removes its **Picture** there, with its marking and legal basis.
+**The Selected item** box, at the top of the Inspector in the side column, names the item, its type and its group; an Editor who
+may edit the graph sets or removes its **Picture** there, with its marking and legal basis.
 
 **Expanding.** Press Enter on an item, or choose from its menu, to draw its links. Every expansion is
 counted first. One that would add more than **500** nodes asks first ("Large expansion"): **Add all**,
@@ -454,7 +471,7 @@ item the menu offers **Remove suppression mark** in its place. A suppression tha
 loaded through Load data, is not built yet.
 
 **Link types.** A link's colour says its type where the type has one. The **Legend** lists the types in
-view, with **Icons by value** (a type's icon chosen by one of its properties, such as a phone or a keypad
+view, with how many of each, with **Icons by value** (a type's icon chosen by one of its properties, such as a phone or a keypad
 for an Endpoint, or a parcel over a wall for a throw-over incident). Enter on a legend entry leaves that
 type out of the drawing, and Enter again brings it back; nothing is removed. A prison or custody case (the
 Prison Intelligence Dataset demonstration case is one) carries the links a prison intelligence analyst works
@@ -475,22 +492,25 @@ measure you choose under **Rank by**, and can **Compare with** a second: Degree,
 Betweenness, Eigenvector, PageRank, Clustering coefficient and Clique Metric (these need the right to run
 analysis), and Connection strength, Shared-attribute rarity and Mentions, with its **Strength legend**.
 
-**The timeline strip**, under the graph, works with or without scripts. Its fold says how many dated
-events the case has and over what dates. **Over time** has **Play**, **Pause**, a **Speed** of 0.5 to 8
+**The timeline strip**, under the graph, works with or without scripts. It is open when the case has dated
+events and folded when it has none. Its fold says how many dated events the case has and over what dates. **Over time** has **Play**, **Pause**, a **Speed** of 0.5 to 8
 times and **Back to the start**; **Choose dates** and **Show these dates on the graph**, which dims, never
 removes, what falls outside them; **Show the whole case**; **Compare with another case**; **Select what is
 lit** (section 5.4); and **The same figures as tables, on the timeline page**. **By day and hour** has
 **Choose cells** (days, from hour, to hour) and **Show these cells on the graph**, **Weekends, all day** and
 **Clear the cells**. With scripts on you can drag across the strip or the grid instead.
 
-**The side column** holds four panels, **Inspector**, **Metrics**, **Query builder** and **Find
-connections**, each with Hide and Show, Full width and Normal width, Move up and Move down, and Resize.
+**The side column** is the window's height, held in view as the page scrolls, and scrolls on its own. It holds four
+panels, **Inspector**, **Metrics**, **Query builder** and **Find connections**, each with Hide and Show, Full width and
+Normal width, Move up and Move down, and Resize.
 Only the Inspector has anything in it yet (section 5.6): the other three say "Nothing to show here yet.",
 and their work is on the graph's own pages, under **Work with this case's graph**. Ask beside the graph
 sits at the top of the Inspector.
 
-**Under the graph**, three folds: **Matrix view** (section 5.11), **Match strictness** and **Saved views of
-this case**. **Hide this section** hides them all, so the graph and its side column are the focus.
+**Under the graph**, three folds, each saying what it holds: **Matrix view: the graph's items and links, as two
+tables** (section 5.11), **Match strictness** with its setting ("Match strictness: Balanced") and **Saved views of
+this case** with how many ("2 saved views", or "none yet"). **Hide this section** hides them all, so the graph and its
+side column are the focus.
 
 **Saving a view** keeps the selection, and the links between it, as a view of this case (section 5.13): give
 it a **Name of the view** and **Save the view**. A view holds at most 10,000 items. The case's graph is
@@ -504,9 +524,9 @@ the keyboard, `L` steps through the focused item's links).
 <!-- needs a new capture: shows the React map before 0.7.5's pages -->
 ![The map, with sites, boundaries and hotspot cells](images/user/06-map.png)
 
-**The graph now, on a map.** **Map**, under the live graph's heading (section 5.2), opens "‹case›: the graph now,
+**The graph now, on a map.** The **Map** tab (section 5.2) opens "‹case›: the graph now,
 on a map": "The places among the items on this case's graph now, as you may see them, on the case's basemap. Nothing on
-this page changes the graph." **Graph** goes back. Under the map, **Items on the graph now** lists every item on the
+this page changes the graph." The **Graph** tab goes back. Under the map, **Items on the graph now** lists every item on the
 graph, with its **Type** and whether it is **On the map** ("Yes" or "No map position"). Someone without the right
 **Investigate** sees the items listed and no places drawn, and is told which right draws them. Everything below works
 the same on the graph's map as on a saved view's.
@@ -516,7 +536,7 @@ from a saved view's page (**See this view's places on a map**), from the case's 
 on a map**) or from the case's parts (**The case map**). Opened with no view, the page is **Places on
 a map**: "Choose a view to see its places on a map.", with the case's saved views listed, each marked
 "(Shared with the case)" or "(Only you)". A case with no saved view says so; save a view on the case's
-page first (section 5.13), which needs the right to investigate. On a saved view's map, the switch marks
+page first (section 5.13), which needs the right to investigate. On a saved view's map, the tabs mark
 neither Graph nor Map, since it is neither.
 
 The page is headed "‹view›: places on a map": "The places in a saved view of this case that have a
@@ -731,13 +751,15 @@ The box is never shown an identifier back, only counts.
 
 ### 5.6 The Inspector
 
-<!-- needs a new capture: shows the React Inspector before 0.7.5's pages -->
-![The Inspector on a person: properties, relationships, shared contacts, risk and provenance](images/user/17-inspector.png)
+![The Inspector on an incident: the selected item, its details, its provenance and its links](images/user/17-inspector.png)
 
 The **Inspector** is the first panel in the live graph's side column (section 5.2). With nothing selected
 it says "Select an item or a link on the graph to see it here."
 
-**The selected item** shows its **Details** (its **Type**, its **Marking** and its properties), **Its
+**The selected item** shows its **Details** (its **Type**, its **Marking** and its properties), its
+**Provenance** (its **Source** in the Matrix view's words: "Recorded", or "Inferred by a model, not yet confirmed" until a
+person confirms it, or "Not yet matched"; **First seen**; **Last confirmed**, when it has been; and **Read from**, how many
+source records, never which, or "Not shown: it comes from a dataset this case does not read"), **Its
 links in the case's graph** (how many of each type, or "It has no links in the case's graph."), **Who
 shares its contacts** and, for someone who may trace ownership, **Neighbourhood risk** ("Its score from
 the case's alerts near it, on a page of its own."). Under **Who shares its contacts**, choose **Ask who
@@ -755,10 +777,8 @@ same-as link, and adds a note with **Add a note**; only a note's writer may chan
 graph names that end in words rather than by its id.
 
 **Left out for now**, at the end of every selection, says what the Inspector does not show yet: "Left out
-of this panel for now: a link's strength explained, judgements and an item's own picture." It also shows
-no **source** (the file and row a record came from) and no **provenance** line: whether a record is from
-a record, inferred by a model or not yet matched is in the Matrix view's **Source** column (section
-5.11), and where a hotlist match came from is on its alert (section 7.5). Without scripts, the page says
+of this panel for now: a link's strength explained, judgements and an item's own picture." It shows
+no **source file or row** (the file and row a record came from); where a hotlist match came from is on its alert (section 7.5). Without scripts, the page says
 "This item's details and links are on the live graph.", and an item opened there has **Play on the map**; the map says
 when it is not one of the graph's people or vehicles.
 
@@ -1590,15 +1610,15 @@ live, and these pages cannot make it live.
 ### 7.7 Held rows
 
 A rule that runs before each load commits may hold the rows it hits for a person to review. **Held rows**,
-offered on a rule's page to an Editor or Author of the case who may read held rows: "Rows a rule could not
+offered to whoever may read held rows, a data engineer (an Analyst does not hold that right): "Rows a rule could not
 judge before its load committed, held out of the graph for a person to review. A release loads them now,
 as they would have been; a rejection keeps them as the record of what was refused. Only rows at or below
 your marking are listed."
 
 Each load's rows are headed with how many there are, their source and when they were held, with why and
 each row. **Release and load** loads them now, after a page asking "Release and load …?" ("They are loaded
-now, as they would have been; the case's rules judge them again."), and needs an Author of the case who may
-load data. **Reject** needs **Reason (required to reject)** and an Author who may decide held rows; the
+now, as they would have been; the case's rules judge them again."), and needs the right to decide held rows
+and to load data. **Reject** needs **Reason (required to reject)** and the right to decide held rows; the
 rows are kept as the record of what was refused. "Nothing is held for review." when nothing is. Load data's
 tile on Home counts the rows held for review (section 6a.5).
 

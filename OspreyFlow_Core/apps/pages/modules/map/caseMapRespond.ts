@@ -68,7 +68,8 @@ export function wireRespond(context: CaseMapContext): void {
   const canvas = map.getCanvas();
 
   // The panel beside the map: the page's own detail, moved there from above the places table.
-  const side = region.querySelector<HTMLElement>("#case-map-side");
+  // The key and layers, in the map's side panel since PV-MAP item 5.
+  const side = document.getElementById("case-map-side");
   const panel = document.getElementById("case-map-detail");
   if (side && panel) side.prepend(panel);
   const table = document.getElementById("case-map-places");
@@ -258,7 +259,7 @@ export function wireRespond(context: CaseMapContext): void {
 /** The layer switches (part 5): each changes the map at once, and the page says what is shown. */
 function wireLayers(context: CaseMapContext, word: (key: string) => string): void {
   const { map, region, container } = context;
-  let inputs = Array.from(region.querySelectorAll<HTMLInputElement>('#case-map-side input[name="layer"]'));
+  let inputs = Array.from(document.querySelectorAll<HTMLInputElement>('#case-map-side input[name="layer"]'));
   // The heat switch is offered once the page asks for the heat layer; when the read drew nothing, the map has no layer to switch.
   for (const input of inputs) if (input.value === "heat" && map.getLayer(HEAT_LAYER_ID) === undefined) input.parentElement?.remove();
   inputs = inputs.filter((input) => input.isConnected);

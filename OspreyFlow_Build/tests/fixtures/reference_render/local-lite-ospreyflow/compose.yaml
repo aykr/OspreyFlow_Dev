@@ -19,6 +19,7 @@ services:
       OSPREY_MODEL_SETTINGS_DIR: /run/osprey/model-settings
       OSPREY_MODEL_TIMEOUT_SECONDS: ${OSPREY_MODEL_TIMEOUT_SECONDS:-900}
       OSPREY_HOSTED_MODEL_TIMEOUT_SECONDS: ${OSPREY_HOSTED_MODEL_TIMEOUT_SECONDS:-120}
+      OSPREY_INITIAL_UNITS: '["administration","verify"]'
       OSPREY_OLLAMA_URL: http://ollama:11434
       OSPREY_RECOGNISER_URL: http://ner:8000
       OSPREY_LITELLM_SALT_SECRET: ''
@@ -100,7 +101,7 @@ services:
       VALKEY_TLS: ${VALKEY_TLS:-false}
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:-}
       OSPREY_PAGES_GLYPHS_DIR: /srv/glyphs
-      OSPREY_PAGES_MARKING: PUBLIC
+      OSPREY_PAGES_MARKING: OFFICIAL
       OSPREY_PAGES_OIDC_ISSUER: https://id.reference.ospreyflow.localhost:8443/realms/osprey
       OSPREY_PAGES_CLIENT_ID: osprey-pages
       OSPREY_PAGES_CLIENT_SECRET: ${OSPREY_PAGES_CLIENT_SECRET:?set in the deployment
@@ -216,7 +217,7 @@ services:
     command:
     - postgres
     - -c
-    - max_connections=660
+    - max_connections=700
     networks:
     - osprey
     volumes:

@@ -1,5 +1,5 @@
 {
-  "about": "Batch 9 (R52): one alert raised by a rule over three items (a phone number, a person and a device; the walkthrough's step 9), with its own Alert node among the items, read by an analyst who may investigate; its items put on the case's graph by id; and the live graph page the add lands on. Synthetic.",
+  "about": "Batch 9 (R52): one alert raised by a rule over three items (a phone number, a person and a device; the walkthrough's step 9), with its own Alert node among the items, read by an analyst who may investigate; its items put on the case's graph by id; and the live graph page the add lands on. Synthetic. Group 4 (f): the graph page reads the working set's members for its marking strip (an empty graph here: the strip is the floor).",
   "answers": [
     {
       "request": "GET /v1/me",
@@ -9,7 +9,7 @@
     {
       "request": "GET /v1/me/rights",
       "status": 200,
-      "body": { "rights": ["add_ingest_files", "ask_model", "confirm_inferred", "create_case", "decide_held_rows", "deploy_rules", "draw_on_boards", "edit_graph", "export", "export_override", "extract_files", "investigate", "keep_watches", "manage_strength_influencers", "promote_to_dataset", "propose_link_type", "propose_types", "read_alert_queue", "read_data_feeds", "read_held_rows", "read_reports", "read_rule_audit", "record_assessment", "remove_case", "resolve_entities", "run_analysis", "work_cases", "trace_ownership", "triage_alerts"] }
+      "body": { "rights": ["add_ingest_files", "add_site_plans", "ask_model", "confirm_inferred", "create_case", "deploy_rules", "draw_on_boards", "edit_graph", "export", "export_override", "extract_files", "investigate", "keep_watches", "manage_strength_influencers", "promote_to_dataset", "propose_link_type", "propose_types", "read_alert_queue", "read_data_feeds", "read_reports", "read_rule_audit", "record_assessment", "remove_case", "resolve_entities", "run_analysis", "submit_data", "trace_ownership", "triage_alerts", "verify_submitted", "work_cases"] }
     },
     {
       "request": "GET /v1/handling-scheme",
@@ -102,6 +102,7 @@
       "request": "GET /v1/investigations/case-b9/alert-assignees",
       "status": 200,
       "body": []
-    }
+    },
+    { "request": "GET /v1/investigations/case-b9/working-set/members", "status": 200, "body": { "nodes": [], "edges": [] } }
   ]
 }

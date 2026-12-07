@@ -591,7 +591,8 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
       expect(problemProblems(refused.replace("<title>Error: ", "<title>"), SETTINGS_WORDS.chooseOne, true)).not.toEqual([]);
       // The page: a script, a handler, a radio with no label, the radios out of their fieldset, a stop out of order.
       expect(pageProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
-      expect(pageProblems(real.replace("<button ", '<button onclick="x()" '))).not.toEqual([]);
+      // The page's own first button (the frame's Search, before the main landmark since FE1, is the frame's).
+      expect(pageProblems(real.replace(/(<main\b[\s\S]*?)<button /, '$1<button onclick="x()" '))).not.toEqual([]);
       expect(pageProblems(real.replace(/<label class="govuk-label govuk-radios__label" for="dataset-2">/, '<label class="govuk-label govuk-radios__label">'))).not.toEqual([]);
       expect(pageProblems(real.replace(/<\/?fieldset\b[^>]*>/g, "").replace(/<legend\b[\s\S]*?<\/legend>/, ""))).not.toEqual([]);
       expect(pageProblems(real.replace('<input class="govuk-radios__input"', '<input tabindex="3" class="govuk-radios__input"'))).not.toEqual([]);

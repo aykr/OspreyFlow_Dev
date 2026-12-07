@@ -253,8 +253,7 @@ async def test_a12_the_case_gate_comes_before_the_document(
         nowhere, _ = await _ask(graph, candidates, document_id, case="no-such-case")
         assert stranger.status_code == 404
         assert (stranger.status_code, stranger.content) == (nowhere.status_code, nowhere.content)
-        # R90: a Reports viewer opens this read (`read_cases`, `require_case_read`), so the reader holding
-        # no right is one with neither that nor `investigate`.
+        # R100 (ADR-112 Amendment 10): this read asks `investigate`, which a Reports viewer does not hold.
         no_right, _ = await _ask(graph, candidates, document_id, READER.model_copy(update={"roles": []}))
         assert no_right.status_code == 403
         assert no_right.json()["detail"] == {"error": "right_required", "right": "investigate"}

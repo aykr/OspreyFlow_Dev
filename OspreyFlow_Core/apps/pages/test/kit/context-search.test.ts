@@ -39,9 +39,9 @@ const clean = (text: string | null | undefined): string => (text ?? "").replace(
 const rowsOf = (doc: Document): string[] => Array.from(doc.querySelectorAll("main table tbody tr")).map((tr) => clean(tr.querySelector("th, td")?.querySelector("a")?.textContent));
 
 describe("Search outside a case: a search of your cases", () => {
-  it("CQ1: Home's context bar searches your cases: a GET to /cases, its words box labelled where it is seen, its button secondary", async () => {
+  it("CQ1: Home's service navigation searches your cases (FE1, R96): a GET to /cases, its words box labelled where it is seen, its button secondary", async () => {
     const doc = dom((await openPage("/", { recording: "home" })).html);
-    const form = doc.querySelector(".app-context-bar form[role='search']");
+    const form = doc.querySelector(".govuk-service-navigation form[role='search']");
     expect(form?.getAttribute("action")).toBe("/cases");
     expect((form?.getAttribute("method") ?? "").toLowerCase()).toBe("get");
     const input = form?.querySelector("input[name='q']");
@@ -64,8 +64,8 @@ describe("Search outside a case: a search of your cases", () => {
     // One list read (the kit logs a call by its path), the filtered one: the page narrows nothing itself (ADR-152 decision 5).
     expect(page.calls.filter((c) => c.startsWith("GET /v1/investigations"))).toEqual(["GET /v1/investigations"]);
     expect(page.calls.length).toBe(all.calls.length);
-    // The bar keeps the words, so the person sees what was searched.
-    expect(doc.querySelector<HTMLInputElement>(".app-context-bar input[name='q']")?.getAttribute("value")).toBe("LIGHTS");
+    // The frame's search keeps the words, so the person sees what was searched.
+    expect(doc.querySelector<HTMLInputElement>(".govuk-service-navigation input[name='q']")?.getAttribute("value")).toBe("LIGHTS");
   });
 
   it("CQ3: words no case holds are said in a sentence, with no table", async () => {

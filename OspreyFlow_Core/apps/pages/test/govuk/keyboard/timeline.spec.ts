@@ -49,7 +49,7 @@ test.describe("the timeline page with scripts", () => {
   test("TK1: Tab reaches the skip link, the sign-out, the other view and the ways back, in order; the chart and the table add no stop", async ({ page }) => {
     await withTimeline(assets, async (base) => {
       await openTimeline(page, base, CASE_ID);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("The case's timeline");
+      await expect(page.getByRole("heading", { level: 2, name: "The case's timeline", exact: true })).toBeVisible();
       await expect(page.getByRole("img", { name: "Events over time" })).toBeVisible();
       await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText([
         "Monday 2 March 2026",

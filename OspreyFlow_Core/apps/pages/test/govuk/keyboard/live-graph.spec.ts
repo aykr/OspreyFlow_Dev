@@ -162,17 +162,20 @@ test.describe("the live graph's canvas by keyboard", () => {
 
   test("LK9: F, and Fit to view by Enter, bring the whole graph back into view", run(async (page, base) => {
     await onCanvas(page, base);
+    // The whole graph's view is the drawing fitted clear of the legend (G4 GRAPH d, the review's S1), not the camera's ratio of 1.
+    const fitted = await settled(page);
     await page.keyboard.press("+");
     await page.keyboard.press("+");
-    await expect.poll(() => ratio(page)).toBeLessThan(0.9);
+    await expect.poll(() => ratio(page)).toBeLessThan(fitted * 0.9);
     await settled(page);
     await page.keyboard.press("f");
-    await expect.poll(() => ratio(page)).toBeCloseTo(1);
+    await expect.poll(() => ratio(page)).toBeCloseTo(fitted);
     await page.keyboard.press("+");
+    await expect.poll(() => ratio(page)).toBeLessThan(fitted * 0.95);
     await settled(page);
     await page.getByRole("button", { name: "Fit to view" }).focus();
     await page.keyboard.press("Enter");
-    await expect.poll(() => ratio(page)).toBeCloseTo(1);
+    await expect.poll(() => ratio(page)).toBeCloseTo(fitted);
     registerCovered("CANVAS_ACTIONS", "fit-to-view-by-keyboard");
   }));
 
@@ -600,9 +603,10 @@ test.describe("arranging the live graph by keyboard", () => {
 // The groups' keyboard cases (slice GG2g3; scenario GW89): each id this part offers, proved end to end by keys alone.
 test.describe("groups on the live graph by keyboard", () => {
   const groupsOf = (page: Page): Locator => page.getByRole("list", { name: "Groups" }).getByRole("listitem");
+  // The owner's answer 2 (5 December 2026): Communities is a display option in the toolbar beside Layout, reached by Tab from the top.
   const communities = async (page: Page): Promise<void> => {
-    await tabTo(page, canvasOf(page));
-    await tabTo(page, page.getByRole("button", { name: "Communities" }));
+    const button = page.locator(".live-graph__toolbar").getByRole("button", { name: "Communities" });
+    await tabTo(page, button);
     await page.keyboard.press("Enter");
     await expect(groupsOf(page).first()).toBeVisible();
   };

@@ -16,6 +16,7 @@
  * anti-forgery token never reaches the Conduit (`MatchDecision` is `extra="forbid"`). A refusal of its marking is the page's own sentence,
  * naming no marking; any other refusal is the board's 404 page.
  */
+import { keepUndo } from "./boardsArrange.js";
 import { v1 } from "./conduit.js";
 import type { Request } from "express";
 import type { DrawContext } from "./boardsDraw.js";
@@ -120,6 +121,8 @@ export async function decidePost(ctx: DrawContext): Promise<void> {
   const asked = ctx.req.session.deciding;
   const names = asked !== undefined && asked.board === key && asked.drawn === drawn && asked.loaded === loaded ? asked : { drawnLabel: "The drawn item", loadedLabel: "the loaded item" };
   ctx.req.session.boardSaid = { board: key, words: same ? BOARDS_WORDS.keptSame(names.drawnLabel, names.loadedLabel) : BOARDS_WORDS.keptApart(names.drawnLabel, names.loadedLabel) };
+  // The last thing done on the board: Undo's step is forgotten (the Undo review's S1).
+  keepUndo(ctx, undefined);
   delete ctx.req.session.deciding;
   ctx.res.redirect(303, boardHref(ctx.caseId, ctx.boardId));
 }

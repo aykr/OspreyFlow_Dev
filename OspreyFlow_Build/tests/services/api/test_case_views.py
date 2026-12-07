@@ -498,12 +498,14 @@ def test_every_view_route_refuses_a_non_member(world: _World) -> None:
 
 
 def test_saving_sharing_and_deleting_need_investigate(world: _World) -> None:
-    """Rita, a Reports Viewer with a Viewer level, may list and open a shared view but not save,
-    share or delete one."""
+    """Rita, a Reports Viewer with a Viewer level, may not list, open, save, share or delete a
+    view, even one shared with the case: each asks `investigate` (the owner's R103, 6 December
+    2026; R100: viewers see published reports only)."""
     view_id = _saved(shared=True)
     rita = _as("rita")
-    assert [v["id"] for v in rita.get(VIEWS).json()] == [view_id]
-    assert rita.get(f"{VIEWS}/{view_id}").status_code == 200
+    refused = {"detail": {"error": "right_required", "right": "investigate"}}
+    for listed in (rita.get(VIEWS), rita.get(f"{VIEWS}/{view_id}")):
+        assert (listed.status_code, listed.json()) == (403, refused)
     assert rita.post(VIEWS, json={"name": "Mine", "node_ids": ["open"]}).status_code == 403
     assert rita.post(f"{VIEWS}/{view_id}/share").status_code == 403
     assert rita.delete(f"{VIEWS}/{view_id}").status_code == 403

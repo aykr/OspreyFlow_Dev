@@ -34,7 +34,14 @@ from schemas.deployment import MailConfig, OspreyConfig
 
 ISSUER = "http://kc.test"
 ADMIN_PASSWORD = "the-keycloak-admin-password"
-DEMO_ADMIN_ROLES = [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"]
+# ADR-145 Amendment 25 (R126): and Manage the organisation, as a single grant.
+DEMO_ADMIN_ROLES = [
+    ADMIN_ROLE,
+    "analyst",
+    "data_engineer",
+    "rule_author",
+    "right:manage_organisation",
+]
 SECRET_SHAPED = "s3cret-value-that-must-never-be-printed"
 
 

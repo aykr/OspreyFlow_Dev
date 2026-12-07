@@ -37,10 +37,11 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.49** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.50** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.50 | 2026-12-06 | Held rows are the Data Engineer's alone (ADR-112 Amendment 13; the owner's ruling R128): §2's table says an Analyst holds neither right; §6 and §9.1's route table give each held-rows route its right and the dataset's own gate in place of Editor and Author on a case. |
 | 1.49 | 2026-12-06 | §9.1: Load data's routes (the ingest folder, pipelines, their runs and schedules, a dataset's loads) are under `/v1/datasets/{dataset_id}`, behind the dataset's own gate in place of a case level (ADR-140 Amendment 25, the owner's ruling of 5 December 2026). Version set at merge. |
 | 1.48 | 2026-12-06 | The guide says *the service* where it named the product, outside its title page and code (FC17 part 3; the owner's ruling R102: the service name is used for every name a person sees, guides included; the adviser's answer of 6 December 2026, option (ii)): a deployment names the service, and the guide is built before it is named. Internal names (the `ospreyflow` command, folders, packages, `OspreyFlow.Run`) stay. The sign-in page's words are quoted as they now are. Held by `tests/test_guides_name_no_product.py`. |
 | 1.47 | 2026-12-05 | The rights a developer holds: `work_cases` in place of `share_case` (the owner's ruling R90). |
@@ -138,7 +139,7 @@ act), and their **rights** (what they may do). A right never widens what a perso
 | `edit_pipelines` | Open the Ingest Studio; make and edit pipelines |
 | `verify_pipelines`, `publish_pipelines`, `run_pipelines`, `schedule_pipelines` | Verify, publish, run and schedule them |
 | `add_ingest_files` | List and upload source files |
-| `read_held_rows`, `decide_held_rows` | See, release and reject rows a rule held |
+| `read_held_rows`, `decide_held_rows` | See, release and reject rows a rule held (the Data Engineer's alone: an Analyst holds neither) |
 | `read_data_feeds`, `operate_schedules` | See what feeds a case; Admin → Operations |
 | `load_screening_lists`, `deploy_rules`, `read_rule_audit`, `read_alert_queue` | Screening lists and the rules that judge loads |
 | `create_case`, `work_cases`, `investigate`, `run_analysis`, `read_reports` | Work in cases alongside analysts |
@@ -466,8 +467,9 @@ the service takes; or if a file of that name is already there — **nothing is e
 A case's rules judge every load before it commits. A row a rule could not judge is **held**: it
 reaches no store until someone decides it, in Rules and Monitoring's **Held rows** (shared with the
 Studio's 4 Runs), which shows why each row was held. **Release and load** writes it under a new load (it is judged again, and never
-held a second time); **Reject** needs a written reason. Listing held rows needs Editor on the case;
-**deciding them needs Author**.
+held a second time); **Reject** needs a written reason. Listing held rows needs `read_held_rows` and
+**deciding them `decide_held_rows`**, the Data Engineer's alone (an Analyst holds neither), each asked
+with the dataset's own gate, not a level on a case.
 
 **Row numbers.** The Glass counts rows from 1: the row under the header is row 1, in held rows,
 Verify's rejected rows and a source's `row N`. The API and what is stored count from 0: a `row N`
@@ -893,8 +895,8 @@ signed in like every other route. Its `info.version` is the release the deployme
 | `PATCH …/schedule`; `POST …/schedule/pause`, `…/resume`; `POST /v1/ingest/schedule-preview` | `schedule_pipelines` (a pipeline's, the dataset's own gate) |
 | `GET /v1/datasets/{dataset_id}/ingest/recipes/{recipe_id}/runs` | `run_pipelines`, the dataset's own gate |
 | `GET …/data-feeds` | `read_data_feeds`, Viewer |
-| `GET …/held-rows` | `read_held_rows`, Editor |
-| `POST …/ingest/recipes/{recipe_id}/held-rows/release`; `POST …/held-rows/reject` | `decide_held_rows`, Author |
+| `GET /v1/datasets/{dataset_id}/held-rows` | `read_held_rows`, the dataset's own gate |
+| `POST …/ingest/recipes/{recipe_id}/held-rows/release`; `POST /v1/datasets/{dataset_id}/held-rows/reject` | `decide_held_rows`, the dataset's own gate (the release also the loader's role) |
 | `GET /v1/admin/schedules` and its actions | `operate_schedules` |
 | `POST …/connection-strength`; `POST …/rarity` | `investigate`, Viewer: strengths and rarity over the working set, as the reader |
 | `GET …/strength-influencers` | `investigate`, Viewer: the legend and the case's override |

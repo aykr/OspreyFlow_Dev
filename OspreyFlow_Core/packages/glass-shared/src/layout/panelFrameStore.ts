@@ -6,8 +6,10 @@
 // the declaration is `PANEL_ACTION_STORAGE` below, and `tests/glass_trees/test_panel_frame_spec_table.py` fails if the
 // two differ):
 //
-//   this tab only        the side panel's mode (open, closed, full width), the timeline's open or folded state.
-//                        Not stored: each panel opens in its normal state on reload (ADR-082).
+//   this tab only        the side panel's full width, the timeline's open or folded state. Not stored: each opens in its
+//                        normal state on reload (ADR-082).
+//   this browser, too    the side panel hidden or shown (`ospreyflow.side-panel-hidden`, the owner, 5 December 2026: Hide is
+//                        remembered per person; ADR-082 Amendment 1).
 //   this browser         the order (`panelOrder.ts`), the sizes (`layoutSizes.ts`) and what is folded (here, under the
 //                        key the workspace already uses). A stored value that is missing, corrupt or of the wrong
 //                        shape is ignored and the normal state used; a browser with no storage, or one that refuses
@@ -79,6 +81,8 @@ export type PanelFrameActionId = (typeof PANEL_FRAME_ACTIONS)[number];
 
 /** The key the workspace's own fold is kept under (`SidePanelStack.tsx`), so a browser that has one has the other. */
 export const FOLDED_PANELS_KEY = "ospreyflow.side-panels-folded";
+/** Whether the side panel is hidden, kept in this browser (ADR-082 Amendment 1): `"true"` or `"false"`; anything else is ignored. */
+export const SIDE_PANEL_HIDDEN_KEY = "ospreyflow.side-panel-hidden";
 
 /** The sash steps of spec/02 "Resizing panels": 16 pixels, 64 with Shift. */
 export const SASH_STEP = 16;
@@ -86,7 +90,7 @@ export const SASH_LARGE_STEP = 64;
 
 /** Whether each action's result is kept in the tab only or in this browser: the spec table's *Kept* column. */
 export const PANEL_ACTION_STORAGE = {
-  "hide-and-show-the-side-panel-by-keyboard": "tab",
+  "hide-and-show-the-side-panel-by-keyboard": "browser",
   "open-the-side-panel-to-the-full-width-and-return-by-keyboard": "tab",
   "hide-and-show-the-timeline-by-keyboard": "tab",
   "move-a-side-panel-up-and-down-by-keyboard": "browser",
@@ -106,7 +110,7 @@ export const DEFAULT_FOLDED_PANELS: readonly SidePanelId[] = SIDE_PANEL_IDS.filt
  * that the table in the tests has to give it a row; one that is on neither this list nor the tests' list of actions
  * that write no size fails a test.
  */
-export const SIZE_WRITERS = ["setSideWidth", "setPanelHeight", "setTimelineHeight", "resizeByKey"] as const;
+export const SIZE_WRITERS = ["setSideWidth", "setPanelHeight", "setTimelineHeight", "resizeByKey", "toggleNarrow"] as const;
 export type SizeWriter = (typeof SIZE_WRITERS)[number];
 
 export type ResizeAxis = "side-width" | "panel-height" | "timeline-height";
@@ -220,6 +224,9 @@ export interface PanelFrameActions {
   dropSidePanelOn(id: SidePanelId, target: SidePanelId): void;
   toggleFold(id: SidePanelId): void;
   setSideWidth(px: number, limits?: SizeLimits): void;
+  /** *Narrow* (ADR-082 Amendment 1): the side panel to its floor (300px), or, at the floor already, back to its normal 340px. A width,
+   * so it is kept as the sizes are. */
+  toggleNarrow(): void;
   setPanelHeight(id: SidePanelId, px: number, limits?: SizeLimits): void;
   setTimelineHeight(px: number, limits?: SizeLimits): void;
   /** A sash's arrow keys and Home. Returns whether the key was one of them. */
@@ -268,6 +275,24 @@ function readFolded(): SidePanelId[] {
     parsed = null;
   }
   return normaliseFolded(parsed);
+}
+
+/** The side panel's kept hide (ADR-082 Amendment 1): true, false, or null for nothing kept or a value of another shape. */
+function readHidden(): boolean | null {
+  try {
+    const raw = browserStorage()?.getItem(SIDE_PANEL_HIDDEN_KEY) ?? null;
+    return raw === "true" ? true : raw === "false" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeHidden(hidden: boolean): void {
+  try {
+    browserStorage()?.setItem(SIDE_PANEL_HIDDEN_KEY, String(hidden));
+  } catch {
+    // A full or refused store: the hide holds for this page.
+  }
 }
 
 function writeFolded(folded: readonly SidePanelId[]): void {
@@ -329,6 +354,8 @@ export function createPanelFrameStore(options: PanelFrameStoreOptions = {}): Pan
   const readViewport = options.viewport ?? windowViewport;
   let folded = readFolded();
   let timelineOpen = false;
+  // ADR-082 Amendment 1: a hide kept in this browser opens the side panel hidden; a show kept opens it as its viewport would.
+  if (readHidden() === true) setSidePanelMode("collapsed");
 
   /** The limits for the window as it is now. A function that throws or gives nonsense is the fallback window. */
   const limitsNow = () => {
@@ -422,8 +449,14 @@ export function createPanelFrameStore(options: PanelFrameStoreOptions = {}): Pan
   sidePanelListeners.add(sync);
 
   const actions: PanelFrameActions = {
-    hideSidePanel: () => setSidePanelMode("collapsed"),
-    showSidePanel: () => setSidePanelMode("normal"),
+    hideSidePanel() {
+      setSidePanelMode("collapsed");
+      writeHidden(true);
+    },
+    showSidePanel() {
+      setSidePanelMode("normal");
+      writeHidden(false);
+    },
     openSidePanelFullWidth: () => setSidePanelMode("full"),
     returnSidePanelToNormalWidth: () => setSidePanelMode("normal"),
     hideTimeline() {
@@ -455,6 +488,10 @@ export function createPanelFrameStore(options: PanelFrameStoreOptions = {}): Pan
     },
     setSideWidth(px, limits) {
       if (finite(px)) writeSize({ axis: "side-width" }, px, limits?.maxPx);
+      redrawIfWindowMoved();
+    },
+    toggleNarrow() {
+      writeSize({ axis: "side-width" }, store.getState().sideWidth <= MIN_SIDE_WIDTH ? sizeStore.DEFAULT_SIDE_WIDTH : MIN_SIDE_WIDTH);
       redrawIfWindowMoved();
     },
     setPanelHeight(id, px, limits) {

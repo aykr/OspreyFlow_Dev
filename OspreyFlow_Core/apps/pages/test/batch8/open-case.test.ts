@@ -345,7 +345,6 @@ describe("opening a case goes to its graph (R54)", () => {
       ["document, no right", "/cases/document?case=c-quay&document=d-gate", "document-no-right", 403],
       ["ask, no right", "/cases/ask?case=c-harbour", "ask-no-investigate", 403],
       ["sites, no right", "/cases/sites?case=c-harbour", "sites-list-no-investigate", 403],
-      ["map, no right", "/cases/map?case=k-depots&view=k-twelve", "map-depots-no-investigate", 403],
     ];
     for (const [name, path, rec, status] of pages) {
       const caseId = new URLSearchParams(path.slice(path.indexOf("?") + 1)).get("case") ?? "";
@@ -357,5 +356,14 @@ describe("opening a case goes to its graph (R54)", () => {
       expect(hrefs, `${name}: a way back to the case`).toContain(graphHref(caseId));
       for (const href of backToCase(page.html)) expect(href, name).toBe(graphHref(caseId));
     }
+    // The map of a saved view, to a reader without the right: since R103 the view and the graph both ask `investigate`, so its way is
+    // Home, as the map's choice of a view is (the G4 map fix). Where a Reports viewer lands from a case is the owner's open question;
+    // until it is answered, Home.
+    const map = await openPage("/cases/map?case=k-depots&view=k-twelve", { recording: "map-depots-no-investigate" });
+    expect(map.status, "map, no right").toBe(403);
+    expect(toAbout(map.html, "k-depots"), "map, no right").toEqual([]);
+    const mapHrefs = Array.from(doc(map.html).querySelectorAll("main a")).map((a) => a.getAttribute("href"));
+    expect(mapHrefs, "map, no right: the way Home").toContain("/");
+    expect(mapHrefs.filter((href) => href?.startsWith("/cases")), "map, no right: no case page").toEqual([]);
   });
 });

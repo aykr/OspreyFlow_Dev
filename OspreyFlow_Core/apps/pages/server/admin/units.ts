@@ -5,7 +5,8 @@
  *   GET   /admin?section=units                  GET /v1/admin/units: the organisation's name (the frame's, from Admin › Themes), the
  *                                               units with their people, datasets and cases counted, the people not on the list, Add
  *   GET   /admin?section=units&unit=<name>      the same read: one unit's counts, and Remove only when nothing belongs to it
- *   POST  /admin?section=units  action=add      POST /v1/admin/units with exactly {"name"}, then a 303 and a banner said once
+ *   POST  /admin?section=units  action=add      POST /v1/admin/units with exactly {"name"}, then a 303 and a banner said once; offered to a
+ *                                               holder of Manage the organisation alone (ADR-145 Amendment 25, R126)
  *   POST  /admin?section=units  action=remove   DELETE /v1/admin/units/{name}, then a 303 to the list and a banner said once
  *
  * The routes are behind `manage_people` (`test_org_units_route_store.py`); a refusal for want of it is the page of a path nothing serves.
@@ -95,9 +96,16 @@ async function draw(req: Request, conduit: Conduit, unit: string | undefined, ov
     return rights !== undefined && outcome.kind === "page" ? { ...outcome, rights } : outcome;
   }
   const frame = req.res?.locals["frame"] as FrameView | undefined;
-  return page(over?.status ?? 200, { kind: "list", ...view, organisation: frame?.organisation ?? null, said, problem: over?.problem, typed: over?.typed ?? "" }, true, {
+  // ADR-145 Amendment 25 (R126): Add a unit is offered to a holder of Manage the organisation alone; rights that cannot be read
+  // offer none, and the Conduit refuses anyone else all the same.
+  const mine = await ask(conduit, v1("me", "rights"));
+  if (mine?.status === 401) return ended();
+  const rights = mine?.status === 200 ? rightsOf(mine.json) : undefined;
+  const mayAdd = rights?.includes(MANAGE_ORGANISATION) ?? false;
+  const outcome = page(over?.status ?? 200, { kind: "list", ...view, organisation: frame?.organisation ?? null, said, problem: over?.problem, typed: over?.typed ?? "", mayAdd }, true, {
     title: over ? `${W.errorPrefix} ${W.title}` : W.title,
   });
+  return rights !== undefined && outcome.kind === "page" ? { ...outcome, rights } : outcome;
 }
 
 async function unitsGet(req: Request, access: Access): Promise<SectionOutcome> {
@@ -129,6 +137,7 @@ async function unitsPost(req: Request, access: Access): Promise<SectionOutcome> 
     }
     if (reply.status === 409 && codeOf(reply) === "unit_taken") return draw(req, access.conduit, undefined, { status: 409, problem: W.taken, typed });
     if (reply.status === 422) return draw(req, access.conduit, undefined, { status: 422, problem: W.enterName, typed });
+    if (reply.status === 403 && rightOf(reply) === MANAGE_ORGANISATION) return draw(req, access.conduit, undefined, { status: 403, problem: W.onlyOrganisationAdds });
     return { kind: "not-found" };
   }
   const unit = body?.["unit"];

@@ -278,7 +278,12 @@ export function createApp(deps: AppDeps): Express {
   // 0.7.5 (F4): on the GOV.UK tree the pack-neutral pages (`views/`) come first, then the design-system pack's own templates (its
   // frame and its components), then the tree's pages not yet moved to `views/`.
   const packed = tree === "govuk" ? [VIEWS_FOLDER, ...packTemplateFolders(DEFAULT_PACK)] : [];
-  nunjucks.configure([...packed, deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  const templates = nunjucks.configure([...packed, deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  // A template that must not render (a panel frame given an id outside the workspace's four) fails in words: `refuse` throws its sentence,
+  // which the render's error carries, never a call to a name nothing defines.
+  templates.addGlobal("refuse", (sentence: string): never => {
+    throw new Error(sentence);
+  });
   app.set("view engine", "njk");
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.

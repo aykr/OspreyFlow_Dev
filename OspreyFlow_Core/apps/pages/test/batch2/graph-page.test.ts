@@ -43,14 +43,15 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     expect(tools).not.toBeNull();
     expect(tools?.closest("[hidden]")).toBeNull();
     expect(linksIn(tools)).toEqual([
-      // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off.
+      // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off. G4 GRAPH (d, A): the title row's
+      // line of four first, each named in full, then More tools (`test/batch8/graph-layout.test.ts`, GL2).
       ["Where to start: the most connected items and starter questions", "/cases/explore?case=c-harbour#starters"],
-      ["Build a query, with measures and cross-filter (query builder)", "/cases/patterns?case=c-harbour"],
-      ["Explore the case", "/cases/explore?case=c-harbour"],
       ["Find connections between two items", "/cases/connections?case=c-harbour"],
       ["Find paths between two items", "/cases/paths?case=c-harbour"],
-      ["Add many items to the graph by their identifiers", "/cases/graph/add?case=c-harbour"],
       ["Saved views, each with its matrix view", "/cases/views?case=c-harbour"],
+      ["Build a query, with measures and cross-filter (query builder)", "/cases/patterns?case=c-harbour"],
+      ["Explore the case", "/cases/explore?case=c-harbour"],
+      ["Add many items to the graph by their identifiers", "/cases/graph/add?case=c-harbour"],
       ["Neighbourhood risk of an item", "/cases/risk?case=c-harbour"],
       ["Connection strength", "/connection-strength?case=c-harbour"],
       ["History and restore", "/cases/history?case=c-harbour"],
@@ -70,7 +71,7 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     const entry = linksIn(main.querySelector("#live-graph")).find(([words]) => words === "Matrix view: the graph as two tables");
     expect(entry?.[1]).toBe("#live-matrix");
     // Batch 8 (R50 E): the matrix is its own fold under the graph, named by the fold's summary, not a heading of its own.
-    expect(main.querySelector("#live-matrix")?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view");
+    expect(main.querySelector("#live-matrix")?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view: the graph's items and links, as two tables");
     // Above the canvas in reading order, so it is found without searching the page (REQ-033).
     const html = main.innerHTML;
     expect(html.indexOf('href="#live-matrix"')).toBeLessThan(html.indexOf('id="graph"'));

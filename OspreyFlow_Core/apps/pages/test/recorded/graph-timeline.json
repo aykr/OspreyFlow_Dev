@@ -1,5 +1,5 @@
 {
- "about": "Batch 8: the graph page with its timeline (R50 D), for the analyst of graph.json (an Editor of 'c-harbour', Harbour inquiry), who also reads 'c-quay' (Quay inquiry) and 'c-moor' (Moor inquiry). Harbour's events run from 1 March to 30 April 2026, 256 in all, heaviest on Sunday mornings; Quay's from 20 March to 15 May 2026. Each histogram answer names in `when` the part of the request body it answers (test/batch8/matchConduit.ts). Synthetic.",
+ "about": "Batch 8: the graph page with its timeline (R50 D), for the analyst of graph.json (an Editor of 'c-harbour', Harbour inquiry), who also reads 'c-quay' (Quay inquiry) and 'c-moor' (Moor inquiry). Harbour's events run from 1 March to 30 April 2026, 256 in all, heaviest on Sunday mornings; Quay's from 20 March to 15 May 2026. Each histogram answer names in `when` the part of the request body it answers (test/batch8/matchConduit.ts). Synthetic. Group 4 (f): the graph page reads the working set's members for its marking strip (an empty graph here: the strip is the floor).",
  "answers": [
   {
    "request": "GET /v1/me",
@@ -2385,6 +2385,14 @@
      }
     ],
     "total": 105
+   }
+  },
+  {
+   "request": "GET /v1/investigations/c-harbour/working-set/members",
+   "status": 200,
+   "body": {
+    "nodes": [],
+    "edges": []
    }
   }
  ]

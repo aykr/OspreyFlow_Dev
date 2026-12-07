@@ -9,7 +9,7 @@ from __future__ import annotations
 #: The Conduit's figures are ADR-114 Amendment 43's (`harness.profiles`, where a running Conduit's
 #: own pools hold them; `test_cloud_platform_poc.py` holds these equal to them): one Conduit's pools
 #: at their `max_size`, and the one connection each running load holds outside them.
-CONDUIT_POOL_CEILING = 220
+CONDUIT_POOL_CEILING = 240
 RUNNING_LOADS_ALLOWED = 20
 GATEWAY_POOL_MAX = 10
 OPERATOR_RESERVE = 20
@@ -48,8 +48,8 @@ def least_connections(superset_copies: int, report_sync_copies: int) -> int:
 
 
 def least_for(production: bool) -> int:
-    """A shape's least, from the copies its render gives Superset and the report sync: 834 on poc
-    and development (one of each), 918 in production (two)."""
+    """A shape's least, from the copies its render gives Superset and the report sync: 894 on poc
+    and development (one of each), 978 in production (two)."""
     from harness.cloud_platform import DEVELOPMENT_REPLICAS
     from harness.cluster import REPLICAS
 

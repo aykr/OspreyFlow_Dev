@@ -59,7 +59,7 @@ const harbourHistograms = (a: MatchedAnswer): boolean =>
   a.request === "POST /v1/analytics/histogram" && (a.when?.["filter"] as { investigation_scope?: string } | undefined)?.investigation_scope === "c-harbour";
 
 describe("the timeline on the graph page (R50 D)", () => {
-  it("B8D1: the timeline is a fold under the canvas, folded at first, its summary the count and the date range, with a small strip", async () => {
+  it("B8D1: the timeline is a fold under the canvas, open since the case has dated events (R79 point 5), its summary the count and the date range, with a small strip", async () => {
     const page = await openMatched(GRAPH, REC);
     const doc = docOf(page.html);
     const timeline = section(doc);
@@ -69,7 +69,8 @@ describe("the timeline on the graph page (R50 D)", () => {
     expect(timeline?.closest("[data-panel-frames]")).not.toBeNull();
     expect(doc.querySelector("#graph-below #graph-timeline")).toBeNull();
     const fold = timeline?.querySelector("details");
-    expect(fold?.hasAttribute("open")).toBe(false);
+    // G4 GRAPH (d): open when the case has dated events, as here; folded when it has none (B8D8, and `graph-layout.test.ts` GL3).
+    expect(fold?.hasAttribute("open")).toBe(true);
     expect(words(fold?.querySelector("summary"))).toBe("Timeline: 256 dated events, 1 March to 30 April 2026");
     // The folded strip: the density in small, drawn for the eye alone (its figures are the summary's and the open strip's).
     const mini = timeline?.querySelector(".graph-timeline__mini");

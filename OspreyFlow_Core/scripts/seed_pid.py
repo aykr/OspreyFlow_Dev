@@ -6,6 +6,8 @@ Amendments 25 to 27 and 30 to 32; Brief 2 sections 5, 7 and 8).
         --grant ACCOUNT=LEVEL ...        # the seed (through `seed_internal`; Conduit stopped)
     python -m scripts.seed_pid --reset-live --case-name ... [--show-ids]   # the rehearsal reset
     python -m scripts.seed_pid --check --case-name ...       # the demo numbers, loading nothing
+    python -m scripts.seed_pid --starting-graph --investigation-scope <case id>
+                                                             # the case's starting graph alone
     python -m scripts.seed_pid --release-batch-2             # chapter 9's files (Conduit stays up)
     python -m scripts.seed_pid --release-chapter-12          # chapter 12's files (Conduit stays up)
     python -m scripts.seed_pid --publish-reports-fallback    # chapter 4 fallback: publishes, loads
@@ -162,6 +164,7 @@ from services.ingest.pipeline import pipeline_run_violations
 from services.ingest.recipe_loader import load_recipe
 from services.ingest.recipe_rules import RecipeRuleError
 from services.ingest.watermark import RefreshRead
+from valkey.asyncio import Valkey
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -1135,6 +1138,95 @@ async def seed_pictures(
     return summary
 
 
+#: WP-DEMO (6 December 2026; B1's finding `2026-12-06_0941_b1-graph-empty.md`): the items the demo
+#: case's graph opens with, on a
+#: fresh seed and after every reset: the Vance network the Preview's graph held (the principal, his
+#: brother, the third member, his
+#: mother and sister, Larkhill Lane Group, the brother's PIN, Fenwick Moor, cell F1-11 and yard 03),
+#: with the links among them.
+STARTING_GRAPH: tuple[str, ...] = (
+    "principal", "brother", "third_member", "mother", "sister", "ocg:larkhill-lane", "pin:brother",
+    "est:fenwick-moor",
+    "cell:F1-11", "yard:03",
+)  # fmt: skip
+
+
+@dataclass
+class StartingGraph:
+    """What the seed put on the case's graph to start with: items found and added, links added among
+    them, and the keys no
+    reference found (each fails the seed: the demo graph must open drawn)."""
+
+    items: int = 0
+    links: int = 0
+    missing: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.missing
+
+
+async def seed_starting_graph(
+    plan: pid_plan.Plan,
+    *,
+    find: Callable[[str, str, str], Awaitable[Any]],
+    add: Callable[[list[str]], Awaitable[int]],
+    link: Callable[[list[str]], Awaitable[int]],
+) -> StartingGraph:
+    """Puts `STARTING_GRAPH` on the case's graph: each item found by reference (as the pictures are,
+    never by plan id), added by
+    the ids the store holds in one add (the working set's own, so the reader's access and the cap
+    hold), then the links among
+    them that the reader may see. Idempotent: an item already on the graph is added again as
+    itself."""
+    summary = StartingGraph()
+    ids: list[str] = []
+    for key in STARTING_GRAPH:
+        entity_type, identifier, value = identity_of(plan, key)
+        node = await find(entity_type, identifier, value)
+        if node is None:
+            summary.missing.append(key)
+            continue
+        ids.append(node.id)
+    if ids:
+        summary.items = await add(ids)
+        summary.links = await link(ids)
+    return summary
+
+
+def starting_graph_lines(summary: StartingGraph) -> list[str]:
+    drawn = f"{summary.items} items and {summary.links} links"
+    lines = [f"The case's graph: {drawn} drawn to start with."]
+    if summary.missing:
+        lines.append(f"  Not found, so not drawn: {', '.join(summary.missing)}.")
+    return lines
+
+
+def _starting_parts(resources: Any, case_id: str, principal: Principal) -> dict[str, Any]:
+    """`seed_starting_graph`'s three parts through the case's working set, as the case-scoped reader
+    `principal`: the links
+    among the items are the ones it may see (`links_among`, rule 3), all or none against the cap
+    (rule 2)."""
+    working = WorkingSetService(
+        resources.graph,
+        ValkeyWorkingSetStore(resources.valkey),
+        resources.handling_scheme,
+        valkey=resources.valkey,
+    )
+
+    async def find(entity_type: str, identifier: str, value: str) -> Any:
+        return await resources.graph.find_node(entity_type, identifier, value, principal)
+
+    async def add(ids: list[str]) -> int:
+        await working.add_by_ids(case_id, ids, [], principal)
+        return len(ids)
+
+    async def link(ids: list[str]) -> int:
+        return (await working.links_among(case_id, principal, ids)).added
+
+    return {"find": find, "add": add, "link": link}
+
+
 def picture_lines(summary: PictureSummary, subjects: int) -> list[str]:
     lines = [
         f"pictures: {subjects:,} subjects, {summary.attached:,} attached, {summary.skipped:,} "
@@ -1943,7 +2035,8 @@ CANNOT_UNDO = (
     "  - Rules deployed in a rehearsal, and what each has already raised: a rule raises a finding "
     "once, so retire the rehearsal's rule and write it again before the next run.",
     "  - Review-queue findings.",
-    "  - The contents of working sets.",
+    "  - What was put on the case's graph since the seed: the reset only puts the starting "
+    "items back.",
     "  - Hotlists and saved patterns.",
     "  - The reports recipe's climbing version number, and its commits in the recipe repository.",
     "  Nothing is deleted by hand.",
@@ -2362,6 +2455,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Run every demo number for the moment the stored loads reach; loads nothing.",
     )
     modes.add_argument(
+        "--starting-graph",
+        action="store_true",
+        help=(
+            "Put the demo case's starting items back on its graph, and nothing else (no load, "
+            "check, reset, brief or picture). For a case whose graph is empty."
+        ),
+    )
+    modes.add_argument(
         "--release-batch-2",
         action="store_true",
         help=(
@@ -2386,6 +2487,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args.mode = (
         "reset" if args.reset_live
         else "check" if args.check
+        else "starting" if args.starting_graph
         else "release" if args.release_batch_2
         else "release12" if args.release_chapter_12
         else "fallback" if args.publish_reports_fallback
@@ -2393,8 +2495,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )  # fmt: skip
     if args.mode == "seed":
         check_case_arguments(parser, args)
-    elif args.mode in ("reset", "check") and not (args.case_name or args.investigation_scope):
-        flag = "--reset-live" if args.mode == "reset" else "--check"
+    elif args.mode in ("reset", "check", "starting") and not (
+        args.case_name or args.investigation_scope
+    ):
+        flags = {"reset": "--reset-live", "check": "--check", "starting": "--starting-graph"}
+        flag = flags[args.mode]
         parser.error(f"{flag} needs --case-name or --investigation-scope")
     return args
 
@@ -2609,6 +2714,13 @@ async def _seed_into(
         watches=watches,
     )
     brief = await _seed_brief_into(case_id, author, resources.audit)
+    # WP-DEMO: the demo case's graph opens drawn (STARTING_GRAPH).
+    starting = await seed_starting_graph(
+        plan,
+        **_starting_parts(
+            resources, case_id, await scope_to_case(base, case_id, resources.datasets_store)
+        ),
+    )
     draft = await store.get(reports_recipe_id())
     for line in summary_lines(results, run_as=base.id):
         print(line)
@@ -2619,6 +2731,8 @@ async def _seed_into(
     ):
         print(line)
     for line in picture_lines(summary, len(plan.picture_subjects)):
+        print(line)
+    for line in starting_graph_lines(starting):
         print(line)
     for line in inferred_lines(inferred[0]):
         print(line)
@@ -2748,7 +2862,7 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
                 now=datetime.now(UTC),
             )
 
-        return await reset_live(
+        code = await reset_live(
             root=root,
             ledger=resources.recipe_runs,
             graph=graph,
@@ -2763,10 +2877,74 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
             show_ids=args.show_ids,
             set_watches=lambda: _set_watches_quietly(store, scoped),
         )
+        # WP-DEMO: the reset puts the demo case's starting graph back (STARTING_GRAPH), so the graph
+        # opens drawn after it too. The loads are the dataset's (WP-DS), the graph the case's: the
+        # items go on the case named, through its working set, as a reader scoped to that case.
+        case_id = await _find_case(config.postgres.dsn, args, base)
+        if case_id is None:
+            print("There is no such case, so no graph was drawn.")
+            return code
+        on_case = await scope_to_case(base, case_id, resources.datasets_store)
+        starting = await seed_starting_graph(plan, **_starting_parts(resources, case_id, on_case))
+        for line in starting_graph_lines(starting):
+            print(line)
+        return code if starting.ok else 1
     finally:
         await history.close()
         await store.close()
         await resources.close()
+
+
+class _WorkingSetResources:
+    """What `--starting-graph` opens: the graph (its schema taken in memory, as `--check` takes
+    it: no DDL), Valkey and the datasets store. Never the run's resources, whose analytics store a
+    running API holds locked (the conductor, 10:44)."""
+
+    def __init__(self, graph: Any, valkey: Any, datasets_store: Any) -> None:
+        self.graph = graph
+        self.valkey = valkey
+        self.datasets_store = datasets_store
+        self.handling_scheme = load_uk_le_scheme()
+
+    async def close(self) -> None:
+        await self.valkey.aclose()
+        await self.datasets_store.close()
+
+
+async def _working_set_resources(config: Any) -> _WorkingSetResources:
+    graph = GraphArcadeDBAdapter(
+        ArcadeDBClient(ArcadeDBConfig.from_env(database="ospreyflow")), load_uk_le_scheme()
+    )
+    graph.use_schema(load_deployment_ontology())
+    valkey = Valkey(**config.valkey.client_kwargs())
+    datasets = await PostgresDatasetStore.connect(config.postgres.dsn)
+    return _WorkingSetResources(graph, valkey, datasets)
+
+
+async def _starting(args: argparse.Namespace) -> int:
+    """`--starting-graph` (6 December 2026): the case's starting graph alone (`STARTING_GRAPH`), for
+    a deployment whose case's set
+    is empty, through the case's working set as the seed's worker scoped to the case, as the seed's
+    own last step runs it. It
+    loads, checks, resets and writes nothing else, and asks no Author (the brief's step). Run twice,
+    each item is held once (the
+    working set keeps an item by its id)."""
+    config = ApiConfig.from_env()
+    base = engineer(args.org_unit, args.run_as)
+    case_id = await _find_case(config.postgres.dsn, args, base)
+    if case_id is None:
+        print("There is no such case, so no graph was drawn.")
+        return 1
+    plan = pid_plan.build_plan("demo")
+    resources = await _working_set_resources(config)
+    try:
+        scoped = await scope_to_case(base, case_id, resources.datasets_store)
+        starting = await seed_starting_graph(plan, **_starting_parts(resources, case_id, scoped))
+    finally:
+        await resources.close()
+    for line in starting_graph_lines(starting):
+        print(line)
+    return 0 if starting.ok else 1
 
 
 async def _set_watches_quietly(store: _Schedules, principal: Principal) -> None:
@@ -2822,6 +3000,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return asyncio.run(_fallback(args, root))
         if args.mode == "check":
             return asyncio.run(_check(args))
+        if args.mode == "starting":
+            return asyncio.run(_starting(args))
         return asyncio.run(_seed(args, root))
     except REFUSALS as refusal:
         print(f"seed_pid: refused ({type(refusal).__name__}): {refusal}", file=sys.stderr)

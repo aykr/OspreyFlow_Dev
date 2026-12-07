@@ -169,7 +169,7 @@ async def test_without_manage_people_every_route_is_refused_and_nothing_changes(
     world: SimpleNamespace,
 ) -> None:
     await open_units(world)
-    assert (await call(world, ADMIN, "POST", body={"name": SOUTH})).status_code == 201
+    assert (await call(world, ORG, "POST", body={"name": SOUTH})).status_code == 201
     for method, path, body in (
         ("GET", "", None),
         ("POST", "", {"name": "Intelligence unit, East"}),
@@ -184,7 +184,7 @@ async def test_without_manage_people_every_route_is_refused_and_nothing_changes(
 
 async def test_a_unit_is_added_audited_and_held(world: SimpleNamespace) -> None:
     await open_units(world)
-    answer = await call(world, ADMIN, "POST", body={"name": "  Intelligence   unit, South "})
+    answer = await call(world, ORG, "POST", body={"name": "  Intelligence   unit, South "})
     assert answer.status_code == 201, answer.text
     assert answer.json()["name"] == SOUTH
     assert await audited(world) == [("unit_added", SOUTH)]
@@ -194,17 +194,17 @@ async def test_a_unit_is_added_audited_and_held(world: SimpleNamespace) -> None:
 
 async def test_a_duplicate_or_a_blank_name_is_refused(world: SimpleNamespace) -> None:
     await open_units(world)
-    assert (await call(world, ADMIN, "POST", body={"name": SOUTH})).status_code == 201
-    again = await call(world, ADMIN, "POST", body={"name": "intelligence UNIT,  south"})
+    assert (await call(world, ORG, "POST", body={"name": SOUTH})).status_code == 201
+    again = await call(world, ORG, "POST", body={"name": "intelligence UNIT,  south"})
     assert again.status_code == 409, again.text
     assert again.json()["detail"] == {
         "error": "unit_taken",
         "message": f"{SOUTH} is already on the list",
     }
-    blank = await call(world, ADMIN, "POST", body={"name": "   "})
+    blank = await call(world, ORG, "POST", body={"name": "   "})
     assert blank.status_code == 422, blank.text
     assert blank.json()["detail"] == {"error": "unit_name", "message": "Enter the unit's name"}
-    extra = await call(world, ADMIN, "POST", body={"name": "East", "people": ["x"]})
+    extra = await call(world, ORG, "POST", body={"name": "East", "people": ["x"]})
     assert extra.status_code == 422
     assert await listed(world) == [SOUTH]
     assert await audited(world) == [("unit_added", SOUTH)]
@@ -213,7 +213,7 @@ async def test_a_duplicate_or_a_blank_name_is_refused(world: SimpleNamespace) ->
 async def test_a_unit_is_removed_only_when_empty(world: SimpleNamespace) -> None:
     await open_units(world)
     for unit in ("Person's unit", "Dataset's unit", "Case's unit", "Empty unit"):
-        assert (await call(world, ADMIN, "POST", body={"name": unit})).status_code == 201
+        assert (await call(world, ORG, "POST", body={"name": unit})).status_code == 201
     world.people.people = [_person("p1", "Person's unit")]
     await world.datasets.create(
         Principal(id="de-1", clearance="SECRET", org_unit="Dataset's unit"), "Seized phones"
@@ -243,7 +243,7 @@ async def test_a_unit_is_removed_only_when_empty(world: SimpleNamespace) -> None
 async def test_the_list_counts_and_names_the_unknown(world: SimpleNamespace) -> None:
     await open_units(world)
     for unit in (NORTH, SOUTH):
-        assert (await call(world, ADMIN, "POST", body={"name": unit})).status_code == 201
+        assert (await call(world, ORG, "POST", body={"name": unit})).status_code == 201
     world.people.people = [
         _person("p1", NORTH), _person("p2", NORTH), _person("p3", SOUTH),
         _person("p4", "Intel North", name="Jo Hart"), _person("p5", None, name="Sam Lee"),
@@ -282,7 +282,7 @@ async def test_the_first_list_holds_the_units_already_in_use(world: SimpleNamesp
     assert await listed(world) == [NORTH, SOUTH]
     # A unit taken off (nothing belonging to it) is not put back by the next start; a unit data
     # comes to belong to (a seed registering a dataset directly) is declared at the next start.
-    assert (await call(world, ADMIN, "POST", body={"name": "Empty"})).status_code == 201
+    assert (await call(world, ORG, "POST", body={"name": "Empty"})).status_code == 201
     assert (await call(world, ORG, "DELETE", at("Empty"))).status_code == 204
     await world.datasets.create(Principal(id="d", clearance="S", org_unit="Later"), "Seeded")
     await open_units(world)
@@ -335,9 +335,9 @@ def test_the_starting_units_setting_is_a_list_of_names() -> None:
 async def test_only_manage_the_organisation_removes_a_unit(world: SimpleNamespace) -> None:
     """C3 (the owner's ruling R101: "unit removal only for Manage the organisation holders"). An
     administrator without it is refused 403 naming the right, and nothing is removed or audited;
-    one holding it removes the same unit. Adding a unit stays any administrator's (Manage people)."""
+    one holding it removes the same unit. Adding a unit is a holder's too (ADR-145 Amendment 25)."""
     await open_units(world)
-    assert (await call(world, ADMIN, "POST", body={"name": SOUTH})).status_code == 201
+    assert (await call(world, ORG, "POST", body={"name": SOUTH})).status_code == 201
     refused = await call(world, ADMIN, "DELETE", at(SOUTH))
     assert refused.status_code == 403, refused.text
     assert refused.json()["detail"] == {"error": "right_required", "right": "manage_organisation"}
@@ -347,13 +347,28 @@ async def test_only_manage_the_organisation_removes_a_unit(world: SimpleNamespac
     assert await audited(world) == [("unit_added", SOUTH), ("unit_removed", SOUTH)]
 
 
+async def test_only_manage_the_organisation_adds_a_unit(world: SimpleNamespace) -> None:
+    """ADR-145 Amendment 25 decision 1 (the owner's ruling R126, S1): an administrator without
+    Manage the organisation is refused 403 naming it, and nothing is added or audited; a holder adds
+    the same unit."""
+    await open_units(world)
+    refused = await call(world, ADMIN, "POST", body={"name": SOUTH})
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"] == {"error": "right_required", "right": "manage_organisation"}
+    assert await listed(world) == []
+    assert await audited(world) == []
+    assert (await call(world, ORG, "POST", body={"name": SOUTH})).status_code == 201
+    assert await listed(world) == [SOUTH]
+    assert await audited(world) == [("unit_added", SOUTH)]
+
+
 async def test_manage_the_organisation_sees_every_units_counts(world: SimpleNamespace) -> None:
     """C3 (R101: "S1 counts across units ... for Manage the organisation holders"). A holder sees
     each unit's people, datasets and live cases counted; any other administrator still sees their
     own unit's alone, another unit named and uncounted (review S1, rule 3)."""
     await open_units(world)
     for unit in (NORTH, SOUTH):
-        assert (await call(world, ADMIN, "POST", body={"name": unit})).status_code == 201
+        assert (await call(world, ORG, "POST", body={"name": unit})).status_code == 201
     world.people.people = [_person("p1", NORTH), _person("p2", SOUTH), _person("p3", SOUTH)]
     south = Principal(id="de-2", clearance="SECRET", org_unit=SOUTH)
     await world.datasets.create(south, "Custody suites (synthetic demo)")

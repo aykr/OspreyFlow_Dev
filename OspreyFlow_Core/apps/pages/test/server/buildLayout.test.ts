@@ -139,6 +139,9 @@ describe("the build's GOV.UK tree steps (slice GR2a)", () => {
     // Batch 7: a field's id ending in -from, as the trail's form bundles it, is not an import of what follows the string.
     expect(bareImports('problems.push({ text: fromError, href: "#trail-from" });\n  if (toError !== void 0) problems.push({ text: toError, href: "#trail-to" });')).toEqual([]);
     expect(bareImports('q.append("hour-from", String(c.from)); field === "hour-from" || x;')).toEqual([]);
+    // FE4 (the graph work's merge): a word ending in "from" at the end of a string, the next line's string read as its specifier
+    // (the Inspector's `readFrom: "Read from",` then `sourceRecords: … ? "No source record"`). No specifier holds a space or a line's end.
+    expect(bareImports('readFrom: "Read from",\n  sourceRecords: (count) => count === 0 ? "No source record" : "x"')).toEqual([]);
     expect(bareImports('import { a } from "left-pad";')).toEqual(["left-pad"]);
   });
 
@@ -224,8 +227,9 @@ describe("the build's font list, which the map's glyph route reads (slice GG5b1)
 function bareImports(code: string): string[] {
   // `from` as the keyword, never the end of a string or a property (slice GG2d: the Matrix's column key `"from"`, followed by the next
   // string on the line, read as an import of `, header: `); `import` and `require` likewise. Nor the end of a hyphened word (batch 8: the
-  // graph's timeline's field `"hour-from"`, read as an import of `, String(…`): no import follows a hyphen.
-  return [...code.matchAll(/(?:(?<![-"'\w.$])from\s*|(?<!["'\w.$])import\s*\(?\s*|(?<!["'\w.$])require\(\s*)["']([^"'./][^"']*)["']/g)]
+  // graph's timeline's field `"hour-from"`, read as an import of `, String(…`): no import follows a hyphen. Nor a word ending in "from"
+  // at the end of a string (FE4: the Inspector's `"Read from",`, the next line read as a specifier): no specifier holds a space.
+  return [...code.matchAll(/(?:(?<![-"'\w.$])from\s*|(?<!["'\w.$])import\s*\(?\s*|(?<!["'\w.$])require\(\s*)["']([^"'./\s][^"'\s]*)["']/g)]
     .map((match) => match[1] as string)
     .filter((specifier) => !specifier.startsWith("node:"));
 }

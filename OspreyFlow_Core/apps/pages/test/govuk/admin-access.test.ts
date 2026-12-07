@@ -151,7 +151,8 @@ describe("Admin › Organisation and units (R89)", () => {
   });
 
   it("OU2: Add a unit is one POST of exactly the name, a 303 and a banner said once; a duplicate or a blank name is said at the field, the words kept", async () => {
-    const w = await world();
+    // ADR-145 Amendment 25 (R126): a holder of Manage the organisation adds a unit.
+    const w = await world([MANAGE_PEOPLE, "administer_system", MANAGE_ORGANISATION]);
     const done = await postTo(w, UNITS, { action: "add", name: "  Intelligence unit, East " });
     expect([done.status, done.headers["location"]]).toEqual([303, UNITS]);
     expect(writes(w.conduit)).toEqual(['POST /v1/admin/units {"name":"  Intelligence unit, East "}']);
@@ -205,6 +206,22 @@ describe("Admin › Organisation and units (R89)", () => {
     expect(refused.status).toBe(409);
     expect(said(refused.text)).toContain(UW.notEmpty);
     expect(await isNotFound(w, await getAs(w, `${UNITS}&unit=No%20such%20unit`))).toBe(true);
+  });
+
+  it("OU6: an administrator without Manage the organisation sees the list alone, told who can add a unit; an add sent all the same is refused and said, nothing added (R126)", async () => {
+    const w = await world();
+    const res = await getAs(w, UNITS);
+    expect(res.status).toBe(200);
+    expect(tableRows(res.text)).toEqual([`${NORTH} | 4 | 0 | 3`, `${SOUTH} | ${UW.notCounted} | ${UW.notCounted} | ${UW.notCounted}`]);
+    expect(mainOf(res.text)).not.toMatch(/<form\b/);
+    expect(mainOf(res.text)).not.toContain('id="unit-name"');
+    expect(said(res.text)).not.toContain(UW.addHeading);
+    expect(said(res.text)).toContain(UW.onlyOrganisationAdds);
+    w.conduit.calls.splice(0);
+    const sent = await postTo(w, UNITS, { action: "add", name: "Intelligence unit, East" });
+    expect(sent.status).toBe(403);
+    expect(said(sent.text)).toContain(UW.onlyOrganisationAdds);
+    expect(said((await getAs(w, UNITS)).text)).not.toContain("Intelligence unit, East");
   });
 
   it("OU5: a holder of Manage the organisation sees every unit's people, datasets and cases counted (C3, R101)", async () => {

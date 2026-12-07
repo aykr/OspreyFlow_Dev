@@ -12,8 +12,8 @@
     },
     {
       "path": "compose.yaml",
-      "sha256": "201674e3c705d3510646e4018ece1dbab2814ae243bcb1b349b61bb5575dbb40",
-      "size": 24763
+      "sha256": "f145afaa837d5a0d78b3df9f3f7249a77766ffcbb6e16ada6010befbb6c3115a",
+      "size": 24823
     },
     {
       "path": "deployment.env",
@@ -22,8 +22,8 @@
     },
     {
       "path": "glass.json",
-      "sha256": "96170451c6cc763ebe26f5e38764e061da69b9c7a7f8038f9d73245e7a5fa409",
-      "size": 396
+      "sha256": "fe63a0445434c6758320f5ed9fdbbe9602399221f07e097578acc79f60976200",
+      "size": 398
     },
     {
       "path": "keycloak-theme/osprey/login/messages/messages_en.properties",
@@ -32,8 +32,8 @@
     },
     {
       "path": "keycloak-theme/osprey/login/resources/css/osprey.css",
-      "sha256": "e1731376ac365b18c68bec11171e8e63026980634f544b3af3c65c23ed026181",
-      "size": 8672
+      "sha256": "5b5bfed86361b199fb365da7bb5ea404662ab01d99689cd025ec90768319aee6",
+      "size": 8954
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/govuk-chrome.js",
@@ -42,8 +42,8 @@
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/osprey-sign-in.js",
-      "sha256": "3dacc48af2c6e7717588c098941808c13338b443173b34b00c648cdeb1756bcd",
-      "size": 6832
+      "sha256": "96540680dbd2249235c3e7e086300582d60d26325cabfe9fd4fed89a20c35299",
+      "size": 6670
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/osprey-theme.js",
@@ -62,8 +62,8 @@
     },
     {
       "path": "realm.json",
-      "sha256": "997ab6f151e686d02437d00b0a4c0dac165f15255dabe2374acfe9b640d01c63",
-      "size": 6090
+      "sha256": "f4c789eb66e9de33448a36fb92bd008a7b7e27429b35c21af42dc70cee961d15",
+      "size": 6163
     },
     {
       "path": "versions.lock",

@@ -22,6 +22,7 @@
  * is `boardsPictures.ts`'s (slice GG4f2): a board reads its pictures once more and shows each through the forwarder; the page takes an
  * upload (`upload: true`), a multipart post read by `upload.ts` with the anti-forgery token as its first part. *Promote…* and *Promotions
  * from this board* are `boardsPromote.ts`'s (slice GG4f3): a board reads its promotions once more, and the sheet is `&promote=1`.
+ * *Arrange* is `boardsArrange.ts`'s (FE3, R94): `action=arrange`, the board read once and every item's place sent in one layout write.
  *
  * One page with the case and the board in its query, under the cases page and in the query form it uses, not
  * `/cases/{case_id}/boards/{board_id}`: a page's path is a plain path and one page is one row in a tree (`pages.ts`, decision 6).
@@ -60,6 +61,9 @@
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
+import { arrangePost, undoPost } from "./boardsArrange.js";
+import type { BoardUndo } from "./boardsArrange.js";
+import { ARRANGE_LAYOUTS } from "./views/boardArrange.js";
 import { DRAW_ACTIONS, drawGet, drawPost, drawingAsked } from "./boardsDraw.js";
 import type { DrawContext } from "./boardsDraw.js";
 import { decideGet, decidePost, decidingAsked } from "./boardsMatches.js";
@@ -90,7 +94,7 @@ interface Settings {
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "boards", words: BOARDS_WORDS, view, ...extra };
+  return { title, page: "boards", words: BOARDS_WORDS, arrangeLayouts: ARRANGE_LAYOUTS, view, ...extra };
 }
 
 async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
@@ -236,7 +240,7 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
     // A person without a right a new board needs is told which, and whom to ask (REQ-044), in place of the form.
     const missing = mayMake === false && rights?.status === 200 ? missingMakeRight(rights.json) : undefined;
     const noMake = missing === undefined ? undefined : BOARDS_WORDS.needsRightToMake(missing);
-    res.render("boards", context(BOARDS_WORDS.listTitle, view, { make, rightsUnread: mayMake === undefined, noMake, deleted }));
+    res.render("boards", context(BOARDS_WORDS.listTitle, view, { make, rightsUnread: mayMake === undefined, noMake, deleted, caseHeading: true }));
     return;
   }
 
@@ -273,7 +277,17 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   const me = meRead?.status === 200 ? meIdOf(meRead.json) : undefined;
   // GG4e2: the board module, with its data, for the board's creator alone and only for a picture (`view.module`).
   const moduled = view.module ? { pageData: JSON.stringify(view.module).replace(/</g, "\\u003c"), moves: true } : {};
-  res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined, pictures, picturesUnread: pictures === undefined, promotions, promotionsUnread: promotions === undefined, ...moduled, saidMore: said?.board === `${caseId}\n${boardId as string}` ? said.more : undefined, saidList: said?.board === `${caseId}\n${boardId as string}` ? said.list : undefined }));
+  // FE3 (R94): the names of the reader's own items, for the banner after a file dropped on one (`boardsPictures.ts`).
+  if (view.module && view.draw && view.draw.mine.length > 0) {
+    req.session.dropping = { board: `${caseId}\n${boardId as string}`, labels: Object.fromEntries(view.draw.mine.map((m) => [m.elementId, m.label])) };
+  }
+  res.render("boards", context(view.name, { ...withWatches(view, watches, me), ...back }, { said: saying, matches, matchesUnread: matches === undefined, pictures, picturesUnread: pictures === undefined, promotions, promotionsUnread: promotions === undefined, ...moduled, saidMore: said?.board === `${caseId}\n${boardId as string}` ? said.more : undefined, saidList: said?.board === `${caseId}\n${boardId as string}` ? said.list : undefined, arranged: req.session.boardArranged?.[`${caseId}\n${boardId as string}`], undo: undoSaid(view, req.session.boardUndo?.[`${caseId}\n${boardId as string}`]), caseHeading: true }));
+}
+
+/** What the board's Undo says it will take back, offered only to one who may draw on the board and only while there is a step kept. */
+function undoSaid(view: BoardView, step: BoardUndo | undefined): string | undefined {
+  if (view.draw === undefined || step === undefined) return undefined;
+  return step.kind === "arrange" ? BOARDS_WORDS.undoArrange(step.said) : BOARDS_WORDS.undoAdd(step.label);
 }
 
 /** A field of the posted form, when it was sent once. */
@@ -316,6 +330,22 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
     const conduit = await conduitAs(req, unreadable);
     if (conduit === undefined) return;
     return drawPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended), action);
+  }
+  // Arrange (FE3, R94): the board's own address and no other.
+  if (action === "arrange") {
+    if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
+    const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
+    const conduit = await conduitAs(req, unreadable);
+    if (conduit === undefined) return;
+    return arrangePost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
+  }
+  // Undo (the owner's ruling (a) of 6 December): the board's own address and no other.
+  if (action === "undo") {
+    if (!plain(boardId) || Object.keys(req.query).some((key) => key !== "case" && key !== "board")) return notFound(res);
+    const { unreadable, ended } = answers(res, BOARDS_WORDS.about, caseId, true);
+    const conduit = await conduitAs(req, unreadable);
+    if (conduit === undefined) return;
+    return undoPost(drawContext(req, res, conduit, caseId, boardId, unreadable, ended));
   }
   // A promotion (slice GG4f3): the board's own address and no other.
   if (action === "promote") {

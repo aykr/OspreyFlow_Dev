@@ -13,6 +13,8 @@ import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
 
 export const LIVE_WORDS = {
   title: (name: string): string => `Live graph: ${name}`,
+  // R103: the case's graph asks the right to investigate; a reader without it is told so (REQ-044), with the way Home.
+  rightDoing: "open the case's graph",
   // Batch 2 (0.7.5, REQ-052): what a person can do here, in place of where they are. The workspace is gone, so it is not named.
   lede: "See the people, things and links in this case, follow a link to what is next to it, and add what you find. Anyone's change to the case appears here without reloading the page.",
   needsScripts: "The live graph needs scripts switched on. Each of this case's saved views can be read as tables, on its own page:",
@@ -36,6 +38,10 @@ export const LIVE_WORDS = {
     history: "History and restore",
     define: "Define a new link type",
   },
+  // G4 GRAPH (d, A): the words of the four tools on the title row's one line (wave2f screen 2), each the start of the tool's whole words;
+  // the rest are under More tools.
+  toolsShort: ["Where to start", "Find connections", "Find paths", "Saved views"],
+  moreTools: "More tools",
   // The R54 fixes' review (N1, REQ-044) and the sweep (B8S1): the tools that need the right to investigate, named where they are not
   // offered.
   toolsNeedRight:
@@ -68,6 +74,9 @@ export const LIVE_WORDS = {
   showBelowSays: "The matrix view, match strictness and saved views are hidden, so the graph and its side column are the focus.",
   matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Each saved view below has its own matrix view, as tables.",
   noViews: "This case has no saved views.",
+  // G4 GRAPH (d, E): each fold under the graph says what it holds, folded or open.
+  matrixHolds: "the graph's items and links, as two tables",
+  viewsHolds: (count: number): string => (count === 0 ? "none yet" : count === 1 ? "1 saved view" : `${count} saved views`),
   canvasLabel: "The case's live graph",
   connecting: "Opening the live graph…",
   // GG2e2: the read-only actions, the legend and the live Matrix.
@@ -84,6 +93,11 @@ export const LIVE_WORDS = {
   labelsKept: "Kept in this browser only: never sent, and not part of the case.",
   labelsClose: "Close",
   legendIcons: "Icons by value",
+  // G4 GRAPH (d, row 7): the legend's two lists, each type with how many are on the graph.
+  // The review's S5: what an empty graph says on its canvas.
+  emptyGraph: "Nothing is on this case's graph yet. Choose Where to start, search this case, or Find connections to put items on it.",
+  legendItems: "Item types on the graph",
+  legendLinks: "Link types on the graph",
   // GG2h1: the Icons menu (`modules/graph/liveIcons.ts`) and an item's own picture in the panel (`modules/graph/livePictures.ts`).
   icons: "Icons",
   iconsTitle: "Draw items with",

@@ -82,21 +82,23 @@ ROUTE_RIGHTS = {
     "rename_investigation": "work_cases",
     "remove_investigation": "remove_case",
     "get_investigation_access": None,
-    "get_investigation_access_history": None,
+    # The G4 fixes (R100): the case's access history is a case read, `investigate`'s.
+    "get_investigation_access_history": "investigate",
     "get_investigation": None,
     # ADR-144: case views, behind the case's level; saving, sharing and deleting work the case.
-    "list_case_views": None,
+    # R103 (the owner, 6 December 2026): reading one asks investigate too, as the case's graph does.
+    "list_case_views": "investigate",
     "save_case_view": "investigate",
-    "open_case_view": None,
+    "open_case_view": "investigate",
     "share_case_view": "investigate",
     "delete_case_view": "investigate",
-    # R68 (the owner, 4 December 2026): the working set as the reader may see it, behind the case's
-    # level alone, as the stream is: every reader of the case's graph reads it.
-    "working_set_members": None,
+    # R68 (the owner, 4 December 2026): the working set as the reader may see it, as the stream is:
+    # every reader of the case's graph reads it. R103 (6 December): that reader holds investigate.
+    "working_set_members": "investigate",
     # ADR-151: the cap's third choice. Starting one works the case (Editor, as `expand`); reading one
-    # back is the case's level alone, as opening a view is.
+    # back asks investigate as opening a view does (R103).
     "start_batch_expansion": "investigate",
-    "get_batch_expansion": None,
+    "get_batch_expansion": "investigate",
     # ADR-143 decisions 4 to 7 (L3.3): boards, behind the case's level; reading needs investigate,
     # drawing needs draw_on_boards at Editor. A drawing with no case also needs create_case, which
     # it names first.
@@ -117,6 +119,14 @@ ROUTE_RIGHTS = {
     "board_pictures": "investigate",
     "board_picture_file": "investigate",
     "list_drawn_watches": "investigate",
+    # R94 (FS1; the draft ADR-143 Amendment 10): each submitted item's state. Listing a case's is a
+    # case read; verifying or rejecting one there needs verify_submitted at Editor; Load data's
+    # queue of verified items, and rejecting one from it, need merge_submitted.
+    "list_submissions_route": "investigate",
+    "verify_submission_route": "verify_submitted",
+    "reject_submission_route": "verify_submitted",
+    "submissions_queue_route": "merge_submitted",
+    "reject_queued_submission_route": "merge_submitted",
     # ADR-143 decisions 8 and 10 (L3.4): promoting at the case's Author level with
     # promote_to_dataset; the Studio's Analyst promotions behind the dataset's gate and
     # review_promotions; a removed case's layer merged or deleted by one of the dataset's Authors
@@ -238,6 +248,13 @@ ROUTE_RIGHTS = {
     "remove_link_note_route": "edit_graph",
     # ADR-128 decision 3: the brief is read by anyone who may read the case, edited by its Author.
     "get_case_brief_route": "investigate",
+    # R97 (FS5): the case's purpose and questions, read as the brief is, changed by its Author.
+    "get_case_purpose_route": "investigate",
+    "set_case_purpose_route": "work_cases",
+    "add_case_question_route": "work_cases",
+    "edit_case_question_route": "work_cases",
+    "remove_case_question_route": "work_cases",
+    "set_case_question_status_route": "work_cases",
     "set_brief_priority_route": "work_cases",
     "add_brief_requirement_route": "work_cases",
     "edit_brief_requirement_route": "work_cases",
@@ -313,7 +330,7 @@ ROUTE_RIGHTS = {
     "menu_order_route": "administer_system",
     # R89 (ADR-145 Amendment 21): Admin › Organisation and units.
     "list_units_route": "manage_people",
-    "add_unit_route": "manage_people",
+    "add_unit_route": "manage_organisation",  # ADR-145 Amendment 25 (R126)
     "remove_unit_route": "manage_organisation",  # C3 (R101)
     # R90: Admin › Cases, and a person's "What <name> can reach".
     "admin_cases_route": "administer_system",
@@ -553,6 +570,8 @@ ROUTE_RIGHTS = {
     "maps_admin_areas_route": "manage_geospatial",
     "maps_admin_schedule_route": "manage_geospatial",
     "maps_admin_prefetch_route": "manage_geospatial",
+    # R105 (ADR-147 Amendment 7): a tile server added from osprey.yaml's approved list, by its id.
+    "maps_admin_add_approved_route": "manage_geospatial",
     # ADR-136 decision 2: every dataset's egress, set by an administrator alone, audited.
     "admin_datasets_route": "administer_system",
     # ADR-145 Amendment 4 decision 7: Admin › System's *Dataset owners may be*.
@@ -672,9 +691,12 @@ def test_every_right_guards_at_least_one_route() -> None:
                # Superseded at L3.5 by `propose_types` (ADR-112 Amendment 4); its removal from
                # the rights and the role screens is the orchestrator's (case-b's report).
                "propose_link_type",
-               # R90: `read_cases` opens the case reads `require_case_read` marks, beside
-               # `investigate` (their `required_right`); `test_reports_viewer_case_reads.py`.
-               "read_cases"}  # fmt: skip
+               # R90 gave `read_cases` to the Reports viewer; since R100 (ADR-112 Amendment 10)
+               # no route names it: what it opens is by the case's level, not a route's right.
+               "read_cases",
+               # R94: `submit_data` guards the board's routes when FC8 moves them to it from
+               # `draw_on_boards` (the draft ADR-145 Amendment 23, question 3).
+               "submit_data"}  # fmt: skip
     guarded = {r for r in ROUTE_RIGHTS.values() if r}
     assert {r.value for r in Right} - guarded == not_yet
 

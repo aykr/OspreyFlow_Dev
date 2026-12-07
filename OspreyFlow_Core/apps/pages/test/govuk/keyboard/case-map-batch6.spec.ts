@@ -67,6 +67,9 @@ test.describe("the case map's batch 6 actions by keyboard", () => {
       assets,
       async ({ base }) => {
         await openMap(page, base, TWELVE_PATH);
+        // PV-MAP item 5: the hotspot cells are folded below the map; the fold opens by Enter on its summary, then Tab reaches a bar.
+        await tabTo(page, "details:has(#hotspots-heading) > summary");
+        await page.keyboard.press("Enter");
         await tabTo(page, "#case-map-hotspot-bars a");
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/cell=/);

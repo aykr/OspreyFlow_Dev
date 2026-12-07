@@ -1,0 +1,6 @@
+{#- choose: one checkbox that chooses a row, its label said to a screen reader alone (FE5: each search result's Choose box). name, value,
+    id, label, checked; form, the id of the form it is sent with when it sits outside that form (a table's row whose cell also holds a
+    form of its own); describedBy, the id of a message about the boxes as a set (`errorMessage`), when they are refused. -#}
+{% macro choose(p) -%}
+<div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes"><div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ p.id }}" name="{{ p.name }}" type="checkbox" value="{{ p.value }}"{% if p.form %} form="{{ p.form }}"{% endif %}{% if p.describedBy %} aria-describedby="{{ p.describedBy }}"{% endif %}{% if p.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="{{ p.id }}"><span class="govuk-visually-hidden">{{ p.label }}</span></label></div></div>
+{%- endmacro %}

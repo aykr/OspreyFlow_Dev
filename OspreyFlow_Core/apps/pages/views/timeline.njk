@@ -22,7 +22,7 @@
 {% block content %}
 {% if view.kind == "timeline" %}
 {% if view.window.refused %}<div tabindex="-1" autofocus data-part="window-problem">{{ errorSummary({ title: words.windowProblem, errors: [{ text: view.window.refused, href: "#timeline-window-" + view.window.field }] }) }}</div>{% endif %}
-<h1>{{ title }}</h1>
+<{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ title }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 <p>{{ words.utc }}</p>
 <nav aria-label="{{ words.views }}">
 <ul>

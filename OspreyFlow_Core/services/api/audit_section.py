@@ -150,6 +150,10 @@ KIND_ACTIONS: dict[str, tuple[str, ...]] = {
         "merge_layer",
         "cancel_layer_merge",
         "delete_layer",
+        # R94 (FS1): a submitted item verified on its case, or rejected there or from Load data's
+        # queue, back to Added.
+        "submission_verified",
+        "submission_rejected",
     ),
     "types": (
         "link_type_propose",
@@ -289,6 +293,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     "analytics_near_incidents", "analytics_seen_together", "case_brief_add_requirement",
     "case_brief_attach", "case_brief_detach", "case_brief_edit_requirement",
     "case_brief_remove_requirement", "case_brief_set_priority", "case_brief_set_status",
+    # R97 (FS5): the case's purpose and questions, with the brief's.
+    "case_purpose_set", "case_question_add", "case_question_edit", "case_question_remove",
+    "case_question_answered", "case_question_reopened",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
     "embedded_dashboard_guest_token", "expand", "expand_preview",
@@ -342,8 +349,12 @@ AWAITED_ACTIONS: frozenset[str] = frozenset()
 #: Written no longer, but still in the stream from before, so still classified: a kind's filter
 #: finds the old rows, and their words are shown as before. A dashboard's grant by a case's
 #: Author went with C4 (ADR-052 Amendment 14: Admin › Dashboards chooses each dashboard's
-#: cases). The same check leaves these alone, and holds that nothing writes them.
-RETIRED_ACTIONS: frozenset[str] = frozenset({"grant_access", "revoke_access"})
+#: cases). The same check leaves these alone, and holds that nothing writes them. The places the
+#: frame shows (`places_shown_change`) went with Admin › Places and views, retired for Admin ›
+#: Menu (B2's FC13, R101), whose changes are `menu_order_change`.
+RETIRED_ACTIONS: frozenset[str] = frozenset(
+    {"grant_access", "revoke_access", "places_shown_change"}
+)
 
 #: The kinds whose words the reader's own section shows them, and the right that section needs.
 WORDS_SHOWN_WITH: dict[str, Right] = {

@@ -2066,8 +2066,8 @@ class ResourcesConfig(BaseModel):
     postgres_max_connections: int | None = Field(
         default=None,
         description="Overrides PostgreSQL's max_connections: the connections its services may hold "
-        "at once. Default: none — the computed number (660), from the pools the product's services "
-        "open. Not less than 420, the same sum with one Conduit, and not more than 262121, "
+        "at once. Default: none — the computed number (700), from the pools the product's services "
+        "open. Not less than 440, the same sum with one Conduit, and not more than 262121, "
         "PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's "
         "or a cloud platform's database is set where it is run.",
     )
@@ -2203,7 +2203,8 @@ class OspreyConfig(BaseModel):
     network: NetworkConfig = Field(default_factory=NetworkConfig)
     map: MapConfig | None = Field(default=None, description="Default: none declared")
     #: R105 (ADR-147 Amendment 7): the tile servers *Admin › Maps* may add, kept by the owner here
-    #: and never under `map:` (which the maps file replaces). Empty in 0.7.5: the map is the tile pack.
+    #: and never under `map:` (which the maps file replaces). Empty in 0.7.5: the map is the tile
+    #: pack.
     map_approved_servers: list[MapProvider] = Field(
         default_factory=list, description="Default: none (the map is the deployment's tile pack)"
     )

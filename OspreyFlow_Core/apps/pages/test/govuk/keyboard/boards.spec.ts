@@ -51,7 +51,7 @@ test.describe("the boards page with scripts", () => {
   test("BK1: Tab reaches the skip link, the sign-out, each board's link and the ways back, in the page's order; the table adds no stop", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
+      await expect(page.getByRole("heading", { level: 2, name: "Whiteboards in this case", exact: true })).toBeVisible();
       await expect(page.getByRole("table", { name: "Whiteboards in this case" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
     });
@@ -67,7 +67,7 @@ test.describe("the boards page with scripts", () => {
       await page.getByRole("link", { name: "Quay sketch" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
+      await expect(page.getByRole("heading", { level: 2, name: "Quay sketch", exact: true })).toBeVisible();
       await expect(page.getByRole("table", { name: "Links on this board" }).getByRole("rowheader")).toHaveText(["Boards at night"]);
       // The board's picture (GG4e1; scenario BD54) is one image above the tables: no stop of its own, and no action to reach.
       await expect(page.getByRole("img", { name: "A picture of the board; the same items and links are in the tables below" })).toBeVisible();
@@ -86,7 +86,7 @@ test.describe("the boards page with scripts", () => {
       // And from the case's page, its link to its boards brings the reader back to them.
       await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
+      await expect(page.getByRole("heading", { level: 2, name: "Whiteboards in this case", exact: true })).toBeVisible();
     });
   });
 
@@ -128,7 +128,7 @@ test.describe("the boards page with scripts", () => {
       await expect(page.getByRole("button", { name: "Make the board" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Supply routes");
+      await expect(page.getByRole("heading", { level: 2, name: "Supply routes", exact: true })).toBeVisible();
       registerCovered("BOARD_ACTIONS", "make-a-blank-board-by-keyboard");
     }, DRAWS);
   });
@@ -150,7 +150,7 @@ test.describe("the boards page with scripts", () => {
         await tabTo(page, page.getByRole("button", { name: "Make the board" }));
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("From the berths");
+        await expect(page.getByRole("heading", { level: 2, name: "From the berths", exact: true })).toBeVisible();
         await expect(page.getByRole("table", { name: "Loaded items on this board" }).getByRole("rowheader")).toHaveText([/^Evening Tide/]);
       },
       DRAWS,

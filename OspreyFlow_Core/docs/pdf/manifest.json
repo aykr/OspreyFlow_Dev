@@ -1,6 +1,6 @@
 {
   "administration-guide.md": {
-    "body": "82dbb637cf809c68fd170d223e610745e896d420c41db2afc61fb2010e4c17e5",
+    "body": "f58d7a0c3251aa2393a843d1d4f785f91b89b6165cce0dc8b75037c72db22be4",
     "images": {
       "images/admin/01-people.png": "ed01f0e8b2c9ddb9460d3efdb3cb009410295e3e31e5093d0a8d1109b6abcb69",
       "images/admin/02-access.png": "c91a213349b4187b57fc18384e42ec4314dc1511c7b7e57e491bc65a0037286d",
@@ -12,9 +12,9 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "5f8d5ec75993f5ad2547c74ad41e777e85c858de7fd106b19979cfb470373910",
-    "source": "cb9e0da5a4293ec1b74ad1c5c2517a601628f0176d4739eb0c8fbc06b0664110",
-    "version": "2.56"
+    "pdf": "7d74e636f1942fbdc61495a2327a9a4ebf9f5a176c812a04d63dc13854685130",
+    "source": "5d426bfba09feaf3f9be1023d8a3fca16b2906810f6aad73ee84b94e88a5b6c2",
+    "version": "2.59"
   },
   "architecture-guide.md": {
     "body": "b91cd18a5f6387152ef8eac1fd88648066cc1cc8c2f09ddb3ea6cbe66ed98bd1",
@@ -22,12 +22,12 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "bbf11aca33a59c4474643529eade7459cbd65335d98f76408940a60a1c09f247",
+    "pdf": "4f5c923f8c04f660cb689b00c76b63e0336e2cdc36a81e99b820ecdbdfd17934",
     "source": "3fd2170299e73bca7feb3f861271ed546554e33daa67f6bb3788d6a29cd1c88b",
     "version": "1.17"
   },
   "developer-guide.md": {
-    "body": "60d46f9193d5e86df5911c89fb293257fb6af7daa2ab3f1d7cc17a4ba8a27ee1",
+    "body": "317f4e454d726680ac2bf7f8582da5d46060b18661053109f1d06dd0d0bb2efc",
     "images": {
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/developer/01-studio-pipelines.png": "37cef8fe2178bcb0b1b53f406aefd85ba13b389a597f8764eb173a655f72c385",
@@ -45,18 +45,18 @@
       "images/developer/12-verify-would-raise.png": "e00c85fa9c746c8160f12c633e97d7d508af88f495d577b9ce9f826eec5d4763",
       "images/developer/13-checks-on-load.png": "41e838f55d1448a3c20ab70bbc7f587db063982847c85015ab5a656a85c7b492"
     },
-    "pdf": "12e0d1cb7f04a6cf51a04d6d6b5b7ad79599415216b47543d39b01d331834134",
-    "source": "76b6713f72b2cd97a26207f95ccae0ac2d44b55bb4745aac0735bdb3fecf6c55",
-    "version": "1.49"
+    "pdf": "68318e275b16c65275a2658f4fd358ba7f4655aad25f78c77db6d3e2bf5ac76a",
+    "source": "989fd2ceb23b00727a0ef1f036a1e233dacc3469870f0ac988d2e88aec39819f",
+    "version": "1.50"
   },
   "user-guide.md": {
-    "body": "22971e2138e8de50d722c8c06ead60f30acfc8f8d133a87c86b11cdedd82af32",
+    "body": "d3287bb60a8458d8895d9bf42c115248ce0624906e038944ff641b492acd331d",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
       "images/user/03-start.png": "2e652492c61da862ed3ce13e800a9b41da3bc75400afbc6a7b0e8bea3aac8c98",
       "images/user/04-case-where-to-start.png": "800ee675d30dd4551269650c8e00ed3c4a7527d627f91b345a9d8908387779e2",
-      "images/user/05-canvas.png": "e45c63eb26b21158748b277eb382fec2c78b237d63e6d4ffaccb4e2cc5da28a9",
+      "images/user/05-canvas.png": "397498dae14ae790fa352aad3cea920ff2e57516e5eb30e71c56264db6770af6",
       "images/user/06-map.png": "b6ae274fee9848859ba9603a90a22ccf22a33cfe30ddf3a6293c742eeaea0936",
       "images/user/07-reports-figures.png": "08f2d4337191d0803b43ab67989d4fb68bbf5362b63abc71fad0e75dd1f13b66",
       "images/user/08-reports-dashboard.png": "7003c438bd3ec3c87dd238b5e7c8be459bdd559e5c47ef9f7df706c9b3ef8d39",
@@ -68,7 +68,7 @@
       "images/user/14-timeline.png": "daeabfabf41ca7ac92f3be489d2c4e4156dc0ee991e14b6222a4b1040f40c2ee",
       "images/user/15-timeline-weekly.png": "a1b4e771b840cbf42c7532d17a270c6b6c2d8e65b6a360b445a66b821294186c",
       "images/user/16-search.png": "301570cd3996899b4d579634104fec087a3bf5edc0e631bd7efbbb8557a0ff22",
-      "images/user/17-inspector.png": "53a39068b9c7f2adb56b299bdd77323fae4144ce01cd8db1c4d2376cc3323f3b",
+      "images/user/17-inspector.png": "d381ecbfbf77d863b7fff9381b41f2b1a7aa0da4ea6d4119cbcf57dd745f9f61",
       "images/user/18-find-connections.png": "29f42fd0d166becfcc7b7edcea4096f15fb940f22509380ad8b57b7e401023e3",
       "images/user/19-export.png": "b28c8956e0c450791b4e7a83577c1085c2b5fdfe6af7db4eff20f4491e5abb54",
       "images/user/20-metrics.png": "bb0659af72c65773c860d4d261299171bc0a4a997318af3fec7ae326ee6bcdbc",
@@ -79,8 +79,8 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "968bfada4a3995b563cbefed0886ae3f4182007caa88b6b532be33d63e1d7577",
-    "source": "af904d03573360c385a7acd70daf6addf57f700ce143761a2d8cf65570d35120",
-    "version": "1.87"
+    "pdf": "2b01430792dd09f123e5ddc91cb86ccd5bb6757c0f33db10b7edb8c1bed3a5db",
+    "source": "3a450c8a4916830de280cb52bf2c61c14bbcf441a47eacaec5cafadcb7d029dd",
+    "version": "1.89"
   }
 }

@@ -70,8 +70,8 @@ describe("the key, places sized by events, and crowded places grouped (batch 7, 
     expect(lines).toContain(RESPOND_WORDS.legendGroup);
     // Each type once.
     expect(lines.filter((l) => l.startsWith("Location:"))).toHaveLength(1);
-    // Inside the map region, with its heading.
-    expect(text(doc(page.html).querySelector("#case-map #case-map-key h2, #case-map #case-map-key h3"))).toBe(RESPOND_WORDS.legendHeading);
+    // In the map's side panel's script-only part (PV-MAP item 5), with its heading.
+    expect(text(doc(page.html).querySelector("#case-map-panel #case-map-side #case-map-key h2"))).toBe(RESPOND_WORDS.legendHeading);
     // Without links or shapes, the key does not name them.
     const plain = keyLines((await openPage(MAP, { recording: mapWorld() })).html);
     expect(plain).not.toContain(RESPOND_WORDS.legendLink);

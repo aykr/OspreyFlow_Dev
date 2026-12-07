@@ -327,6 +327,58 @@ test("IK12 (IN44): Tab to Neighbourhood risk in the inspector, Enter, and the ri
   );
 });
 
+// FE4 (R97; the final prototype's graph screen): the item open in the Inspector has Expand and, beside it, a grey Provenance button.
+const lead = (page: Page, which: "expand" | "provenance"): Locator => page.locator(`#inspector [data-inspector-lead="${which}"]`);
+
+test("IK13 (FE4, R97): Provenance beside Expand opens the item's own Provenance part and puts the focus on it; a Viewer is offered no Expand", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      // The part folded first, so what is proved is that the button opens it, not that it was open.
+      await tabTo(page, part(page, "provenance").locator("summary"));
+      await page.keyboard.press("Enter");
+      await expect(part(page, "provenance")).toHaveJSProperty("open", false);
+      await expect(lead(page, "expand")).toHaveCount(0);
+      await expect(lead(page, "provenance")).toHaveText("Provenance");
+      await expect(lead(page, "provenance")).toHaveClass(/govuk-button--secondary/);
+      await tabTo(page, lead(page, "provenance"));
+      await page.keyboard.press("Enter");
+      await expect(part(page, "provenance")).toHaveJSProperty("open", true);
+      await expect(part(page, "provenance").locator("summary")).toBeFocused();
+      await expect(part(page, "provenance")).toContainText("Recorded");
+      registerCovered("INSPECTOR_ACTIONS", "open-an-items-provenance-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD },
+  );
+});
+
+test("IK14 (FE4, R97): an Editor's Expand in the Inspector, first and green, by Tab and Enter, expands the item as the selection bar's does", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, writes }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      const before = Number(await canvasOf(page).getAttribute("data-drawn-items"));
+      const buttons = page.locator("#inspector .inspector__lead button");
+      await expect(buttons).toHaveText(["Expand", "Provenance"]);
+      await expect(lead(page, "expand")).not.toHaveClass(/govuk-button--secondary/);
+      await tabTo(page, lead(page, "expand"));
+      await page.keyboard.press("Enter");
+      await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", String(before + 2));
+      expect(writes.filter((w) => w.path.endsWith("/expand")).map((w) => w.body)).toEqual([{ request: { node_ids: ["sup"], depth: 1 } }]);
+      registerCovered("INSPECTOR_ACTIONS", "expand-a-node-from-the-inspector-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: DEPOT_WORLD, level: "editor", world: { around: { sup: { OWNS: 2 } } } },
+  );
+});
+
 test("IK4 (IN16, IN33): every inspector, link events, notes and link change action the live page offers was proved by a case above", () => {
   assertAllCovered("INSPECTOR_ACTIONS", OFFERED_INSPECTOR_ACTIONS);
   assertAllCovered("LINK_EVENTS_ACTIONS", OFFERED_LINK_EVENTS_ACTIONS);

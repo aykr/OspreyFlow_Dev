@@ -46,10 +46,13 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.56** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 2.59** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.59 | 2026-12-06 | Appendix A: `resources.postgres_max_connections`' computed default is 700 and its floor 440, since F1's two new Conduit stores raised one Conduit's pool ceiling to 240 (ADR-114 Amendment 43's note of 6 December 2026); the rights of submitted data (*Submit data*, *Verify submitted data*, *Merge submitted data*, the owner's ruling R94) as 2.55's table has them. `main`'s version 2.51 of these, taken into this guide's own line when landing A met `main`. Level with spec/10. PDF made again. |
+| 2.58 | 2026-12-06 | Units are added, as well as removed, only by a holder of *Manage the organisation* (the rights table, §9.1's table); Lite's demo administrator holds it; on Entra ID (§6a.7) the first administrators are given it with Admin when first recorded, a holder gives it from then on (no Entra group gives a right), and the way back in gives it again when nobody holds it (ADR-145 Amendment 25; the owner's ruling R126). The rights table also lists F1's *Submit data* (`submit_data`), *Verify submitted* (`verify_submitted`) and *Merge submitted* (`merge_submitted`), in `roles.ts`' own words (R94). |
+| 2.57 | 2026-12-06 | Appendix A, from the schema: `map_approved_servers`, the tile servers *Admin › Maps* may add a base map from, by name: the owner's list, kept in `osprey.yaml` and never by the page, empty in this release, whose map is its tile pack (the owner's ruling R105). Admin's sections named as Admin labels them (the 6 December frame): *Admin › Dashboards* where it said *Dashboard identities*, *Admin › Roles and rights* where it said *Roles*. PDF made again. |
 | 2.56 | 2026-12-06 | §8's command table: `ospreyflow map key`, `map remove-key` and `map add`, *Admin › Maps*' second routes through the same code and audit (WP part A, M1c). |
 | 2.55 | 2026-12-06 | The rights table: *Add site plans* (`add_site_plans`), which the Analyst and the Data engineer hold, adds a site plan to a case and pins it; a site plan's grid still needs *Edit graph*. `manage_geospatial` is named *Manage maps* on every screen (ADR-112 Amendment 11). |
 | 2.54 | 2026-12-06 | §9.1: Admin's first page lists its sections as cards under four groups (People and access, Data, What people see, Running the service); a section's page has a link back to Admin, its group as a caption and its own heading, and no list of the other sections (the 6 December prototype). The table lists Organisation and units, Cases, Menu and Themes, and names the sections as Admin does. |
@@ -1801,11 +1804,15 @@ assigned in *Admin › People and roles*, which keeps them in the deployment's o
   *Admin › People and roles* sends you to the Entra admin centre for them. *Disable* is the deployment's own,
   and a disabled person is refused at their next request, an open live connection included.
 - **The first administrators** are named by object id in `cloud_platform.claims.first_administrators`
-  (at least one; a render with none is refused). The Conduit gives each the Admin role when it first
-  records them. Taking it from them later stands, with one exception: at a start when **nobody can
-  manage people** (no enabled person who has signed in holds the right), each one named is given
-  Admin again, added to what they hold, and the audit log records it
-  (`grant_first_administrator`). That is the way back in: name a person who is not disabled here,
+  (at least one; a render with none is refused). The Conduit gives each the Admin role and the
+  right *Manage the organisation* (`right:manage_organisation`) when it first records them, so the
+  deployment starts with someone who can add and remove units, as the first administrator of a Lite
+  or Small install does. From then on a holder gives *Manage the organisation* in *Admin › People and
+  roles*, like any administration right: here no Entra group gives a role or a right. Taking either
+  from them later stands, with one exception: at a start when **nobody can manage people** (no
+  enabled person who has signed in holds the right), each one named is given Admin again, added to
+  what they hold, and *Manage the organisation* too when nobody who has signed in holds it, and the
+  audit log records it (`grant_first_administrator`). That is the way back in: name a person who is not disabled here,
   render again, pinned (section 6a.4), install the new values (the list is in the ConfigMap, so a
   restart alone reads the old one) and restart the Conduit. With the settings `INSTALL.md`'s step 1
   exports (the poc shape's), the values are installed by
@@ -1848,11 +1855,11 @@ assigned in *Admin › People and roles*, which keeps them in the deployment's o
   every figure every dashboard identity's report sync pulled, whatever its clearance or case. The rule
   keeping a board's rows to its own dashboard identity holds only for a board shown in the Glass.
   **Give `manage_dashboards` only to people cleared for every dashboard identity's cases.**
-- **A dashboard identity** (ADR-148 Amendment 10), registered in *Admin › Dashboard identities* by its app
+- **A dashboard identity** (ADR-148 Amendment 10), registered in *Admin › Dashboards* by its app
   registration's application id and a name (the dashboard's), signs the report sync in with an
   app-only token carrying the app role `Dashboard.Read`; it reads the case list and the report feed
   alone, within its registration's clearance, unit and codes, and the cases whose Author gives it
-  Viewer (never Owner or Editor, refused). Removing it in *Admin › Dashboard identities* takes away every case
+  Viewer (never Owner or Editor, refused). Removing it in *Admin › Dashboards* takes away every case
   grant it held; registering the same application id again starts with none.
 
 **Where Entra cannot send a clearance, a unit or handling codes: the administrator sets them (the poc
@@ -2412,7 +2419,7 @@ Entra ID holds people's accounts…": inviting ("People are not invited here."),
 reset in Entra ID."), removing ("A person is not removed here: they would return, with no roles, at
 their next sign-in. Disable them instead, or remove them in Entra ID.") and joining ("There is no
 organisation account to join."). **A dashboard identity** is its own Entra app registration, which
-holds its secret: *Dashboard identities* registers it by its application id, and shows no secret.
+holds its secret: *Admin › Dashboards* registers it by its application id, and shows no secret.
 Without an application id it is refused ("on Entra ID a dashboard identity is its own app
 registration: give its application id (the registration holds its secret)"), and so is the
 deployment's own application, the Glass's or the API's. Unless the mapping names `{administrator: true}` for a value (the poc shape's fallback, section 6a.7),
@@ -2441,7 +2448,7 @@ person's other actions on a line beneath their name.
 
 | Group | Section | Right | What it does |
 | --- | --- | --- | --- |
-| People and access | **Organisation and units** | `manage_people` | The organisation's units, and the people, datasets and cases of each; a unit added, or removed when nothing belongs to it |
+| People and access | **Organisation and units** | `manage_people` | The organisation's units, and the people, datasets and cases of each; a unit added, or removed when nothing belongs to it, by a holder of `manage_organisation` alone |
 | People and access | **People** | `manage_people` | Invite people; set their roles, clearance, unit and handling codes; the Super user preset; **Disable…** with its transfers (section 9.9), re-enable; reset a sign-in; remove an account; join someone the organisation's sign-in refused to their account (section 9.7); name an Author for a case that has none |
 | People and access | **Roles and rights** | `manage_people` | The built-in roles and their rights; custom roles; teams, their leads and cover (sections 9.2 and 9.8) |
 | People and access | **Grading scheme** | `administer_system` | The deployment's grading scheme, read-only, with **Copy the grading change command** (section 8) |
@@ -2487,7 +2494,7 @@ says anything different.
 | **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. | Analyse networks, Rules and alerts |
 | **Super user** (a preset) | Analyst, Data Engineer and Rule author together, given as three roles. Still never the second person on their own work. | All four |
 
-**Custom roles.** Admin → Roles lists the built-in roles with their rights (**Copy ‹role› into a new
+**Custom roles.** Admin → Roles and rights lists the built-in roles with their rights (**Copy ‹role› into a new
 role**) and the deployment's own under **Custom roles**, each with **Edit**, **Copy**, its versions and
 who holds it. **New role** asks for a **Role name** and its rights, grouped as Cases, Investigation (the
 Glass), Alerts and rules, Ingest Studio, Reporting, Administration and Other. **Nobody can give more
@@ -2520,6 +2527,8 @@ Each right, in plain words:
 | `propose_link_type` | Propose a new type of link. |
 | `draw_on_boards` | Draw on a case's boards. |
 | `promote_to_dataset` | Propose a drawn item for the dataset. |
+| `submit_data` | Submit what they add on a board, for others to check. |
+| `verify_submitted` | Check another person's submitted data, with a comment, or send it back with a reason. |
 | `propose_types` | Propose a new entity type. |
 | `read_alert_queue` | See the alerts in a case's queue. |
 | `triage_alerts` | Claim, close and hand back alerts. |
@@ -2543,12 +2552,13 @@ Each right, in plain words:
 | `review_promotions` | Review items proposed for a dataset. |
 | `accept_types` | Accept a proposed type into a domain model. |
 | `merge_datasets` | Merge a drawn dataset into another. |
+| `merge_submitted` | Merge checked data into its dataset, or send it back with a reason. |
 | `read_reports` | Read a case's figures and the dashboards. |
 | `read_report_feed` | Download a case's figures for a dashboard. |
 | `read_data_feeds` | See the data feeds a case's pipelines send. |
 | `administer_system` | Change how the deployment runs. |
 | `manage_people` | Add people and give them roles. |
-| `manage_organisation` | Remove units from the organisation's list, and see every unit's people, datasets and cases counted. |
+| `manage_organisation` | Add units to the organisation's list and remove them, and see every unit's people, datasets and cases counted. |
 | `manage_dashboards` | Register dashboards. |
 | `operate_schedules` | Pause and resume schedules. |
 | `manage_ontology` | Change the deployment's ontology. |
@@ -2777,7 +2787,7 @@ itself uses, is not offered. Every removal and every join is in the audit log.
 
 ### 9.8 Teams and leads
 
-A **team** is a set of people with a lead. Admin → Roles makes one from a role (**Team for**): a
+A **team** is a set of people with a lead. Admin → Roles and rights makes one from a role (**Team for**): a
 **Team name** and an optional **Team mailbox**, then **Make a team**. Its status line says who leads
 it, who covers and until when, and who is acting today. **Name** sets the lead and **Hand over** passes
 it on; under **Cover for** and **Cover's last day**, **Save cover** names someone to stand in while the
@@ -3161,7 +3171,7 @@ minutes (`reporting.sync_interval_seconds`), and **Superset** shows them at `bi.
 through the deployment's identity provider (below). A business intelligence tool (Power BI, Tableau, Qlik)
 reads the same figures:
 
-1. register the dashboard in Admin → Dashboard identities and copy its secret (shown once);
+1. register the dashboard in Admin → Dashboards and copy its secret (shown once);
 2. add it to `REPORT_SYNC_DASHBOARDS` in `deployment.env` (a JSON list of `{"client_id", "secret"}`)
    and restart: `ospreyflow stop`, `ospreyflow start`;
 3. a case's Author gives the dashboard's account Viewer on the case.
@@ -3172,7 +3182,7 @@ Each pull is made as that account, at its clearance, audited and recorded in the
 outside the deployment, so the browser refuses to fetch them, and no map key is set. A chart that needs
 a tile server or a map key the deployment does not provide is the same.
 
-![Admin → Dashboard identities: registering a dashboard's account and seeing when it last pulled](images/admin/03-dashboards.png)
+![Admin → Dashboards: registering a dashboard's account and seeing when it last pulled](images/admin/03-dashboards.png)
 
 ![Superset at bi.: the boards and charts built on the reporting figures](images/admin/07-superset.png)
 
@@ -3551,6 +3561,34 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `map.providers.cache.prefetch_areas` | list of str | — | Areas whose tiles are fetched ahead of use |
 | `map.providers.style` | str or none | none | The map style: bundled:osprey-dark, bundled:osprey-light, or the profile's own |
 | `map.providers.attribution` | str | required | The credit shown on the map, as the licence asks |
+| `map_approved_servers` | list of section | — | The tile servers Admin › Maps may add a base map from, chosen by name: the owner's list, kept here and never by the page. Empty in this release, whose map is its tile pack. |
+| `map_approved_servers.id` | str | required | The provider's own name, as map.default names it |
+| `map_approved_servers.label` | str | required | What the Glass's map menu calls it |
+| `map_approved_servers.kind` | `vector` \| `raster` \| `image` \| `dem` | required |  |
+| `map_approved_servers.licence` | section | required | The tile server's licence. |
+| `map_approved_servers.licence.id` | str | required | The licence's identifier, e.g. ODbL-1.0 or OGL-UK-3.0 |
+| `map_approved_servers.licence.redistributable` | bool | required | Whether the tiles may be passed on to others |
+| `map_approved_servers.licence.client_scope` | `open` \| `per-deployment` \| `per-seat` | required | Who the licence covers: anyone, this deployment, or each seat |
+| `map_approved_servers.licence.note` | str or none | none | Anything the licence asks to be said |
+| `map_approved_servers.source` | str or none | none | Where the tiles are: a file (file://…pmtiles) or a provider's address; one of source, service and endpoint, or profile |
+| `map_approved_servers.service` | `wmts` \| `wms` \| `wfs` \| `ogc-features` or none | none |  |
+| `map_approved_servers.endpoint` | str or none | none | An OGC service's base address (with service), never a tile URL |
+| `map_approved_servers.layer` | str or none | none | The service's layer to show |
+| `map_approved_servers.tile_matrix_set` | str or none | none | WMTS: the tile matrix set |
+| `map_approved_servers.format` | str or none | none | WMTS: the tile image format |
+| `map_approved_servers.wmts_style` | str or none | none | WMTS: the service's STYLE |
+| `map_approved_servers.zoom_min` | int or none | none | The lowest zoom the provider serves |
+| `map_approved_servers.zoom_max` | int or none | none | The highest zoom the provider serves |
+| `map_approved_servers.profile` | str or none | none | A ready-made provider (providers/<profile>.yaml) to use |
+| `map_approved_servers.variables` | mapping | — | Values the profile's addresses are filled with |
+| `map_approved_servers.credential` | str or none | none | The provider's key, as env:VARIABLE — a name, never the key itself |
+| `map_approved_servers.credential_param` | str or none | none | WMTS: the query parameter the provider's key goes in |
+| `map_approved_servers.proxy` | `required` \| `recommended` \| `none` | `none` | Whether tiles are fetched through the Conduit (which caches them and keeps the key on the server) rather than by the browser |
+| `map_approved_servers.cache` | section or none | none | Keeping fetched tiles a while. |
+| `map_approved_servers.cache.ttl_days` | int | required | How long a fetched tile is kept, in days |
+| `map_approved_servers.cache.prefetch_areas` | list of str | — | Areas whose tiles are fetched ahead of use |
+| `map_approved_servers.style` | str or none | none | The map style: bundled:osprey-dark, bundled:osprey-light, or the profile's own |
+| `map_approved_servers.attribution` | str | required | The credit shown on the map, as the licence asks |
 | `reporting` | section | — | Dashboards for the business: report sync and Superset. |
 | `reporting.sync` | bool | false | Run report-sync |
 | `reporting.sync_interval_seconds` | int | `900` | How often each case is pulled into the mart, in seconds. |
@@ -3625,6 +3663,6 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `resources.graph_heap_gib` | int or none | none | Overrides the graph store's heap (-Xmx), in GiB; at most 31. |
 | `resources.search_heap_gib` | float or none | none | Overrides OpenSearch's heap (-Xms and -Xmx), in GiB. |
 | `resources.postgres_shared_buffers_gib` | float or none | none | Overrides PostgreSQL's shared_buffers, in GiB. |
-| `resources.postgres_max_connections` | int or none | none | Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (660), from the pools the product's services open. Not less than 420, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run. |
+| `resources.postgres_max_connections` | int or none | none | Overrides PostgreSQL's max_connections: the connections its services may hold at once. Default: none — the computed number (700), from the pools the product's services open. Not less than 440, the same sum with one Conduit, and not more than 262121, PostgreSQL's own limit. Lite, and Small with every store in a container; a cluster's or a cloud platform's database is set where it is run. |
 | `resources.gpu` | `none` \| `nvidia` | `none` | The local engine runs on the CPU. nvidia: the ollama service reserves every NVIDIA GPU, and the extraction model is qwen2.5:14b-instruct unless models.extraction names one. The NVIDIA driver and Container Toolkit are the administrator's to install. |
 <!-- options:end -->

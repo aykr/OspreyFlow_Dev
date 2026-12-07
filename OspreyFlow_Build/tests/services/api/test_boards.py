@@ -851,12 +851,17 @@ def test_a_private_board_is_invisible_to_another_member(world: SimpleNamespace) 
 def test_drawing_needs_the_right_and_a_reports_viewer_only_reads(
     world: SimpleNamespace,
 ) -> None:
-    """R90: a Reports viewer reads the case's shared boards (`read_cases`) and draws nothing."""
+    """R100 (ADR-112 Amendment 10): a Reports viewer, a Viewer of the case by R90, neither reads its
+    boards, even one shared with the case, nor draws: each is refused for the right."""
     board = _board()
     _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share")
     answer = _as("rita").post(f"/v1/investigations/{K}/boards", json={"name": "x"})
     assert answer.status_code == 403
-    assert _as("rita").get(f"/v1/investigations/{K}/boards").status_code == 200
+    for read in (f"/v1/investigations/{K}/boards", f"/v1/investigations/{K}/boards/{board}"):
+        refused = _as("rita").get(read)
+        assert (refused.status_code, refused.json()["detail"]) == (
+            403, {"error": "right_required", "right": "investigate"}
+        )  # fmt: skip
 
 
 def test_a_type_outside_the_model_and_a_link_off_the_board_are_refused(
@@ -885,6 +890,51 @@ def test_moving_keeps_the_boards_layout_for_items_on_it(world: SimpleNamespace) 
     assert moved.status_code == 204, moved.text
     layout = _as("alice").get(f"/v1/investigations/{K}/boards/{board}").json()["layout"]
     assert layout[drawn] == {"x": 0.7, "y": 0.1} and "not-on-it" not in layout
+
+
+# --- the layout write the pages' Arrange sends (0.7.5 FE3; the FE3 review's M1) -----------------
+
+
+def _held_layout(world: SimpleNamespace, board: str) -> dict[str, Any]:
+    held = next(v for v in world.views.views.values() if v.id == board)
+    return {k: v.model_dump() for k, v in held.layout.items()}
+
+
+def test_a_members_move_on_another_persons_shared_board_is_refused_and_changes_nothing(
+    world: SimpleNamespace,
+) -> None:
+    """Only the board's creator moves its items (`own_board`): Bob, a member who may open Alice's
+    shared board, is refused, and the layout is as it was."""
+    board = _board(start="selection", node_ids=["p-loaded"])
+    assert _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share").status_code == 200
+    placed = _as("alice").put(f"/v1/investigations/{K}/boards/{board}/layout",
+                               json={"positions": {"p-loaded": {"x": 0.2, "y": 0.3}}})  # fmt: skip
+    assert placed.status_code == 204
+    before = _held_layout(world, board)
+    answer = _as("bob").put(f"/v1/investigations/{K}/boards/{board}/layout",
+                            json={"positions": {"p-loaded": {"x": 0.9, "y": 0.9}}})  # fmt: skip
+    assert answer.status_code == 403 and answer.json()["error"] == "not_the_boards_creator"
+    assert _held_layout(world, board) == before == {"p-loaded": {"x": 0.2, "y": 0.3}}
+
+
+def test_a_place_for_an_item_the_mover_cannot_see_is_not_kept_and_the_answer_says_nothing(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A board's creator whose clearance no longer reaches an item on it (here, `p-secret`) sends a
+    place for it, as a whole-board Arrange would: it is not kept, and the answer is the same 204 as
+    for a move of what they can see alone (rules 3 and 4: nothing tells them it is there)."""
+    board = _board(start="selection", node_ids=["p-loaded", "p-secret"])
+    lowered = PEOPLE["alice"].model_copy(update={"clearance": "OFFICIAL"})
+    monkeypatch.setitem(PEOPLE, "alice", lowered)
+    one = {"positions": {"p-loaded": {"x": 0.4, "y": 0.4}}}
+    seen_only = _as("alice").put(f"/v1/investigations/{K}/boards/{board}/layout", json=one)
+    both = _as("alice").put(f"/v1/investigations/{K}/boards/{board}/layout",
+                            json={"positions": {"p-loaded": {"x": 0.5, "y": 0.5},
+                                                "p-secret": {"x": 0.6, "y": 0.6}}})  # fmt: skip
+    assert both.status_code == seen_only.status_code == 204
+    assert both.content == seen_only.content == b""
+    held = _held_layout(world, board)
+    assert held == {"p-loaded": {"x": 0.5, "y": 0.5}} and "p-secret" not in held
 
 
 # --- the lane review's round 1 ------------------------------------------------------------------

@@ -333,8 +333,16 @@ for (const tree of TREES) {
       await expect(page.getByLabel("Query", { exact: true })).toHaveValue("person where family_name = Volkov");
       await page.keyboard.press("Enter");
       await expect(side(page)).toHaveAttribute("data-panel-mode", "collapsed");
-      // This tab only: nothing is stored, and a reload opens the panel.
-      expect(await storedKeys(page)).toEqual([]);
+      // ADR-082 Amendment 1 (the owner, 5 December 2026): Hide is remembered in this browser, so a reload opens the panel hidden; Show is
+      // remembered too, and a reload then opens it at its width.
+      expect(await storedKeys(page)).toEqual(["ospreyflow.side-panel-hidden"]);
+      expect(await page.evaluate(() => localStorage.getItem("ospreyflow.side-panel-hidden"))).toBe("true");
+      await page.reload();
+      await expect(side(page)).toHaveAttribute("data-panel-mode", "collapsed");
+      await button(page, "Show the side panel").focus();
+      await page.keyboard.press("Enter");
+      await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
+      expect(await page.evaluate(() => localStorage.getItem("ospreyflow.side-panel-hidden"))).toBe("false");
       await page.reload();
       await expect(side(page)).toHaveAttribute("data-panel-mode", "normal");
       expect(await widthOf(side(page))).toBe(340);
@@ -733,12 +741,16 @@ for (const tree of TREES) {
       expect((await state(body(page, "inspector"))).atEnd, "the panel scrolled to its end").toBe(true);
       expect(await scrolled(), "the page did not move").toBe(0);
 
-      // So does the timeline's.
+      // So does the timeline's. It is brought into the window first: under the frame's bars (G4's frame) it begins below an
+      // 800px window's fold, where a wheel reaches nothing of the frame and scrolls the page. Where the page then stands, the
+      // wheel leaves it.
       await press(page, button(page, "Show the timeline"));
       await top();
+      await timelineBody(page).scrollIntoViewIfNeeded();
+      const standing = await scrolled();
       await wheelOver(timelineBody(page), 40);
       expect((await state(timelineBody(page))).atEnd, "the timeline scrolled to its end").toBe(true);
-      expect(await scrolled(), "the page did not move").toBe(0);
+      expect(await scrolled(), "the page did not move").toBe(standing);
 
       // A part that does not scroll still scrolls the page: a panel with little in it, and the canvas.
       await press(page, button(page, "Metrics"));

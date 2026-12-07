@@ -28,8 +28,8 @@ test.describe("published packs with scripts", () => {
         "a: Skip to main content",
         "a: Home",
         "a: Analyse networks",
-        "a: Your account",
-        "button: Sign out", "input: ", "button: Search",
+        "input: ", "button: Search",
+        "a: Your account", "button: Sign out",
         // Batch 9: Rules and alerts' tree, Published current, the Reports leaves this reader's rights hold (Dashboards merged with the
         // dashboards builder).
         ...reportTabStops("case-estuary", "published", ["feeds", "dashboards"]),

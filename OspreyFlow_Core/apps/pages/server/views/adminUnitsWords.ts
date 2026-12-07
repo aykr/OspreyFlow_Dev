@@ -51,6 +51,8 @@ export const ADMIN_UNITS_WORDS = {
   notEmpty: "Something belongs to this unit now, so it cannot be removed.",
   // C3 (the owner's ruling R101): unit removal is a holder of Manage the organisation's.
   onlyOrganisation: "Only someone with the right Manage the organisation can remove a unit. Ask an administrator who holds it.",
+  // ADR-145 Amendment 25 (the owner's ruling R126): and add one.
+  onlyOrganisationAdds: "Only someone with the right Manage the organisation can add a unit. Ask an administrator who holds it.",
   problem: "There is a problem",
   errorPrefix: "Error:",
   toUnits: "Back to Organisation and units",

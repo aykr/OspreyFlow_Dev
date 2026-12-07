@@ -23,11 +23,13 @@ MODULE = SERVICES / "api" / "case_brief.py"
 STATUS_ROUTE = "set_brief_requirement_status_route"
 
 #: The files that may name the brief at all: the module itself, its title resolvers (which import
-#: only the resolver type), the Conduit's routes, and the seed that writes the PID's own brief (which
-#: sets no status: asserted below).
+#: only the resolver type), the Conduit's routes, the seed that writes the PID's own brief (which
+#: sets no status: asserted below), and the case's purpose (R97, FS5), which reads briefs only to
+#: migrate them and sets no brief status (no `with_status` outside the brief's module, below).
 MAY_NAME_THE_BRIEF = {
     MODULE,
     SERVICES / "api" / "case_brief_resolvers.py",
+    SERVICES / "api" / "case_purpose.py",
     APP,
     CORE / "scripts" / "seed_pid.py",
 }

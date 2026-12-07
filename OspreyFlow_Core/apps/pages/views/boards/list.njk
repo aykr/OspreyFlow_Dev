@@ -6,7 +6,7 @@
 {% from "ui/notification.njk" import notification %}
 {% from "boards-new.njk" import newBoard %}
 {% if deleted %}{{ notification({ kind: "success", title: words.bannerTitle, text: words.deleted }) }}
-{% endif %}<h1>{{ words.listTitle }}</h1>
+{% endif %}<{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>{{ words.listTitle }}</{{ "h2" if (caseBar and caseBar.caseHeading and framePlaces and framePlaces.where and framePlaces.where.caseName) else "h1" }}>
 {% if view.kind == "table" %}
 <p>{{ words.lede }}</p>
 {% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}

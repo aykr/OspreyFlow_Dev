@@ -1,6 +1,7 @@
-{#- details: summary; text or html; open (drawn open), id, attributes (optional). Help a person opens if they need it, or a part of a page
-    that folds (batch 8: the sections under the graph). -#}
+{#- details: summary (or summaryHtml, markup of the page's own, as PV-MAP's skip target in the case map's places fold); text or html;
+    open (drawn open), id, attributes (optional). Help a person opens if they need it, or a part of a page that folds (batch 8: the
+    sections under the graph). -#}
 {% from "govuk/components/details/macro.njk" import govukDetails %}
 {% macro details(p) -%}
-{{ govukDetails({ summaryText: p.summary, text: p.text, html: p.html, open: p.open, id: p.id, attributes: p.attributes }) }}
+{{ govukDetails({ summaryText: p.summary, summaryHtml: p.summaryHtml, text: p.text, html: p.html, open: p.open, id: p.id, attributes: p.attributes }) }}
 {%- endmacro %}

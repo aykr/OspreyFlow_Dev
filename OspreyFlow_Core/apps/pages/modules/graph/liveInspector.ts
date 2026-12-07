@@ -7,6 +7,7 @@
 // shares a selected item's contacts by one link type, only when that ask is pressed (question 5 (a)). **The latest selection wins**
 // (decision 3): a new selection aborts the reads of the one before, and an answer that comes back for a selection no longer shown is
 // dropped, never drawn over the new one. Nothing is kept between selections, so an answer is never served to another selection.
+import { SELECTION_WORDS } from "./liveSelection.js";
 import {
   CONTACTS_FIRST,
   INSPECTOR_WORDS,
@@ -37,7 +38,15 @@ import type {
 } from "@ospreyflow/glass-shared";
 
 /** The registry ids the inspector offers on the live page (rule 13), each proved in `test/govuk/keyboard/inspector.spec.ts`. */
-export const OFFERED_INSPECTOR_ACTIONS = ["a-part-opens-and-folds-by-keyboard", "opening-change-this-link-opens-the-form", "lower-a-links-handling-with-a-confirmation-by-keyboard", "score-a-neighbourhoods-risk-by-keyboard"] as const;
+export const OFFERED_INSPECTOR_ACTIONS = [
+  "a-part-opens-and-folds-by-keyboard",
+  "opening-change-this-link-opens-the-form",
+  "lower-a-links-handling-with-a-confirmation-by-keyboard",
+  "score-a-neighbourhoods-risk-by-keyboard",
+  // FE4 (R97): the item's Expand and its Provenance, beside it.
+  "expand-a-node-from-the-inspector-by-keyboard",
+  "open-an-items-provenance-from-the-inspector-by-keyboard",
+] as const;
 export const OFFERED_LINK_EVENTS_ACTIONS = ["events-list-newest-first-and-show-more-by-keyboard"] as const;
 /** GG3d2: a link's notes, as server forms the module also draws, and a link's change. */
 export const OFFERED_LINK_NOTES_ACTIONS = ["ctrl-enter-adds-a-note", "add-note-button-by-keyboard", "edit-own-note-and-save-by-keyboard", "delete-own-note-by-keyboard-after-confirming", "cancel-a-delete-by-keyboard"] as const;
@@ -51,7 +60,6 @@ export const NOT_OFFERED_INSPECTOR_ACTIONS: Readonly<Record<string, string>> = {
   "ask-who-shares-contacts-and-add-a-pair-by-keyboard": "GG2f1",
   "set-an-entitys-own-picture-by-keyboard": "GG4f1",
   "remove-an-entitys-own-picture-by-keyboard": "GG4f1",
-  "expand-a-node-from-the-inspector-by-keyboard": "GG2f1",
   "explain-a-links-strength-by-keyboard": "GG4i1",
   "read-a-links-raw-sum-under-rarity-plus-adds-by-keyboard": "GG4i1",
 };
@@ -112,6 +120,14 @@ export interface InspectorOptions {
   said?: HTMLElement | null;
   /** GG3d2: the change is done; the page selects the new link once its replace delta is in the store. */
   relink?: (newId: string) => void;
+  /** FE4 (R97): whether the item open may be expanded here, and expanding it, as the selection bar's Expand does. */
+  expand?: { offered(nodeId: string): boolean; run(nodeId: string): void };
+}
+
+/** FE4 (R97; the final prototype's graph screen): the item's Expand, green, and its Provenance, grey, beside it. */
+export interface InspectorLead {
+  expand?: () => void;
+  provenance?: () => void;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -123,9 +139,24 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 
 /** Draws a view into the box, in the template's structure; each action a button that calls `act`. Each part keeps the open or folded
  * state the reader gave it while the same selection is shown. */
-export function drawInspection(box: HTMLElement, view: InspectorView | null, act: (action: InspectorAction) => void, folded: ReadonlySet<string> = new Set(), csrf = ""): void {
+export function drawInspection(box: HTMLElement, view: InspectorView | null, act: (action: InspectorAction) => void, folded: ReadonlySet<string> = new Set(), csrf = "", lead: InspectorLead = {}): void {
   const heading = el("p", "govuk-body inspector__heading", view ? view.heading : INSPECTOR_WORDS.nothing);
   heading.id = "inspector-heading";
+  const leadRow: HTMLElement[] = [];
+  if (view && (lead.expand || lead.provenance)) {
+    const p = el("p", "inspector__lead");
+    const button = (kind: "expand" | "provenance", words: string, className: string, run: () => void): HTMLButtonElement => {
+      const b = el("button", className, words);
+      b.type = "button";
+      b.setAttribute("data-inspector-lead", kind);
+      b.addEventListener("click", run);
+      return b;
+    };
+    if (lead.expand) p.append(button("expand", SELECTION_WORDS.expand, "govuk-button", lead.expand));
+    if (lead.expand && lead.provenance) p.append(document.createTextNode(" "));
+    if (lead.provenance) p.append(button("provenance", INSPECTOR_WORDS.provenance, "govuk-button govuk-button--secondary", lead.provenance));
+    leadRow.push(p);
+  }
   const items = (list: readonly InspectorItem[]): HTMLElement[] => {
     if (list.length === 0) return [];
     const ul = el("ul", "govuk-list inspector__items");
@@ -190,7 +221,7 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
     details.append(summary, body);
     return details;
   });
-  box.replaceChildren(heading, ...parts);
+  box.replaceChildren(heading, ...leadRow, ...parts);
 }
 
 /** A note's server form, in the template's structure (`tree-govuk/inspector.njk`'s `inspectorForm`). */
@@ -321,18 +352,40 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
       });
     return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks, risk: writing.risk });
   };
+  /** FE4 (R97): the item's lead row: Expand where the page offers it, and Provenance where the item has its part. */
+  const leadOf = (next: InspectorView | null): InspectorLead => {
+    if (current.kind !== "node" || next === null) return {};
+    const nodeId = current.id;
+    const hasProvenance = next.parts.some((p) => p.id === "provenance");
+    return {
+      ...(options.expand?.offered(nodeId) ? { expand: () => options.expand?.run(nodeId) } : {}),
+      ...(hasProvenance
+        ? {
+            provenance: () => {
+              const details = box.querySelector<HTMLDetailsElement>('[data-part="provenance"]');
+              if (!details) return;
+              details.open = true;
+              folded.delete("provenance");
+              const summary = details.querySelector<HTMLElement>("summary");
+              summary?.scrollIntoView({ block: "nearest" });
+              summary?.focus();
+            },
+          }
+        : {}),
+    };
+  };
   let drawn = "";
   const draw = (): void => {
     const focusedWords = focusAfter;
     const next = view();
     // A change to the store that leaves the panel's words as they were redraws nothing, so a reader's place in the panel is kept.
-    const said = JSON.stringify(next);
+    const said = JSON.stringify(next) + (current.kind === "node" && options.expand?.offered(current.id) ? "+expand" : "");
     if (said === drawn && focusedWords === null) return;
     drawn = said;
     // Where the reader is in the panel, found again in the new drawing: the same part, the same kind of control, the same words.
     const at = box.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     const was = at ? { part: at.closest("[data-part]")?.getAttribute("data-part") ?? "", tag: at.tagName, words: at.textContent ?? "" } : null;
-    drawInspection(box, next, act, folded, csrf);
+    drawInspection(box, next, act, folded, csrf, leadOf(next));
     if (was && focusedWords === null) {
       const within = was.part ? `[data-part="${was.part}"] ` : "";
       const same = Array.from(box.querySelectorAll<HTMLElement>(within + was.tag)).find((e) => e.textContent === was.words);

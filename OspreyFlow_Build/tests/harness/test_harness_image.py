@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -62,6 +63,27 @@ IMAGE_TAG = "osprey/harness:test"
 
 _PLATFORM_DEPENDENT_CHECKS = frozenset({"memory", "disk"})
 _STATUS_LINE = re.compile(r"^(PASS|FAIL|WARN|SKIP)\s+(\S+)\s*\(", re.MULTILINE)
+
+
+#: The compose file's interpolated host port for ArcadeDB
+#: (`127.0.0.1:${OSPREY_ARCADEDB_PORT:-2480}`): the one published port a deployment chooses from
+#: its environment.
+_ARCADEDB_PORT_VAR = "OSPREY_ARCADEDB_PORT"
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def _parity_environ() -> dict[str, str]:
+    """The environment both preflights run with (the landing-A brief, 21:59; C-2159).
+    On a shared server another stack may hold 2480: the deployment this test renders is given a port
+    that is free now, as an operator would choose one, and both runs are given the same, so the
+    comparison of every check, `ports` included, still holds."""
+    port = 2480 if _is_bindable(2480) else _free_port()
+    return {**os.environ, _ARCADEDB_PORT_VAR: str(port)}
 
 
 def _statuses(output: str) -> dict[str, str]:
@@ -130,6 +152,7 @@ _PORT_WAIT_POLL_SECONDS = 2.0
 def _wait_for_ports_bindable(
     rendered_out_root: Path,
     *,
+    environ: dict[str, str] | None = None,
     timeout_seconds: float = _PORT_WAIT_TIMEOUT_SECONDS,
     poll_seconds: float = _PORT_WAIT_POLL_SECONDS,
 ) -> None:
@@ -157,7 +180,7 @@ def _wait_for_ports_bindable(
     # keeps this correct if the profile this suite renders ever changes.
     compose_path = next(rendered_out_root.glob("*/compose.yaml"))
     compose = yaml.safe_load(compose_path.read_text(encoding="utf-8")) or {}
-    ports = [port for _service, port in declared_ports(compose)]
+    ports = [port for _service, port in declared_ports(compose, environ)]
     if not ports:
         return
 
@@ -179,13 +202,14 @@ def _wait_for_ports_bindable(
 def test_containerized_preflight_reaches_the_same_result_as_the_host_cli(
     built_image: str, rendered_out_root: Path
 ) -> None:
-    _wait_for_ports_bindable(rendered_out_root)
+    environ = _parity_environ()
+    _wait_for_ports_bindable(rendered_out_root, environ=environ)
 
     host = subprocess.run(
         [sys.executable, "-m", "harness.preflight", "--config", str(rendered_out_root / "osprey.yaml"),
          "--out-root", str(rendered_out_root)],
         cwd=CORE,
-        env={**os.environ, "PYTHONPATH": "packages"},
+        env={**environ, "PYTHONPATH": "packages"},
         capture_output=True,
         text=True,
         timeout=60,
@@ -206,6 +230,8 @@ def test_containerized_preflight_reaches_the_same_result_as_the_host_cli(
             f"{rendered_out_root}:/workspace-out",
             "-v",
             "/var/run/docker.sock:/var/run/docker.sock",
+            "-e",
+            f"{_ARCADEDB_PORT_VAR}={environ[_ARCADEDB_PORT_VAR]}",
             built_image,
             "preflight",
             "--config",
@@ -578,3 +604,31 @@ def test_the_image_renders_local_lite_pull_mode_with_only_an_empty_workspace_mou
         + preflight_result.stdout
         + preflight_result.stderr
     )
+
+
+def test_the_parity_test_is_given_a_free_port_where_2480_is_held(rendered_out_root: Path) -> None:
+    """The landing-A brief (21:59): a stack elsewhere on the server publishing 127.0.0.1:2480 made
+    the parity test fail on `ports` before comparing anything. With 2480 held (a listener planted
+    on it here when it is free, as the server's own stack holds it otherwise), the deployment's
+    environment publishes ArcadeDB on a free port, the wait passes, and the rendered port is that
+    one; without the choice (the environment as it was), the same wait fails."""
+    planted = None
+    if _is_bindable(2480):
+        planted = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        planted.bind(("127.0.0.1", 2480))
+        planted.listen(1)
+    try:
+        environ = _parity_environ()
+        assert environ[_ARCADEDB_PORT_VAR] != "2480"
+        assert _is_bindable(int(environ[_ARCADEDB_PORT_VAR]))
+        _wait_for_ports_bindable(
+            rendered_out_root, environ=environ, timeout_seconds=1, poll_seconds=0.2
+        )
+        unchosen = {k: v for k, v in os.environ.items() if k != _ARCADEDB_PORT_VAR}
+        with pytest.raises(pytest.fail.Exception, match=r"\[2480\]"):
+            _wait_for_ports_bindable(
+                rendered_out_root, environ=unchosen, timeout_seconds=1, poll_seconds=0.2
+            )
+    finally:
+        if planted is not None:
+            planted.close()

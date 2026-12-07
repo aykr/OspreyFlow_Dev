@@ -51,6 +51,14 @@ export const INSPECTOR_WORDS = {
   riskUnread: "Whether you may see its neighbourhood risk could not be read.",
   type: "Type",
   marking: "Marking",
+  // 0.7.5 group 4, GRAPH (d; the design-gap table's row 8): an item's provenance and source, in the Matrix's plain words (REQ-058).
+  provenance: "Provenance",
+  source: "Source",
+  firstSeen: "First seen",
+  lastConfirmed: "Last confirmed",
+  readFrom: "Read from",
+  sourceRecords: (count: number): string => (count === 0 ? "No source record" : count === 1 ? "1 source record" : `${n(count)} source records`),
+  sourcesWithheld: "Not shown: it comes from a dataset this case does not read",
   from: "From",
   to: "To",
   dates: "Dates",
@@ -274,7 +282,7 @@ export interface InspectorAction {
 }
 
 export interface InspectorPart {
-  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "risk" | "left-out";
+  id: "details" | "provenance" | "links" | "contacts" | "history" | "events" | "notes" | "risk" | "left-out";
   title: string;
   facts: InspectorFact[];
   says: string[];
@@ -534,6 +542,48 @@ export interface InspectorNodeDetails {
   properties: Record<string, unknown>;
   /** Its links in the working set, by type name. */
   links: Record<string, number>;
+  /** G4 GRAPH (d): its provenance as the stream sent it: the state, when first seen and last confirmed, and how many source records
+   * (never which: rule 7), or that they are withheld (ADR-130 Amendment 2). Absent where the caller does not hold the item (the server). */
+  provenance?: InspectorProvenance;
+}
+
+export interface InspectorProvenance {
+  state: string;
+  firstSeen: string;
+  lastConfirmed?: string | null;
+  sources: number;
+  withheld?: boolean;
+}
+
+/** Where an item or a link came from, in plain words (REQ-058), the Matrix's *Source* column's and the Inspector's alike; what a model
+ * proposed still says so until a person confirms it (rule 5). */
+export function provenancePlain(state: string): string {
+  switch (state) {
+    case "inferred":
+      return "Inferred by a model, not yet confirmed";
+    case "unresolved":
+      return "Not yet matched";
+    default:
+      return "Recorded";
+  }
+}
+
+const DAY_WORDS = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dayOf = (when: string): string | undefined => {
+  const at = new Date(when);
+  return Number.isNaN(at.getTime()) ? undefined : DAY_WORDS.format(at);
+};
+
+/** The Provenance part's facts: its source in words, when it was first seen and last confirmed, and how many records it was read from. */
+function provenanceFacts(p: InspectorProvenance): InspectorFact[] {
+  const first = dayOf(p.firstSeen);
+  const confirmed = p.lastConfirmed ? dayOf(p.lastConfirmed) : undefined;
+  return [
+    { term: INSPECTOR_WORDS.source, value: provenancePlain(p.state) },
+    ...(first ? [{ term: INSPECTOR_WORDS.firstSeen, value: first }] : []),
+    ...(confirmed ? [{ term: INSPECTOR_WORDS.lastConfirmed, value: confirmed }] : []),
+    { term: INSPECTOR_WORDS.readFrom, value: p.withheld === true ? INSPECTOR_WORDS.sourcesWithheld : INSPECTOR_WORDS.sourceRecords(p.sources) },
+  ];
 }
 
 /** One shared-contacts ask: its link type, the limit asked, and the answer. */
@@ -576,6 +626,7 @@ export function nodeInspection(input: NodeInspection): InspectorView {
         ],
       }),
     );
+    if (details.provenance) parts.push(part("provenance", INSPECTOR_WORDS.provenance, { facts: provenanceFacts(details.provenance) }));
     const byType = Object.entries(details.links).sort(([a], [b]) => a.localeCompare(b));
     parts.push(
       part("links", INSPECTOR_WORDS.links, {

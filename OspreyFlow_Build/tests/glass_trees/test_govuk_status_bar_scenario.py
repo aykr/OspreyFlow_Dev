@@ -242,15 +242,17 @@ def marking_problems(environment: dict[str, str], config: Any) -> list[str]:
     return []
 
 
-def test_sb7_the_harness_passes_the_deployments_marking_or_the_schemes_lowest() -> None:
+def test_sb7_the_harness_passes_the_deployments_marking_or_official() -> None:
+    """ADR-115 Amendment 9 (the owner's R104, 6 December 2026): a deployment that sets no marking shows OFFICIAL on pages outside a
+    case, never its scheme's lowest (PUBLIC), which the Preview showed."""
     chosen = _small(governance={"marking": "OFFICIAL-SENSITIVE"})
     assert marking_problems(_pages_environment(chosen), chosen) == []
     assert _pages_environment(chosen)[VARIABLE] == "OFFICIAL-SENSITIVE"
     left_out = _small()
     assert marking_problems(_pages_environment(left_out), left_out) == []
-    from ontology.handling import load_uk_le_scheme
-
-    assert _pages_environment(left_out)[VARIABLE] == load_uk_le_scheme().classification[0]
+    assert _pages_environment(left_out)[VARIABLE] == "OFFICIAL"
+    # A deployment may still choose the scheme's lowest itself.
+    assert _pages_environment(_small(governance={"marking": "PUBLIC"}))[VARIABLE] == "PUBLIC"
 
 
 def test_sb7_a_marking_outside_the_scheme_is_refused_at_render() -> None:

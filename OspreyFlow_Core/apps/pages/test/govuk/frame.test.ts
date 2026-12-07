@@ -166,7 +166,8 @@ function stops(html: string): string[] {
     const attrs = (m[2] ?? m[5]) as string;
     if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
     if (tag === "a" && attr(attrs, "href") === undefined) continue;
-    found.push(`${tag}: ${textOf(m[3] ?? "")}`);
+    // What a screen reader names it: a part hidden from it (the header's decorative initials box) left out.
+    found.push(`${tag}: ${textOf((m[3] ?? "").replace(/<span\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/g, ""))}`);
   }
   return found;
 }
@@ -196,6 +197,21 @@ function frameScripts(html: string): string[] {
 // ------------------------------------------------------------------------------------------------ the header
 
 describe("the header's names", () => {
+  // The governing prototype (6 December 2026; the adviser's note on the Preview, point 3): with no logo uploaded, the black header
+  // draws the organisation's initials in a box beside its name ("PO" beside "Preview organisation"): decorative, so the link's name is
+  // still the organisation's. A logo takes its place; no organisation, no box.
+  it("FR1b: with no logo, the organisation's initials in a box beside its name, hidden from a screen reader; a logo or no organisation, none", async () => {
+    const named = await page(appWith({ organisation: "Preview organisation", serviceName: "OspreyFlow preview", phase: "none" }), "/help");
+    const box = /<span class="app-header__initials" aria-hidden="true">([^<]*)<\/span>/.exec(headerOf(named));
+    expect(box?.[1]).toBe("PO");
+    expect(frameView({ organisation: "Preview organisation", phase: "none" })).toMatchObject({ initials: "PO" });
+    expect(frameView({ organisation: "Ministry of Justice", phase: "none" })).toMatchObject({ initials: "MJ" });
+    expect(frameView({ organisation: "Harbourside", phase: "none" })).toMatchObject({ initials: "H" });
+    expect(frameView({ serviceName: "Test service", phase: "none" })).toMatchObject({ initials: null });
+    const none = await page(appWith({ serviceName: "Test service", phase: "none" }), "/help");
+    expect(headerOf(none)).not.toContain("app-header__initials");
+  });
+
   it("FR1: the service's name, else the organisation's, never the product's (REQ-062); the title ends with the same name", async () => {
     const html = await page(appWith(NAMED), "/help");
     const header = textOf(headerOf(html));
@@ -225,11 +241,12 @@ describe("the header's names", () => {
     const html = await page(appWith(undefined), "/help");
     // The Generic header's home link says Home (FRAME_SKETCH_v3, layer 2: with no organisation and no service named, it still has words),
     // never the product's name; the service navigation names nothing.
-    expect(textOf(headerOf(html)).replace("Sign out", "").replace("Your account", "").trim()).toBe("Home");
+    // The service navigation's end holds the frame's Search of your cases (FE1, R96): its words are no name either.
+    expect(textOf(headerOf(html)).replace("Sign out", "").replace("Your account", "").replace("Search your cases", "").replace("Search", "").trim()).toBe("Home");
     expect(titleOf(html)).toBe("Help");
     // Planted: the product's name as the fallback, as before 0.7.5.
     const planted = plantedFrame((t) => t.replace("serviceName: frame.headerName", 'serviceName: frame.headerName or "OspreyFlow"'));
-    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").replace("Your account", "").trim()).toBe("Home OspreyFlow");
+    expect(textOf(headerOf(await plantedPage(planted, undefined))).replace("Sign out", "").replace("Your account", "").replace("Search your cases", "").replace("Search", "").trim()).toBe("Home OspreyFlow");
   });
 
   it("FR1 end to end: the four settings, read by config.ts from the environment, reach the page through start.ts", async () => {
@@ -404,8 +421,8 @@ describe("the frame on every page", () => {
     const html = await page(appWith(NAMED), "/help");
     const all = stops(html);
     // FRAME_SKETCH_v3: the Generic header's one link, the organisation's name, to Home; the service navigation, the service's name first
-    // (to Home), then Your account and Sign out at its end; then the context bar's Search (Help is in no case: the box of Search your cases, and Search).
-    expect(all.slice(0, 7)).toEqual(["a: Skip to main content", "a: A department", "a: Test service", "a: Your account", "button: Sign out", "input: ", "button: Search"]);
+    // (to Home), then at its end the frame's Search (FE1, R96; Help is in no case: the box of Search your cases, and Search), Your account and Sign out.
+    expect(all.slice(0, 7)).toEqual(["a: Skip to main content", "a: A department", "a: Test service", "input: ", "button: Search", "a: Your account", "button: Sign out"]);
     expect(all.slice(-3)).toEqual(["a: Accessibility statement", "a: Cookies", "a: About this service"]);
     // The 404 page, which every refused read answers with, ends the same way.
     const app = appWith(NAMED);

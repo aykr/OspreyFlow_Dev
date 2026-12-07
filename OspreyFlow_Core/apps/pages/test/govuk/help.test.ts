@@ -369,7 +369,7 @@ describe("the tree's own Help page (the govuk tree)", () => {
     const sections = headings(mainOf(res.text)).filter((h) => h.level === 2);
     // The guide's link (slice WL1) is the keys section's, after the contents and before the way back.
     // FC16 (R100): the Welcome page, reopened from Help, is the first link after the lede.
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "Your account", "Sign out", "", "Search", WELCOME_WORDS.helpLink, ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Home", "", "Search", "Your account", "Sign out", WELCOME_WORDS.helpLink, ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
     expect(stops[0]?.href).toBe("#main");
     expect(stops.at(-1 - FOOTER_TEXTS.length)?.href).toBe("/");
     expect(stops[6]?.href).toBe("/start");

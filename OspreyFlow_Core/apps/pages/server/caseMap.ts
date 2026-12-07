@@ -57,20 +57,24 @@ import type { PageModule } from "./pages.js";
 import { inside, readBoundary, ringOf } from "./views/batch6Boundary.js";
 import { BOUNDARY_WORDS, MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
 import { PLAY_CHOOSE_WORDS } from "./views/batch7TrailWords.js";
-import { GRAPH_MAP_WORDS, graphMapHref, switchOf } from "./views/batch7GraphMapWords.js";
+import { GRAPH_MAP_WORDS, graphMapHref } from "./views/batch7GraphMapWords.js";
 import { caseNameOf } from "./views/liveGraphWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseGraphHref, caseHref } from "./views/casesWords.js";
-import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import { CASE_MAP_FOLD_WORDS, CASE_MAP_WORDS, MAP_DATES_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
 import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
+import { windowOf } from "./views/timelineWords.js";
+import { datesPart, dimmedLinks } from "./caseMapDates.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readMembers, readOpened, savedViewHref } from "./views/savedViewWords.js";
 import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { saveOffer } from "./viewsList.js";
 import { basemapFor } from "./basemapChoice.js";
 import { MAPS_WORDS } from "./views/mapsAndSitesWords.js";
+import { markingsDrawn } from "./markingStrip.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -147,7 +151,7 @@ function boundaryPart(typed: string | undefined, insideField: string | undefined
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "case-map", words: CASE_MAP_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
+  return { title, page: "case-map", words: CASE_MAP_WORDS, foldWords: CASE_MAP_FOLD_WORDS, datesWords: MAP_DATES_WORDS, viewWords: SAVED_VIEW_WORDS, placesWords: PLACES_WORDS, emptyWords: EMPTY_WORDS, view, ...extra };
 }
 
 /** One optional field of the address: absent, or one string (a field given twice is not what the page's links and forms send). */
@@ -223,6 +227,11 @@ async function chooseView(req: Request, res: Response, caseId: string, play?: st
   try {
     const views = await conduit({ path: v1("investigations", caseId, "views") });
     if (views.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
+    // R103 (REQ-044): the views ask the right to investigate; a reader without it is told the right, with the way Home.
+    const right = rightRequired(views.status, views.json);
+    if (right !== undefined) {
+      return void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
+    }
     if (refused(views)) return notFound(res);
     const me = await conduit({ path: v1("me") });
     if (me.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
@@ -263,9 +272,19 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const insideField = req.query["inside"];
   if (!plain(caseId) || (!graphMode && !plain(viewId)) || !optional(find) || !optional(atField) || !optional(nameField) || !optional(cellField) || !optional(boundaryField) || !optional(insideField)) return notFound(res);
   const at = atField === undefined ? undefined : atOf(atField, nameField);
+  // 0.7.5 group 4 (e, D): the dates, the graph timeline's own `from` and `to`, read as the graph reads them (both or neither, plain days,
+  // not reversed). A refused pair is said and dims nothing; the trail's own clock is its own.
+  const datesAsked = windowOf(req.query["from"], req.query["to"]);
+  const datesWindow = datesAsked !== null && !("refused" in datesAsked) ? datesAsked : null;
+  const datesRefused = datesAsked !== null && "refused" in datesAsked ? datesAsked.refused : undefined;
   const toCase = caseGraphHref(caseId);
-  const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
+  // A failed read: what the map draws is unread, and its strip is never the floor (the owner, 5 December 2026; `markingInFrame`).
+  const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase, markingsUnread: true }));
   const ended = (): void => void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
+  // R103 (REQ-044): the view and the working set's members ask the right to investigate; a reader without it is told the right, with
+  // the way Home, as the choice of a view tells them (`chooseView`), never Page not found.
+  const rightPage = (right: string): void =>
+    void res.status(403).render("case-map", context(RIGHT_NEEDED_WORDS.title, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, CASE_MAP_WORDS.rightDoing, { text: CASE_MAP_WORDS.back, href: "/" }) }));
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(503);
@@ -286,11 +305,18 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     }
   };
   // The map's own address and the fields its forms keep: the view's, or the graph's (R68).
-  const mapHref = graphMode ? graphMapHref(caseId) : caseMapHref(caseId, viewId as string);
-  const keep = graphMode ? [{ name: "graph", value: "now" }] : [{ name: "view", value: viewId as string }];
+  // The dates chosen go with every link and form of the page, so a place's detail or a hotspot keeps them.
+  const datesKept = datesWindow ? `&from=${datesWindow.from}&to=${datesWindow.to}` : "";
+  const mapHref = `${graphMode ? graphMapHref(caseId) : caseMapHref(caseId, viewId as string)}${datesKept}`;
+  const keep = [
+    ...(graphMode ? [{ name: "graph", value: "now" }] : [{ name: "view", value: viewId as string }]),
+    ...(datesWindow ? [{ name: "from", value: datesWindow.from }, { name: "to", value: datesWindow.to }] : []),
+  ];
   try {
     // 1. The view, or (R68) the case and its working set as the person may see it.
     let opened: { name: string; heading: string; nodes: ItemRead[]; edges: LinkRead[] };
+    // 0.7.5 group 4 (f): the classifications of what was opened, for the strip (ADR-115 decision 2): only what the person was sent.
+    let markings: string[] = [];
     if (graphMode) {
       const found = await call({ path: v1("investigations", caseId) });
       if (found.status === 401) throw new Ended();
@@ -304,26 +330,32 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (members.status === 409) {
         const limit = limitView(members.json);
         if (limit === undefined) throw new Unreadable();
-        res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase }));
+        res.status(409).render("case-map", context(GRAPH_MAP_WORDS.tooLargeTitle, { ...limit, heading: GRAPH_MAP_WORDS.tooLargeTitle, toCase, markingsUnread: true }));
         return;
       }
+      const membersRight = rightRequired(members.status, members.json);
+      if (membersRight !== undefined) return rightPage(membersRight);
       if (refused(members)) return notFound(res);
       const read = members.status === 200 ? readMembers(members.json) : undefined;
       if (read === undefined) throw new Unreadable();
       opened = { name, heading: GRAPH_MAP_WORDS.title(name), ...read };
+      markings = markingsDrawn(members.json);
     } else {
       const reply = await call({ path: v1("investigations", caseId, "views", viewId as string) });
       if (reply.status === 401) throw new Ended();
       if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
         const limit = limitView(reply.json);
         if (limit === undefined) throw new Unreadable();
-        res.status(409).render("case-map", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase }));
+        res.status(409).render("case-map", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, markingsUnread: true }));
         return;
       }
+      const viewRight = rightRequired(reply.status, reply.json);
+      if (viewRight !== undefined) return rightPage(viewRight);
       if (refused(reply)) return notFound(res);
       const read = reply.status === 200 ? readOpened(caseId, viewId as string, reply.json) : undefined;
       if (read === undefined) throw new Unreadable();
       opened = { ...read, heading: CASE_MAP_WORDS.title(read.name) };
+      markings = markingsDrawn(reply.json);
     }
     // 2. The ontology.
     const typesReply = await call({ path: v1("ontology") });
@@ -399,25 +431,38 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       if (out.view !== undefined) partViews[name] = out.view;
       if (out.data !== undefined) partData[name] = out.data;
     }
+    // 9. The dates (0.7.5 group 4, e, D): which of the places the page shows have events in them, by place index into those places.
+    const shownIndexOf = new Map(
+      [...indexOf].flatMap(([id, i]) => {
+        const shown = places[i] === undefined ? -1 : drawnBoundary.places.indexOf(places[i] as Place);
+        return shown >= 0 ? [[id, shown] as const] : [];
+      }),
+    );
+    const dates = await datesPart(call, caseId, opened.nodes.map((n) => n.id), drawnBoundary.places, shownIndexOf, datesWindow, () => {
+      throw new Ended();
+    });
+    if (dates !== undefined) partData["dates"] = { from: dates.from, to: dates.to, lit: dates.lit, dimmedLinks: dimmedLinks(drawnBoundary.drawn, dates.lit) };
     // R68: on the graph's map, every item on the graph now, placed or not, by its name (never its id).
     const items = graphMode
       ? { caption: GRAPH_MAP_WORDS.itemsCaption(opened.nodes.length), rows: opened.nodes.map((n) => ({ name: n.label, type: n.type, onMap: indexOf.has(n.id) ? GRAPH_MAP_WORDS.onMap : GRAPH_MAP_WORDS.notOnMap })) }
       : undefined;
     const view = {
       kind: "map",
+      markings,
       name: opened.name,
       heading: opened.heading,
       lede: graphMode ? GRAPH_MAP_WORDS.lede : CASE_MAP_WORDS.lede,
-      graphSwitch: switchOf(caseId, graphMode ? "map" : null),
       // B2 FE8: the map the person chose (Maps and sites), drawn from the map region's own tokens, and the link there.
       basemapChoice: basemapFor(req),
       maps: { text: MAPS_WORDS.link, href: `/cases/sites?case=${encodeURIComponent(caseId)}&tab=map` },
+      dates: dates === undefined ? undefined : { ...dates, rows: drawnBoundary.places.map((_, i) => dates.lit.includes(i)) },
+      datesRefused,
       graphWords: GRAPH_MAP_WORDS,
       items,
       noPlaces,
       keep,
       places: drawnBoundary.places,
-      caption: CASE_MAP_WORDS.caption(drawnBoundary.places.length),
+      caption: dates === undefined ? CASE_MAP_WORDS.caption(drawnBoundary.places.length) : dates.says,
       boundary: drawnBoundary.part,
       boundaryWords: BOUNDARY_WORDS,
       toCase,
@@ -433,7 +478,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       heat,
       parts: partViews,
     };
-    res.render("case-map", context(opened.heading, view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring, drawnBoundary.shapes, partData), draws: true }));
+    res.render("case-map", context(opened.heading, view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring, drawnBoundary.shapes, partData), draws: true, caseHeading: true }));
   } catch (error) {
     if (error instanceof Ended) return ended();
     if (error instanceof Unreadable) return unreadable();

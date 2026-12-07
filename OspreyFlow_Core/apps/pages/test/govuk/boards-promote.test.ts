@@ -216,7 +216,11 @@ function promoteCallProblems(calls: readonly Call[], ticked: string[], token: st
 
 /** The board's promotions: never a name, a reason, a command or an id. */
 function promotionsProblems(html: string): string[] {
-  return ["Pat Proposer", "Robin Reviewer", "acct-", "ospreyflow revert-load", "load-p", "Not graded enough", "p-old", "ds-port"].filter((word) => mainOf(html).includes(word)).map((word) => `the page shows ${word}`);
+  // A load's id is matched where a word starts: FE3's drop form posts `action=upload-picture`, whose "upload-picture" holds "load-p".
+  const main = mainOf(html);
+  return ["Pat Proposer", "Robin Reviewer", "acct-", "ospreyflow revert-load", "load-p", "Not graded enough", "p-old", "ds-port"]
+    .filter((word) => (word === "load-p" ? /(?<![A-Za-z])load-p/.test(main) : main.includes(word)))
+    .map((word) => `the page shows ${word}`);
 }
 
 /** The deployment's highest marking, named nowhere. */
@@ -269,6 +273,17 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     // Tall man, its link to a loaded vessel and its match decision go; the link to Grey van, whose end does not go, is left out.
     expect(bannerOf(board.text)).toBe("Promoted into Port records. What went: 1 item and 2 links. Left out, and why Drives One of its ends does not go.");
     expect(bannerOf((await getAs(w, boardOf())).text)).toBeUndefined();
+  });
+
+  // FE3 (the Undo review's S1): a promotion is the last thing done on the board, so the Arrange before it is no longer Undo's.
+  it("BD88a: a promotion after an Arrange leaves nothing to undo", async () => {
+    const w = await world();
+    const arranged = await request(w.app).post(boardOf()).set("Cookie", w.cookie).type("form").send(new URLSearchParams({ _csrf: w.csrf, action: "arrange", layout: "tidy", top: "0" }).toString());
+    expect(arranged.status).toBe(303);
+    expect((await getAs(w, boardOf())).text).toContain('id="board-undo"');
+    await getAs(w, sheetOf());
+    expect((await promote(w, ["i-tall"])).status).toBe(303);
+    expect((await getAs(w, boardOf())).text).not.toContain('id="board-undo"');
   });
 
   it("BD89: a promotion sent for review is said from the answer's status, never the sheet's policy", async () => {
@@ -493,6 +508,9 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
       expect(promotionsProblems(real)).toEqual([]);
       expect(promotionsProblems(real.replace("</main>", "<p>Pat Proposer</p></main>"))).not.toEqual([]);
       expect(promotionsProblems(real.replace("</main>", "<p>ospreyflow revert-load load-p-old</p></main>"))).not.toEqual([]);
+      // FE3 review M2: a load's id alone, in the shapes a page would carry it, caught by "load-p" and by nothing else.
+      expect(promotionsProblems(real.replace("</main>", "<p>load-p7</p></main>"))).toEqual(["the page shows load-p"]);
+      expect(promotionsProblems(real.replace("</main>", '<p><a href="/promotions?load=load-p7">The load</a></p></main>'))).toEqual(["the page shows load-p"]);
       expect(deploymentProblems(real.replace("</main>", "<p>above this deployment's highest marking, SECRET.</p></main>"), "SECRET")).not.toEqual([]);
     });
   });

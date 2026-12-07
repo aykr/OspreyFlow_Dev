@@ -101,7 +101,9 @@ export async function tabOrder(page: Page): Promise<string[]> {
 export const HELP_TAB_ORDER: string[] = [
   "a: Skip to main content",
   "a: Home",
-  "a: Your account", "button: Sign out", "input: ", "button: Search",
+  "input: ", "button: Search", "a: Your account", "button: Sign out",
+  // FC16 (R100): Welcome is reopened from Help, the first link in its main.
+  "a: Welcome: where to start, for your role",
   "a: The places",
   "a: Roles",
   "a: Your level in a case",

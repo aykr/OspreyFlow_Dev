@@ -105,7 +105,9 @@ describe("the case's search page through the kit", () => {
     const page = await openPage(RESULTS, { recording: "search-results" });
     const d = doc(page);
     const main = d.querySelector("main") as HTMLElement;
-    const search = Array.from(main.querySelectorAll("button")).find((b) => (b.textContent ?? "").trim() === "Search") as HTMLButtonElement;
+    // The page's own form is its filters since the governing prototype (6 December 2026): Filter is its one main action; the words are
+    // searched from the frame's Search, the navigation's (a secondary button, as the frame's are).
+    const search = Array.from(main.querySelectorAll("button")).find((b) => (b.textContent ?? "").trim() === "Filter") as HTMLButtonElement;
     expect(search.classList.contains("govuk-button")).toBe(true);
     expect(search.classList.contains("govuk-button--secondary")).toBe(false);
     const adds = Array.from(main.querySelectorAll("form.search-add button"));
@@ -154,8 +156,9 @@ describe("the date filter as a day, a month and a year (REQ-013)", () => {
   }, 30_000);
 
   it("SR2b: a search by the form keeps each part in its field; a date the route refuses is said in the summary and linked to its day", async () => {
-    const first = await openPage(FIRST, { recording: "search-results" });
-    const searched = await submit(first, { button: "Search" }, { q: "harbour", "from-day": "1", "from-month": "3", "from-year": "2026", "to-day": "12", "to-month": "4", "to-year": "2026" });
+    // The words searched from the frame's Search, then the dates by the filters beside the results, which keep the words.
+    const first = await openPage(RESULTS, { recording: "search-results" });
+    const searched = await submit(first, { button: "Filter" }, { "from-day": "1", "from-month": "3", "from-year": "2026", "to-day": "12", "to-month": "4", "to-year": "2026" });
     expect(searched.status).toBe(200);
     expect(new URL(searched.url, "https://pages.test").searchParams.get("from-day")).toBe("1");
     expect(datesOf(searched).map((d) => d.fields.map(([, , value]) => value))).toEqual([["1", "3", "2026"], ["12", "4", "2026"]]);
@@ -268,7 +271,8 @@ describe("the search box offers nothing whose choosing does other than Enter (RE
   it("SR5: the page offers no suggestion, the browser is asked to offer none, and Enter in the box is the form's one Search", async () => {
     for (const page of [await openPage(FIRST, { recording: "search-results" }), await openPage(RESULTS, { recording: "search-results" })]) {
       const d = doc(page);
-      const box = d.getElementById("search-words") as HTMLInputElement;
+      // The words' one box is the frame's Search, the navigation's (the governing prototype, 6 December 2026).
+      const box = d.getElementById("case-bar-q") as HTMLInputElement;
       // No list of the page's own: no datalist, no combobox, no script but the page's data block.
       expect(box.getAttribute("list")).toBeNull();
       expect(d.querySelectorAll("datalist, [role='combobox'], [role='listbox'], [aria-autocomplete]")).toHaveLength(0);

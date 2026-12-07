@@ -31,11 +31,11 @@
       "body": {
         "rights": [
           "add_ingest_files",
+          "add_site_plans",
           "ask_model",
           "author_rules",
           "confirm_inferred",
           "create_case",
-          "decide_held_rows",
           "deploy_rules",
           "draw_on_boards",
           "edit_graph",
@@ -50,16 +50,17 @@
           "propose_types",
           "read_alert_queue",
           "read_data_feeds",
-          "read_held_rows",
           "read_reports",
           "read_rule_audit",
           "record_assessment",
           "remove_case",
           "resolve_entities",
           "run_analysis",
-          "work_cases",
+          "submit_data",
           "trace_ownership",
-          "triage_alerts"
+          "triage_alerts",
+          "verify_submitted",
+          "work_cases"
         ]
       }
     },
