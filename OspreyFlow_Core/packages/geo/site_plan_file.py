@@ -117,6 +117,70 @@ def _kind(data: bytes) -> Kind | None:
     return None
 
 
+#: C-0137b: a page's title is one line, cut to this many characters with an ellipsis (rule 2: said, not
+#: dropped), so step 2's list stays a list of lines.
+MAX_TITLE_CHARS = 120
+
+
+@dataclass(frozen=True)
+class PlanPage:
+    """One page of a PDF plan, for step 2's list (C-0137b): its number, from 1, which is what the
+    list sends, and its title, `None` when the PDF gives it none."""
+
+    page: int
+    title: str | None
+
+
+def _line(text: str) -> str | None:
+    """`text`'s first non-blank line, at most `MAX_TITLE_CHARS`, or `None`."""
+    for line in text.replace("\r", "\n").split("\n"):
+        words = " ".join(line.split())
+        if words:
+            return words if len(words) <= MAX_TITLE_CHARS else words[: MAX_TITLE_CHARS - 1] + "…"
+    return None
+
+
+def plan_pages(data: bytes) -> list[PlanPage] | None:
+    """A PDF plan's pages and their titles (C-0137b; ADR-010 Amendment 3 decision 7), or `None` for a
+    plan that is not a PDF. A page's title is the outline (bookmark) entry pointing at it, the first
+    such, as a CAD export names its sheets; else the page's first line of text; else none. Nothing is
+    drawn. An unreadable PDF is refused in words, as `read_plan` refuses it."""
+    if _kind(data) != "pdf":
+        return None
+    import pypdfium2 as pdfium
+
+    try:
+        document = pdfium.PdfDocument(data)
+    except pdfium.PdfiumError:
+        raise PlanRefused("unreadable_pdf", UNREADABLE_PDF) from None
+    try:
+        count = len(document)
+        outline: dict[int, str] = {}
+        for mark in document.get_toc():
+            dest = mark.get_dest()
+            index = dest.get_index() if dest is not None else None
+            title = _line(mark.get_title() or "")
+            if index is not None and 0 <= index < count and title and index not in outline:
+                outline[index] = title
+        pages = []
+        for index in range(count):
+            title = outline.get(index)
+            if title is None:
+                sheet = document[index]
+                try:
+                    text = sheet.get_textpage()
+                    try:
+                        title = _line(text.get_text_range())
+                    finally:
+                        text.close()
+                finally:
+                    sheet.close()
+            pages.append(PlanPage(page=index + 1, title=title))
+        return pages
+    finally:
+        document.close()
+
+
 def read_plan(data: bytes, *, page: int = 1) -> PlanRead:
     """`data`, the plan as sent, read and drawn; `page`, for a PDF, counted from 1."""
     if len(data) > MAX_PLAN_BYTES:
