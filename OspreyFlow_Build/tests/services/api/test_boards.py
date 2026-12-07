@@ -1263,9 +1263,12 @@ def test_a_reader_cleared_for_the_ends_but_not_a_middle_step_sees_no_link_no_wor
 
 
 
-def test_an_analysis_link_whose_write_fails_leaves_its_ends_unplaced(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("link_type", ["ASSOCIATE_OF", SAME_AS])
+def test_an_analysis_link_whose_write_fails_leaves_its_ends_unplaced(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, link_type: str
+) -> None:
     """Review3's S3: the ends are placed only once the link is written, so a write that fails leaves the board as it was, with no
-    reference the person did not ask for."""
+    reference the person did not ask for. Both branches of `analysis_link` (the drawn link and `SAME_AS`) place them after `_write`."""
     from services.api.boards import Boards
 
     path = _path_world(world)
@@ -1276,7 +1279,7 @@ def test_an_analysis_link_whose_write_fails_leaves_its_ends_unplaced(world: Simp
 
     monkeypatch.setattr(Boards, "_write", refused)
     with pytest.raises(RuntimeError, match="the graph store refused the write"):
-        _analysis_link(board, path)
+        _analysis_link(board, path, type=link_type)
     assert "p-loaded" not in _placed(board) and "p-far" not in _placed(board)
 
 def test_same_as_from_an_analysis_is_written_as_the_boards_same_as_with_the_analysis_as_its_source(
