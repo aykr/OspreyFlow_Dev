@@ -273,9 +273,15 @@ def _new_type_drawn(pw: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> dic
     each verified by Bob, the type's own row too. Answers the item ids, the live version and the service."""
     import asyncio
 
+    from .test_boards import PEOPLE
+    from .test_dataset_model_routes import _Recipes
     from .test_promotions import _the_real_link_types
 
-    from .test_boards import PEOPLE
+    # *Make live* flags the pipelines a version changes: the Studio's recipes, none here.
+    monkeypatch.setattr(app.state, "studio_recipes", _Recipes(), raising=False)
+    # And teaches the graph the dataset's types where a deployment has that seam: none in this world (an earlier module may
+    # leave its own, over a closed client, on the shared app's state).
+    monkeypatch.setattr(app.state, "dataset_types", None, raising=False)
 
     opened = asyncio.run(pw.models.open_draft("src", PEOPLE["dana"]))
     live, _previous = asyncio.run(pw.models.make_live("src", opened.version, PEOPLE["dana"]))

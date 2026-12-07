@@ -6392,12 +6392,16 @@ class SubmittedMergeView(BaseModel):
     links: int
     pictures: int
     new_types: list[str]
+    #: Where a new type goes with the merge (C-0520): "domain model version N to N+1".
+    model_from: int | None = None
+    model_to: int | None = None
     load_id: str | None = None
     promotion_id: str | None = None
 
 
 @app.post("/v1/submissions/merge", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
 async def merge_submitted_route(
+    request: Request,
     body: MergeSubmittedBody,
     response: Response,
     principal: PrincipalDep,
@@ -6408,6 +6412,7 @@ async def merge_submitted_route(
     link_types: LinkTypesDep,
     promotions: PromotionsDep,
     audit: AuditDep,
+    models: TargetModelsDep,
 ) -> SubmittedMergeView:
     """Load data's *Merge* (R94; FC11): one case's chosen verified items, each as the merger's queue
     showed it, dry run (`confirm` false) or one load into the case's dataset (`submitted_merge.py`).
@@ -6441,17 +6446,29 @@ async def merge_submitted_route(
                 "merging it.",
             },
         )
+
+    async def make_live(dataset_id: str, version: int) -> object:
+        # C-0520: *Make live*'s own steps, as the merger (never a first: the merge needs a
+        # live model).
+        # The Studio's recipes are read only here, where a version is made live.
+        recipes = get_studio_recipes(request)
+        return await _make_model_live(
+            request, dataset_id, version, principal, models, recipes, audit
+        )
+
     try:
         done = await merge_submitted(
-            promotions=promotions, boards=boards, submissions=submissions, case_id=body.case_id,
-            item_ids=chosen, merger=scoped, confirm=body.confirm,
+            promotions=promotions, boards=boards, submissions=submissions, link_types=link_types,
+            models=models, make_live=make_live, case_id=body.case_id, item_ids=chosen,
+            merger=scoped, confirm=body.confirm,
         )  # fmt: skip
     except MergeItemMissing:
         raise HTTPException(status_code=404, detail=_SUBMISSION_MISSING) from None
     except MergeRefused as refusal:
-        raise HTTPException(
-            status_code=refusal.status, detail={"error": refusal.code, "message": refusal.message}
-        ) from refusal
+        detail: dict[str, str] = {"error": refusal.code, "message": refusal.message}
+        if refusal.right is not None:
+            detail["right"] = refusal.right
+        raise HTTPException(status_code=refusal.status, detail=detail) from refusal
     if not done.dry_run:
         response.status_code = status.HTTP_201_CREATED
         await _audit_promotion(
@@ -14132,27 +14149,51 @@ async def make_dataset_model_live(
     """The only step that changes what runs (R12): the draft named becomes live, the old live
     version previous, and every deployed pipeline writing a changed or retired type is marked as
     needing attention, its schedule paused with the reason. Loaded data is never rewritten."""
-    impact, draft = await _model_impact(request, dataset_id, principal, models)
     datasets = get_datasets(request)
-    first = await datasets.home_case_of(dataset_id) is None
-    owners = await _owners_answered(request, datasets, body, first=first)
-    if draft.version != body.version:
+
+    async def owners() -> list[str] | None:
+        first = await datasets.home_case_of(dataset_id) is None
+        return await _owners_answered(request, datasets, body, first=first)
+
+    return await _make_model_live(
+        request, dataset_id, body.version, principal, models, studio_recipes, audit, owners=owners
+    )
+
+
+async def _make_model_live(
+    request: Request,
+    dataset_id: str,
+    version: int,
+    principal: Principal,
+    models: TargetModelStore,
+    studio_recipes: Any,
+    audit: AuditWriter,
+    *,
+    owners: Callable[[], Awaitable[list[str] | None]] | None = None,
+) -> MadeLive:
+    """*Make live*'s own steps, for the Model tab and for FC11's merge of a new type (C-0520): the
+    draft `version` live, its types learnt, the pipelines it changes flagged and paused, audited.
+    `owners` asks who answers for the dataset, after the impact is read, as the route always has
+    (the route's alone: a merge never makes a first *Make live*)."""
+    impact, draft = await _model_impact(request, dataset_id, principal, models)
+    answered = await owners() if owners is not None else None
+    if draft.version != version:
         raise TargetModelRefused(
-            f"the draft is version {draft.version}, not {body.version}: it changed since it was "
+            f"the draft is version {draft.version}, not {version}: it changed since it was "
             "opened, so read it again before making it live"
         )
     # The home case is claimed before the model goes live, so two first *Make live*s at once make
     # one home case and one live model: the second is refused in words at the claim, before it
     # changes anything (the round-1 review's must-fix 8).
-    if owners is not None:
-        await _make_the_home_case(request, dataset_id, owners, principal, audit)
+    if answered is not None:
+        await _make_the_home_case(request, dataset_id, answered, principal, audit)
     # B1 (ADR-140 Amendment 24, draft, decision 6): a type another dataset holds under the same
     # name as another kind or class is refused before anything changes; once live, the graph's
     # schema carries the dataset's types, so its pipelines can load them.
     dataset_types = getattr(request.app.state, "dataset_types", None)
     if dataset_types is not None:
         dataset_types.refuse_a_clash(dataset_id, draft.extensions)
-    live, previous = await models.make_live(dataset_id, body.version, principal)
+    live, previous = await models.make_live(dataset_id, version, principal)
     if dataset_types is not None:
         await dataset_types.learn(dataset_id, live.extensions)
     reasons = {p.recipe_id: flag_reason(live, p) for p in impact.pipelines}

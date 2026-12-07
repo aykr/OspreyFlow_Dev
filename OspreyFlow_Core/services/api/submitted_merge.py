@@ -28,32 +28,44 @@ item goes *Verified* → *Merged* through the store's own `merge` (the two-perso
    (`merge_given_back`), so a refused or failed load leaves every item *Verified*, its verification
    kept, and the dataset as it was.
 
+**New types** (C-0520, Q1 (a)): a chosen type proposal is accepted into the dataset's model (basis
+*Direct*, its verifier's comment the reason) and that version made live with *Make live*'s steps,
+before the items load; only by a holder of `accept_types` and `edit_target_model` (each named when
+missing), only over a live model with no draft open, and a link of a new type goes only with its
+type (`type_waits`). Once its version is live a type is merged: a load that fails after gives back
+the items' claims, not the types'. A revert takes back the load, not the type.
+
 **Rule 5:** the load writes the elements as they are (`promote_elements` adds the dataset, nothing
 else), so a merge confirms nothing: an `inferred` element stays `inferred`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from schemas.domain import Principal
+from schemas.rights import Right, rights_for
 
 from .boards import Boards
+from .link_types import LinkTypeService
 from .promotions import PromotionRefused, Promotions, _Read
 from .submissions import SubmissionRefused, SubmissionStore
+from .target_models import TargetModelStore
 
 GIVEN_BACK = "The load failed, and nothing was written."
 
 
 class MergeRefused(Exception):
-    """A merge refused, said in words: `code` and `message` for the route, with its status."""
+    """A merge refused, said in words: `code` and `message` for the route, with its status, and the
+    right it needs where that is the reason (REQ-044)."""
 
-    def __init__(self, code: str, message: str, status: int) -> None:
+    def __init__(self, code: str, message: str, status: int, *, right: str | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status = status
+        self.right = right
 
 
 class MergeItemMissing(Exception):
@@ -72,8 +84,19 @@ class MergeOutcome:
     links: int
     pictures: int
     new_types: tuple[str, ...]
+    #: Where a new type goes with the merge: the live version now, and the one the merge makes.
+    model_from: int | None = None
+    model_to: int | None = None
     load_id: str | None = None
     promotion_id: str | None = None
+
+
+#: C-0520: a merge that makes a model version live needs the rights the Model tab's *Add it to the
+#: draft model* and *Make live* ask, each named when missing.
+MODEL_RIGHTS: tuple[tuple[Right, str], ...] = (
+    (Right.ACCEPT_TYPES, "add a new type to the dataset's model"),
+    (Right.EDIT_TARGET_MODEL, "make a version of the dataset's model live"),
+)
 
 
 async def merge_submitted(
@@ -81,13 +104,17 @@ async def merge_submitted(
     promotions: Promotions,
     boards: Boards,
     submissions: SubmissionStore,
+    link_types: LinkTypeService | None,
+    models: TargetModelStore,
+    make_live: Callable[[str, int], Awaitable[object]],
     case_id: str,
     item_ids: Sequence[str],
     merger: Principal,
     confirm: bool,
 ) -> MergeOutcome:
     """The dry run (`confirm` false: counted, nothing written) or the merge of `item_ids`, one
-    case's, as one load."""
+    case's: its new types first, made live in the dataset's model (`make_live`, *Make live*'s own
+    steps), then its items as one load."""
     chosen = list(dict.fromkeys(item_ids))
     if not chosen:
         raise MergeRefused("nothing_chosen", "Choose at least one item to merge.", 422)
@@ -96,6 +123,8 @@ async def merge_submitted(
     verified = {s.item_id: s for s in held_rows}
     if any(i not in verified for i in chosen):
         raise MergeItemMissing
+    types_chosen = [i for i in chosen if verified[i].kind == "type_proposal"]
+    elements = [i for i in chosen if i not in types_chosen]
     # 2. The two-person rule, before anything about the dataset or the graph is asked.
     for item_id in chosen:
         held = verified[item_id]
@@ -117,15 +146,56 @@ async def merge_submitted(
         raise MergeRefused(
             "not_an_author", "Only one of the dataset's Authors can merge into it.", 403
         )
-    # 4. Rule 3's second line: each read through the graph as the merger.
-    seen = {r.item.item_id: r for r in await promotions._seen(case_id, None, merger)}
-    if any(i not in seen for i in chosen):
+    # 4. The case's new types, as the merger reads them (`case_types`): each pending proposal's
+    # name and the label its links are written under. A chosen one not among them is missing.
+    pending: dict[str, str] = {}
+    new_types: dict[str, tuple[str, str]] = {}
+    if link_types is not None:
+        for name, offered in (await link_types.case_types(case_id, merger)).items():
+            if offered.proposal_id is not None:
+                pending[offered.storage_name] = offered.proposal_id
+                if offered.proposal_id in types_chosen:
+                    new_types[offered.proposal_id] = (name, offered.storage_name)
+    if any(p not in new_types for p in types_chosen):
         raise MergeItemMissing
-    # 5. A node's pictures: only those its verifier read, and the merger may read (one they may
+    model_from: int | None = None
+    if new_types:
+        # C-0520's gate: the rights that make a version live, each named; then a live model to
+        # add to, and no draft already open (making a version live makes the whole draft live).
+        held_rights = rights_for(merger.roles)
+        for right, doing in MODEL_RIGHTS:
+            if right not in held_rights:
+                raise MergeRefused(
+                    "right_required",
+                    f"Merging a new type needs the right to {doing}, which you do not hold.",
+                    403,
+                    right=right.value,
+                )
+        live = await models.live(dataset.id)
+        if live is None:
+            raise MergeRefused(
+                "no_live_model",
+                f"{dataset.name} has no live model yet: make its first version live on the Model "
+                "tab before merging a new type into it.",
+                409,
+            )
+        if await models.draft(dataset.id) is not None:
+            raise MergeRefused(
+                "draft_open",
+                f"{dataset.name}'s model has a draft open: make it live or discard it on the Model "
+                "tab first, so that this merge makes live only its own new types.",
+                409,
+            )
+        model_from = live.version
+    # 5. Rule 3's second line: each element read through the graph as the merger.
+    seen = {r.item.item_id: r for r in await promotions._seen(case_id, None, merger)}
+    if any(i not in seen for i in elements):
+        raise MergeItemMissing
+    # 6. A node's pictures: only those its verifier read, and the merger may read (one they may
     # not stays behind, on the board).
-    reads: list[_Read] = [seen[i] for i in chosen]
+    reads: list[_Read] = [seen[i] for i in elements]
     riding: list[str] = []
-    for item_id in chosen:
+    for item_id in elements:
         if seen[item_id].item.kind != "node":
             continue
         try:
@@ -134,10 +204,27 @@ async def merge_submitted(
             raise MergeRefused(refusal.code, str(refusal), 409) from refusal
         riding += [p.item_id for p in pictures if p.item_id in seen]
     reads += [seen[p] for p in riding]
-    # 6. The promotion's own checks, on exactly what goes; a chosen link that cannot land waits.
+    # 7. New types first: a link of a new type goes only with its type (or after it).
+    going = {storage for _name, storage in new_types.values()}
+    for read in reads:
+        written = getattr(read.element, "type", None)
+        if read.item.kind != "node" and written in pending and written not in going:
+            raise MergeRefused(
+                "type_waits",
+                f"{promotions._label(read)} waits for its new type, {str(written).split('__')[0]}, "
+                "to be verified and merged with it: new types come first.",
+                422,
+            )
+    # 8. The promotion's own checks, on exactly what goes. A link of a type this merge makes live
+    # is not refused for being outside the model it is about to join; every other check stands.
     problems = await promotions._problems(reads, dataset, case_id, merger)
-    goes, left = await promotions._plan(reads, problems, chosen, dataset, merger)
-    waiting = [x for x in left if x.item_id in chosen]
+    for read in reads:
+        if getattr(read.element, "type", None) in going:
+            problems[read.item.item_id] = [
+                p for p in problems[read.item.item_id] if p[0] != "types"
+            ]
+    goes, left = await promotions._plan(reads, problems, elements, dataset, merger)
+    waiting = [x for x in left if x.item_id in elements]
     if waiting:
         raise MergeRefused("link_waits", _waits(waiting[0].item_id, seen, promotions), 422)
     nodes = sum(1 for r in goes if r.item.kind == "node")
@@ -150,27 +237,50 @@ async def merge_submitted(
         nodes=nodes,
         links=len(goes) - nodes - pictures_going,
         pictures=pictures_going,
-        new_types=(),
+        new_types=tuple(name for name, _storage in new_types.values()),
+        model_from=model_from,
+        model_to=None if model_from is None else model_from + 1,
     )
     if not confirm:
         return outcome
-    # 8. Each claimed first; every claim given back if anything after fails.
+    # 9. Each claimed first; then the types, made live; then the load. A failure gives back every
+    # claim not yet true: once its version is live, a new type is merged, whatever follows.
     claimed: list[str] = []
+    made_live = False
     try:
         for item_id in chosen:
             await submissions.merge(item_id, by=merger.id)
             claimed.append(item_id)
-        record = await promotions._record(
-            trigger="submitted_merge", case_id=case_id, board_id=None, dataset=dataset,
-            layer_id=goes[0].item.dataset_id, proposer=merger, goes=goes, left=[], submitted=True,
-        )  # fmt: skip
-        done = await promotions._commit(record, by=merger.id)
+        if new_types:
+            assert link_types is not None
+            for proposal_id in new_types:
+                reason = verified[proposal_id].verified_comment or "Verified."
+                await link_types.accept(
+                    dataset.id, proposal_id, merger, basis="direct", reason=reason
+                )
+            draft = await models.draft(dataset.id)
+            assert draft is not None
+            await make_live(dataset.id, draft.version)
+            made_live = True
+            await link_types.refresh()
+        done = None
+        if goes:
+            record = await promotions._record(
+                trigger="submitted_merge", case_id=case_id, board_id=None, dataset=dataset,
+                layer_id=goes[0].item.dataset_id, proposer=merger, goes=goes, left=[],
+                submitted=True,
+            )  # fmt: skip
+            done = await promotions._commit(record, by=merger.id)
     except BaseException as failed:
         for item_id in claimed:
+            if made_live and item_id in new_types:
+                continue
             await submissions.merge_given_back(item_id, by=merger.id, words=GIVEN_BACK)
         if isinstance(failed, SubmissionRefused):
             raise MergeRefused(failed.code, str(failed), 409) from failed
         raise
+    if done is None:
+        return outcome
     return MergeOutcome(**{**outcome.__dict__, "load_id": done.load_id, "promotion_id": done.id})
 
 
