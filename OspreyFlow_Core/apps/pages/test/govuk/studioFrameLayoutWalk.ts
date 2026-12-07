@@ -1,5 +1,5 @@
 // Load data's frame laid out as the prototype draws it (C-2314; FE9; scenario SF19), measured in a browser with the stylesheet a
-// deployment draws: the pages' own and the GOV.UK pack's, as `scripts/build.mjs` builds them (`buildScratchAssets` leaves the pack
+// deployment draws: the pages' own and the GOV.UK pack's, as `apps/pages/scripts/build.mjs` builds them (`buildScratchAssets` leaves the pack
 // out, so a layout measured with it measures an unstyled page). `keyboard/studio-frame.spec.ts` (GF9, GF10) and
 // `scripts-off/studio-frame.spec.ts` (GO8) walk it.
 import { mkdtempSync, writeFileSync } from "node:fs";
