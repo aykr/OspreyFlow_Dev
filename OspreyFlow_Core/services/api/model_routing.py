@@ -55,6 +55,7 @@ from schemas.model import (
     ExtractionRequest,
     ExtractionResult,
     ImageAnalysis,
+    ModelRoleName,
     OfferedEngine,
     TranscribeRequest,
     Transcript,
@@ -67,12 +68,15 @@ from .datasets import Dataset
 
 Role = Literal["extraction", "vision", "transcription", "embedding", "ask"]
 #: The roles shown and offered (Admin, the system status, the analyst's choice).
-ROLES: tuple[Role, ...] = ("extraction", "vision", "transcription", "embedding")
+ROLES: tuple[ModelRoleName, ...] = ("extraction", "vision", "transcription", "embedding")
 #: ADR-135 Amendment 16: Ask the case's and Ask to search's role. It has its own local model; a
 #: hosted engine with no `ask` model serves it with its `extraction` model; its default engine is
 #: extraction's unless `ask` names one. Read from what the renderer wrote with the shown roles.
 ASK: Role = "ask"
 _READ_ROLES: tuple[Role, ...] = (*ROLES, ASK)
+#: The roles a route serves: the shown roles and Ask (Amendment 16). Every routing path keeps these;
+#: a view may show `ROLES` alone (ADR-135 Amendment 17, review2's M1 of step 4).
+ROUTED_ROLES = _READ_ROLES
 
 
 def hosted_model(engine: Engine, role: Role) -> str | None:
@@ -541,7 +545,9 @@ def model_status(
             EngineStatus(
                 name=e.name,
                 label=e.label,
-                models={str(r): m for r, m in e.models.items()},
+                # The shown roles only: Ask is not a shown role until landing M step 5
+                # (Amendment 16 decision 3), though the routes now carry it (Amendment 17).
+                models={str(r): m for r, m in e.models.items() if r in ROLES},
                 default_for=[r for r in ROLES if routes.defaults.get(r) == e.name],
                 key_present=e.key_present,
                 privacy_contract=e.privacy_contract,

@@ -43777,8 +43777,19 @@ routes. But those routes' local models came from `Installed.from_env`, which nam
 transcription and embedding, and not Ask. So `RoutedModel.choose` found no Ask model, and Ask ran on the
 extraction model: on `granite4:tiny-h`, not `granite4:micro`. Amendment 16's tests built the routes through
 `routes_from_env`, which a running Conduit stops using once *Admin › Models* starts. That is the pattern rule 12
-names: a double that proves the logic, not the path its real caller takes. Nothing was sent off the deployment,
-since Ask stayed on a local model. `Installed` now carries Ask's model, and the tests go through `ModelAdmin`.
+names: a double that proves the logic, not the path its real caller takes. `Installed` now carries Ask's model,
+and the tests go through `ModelAdmin`.
+
+**And its twin, which review2 found (7 December, M1 of step 4).** `ModelAdmin.routes()` kept only the shown roles
+in each engine's models and in the defaults. So `models.defaults.ask` and an engine's own `ask` model never reached
+a running Conduit either, and Ask followed extraction's engine wherever that was hosted: with extraction on a
+provider and `defaults.ask: local`, Ask's sendable material went to the provider under the extraction model. **Egress
+was decided as for extraction, not as Ask's setting said.** None of this was on `main`, so no deployment ran it.
+The routes now keep every routed role (`ROUTED_ROLES`: the shown roles and Ask), as `routes_from_env` does; the
+view keeps the four shown roles until step 5. A change of Ask's default engine is audited as every other role's
+is: until now `set_defaults` audited the shown roles alone. Tests through `Installed.from_env`, `ModelAdmin` and
+`RoutedModel.extract`: `defaults.ask: local` with extraction on a provider stays local; an engine's own `ask` model
+serves Ask; a `defaults.ask` naming a keyless engine falls back to local; the change of Ask's default is audited.
 
 **Decisions.**
 1. **The installed models.** `models.local` in `osprey.yaml` is a list of catalogued models that may do `ask` or
@@ -43792,7 +43803,7 @@ since Ask stayed on a local model. `Installed` now carries Ask's model, and the 
 3. **Ask's choice.** *Admin › Models* holds one more setting, `ask_model`, in the models file with the engines and
    defaults (Amendment 2): one of the installed models, or none.
    - `PUT /v1/admin/models/ask` sets it, under `manage_models`, as every *Admin › Models* change does. A model not
-     installed is refused in words, with nothing changed.
+     installed, or one the catalogue does not give `ask`, is refused in words, with nothing changed.
    - The change is audited as `ask_model_changed`, with who, when, and the model it changed from and to. A refused
      one is audited with its refusal, as every refused change is.
    - **Ask's local model** is the stored choice where it is installed; else `osprey.yaml`'s (`OSPREY_ASK_MODEL`,

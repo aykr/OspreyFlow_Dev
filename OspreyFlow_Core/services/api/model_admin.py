@@ -75,11 +75,12 @@ from schemas.model_admin import (
     ModelCheck,
     ModelsAdminView,
 )
+from schemas.model_catalogue import load_catalogue
 
 from . import model_catalogue
 from .config import DeploymentModels
 from .gateway_tokens import NOT_SET_UP_WORDS, UNCONFIRMED_WORDS, EngineToken, TokensUnreadable
-from .model_routing import LOCAL, ROLES, Engine, ModelRoutes, Role
+from .model_routing import LOCAL, ROUTED_ROLES, Engine, ModelRoutes, Role
 
 log = logging.getLogger(__name__)
 
@@ -1164,7 +1165,13 @@ class ModelAdmin:
             p.name: Engine(
                 name=p.name,
                 label=p.label or p.name,
-                models={r: gateway_model_name(p.name, m) for r, m in p.roles.items() if r in ROLES},
+                # Every routed role, Ask's own model among them (Amendment 16 decision 2); keeping
+                # the shown roles alone sent Ask to extraction's model (review2's M1, step 4).
+                models={
+                    r: gateway_model_name(p.name, m)
+                    for r, m in p.roles.items()
+                    if r in ROUTED_ROLES
+                },
                 # An IAM-role engine signs in with no key, so it is offered as a keyed one is.
                 key_present=self.key_state(p.name) in ("set", "iam_role")
                 and p.name not in self._unavailable,
@@ -1183,7 +1190,8 @@ class ModelAdmin:
         return ModelRoutes(
             locals=cast(dict[Role, str | None], locals_),
             engines=engines,
-            defaults={r: e for r, e in current.defaults.items() if r in ROLES and engines},
+            # `defaults.ask` reaches a running Conduit: `local` keeps Ask here (Amendment 16).
+            defaults={r: e for r, e in current.defaults.items() if r in ROUTED_ROLES and engines},
             sendable=frozenset(self._installed.sendable),
         )
 
@@ -2234,6 +2242,12 @@ class ModelAdmin:
                     "added with ospreyflow models add. Nothing was changed.",
                     status=409,
                 )
+            if model is not None and (refused := load_catalogue().refusal(model, "ask")):
+                # Installed, but not a model the catalogue gives Ask, as the settings refuse it
+                # (review2's S4).
+                raise ModelAdminRefused(
+                    f"{refused}, so Ask cannot run on it. Nothing was changed.", status=409
+                )
             before.append(self._ask_runs_on(current))
             self._save(current.model_copy(update={"ask_model": model}, deep=True))
 
@@ -2257,7 +2271,8 @@ class ModelAdmin:
         await self._change(by, "default_changed", None, work)
         changes: dict[str, dict[str, object]] = {
             r: {"from": before.get(r, LOCAL), "to": defaults.get(r, LOCAL)}
-            for r in ROLES
+            # Ask's default engine is an egress setting too, audited as the others are.
+            for r in ROUTED_ROLES
             if before.get(r, LOCAL) != defaults.get(r, LOCAL)
         }
         await self._audited(by, "default_changed", None, changes)
