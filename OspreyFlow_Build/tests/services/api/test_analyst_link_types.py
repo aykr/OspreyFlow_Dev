@@ -371,6 +371,18 @@ PROPOSAL = {
 }
 
 
+def _propose_as(world: _World, case: str, who: str = "alice", body: dict[str, Any] | None = None) -> Any:
+    """A case's proposal as it is made now (FC8 part 2; R94): through `LinkTypeService` as the drawer, by the board's new kind
+    of link. The case's own proposal routes went with it; what these cases read and decide of a proposal is unchanged."""
+    given = {**PROPOSAL, **(body or {})}
+    return asyncio.run(
+        world.service.propose(
+            case, _analyst(case, who), name=given["name"], from_types=given["from_types"], to_types=given["to_types"],
+            directed=given["directed"], colour=None, thickness=None, label=None, reason=given["reason"],
+        )
+    )  # fmt: skip
+
+
 def _promotable(world: _World, case: str, who: str = "alice") -> dict[str, Any]:
     answer = world.client(_analyst(case, who)).post(
         f"/v1/investigations/{case}/link-types/promotable", json={"types": ["BRIBED"]}
@@ -380,14 +392,11 @@ def _promotable(world: _World, case: str, who: str = "alice") -> dict[str, Any]:
 
 
 def test_the_promotable_route_refuses_then_allows(world: _World) -> None:
-    made = world.client(_analyst("inv-1")).post(
-        "/v1/investigations/inv-1/link-types", json=PROPOSAL
-    )
-    assert made.status_code == 200, made.text
+    made = _propose_as(world, "inv-1", "alice")
     before = _promotable(world, "inv-1")
     assert before["promotable"] is False and "not yet accepted" in before["reason"]
     tab = world.client(_engineer())
-    pid = made.json()["id"]
+    pid = made.id
     done = tab.post(
         f"/v1/datasets/ds-1/model/proposals/{pid}/accept",
         json={"basis": "probabilistic", "reason": "Useful"},
@@ -403,10 +412,8 @@ def test_the_promotable_route_refuses_then_allows(world: _World) -> None:
 
 
 def test_a_proposed_type_is_visible_only_in_its_own_case_through_the_routes(world: _World) -> None:
-    made = world.client(_analyst("inv-1")).post(
-        "/v1/investigations/inv-1/link-types", json=PROPOSAL
-    )
-    pid = made.json()["id"]
+    made = _propose_as(world, "inv-1", "alice")
+    pid = made.id
     bob = world.client(_analyst("inv-2", "bob"))  # the last client made: every call below is Bob's
     offered = bob.get("/v1/investigations/inv-2/link-types").json()["types"]
     assert "BRIBED" not in [t["definition"]["name"] for t in offered]
@@ -426,14 +433,8 @@ def test_a_proposed_type_is_visible_only_in_its_own_case_through_the_routes(worl
 def test_the_model_tabs_proposals_are_the_datasets_alone_and_need_accept_types(
     world: _World,
 ) -> None:
-    pid = (
-        world.client(_analyst("inv-1"))
-        .post("/v1/investigations/inv-1/link-types", json=PROPOSAL)
-        .json()["id"]
-    )
-    world.client(_analyst("inv-3")).post(
-        "/v1/investigations/inv-3/link-types", json={**PROPOSAL, "name": "SMUGGLED_FOR"}
-    )
+    pid = _propose_as(world, "inv-1", "alice").id
+    _propose_as(world, "inv-3", "alice", body={"name": "SMUGGLED_FOR"})
     listed = world.client(_engineer()).get("/v1/datasets/ds-1/model/proposals")
     assert listed.status_code == 200, listed.text
     rows = listed.json()["proposals"]
@@ -589,7 +590,7 @@ def test_a_stranger_to_the_case_is_told_the_promotable_check_does_not_exist(
     world: _World,
 ) -> None:
     """Rule 4: the new read path refuses a principal with no level on the case as a missing case."""
-    world.client(_analyst("inv-1")).post("/v1/investigations/inv-1/link-types", json=PROPOSAL)
+    _propose_as(world, "inv-1", "alice")
     stranger = _analyst("inv-1", "eve")
     answer = world.client(stranger).post(
         "/v1/investigations/inv-1/link-types/promotable", json={"types": ["BRIBED"]}
@@ -623,10 +624,8 @@ def test_an_accepter_below_the_cases_marking_sees_no_words_and_cannot_decide(
     exists and is above their clearance, without its words, and cannot decide it. Red with
     `may_read_proposal_words` answering True (the owner's (a))."""
     world.datasets.marking["ds-1"] = "SECRET"
-    made = world.client(_analyst("inv-1")).post(
-        "/v1/investigations/inv-1/link-types", json=PROPOSAL
-    )
-    pid = made.json()["id"]
+    made = _propose_as(world, "inv-1", "alice")
+    pid = made.id
     below = _engineer()  # OFFICIAL
     rows = world.client(below).get("/v1/datasets/ds-1/model/proposals").json()["proposals"]
     assert [(r["withheld"], r["status"], r["from_types"], r["proposed_at"]) for r in rows] == [
@@ -651,7 +650,7 @@ def test_with_no_highest_marking_set_the_scheme_highest_is_the_cases_marking(
     world: _World,
 ) -> None:
     world.datasets.marking.pop("ds-1")
-    world.client(_analyst("inv-1")).post("/v1/investigations/inv-1/link-types", json=PROPOSAL)
+    _propose_as(world, "inv-1", "alice")
     rows = world.client(_engineer()).get("/v1/datasets/ds-1/model/proposals").json()["proposals"]
     assert rows[0]["withheld"] is True and rows[0]["name"] == ""
 

@@ -16,6 +16,7 @@
  *  - a new kind sent as anything but the type and new_type, its name and reason                   -> FB9
  *  - a type chosen and a new one named, or no reason, sent; the route's refusal not said          -> FB10
  *  - the fixture granting a new kind the route refuses (rule 15)                                  -> FB11
+ *  - the case's own Link types page, or its link, still served                                    -> FB12
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
@@ -232,5 +233,13 @@ describe("the board is where data is submitted (R94, R127 Q3; FC8)", { timeout: 
     expect((reason[1] as { error?: string }).error).toBe("proposal_refused");
     expect((await ask({ ...base, type: "MET_AT_NIGHT", new_type: { name: "MET_AT_NIGHT", reason: "r" } }))[0]).toBe(201);
     expect(conduits.at(-1)?.audits.map((a) => a.action)).toEqual(["link_type_propose", "draw_link"]);
+  });
+
+  it("FB12: the case's own Link types page is a path nothing serves, and the case's page no longer offers it (a new kind is the board's)", async () => {
+    const casePage = await openPage("/cases?case=c-quay", { recording: "case-page" });
+    expect(casePage.status).toBe(200);
+    expect(mainLinks(casePage.html)).not.toContain("Link types in this case");
+    const gone = await openPage("/cases/link-types?case=c-quay", { recording: "case-page" });
+    expect(gone.status).toBe(404);
   });
 });

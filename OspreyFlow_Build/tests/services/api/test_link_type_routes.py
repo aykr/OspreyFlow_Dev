@@ -5,6 +5,8 @@ nothing, and that a proposal's own label is never sent to the Glass (rule 7)."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import asyncio
 from collections.abc import Iterator
 
@@ -100,36 +102,41 @@ PROPOSAL = {
 }
 
 
-def test_an_editor_proposes_and_the_case_offers_it_marked_as_proposed(world: _World) -> None:
-    made = world.client(ALICE).post("/v1/investigations/inv-1/link-types", json=PROPOSAL)
-    assert made.status_code == 200, made.text
+def _propose(world: _World, who: Principal = ALICE, **over: object) -> Any:
+    """A case's proposal as it is made now (FC8 part 2; R94): through `LinkTypeService` as the drawer, by the board's new kind
+    of link (`draw_link` with `new_type`). The case's own proposal routes went with it."""
+    body: dict[str, Any] = {**PROPOSAL, **over}
+    return asyncio.run(
+        world.service.propose(
+            "inv-1", who, name=body["name"], from_types=body["from_types"], to_types=body["to_types"],
+            directed=body["directed"], colour=None, thickness=None, label=None, reason=body["reason"],
+        )
+    )  # fmt: skip
+
+
+def test_a_cases_proposal_is_offered_in_it_marked_as_proposed(world: _World) -> None:
+    made = _propose(world)
     offered = world.client(BOB).get("/v1/investigations/inv-1/link-types").json()["types"]
     known = [t for t in offered if t["definition"]["name"] == "KNOWN_TO"]
-    assert len(known) == 1 and known[0]["proposal_id"] == made.json()["id"]
+    assert len(known) == 1 and known[0]["proposal_id"] == made.id
     assert all("__" not in t["definition"]["name"] for t in offered)
 
 
-def test_a_viewer_cannot_propose_and_a_stranger_cannot_tell_the_case_exists(world: _World) -> None:
-    assert (
-        world.client(BOB).post("/v1/investigations/inv-1/link-types", json=PROPOSAL).status_code
-        == 403
-    )
+def test_a_stranger_cannot_tell_the_case_exists(world: _World) -> None:
     stranger = Principal(id="eve", clearance="OFFICIAL", org_unit="unit-2", roles=["analyst"])
     assert world.client(stranger).get("/v1/investigations/inv-1/link-types").status_code == 404
     assert world.store.rows == {}
 
 
 def test_a_refused_name_says_why(world: _World) -> None:
-    refused = world.client(ALICE).post(
-        "/v1/investigations/inv-1/link-types", json={**PROPOSAL, "name": "ASSOCIATE_OF"}
-    )
-    assert refused.status_code == 422 and refused.json()["error"] == "proposal_refused"
+    from services.api.link_types import ProposalRefusedError
+
+    with pytest.raises(ProposalRefusedError):
+        _propose(world, name="ASSOCIATE_OF")
 
 
 def test_only_an_administrator_of_the_unit_lists_and_decides(world: _World) -> None:
-    pid = (
-        world.client(ALICE).post("/v1/investigations/inv-1/link-types", json=PROPOSAL).json()["id"]
-    )
+    pid = _propose(world).id
     _made_before_am3(world, pid)
     assert world.client(ALICE).get("/v1/admin/link-types").status_code == 403
     assert world.client(OTHER_ADMIN).get("/v1/admin/link-types").json() == {"proposals": []}
@@ -155,9 +162,7 @@ def test_the_administrators_list_holds_no_proposal_that_names_a_dataset(world: _
     Proposed types gone, `/v1/admin/link-types` lists only the proposals that name no dataset. A proposal that names one is decided on its dataset's Model
     tab, whose words are withheld above the reader's clearance, so the administrator's list never
     carries its words. Red with the store's `dataset_id IS NULL` removed."""
-    bound = (
-        world.client(ALICE).post("/v1/investigations/inv-1/link-types", json=PROPOSAL).json()["id"]
-    )
+    bound = _propose(world).id
     assert world.store.rows[bound].dataset_id is not None
     listed = world.client(ADMIN).get("/v1/admin/link-types").json()["proposals"]
     assert bound not in [p["id"] for p in listed]
@@ -167,9 +172,7 @@ def test_the_administrators_list_holds_no_proposal_that_names_a_dataset(world: _
 def test_the_ontology_route_shows_a_promoted_type_and_never_a_proposals_label(
     world: _World,
 ) -> None:
-    pid = (
-        world.client(ALICE).post("/v1/investigations/inv-1/link-types", json=PROPOSAL).json()["id"]
-    )
+    pid = _propose(world).id
     _made_before_am3(world, pid)
     before = world.client(BOB).get("/v1/ontology").json()
     assert (
@@ -185,18 +188,13 @@ def test_the_ontology_route_shows_a_promoted_type_and_never_a_proposals_label(
     assert "packs" in after and after["packs"] == world.ontology.packs
 
 
-def test_the_proposer_withdraws_but_another_viewer_cannot(world: _World) -> None:
-    pid = (
-        world.client(ALICE).post("/v1/investigations/inv-1/link-types", json=PROPOSAL).json()["id"]
-    )
-    body = {"reason": "Not needed"}
-    assert (
-        world.client(BOB)
-        .post(f"/v1/investigations/inv-1/link-types/{pid}/withdraw", json=body)
-        .status_code
-        == 403
-    )
-    done = world.client(ALICE).post(
-        f"/v1/investigations/inv-1/link-types/{pid}/withdraw", json=body
-    )
-    assert done.status_code == 200 and done.json()["status"] == "withdrawn"
+def test_the_cases_own_proposal_routes_are_gone(world: _World) -> None:
+    """FC8 part 2 (the conductor's 15:27 answer 1): a new link type is a board submission, so the case's own proposal and its
+    withdrawal are paths nothing serves; the case's list of types stays (the board reads it). Red: both answered."""
+    made = world.client(ALICE).post("/v1/investigations/inv-1/link-types", json=PROPOSAL)
+    assert made.status_code == 405, made.text
+    pid = _propose(world).id
+    withdrawn = world.client(ALICE).post(f"/v1/investigations/inv-1/link-types/{pid}/withdraw", json={"reason": "x"})
+    assert withdrawn.status_code == 404, withdrawn.text
+    assert world.store.rows[pid].status.value == "pending"
+    assert world.client(BOB).get("/v1/investigations/inv-1/link-types").status_code == 200
