@@ -174,7 +174,7 @@ export interface Call {
 
 /** One audit row of a write the fixture carried out, as the route records one. */
 export interface Audit {
-  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items" | "board_same_as" | "link_type_propose";
+  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items" | "board_same_as" | "link_type_propose" | "place_on_board" | "attach_evidence";
   board_id?: string;
   start?: string;
   item_id?: string;
@@ -631,6 +631,7 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     }
   };
   let pictured = 0;
+  let evidenced = 0;
   let sameAsMade = 0;
   /** The pictures' routes, in the real routes' order (slice GG4f2): a refusal, or what answering carries out. */
   const pictureAnswer = (reader: Reader, match: RegExpExecArray, method: string, req: IncomingMessage, raw: Buffer, query: URLSearchParams): Refusal | { carry: () => Refusal; canned: Canned | undefined; cut: boolean | undefined } | { file: Buffer } => {
@@ -1126,6 +1127,127 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
       const edgeId = `same-as-${sameAsMade}`;
       audits.push({ action: "board_same_as", board_id: board.id });
       return send(201, { edge_id: edgeId });
+    }
+    // FC9 (R94 (2)): *Add to the board* (`place_on_board`) and *Attach evidence* (`attach_evidence`), each in its route's own order:
+    // the router, the bearer, `_DRAWS` (submit_data, then investigate), the case's Editor gate; then the route's own checks; then the
+    // board and its creator; then the item (or link) read as the reader (rule 3: unseen and missing alike, the board's one 404).
+    const fc9Match = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/(references|evidence)$/.exec(path);
+    if (fc9Match) {
+      if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      for (const right of ["submit_data", "investigate"]) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
+      const found = options.cases.find((c) => c.id === fc9Match[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      if (reader.viewerCases?.includes(found.id) === true) return send(403, LEVEL_REFUSAL);
+      const seenItem = (id: string): Item | undefined => options.items.find((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+      const ownBoard = (): Board | { status: number; body: unknown } => {
+        const board = options.boards.find((x) => x.id === fc9Match[2]);
+        if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return { status: 404, body: NOT_FOUND_BOARD };
+        if (board.created_by !== reader.id) return { status: 403, body: NOT_CREATOR };
+        return board;
+      };
+      const place = (board: Board, wanted: string[]): string[] => {
+        const added = wanted.filter((id, at) => wanted.indexOf(id) === at && !board.references.includes(id) && !board.drawn.includes(id));
+        board.references.push(...added);
+        return added;
+      };
+      if (fc9Match[3] === "references") {
+        let given: Record<string, unknown>;
+        try {
+          given = JSON.parse(sent) as Record<string, unknown>;
+        } catch {
+          return send(422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+        }
+        if (typeof given !== "object" || given === null || Array.isArray(given)) return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary or object to extract fields from" }] });
+        const extra = Object.keys(given).find((key) => key !== "node_id" && key !== "edge_id");
+        if (extra !== undefined) return send(422, { detail: [{ type: "extra_forbidden", loc: ["body", extra], msg: "Extra inputs are not permitted" }] });
+        const node = typeof given["node_id"] === "string" ? (given["node_id"] as string) : undefined;
+        const edge = typeof given["edge_id"] === "string" ? (given["edge_id"] as string) : undefined;
+        if ((node === undefined) === (edge === undefined)) return send(422, { detail: [{ type: "value_error", loc: ["body"], msg: "Value error, name one item or one link to add to the board" }] });
+        const board = ownBoard();
+        if (!("drawn" in board)) return send(board.status, board.body);
+        let wanted: string[];
+        if (edge !== undefined) {
+          const link = options.links.find((l) => l.id === edge && l.withdrawn !== true && clears(reader, l.marking));
+          if (link === undefined || seenItem(link.source) === undefined || seenItem(link.target) === undefined) return send(404, { error: "item_not_found" });
+          wanted = [link.source, link.target];
+        } else {
+          if (seenItem(node as string) === undefined) return send(404, { error: "item_not_found" });
+          wanted = [node as string];
+        }
+        const added = place(board, wanted);
+        if (added.length > 0) audits.push({ action: "place_on_board", board_id: board.id });
+        return send(200, { added });
+      }
+      // *Attach evidence*: FastAPI's query check; the declared size, the name (the case's uploads' own types, 415), the grade in the
+      // deployment's scheme; the board and its creator; the size streamed; then `Boards.attach_evidence`: what it shows, the media store,
+      // the item as the reader sees it, the marking (the scheme, the deployment's highest, the case's ceiling, the reader's clearance).
+      const query = new URL(url, "http://conduit.test").searchParams;
+      for (const [key, max] of [["node", undefined], ["name", undefined], ["marking", undefined], ["shows", 2000], ["grading_source", 16], ["grading_intelligence", 16], ["grading_handling", 16]] as const) {
+        const value = query.get(key);
+        if (value === null) return send(422, { detail: [{ type: "missing", loc: ["query", key], msg: "Field required" }] });
+        if (value.length < 1 || (max !== undefined && [...value].length > max)) return send(422, { detail: [{ type: "string_too_long", loc: ["query", key], msg: `String should have 1 to ${max ?? "any"} characters` }] });
+      }
+      const limit = options.uploadLimit ?? 1024 * 1024;
+      const declared = req.headers["content-length"];
+      if (declared !== undefined && Number(declared) > limit) return send(413, { detail: "That file is larger than the upload limit." });
+      const name = query.get("name") as string;
+      if (/[/\\]/.test(name) || name.trim() === "") return send(400, { detail: "The file needs a name." });
+      if (!/\.(?:png|jpe?g|gif|webp|tiff?|heic|mp4|mov|webm|txt)$/i.test(name)) return send(415, { detail: "That type of file cannot be uploaded." });
+      const grades = options.grading ?? GRADES_5X5X5;
+      const [gs, gi, gh] = [query.get("grading_source") as string, query.get("grading_intelligence") as string, query.get("grading_handling") as string];
+      if (!grades.source.includes(gs) || !grades.intelligence.includes(gi) || !grades.handling.includes(gh)) return send(422, { error: "grading_scheme", detail: `this deployment grades in ${grades.scheme}: that grade is not one of it` });
+      const board = ownBoard();
+      if (!("drawn" in board)) return send(board.status, board.body);
+      if (rawBody.length > limit) return send(413, { detail: "That file is larger than the upload limit." });
+      if ((query.get("shows") as string).trim() === "") return send(422, { error: "no_shows", detail: "say what the file shows" });
+      if (options.noMediaStore === true) return send(503, { error: "no_media_store", detail: "files cannot be stored here" });
+      const subject = query.get("node") as string;
+      if (seenItem(subject) === undefined) return send(404, { error: "item_not_found" });
+      const marking = query.get("marking") as string;
+      if (!(MARKINGS as readonly string[]).includes(marking)) return send(422, { error: "not_a_marking", detail: `${marking} is not a marking of this deployment` });
+      if (options.deploymentTop !== undefined && MARKINGS.indexOf(marking as Marking) > MARKINGS.indexOf(options.deploymentTop)) {
+        return send(422, { error: "above_the_deployments_highest_marking", detail: `above this deployment's highest marking, ${options.deploymentTop}.`, problems: [`above this deployment's highest marking, ${options.deploymentTop}.`] });
+      }
+      if (MARKINGS.indexOf(marking as Marking) > MARKINGS.indexOf(options.caseCeiling ?? "SECRET")) return send(409, { error: "above_the_ceiling", detail: `${marking} is above this case's ceiling` });
+      if (!clears(reader, marking as Marking)) return send(409, { error: "above_your_clearance", detail: `${marking} is above your own clearance, ${reader.clearance}` });
+      evidenced += 1;
+      const document = `doc-evidence-${evidenced}`;
+      const grading = { scheme: grades.scheme, source: gs, intelligence: gi, handling: gh } as Assertion["grading"];
+      options.items.push({
+        id: document, type: "Document", properties: { title: name, media_kind: "image", object_ref: `media/evidence-${evidenced}` }, marking: marking as Marking,
+        drawn: { label: name.slice(0, 200), grading, source_note: query.get("shows") as string, source_document: null, asserted_by: reader.id, item_id: `i-evidence-doc-${evidenced}`, board_id: board.id },
+      });
+      board.drawn.push(document);
+      options.links.push({
+        id: `mentioned-${evidenced}`, type: "MENTIONED_IN", source: subject, target: document, marking: marking as Marking,
+        drawn: { label: `Evidence: ${name}`.slice(0, 200), grading, source_note: query.get("shows") as string, source_document: document, asserted_by: reader.id, item_id: `i-evidence-link-${evidenced}`, board_id: board.id },
+      });
+      place(board, [subject]);
+      audits.push({ action: "attach_evidence", board_id: board.id });
+      return send(201, { document_id: document, edge_id: `mentioned-${evidenced}`, document_item_id: `i-evidence-doc-${evidenced}`, link_item_id: `i-evidence-link-${evidenced}` });
+    }
+    // The item's own read, for a page that names it (`item_documents_route`, `investigate`): one the reader may not see, or not there, is
+    // the router's plain 404.
+    const itemRead = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/documents$/.exec(path);
+    if (itemRead) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const found = options.cases.find((c) => c.id === itemRead[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      const item = options.items.find((i) => i.id === itemRead[2] && i.withdrawn !== true && clears(reader, i.marking));
+      if (item === undefined) return send(404, { detail: "Not Found" });
+      const label = item.drawn?.label ?? String(item.properties["name"] ?? item.properties["family_name"] ?? item.properties["title"] ?? item.id);
+      return send(200, { node: { id: item.id, label, entity_type: item.type }, sources_withheld: false, documents: [], more: 0 });
     }
     // The Promote… sheet's path went with `promote_to_dataset` (FC8): the router's 404, as the real app answers a path it does not serve.
     if (/^\/v1\/investigations\/[^/]+\/boards\/[^/]+\/promotion-sheet$/.test(path)) return send(404, { detail: "Not Found" });
