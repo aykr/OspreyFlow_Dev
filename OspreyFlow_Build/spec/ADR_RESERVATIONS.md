@@ -168,6 +168,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
 | ADR-082 Amendment 1 | Hide and Narrow are remembered per person, and Hide leaves a visible Show (the side column's Hide; G4 GRAPH; reserved by the conductor, 7 Dec 00:44, as written) | v075 b1 (group 4 graph) | 2026-12-05 | written |
 | ADR-100 Amendment 10 | A starter question is offered only where the case's data forms it (G4 GRAPH; reserved by the conductor, 7 Dec 00:44, as written) | v075 b1 (group 4 graph) | 2026-12-05 | written |
 | ADR-128 Amendment 7 | Add many from a list says which kinds it reads, and what it did not (G4 GRAPH; reserved by the conductor, 7 Dec 00:44, as written) | v075 b1 (group 4 graph) | 2026-12-05 | written |
+| ADR-007 Amendment 1 | A case's set kept durably: PostgreSQL the record of its ids, Valkey the cache; the rebuild's own identity, unit by unit; one way to open it (Q4; C-0956b, C-1009, C-1010; reserved by the conductor, R152, 7 Dec 21:09; a draft for the owner) | lane B6 | 2026-12-07 | reserved |
 
 ## Baseline
 
