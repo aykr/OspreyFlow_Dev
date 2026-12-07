@@ -27,6 +27,7 @@ export type LeafId =
   | "rules-all"
   | "alerts-open"
   | "alerts-closed"
+  | "canvas"
   | "figures"
   | "trends"
   | "published"
@@ -51,8 +52,10 @@ export interface LeafGroup {
 
 const leaf = (id: LeafId, text: string, path: string, tail = "", right: string | null = null): Leaf => ({ id, text, path, tail, right });
 
-/** The Reports leaves, in React's order and words (`apps/workspace/src/reports/ReportsPlace.tsx`), each with the right it needs. */
+/** The Reports leaves, in the final prototype's order and words (FC12; relay 14:41, Q-F2): Reports (the case's report canvas list),
+ * Figures, Trends, Published and Data feeds, then Dashboards (R95 (c)); each with the right it needs. */
 export const REPORTS_LEAVES: readonly Leaf[] = [
+  leaf("canvas", "Reports", "/reports/canvas", "", "investigate"),
   leaf("figures", "Figures", "/reports"),
   leaf("trends", "Trends", "/reports/trends", "", "run_analysis"),
   leaf("published", "Published", "/reports/published", "", "read_reports"),

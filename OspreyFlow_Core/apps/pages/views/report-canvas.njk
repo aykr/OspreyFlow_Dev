@@ -10,6 +10,7 @@
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/problem.njk" import problem as rightProblem %}
 {% from "ui/radios.njk" import radios %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/table.njk" import table %}
 {% from "ui/tag.njk" import tag %}
 {% from "ui/textField.njk" import textField %}
@@ -26,6 +27,8 @@
 {% if view.problem %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.problem.text, href: "#" + view.problem.field }] }) }}
 {% endif %}
 {% if view.kind == "list" %}
+{#- FC12's tab row (relay 14:41, Q-F2): Reports current, above the list, as the other Reports places draw it. -#}
+{% call sideNav(view.places) %}
 <h1>{{ words.title }}</h1>
 <p>{{ words.lede if view.mayChange else words.ledeViewer }}</p>
 {% if view.mayChange %}<p>{{ button({ text: words.start, href: view.startHref }) }}</p>
@@ -44,6 +47,7 @@
 {% else %}
 {{ emptyState({ text: words.noReports }) }}
 {% endif %}
+{% endcall %}
 {% elif view.kind == "start" %}
 <h1>{{ words.startTitle }}</h1>
 <form method="post" action="{{ view.action }}" novalidate>

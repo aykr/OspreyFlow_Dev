@@ -23,6 +23,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { offers } from "./dossiers.js";
+import { placesFor, rightsOf } from "./views/reportsNav.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
@@ -129,8 +130,12 @@ async function canvasGet(
       return draw(res, problem?.status ?? 200, { kind: "start", action: canvasHref(where.caseId), cancel: canvasHref(where.caseId), problem, typed: problem?.typed ?? {} },
         W.startTitle);
     }
+    // FC12's tab row (relay 14:41, Q-F2): this list is the Reports leaf, current; the rest by the pages served and the reader's rights.
+    const rightsRead = await ask(conduit, v1("me", "rights"));
+    const rights = rightsRead?.status === 200 ? rightsOf(rightsRead.json) : undefined;
+    const served = (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
     return draw(res, 200, {
-      kind: "list", mayChange, startHref: canvasHref(where.caseId, "&start=1"),
+      kind: "list", places: placesFor(served, rights, where.caseId, "canvas"), mayChange, startHref: canvasHref(where.caseId, "&start=1"),
       rows: list.map((r) => ({ ...r, href: reportHref(where.caseId, r.id), editHref: reportHref(where.caseId, r.id, "&edit=1") })),
     });
   }
