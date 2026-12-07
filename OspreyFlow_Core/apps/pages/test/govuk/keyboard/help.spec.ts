@@ -43,7 +43,8 @@ test.describe("the Help page with scripts", () => {
       await expect(page).toHaveURL(/#main$/);
       await expect(page.getByRole("main")).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("link", { name: "The places" })).toBeFocused();
+      // FC16 (R100): the first link inside main is Welcome, reopened from Help.
+      await expect(page.getByRole("link", { name: "Welcome: where to start, for your role" })).toBeFocused();
     });
   });
 

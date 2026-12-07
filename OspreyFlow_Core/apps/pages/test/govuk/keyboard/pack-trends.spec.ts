@@ -57,7 +57,7 @@ test.describe("trends shown together with scripts", () => {
 
 // Arranging (slice GR4b; scenario TS28; rule 13: a case per new action). The working pack's moves, over the pack routes' goldens: each
 // button is a native stop in the page's order, and Enter on it moves the trend, the page coming back at the moved trend's heading.
-const titles = async (page: import("@playwright/test").Page): Promise<string[]> => page.getByRole("main").getByRole("heading", { level: 2 }).allTextContents();
+const headings = (page: import("@playwright/test").Page): import("@playwright/test").Locator => page.getByRole("main").getByRole("heading", { level: 2 });
 
 test.describe("arranging the trends shown together with scripts", () => {
   test("TK4: Tab reaches each move in the page's order, the first trend with no move up and the last with no move down", async ({ page }) => {
@@ -73,7 +73,8 @@ test.describe("arranging the trends shown together with scripts", () => {
       await page.getByRole("button", { name: "Move 'Harbour meetings' down" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/#pack-trend-2$/);
-      expect(await titles(page)).toEqual(["Ferry crossings", "Harbour meetings", "Toll payments"]);
+      // The address changes when the moved page commits, before it is all drawn: wait for the order itself (B1, 7 Dec).
+      await expect(headings(page)).toHaveText(["Ferry crossings", "Harbour meetings", "Toll payments"]);
       await expect(page.locator("#pack-trend-2")).toHaveText("Harbour meetings");
     });
   });
@@ -84,10 +85,16 @@ test.describe("arranging the trends shown together with scripts", () => {
       await page.getByRole("button", { name: "Move 'Harbour meetings' down" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/#pack-trend-2$/);
+      // B1, 7 Dec: two races seen on landing A's walks. The address changes when the moved page commits, before it is drawn and loaded, so
+      // the second Enter could land on a page being replaced and be lost: wait for the first move's order, and the load, before it.
+      await expect(headings(page)).toHaveText(["Ferry crossings", "Harbour meetings", "Toll payments"]);
+      await page.waitForLoadState("load");
       await page.getByRole("button", { name: "Move 'Toll payments' up" }).focus();
       await page.keyboard.press("Enter");
+      // The address is #pack-trend-2 before this move as after it, so it says nothing of the move (shown red by submitting the move late):
+      // wait for the order itself, a locator's assertion retried across the navigation.
+      await expect(headings(page)).toHaveText(["Ferry crossings", "Toll payments", "Harbour meetings"]);
       await expect(page).toHaveURL(/#pack-trend-2$/);
-      expect(await titles(page)).toEqual(["Ferry crossings", "Toll payments", "Harbour meetings"]);
     });
   });
 });
