@@ -24,6 +24,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
+import { SESSION_ENDED_WORDS } from "../../server/views/studioWords.js";
 import { SUBMITTED_WORDS } from "../../server/views/submittedWords.js";
 import { checkPage } from "../kit/pageRules.js";
 import { withoutCaseBar } from "../support/caseBar.js";
@@ -71,11 +72,12 @@ interface World {
   csrf: string;
 }
 
-async function world(over: { rights?: string[]; level?: "viewer" | "editor" | "author" } & Partial<Omit<SubmittedConduitOptions, "readers" | "cases">> = {}): Promise<World> {
+async function world(over: { rights?: string[]; level?: "viewer" | "editor" | "author"; ended?: boolean } & Partial<Omit<SubmittedConduitOptions, "readers" | "cases">> = {}): Promise<World> {
   const token = bearer();
-  const { rights, level, ...answers } = over;
+  const { rights, level, ended, ...answers } = over;
   const reader: SubmittedReader = {
-    token, account: ME, unit: UNIT, rights: rights ?? ["investigate", "submit_data", "verify_submitted"],
+    // An ended session: the bearer the session holds is one the Conduit no longer knows, so each route answers its 401.
+    token: ended ? `${token}-ended` : token, account: ME, unit: UNIT, rights: rights ?? ["investigate", "submit_data", "verify_submitted"],
     levels: { [CASE]: level ?? "editor" }, clearance: 0,
   };  // prettier-ignore
   const conduit = await submittedConduit({ readers: [reader], cases: structuredClone(CASES), ...answers });
@@ -200,6 +202,19 @@ describe("the Submitted data tab (FC11 step 3b; R94; scenario SD)", () => {
     const refused = await postAs(unrighted, [["case", CASE], ["item", "s-alex"], ["comment", "Checked"], ["content", "token-s-alex"]]);
     expect([refused.status, mainText(refused.text).includes(SUBMITTED_WORDS.needsVerifyRight)]).toEqual([403, true]);
     expect(w.conduit.options.cases[0]?.rows.find((r) => r.item_id === "s-alex")?.state).toBe("added");
+    // An ended session (the Conduit's 401), on the list and on the post: the Studio's words to sign in again, as the other pages say it.
+    const ended = await world({ ended: true });
+    const endedList = await getAs(ended, listOf());
+    expect([endedList.status, mainText(endedList.text).includes(SESSION_ENDED_WORDS)]).toEqual([401, true]);
+    const endedPost = await postAs(ended, [["case", CASE], ["item", "s-alex"], ["comment", "Checked"], ["content", "token-s-alex"]]);
+    expect([endedPost.status, mainText(endedPost.text).includes(SESSION_ENDED_WORDS)]).toEqual([401, true]);
+    // A reader without the right to investigate: the list route's 403 `right_required` (as `_READS_BOARDS` answers, before the case is looked
+    // for) is the 404 page, and no row is said.
+    const noInvestigate = await world({ rights: ["submit_data", "verify_submitted"] });
+    const hiddenList = await getAs(noInvestigate, listOf());
+    expect(hiddenList.status).toBe(404);
+    expect(mainText(hiddenList.text)).not.toContain("SIM card");
+    expect(reads(noInvestigate.conduit.calls)).toContain(`/v1/investigations/${CASE}/submissions`);
     for (const fields of [[["case", CASE], ["item", "s-alex"]], [["case", CASE], ["item", "s-alex"], ["comment", "x"], ["content", "t"], ["extra", "1"]]] as [string, string][][]) {
       expect((await postAs(w, fields)).status).toBe(404);
     }
