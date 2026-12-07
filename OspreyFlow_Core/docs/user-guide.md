@@ -38,10 +38,11 @@ this way") gives the fullest account, with what holds each constraint today and 
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.87** · 2026-12-06 · For OspreyFlow v0.7.0 · Issued
+**Version 1.88** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.88 | 2026-12-07 | §5.14 and §5.15: a new kind of link is named on a board's link form, and **Same as…** submits two items as the same; the case's *Link types in this case* page and the graph's **Define a new link type** are gone (FC8 part 2; the owner's R94). Version set at merge. |
 | 1.87 | 2026-12-06 | §5.14: what you draw on a board is submitted data, checked by another person; a board has no *Promote…* any more, and drawing needs the right to submit data (FC8; the owner's R94 and R127 Q3). |
 | 1.86 | 2026-12-05 | The domain packs' table: the demo case reading the crime pack is *Fenwick Moor throw-overs*, its new name. |
 | 1.85 | 2026-12-05 | The graph page, the map and the trail, Rules and alerts, and Load data, as 0.7.5's pages build them (`2627cd48a`): a new §6a, *Load data: sources, pipelines and held rows*; §7 is *Rules and alerts*, with *All alert rules*, *Hotlists, and rules over several items*, *Held rows* and *Alerts from the typologies*. The switch between Graph and Map and Play on the map (R62, R68; `7411e812e`) in §5.2, §5.3 and §5.6. PDF made again. |
@@ -393,8 +394,7 @@ measures and cross-filter (query builder)** (section 5.10), **Explore the case**
 between two items** (section 5.8), **Find paths between two items**, **Add many items to the graph by
 their identifiers** (section 5.5), **Saved views, each with its matrix view** (section 5.13),
 **Neighbourhood risk of an item**, **Connection strength** (section 5.12), **History and restore**
-(section 5.9) and, for an Editor or Author who may propose types, **Define a new link type** (section
-5.15). All but Saved views need the right to investigate; without it, the page names the ones it leaves
+(section 5.9). All but Saved views need the right to investigate; without it, the page names the ones it leaves
 out and why. The query builder's link promises measures and a cross-filter, which the query builder does
 not have.
 
@@ -1010,7 +1010,9 @@ a source note or choose a document of the case: where this comes from." **Add to
 "‹name› added to the board, with a watch for it". Dragging an item moves it. To draw a link, drag its
 ⟶ handle onto another item, hold Alt while dragging, right-click and choose **Draw a link from
 here**, or use **Draw a link…** from the keyboard; a link asks the same questions, then **Draw the
-link**. A link may join a drawn item to a loaded one; the loaded item is untouched.
+link**. A link may join a drawn item to a loaded one; the loaded item is untouched. When no type
+fits, leave the type unchosen, type a name under **Or a new kind of link** and say **Why no kind of link
+fits** (section 5.15).
 
 - **The marking ceiling.** A board says the highest marking it may hold. An item, an edit or a
   picture marked above it is refused, in words.
@@ -1022,6 +1024,9 @@ link**. A link may join a drawn item to a loaded one; the loaded item is untouch
 - **Looks like a loaded item.** Where a drawn item resembles something loaded, the board lists the
   pair: **Same: X is Y** keeps a link in this case ("Marked as the same: a link is kept in this
   case, nothing is merged"), and **Not the same** says the opposite. Neither changes the loaded item.
+- **Same as….** With two items or more on the board, **Same as…** asks for a **First item** and a
+  **Second item**, then **Submit as the same**: "Submitted as the same, for another person to check."
+  Each stays as it is; nothing is merged.
 - **Who may draw.** You need the rights to submit data and to investigate, and only a board's
   creator draws on it.
 
@@ -1040,11 +1045,12 @@ and a drawn link meeting new data.
 
 ### 5.15 Your own link types
 
-When no type fits a link, an Editor may choose **Define a new type…** in the link's change form, say
-**Why does no type fit?** and **Propose type**. The type is usable in this case at once, marked
-proposed, while a data engineer of the dataset decides it in the Ingest Studio's **1 Model** (added to
-the draft domain model, or declined); the person who proposed it never decides it. Its links stay in
-the case's analyst layer.
+When no type fits a link you draw on a drawing board (section 5.14), name a new one on the link form:
+**Or a new kind of link**, with **Why no kind of link fits**, then **Draw the link**. The new kind is
+submitted for another person to check and used on this case at once, marked proposed, while a data
+engineer of the dataset decides it in the Ingest Studio's **1 Model** (added to the draft domain
+model, or declined); the person who proposed it never decides it. The case has no page of its own for
+link types any more, and the graph no longer offers **Define a new link type**.
 
 ## 6. Ask & Chat: questions to the model
 
