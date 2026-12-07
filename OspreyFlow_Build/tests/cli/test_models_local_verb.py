@@ -284,3 +284,22 @@ def test_a_failed_apply_says_what_is_left_and_what_to_run(
         and "run ospreyflow apply again" in words
     ), words
     assert not any(c.argv[-2:] == ["rm", SMALL_H] for c in rig.runner.calls)
+
+
+def test_a_refused_gpu_check_after_the_edit_says_what_was_done(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Review2's S of step 5a r2: `osprey.yaml` is edited before `apply`'s GPU check; when that check refuses, the
+    words are true to it: the file lists the model, the apply did not run, and what to do. Never "Nothing was
+    changed"."""
+    gpu = OPERATORS.replace("network:\n", "resources:\n  gpu: nvidia\nnetwork:\n")
+    _installed(rig, gpu)
+    rig.probes.missing.add("nvidia-smi")
+    assert rig("models", "add", SMALL_H) == 1
+    said = capsys.readouterr()
+    words = said.out + said.err
+    assert "Nothing was changed" not in words, words
+    assert (
+        f"osprey.yaml now lists {SMALL_H}" in words and "ospreyflow apply" in words
+    ), words
+    assert not any("--reapply" in c.argv for c in rig.runner.calls)

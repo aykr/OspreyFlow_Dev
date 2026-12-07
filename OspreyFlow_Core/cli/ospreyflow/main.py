@@ -1131,18 +1131,22 @@ def _stores_named(ctx: _Context, directory: Path) -> None:
     )
 
 
-def _apply_settings(ctx: _Context) -> int:
+def _apply_settings(ctx: _Context, *, edited: str | None = None) -> int:
     """ADR-137 decision 1: the harness's own `--reapply` — the same rendering an install does, with
     every secret kept and only the services whose files changed started again. No install step is
     run. A newly enabled provider's key comes from `OSPREY_MODEL_KEY_<NAME>` in this terminal, which
     the harness inherits, or the harness asks for it at a hidden prompt.
 
     ADR-135 Amendment 1 decision 4: a GPU asked for is checked first, and nothing is changed if it
-    is not ready."""
+    is not ready. `edited` says what a command wrote to `osprey.yaml` before calling this (ADR-114
+    Amendment 51), so a refusal says that, never "Nothing was changed"."""
     directory = ctx.deployed()
     plan = gpu_plan(yaml.safe_load(ctx.config_path.read_text(encoding="utf-8")) or {})
     if plan is not None and not _print_checks(gpu_checks(ctx.probes, plan)):
-        print("Nothing was changed. Fix the above and run ospreyflow apply again.")
+        if edited is not None:
+            print(f"{edited}; the apply did not run. Fix the above and run ospreyflow apply again.")
+        else:
+            print("Nothing was changed. Fix the above and run ospreyflow apply again.")
         return 1
     ctx.step(
         "apply the changed settings",
@@ -1791,7 +1795,7 @@ def _models_local(
     else:
         print(f"{name} is taken out of models.local in {ctx.config_path}.")
     try:
-        applied = _apply_settings(ctx)
+        applied = _apply_settings(ctx, edited=f"osprey.yaml {state} {name}")
     except StepFailed:
         # Review2's S2: the file is edited but not applied; say what is left and what to run.
         print(
