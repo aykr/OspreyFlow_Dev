@@ -24,7 +24,7 @@
  *  - a published report not listed beside the dossiers, newest first, as "Report · Version {n}"; or an id drawn             -> PB9
  *  - a published report read from its draft (which asks investigate, so a Reports viewer is refused: R100), with a form,
  *    or a later version told; a never-published or missing report told apart                                            -> PB10
- *  - an investigator shown a report's newer draft on Published rather than what was published (review3 S1)                  -> PB10b
+ *  - an investigator shown a report's newer draft on Published rather than what was published (review3 S1)                  -> PB13
  *  - a report's withdrawal that needs a script, takes an empty reason, or leaves it listed                                  -> PB11
  *  - half a list: one list unreadable (a 500 or a body not its shape) and the other drawn alone (rule 2)                    -> PB12
  */
@@ -277,7 +277,7 @@ describe("Reports › Published (FC12, R124)", () => {
     expect(draft.text).toBe(absent.text);
   });
 
-  it("PB10b: an editor, who could read the draft, reads a published report on Published as published: version 2, not the version 3 drafted since", async () => {
+  it("PB13: an editor, who could read the draft, reads a published report on Published as published: version 2, not the version 3 drafted since", async () => {
     // Review3 S1: Published reads what was published, from the published route, for an investigator too; the canvas's draft is the
     // canvas page's. Here the draft and the publication differ, so a read of the draft is seen (PBO2's world has no newer draft).
     const canvas = reportPublished();

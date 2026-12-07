@@ -1604,6 +1604,11 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 
 **Works with scripts off.** The list and a publication are links and words; the withdrawal is one form with a reason and the anti-forgery token, answered by a `303` back to the list. The keyboard case is `apps/pages/test/govuk/keyboard/published.spec.ts`, and with scripts off `apps/pages/test/govuk/scripts-off/published.spec.ts`. `tests/glass_trees/test_govuk_published_scenario.py` holds this table, the page test, the row, the route list and the page module in step.
 
+**Not Published's job: the draft.** A published report or dossier is read here as it was published, for every reader, an
+investigator too, never as its newer draft. Telling an editor that a report has moved on since it was published, and taking them to
+the draft, is the report canvas page's job (and the dossier's own page's), not Published's: Published says nothing of a draft
+(review3's S1 and S3 of 6 December 2026).
+
 | # | Behaviour | Read from (path and words) | Page test | Tree |
 | --- | --- | --- | --- | --- |
 | PB1 | Each live publication, newest first: the dossier as a link, "Dossier · Version {n} · Marking {marking}", the conclusion with its confidence, who published it and the day, in the prototype's words; Withdraw for a holder of the right. | `services/api/dossier_service.py` "A published version, as Reports > Published lists it" | `published-dossiers.test.ts` | GOV.UK |
@@ -1618,6 +1623,7 @@ first source. It needs a live stack to confirm and is recorded here rather than 
 | PB10 | **Access control (R100):** a Reports viewer reads a published report as published, frozen and read-only, through the published route and never the draft's, with no later version told; a never published and a missing one are the one not-found page. | `services/api/app.py` "The newest published version not withdrawn, frozen, its figures computed for this reader." | `published-dossiers.test.ts` | GOV.UK |
 | PB11 | A report withdrawn by form alone: a reason is asked for, an empty one is the error summary and nothing is sent, and once withdrawn the report leaves the list. | `services/api/app.py` "def withdraw_report_version_route(" | `published-dossiers.test.ts` | GOV.UK |
 | PB12 | Rule 2: either list unreadable, a failure or a body not its shape, is the whole page's "could not be read" (a 502), with no row of the other list. | `services/api/app.py` "Reports > Published's reports: each live publication." | `published-dossiers.test.ts` | GOV.UK |
+| PB13 | **Access control:** an Editor, who could read the canvas's draft, reads a published report on Published as published: version 2 and its blocks, never the version 3 drafted since, and nothing of that draft. | `services/api/app.py` "The newest published version not withdrawn, frozen, its figures computed for this reader." | `published-dossiers.test.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the file it names: change that file and the row's check fails until the row is read again. 
 ## Scenario CH — Load rules (the Checks step) as a page of the GOV.UK tree: which rules judge a pipeline's loads and what a hit does, read and saved by form (slice CK1, GOV.UK tree)
