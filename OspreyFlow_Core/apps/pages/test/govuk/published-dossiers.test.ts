@@ -24,6 +24,7 @@
  *  - a published report not listed beside the dossiers, newest first, as "Report · Version {n}"; or an id drawn             -> PB9
  *  - a published report read from its draft (which asks investigate, so a Reports viewer is refused: R100), with a form,
  *    or a later version told; a never-published or missing report told apart                                            -> PB10
+ *  - an investigator shown a report's newer draft on Published rather than what was published (review3 S1)                  -> PB10b
  *  - a report's withdrawal that needs a script, takes an empty reason, or leaves it listed                                  -> PB11
  *  - half a list: one list unreadable (a 500 or a body not its shape) and the other drawn alone (rule 2)                    -> PB12
  */
@@ -274,6 +275,25 @@ describe("Reports › Published (FC12, R124)", () => {
     const absent = await open(w, `${LIST}&report=r-nope`);
     expect([draft.status, absent.status]).toEqual([404, 404]);
     expect(draft.text).toBe(absent.text);
+  });
+
+  it("PB10b: an editor, who could read the draft, reads a published report on Published as published: version 2, not the version 3 drafted since", async () => {
+    // Review3 S1: Published reads what was published, from the published route, for an investigator too; the canvas's draft is the
+    // canvas page's. Here the draft and the publication differ, so a read of the draft is seen (PBO2's world has no newer draft).
+    const canvas = reportPublished();
+    const calls = canvas.reports[0]!;
+    const last = calls.versions[calls.versions.length - 1]!;
+    calls.versions.push({ ...last, version: 3, made_at: "2026-12-05T13:00:00Z", title: "Calls, worked on after publishing" });
+    const w = await signedIn("alex", publishedWorld(), canvas);
+    const list = await open(w, LIST);
+    const page = await follow(list, "Calls around the throw-overs");
+    expect(page.status).toBe(200);
+    const main = mainOf(page.html);
+    expect(textIn(main.querySelector("h1"))).toBe("Calls around the throw-overs");
+    expect(page.text).toContain("Report · Version 2 · Published, so frozen");
+    expect(Array.from(main.querySelectorAll("section.report-block h2")).map((h) => textIn(h))).toEqual(["CALLED: a count", "CALLED: over time, by week"]);
+    expect(page.text).not.toContain("Calls, worked on after publishing");
+    expect(page.text).not.toContain("Version 3");
   });
 
   it("PB11: a report withdrawn by form alone: a reason is asked for; once withdrawn it leaves the list", async () => {
