@@ -781,8 +781,6 @@ from .datasets import (
 from .datasets import SOURCE as SOURCE_DATASET
 from .document_content import (
     UPLOAD_CONTENT_EXTENSIONS,
-    DocumentAcceptResult,
-    DocumentBulkAcceptResult,
     DocumentContentService,
     DocumentExtractionResult,
     DocumentUploadResult,
@@ -1060,7 +1058,6 @@ from .resolution import ManualAssertionRequest, SetThresholdRequest, ThresholdRe
 from .resolution_job_status import ResolutionJobStatus
 from .resolution_trigger import ResolveNowAccepted
 from .review import (
-    AcceptCandidateRequest,
     CandidateNotPendingError,
     DocumentNotFoundError,
     EngineOnlyPropertyError,
@@ -7104,49 +7101,6 @@ async def list_extraction_candidates_route(
 
 
 @app.post(
-    "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
-)
-async def accept_extraction_candidate_route(
-    investigation: InvestigationEditorDep,
-    candidate_id: str,
-    body: AcceptCandidateRequest,
-    principal: PrincipalDep,
-    graph: GraphDep,
-    extraction_candidates: ExtractionCandidatesDep,
-    audit: AuditDep,
-) -> NodeIdResponse:
-    """`09_INGEST_STUDIO.md` §7: exactly one `candidate_id` per call, no list, no filter, no
-    threshold — "no bulk accept" (`services/api/review.py`'s own module docstring) is structural
-    here, not a checked rule.
-
-    Only a finding of a Document the caller can read in the case (the review of 5 December 2026,
-    M1): the finding is read as the store reads it (its unit and case), then its Document through
-    the graph adapter as the caller, before anything is written. One they cannot read is answered
-    as a finding that does not exist."""
-    record = await extraction_candidates.get_authorized(candidate_id, principal)
-    try:
-        await document_reader_module.held_document(graph, record.document_id, principal)
-    except DocumentNotFoundError as error:
-        raise ExtractionCandidateNotFoundError(candidate_id) from error
-    node_id = await review_module.accept_candidate(
-        extraction_candidates,
-        graph,
-        candidate_id,
-        principal,
-        properties_override=body.properties_override,
-    )
-    await audit.record(
-        principal=principal,
-        action="accept_extraction_candidate",
-        investigation_id=investigation.id,
-        resolved_query={"candidate_id": candidate_id},
-        result_cardinality=1,
-    )
-    return NodeIdResponse(node_id=node_id)
-
-
-@app.post(
     "/v1/investigations/{investigation_id}/ingest/candidates/{candidate_id}/reject",
     dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
 )
@@ -8814,16 +8768,16 @@ async def designate_in_document_route(
     principal: PrincipalDep,
     document_reader: DocumentReaderDep,
     audit: AuditDep,
-    valkey: Annotated[Valkey, Depends(get_valkey)],
 ) -> DesignationResult:
-    """Words in a Document marked as an entity by the analyst (ADR-098 decision 5): an asserted
-    node of theirs, linked to the Document, onto the canvas. Only on a Document they can read here;
-    words not at that place in its text are refused. Editor, since it writes."""
+    """Words in a Document marked as an entity by the analyst (ADR-098 decision 5, as R94 and FC10
+    changed it): the person's own suggestion, kept with the document's findings, never a node. It
+    becomes data only when a person places it on the board (`…/candidates/{id}/place`), where it is
+    submitted data. Only on a Document they can read here; words not at that place in its text are
+    refused. Editor, since it keeps something."""
     result = await document_reader.designate(investigation.id, document_id, body, principal)
-    await publish_delta(valkey, investigation.id, result.delta)
     await audit.record(
         principal=principal,
-        action="designate_in_document",
+        action="suggest_in_document",
         investigation_id=investigation.id,
         resolved_query={"document_id": document_id, "entity_type": body.entity_type},
         result_cardinality=1,
@@ -9094,7 +9048,8 @@ async def extract_document_route(
     body: ExtractDocumentRequest | None = None,
 ) -> DocumentExtractionResult:
     """Entities from a held Document by its kind (ADR-094): kept text as it is, an image described
-    and its text read, a video transcribed. Findings are pending until a person accepts one."""
+    and its text read, a video transcribed. Findings are suggestions until a person places one on
+    the board (R94, FC10); nothing here writes to the graph."""
     using = body.using if body is not None else "recogniser"
     async with model_calls.attributed(
         audit, principal, investigation.id, job="extract", via="extract_document"
@@ -9108,67 +9063,6 @@ async def extract_document_route(
         investigation_id=investigation.id,
         resolved_query={"document_id": document_id},
         result_cardinality=len(result.candidates),
-    )
-    return result
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/{candidate_id}/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
-)
-async def accept_document_candidate_route(
-    investigation: InvestigationEditorDep,
-    document_id: str,
-    candidate_id: str,
-    principal: PrincipalDep,
-    document_content: DocumentContentDep,
-    audit: AuditDep,
-    valkey: Annotated[Valkey, Depends(get_valkey)],
-) -> DocumentAcceptResult:
-    """Accepts one finding from a held Document: an inferred node linked to it (ADR-094)."""
-    result = await document_content.accept(investigation.id, document_id, candidate_id, principal)
-    await publish_delta(valkey, investigation.id, result.delta)
-    await audit.record(
-        principal=principal,
-        action="accept_document_candidate",
-        investigation_id=investigation.id,
-        resolved_query={"document_id": document_id, "candidate_id": candidate_id},
-        result_cardinality=1,
-    )
-    return result
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/documents/{document_id}/candidates/accept",
-    dependencies=[Depends(require_right(Right.EXTRACT_FILES))],
-)
-async def accept_document_candidates_route(
-    investigation: InvestigationEditorDep,
-    document_id: str,
-    body: review_module.BulkAcceptRequest,
-    principal: PrincipalDep,
-    document_content: DocumentContentDep,
-    audit: AuditDep,
-    valkey: Annotated[Valkey, Depends(get_valkey)],
-) -> DocumentBulkAcceptResult:
-    """ADR-108 ruling Q1's bulk accept: the enumerated findings a person reviewed, accepted as one
-    decision — each written `inferred` (rule 5), each refusal reported per item in words, and
-    never a filter or a confidence threshold."""
-    result = await document_content.accept_all(
-        investigation.id, document_id, body.candidate_ids, principal
-    )
-    for outcome in result.accepted:
-        await publish_delta(valkey, investigation.id, outcome.delta)
-    await audit.record(
-        principal=principal,
-        action="accept_document_candidates",
-        investigation_id=investigation.id,
-        resolved_query={
-            "document_id": document_id,
-            "candidate_ids": body.candidate_ids,
-            "refused": [r.candidate_id for r in result.refusals],
-        },
-        result_cardinality=len(result.accepted),
     )
     return result
 

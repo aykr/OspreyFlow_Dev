@@ -31,7 +31,6 @@ from services.api.review import CandidateStatus
 from .case_dataset import TEST_LAYER, in_a_case_with_a_layer  # noqa: F401 (a fixture)
 from .test_accept_never_sets_document_object_ref import (
     BASE,
-
     _App,
     _pending,
     _review_queue,
@@ -39,7 +38,7 @@ from .test_accept_never_sets_document_object_ref import (
     _Writes,
     served,  # noqa: F401 - the fixture, used by name
 )
-from .test_accept_never_sets_document_object_ref import _document_service
+from .test_document_content import _service as _document_service
 from .test_document_reader import _document, _reader
 from .test_email_extraction import ANALYST, TEXT, InMemoryCandidates
 
