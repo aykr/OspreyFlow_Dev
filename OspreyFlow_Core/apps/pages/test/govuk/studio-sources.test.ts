@@ -53,7 +53,7 @@ function tableOf(html: string): Table | null {
     })),
   };
 }
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const reads = (w: World) => w.conduit.calls.filter((c) => c.method === "GET" && /^\/v1\/datasets\/[^/]+\/sources$/.test(c.path));
 
 describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {

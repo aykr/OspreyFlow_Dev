@@ -8,6 +8,22 @@ import type { Assets } from "../helpServer.js";
 import { DATASET, DATASET_NAME } from "../../support/studioWorld.js";
 import { FRAME_TAB_ORDER, OTHER_DATASET, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 import { profile, seed, source } from "../studioSourcesConduit.js";
+import { LAYOUT_LISTS, LAYOUT_SOURCES, buildAssetsWithPack, frameLaidOut } from "../studioFrameLayoutWalk.js";
+
+/** From the top of a fresh page, by Tab alone: the bar's control comes before any leaf of the side navigation (C-2314). */
+async function tabToTheBar(page: import("@playwright/test").Page): Promise<void> {
+  await page.locator("body").focus();
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate(() => ({
+      radio: (document.activeElement as HTMLInputElement | null)?.type === "radio" && document.activeElement?.closest(".app-dataset-bar") !== null,
+      leaf: document.activeElement?.closest("nav.app-side-nav") !== null,
+    }));
+    expect(at.leaf, "a leaf of the side navigation was reached before the Dataset bar").toBe(false);
+    if (at.radio) return;
+  }
+  throw new Error("Tab never reached the Dataset bar");
+}
 /** R125's source leaves' world: two sources of the dataset, the first with a profile and a pipeline reading it. */
 const LEAF_SOURCES = [
   // Its handling whole (a code it keeps, an originator, an owning unit), so its governance form can be saved as it stands.
@@ -123,5 +139,25 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await expect(page.getByRole("heading", { name: "Who can work on this dataset", level: 1 })).toBeVisible();
       await expect(page.locator("#dataset-access")).toContainText("Every Analyst, Data engineer or Reports viewer in the unit");
     });
+  });
+
+  test("GO8 (SF19, SF2; C-2314; rule 13): with no script, the Dataset bar comes before the side navigation by Tab and switches by Enter; every leaf's record under its heading, above the fold at 1280", async ({ page }) => {
+    const pack = await buildAssetsWithPack();
+    await withStudio(
+      pack,
+      async (base, conduit) => {
+        (conduit as unknown as { lists: { own: Map<string, unknown[]> } }).lists.own.set(DATASET, LAYOUT_LISTS);
+        await openStudio(page, base);
+        await frameLaidOut(page, base, 1280);
+        await page.goto(`${base}/studio/runs?dataset=${DATASET}`);
+        await tabToTheBar(page);
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("button", { name: "Switch dataset" })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await page.waitForURL(`${base}/studio/runs?dataset=${OTHER_DATASET}`);
+      },
+      { sources: LAYOUT_SOURCES },
+    );
   });
 });

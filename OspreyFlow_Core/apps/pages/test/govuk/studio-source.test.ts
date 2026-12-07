@@ -59,7 +59,7 @@ function SEEDED(): Record<string, unknown>[] {
   ];
 }
 
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const rowsOf = (html: string, caption: string): string[][] => {
   const table = [...html.matchAll(/<table class="govuk-table"[^>]*>([\s\S]*?)<\/table>/g)].map((m) => m[1] as string).find((t) => t.includes(`>${caption}</caption>`));

@@ -41,7 +41,7 @@ afterEach(async () => {
 });
 
 const page = (id: string): string => `/studio/verify?dataset=${DATASET}&pipeline=${id}`;
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
 const test = (w: World, pipeline: string, csrf?: string | false) => w.post("/studio/verify", { dataset: DATASET, pipeline, action: "test" }, csrf);
 const runs = (w: World) => w.conduit.calls.filter((c) => c.path.endsWith("/verify"));

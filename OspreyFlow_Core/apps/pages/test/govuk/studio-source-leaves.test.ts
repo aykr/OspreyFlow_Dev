@@ -54,7 +54,7 @@ function SEEDED(): Record<string, unknown>[] {
   ];
 }
 
-const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
+const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<div class="studio-after">/.exec(html)?.[1] ?? html;
 /** The summary list `id`'s rows: key, value and the action's link (text and address), as drawn. */
 function recordOf(html: string, id: string): { key: string; value: string; action: string; href: string }[] {
   const list = new RegExp(`<dl[^>]*id="${id}"[^>]*>([\\s\\S]*?)</dl>`).exec(html)?.[1] ?? "";

@@ -60,14 +60,14 @@ export const SOURCES_TAB_ORDER = [
   // One dataset: named in the heading, no switch (batch 1, slice 14).
   // The side navigation (FE9), this page its open leaf.
   ...leafStopsBut("Sources"),
-  // FE9: the frame's own parts, beside the side navigation, after it.
-  "summary: Roles, teams and Authors",
   "a: Call records 2026",
   "a: Subscribers",
   "a: Register a source",
   "a: Screening lists",
   "a: Start a pipeline from a file",
   // (No "Add files": that form is a case's, and Load data reads no case: R102, FC14.)
+  // C-2314: the frame's own parts after the page's content.
+  "summary: Roles, teams and Authors",
   ...FOOTER_TAB_STOPS,
 ];
 
