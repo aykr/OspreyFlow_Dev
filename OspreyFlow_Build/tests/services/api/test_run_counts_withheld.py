@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -337,19 +338,28 @@ class _Pool:
         return _Acquired()
 
 
+def _bound(sql: str, args: tuple[Any, ...], column: str) -> Any:
+    """The argument an `UPDATE ... SET <column> = $n` binds, found by the column's name in the SQL
+    and not by its place among the arguments (which moves whenever a column is added)."""
+    (number,) = re.findall(rf"\b{column} = \$(\d+)", sql)
+    return args[int(number) - 1]
+
+
 async def test_finish_hands_the_reports_markings_to_the_ledger() -> None:
     conn = _Conn()
     store = RecipeRunStore(_Pool(conn), "postgres://nowhere")  # type: ignore[arg-type]
     await store.finish("run-1", report=_report([OFFICIAL_ROW, SECRET_ROW]), now=NOW)
     ((sql, args),) = conn.executed
     assert "row_markings" in sql
-    # The markings, then the metering (ADR-110 Amendment 12: none on a report not yet metered).
-    kept, metering = json.loads(args[-2]), args[-1]
-    assert metering is None
+    # The markings, found by their column (the arguments after them have changed before and will
+    # again); the metering is none on a report not yet metered (ADR-110 Amendment 12).
+    kept = json.loads(_bound(sql, args, "row_markings"))
+    assert _bound(sql, args, "metering") is None
     assert [Handling.model_validate(m) for m in kept] == [OFFICIAL_ROW, SECRET_ROW]
     pipeline = _pipeline([[OFFICIAL_ROW], [SECRET_ROW]])
     await store.finish("run-2", report=pipeline, now=NOW)
-    assert [Handling.model_validate(m) for m in json.loads(conn.executed[-1][1][-2])] == [
+    sql2, args2 = conn.executed[-1]
+    assert [Handling.model_validate(m) for m in json.loads(_bound(sql2, args2, "row_markings"))] == [
         OFFICIAL_ROW,
         SECRET_ROW,
     ]
