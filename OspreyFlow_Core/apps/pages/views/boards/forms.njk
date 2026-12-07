@@ -91,8 +91,9 @@
 <form method="post" action="{{ view.here }}" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="attach-evidence">
-{{ fileUpload({ name: "file", id: "evidence-file", label: fromGraphWords.fileLabel, hint: fromGraphWords.fileHint, error: view.fileError }) }}
+{#- The fields before the file: the upload reader takes a form's fields first (`upload.ts`), as the picture form sends them. -#}
 {% for f in view.fields %}{{ drawField(f) }}{% endfor %}
+{{ fileUpload({ name: "file", id: "evidence-file", label: fromGraphWords.fileLabel, hint: fromGraphWords.fileHint, error: view.fileError }) }}
 {{ button({ text: fromGraphWords.attachButton }) }}
 </form>
 <p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>

@@ -307,6 +307,42 @@ test.describe("the boards page with scripts", () => {
     }, DRAWS);
   });
 
+  // FC9 (R94 (2); rule 13): from the graph or the map to a board, by keys alone: the chooser, then the evidence form.
+  test("BK16: an item is added to a board by keyboard: its board chosen by the arrow keys, Enter, and the board says it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&place=k-mann");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add Mann to a board");
+      await tabTo(page, page.getByRole("group", { name: "Which board", exact: true }).getByRole("radio").first());
+      await chooseRadio(page, "Which board", "Empty start");
+      await tabTo(page, page.getByRole("button", { name: "Add to the board" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Mann added to the board.");
+    }, DRAWS);
+  });
+
+  test("BK17: evidence is attached by keyboard: what it shows typed, its marking and grade by the arrow keys, the file at its field", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&board=k-quay&evidence=k-mann");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Attach evidence to Mann");
+      await tabTo(page, page.getByRole("textbox", { name: "What it shows" }));
+      await page.keyboard.type("The cell door forced");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "Handling marking", "OFFICIAL");
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.keyboard.press("Tab");
+        await chooseRadio(page, part, grade);
+      }
+      // The file last, at its own field: the chooser a browser opens is no page's to drive, so the file is given to the focused field.
+      const file = page.getByLabel("File");
+      await page.keyboard.press("Tab");
+      await expect(file).toBeFocused();
+      await file.setInputFiles({ name: "Cell door.png", mimeType: "image/png", buffer: Buffer.from("photo") });
+      await tabTo(page, page.getByRole("button", { name: "Attach" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Evidence attached to Mann.");
+    }, DRAWS);
+  });
+
   test("BK9: an item is changed by keyboard: its Change link, the label typed over, Enter, and the board says it changed", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);

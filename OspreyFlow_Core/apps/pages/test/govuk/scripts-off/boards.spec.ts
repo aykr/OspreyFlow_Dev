@@ -186,4 +186,29 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("alert")).toContainText("Met at night drawn.");
     }, DRAWS);
   });
+
+  test("BO9: an item is added to a board by its form with no script (FC9)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&place=k-mann");
+      await page.getByRole("group", { name: "Which board", exact: true }).getByRole("radio", { name: "Empty start" }).check();
+      await page.getByRole("button", { name: "Add to the board" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Mann added to the board.");
+    }, DRAWS);
+  });
+
+  test("BO10: evidence is attached by its form with no script (FC9)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, "/cases/boards?case=k-harbour&board=k-quay&evidence=k-mann");
+      await page.getByLabel("File").setInputFiles({ name: "Cell door.png", mimeType: "image/png", buffer: Buffer.from("photo") });
+      await page.getByRole("textbox", { name: "What it shows" }).fill("The cell door forced");
+      await page.getByRole("group", { name: "Handling marking", exact: true }).getByRole("radio", { name: "OFFICIAL", exact: true }).check();
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).check();
+      }
+      await page.getByRole("button", { name: "Attach" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Evidence attached to Mann.");
+    }, DRAWS);
+  });
 });

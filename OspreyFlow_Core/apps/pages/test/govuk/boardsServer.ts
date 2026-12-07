@@ -105,7 +105,8 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
   const front = createServer((req, res) => {
     // Drawing's routes too (slice GG4d): a drawn item's own (`board-items`) and the model (`/v1/ontology`).
     const views = world.views !== undefined && /^\/v1\/investigations\/[^/]+\/views$/.test(req.url ?? "");
-    const target = new URL(views || /^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
+    // FC9: the person's own id (`/v1/me`), an item's own read and a link's ends, which its chooser reads, are the boards fixture's too.
+    const target = new URL(views || /^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|investigations\/[^/]+\/nodes\/[^/]+\/documents$|investigations\/[^/]+\/links\/[^/]+\/ends$|me$|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
     const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
