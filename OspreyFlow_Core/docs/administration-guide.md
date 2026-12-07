@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.61** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
+**Version 2.62** · 2026-12-07 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.62 | 2026-12-07 | §8: `ospreyflow models add <name>` and `models remove <name>` (ADR-114 Amendment 51), a local model installed or removed by the server command, `osprey.yaml` changed in its one `models.local` line. |
 | 2.61 | 2026-12-07 | Several local models (ADR-135 Amendment 17): §5's `models.local` installs more models for Ask, each downloaded and named by the install with its size, and an administrator chooses Ask's among them in *Admin › Models*, kept and audited; Appendix A's `models.local`. |
 | 2.60 | 2026-12-07 | The local models are IBM's Granite (the owner's R129; ADR-095 Amendments 3 and 4): §5 and §5a.4 name `granite4:tiny-h` for extraction and `granite4:micro` for Ask, with or without a GPU, and the model catalogue every named model is checked against; a model this release no longer ships, named in `osprey.yaml`, runs its successor and is said in one line by `apply`, `update`, `start --build` and `doctor`, the file never rewritten; `granite4:small-h` for a GPU of 24 GB or more, never a default, and doctor's GPU check in GB; Appendix A's model settings, `models.ask` among them, written again from the schema. |
 | 2.59 | 2026-12-06 | Appendix A: `resources.postgres_max_connections`' computed default is 700 and its floor 440, since F1's two new Conduit stores raised one Conduit's pool ceiling to 240 (ADR-114 Amendment 43's note of 6 December 2026); the rights of submitted data (*Submit data*, *Verify submitted data*, *Merge submitted data*, the owner's ruling R94) as 2.55's table has them. `main`'s version 2.51 of these, taken into this guide's own line when landing A met `main`. Level with spec/10. PDF made again. |
@@ -821,7 +822,8 @@ job the catalogue gives it, or `apply` refuses it in words.
 
 **More than one model for Ask.** `models.local` in `osprey.yaml` lists more models to install beside the
 extraction and Ask models, each one the catalogue gives Ask or extraction, for example
-`models.local: [granite4:small-h]` on a GPU of 24 GB or more. `apply` downloads and verifies each one, and
+`models.local: [granite4:small-h]` on a GPU of 24 GB or more; `ospreyflow models add granite4:small-h` writes that line
+and applies, and `ospreyflow models remove` takes one away. `apply` downloads and verifies each one, and
 the install names every model it downloads, with its size. An administrator holding the *Models* right (`manage_models`) then
 chooses which installed model Ask & Chat and Ask to search run on, in *Admin › Models*, with no restart. The
 choice is kept with the other model settings and audited (who, when, from which model to which). Until one is
@@ -2356,6 +2358,8 @@ server (with `server.certificate`, `key` and `ca` as `network.tls`, `server.back
 | `ospreyflow models` | Lists the model engines, each role's default engine, and whether each provider's key is present (yes, no, lost after a restore, or unknown when the Conduit does not answer — never the key) |
 | `ospreyflow models key <name>` | Sets or replaces a provider's key, from `OSPREY_MODEL_KEY_<NAME>` in the terminal or a hidden prompt, through the Conduit's own key path inside its container, as Admin › Models does: the key is kept by the model gateway alone, and nothing is restarted. Refused for an engine that signs in by the gateway's own IAM role |
 | `ospreyflow models remove-key <name>` | Removes a provider's key; the provider stays enabled but shows "no key" and is not offered to analysts |
+| `ospreyflow models add <name>` | Installs a local model from the model catalogue for Ask: adds it to `models.local` in `osprey.yaml`, changing that one line and nothing else, then applies, which downloads it, checks its digest and names it with its size. An administrator can then choose it for Ask in *Admin › Models*. Refused in words, with nothing changed, for a model not in the catalogue, one this release no longer ships, or one that cannot answer questions |
+| `ospreyflow models remove <name>` | Takes a local model out of `models.local`, applies, then deletes its weights from the model server. Refused in words, with nothing changed, for the extraction model and `osprey.yaml`'s Ask model (always installed), and for the model Ask has been set to in *Admin › Models*: choose another there first |
 | `ospreyflow grading change --to <scheme> --mapping <file> --dry-run` | Says how many drawn items each line of the mapping (every grade of the old scheme to one of the new) would move, writes nothing, and gives the token the change needs. `--to` is `5x5x5`, `3x5x2` or a scheme file: a YAML file with `scheme` (a name of its own), `source`, `intelligence` and `handling`, each its list of grades. Runs beside a running deployment |
 | `ospreyflow grading change --to <scheme> --mapping <file> --confirm <token> [--stop-api]` | Changes every live drawn item's grade, each keeping the grade it had before beside the new one; refused unless the token is the dry run's for the items as they are now, and while the Conduit runs unless `--stop-api` says to stop it. After the change it sets `grading.scheme` (a scheme file kept beside `osprey.yaml`), applies the settings and starts the Conduit. A refusal names the items it concerns and changes nothing; a run stopped part way leaves the Conduit stopped: run the dry run and the change again |
 | `ospreyflow appearance show` | Says which appearance is in force, and whether *Admin › Themes* set it (ADR-152 Amendment 6 point 10). Runs the Conduit's own Themes code inside its container, so it needs the Conduit running |

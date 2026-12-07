@@ -1,6 +1,6 @@
 {
   "administration-guide.md": {
-    "body": "22e5f5d6a44a7e76383e001e8b25d3edddac9e641ab8bab935a6d228389c205e",
+    "body": "03c8c6e29f580b0a09937f4e034be67c71bcec2c8bf4fe91016135c84499b6aa",
     "images": {
       "images/admin/01-people.png": "ed01f0e8b2c9ddb9460d3efdb3cb009410295e3e31e5093d0a8d1109b6abcb69",
       "images/admin/02-access.png": "c91a213349b4187b57fc18384e42ec4314dc1511c7b7e57e491bc65a0037286d",
@@ -12,9 +12,9 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "23561cbad1131c49d5588b907d8e1f864f824ca09324aa7f502bc4bfe9c34581",
-    "source": "de4d65542980170d9a80745b011ae4574d08efe8cc067972f9819cb122f76b41",
-    "version": "2.61"
+    "pdf": "7c33e11f0aedfcdde18e64366d76cae7ed8f6fa287f1f09b503028a63e928b99",
+    "source": "7231e7dff64f1e48155fae7cbf0b6b589c8cd444c634db4b751088216039118f",
+    "version": "2.62"
   },
   "architecture-guide.md": {
     "body": "b91cd18a5f6387152ef8eac1fd88648066cc1cc8c2f09ddb3ea6cbe66ed98bd1",

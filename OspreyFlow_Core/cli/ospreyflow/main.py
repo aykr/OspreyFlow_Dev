@@ -25,7 +25,7 @@ from typing import Any
 
 import yaml
 
-from . import conduit_client, demo, starters
+from . import conduit_client, demo, local_models, starters
 from . import deployments as named
 from . import grading as grading_verb
 from . import images as image_verbs
@@ -331,6 +331,21 @@ def _parser() -> argparse.ArgumentParser:
     set_key.add_argument("name", help="the provider, as osprey.yaml names it (gemini, openai, …)")
     remove = key_actions.add_parser("remove-key", help="remove a provider's key", parents=[common])
     remove.add_argument("name")
+    # ADR-114 Amendment 51: a local model installed or removed, through apply's own path.
+    add_local = key_actions.add_parser(
+        "add",
+        help="install a local model from the model catalogue for Ask (models.local), then apply",
+        parents=[common],
+    )
+    add_local.add_argument(
+        "name", help="the model, as the catalogue names it (granite4:small-h, …)"
+    )
+    remove_local = key_actions.add_parser(
+        "remove",
+        help="remove an installed local model (models.local), apply, and delete its weights",
+        parents=[common],
+    )
+    remove_local.add_argument("name")
 
     # ADR-147 decision 6: the basemap providers and the local basemap, for headless use.
     maps = verbs.add_parser(
@@ -1666,6 +1681,8 @@ def _models(args: argparse.Namespace, ctx: _Context) -> int:
     in_conduit = [*_compose_of(directory), "exec", "-T"]
     code, out = ctx.capture([*in_conduit, "api", *engine_keys.KEY_PATH, "status"])
     states = engine_keys.parse_status(out) if code == 0 else None
+    if args.action in ("add", "remove"):
+        return _models_local(args, ctx, directory, out if code == 0 else None)
     if args.action is None:
         defaults = engine_keys.parse_defaults(out) if code == 0 else None
         print("\n".join(engine_keys.list_engines(models, states, defaults)))
@@ -1715,6 +1732,64 @@ def _models(args: argparse.Namespace, ctx: _Context) -> int:
         [*in_conduit, "api", *engine_keys.KEY_PATH, "remove", args.name, "--by", who],
     )
     print(f"The key for {label} is removed; {label} is not offered to analysts until one is set.")
+    return 0
+
+
+def _models_local(
+    args: argparse.Namespace, ctx: _Context, directory: Path, status: str | None
+) -> int:
+    """ADR-114 Amendment 51: `models add` and `models remove`. `models.local` is edited in its one
+    line (`local_models.with_local`), then the deployment is applied through `apply`'s own path
+    (`_apply_settings`), which pulls and verifies a new model and names it with its size; a removed
+    model's weights are deleted from the model server afterwards. Every refusal is in words, with
+    nothing changed and nothing run."""
+    name = args.name
+    text = ctx.config_path.read_text(encoding="utf-8")
+    config = yaml.safe_load(text) or {}
+    installed = local_models.listed(config)
+    always = local_models.always_installed(config)
+
+    def refused(words: str) -> int:
+        print(f"{words}; {local_models.NOTHING_CHANGED}", file=sys.stderr)
+        return 1
+
+    if args.action == "add":
+        if (refusal := local_models.refusal_to_add(name)) is not None:
+            return refused(refusal)
+        if name in installed or name in always.values():
+            print(f"{name} is already installed; {local_models.NOTHING_CHANGED}")
+            return 0
+        names = [*installed, name]
+    else:
+        if name == always["extraction"]:
+            return refused(f"{name} is the extraction model, which is always installed")
+        if name == always["ask"]:
+            return refused(f"{name} is Ask's model in osprey.yaml, which is always installed")
+        if name not in installed:
+            return refused(f"{name} is not in models.local")
+        if engine_keys.parse_ask_model(status or "") == name:
+            return refused(
+                f"Ask runs on {name}, chosen in Admin › Models: choose another model there first"
+            )
+        names = [n for n in installed if n != name]
+    try:
+        edited = local_models.with_local(text, names)
+    except local_models.ShapeNotEdited as shape:
+        print(str(shape), file=sys.stderr)
+        return 1
+    ctx.config_path.write_text(edited, encoding="utf-8")
+    if args.action == "add":
+        print(f"{local_models.size_words(name)} is added to models.local in {ctx.config_path}.")
+        return _apply_settings(ctx)
+    print(f"{name} is taken out of models.local in {ctx.config_path}.")
+    applied = _apply_settings(ctx)
+    if applied != 0:
+        return applied
+    ctx.step(
+        f"delete {name}'s weights from the model server",
+        [*_compose_of(directory), "exec", "-T", "ollama", "ollama", "rm", name],
+    )
+    print(f"{name} is removed from this deployment.")
     return 0
 
 
