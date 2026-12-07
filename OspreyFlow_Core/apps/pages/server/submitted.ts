@@ -229,9 +229,15 @@ async function submittedPost(req: Request, res: Response): Promise<void> {
     return;
   }
   const code = codeOf(reply);
-  if (reply.status === 404 || (reply.status === 403 && code === undefined)) return notFound(res);
-  if (reply.status === 403 && code === "right_required") return refusal(res, caseId, 403, W.needsVerifyRight);
-  if (reply.status === 403) return refusal(res, caseId, 403, W.needsEditor);
+  const detail = (reply.json as { detail?: unknown } | undefined)?.detail;
+  // The verify right, named; the case's Editor gate (`_authorize`: its 403 carries words, not a code), said as the level, as the
+  // pack pages say it, since the reader may already see the case. Any other 403 (investigate missing, a code none of the routes
+  // gives) and a 404: the page that is not there (the FC11 clearance's S1).
+  if (reply.status === 403 && code === "right_required" && (detail as { right?: unknown }).right === "verify_submitted") {
+    return refusal(res, caseId, 403, W.needsVerifyRight);
+  }
+  if (reply.status === 403 && typeof detail === "string") return refusal(res, caseId, 403, W.needsEditor);
+  if (reply.status === 404 || reply.status === 403) return notFound(res);
   if (reply.status === 422 && (code === "words_required" || code === "too_long")) {
     // The box kept, with the words typed: the row is read again for its label and its adder, as the person.
     const again = await ask(conduit, { path: v1("investigations", caseId, "submissions") });
