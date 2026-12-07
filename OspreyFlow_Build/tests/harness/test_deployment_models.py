@@ -384,14 +384,20 @@ def test_models_local_lists_the_installed_models() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["moondream:1.8b-v2-q4_K_M", "granite4:1b", "llama3.1:8b", "granite4:350m"]
+    ("name", "reason"),
+    [
+        ("moondream:1.8b-v2-q4_K_M", "cannot do ask or extraction"),
+        ("granite4:1b", "cannot do ask or extraction"),
+        ("llama3.1:8b", "is not in the model catalogue"),
+        ("granite4:350m", "is not in the model catalogue"),
+    ],
 )
-def test_a_local_model_off_the_catalogue_or_unfit_for_ask_is_refused(name: str) -> None:
-    """A vision model, the conformance model, an uncatalogued tag: none may be a local model for Ask. Refused
-    for that reason, named, not as an unknown key (rule 15: the plant fails by the branch it claims)."""
-    with pytest.raises(
-        ValidationError, match=r"not in the model catalogue|cannot do ask or extraction"
-    ):
+def test_a_local_model_off_the_catalogue_or_unfit_for_ask_is_refused(
+    name: str, reason: str
+) -> None:
+    """A vision model, the conformance model, an uncatalogued tag: none may be a local model for Ask,
+    each refused for its own reason (review2's S2; rule 15: the plant fails by the branch it claims)."""
+    with pytest.raises(ValidationError, match=reason):
         ModelsConfig(local=[name])
 
 

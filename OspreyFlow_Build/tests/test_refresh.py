@@ -272,6 +272,22 @@ def test_the_chosen_models_are_brought_up_to_date_and_no_secret_changes(repo: Pa
     assert run.calls[4][-1] == "litellm"
 
 
+def test_start_build_writes_the_installed_models_line_back(repo: Path) -> None:
+    """ADR-135 Amendment 17 (review2's S3): `refresh()` brings `OSPREY_LOCAL_MODELS` up to date from
+    `osprey.yaml`'s `models.local`, as it does the other model lines. A key it strips and never writes
+    back drops the line from every refreshed deployment, as this step's first build did."""
+    import yaml
+
+    out = _rendered(repo)
+    document = yaml.safe_load((out / "osprey.yaml").read_text(encoding="utf-8"))
+    document["models"]["local"] = ["granite4:small-h"]
+    (out / "osprey.yaml").write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    refresh.refresh(repo, run=Recorder(), register=Registrar())
+    env = (out / "deployment.env").read_text().splitlines()
+    # The file names its extraction model and not Ask's, so Ask runs on it (Amendment 16).
+    assert "OSPREY_LOCAL_MODELS=granite4:tiny-h,granite4:small-h" in env, env
+
+
 def test_a_newly_chosen_model_is_fetched_and_waited_on_before_anything_that_uses_it_starts(
     repo: Path,
 ) -> None:

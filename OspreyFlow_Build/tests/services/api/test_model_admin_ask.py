@@ -27,7 +27,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from adapters.model_litellm.stand_in import StandInGateway
+from adapters.model_litellm.stand_in import StandInGateway, StandInProvider
 from fastapi.testclient import TestClient
 from schemas.domain import Principal
 from services.api.app import app, get_principal
@@ -42,6 +42,7 @@ from services.api.model_admin import (
 from services.api.model_routing import RoutedModel, routes_from_env
 
 MASTER = "sk-stand-in-master"
+GOOD = "sk-good-provider-key-for-tests"
 ADMIN = Principal(
     id="admin-1", clearance="OFFICIAL", org_unit="u", roles=["osprey-admin"]
 )
@@ -66,8 +67,13 @@ class World:
         self.folder = tmp_path / "model-settings"
         self.audit = InMemoryModelAdminAudit()
         self.environ = ENVIRON if environ is None else environ
+        # A stand-in OpenAI that takes GOOD for the hosted engine's models (`test_model_admin_routes.py`'s).
         self.gateway = StandInGateway(
-            master_key=MASTER, salt_key="salt-one", providers={}
+            master_key=MASTER,
+            salt_key="salt-one",
+            providers={
+                "openai": StandInProvider(GOOD, frozenset({"gpt-x", "gpt-ask"}))
+            },
         )
         self.admin = self.make_admin()
 
@@ -142,18 +148,20 @@ def test_the_chosen_model_routes_ask_with_no_restart_and_is_kept(
 
 
 @pytest.mark.parametrize(
-    "model", ["granite4:1b", "qwen2.5:7b-instruct", "llama3.1:8b", ""]
+    "model",
+    ["granite4:1b", "qwen2.5:7b-instruct", "llama3.1:8b", ""],
+    ids=["the-conformance-model", "a-retired-name", "an-uncatalogued-tag", "empty"],
 )
 def test_a_model_not_installed_is_refused_with_nothing_changed(
     world: World, client: TestClient, model: str
 ) -> None:
+    """review2's S2: each case's status and reason pinned: 409, not installed, nothing changed."""
     answer = client.put("/v1/admin/models/ask", json={"model": model})
-    assert answer.status_code in (409, 422), answer.text
-    if answer.status_code == 409:
-        body = answer.json()["detail"]
-        assert (
-            body["error"] == "model_admin_refused" and "not installed" in body["detail"]
-        ), body
+    assert answer.status_code == 409, answer.text
+    body = answer.json()["detail"]
+    assert (
+        body["error"] == "model_admin_refused" and "is not installed" in body["detail"]
+    ), body
     assert world.ask_model() == MICRO
     assert client.get("/v1/admin/models").json()["ask"]["chosen"] is None
 
@@ -209,3 +217,155 @@ def test_the_choice_changes_neither_the_engine_nor_extraction(
     assert routes.locals["extraction"] == TINY
     # The view's local models stay the four shown roles until Admin › Models shows Ask (step 5).
     assert "ask" not in world.admin.view().local_models
+
+
+# --- review2's M1 of step 4: the engines' `ask` models and `defaults.ask`, through ModelAdmin ----------------
+# The twin of the defect above: `ModelAdmin.routes()` kept the shown roles alone, so a running Conduit
+# dropped `models.defaults.ask` and each engine's own `ask` model, and Ask followed extraction's hosted
+# engine even where `defaults.ask` said `local`. That is case material leaving against the setting.
+
+import json
+
+from schemas.domain import Handling
+from schemas.model import ExtractionRequest, ExtractionResult
+from services.api.datasets import Dataset, InMemoryDatasetStore
+
+EGRESS = InMemoryDatasetStore()
+EGRESS.add(
+    Dataset(id="open", name="open", owning_unit="u", created_by="seed", egress="any",  # type: ignore[arg-type]
+            created_at="2026-11-01T00:00:00Z")
+)  # fmt: skip
+
+
+def _hosted(
+    defaults: dict[str, str], *, keyless_gemini: bool = False
+) -> dict[str, str]:
+    """An `openai` engine with its own `ask` model, its key present, extraction's default on it, the
+    handling code `P` sendable: the render's own environment for `Installed.from_env`."""
+    engines = [{"name": "openai", "label": "OpenAI",
+                "roles": {"extraction": "gpt-x", "ask": "gpt-ask"}}]  # fmt: skip
+    if keyless_gemini:
+        engines.append(
+            {"name": "gemini", "label": "Gemini", "roles": {"ask": "gemini-flash"}}
+        )
+    return {
+        **ENVIRON,
+        "OSPREY_MODEL_ENGINES": json.dumps(engines),
+        "OSPREY_MODEL_KEY_PRESENT_OPENAI": "yes",
+        "OSPREY_MODEL_DEFAULTS": json.dumps(defaults),
+        "OSPREY_MODELS_LOCAL_ONLY": "false",
+        "OSPREY_SENDABLE_HANDLING_CODES": "P",
+    }
+
+
+class _Inner:
+    def __init__(self) -> None:
+        self.models: list[str] = []
+
+    async def extract(self, req: ExtractionRequest) -> ExtractionResult:
+        self.models.append(req.model)
+        return ExtractionResult(document_id=req.document_id, model=req.model, data={})
+
+
+async def _reached(world: World, role: str) -> str:
+    """The model a request for `role` reaches, through `RoutedModel` following `ModelAdmin`'s routes, as
+    `app.py` wires it, with sendable material from a dataset whose egress is `any`."""
+    inner = _Inner()
+    routed = RoutedModel(
+        inner,  # type: ignore[arg-type]
+        egress=EGRESS,
+        routes=routes_from_env(LOCAL_MODELS, world.environ),
+    )
+    routed.follow(world.admin.routes)
+    await routed.extract(
+        ExtractionRequest(
+            document_id="d", text="t", json_schema={}, model="asked:1", role=role,  # type: ignore[arg-type]
+            handling=Handling(classification="OFFICIAL", handling_code="P", owning_unit="u",
+                              originator="u"),
+            datasets=["open"],
+        )
+    )  # fmt: skip
+    return inner.models[0]
+
+
+async def test_defaults_ask_local_keeps_ask_local_with_extraction_on_a_provider(
+    tmp_path: Path,
+) -> None:
+    """review2's probe: extraction's material goes to the provider; Ask's, set `local`, does not."""
+    world = World(tmp_path, environ=_hosted({"extraction": "openai", "ask": "local"}))
+    assert (await _reached(world, "extraction")).endswith("gpt-x")
+    assert await _reached(world, "ask") == MICRO
+
+
+async def test_an_engines_own_ask_model_serves_ask(tmp_path: Path) -> None:
+    world = World(tmp_path, environ=_hosted({"extraction": "openai", "ask": "openai"}))
+    reached = await _reached(world, "ask")
+    assert reached.endswith("gpt-ask") and not reached.endswith("gpt-x"), reached
+
+
+async def test_a_defaults_ask_naming_a_keyless_engine_falls_back_to_local(
+    tmp_path: Path,
+) -> None:
+    """Never to another engine (Amendment 16 decision 2): extraction's `openai` is not Ask's."""
+    world = World(
+        tmp_path,
+        environ=_hosted({"extraction": "openai", "ask": "gemini"}, keyless_gemini=True),
+    )
+    assert await _reached(world, "ask") == MICRO
+
+
+def test_a_change_of_asks_default_engine_is_audited(tmp_path: Path) -> None:
+    """With `ask` routed, a change of its default is an egress change: audited as every other role's."""
+    world = World(tmp_path, environ=_hosted({"extraction": "openai", "ask": "local"}))
+    app.state.model_admin = world.admin
+    app.dependency_overrides[get_principal] = lambda: ADMIN
+    try:
+        answer = TestClient(app).put(
+            "/v1/admin/models/defaults",
+            json={"defaults": {"extraction": "openai", "ask": "openai"}},
+        )
+    finally:
+        app.dependency_overrides.clear()
+        app.state.model_admin = None
+    assert answer.status_code == 200, answer.text
+    changed = [e for e in world.audit.entries if e.action == "default_changed"]
+    assert changed and changed[-1].changes == {
+        "ask": {"from": "local", "to": "openai"}
+    }, changed
+
+
+async def test_the_choice_leaves_a_hosted_engine_as_it_was(tmp_path: Path) -> None:
+    """review2's S1: Ask's default engine follows extraction's hosted one (no `defaults.ask`). Choosing
+    Ask's local model changes neither that engine nor where sendable material goes."""
+    from pydantic import SecretStr
+
+    world = World(tmp_path, environ=_hosted({"extraction": "openai"}))
+    # The key entered in Admin › Models, as a deployment's administrator enters it (Amendment 2): a key
+    # only `deployment.env` declares is not recorded when the models file is first written, and reads
+    # as none from then on, whatever the change (reported, 7 December; not this amendment's).
+    await world.admin.set_key("admin-1", "openai", SecretStr(GOOD))
+    before = (world.admin.routes().default_for("ask"), await _reached(world, "ask"))
+    assert before[0] == "openai" and before[1].endswith("gpt-ask"), before
+    await world.admin.set_ask_model("admin-1", SMALL_H)
+    assert (
+        world.admin.routes().default_for("ask"),
+        await _reached(world, "ask"),
+    ) == before
+    assert (await _reached(world, "extraction")).endswith("gpt-x")
+
+
+async def test_the_choice_refuses_an_installed_model_the_catalogue_does_not_give_ask(
+    tmp_path: Path,
+) -> None:
+    """review2's S4: installed (the render's list names it) but not a model for Ask: refused, as the
+    settings refuse it, with nothing changed."""
+    from services.api.model_admin import ModelAdminRefused
+
+    world = World(
+        tmp_path,
+        environ={"OSPREY_LOCAL_MODELS": f"{TINY},{MICRO},moondream:1.8b-v2-q4_K_M"},
+    )
+    with pytest.raises(ModelAdminRefused, match="cannot do ask") as refused:
+        await world.admin.set_ask_model("admin-1", "moondream:1.8b-v2-q4_K_M")
+    assert refused.value.status == 409
+    assert world.ask_model() == MICRO
