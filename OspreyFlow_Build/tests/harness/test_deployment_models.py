@@ -186,7 +186,6 @@ def test_the_vision_and_embedding_settings_are_pulled_and_routed(
     step 2 may add), choosing it in `osprey.yaml` pulls and routes it, as the Conduit is told it; the
     default it replaces is neither pulled nor routed."""
     from harness import render as rendering
-
     from schemas import deployment
     from schemas.model_catalogue import ModelCatalogue, load_catalogue
 
@@ -222,7 +221,6 @@ def test_the_vision_and_embedding_settings_are_pulled_and_routed(
 def _catalogue_with_an_ask_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """A catalogue with a second model that may do `ask` alone, as R129's micro will be."""
     from harness import render as rendering
-
     from schemas import deployment
     from schemas.model_catalogue import ModelCatalogue, load_catalogue
 
