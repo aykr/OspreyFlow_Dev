@@ -65,6 +65,7 @@ import type { Selected } from "./liveInspector.js";
 import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
 import type { LiveRoute } from "./livePaths.js";
 import { GRAPH_MAP_WORDS, playOnGraphMapHref, playable } from "../../server/views/batch7GraphMapWords.js";
+import { FROM_GRAPH_WORDS, evidenceChooseHref, placeHref } from "../../server/views/boardsFromGraphWords.js";
 
 interface PageData {
   page: string;
@@ -78,6 +79,8 @@ interface PageData {
   words: LiveWords & { canvasLabel: string; connecting: string; noName: string; showBelow?: string; showBelowSays?: string };
   /** The R54 fixes' review (N2): whether the reader holds the right to investigate, as the page read it; absent when it could not. */
   investigates?: boolean;
+  /** FC9 (R94 (2)): whether the reader holds the rights a board's writes need (`submit_data`, `investigate`); absent when not read. */
+  submits?: boolean;
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). */
@@ -291,7 +294,7 @@ function start(): void {
     // The item's own entries: the pathfinder (GG4g2), the suppression mark (GG2g4), Set picture… (GG2h1), then why its group is shown as one (GG4i3), last.
     // Batch 7 (R32, R62): *Play on the map* on a vehicle or a person heads them, so the entries that were there keep their places from the end and
     // End still reaches the last of them (spec 02 §3.1d; `keyboard/live-graph.spec.ts` LM5, LF1; `keyboard/graph-map-switch.spec.ts` GS3).
-    nodeItems: (id) => [...playItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
+    nodeItems: (id) => [...playItems(id), ...boardItems(id), ...pathItems(id), ...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -308,6 +311,15 @@ function start(): void {
     if (typeof item?.type !== "string" || !playable(item.type) || isDrawn(item as never)) return [];
     return [{ says: GRAPH_MAP_WORDS.playOnMap, act: () => window.location.assign(playOnGraphMapHref(caseOfPage, id)) }];
   };
+  /** FC9 (R94 (2)): *Add to a board* and *Attach evidence…*, to a holder of Submit data, each the chooser's plain address for the item;
+   * the routes decide all the same. */
+  const boardItems = (id: string): { says: string; act: () => void }[] =>
+    data.submits === true
+      ? [
+          { says: FROM_GRAPH_WORDS.addToBoard, act: () => window.location.assign(placeHref(caseOfPage, id)) },
+          { says: FROM_GRAPH_WORDS.attachEvidence, act: () => window.location.assign(evidenceChooseHref(caseOfPage, id)) },
+        ]
+      : [];
   // GG2g1: links hidden for this reader alone (Delete on a link L reached), shown again by Show hidden links; nothing is sent.
   const hiddenLinks = new Set<string>();
   const showHidden = region.querySelector<HTMLButtonElement>('button[data-action="show-hidden-links"]');

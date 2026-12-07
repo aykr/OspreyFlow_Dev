@@ -388,7 +388,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), investigates });
   const toolsSay = investigates === true ? undefined : investigates === false ? LIVE_WORDS.toolsNeedRight : LIVE_WORDS.toolsUnread;
   // N2: the module is told whether the reader holds the right, which the expansion's routes need (absent when it could not be read).
-  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }) }).replace(/</g, "\\u003c");
+  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object), ...(investigates === undefined ? {} : { investigates }), ...(Array.isArray(held) ? { submits: held.includes("submit_data") && held.includes("investigate") } : {}) }).replace(/</g, "\\u003c");
   const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
   // Batch 7 (R68): the Graph | Map switch; (R32, R62) an item open in the inspector offers to play it on the graph's map. The page does
   // not read the item's type here: the map says when it is not one of the graph's vehicles or people.
