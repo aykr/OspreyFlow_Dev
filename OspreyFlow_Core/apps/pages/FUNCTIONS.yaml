@@ -524,7 +524,7 @@ functions:
     name: "Status bar (dimmed count, withheld sentence) and classification strip"
     where: "apps/workspace/src/statusbar/ (71); apps/workspace/src/shell/ClassificationStrip.tsx (38, already in the shell count); GOV.UK strip apps/pages/server/markingStrip.ts, apps/pages/tree-govuk/layout.njk"
     slice: "none named; SB2; SB1"
-    scenario: "A3, SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8, SB9, SB10, SB11, SB12, SB13, SB14, SB15"
+    scenario: "A3, SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8, SB9, SB14"
     route: "/help"
     status: "owner to rule"
   # A function, built as PL8 (the owner, 20 November 2026): not an exception, whatever Amendment 1's earlier wording said.

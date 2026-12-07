@@ -48,8 +48,11 @@ TESTS = {
 SECTION = "## Scenario SB"
 BEFORE = "## Scenario FR"
 ROW = "status-bar"
-#: SB2's rows (SB1 to SB9), then SB1's (SB10 to SB15).
-SB2_IDS = [f"SB{n}" for n in range(1, 16)]
+#: SB10 to SB13 and SB15, the page cases of `/packs/trends`, are retired with the report packs (the owner's ruling R124, ADR-113
+#: Amendment 6); the other ids keep their numbers.
+RETIRED = {"SB10", "SB11", "SB12", "SB13", "SB15"}
+#: SB2's rows (SB1 to SB9), then SB1's (SB14), the retired left out.
+SB2_IDS = [f"SB{n}" for n in range(1, 16) if f"SB{n}" not in RETIRED]
 TITLE_TS = re.compile(r"""\bit\(\s*(?:"|')(SB\d+)\b""")
 TITLE_PY = re.compile(r"^def test_(sb\d+)_", re.M)
 CITE = re.compile(r"`([^`]+\.[a-z]+)` \"([^\"]+)\"")
@@ -101,6 +104,7 @@ def scenario_problems(spec: str, tests: dict[str, str]) -> list[str]:
     if not rows:
         return ["spec/08 has no Scenario SB table"]
     problems = [f"{missing} has no row in Scenario SB" for missing in SB2_IDS if missing not in rows]
+    problems += [f"{sb} is retired (R124) and has a row in Scenario SB" for sb in sorted(RETIRED & set(rows))]
     named = named_in_tests(tests)
     for sb, cells in rows.items():
         test_file = cells[2].strip("`")
@@ -137,6 +141,7 @@ def row_problems(functions: str) -> list[str]:
         return [f"FUNCTIONS.yaml has no {ROW} row"]
     ids = [one.strip() for one in str(row.get("scenario", "")).split(",") if one.strip()]
     problems = [f"the {ROW} row does not name {missing}" for missing in ["A3", *SB2_IDS] if missing not in ids]
+    problems += [f"the {ROW} row names {sb}, which is retired (R124)" for sb in sorted(RETIRED & set(ids))]
     if row.get("route", "") != "/help":
         problems.append(f"the {ROW} row's route is {row.get('route')!r}: the owner's P7 (a) names /help")
     return problems
@@ -196,9 +201,16 @@ def test_each_check_is_red() -> None:
     moved = spec.replace('`harness/site.py` "The marking a surface', '`harness/site.py` "The marking any surface', 1)
     assert any("SB7 cites words not in harness/site.py" in p for p in citation_problems(moved, _source))
     functions = read(FUNCTIONS)
-    dropped = re.sub(r'scenario: "A3, SB1, [^"]*SB15"', 'scenario: "SB1"', functions, count=1)
+    dropped = re.sub(r'scenario: "A3, SB1, [^"]*SB14"', 'scenario: "SB1"', functions, count=1)
     assert dropped != functions
     assert "the status-bar row does not name A3" in row_problems(dropped)
+    # A retired id put back, in the table and in the row, the shapes each takes at its own place.
+    back = spec.replace("| SB14 |", "| SB12 | A count sent beside the flag is printed nowhere. | `x.ts` \"y\" | `withheld.test.ts` | GOV.UK |\n| SB14 |", 1)
+    assert back != spec
+    assert "SB12 is retired (R124) and has a row in Scenario SB" in scenario_problems(back, tests)
+    named_back = functions.replace(', SB14"', ', SB14, SB15"', 1)
+    assert named_back != functions
+    assert "the status-bar row names SB15, which is retired (R124)" in row_problems(named_back)
     unrouted = re.sub(r'(- id: status-bar\n(?:    .*\n)*?    route: )"/help"', r'\1""', functions, count=1)
     assert unrouted != functions
     assert any("route is ''" in p for p in row_problems(unrouted))
