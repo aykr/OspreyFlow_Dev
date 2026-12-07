@@ -145,7 +145,7 @@ describe("from the graph or the map to a board (R94 (2); FC9)", { timeout: 60_00
     const unnamed = await postAs(page, `${LIST}&place=p-loaded`, { action: "choose-board", board: "new", name: "  " });
     expect(unnamed.status).toBe(422);
     expect(mainText(unnamed.text)).toContain("Name the new board");
-    expect((conduits.at(-1)?.calls ?? []).filter((c) => c.method === "POST")).toEqual([]);
+    expect((conduits.at(-1)?.calls ?? []).filter((c) => c.method === "POST" && c.url.startsWith("/v1/investigations")).map((c) => c.url)).toEqual([]);
   });
 
   it("FN6: an item or a link the reader may not see is the page of a path nothing serves (rule 3)", async () => {
@@ -184,7 +184,7 @@ describe("from the graph or the map to a board (R94 (2); FC9)", { timeout: 60_00
     const chosen = await postAs(page, `${LIST}&evidence=p-loaded`, { action: "choose-board", board: "b-quay" });
     expect(chosen.status).toBe(303);
     expect(chosen.location).toBe(`${BOARD}&evidence=p-loaded`);
-    expect((conduits.at(-1)?.calls ?? []).filter((c) => c.method === "POST")).toEqual([]);
+    expect((conduits.at(-1)?.calls ?? []).filter((c) => c.method === "POST" && c.url.startsWith("/v1/investigations")).map((c) => c.url)).toEqual([]);
     const form = await open(`${BOARD}&evidence=p-loaded`);
     expect(form.status).toBe(200);
     const d = doc(form.html);

@@ -486,7 +486,7 @@ function edgeOf(body: unknown): EdgeRead | undefined {
   return { id, type, source, target, marking, drawn: read.drawn };
 }
 
-interface BoardRead {
+export interface BoardRead {
   id: string;
   name: string;
   createdBy: string;
@@ -575,6 +575,13 @@ export interface BoardRow {
 export type ListView = { kind: "empty"; toCase: string } | { kind: "table"; rows: BoardRow[]; toCase: string };
 
 /** A case's boards as the page draws them, or `undefined` when the body is not the route's for this case (said as a failure). */
+/** The case's boards as the list route sends them, each read strictly, in the order sent; `undefined` when the body is not such a list
+ * (FC9's chooser keeps the person's own). */
+export function boardRowsOf(caseId: string, body: unknown): BoardRead[] | undefined {
+  const boards = each(body, (row) => boardOf(row, caseId));
+  return boards === undefined || !distinct(boards.map((b) => b.id)) ? undefined : boards;
+}
+
 export function listView(caseId: string, body: unknown): ListView | undefined {
   const boards = each(body, (row) => boardOf(row, caseId));
   if (boards === undefined || !distinct(boards.map((b) => b.id))) return undefined;

@@ -3,7 +3,8 @@
     the view's kind, each a template of its own on the pack's components:
       - `boards/list.njk`     the case's boards: the table, or that there is none; the new-board form; the delete's banner
       - `boards/board.njk`    one board: its picture (`board-picture.njk`), its tables, its suggestions, its promotions, drawing's links
-      - `boards/forms.njk`    the drawing form (an item, a link, a change) and a drawn item's picture page
+      - `boards/forms.njk`    the drawing form (an item, a link, a change), a drawn item's picture page, and FC9's choice of a board
+                              and its evidence form
       - `boards/pages.njk`    the confirmations, the choice of type, the new-board form's problems, and the refusals
     The words are `server/views/boardsWords.ts`'s. A form is drawn only where the handler offers its write, each a POST with this
     session's anti-forgery token. -#}
@@ -13,7 +14,7 @@
 {% include "boards/list.njk" %}
 {% elif view.kind == "board" %}
 {% include "boards/board.njk" %}
-{% elif view.kind == "draw-form" or view.kind == "picture" %}
+{% elif view.kind == "draw-form" or view.kind == "picture" or view.kind == "choose-board" or view.kind == "evidence" %}
 {% include "boards/forms.njk" %}
 {% else %}
 {% include "boards/pages.njk" %}

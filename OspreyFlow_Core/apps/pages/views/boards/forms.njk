@@ -68,4 +68,33 @@
 {% endif %}
 <p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
+{#- FC9 (R94 (2)): from the graph or the map, which of the person's own boards (the one opened last first), or a new one named. -#}
+{% elif view.kind == "choose-board" %}
+{% if view.errors.length %}{{ errorSummary({ errors: view.errors, title: words.errorTitle }) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<p>{{ view.hint }}</p>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="choose-board">
+{% if view.only %}<input type="hidden" name="board" value="new">
+{% else %}{% set items = [] %}{% for b in view.boards %}{% set items = (items.push({ value: b.value, text: b.text, checked: b.checked }), items) %}{% endfor %}{{ radios({ name: "board", id: "choose-board", legend: fromGraphWords.boardLegend, items: items, error: view.boardError }) }}
+{% endif %}{{ textField({ name: "name", id: "choose-name", label: fromGraphWords.newBoardName, value: view.name.value, error: view.name.error }) }}
+{{ button({ text: view.button }) }}
+</form>
+<p><a href="{{ view.back }}">{{ words.listTitle }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{#- FC9: the evidence form, on the chosen board: the file, what it shows, its marking and its grade (multipart, no script). -#}
+{% elif view.kind == "evidence" %}
+{% if view.errors.length %}{{ errorSummary({ errors: view.errors, title: words.errorTitle }) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<p>{{ view.hint }}</p>
+<form method="post" action="{{ view.here }}" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="attach-evidence">
+{{ fileUpload({ name: "file", id: "evidence-file", label: fromGraphWords.fileLabel, hint: fromGraphWords.fileHint, error: view.fileError }) }}
+{% for f in view.fields %}{{ drawField(f) }}{% endfor %}
+{{ button({ text: fromGraphWords.attachButton }) }}
+</form>
+<p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
 {% endif %}

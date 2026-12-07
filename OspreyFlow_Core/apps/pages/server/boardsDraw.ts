@@ -124,14 +124,14 @@ interface Option {
   text: string;
   selected: boolean;
 }
-type Field =
+export type Field =
   | { kind: "text"; id: string; name: string; label: string; value: string; error: string | undefined }
   | { kind: "textarea"; id: string; name: string; label: string; hint: string; value: string; error: string | undefined }
   | { kind: "select"; id: string; name: string; label: string; options: Option[]; error: string | undefined }
   | { kind: "radios"; id: string; name: string; legend: string; options: { id: string; value: string; checked: boolean }[]; error: string | undefined }
   | { kind: "grades"; legend: string; error: string | undefined; selects: { id: string; name: string; label: string; options: Option[] }[] };
 
-interface Problem {
+export interface Problem {
   /** The field the problem is about: its id is the summary's link. */
   field: string;
   text: string;
@@ -150,11 +150,11 @@ export interface DrawForm {
   errors: { href: string; text: string }[];
 }
 
-type Kept = Record<string, string | undefined>;
+export type Kept = Record<string, string | undefined>;
 const PARTS = ["source", "intelligence", "handling"] as const;
 
 /** The assertion's fields (decision 4): what it is called, its marking, its grade and its source note, each with its own problem. */
-function assertedFields(prefix: string, draw: DrawView, kept: Kept, markings: string[], problems: Problem[], labelText: string, noteHint: string): Field[] {
+export function assertedFields(prefix: string, draw: DrawView, kept: Kept, markings: string[], problems: Problem[], labelText: string, noteHint: string): Field[] {
   const grades = draw.grades;
   const said = (field: string): string | undefined => problems.find((p) => p.field === field)?.text;
   return [

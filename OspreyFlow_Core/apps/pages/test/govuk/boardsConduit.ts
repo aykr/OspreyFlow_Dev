@@ -1231,6 +1231,25 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
       audits.push({ action: "attach_evidence", board_id: board.id });
       return send(201, { document_id: document, edge_id: `mentioned-${evidenced}`, document_item_id: `i-evidence-doc-${evidenced}`, link_item_id: `i-evidence-link-${evidenced}` });
     }
+    // A link's ends (`link_ends_route`, `investigate`, as `visible_link_end_types` judges it): one above the reader, one with an end above
+    // the reader, and one not in the case all answer 404 `link_not_found`, alike.
+    const endsRead = /^\/v1\/investigations\/([^/]+)\/links\/([^/]+)\/ends$/.exec(path);
+    if (endsRead) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const found = options.cases.find((c) => c.id === endsRead[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      const visible = (id: string): Item | undefined => options.items.find((i) => i.id === id && i.withdrawn !== true && clears(reader, i.marking));
+      const link = options.links.find((l) => l.id === endsRead[2] && l.withdrawn !== true && clears(reader, l.marking));
+      const [from, to] = link === undefined ? [undefined, undefined] : [visible(link.source), visible(link.target)];
+      if (link === undefined || from === undefined || to === undefined) return send(404, { error: "link_not_found" });
+      return send(200, { link_id: link.id, from_type: from.type, to_type: to.type });
+    }
     // The item's own read, for a page that names it (`item_documents_route`, `investigate`): one the reader may not see, or not there, is
     // the router's plain 404.
     const itemRead = /^\/v1\/investigations\/([^/]+)\/nodes\/([^/]+)\/documents$/.exec(path);
