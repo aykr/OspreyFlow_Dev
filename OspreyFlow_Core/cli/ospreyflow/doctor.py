@@ -88,11 +88,11 @@ def smaller_extraction_model() -> str:
     return str(_catalogue()["defaults"]["extraction"])
 
 
-def min_gpu_memory_gib(model: str) -> int | None:
-    """Decision 4: the GPU memory `model` asks for, the catalogue's `needs_gpu_gb`; below it, a
-    warning naming the smaller model. For the 14b, 14 GiB as measured on the first server, 4
-    November 2026: at 32k context with its KV cache at q8_0 it used 12.0 GiB of the GPU
-    (`nvidia-smi`), and Ollama reported 14 GB."""
+def min_gpu_memory_gb(model: str) -> int | None:
+    """Decision 4: the GPU memory `model` asks for, in GB as a card is sold, the catalogue's
+    `needs_gpu_gb`; below it, a warning naming the smaller model. R129: small-h asks for 24 GB, and
+    tiny-h, the default with a GPU and without one, for none. (The 14b of earlier releases asked
+    for 14 GiB, measured on the first server on 4 November 2026.)"""
     entry = next((m for m in _catalogue()["models"] if m["name"] == model), None)
     needs = entry.get("needs_gpu_gb") if entry else None
     return int(needs) if needs else None
@@ -136,8 +136,8 @@ def __getattr__(name: str) -> object:
         return gpu_extraction_model()
     if name == "SMALLER_EXTRACTION_MODEL":
         return smaller_extraction_model()
-    if name == "MIN_GPU_MEMORY_GIB":
-        return min_gpu_memory_gib(gpu_extraction_model())
+    if name == "MIN_GPU_MEMORY_GB":
+        return min_gpu_memory_gb(gpu_extraction_model())
     raise AttributeError(name)
 
 
@@ -951,9 +951,10 @@ def _build_tools(probes: Probes, mode: str, cloud: str | None) -> list[Check]:
 def gpu_checks(probes: Probes, plan: GpuPlan) -> list[Check]:
     """ADR-135 Amendment 1 decision 4: before anything starts on the GPU — a Linux machine; the
     NVIDIA driver (`nvidia-smi` answers, and names the GPU and its memory); Docker able to run a
-    container on it (the Container Toolkit's `nvidia` runtime, or a CDI device); and, for the 14b,
-    14 GiB of GPU memory, below which it is a warning naming the 7b. OspreyFlow installs neither the
-    driver nor the toolkit."""
+    container on it (the Container Toolkit's `nvidia` runtime, or a CDI device); and, for a model
+    the catalogue marks with `needs_gpu_gb` (R129: small-h, 24 GB), that much GPU memory, below
+    which it is a warning naming the catalogue's default. OspreyFlow installs neither the driver
+    nor the toolkit."""
     system = probes.system()
     if system != "Linux":
         name = _SYSTEMS.get(system, system)
@@ -1006,9 +1007,9 @@ def gpu_checks(probes: Probes, plan: GpuPlan) -> list[Check]:
         return checks
     try:
         # The model the GPU will run, default or named: its catalogued need, where it has one (R129:
-        # small-h needs 24 GiB; tiny-h, the default, asks for no check).
+        # small-h needs 24 GB; tiny-h, the default, asks for no check).
         gpu_model = plan.extraction
-        needs = min_gpu_memory_gib(gpu_model)
+        needs = min_gpu_memory_gb(gpu_model)
         smaller = smaller_extraction_model()
     except CatalogueUnreadable as exc:
         checks.append(Check("gpu-memory", False, str(exc)))

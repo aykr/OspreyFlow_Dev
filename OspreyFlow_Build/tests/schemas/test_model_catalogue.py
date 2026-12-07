@@ -197,7 +197,7 @@ def test_doctor_reads_the_gpu_model_its_memory_and_the_smaller_model_from_the_ca
     assert doctor.GPU_EXTRACTION_MODEL == gpu
     assert doctor.SMALLER_EXTRACTION_MODEL == catalogue.defaults["extraction"]
     entry = catalogue.get(gpu)
-    assert entry is not None and doctor.MIN_GPU_MEMORY_GIB == entry.needs_gpu_gb
+    assert entry is not None and doctor.MIN_GPU_MEMORY_GB == entry.needs_gpu_gb
     source = Path(doctor.__file__).read_text(encoding="utf-8")
     literals = {
         n.value
