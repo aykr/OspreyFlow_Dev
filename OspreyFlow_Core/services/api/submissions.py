@@ -42,7 +42,8 @@ from schemas.domain import Handling, Principal
 from .handling_sql import viewable_handlings_sql
 
 SubmissionStateName = Literal["added", "verified", "merged"]
-SubmissionAction = Literal["added", "verified", "rejected", "merged"]
+#: `merge_given_back`: a merge's claim given back because its load failed (FC11).
+SubmissionAction = Literal["added", "verified", "rejected", "merged", "merge_given_back"]
 #: What a submission's id names (B6's FC8 part 2 question, B3's answer (a), 6 December 2026): a
 #: graph element drawn on a board, or a case's link type proposal (`LinkTypeService`). Both are
 #: filtered in the store's query by the handlings they rest on (a proposal resting on nothing gives
@@ -222,6 +223,7 @@ class SubmissionStore(Protocol):
     ) -> Submission: ...
     async def reject(self, item_id: str, *, by: str, reason: str) -> Submission: ...
     async def merge(self, item_id: str, *, by: str) -> Submission: ...
+    async def merge_given_back(self, item_id: str, *, by: str, words: str) -> bool: ...
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int: ...
     async def sent_back(self, item_id: str, *, by: str, words: str) -> bool: ...
     async def of_case(
@@ -397,6 +399,19 @@ class InMemorySubmissionStore:
         self._record(item_id, "merged", by, now)
         return done
 
+    async def merge_given_back(self, item_id: str, *, by: str, words: str) -> bool:
+        """FC11: a merge claims each item (`merge`) before its load commits; a load that fails gives
+        each claim back, *Verified* again with its verification kept, said in its history. Only a
+        claim `by` made: never another merger's, a promotion's, or an item not merged. Whether it
+        moved."""
+        held = self.items.get(item_id)
+        if held is None or held.state != "merged" or held.merged_by != by:
+            return False
+        now = datetime.now(UTC)
+        self.items[item_id] = replace(held, state="verified", merged_by=None, merged_at=None)
+        self._record(item_id, "merge_given_back", by, now, words)
+        return True
+
     async def sent_back(self, item_id: str, *, by: str, words: str) -> bool:
         """An edit by its adder that a verification landed under (the FS1 recheck, S-B): a
         *Verified* item goes back to *Added*, its verification cleared, said in its history as a
@@ -521,11 +536,17 @@ CREATE INDEX IF NOT EXISTS submission_states_queue ON submission_states (dataset
 CREATE TABLE IF NOT EXISTS submission_events (
     id BIGSERIAL PRIMARY KEY,
     item_id TEXT NOT NULL REFERENCES submission_states (item_id),
-    action TEXT NOT NULL CHECK (action IN ('added', 'verified', 'rejected', 'merged')),
+    action TEXT NOT NULL CHECK (
+        action IN ('added', 'verified', 'rejected', 'merged', 'merge_given_back')
+    ),
     by_account TEXT NOT NULL,
     at TIMESTAMPTZ NOT NULL,
     words TEXT
 );
+-- FC11: a table made before the merge gains its one new action, a claim given back.
+ALTER TABLE submission_events DROP CONSTRAINT IF EXISTS submission_events_action_check;
+ALTER TABLE submission_events ADD CONSTRAINT submission_events_action_check
+    CHECK (action IN ('added', 'verified', 'rejected', 'merged', 'merge_given_back'));
 CREATE INDEX IF NOT EXISTS submission_events_by_item ON submission_events (item_id, id);
 """
 
@@ -829,6 +850,22 @@ class PostgresSubmissionStore:
             if moved is None:
                 return False
             await self._record(conn, item_id, "rejected", by, now, words)
+        return True
+
+    async def merge_given_back(self, item_id: str, *, by: str, words: str) -> bool:
+        """As the in-memory store's, in one transaction: only from *Merged* by `by`."""
+        now = datetime.now(UTC)
+        async with self._pool.acquire() as conn, conn.transaction():
+            moved = await conn.fetchval(
+                "UPDATE submission_states SET state = 'verified', merged_by = NULL, "
+                "merged_at = NULL WHERE item_id = $1 AND state = 'merged' AND merged_by = $2 "
+                "RETURNING item_id",
+                item_id,
+                by,
+            )
+            if moved is None:
+                return False
+            await self._record(conn, item_id, "merge_given_back", by, now, words)
         return True
 
     async def promoted(self, item_ids: Sequence[str], *, by: str, promotion_id: str) -> int:

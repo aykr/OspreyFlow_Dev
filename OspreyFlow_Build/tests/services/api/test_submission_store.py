@@ -249,6 +249,33 @@ async def test_a_merge_s_claim_is_given_back_when_its_load_fails(store: Submissi
     assert (await store.merge("i-1", by=MERGER)).state == "merged"
 
 
+@pytest.mark.store
+async def test_a_table_made_before_the_merge_takes_a_claim_given_back(dsn: str) -> None:
+    """FC11: a deployment's events table made before the merge checks the four old actions alone;
+    its next start widens the check, so a claim given back is recorded there too (not only in a
+    table made fresh, whose `CREATE` already names it)."""
+    first = await PostgresSubmissionStore.connect(dsn)
+    await first.close()
+    old = await asyncpg.connect(dsn)
+    try:
+        await old.execute(
+            "ALTER TABLE submission_events DROP CONSTRAINT submission_events_action_check; "
+            "ALTER TABLE submission_events ADD CONSTRAINT submission_events_action_check "
+            "CHECK (action IN ('added', 'verified', 'rejected', 'merged'))"
+        )
+    finally:
+        await old.close()
+    store = await PostgresSubmissionStore.connect(dsn)
+    try:
+        await _added(store)
+        await store.verify("i-1", by=VERIFIER, comment="Checked")
+        await store.merge("i-1", by=MERGER)
+        assert await store.merge_given_back("i-1", by=MERGER, words="The load failed")
+        assert (await store.history("i-1"))[-1].action == "merge_given_back"
+    finally:
+        await store.close()
+
+
 async def test_two_people_at_once_one_wins(store: SubmissionStore) -> None:
     await _added(store)
     await store.verify("i-1", by=VERIFIER, comment="Checked")
