@@ -194,7 +194,7 @@ def test_a_naming_file_removed_from_a_real_row_is_flagged(
     )
 
 
-@pytest.mark.parametrize("row_id", ["W1", "F1", "M2", "B3"])
+@pytest.mark.parametrize("row_id", ["W4", "F1", "M2", "B3"])
 def test_a_row_of_each_kind_loses_a_naming_file_and_is_flagged(
     real_rows: list[dict[str, Any]], row_id: str
 ) -> None:

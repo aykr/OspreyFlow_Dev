@@ -9,12 +9,12 @@ What a mistake would do, and the case that catches it:
 - a misspelt GPU silently meaning none — `test_a_gpu_other_than_nvidia_is_refused`;
 - the GPU given to a service other than `ollama`, or to none —
   `test_with_nvidia_the_ollama_service_alone_reserves_every_gpu`;
-- the 14b default overriding a model the administrator named, or reaching a deployment without a
-  GPU — `test_the_extraction_model_is_the_14b_on_a_gpu_unless_one_is_named`;
+- the GPU's default overriding a model the administrator named (R129: the GPU's extraction default
+  is tiny-h, as without one) — `test_on_a_gpu_the_extraction_model_is_the_gpu_default_unless_named`;
 - the pull, the routing table and the Conduit's model disagreeing on a GPU, so the Conduit asks for
-  a model nobody pulled — `test_the_pull_the_route_and_the_conduit_all_take_the_14b_on_a_gpu`,
+  a model nobody pulled — `test_the_pull_the_route_and_the_conduit_all_take_the_chosen_model`,
   and the same through `start --build`'s own update of them,
-  `test_start_build_brings_the_14b_to_a_gpu_deployment`;
+  `test_start_build_brings_a_named_model_to_a_gpu_deployment`;
 - a deployment without a GPU rendered differently from before —
   `test_gpu_none_renders_byte_for_byte_as_no_setting`;
 - the 14b at 32k context left 15%/85% split between CPU and GPU because its KV cache is held at
@@ -139,19 +139,20 @@ def _named(extraction: str, gpu: str = "nvidia") -> OspreyConfig:
     )
 
 
-def test_the_extraction_model_is_the_14b_on_a_gpu_unless_one_is_named() -> None:
-    assert OspreyConfig().extraction_model == "qwen2.5:7b-instruct"
-    assert _with_gpu({}).extraction_model == "qwen2.5:14b-instruct"
-    # Named, it always wins — the 7b on a GPU, and the 14b without one.
-    assert _named("qwen2.5:7b-instruct").extraction_model == "qwen2.5:7b-instruct"
-    assert _named("qwen2.5:14b-instruct", "none").extraction_model == "qwen2.5:14b-instruct"
+def test_on_a_gpu_the_extraction_model_is_the_gpu_default_unless_named() -> None:
+    # R129: tiny-h with a GPU and without one; small-h (24 GB) is never a default.
+    assert OspreyConfig().extraction_model == "granite4:tiny-h"
+    assert _with_gpu({}).extraction_model == "granite4:tiny-h"
+    # Named, it always wins — micro on a GPU, and small-h without one.
+    assert _named("granite4:micro").extraction_model == "granite4:micro"
+    assert _named("granite4:small-h", "none").extraction_model == "granite4:small-h"
 
 
-def test_the_pull_the_route_and_the_conduit_all_take_the_14b_on_a_gpu() -> None:
+def test_the_pull_the_route_and_the_conduit_all_take_the_chosen_model() -> None:
     for config, model in (
-        (_with_gpu({}), "qwen2.5:14b-instruct"),
-        (OspreyConfig(), "qwen2.5:7b-instruct"),
-        (_named("qwen2.5:7b-instruct"), "qwen2.5:7b-instruct"),
+        (_with_gpu({}), "granite4:tiny-h"),
+        (OspreyConfig(), "granite4:tiny-h"),
+        (_named("granite4:small-h"), "granite4:small-h"),
     ):
         assert f"pull_and_verify {model} {EXTRACTION_MODELS[model]}\n" in (
             render_ollama_pull_script(config)
@@ -163,7 +164,7 @@ def test_the_pull_the_route_and_the_conduit_all_take_the_14b_on_a_gpu() -> None:
         }
         assert routes[model]["model"] == f"ollama_chat/{model}"
         assert routes[model]["num_ctx"] == 32768
-        other = ({"qwen2.5:7b-instruct", "qwen2.5:14b-instruct"} - {model}).pop()
+        other = ({"granite4:tiny-h", "granite4:small-h"} - {model}).pop()
         assert other not in routes
         assert f"OSPREY_EXTRACTION_MODEL={model}\n" in _artefacts(config)["deployment.env"]
 
@@ -175,22 +176,24 @@ def test_gpu_none_renders_byte_for_byte_as_no_setting() -> None:
         assert none == unset
 
 
-def test_start_build_brings_the_14b_to_a_gpu_deployment(tmp_path: Path) -> None:
+def test_start_build_brings_a_named_model_to_a_gpu_deployment(tmp_path: Path) -> None:
     """`ospreyflow start --build` updates the model parts of the rendered files from the rendered
-    `osprey.yaml` (`scripts/refresh.py`); on a GPU, with no model named, they take the 14b."""
+    `osprey.yaml` (`scripts/refresh.py`); on a GPU, with small-h named, they take small-h."""
     from scripts import refresh
 
     rendered = _artefacts(OspreyConfig())
     for name in ("compose.yaml", "deployment.env"):
         (tmp_path / name).write_text(rendered[name], encoding="utf-8")
     (tmp_path / "litellm.yaml").write_text(render_litellm_config(OspreyConfig()), encoding="utf-8")
-    (tmp_path / "osprey.yaml").write_text("resources:\n  gpu: nvidia\n", encoding="utf-8")
+    (tmp_path / "osprey.yaml").write_text(
+        "models:\n  extraction: granite4:small-h\nresources:\n  gpu: nvidia\n", encoding="utf-8"
+    )
     assert refresh._models_up_to_date(tmp_path)  # the routing table changed
     env = (tmp_path / "deployment.env").read_text(encoding="utf-8")
-    assert "OSPREY_EXTRACTION_MODEL=qwen2.5:14b-instruct\n" in env
+    assert "OSPREY_EXTRACTION_MODEL=granite4:small-h\n" in env
     services = yaml.safe_load((tmp_path / "compose.yaml").read_text(encoding="utf-8"))["services"]
-    assert "pull_and_verify qwen2.5:14b-instruct " in services["ollama-models"]["command"][0]
-    assert "qwen2.5:14b-instruct" in (tmp_path / "litellm.yaml").read_text(encoding="utf-8")
+    assert "pull_and_verify granite4:small-h " in services["ollama-models"]["command"][0]
+    assert "granite4:small-h" in (tmp_path / "litellm.yaml").read_text(encoding="utf-8")
 
 
 def test_on_a_gpu_the_model_stays_loaded() -> None:

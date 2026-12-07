@@ -1172,7 +1172,7 @@ def test_the_rendered_model_pull_matches_the_developer_stacks() -> None:
 
     # The pull is worthless without somewhere to keep it: without a volume the ~2.2GB is fetched
     # again on every `up`.
-    for model in ("qwen2.5:0.5b-instruct", "all-minilm:22m-l6-v2-fp16", "moondream:1.8b-v2-q4_K_M"):
+    for model in ("granite4:1b", "all-minilm:22m-l6-v2-fp16", "moondream:1.8b-v2-q4_K_M"):
         assert model in _OLLAMA_PULL_SCRIPT, f"{model} is no longer pulled"
 
 

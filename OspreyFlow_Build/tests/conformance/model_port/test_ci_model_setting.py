@@ -670,7 +670,7 @@ def _ollama(says: OllamaSays, model: str) -> Any:
     return httpx.MockTransport(handle)
 
 
-RELEASE_MODEL = "qwen2.5:7b-instruct"
+RELEASE_MODEL = "granite4:tiny-h"
 
 
 def _full(manifest: str) -> str:

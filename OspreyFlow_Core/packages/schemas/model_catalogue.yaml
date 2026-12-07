@@ -18,25 +18,35 @@
 #                   conformance (the model port's proof, always pulled); ci_pipeline (CI's pipeline check alone, never pulled)
 
 models:
-  - name: qwen2.5:7b-instruct
+  - name: granite4:micro
     source: ollama
-    digest: 845dbda0ea48
-    download_bytes: 4683086845
+    digest: 89962fcc7523
+    download_bytes: 2099520968
     publisher: not yet confirmed
     origin: not yet confirmed
     licence: Apache-2.0
     context_tokens: 32768
     jobs: [ask, extraction]
 
-  - name: qwen2.5:14b-instruct
+  - name: granite4:tiny-h
     source: ollama
-    digest: 7cdf5a0187d5
-    download_bytes: 8988123581
+    digest: 566b725534ea
+    download_bytes: 4230994792
     publisher: not yet confirmed
     origin: not yet confirmed
     licence: Apache-2.0
     context_tokens: 32768
-    needs_gpu_gb: 14
+    jobs: [ask, extraction]
+
+  - name: granite4:small-h
+    source: ollama
+    digest: 2f8a7367d441
+    download_bytes: 19476640424
+    publisher: not yet confirmed
+    origin: not yet confirmed
+    licence: Apache-2.0
+    context_tokens: 32768
+    needs_gpu_gb: 24
     jobs: [ask, extraction]
 
   - name: moondream:1.8b-v2-q4_K_M
@@ -66,10 +76,10 @@ models:
     licence: MIT
     jobs: [transcription]
 
-  - name: qwen2.5:0.5b-instruct
+  - name: granite4:1b
     source: ollama
-    digest: a8b0c5157701
-    download_bytes: 397820829
+    digest: 26e4cb132798
+    download_bytes: 3267419912
     publisher: not yet confirmed
     origin: not yet confirmed
     licence: Apache-2.0
@@ -84,17 +94,28 @@ models:
     licence: Apache-2.0
     jobs: [ci_pipeline]
 
-# Each job's model when `osprey.yaml` names none. Step 1 changes no behaviour: Ask runs on the extraction model, as it did.
+# Each job's model when `osprey.yaml` names none: the owner's R129 (6 December 2026). Ask and Ask to search on micro,
+# extraction on tiny-h; the small slot (the model port's proof) on 1b. small-h is catalogued for a GPU of 24 GB or more and
+# is never a default.
 defaults:
-  ask: qwen2.5:7b-instruct
-  extraction: qwen2.5:7b-instruct
+  ask: granite4:micro
+  extraction: granite4:tiny-h
   vision: moondream:1.8b-v2-q4_K_M
   embedding: all-minilm:22m-l6-v2-fp16
   transcription: Systran/faster-whisper-tiny.en
-  conformance: qwen2.5:0.5b-instruct
+  conformance: granite4:1b
   ci_pipeline: smollm2:360m
 
-# With `resources.gpu: nvidia`, the job's model when `osprey.yaml` names none (ADR-135 Amendment 1 decision 3).
+# With `resources.gpu: nvidia`, the job's model when `osprey.yaml` names none (ADR-135 Amendment 1 decision 3): R129's
+# "the GPU model is tiny-h too", and Ask on micro as without one.
 gpu_defaults:
-  ask: qwen2.5:14b-instruct
-  extraction: qwen2.5:14b-instruct
+  ask: granite4:micro
+  extraction: granite4:tiny-h
+
+# ADR-095 Amendment 4 (C-0320): models a release no longer ships, each mapped to its successor. Never pulled or routed, and no
+# pin. An `osprey.yaml` naming one (an install of an earlier release wrote every model out) reads as not naming it: the job takes
+# the catalogue's default, and `apply`, `update` and `doctor` say so in one line. A name never catalogued is still refused.
+retired:
+  qwen2.5:7b-instruct: granite4:tiny-h
+  qwen2.5:14b-instruct: granite4:tiny-h
+  qwen2.5:0.5b-instruct: granite4:1b

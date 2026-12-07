@@ -765,6 +765,36 @@ class ModelsConfig(BaseModel):
         "cloud-platform (its preset), deep_read on every other profile.",
     )
 
+    #: ADR-095 Amendment 4: each retired name this file named, as (job, name, successor).
+    _retired: list[tuple[str, str, str]] = PrivateAttr(default_factory=list)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _retired_reads_as_not_named(cls, data: Any, handler: Any) -> Any:
+        """ADR-095 Amendment 4 (C-0320): a model the catalogue has retired, named for a job, reads
+        as not named, so the job takes the catalogue's default; the name is kept for the notice."""
+        retired: list[tuple[str, str, str]] = []
+        if isinstance(data, dict):
+            data = dict(data)
+            for job in ("ask", "extraction", "vision", "transcription", "embedding"):
+                named = data.get(job)
+                if isinstance(named, str) and named in _CATALOGUE.retired:
+                    retired.append((job, named, _CATALOGUE.retired[named]))
+                    del data[job]
+        model = handler(data)
+        model._retired = retired
+        return model
+
+    @property
+    def retired_notices(self) -> list[str]:
+        """One line for each retired name this file named, which `apply`, `update` and `doctor`
+        print (Amendment 4)."""
+        return [
+            f"models.{job} names {name}, which this release no longer ships; it runs {successor}. "
+            "Remove the line from osprey.yaml to stop this notice."
+            for job, name, successor in self._retired
+        ]
+
     @field_validator("ask", "extraction", "vision", "transcription", "embedding")
     @classmethod
     def _in_the_catalogue(cls, name: str, info: ValidationInfo) -> str:

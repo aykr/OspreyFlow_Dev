@@ -2,12 +2,12 @@
 ones. What a mistake would do, and the case that catches it:
 
 - an extraction model nobody pinned reaching a deployment (`test_a_model_off_the_list_is_refused`);
-- the product shipping with the 0.5B test model again (`test_the_shipped_default_is_the_7b`);
+- the product shipping with the small test model again (`test_the_shipped_defaults_are_r129s`);
 - the choice written to `osprey.yaml` but not pulled, routed or told to the Conduit
   (`test_the_render_pulls_routes_and_names_the_chosen_model`), or its context left at Ollama's
   small default, so a long email is cut inside the model where nobody sees it;
-- the developer stack made to download the deployment's model
-  (`..._is_the_developer_stacks_plus_one_line`);
+- the developer stack made to download the deployment's models
+  (`..._is_the_developer_stacks_plus_the_deployments_own`);
 - a service passing a conformance model to analysts' work again
   (`test_no_service_uses_a_conformance_model`).
 """
@@ -30,22 +30,24 @@ from schemas.deployment import EXTRACTION_MODELS, ModelsConfig, OspreyConfig
 from tools.layout import CORE
 
 
-def test_the_shipped_default_is_the_7b() -> None:
+def test_the_shipped_defaults_are_r129s() -> None:
     models = ModelsConfig()
-    assert models.extraction == "qwen2.5:7b-instruct"
+    assert models.extraction == "granite4:tiny-h"
+    assert models.ask == "granite4:micro"
     assert models.vision == "moondream:1.8b-v2-q4_K_M"
     assert models.transcription == "Systran/faster-whisper-tiny.en"
-    assert EXTRACTION_MODELS["qwen2.5:7b-instruct"] == "845dbda0ea48"
-    assert EXTRACTION_MODELS["qwen2.5:14b-instruct"] == "7cdf5a0187d5"
+    assert EXTRACTION_MODELS["granite4:tiny-h"] == "566b725534ea"
+    assert EXTRACTION_MODELS["granite4:small-h"] == "2f8a7367d441"
 
 
-@pytest.mark.parametrize("name", ["qwen2.5:0.5b-instruct", "llama3.1:8b", "anything"])
+# granite4:1b is catalogued, for the conformance proof alone; granite4:350m never was (R129).
+@pytest.mark.parametrize("name", ["granite4:1b", "granite4:350m", "llama3.1:8b", "anything"])
 def test_a_model_off_the_list_is_refused(name: str) -> None:
     with pytest.raises(ValidationError):
         ModelsConfig(extraction=name)  # type: ignore[arg-type]
 
 
-def _chosen(name: str = "qwen2.5:14b-instruct") -> OspreyConfig:
+def _chosen(name: str = "granite4:small-h") -> OspreyConfig:
     return OspreyConfig(models=ModelsConfig(extraction=name))  # type: ignore[arg-type]
 
 
@@ -54,31 +56,33 @@ def test_the_render_pulls_routes_and_names_the_chosen_model() -> None:
     rendered = render(config, allow_unpinned=True).artefacts
     compose = yaml.safe_load(rendered["compose.yaml"])
     assert (
-        "pull_and_verify qwen2.5:14b-instruct 7cdf5a0187d5\n"
+        "pull_and_verify granite4:small-h 2f8a7367d441\n"
         in compose["services"]["ollama-models"]["command"][0]
     )
     routes = {
         m["model_name"]: m["litellm_params"]
         for m in yaml.safe_load(render_litellm_config(config))["model_list"]
     }
-    assert routes["qwen2.5:14b-instruct"]["model"] == "ollama_chat/qwen2.5:14b-instruct"
-    assert routes["qwen2.5:14b-instruct"]["num_ctx"] == 32768
+    assert routes["granite4:small-h"]["model"] == "ollama_chat/granite4:small-h"
+    assert routes["granite4:small-h"]["num_ctx"] == 32768
     env = rendered["deployment.env"]
-    assert "OSPREY_EXTRACTION_MODEL=qwen2.5:14b-instruct" in env
+    assert "OSPREY_EXTRACTION_MODEL=granite4:small-h" in env
     assert "OSPREY_VISION_MODEL=moondream:1.8b-v2-q4_K_M" in env
     assert "OSPREY_TRANSCRIPTION_MODEL=Systran/faster-whisper-tiny.en" in env
     assert "OSPREY_EMBEDDING_MODEL=all-minilm:22m-l6-v2-fp16" in env
 
 
-def test_the_rendered_pull_is_the_developer_stacks_plus_one_line() -> None:
+def test_the_rendered_pull_is_the_developer_stacks_plus_the_deployments_own() -> None:
     """The developer stack and CI keep pulling the small pinned models only (ADR-020); a
-    deployment adds exactly its own extraction model, verified the same way."""
-    script = render_ollama_pull_script(_chosen("qwen2.5:7b-instruct"))
-    assert (
-        script.replace("pull_and_verify qwen2.5:7b-instruct 845dbda0ea48\n", "")
-        == _OLLAMA_PULL_SCRIPT
+    deployment adds exactly its own extraction and Ask models, verified the same way."""
+    script = render_ollama_pull_script(OspreyConfig())
+    own = (
+        "pull_and_verify granite4:tiny-h 566b725534ea\n",
+        "pull_and_verify granite4:micro 89962fcc7523\n",
     )
-    assert script.index("qwen2.5:7b-instruct") < script.index("wait\n")
+    assert script.replace(own[0], "").replace(own[1], "") == _OLLAMA_PULL_SCRIPT
+    for line in own:
+        assert script.index(line) < script.index("wait\n")
 
 
 _CONFORMANCE_NAMES = re.compile(
@@ -132,16 +136,17 @@ def test_the_model_server_never_prunes_a_download_in_progress() -> None:
     assert services["ollama"].get("environment", {}).get("OLLAMA_NOPRUNE") == "1"
 
 
-# The review of M step 1 (23:22), S1: the render with the model catalogue (ADR-095 Amendment 3) is the
-# render before it, held here for the shipped settings and the 14b, so step 2's swap changes these
-# lines on purpose and nothing else does. The values are the pre-catalogue render's own output.
+# The review of M step 1 (23:22), S1: the render with the model catalogue (ADR-095 Amendment 3) was
+# pinned here to the render before it, so step 2's swap would change these lines on purpose and
+# nothing else would. Step 2 (R129) changed them: the conformance model is granite4:1b, extraction
+# tiny-h and Ask micro by default; small-h named carries Ask with it (ADR-135 Amendment 16).
 _BEFORE_PULLS = [
-    "pull_and_verify qwen2.5:0.5b-instruct a8b0c5157701",
+    "pull_and_verify granite4:1b 26e4cb132798",
     "pull_and_verify all-minilm:22m-l6-v2-fp16 1b226e2802db",
     "pull_and_verify moondream:1.8b-v2-q4_K_M c865c80afc38",
 ]
 _BEFORE_ROUTES = [
-    ("qwen2.5:0.5b-instruct", "ollama_chat/qwen2.5:0.5b-instruct", None),
+    ("granite4:1b", "ollama_chat/granite4:1b", None),
     ("all-minilm:22m-l6-v2-fp16", "ollama/all-minilm:22m-l6-v2-fp16", None),
     ("moondream:1.8b-v2-q4_K_M", "ollama_chat/moondream:1.8b-v2-q4_K_M", None),
     ("Systran/faster-whisper-tiny.en", "openai/Systran/faster-whisper-tiny.en", None),
@@ -149,19 +154,29 @@ _BEFORE_ROUTES = [
 
 
 @pytest.mark.parametrize(
-    ("extraction", "pin"),
-    [("qwen2.5:7b-instruct", "845dbda0ea48"), ("qwen2.5:14b-instruct", "7cdf5a0187d5")],
+    ("extraction", "own"),
+    [
+        (
+            None,
+            [
+                ("granite4:tiny-h", "566b725534ea", 32768),
+                ("granite4:micro", "89962fcc7523", 32768),
+            ],
+        ),
+        ("granite4:small-h", [("granite4:small-h", "2f8a7367d441", 32768)]),
+    ],
+    ids=["shipped", "small-h-named"],
 )
-def test_the_catalogues_render_is_the_render_before_it(
-    extraction: str, pin: str
+def test_the_catalogues_render_is_r129s(
+    extraction: str | None, own: list[tuple[str, str, int]]
 ) -> None:
-    config = _chosen(extraction)
+    config = OspreyConfig() if extraction is None else _chosen(extraction)
     pulls = [
         line
         for line in render_ollama_pull_script(config).splitlines()
         if line.startswith("pull_and_verify ")
     ]
-    assert pulls == [*_BEFORE_PULLS, f"pull_and_verify {extraction} {pin}"]
+    assert pulls == [*_BEFORE_PULLS, *(f"pull_and_verify {name} {pin}" for name, pin, _ in own)]
     routes = [
         (
             e["model_name"],
@@ -170,12 +185,15 @@ def test_the_catalogues_render_is_the_render_before_it(
         )
         for e in yaml.safe_load(render_litellm_config(config))["model_list"]
     ]
-    assert routes == [(extraction, f"ollama_chat/{extraction}", 32768), *_BEFORE_ROUTES]
+    assert routes == [
+        *((name, f"ollama_chat/{name}", context) for name, _, context in own),
+        *_BEFORE_ROUTES,
+    ]
     from harness.render import _OLLAMA_HEALTHCHECK
 
     assert _OLLAMA_HEALTHCHECK == [
         "CMD-SHELL",
-        "ollama list | grep -q qwen2.5:0.5b-instruct && ollama list | grep -q all-minilm:22m-l6-v2-fp16",
+        "ollama list | grep -q granite4:1b && ollama list | grep -q all-minilm:22m-l6-v2-fp16",
     ]
 
 
@@ -252,19 +270,19 @@ def test_ask_has_its_own_setting_and_its_own_gpu_default() -> None:
     assert OspreyConfig().ask_model == catalogue.defaults["ask"]
     gpu = OspreyConfig.model_validate({"resources": {"gpu": "nvidia"}})
     assert gpu.ask_model == catalogue.gpu_defaults["ask"]
-    # Review2's S3: a GPU deployment naming the 7b for extraction keeps Ask on the 7b, as
+    # Review2's S3: a GPU deployment naming its extraction model keeps Ask on it, as
     # `extraction_model` keeps extraction on it (`test_gpu_render.py`).
-    seven = OspreyConfig.model_validate(
-        {"resources": {"gpu": "nvidia"}, "models": {"extraction": "qwen2.5:7b-instruct"}}
+    tiny = OspreyConfig.model_validate(
+        {"resources": {"gpu": "nvidia"}, "models": {"extraction": "granite4:tiny-h"}}
     )
-    assert (seven.extraction_model, seven.ask_model) == ("qwen2.5:7b-instruct",) * 2
+    assert (tiny.extraction_model, tiny.ask_model) == ("granite4:tiny-h",) * 2
     named = OspreyConfig.model_validate(
         {"resources": {"gpu": "nvidia"}, "models": {"ask": catalogue.defaults["ask"]}}
     )
     assert named.ask_model == catalogue.defaults["ask"]
     # An `osprey.yaml` naming its extraction model and not Ask's routes Ask as before: on it.
-    extraction = OspreyConfig(models=ModelsConfig(extraction="qwen2.5:14b-instruct"))
-    assert extraction.ask_model == "qwen2.5:14b-instruct"
+    extraction = OspreyConfig(models=ModelsConfig(extraction="granite4:small-h"))
+    assert extraction.ask_model == "granite4:small-h"
     with pytest.raises(ValidationError, match="cannot do ask"):
         ModelsConfig(ask="moondream:1.8b-v2-q4_K_M")
 
@@ -291,7 +309,7 @@ def test_an_ask_model_of_its_own_is_pulled_and_routed(
 
 
 def test_an_ask_model_that_is_the_extraction_model_is_pulled_and_routed_once() -> None:
-    config = OspreyConfig()
+    config = OspreyConfig(models=ModelsConfig(ask="granite4:tiny-h"))
     assert config.ask_model == config.extraction_model
     script = render_ollama_pull_script(config)
     assert script.count(f"pull_and_verify {config.ask_model} ") == 1

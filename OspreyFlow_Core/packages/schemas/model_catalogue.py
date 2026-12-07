@@ -1,10 +1,14 @@
-"""The model catalogue (`06_DECISIONS.md` ADR-095 Amendment 3; the owner's R112 and R129): the one list of the models a deployment
-may use, read from `model_catalogue.yaml` beside this module, which ships in every image that copies `packages/`.
+"""The model catalogue (`06_DECISIONS.md` ADR-095 Amendments 3 and 4; the owner's R112 and R129):
+the one list of the models a deployment may use, read from `model_catalogue.yaml` beside this
+module, which ships in every image that copies `packages/`.
 
-The reader is strict: a key nobody reads, an entry without its pin, size, publisher, origin or licence, a model named twice, a job
-no model can do, or a default naming a model that is not catalogued or cannot do that job is refused, so a mistake in the file fails
-the first thing that reads it rather than a deployment. Everything else asks this module: the settings' checks
-(`schemas.deployment.ModelsConfig`), the render's pull script and gateway list, the downloads step, doctor and the Conduit.
+The reader is strict: a key nobody reads, an entry without its pin, size, publisher, origin or
+licence, a model named twice, a job no model can do, a default naming a model that is not
+catalogued or cannot do that job, or a retired name that is still a model or has no catalogued
+successor is refused, so a mistake in the file fails the first thing that reads it rather than a
+deployment. Everything else asks this module: the settings' checks
+(`schemas.deployment.ModelsConfig`), the render's pull script and gateway list, the downloads step,
+doctor and the Conduit.
 """
 
 from __future__ import annotations
@@ -19,10 +23,21 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 #: The file, beside this module.
 CATALOGUE_PATH = Path(__file__).resolve().with_name("model_catalogue.yaml")
 
-#: What a model may be chosen for. `ask` is Ask the case and Ask to search; `conformance` is the model port's proof, always pulled;
-#: `ci_pipeline` is CI's pipeline check alone, never pulled by a deployment.
-Job = Literal["ask", "extraction", "vision", "embedding", "transcription", "conformance", "ci_pipeline"]
-JOBS: tuple[Job, ...] = ("ask", "extraction", "vision", "embedding", "transcription", "conformance", "ci_pipeline")
+#: What a model may be chosen for. `ask` is Ask the case and Ask to search; `conformance` is the
+#: model port's proof, always pulled; `ci_pipeline` is CI's pipeline check alone, never pulled by a
+#: deployment.
+Job = Literal[
+    "ask", "extraction", "vision", "embedding", "transcription", "conformance", "ci_pipeline"
+]
+JOBS: tuple[Job, ...] = (
+    "ask",
+    "extraction",
+    "vision",
+    "embedding",
+    "transcription",
+    "conformance",
+    "ci_pipeline",
+)
 #: The jobs a deployment's `osprey.yaml` chooses a model for (`models.<job>`).
 CHOSEN_JOBS: tuple[Job, ...] = ("ask", "extraction", "vision", "embedding", "transcription")
 
@@ -52,6 +67,9 @@ class ModelCatalogue(BaseModel):
     models: tuple[CatalogueModel, ...] = Field(min_length=1)
     defaults: dict[Job, str]
     gpu_defaults: dict[Job, str] = Field(default_factory=dict)
+    #: ADR-095 Amendment 4: a model no longer shipped, by name, to its successor (a catalogued
+    #: model). Never pulled or routed; a setting naming one reads as not named.
+    retired: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _whole(self) -> ModelCatalogue:
@@ -64,6 +82,13 @@ class ModelCatalogue(BaseModel):
                 raise ValueError(f"no model in the catalogue can do {job}")
             if job not in self.defaults:
                 raise ValueError(f"the model catalogue gives {job} no default")
+        for name, successor in self.retired.items():
+            if self.get(name) is not None:
+                raise ValueError(f"{name} is retired and still a model of the catalogue")
+            if self.get(successor) is None:
+                raise ValueError(
+                    f"retired {name}'s successor {successor} is not in the model catalogue"
+                )
         for table, defaults in (("defaults", self.defaults), ("gpu_defaults", self.gpu_defaults)):
             for job, name in defaults.items():
                 problem = self.refusal(name, job)

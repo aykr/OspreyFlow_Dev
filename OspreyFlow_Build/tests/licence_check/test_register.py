@@ -83,8 +83,8 @@ def test_the_code_names_what_the_scout_found_and_the_register_has_each(
 ) -> None:
     named = {(n.kind, n.name) for n in reg.named_by_code(reg.read_sources())}
     for expected in [
-        ("weight", "qwen2.5:7b-instruct"),
-        ("weight", "qwen2.5:0.5b-instruct"),
+        ("weight", "granite4:tiny-h"),
+        ("weight", "granite4:1b"),
         ("weight", "all-minilm:22m-l6-v2-fp16"),
         ("weight", "moondream:1.8b-v2-q4_K_M"),
         ("weight", "Systran/faster-whisper-tiny.en"),
@@ -340,9 +340,9 @@ def test_a_confirmed_row_with_no_where_read_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
     broken = copy.deepcopy(rows)
-    _row(broken, "qwen2.5:0.5b-instruct")["where_read"] = " "
+    _row(broken, "granite4:1b")["where_read"] = " "
     found = _violations(reg, broken, sources)
-    assert any("qwen2.5:0.5b-instruct" in v and "where it was read" in v for v in found), found
+    assert any("granite4:1b" in v and "where it was read" in v for v in found), found
 
 
 def test_a_conditional_row_with_no_owner_ruling_is_flagged(
@@ -378,20 +378,20 @@ def test_a_test_that_is_not_one_of_the_four_is_flagged(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
     broken = copy.deepcopy(rows)
-    _row(broken, "qwen2.5:7b-instruct")["test"] = "looks-fine"
+    _row(broken, "granite4:tiny-h")["test"] = "looks-fine"
     found = _violations(reg, broken, sources)
-    assert any("qwen2.5:7b-instruct" in v and "looks-fine" in v and "one of" in v for v in found)
+    assert any("granite4:tiny-h" in v and "looks-fine" in v and "one of" in v for v in found)
 
 
 def test_an_unconfirmed_row_may_not_state_a_licence_and_must_say_what_to_read(
     reg: Any, rows: list[dict[str, Any]], sources: dict[str, str]
 ) -> None:
     broken = copy.deepcopy(rows)
-    row = _row(broken, "qwen2.5:0.5b-instruct")
+    row = _row(broken, "granite4:1b")
     row["status"] = "unconfirmed"
     found = _violations(reg, broken, sources)
-    assert any("qwen2.5:0.5b-instruct" in v and "unconfirmed" in v and "licence" in v for v in found)
-    assert any("qwen2.5:0.5b-instruct" in v and "must_read" in v for v in found)
+    assert any("granite4:1b" in v and "unconfirmed" in v and "licence" in v for v in found)
+    assert any("granite4:1b" in v and "must_read" in v for v in found)
 
 
 def test_a_name_held_for_the_owner_that_is_also_registered_is_flagged(
