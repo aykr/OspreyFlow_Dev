@@ -222,6 +222,12 @@ export const BOARDS_WORDS = {
   needsGrade: "Choose a grade for each of source, intelligence and handling",
   needsProperty: (type: string, names: string[]): string => `A ${type} needs its ${names.map((n) => n.replaceAll("_", " ")).join(" and ")}.`,
   needsLinkType: "Choose a type of link",
+  // FC8 part 2 (R94): a new kind of link named on the board, submitted for another person to check.
+  newTypeLabel: "Or a new kind of link",
+  newTypeReasonLabel: "Why no kind of link fits",
+  newTypeReasonHint: "Only if you name a new kind. It is submitted for another person to check, and used on this case at once.",
+  typeOrNew: "Choose a type, or name a new one, not both",
+  needsNewTypeReason: "Say why no kind of link fits",
   needsEnds: "Choose an item at each end of the link",
   nothingChanged: "Change something, or go back to the board",
   // The route's refusals, each in the page's own words (BD37). The deployment's highest marking is never named (the owner's ruling of

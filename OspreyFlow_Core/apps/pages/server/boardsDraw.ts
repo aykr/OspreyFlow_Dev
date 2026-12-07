@@ -241,6 +241,9 @@ function linkForm(ctx: DrawContext, draw: DrawView, kept: Kept, problems: Proble
     hidden: [{ name: "action", value: "draw-link" }, { name: "scheme", value: draw.grades?.scheme ?? "" }],
     fields: [
       { kind: "select", id: "link-type", name: "type", label: BOARDS_WORDS.linkTypeLabel, options: [{ value: "", text: BOARDS_WORDS.chooseGrade, selected: !kept["type"] }, ...draw.linkTypes.map((t) => ({ value: t, text: t, selected: kept["type"] === t }))], error: said("type") },
+      // FC8 part 2: a new kind of link, the case's proposal, submitted for another person to check (R94).
+      { kind: "text", id: "link-new_type_name", name: "new_type_name", label: BOARDS_WORDS.newTypeLabel, value: kept["new_type_name"] ?? "", error: said("new_type_name") },
+      { kind: "textarea", id: "link-new_type_reason", name: "new_type_reason", label: BOARDS_WORDS.newTypeReasonLabel, hint: BOARDS_WORDS.newTypeReasonHint, value: kept["new_type_reason"] ?? "", error: said("new_type_reason") },
       end("source", BOARDS_WORDS.linkFromLabel),
       end("target", BOARDS_WORDS.linkToLabel),
       label as Field,
@@ -417,20 +420,27 @@ const itemBody = (kept: Kept, type: string, properties: Record<string, string>, 
 });
 
 /** `DrawnLinkInput`, built from the form's named fields. */
-const linkBody = (kept: Kept) => ({
-  type: kept["type"] ?? "",
-  source: kept["source"] ?? "",
-  target: kept["target"] ?? "",
-  label: kept["label"] ?? "",
-  marking: kept["marking"] ?? "",
-  grading: gradeOf(kept),
-  source_note: kept["source_note"] ?? "",
-});
+const linkBody = (kept: Kept) => {
+  // FC8 part 2: a new kind named is the link's type, and the route makes it the case's proposal (`new_type`).
+  const newName = (kept["new_type_name"] ?? "").trim();
+  return {
+    type: newName !== "" ? newName : (kept["type"] ?? ""),
+    source: kept["source"] ?? "",
+    target: kept["target"] ?? "",
+    label: kept["label"] ?? "",
+    marking: kept["marking"] ?? "",
+    grading: gradeOf(kept),
+    source_note: kept["source_note"] ?? "",
+    ...(newName !== "" ? { new_type: { name: newName, reason: (kept["new_type_reason"] ?? "").trim() } } : {}),
+  };
+};
 
 /** The route's refusal (`{"error", "detail"}`, or FastAPI's list) as the page's own sentence and the field it is about. */
 export function refusalOf(body: unknown): Problem {
   if (isObject(body) && typeof body["error"] === "string") {
     const code = body["error"];
+    // FC8 part 2: a new kind's refusal is the proposal service's own words, written for the person (its name, its reason).
+    if (code === "proposal_refused" && typeof body["detail"] === "string") return { field: "new_type_name", text: body["detail"] };
     const text = BOARDS_WORDS.refusals[code];
     if (text === undefined) return { field: "label", text: BOARDS_WORDS.refusedOther };
     const fieldOf: Record<string, string> = {
@@ -480,7 +490,7 @@ function forgetAsked(req: Request, board: string, item: string): void {
 export async function drawPost(ctx: DrawContext, action: string): Promise<void> {
   const body = ctx.req.body as unknown;
   const kept: Kept = {};
-  for (const name of ["label", "marking", "grade.source", "grade.intelligence", "grade.handling", "source_note", "scheme", "type", "source", "target", "a", "b", "was.label", "was.marking", "was.source", "was.intelligence", "was.handling"]) {
+  for (const name of ["label", "marking", "grade.source", "grade.intelligence", "grade.handling", "source_note", "scheme", "type", "source", "target", "a", "b", "new_type_name", "new_type_reason", "was.label", "was.marking", "was.source", "was.intelligence", "was.handling"]) {
     const value = field(body, name);
     if (value !== undefined) kept[name] = value;
   }
@@ -520,7 +530,10 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
     };
   } else if (action === "draw-link") {
     problems = [];
-    if (!kept["type"]) problems.push({ field: "type", text: BOARDS_WORDS.needsLinkType });
+    const newName = (kept["new_type_name"] ?? "").trim();
+    if (newName !== "" && kept["type"]) problems.push({ field: "type", text: BOARDS_WORDS.typeOrNew });
+    else if (newName !== "" && (kept["new_type_reason"] ?? "").trim() === "") problems.push({ field: "new_type_reason", text: BOARDS_WORDS.needsNewTypeReason });
+    else if (newName === "" && !kept["type"]) problems.push({ field: "type", text: BOARDS_WORDS.needsLinkType });
     if (!plain(kept["source"]) || !plain(kept["target"])) problems.push({ field: "source", text: BOARDS_WORDS.needsEnds });
     else if (kept["source"] === kept["target"]) problems.push({ field: "target", text: BOARDS_WORDS.refusals["same_item"] as string });
     problems.push(...assertedProblems(kept, true, false));
@@ -531,7 +544,7 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
       const view = await ctx.read();
       if (view === undefined) return;
       if (view.draw === undefined || view.draw.grades === undefined) return view.draw === undefined ? ctx.notFound() : ctx.unreadable();
-      const form = linkForm(ctx, view.draw, kept, found.map((p) => (["label", "marking", "grade", "note", "type", "source", "target"].includes(p.field) ? p : { ...p, field: "source" })));
+      const form = linkForm(ctx, view.draw, kept, found.map((p) => (["label", "marking", "grade", "note", "type", "source", "target", "new_type_name", "new_type_reason"].includes(p.field) ? p : { ...p, field: "source" })));
       ctx.render(`${BOARDS_WORDS.errorPrefix} ${form.title}`, form, status);
     };
   } else if (action === "same-as") {

@@ -167,4 +167,23 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("alert")).toContainText("Submitted as the same, for another person to check.");
     }, DRAWS);
   });
+
+  test("BO8: a link of a new kind is drawn by its form with no script (FC8 part 2)", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, `${QUAY_PATH}&add=link`);
+      await page.getByRole("textbox", { name: "Or a new kind of link" }).fill("MET_AT_NIGHT");
+      await page.getByRole("textbox", { name: "Why no kind of link fits" }).fill("No kind says they met at night.");
+      await page.getByRole("group", { name: "From", exact: true }).getByRole("radio", { name: "Tall man" }).check();
+      await page.getByRole("group", { name: "To", exact: true }).getByRole("radio", { name: "Evening Tide" }).check();
+      await page.getByRole("textbox", { name: /What the link says|Label/ }).first().fill("Met at night");
+      await page.getByRole("group", { name: /marking/i }).getByRole("radio").first().check();
+      await page.getByRole("textbox", { name: /Source note/ }).fill("Harbour log");
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).check();
+      }
+      await page.getByRole("button", { name: "Draw the link" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Met at night drawn.");
+    }, DRAWS);
+  });
 });

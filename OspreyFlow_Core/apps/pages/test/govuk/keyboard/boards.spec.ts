@@ -234,6 +234,10 @@ test.describe("the boards page with scripts", () => {
       // The type and the two ends are short choices, so radios (0.7.5, REQ-006): Tab to each group, the arrow key to the choice.
       await tabTo(page, page.getByRole("group", { name: "Type of link", exact: true }).getByRole("radio").first());
       await chooseRadio(page, "Type of link", "OWNS");
+      // FC8 part 2: a new kind's name and why come next, left empty for a type chosen.
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Or a new kind of link" })).toBeFocused();
+      await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
       await chooseRadio(page, "From", "Tall man");
       await page.keyboard.press("Tab");
@@ -269,6 +273,37 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("button", { name: "Submit as the same" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("Submitted as the same, for another person to check.");
+    }, DRAWS);
+  });
+
+  // FC8 part 2 (R94; rule 13): a new kind of link named on the link form, by keys alone.
+  test("BK15: a link of a new kind is drawn by keyboard: its name and why typed, its ends by the arrow keys, Enter, and the board says it", async ({ page }) => {
+    await withBoards(assets, async (base) => {
+      await openBoards(page, base, QUAY_PATH);
+      await tabTo(page, page.getByRole("link", { name: "Draw a link" }));
+      await page.keyboard.press("Enter");
+      await tabTo(page, page.getByRole("textbox", { name: "Or a new kind of link" }));
+      await page.keyboard.type("MET_AT_NIGHT");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("textbox", { name: "Why no kind of link fits" })).toBeFocused();
+      await page.keyboard.type("No kind says they met at night.");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "From", "Tall man");
+      await page.keyboard.press("Tab");
+      await chooseRadio(page, "To", "Evening Tide");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Met at night");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Space");
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
+        await page.keyboard.press("Tab");
+        await chooseRadio(page, part, grade);
+      }
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Harbour log");
+      await tabTo(page, page.getByRole("button", { name: "Draw the link" }));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("alert")).toContainText("Met at night drawn.");
     }, DRAWS);
   });
 

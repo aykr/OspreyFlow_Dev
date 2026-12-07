@@ -174,7 +174,7 @@ export interface Call {
 
 /** One audit row of a write the fixture carried out, as the route records one. */
 export interface Audit {
-  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items" | "board_same_as";
+  action: "make_board" | "share_board" | "delete_board" | "draw_item" | "draw_link" | "edit_drawn_item" | "withdraw_drawn_item" | "decide_board_match" | "set_drawn_picture" | "choose_drawn_picture" | "promote_drawn_items" | "board_same_as" | "link_type_propose";
   board_id?: string;
   start?: string;
   item_id?: string;
@@ -428,7 +428,7 @@ export function drawingBodyRefusal(kind: "item" | "link" | "edit", contentType: 
   }
   const given = body as Record<string, unknown>;
   const asserted = ["label", "marking", "grading", "source_note", "source_document"];
-  const fields = kind === "item" ? [...asserted, "type", "properties", "icon", "x", "y"] : kind === "link" ? [...asserted, "type", "source", "target"] : [...asserted, "properties", "icon"];
+  const fields = kind === "item" ? [...asserted, "type", "properties", "icon", "x", "y"] : kind === "link" ? [...asserted, "type", "source", "target", "new_type"] : [...asserted, "properties", "icon"];
   const extra = Object.keys(given).find((key) => !fields.includes(key));
   if (extra !== undefined) return fastApi("extra_forbidden", [extra], "Extra inputs are not permitted");
   const edit = kind === "edit";
@@ -445,10 +445,22 @@ export function drawingBodyRefusal(kind: "item" | "link" | "edit", contentType: 
     return fastApi("dict_type", ["properties"], "Input should be a valid dictionary");
   }
   for (const axis of kind === "item" ? ["x", "y"] : []) if (given[axis] !== undefined && typeof given[axis] !== "number") return fastApi("float_type", [axis], "Input should be a valid number");
+  // FC8 part 2: `NewLinkType` (name, reason, directed; nothing else), then `DrawnLinkInput._type_is_the_new_type`.
+  if (kind === "link" && given["new_type"] !== undefined && given["new_type"] !== null) {
+    const n = given["new_type"] as Record<string, unknown>;
+    if (typeof n !== "object" || Array.isArray(n)) return fastApi("model_attributes_type", ["new_type"], "Input should be a valid dictionary or object to extract fields from");
+    const extraNew = Object.keys(n).find((key) => !["name", "reason", "directed"].includes(key));
+    if (extraNew !== undefined) return fastApi("extra_forbidden", ["new_type", extraNew], "Extra inputs are not permitted");
+    if (typeof n["name"] !== "string" || n["name"] === "" || n["name"].length > 48) return fastApi("string_too_short", ["new_type", "name"], "String should have at least 1 character");
+    if (typeof n["reason"] !== "string" || n["reason"].length > 2000) return fastApi("string_type", ["new_type", "reason"], "Input should be a valid string");
+  }
   // `_Asserted._has_a_source_note` (ADR-143 Amendment 8 item 7): a model validator, after the fields.
   if (!edit) {
     const note = given["source_note"];
     if (typeof note !== "string" || note.trim() === "") return fastApi("value_error", [], "Value error, give a source note; a document of the case may be added to it");
+  }
+  if (kind === "link" && given["new_type"] && given["type"] !== (given["new_type"] as Record<string, unknown>)["name"]) {
+    return fastApi("value_error", [], "Value error, a link naming a new type takes that type");
   }
   return undefined;
 }
@@ -890,7 +902,18 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
           },
         };
       }
-      if (!opened.link_types.includes(type)) return drawingRefused("not_in_the_model", `${type} is not a link type of this case's model`, 422);
+      // FC8 part 2: a new kind named, the case's proposal first (`LinkTypeService.propose`'s refusals, in its words), then drawn under it.
+      const newType = given["new_type"] as { name: string; reason: string } | undefined;
+      if (newType) {
+        // As the route: both ends on the board and seen first (`Boards.ends_on_board`, a missing one otherwise), then the proposal.
+        const onIt = new Set((openedOf(board, reader, options, found.owning_unit) as { nodes: { id: string }[] }).nodes.map((n) => n.id));
+        if (!onIt.has(given["source"] as string) || !onIt.has(given["target"] as string)) return { status: 404, body: { error: "item_not_found" } };
+        if (newType.name.length < 3 || newType.name.length > 48 || !/^[A-Z0-9]+(_[A-Z0-9]+)*$/.test(newType.name)) {
+          return drawingRefused("proposal_refused", "A type name is three or more capital letters, digits and single underscores, such as KNOWN_TO, at most 48 characters.", 422);
+        }
+        if (newType.reason.trim() === "") return drawingRefused("proposal_refused", "Say why no type fits: a reason of at most 2000 characters.", 422);
+        if (opened.link_types.includes(newType.name)) return drawingRefused("proposal_refused", `${newType.name} is already offered in this case: use it instead.`, 422);
+      } else if (!opened.link_types.includes(type)) return drawingRefused("not_in_the_model", `${type} is not a link type of this case's model`, 422);
       const source = given["source"] as string;
       const target = given["target"] as string;
       if (source === target) return drawingRefused("same_item", "a link joins two different items", 422);
@@ -912,6 +935,7 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
           const id = `l-drawn-${drawnCount}`;
           const item = `i-link-${drawnCount}`;
           options.links.push({ id, type, source, target, marking: given["marking"] as Marking, drawn: assertion(item, board.id) });
+          if (newType) audits.push({ action: "link_type_propose", board_id: board.id, type });
           audits.push({ action: "draw_link", board_id: board.id, item_id: item, type, classification: given["marking"] as string });
           return { status: 201, body: { element_id: id, item_id: item, watch_id: `w-${item}` } };
         },
