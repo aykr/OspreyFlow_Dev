@@ -207,6 +207,11 @@ async function askDefault(req: Request, conduit: Conduit, model: string | null):
   const choices = await askChoices(conduit);
   if ("kind" in choices) return choices;
   if (!choices.offered.some((m) => m.name === model)) return { kind: "not-found" };
+  if (model === choices.runsOn) {
+    // As the GET answers it: the model Ask runs on already is said, and nothing is sent or audited (review2's S2 of 5c).
+    req.session.modelsSaid = ADMIN_MODELS_WORDS.alreadyDefault(model);
+    return { kind: "see-other", location: SECTION_HREF };
+  }
   const reply = await write(conduit, { method: "PUT", path: v1("admin", "models", "ask"), json: { model } });
   if (reply === undefined) return confirmPage(502, choices.offered, choices.runsOn, model, ADMIN_MODELS_WORDS.askNotKnown);
   if (reply.status === 401) return ended();

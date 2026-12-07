@@ -194,15 +194,20 @@ _HELD = {"open": Dataset(id="open", name="open", owning_unit="u", created_by="se
             {"extraction": "openai", "ask": "gemini"},
             True,
         ),  # Ask's default keyless: it runs here
+        # Review2's S1 of 5c: Ask's default keyed, with no model for Ask nor an extraction one: it runs here.
+        ({"extraction": "openai", "ask": "gemini"}, "vision"),
     ],
-    ids=["ask-only", "both", "ask-may", "keyless-default"],
+    ids=["ask-only", "both", "ask-may", "keyless-default", "keyed-no-ask-model"],
 )
 def test_what_may_leave_is_what_the_router_sends(
-    tmp_path: Path, defaults: dict[str, str], keyless: bool
+    tmp_path: Path, defaults: dict[str, str], keyless: bool | str
 ) -> None:
     """The notice's "is sent" and "may be sent" are the router's own choices, role by role and engine by engine,
-    so a later change to routing that the notice does not follow is caught."""
-    world = World(tmp_path, environ=_hosted(defaults, keyless_gemini=keyless))
+    so a later change to routing that the notice does not follow is caught. Two plants, each red in a case of its
+    own: the configured default read for the router's (`[both]`: only where Ask follows extraction can the two
+    readings differ for an engine that serves the role), and an engine with no key listed (`[keyless-default]`)."""
+    environ = _hosted(defaults, keyless_gemini=keyless is True, vision_gemini=keyless == "vision")
+    world = World(tmp_path, environ=environ)
     routes = world.admin.routes()
     routed = RoutedModel(object(), routes=routes)  # type: ignore[arg-type]
     sent, may = what_leaves(routes)

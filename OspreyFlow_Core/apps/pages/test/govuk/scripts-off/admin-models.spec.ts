@@ -164,19 +164,29 @@ test.describe("Admin › Models with scripts switched off", () => {
     });
   });
   test("MO54: by keyboard alone the default for Ask is chosen and confirmed (ADR-135 Amendment 18; rule 13)", async ({ page }) => {
+    // Review2's S3 of 5c: each control reached by Tab, as a person reaches it, never by `.focus()`; the radio moved by an arrow key.
+    const tabTo = async (role: "link" | "button" | "radio", name: string): Promise<void> => {
+      const target = page.getByRole(role, { name, exact: true });
+      for (let stops = 0; stops < 80; stops += 1) {
+        await page.keyboard.press("Tab");
+        if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+      }
+      throw new Error(`Tab never reached the ${role} "${name}"`);
+    };
     await withModels(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/admin?section=models`);
-      await page.getByRole("link", { name: "Choose the default for Ask", exact: true }).focus();
+      await tabTo("link", "Choose the default for Ask");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Choose the default for Ask");
-      await page.getByRole("radio", { name: "local-larger-synthetic" }).focus();
-      await page.keyboard.press("Space");
-      await expect(page.getByRole("radio", { name: "local-larger-synthetic" })).toBeChecked();
-      await page.getByRole("button", { name: "Continue", exact: true }).focus();
+      // Tab lands on the chosen radio, the model Ask runs on now; the arrow key moves the choice to the next.
+      await tabTo("radio", "local-asker-synthetic");
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: "local-larger-synthetic", exact: true })).toBeChecked();
+      await tabTo("button", "Continue");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make local-larger-synthetic the default for Ask?");
-      await page.getByRole("button", { name: "Make it the default", exact: true }).focus();
+      await tabTo("button", "Make it the default");
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Models");
       await expect(page.getByRole("main")).toContainText("local-larger-synthetic is now the default for Ask.");

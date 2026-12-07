@@ -118,6 +118,12 @@ describe("Admin › Models as a catalogue (the govuk tree)", () => {
     expect(same.status).toBe(303);
     expect(writes(w.conduit)).toEqual([]);
     expect(await text(w, SECTION)).toContain(`${ASKER} is already the default for Ask.`);
+    // A confirm posted by hand for that model is answered as the GET is: nothing sent, nothing audited (review2's S2 of 5c).
+    w.conduit.calls.splice(0);
+    const posted = await postAs(w, CONFIRM(ASKER), { confirm: "yes" });
+    expect(posted.status).toBe(303);
+    expect(writes(w.conduit)).toEqual([]);
+    expect(await text(w, SECTION)).toContain(`${ASKER} is already the default for Ask.`);
   });
 
   it("MO49: the confirm step says what changes; Make it the default sends PUT /v1/admin/models/ask once, with the model alone, and the section says it is done", async () => {
