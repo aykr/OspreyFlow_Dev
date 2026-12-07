@@ -62,3 +62,4 @@ routes:
   - /studio/pipelines/preview
   - /cases/assessment
   - /cases/history
+  - /cases/submitted

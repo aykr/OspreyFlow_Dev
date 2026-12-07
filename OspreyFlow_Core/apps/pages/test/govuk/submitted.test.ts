@@ -141,11 +141,11 @@ describe("the Submitted data tab (FC11 step 3b; R94; scenario SD)", () => {
     const html = mainOf((await getAs(w, listOf())).text);
     expect(html).toContain(verifyLink("s-alex"));
     for (const item of ["s-mine", "s-link", "s-type", "s-merged"]) expect(html, item).not.toContain(verifyLink(item));
-    expect(mainText(html)).toContain(SUBMITTED_WORDS.anotherVerifies);
+    expect(unescape(textOf(html))).toContain(SUBMITTED_WORDS.anotherVerifies);
     const unrighted = await world({ rights: ["investigate", "submit_data"] });
     const without = mainOf((await getAs(unrighted, listOf())).text);
     expect(without).not.toContain("verify=");
-    expect(mainText(without).split(SUBMITTED_WORDS.needsVerifyRight).length - 1).toBe(1);
+    expect(unescape(textOf(without)).split(SUBMITTED_WORDS.needsVerifyRight).length - 1).toBe(1);
     const viewer = await world({ level: "viewer" });
     expect(mainOf((await getAs(viewer, listOf())).text)).not.toContain("verify=");
   });

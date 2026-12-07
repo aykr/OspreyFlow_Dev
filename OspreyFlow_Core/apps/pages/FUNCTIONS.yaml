@@ -244,6 +244,15 @@ functions:
     scenario: "CS111, CS112, CS113, CS114, CS115, CS116, CS117, CS118, CS119, CS120, CS121, CS122"
     route: ""
     status: "planned"
+  # FC11 (R94): the Submitted data tab, a case's submitted items and where each stands, with Verify by a form. Its route stays empty
+  # until I8, as the case's other pages' do.
+  - id: submitted-data
+    name: "Submitted data: a case's submitted items, and verifying one"
+    where: "GOV.UK page apps/pages/server/submitted.ts"
+    slice: "FC11"
+    scenario: "SD1, SD2, SD3, SD4, SD5, SD6, SD7, SD8, SD9"
+    route: ""
+    status: "planned"
   # Slice GG2b: one saved view of a case, opened read-only at /cases/views?case=…&view=…, drawn by the graph module with its graph as paged
   # tables. A row of its own because `cases-and-views` is the case page's (`server/cases.ts`) and one id is one page in a tree. Its route
   # stays empty until I8.

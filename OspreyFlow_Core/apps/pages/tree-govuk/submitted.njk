@@ -1,0 +1,58 @@
+{#- The Submitted data tab (FC11 step 3b; R94; scenario SD), drawn on the server and complete without a script: the hint, the states as
+    links with their counts, then each item as the route sent it (what it is, its kind and type, who added it and when, where it stands,
+    and a verification's comment, a rejection's reason or a merge), with *Verify* a link to the page that asks first where the reader may
+    verify it, and "Another analyst verifies it" on their own. The asking page is one form posting to `/cases/submitted` with this
+    session's anti-forgery token, the case, the item and the content token in hidden fields (an id is never words), and *Cancel* a link
+    back. Whether *Verify* is offered is `submitted.ts`'s alone; the template draws a link where it is given one. The words are
+    `server/views/submittedWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "list" %}
+<h1>{{ words.heading }}</h1>
+{% if view.done %}<div class="govuk-notification-banner govuk-notification-banner--success" role="status"><p>{{ view.done }}</p></div>
+{% endif %}<p>{{ words.hint }}</p>
+{% if view.needsRight %}<p>{{ words.needsVerifyRight }}</p>
+{% endif %}<nav aria-label="{{ words.filtersLabel }}"><ul>
+{% for f in view.filters %}<li>{% if f.current %}<span aria-current="page">{{ f.text }}</span>{% else %}<a href="{{ f.href }}">{{ f.text }}</a>{% endif %}</li>
+{% endfor %}</ul></nav>
+{% if view.rows.length %}
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in view.rows %}<tr><th scope="row">{{ row.label }}<br><span>{{ row.what }}</span></th><td>{{ row.addedBy }}</td><td><strong>{{ row.state }}</strong>{% for note in row.notes %}<br>{{ note }}{% endfor %}</td><td>{% if row.verifyHref %}<a href="{{ row.verifyHref }}">{{ words.verify }}<span class="visually-hidden">{{ words.verifyWhich(row.label) }}</span></a>{% elif row.another %}{{ row.another }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ view.empty }}</p>
+{% endif %}
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ask" %}
+{% if view.problem %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 id="problem-title">{{ words.problemTitle }}</h2><ul><li><a href="#comment">{{ view.problem }}</a></li></ul></div>
+{% endif %}<h1>{{ view.heading }}</h1>
+<form method="post" action="/cases/submitted" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ view.caseId }}"><input type="hidden" name="item" value="{{ view.itemId }}"><input type="hidden" name="content" value="{{ view.content }}">
+<label for="comment">{{ words.commentLabel }}</label>
+<p id="comment-hint">{{ view.hint }}</p>
+{% if view.problem %}<p id="comment-error">{{ view.problem }}</p>
+{% endif %}<textarea id="comment" name="comment" rows="4" aria-describedby="comment-hint{% if view.problem %} comment-error{% endif %}">{{ view.typed }}</textarea>
+<button type="submit" class="btn">{{ words.verifyButton }}</button></form>
+<p><a href="{{ view.toList }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "refused" %}
+<h1>{{ words.failed }}</h1>
+<p role="alert">{{ view.text }}</p>
+<p><a href="{{ view.toList }}">{{ words.backToList }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.unreadable }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
