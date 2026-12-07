@@ -233,7 +233,9 @@ def fenwick_moor_pdf() -> bytes:
 
     return _pdf(
         [
-            b"<< /Type /Catalog /Pages 2 0 R >>",
+            # C-0137b: an outline naming each sheet, as a CAD export does, so step 2's list reads the
+            # prototype's "Page 1: Site layout" and "Page 2: Wing F, ground floor".
+            b"<< /Type /Catalog /Pages 2 0 R /Outlines 9 0 R >>",
             b"<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>",
             font.format("Helvetica").encode(),
             font.format("Helvetica-Bold").encode(),
@@ -241,6 +243,9 @@ def fenwick_moor_pdf() -> bytes:
             _stream(_site_layout()),
             page(_PAGE_2, 8),
             _stream(_wing_f_ground_floor()),
+            b"<< /Type /Outlines /First 10 0 R /Last 11 0 R /Count 2 >>",
+            b"<< /Title (Site layout) /Parent 9 0 R /Next 11 0 R /Dest [5 0 R /Fit] >>",
+            b"<< /Title (Wing F, ground floor) /Parent 9 0 R /Prev 10 0 R /Dest [7 0 R /Fit] >>",
         ]
     )
 
