@@ -3,25 +3,22 @@
  * decisions 5, 6 and 12; FUNCTIONS row `cases-and-views`; scenario CS's rows CS45 to CS61). Nothing here is a call or a right: a word,
  * or a function from what the Conduit answered (or the reader typed) to what the template draws (or the page sends).
  *
- * **The strict reader.** `GET /v1/investigations/{id}/views` is read view by view against `CaseView`, and each view's filter against
+ * **The strict reader.** The view `POST /v1/investigations/{id}/views` answers is read against `CaseView`, and its filter against
  * `ViewFilter` (`packages/schemas/case_views.py`): every field the route sends (`VIEWS_REQUIRED`, `FILTER_REQUIRED`) must be there, of its
  * type, and a view is one of chosen nodes (`chosen` a count, `filter` none) or a filtered one (`filter` a filter, `chosen` none), never
- * both or neither. `GET /v1/me` must carry the reader's own `id`. Anything else is not a view of the part (`undefined`), said as the case
- * could not be read, never as no views (rule 2).
+ * both or neither. Anything else is not a view (`undefined`), and the save is said with no link (scenario CS's CS48). Since FC1 (C-0154
+ * Q1 (a)) nothing lists or opens the case's views; the save's answer is the one read left (`savedViewOf`), held with Q2 for the owner.
  * **The census.** `VIEWS_CENSUS` names, for each model read, the fields the part draws, the fields it uses without showing them and the
  * fields it leaves out; `INPUT_CENSUS`, for each model the save form sends, the fields it sends and those it never sends. Scenario CS's
  * "saved views' census" sentence names the same, and `tests/glass_trees/test_govuk_cases_scenario.py` holds both to the models' fields.
  *
- * The part keeps every view the Conduit sent, in the order it sent them: nothing here removes, cuts, sorts or counts (decision 5). The
- * Conduit lists only the views this reader may see (their own and those shared with the case, never a board), counts `chosen` through
- * the reader's own access and names `first_item` only from what they may see (rules 3 and 7); the part draws what it is given. Whether a
- * view is the reader's own (`created_by` against `GET /v1/me`'s `id`) decides only whether share and delete are offered: the Conduit
- * refuses them to anyone else all the same, and who made a view is never shown (left out for 0.7.0, D268). Plain words, British English.
+ * Nothing here removes, cuts, sorts or counts (decision 5), and no id goes into the words (rule 7): a view's own id is only in its address.
+ * Plain words, British English.
  */
-import { caseBoardsHref, utcStampOf } from "./casesWords.js";
+import { utcStampOf } from "./casesWords.js";
 
 export const VIEWS_WORDS = {
-  // A row's words: the strict reader (`rowOf`) still reads a view the save answers (`savedViewOf`) and the map's choose (Q3's) reads.
+  // A row's words: the strict reader (`rowOf`) still reads a view the save answers (`savedViewOf`).
   shared: "Shared with the case",
   onlyYou: "Only you",
   noneSeen: "No items you can see",
@@ -103,11 +100,6 @@ export interface ViewRow {
   shared: boolean;
 }
 
-export interface ViewsPart {
-  rows: ViewRow[];
-  boardsHref: string;
-}
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === "string";
 const isTime = (value: unknown): value is string => isText(value) && !Number.isNaN(new Date(value).getTime());
@@ -183,26 +175,6 @@ function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow |
 export function savedViewOf(caseId: string, body: unknown): { name: string; href: string } | undefined {
   const row = rowOf(caseId, undefined, body);
   return row === undefined ? undefined : { name: row.name, href: row.href };
-}
-
-/** The reader's own principal id from `GET /v1/me`; `undefined` when the body does not carry one. */
-export function meOf(body: unknown): string | undefined {
-  if (!isObject(body)) return undefined;
-  const id = body["id"];
-  return isText(id) && id !== "" ? id : undefined;
-}
-
-/** The saved views' part of a case's page, from the views route's answer and `GET /v1/me`'s; `undefined` when either is not the route's. */
-export function viewsPart(caseId: string, views: unknown, me: unknown): ViewsPart | undefined {
-  const reader = meOf(me);
-  if (reader === undefined || !Array.isArray(views)) return undefined;
-  const rows: ViewRow[] = [];
-  for (const view of views as unknown[]) {
-    const row = rowOf(caseId, reader, view);
-    if (row === undefined) return undefined;
-    rows.push(row);
-  }
-  return { rows, boardsHref: caseBoardsHref(caseId) };
 }
 
 // ------------------------------------------------------------------------------------------------------------- the save form

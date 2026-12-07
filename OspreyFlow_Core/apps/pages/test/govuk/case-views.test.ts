@@ -39,13 +39,13 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { partGroups, partHrefs } from "../support/caseParts.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
-import { FILTER_REQUIRED, INPUT_CENSUS, VIEWS_CENSUS, VIEWS_REQUIRED, savedViewOf, viewsPart } from "../../server/views/caseViewsWords.js";
+import { FILTER_REQUIRED, INPUT_CENSUS, VIEWS_CENSUS, VIEWS_REQUIRED, savedViewOf } from "../../server/views/caseViewsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
-import { NOT_THE_CREATOR, VIEW_NOT_FOUND, byRole, casesConduit, caseViewOf, meOf, rightRefusal } from "./casesConduit.js";
+import { NOT_THE_CREATOR, VIEW_NOT_FOUND, byRole, casesConduit, caseViewOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, View } from "./casesConduit.js";
 import { withoutCaseBar } from "../support/caseBar.js";
 
@@ -475,32 +475,34 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
     }
   });
 
-  it("CS56: a view or a filter missing a field, or of the wrong shape, or /v1/me without its id, is not read (the strict reader)", () => {
-    const body = (): Record<string, unknown>[] => SENT.map((id) => caseViewOf(byId(id), sample));
-    const me = meOf(sample);
-    expect(viewsPart("c-harbour", body(), me)).toBeDefined();
+  it("CS56: a view or a filter missing a field, or of the wrong shape, is not read (the strict reader, now the save's answer's alone)", () => {
+    // FC1 took the list away (C-0154 Q1 (a)); the strict reader is kept for the one answer still read, the save's (`savedViewOf`), so
+    // each view the route sends is held to it one at a time.
+    const view = (index: number): Record<string, unknown> => caseViewOf(byId(SENT[index] as string), sample);
+    const read = (b: unknown): unknown => savedViewOf("c-harbour", b);
+    for (const index of [0, 2]) expect(read(view(index)), `view ${index}`).toBeDefined();
     expect([...VIEWS_REQUIRED].sort()).toEqual(["case_id", "chosen", "converted_from_case", "created_at", "created_by", "drawing", "filter", "first_item", "id", "merged_load", "name", "shared", "threshold", "window"]);
     expect([...FILTER_REQUIRED].sort()).toEqual(["entity_types", "valid_from", "valid_to"]);
     let tried = 0;
     for (const field of VIEWS_REQUIRED) {
       for (const index of [0, 2]) {
-        const b = body();
-        delete (b[index] as Record<string, unknown>)[field];
-        expect(viewsPart("c-harbour", b, me), `${field} removed from view ${index}`).toBeUndefined();
-        const shaped = body();
-        (shaped[index] as Record<string, unknown>)[field] = { wrong: true };
-        expect(viewsPart("c-harbour", shaped, me), `${field} of the wrong shape, view ${index}`).toBeUndefined();
+        const b = view(index);
+        delete b[field];
+        expect(read(b), `${field} removed from view ${index}`).toBeUndefined();
+        const shaped = view(index);
+        shaped[field] = { wrong: true };
+        expect(read(shaped), `${field} of the wrong shape, view ${index}`).toBeUndefined();
         tried += 1;
       }
     }
     expect(tried).toBe(28);
     for (const field of FILTER_REQUIRED) {
-      const b = body();
-      delete ((b[2] as Record<string, unknown>)["filter"] as Record<string, unknown>)[field];
-      expect(viewsPart("c-harbour", b, me), `filter.${field} removed`).toBeUndefined();
-      const shaped = body();
-      ((shaped[2] as Record<string, unknown>)["filter"] as Record<string, unknown>)[field] = 7;
-      expect(viewsPart("c-harbour", shaped, me), `filter.${field} of the wrong shape`).toBeUndefined();
+      const b = view(2);
+      delete (b["filter"] as Record<string, unknown>)[field];
+      expect(read(b), `filter.${field} removed`).toBeUndefined();
+      const shaped = view(2);
+      (shaped["filter"] as Record<string, unknown>)[field] = 7;
+      expect(read(shaped), `filter.${field} of the wrong shape`).toBeUndefined();
     }
     const wrong: [number, string, unknown][] = [
       [0, "chosen", -1],
@@ -519,25 +521,24 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
       [2, "chosen", 4],
     ];
     for (const [index, field, value] of wrong) {
-      const b = body();
-      (b[index] as Record<string, unknown>)[field] = value;
-      expect(viewsPart("c-harbour", b, me), `${field} = ${JSON.stringify(value)}`).toBeUndefined();
+      const b = view(index);
+      b[field] = value;
+      expect(read(b), `${field} = ${JSON.stringify(value)}`).toBeUndefined();
     }
-    const neither = body();
-    (neither[2] as Record<string, unknown>)["filter"] = null;
-    expect(viewsPart("c-harbour", neither, me)).toBeUndefined();
+    const neither = view(2);
+    neither["filter"] = null;
+    expect(read(neither)).toBeUndefined();
     // A filter with no choice made, and a field neither model declares (both forbid one): not what the route sends (the review).
-    const empty = body();
-    (empty[2] as Record<string, unknown>)["filter"] = { entity_types: null, valid_from: null, valid_to: null };
-    expect(viewsPart("c-harbour", empty, me)).toBeUndefined();
-    const extra = body();
-    (extra[0] as Record<string, unknown>)["colour"] = "red";
-    expect(viewsPart("c-harbour", extra, me)).toBeUndefined();
-    const extraFilter = body();
-    ((extraFilter[2] as Record<string, unknown>)["filter"] as Record<string, unknown>)["places"] = [];
-    expect(viewsPart("c-harbour", extraFilter, me)).toBeUndefined();
-    for (const top of [null, {}, "x", [null], [7]]) expect(viewsPart("c-harbour", top, me), JSON.stringify(top)).toBeUndefined();
-    for (const wrongMe of [null, {}, { id: 7 }, { id: "" }, "acct-reader", []]) expect(viewsPart("c-harbour", body(), wrongMe), JSON.stringify(wrongMe)).toBeUndefined();
+    const empty = view(2);
+    empty["filter"] = { entity_types: null, valid_from: null, valid_to: null };
+    expect(read(empty)).toBeUndefined();
+    const extra = view(0);
+    extra["colour"] = "red";
+    expect(read(extra)).toBeUndefined();
+    const extraFilter = view(2);
+    (extraFilter["filter"] as Record<string, unknown>)["places"] = [];
+    expect(read(extraFilter)).toBeUndefined();
+    for (const top of [null, {}, "x", [null], [7], [view(0)]]) expect(read(top), JSON.stringify(top)).toBeUndefined();
   });
 
   it("CS58: the save form without the anti-forgery token, or with a wrong one, is refused and asks nothing", async () => {
@@ -670,13 +671,12 @@ describe("a case's save form on the GOV.UK tree (scenario CS, rows CS50 to CS61;
     });
 
     it("CS61: the reader fails for a missing field read as empty", () => {
-      const body = SENT.map((id) => caseViewOf(byId(id), sample));
-      const me = meOf(sample);
-      // A reader that took a missing `threshold` as none: the real view given a default for it draws, where the real one refuses.
-      const lenient = (b: Record<string, unknown>[]): unknown => viewsPart("c-harbour", b.map((row) => ({ threshold: null, ...row })), me);
-      const without = body.map((row) => ({ ...row }));
-      delete (without[0] as Record<string, unknown>)["threshold"];
-      expect(viewsPart("c-harbour", without, me)).toBeUndefined();
+      const view = caseViewOf(byId(SENT[0] as string), sample);
+      // A reader that took a missing `threshold` as none: the real view given a default for it reads, where the real one refuses.
+      const lenient = (b: Record<string, unknown>): unknown => savedViewOf("c-harbour", { threshold: null, ...b });
+      const without: Record<string, unknown> = { ...view };
+      delete without["threshold"];
+      expect(savedViewOf("c-harbour", without)).toBeUndefined();
       expect(lenient(without)).toBeDefined();
     });
 

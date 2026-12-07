@@ -137,9 +137,9 @@ describe("a place's Provenance on the case map (FC4; C-2135, C-2237b, C-0057)", 
   it("MPV3: a view or item the reader can't see, or that is not there, is the map's own 404, byte for byte alike", async () => {
     const own = await mapsOwn404();
     const refusals: [string, Answer][] = [
-      ["the view not there", { request: VIEW, status: 404, body: { error: "view_not_found" } }],
-      ["a case the reader can't open", { request: VIEW, status: 404, body: { error: "investigation_not_found" } }],
-      ["a level too low", { request: VIEW, status: 403, body: { detail: "Forbidden" } }],
+      // The members route's own refusals (the review of 6c53ba38c, S1): the case's gate, whatever the reason (no case, another unit's,
+      // a level taken away since the map was drawn), is its 404 handler's body; it never says a view is not there.
+      ["a case the reader can no longer open", { request: VIEW, status: 404, body: { error: "investigation_not_found" } }],
     ];
     for (const [what, refusal] of refusals) {
       const rec = mapWorld();

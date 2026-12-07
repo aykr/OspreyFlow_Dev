@@ -56,7 +56,8 @@ describe("every page a case has is reachable from the case (slice C1)", () => {
     expect(page.status).toBe(200);
     const links = mainLinks(page.html);
     expect(parts.length).toBeGreaterThan(15);
-    for (const part of parts) expect(links, part.path).toContain(`${part.path}?case=${CASE}`);
+    // A part with a field of its own after the case (the map's `graph=now`, so it opens with no 303) carries it.
+    for (const part of parts) expect(links, part.path).toContain(`${part.path}?case=${CASE}${part.also === undefined ? "" : `&${part.also}`}`);
     // The pages F1 found unlinked, by name, so the list cannot quietly lose one of them.
     for (const path of ["/cases/graph", "/cases/patterns", "/cases/search", "/cases/history", "/cases/ask", "/cases/timeline", "/cases/boards", "/rules", "/watches", "/reports", "/packs"]) {
       expect(links, path).toContain(`${path}?case=${CASE}`);
@@ -84,7 +85,9 @@ describe("every page a case has is reachable from the case (slice C1)", () => {
 
   it("C2: the case page links to the case's map as a part of the case, and to no saved view's map (FC1, C-0154 Q1 (a))", async () => {
     const page = await openPage(`/cases?case=${CASE}`, { recording: "case-page" });
-    expect(mainLinks(page.html)).toContain(`/cases/map?case=${CASE}`);
+    // The case's own map, directly, with no 303 on the way (the review of 6c53ba38c, its second leftover).
+    expect(mainLinks(page.html)).toContain(`/cases/map?case=${CASE}&graph=now`);
+    expect(mainLinks(page.html)).not.toContain(`/cases/map?case=${CASE}`);
     expect(mainLinks(page.html).filter((href) => href.startsWith("/cases/map") && href.includes("view="))).toEqual([]);
     expect(page.text).not.toContain("Show Night berths on a map");
     // Drawn from the pages served: without the map page, nothing links to it.

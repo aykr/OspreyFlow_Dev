@@ -89,11 +89,6 @@
       "body": { "id": "case-b9", "name": "Perimeter inquiry", "created_at": "2026-11-01T09:00:00Z", "created_by": "sub-kit-b9", "owning_unit": "unit-1", "domains": [] }
     },
     {
-      "request": "GET /v1/investigations/case-b9/views",
-      "status": 200,
-      "body": []
-    },
-    {
       "request": "GET /v1/investigations/case-b9/resolution/threshold",
       "status": 200,
       "body": { "threshold": 0.85 }
