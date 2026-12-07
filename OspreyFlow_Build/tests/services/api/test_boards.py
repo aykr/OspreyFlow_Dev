@@ -72,7 +72,7 @@ from services.api.working_set.service import WorkingSetService
 
 from .board_fakes import BoardGraph
 from .working_set.fakes import FakeWorkingSetStore
-from .working_set.test_visible_link import node
+from .working_set.test_visible_link import edge, node
 
 UNIT = "unit-1"
 SCHEME = load_uk_le_scheme()
@@ -354,6 +354,10 @@ BOARD_ROUTES = [
     ("get", "boards/{board}/pictures", None),
     ("get", "boards/{board}/nodes/{node}/picture", None),
     ("get", "drawn-watches", None),
+    # FC5 (R96): a direct link from an analysis, on the person's board.
+    ("post", "boards/{board}/analysis-links",
+     {"source": "p-loaded", "target": "p-far", "type": "ASSOCIATE_OF", "marking": "OFFICIAL", "grading": GRADE,
+      "path": {"nodes": ["p-loaded", "p-far"], "edges": ["e-x"]}}),
     # FC9 (R94 (2)): Add to the board and Attach evidence, from the graph or the map.
     ("post", "boards/{board}/references", {"node_id": "p-loaded"}),
     ("post", "boards/{board}/evidence",
@@ -1122,6 +1126,153 @@ def test_evidence_on_an_item_the_reader_cannot_see_is_a_missing_one(world: Simpl
     assert (hidden.status_code, hidden.content) == (missing.status_code, missing.content) == (404, missing.content)
     _no_evidence_written(world, store, writes, media)
     assert _placed(board, "bob") == []
+
+
+# --- FC5 (R96; C-0853): a direct link submitted from an analysis, the analysis as its source --------
+
+
+def _path_world(world: SimpleNamespace) -> dict[str, Any]:
+    """A path found by *How are these two connected?*: Mercer to Far through a middle step marked OFFICIAL-SENSITIVE, which Bob
+    (OFFICIAL) may not see; Alice may. Two loaded links, each OFFICIAL."""
+    mid = _loaded("p-mid", "OFFICIAL-SENSITIVE", family_name="Middle")
+    far = _loaded("p-far", family_name="Far")
+    for n in (mid, far):
+        world.graph._graph_nodes[n.id] = n
+    for edge_id, a, b in (("e-1", "p-loaded", "p-mid"), ("e-2", "p-mid", "p-far")):
+        world.graph._graph_edges.append(
+            edge(edge_id, a, b).model_copy(update={"type": "ASSOCIATE_OF", "datasets": ["src"]})
+        )
+    return {"nodes": ["p-loaded", "p-mid", "p-far"], "edges": ["e-1", "e-2"]}
+
+
+def _analysis_link(board: str, path: dict[str, Any], who: str = "alice", **over: Any) -> Any:
+    body = {"source": "p-loaded", "target": "p-far", "type": "ASSOCIATE_OF", "marking": "OFFICIAL-SENSITIVE", "grading": GRADE,
+            "path": path, **over}
+    return _as(who).post(f"/v1/investigations/{K}/boards/{board}/analysis-links", json=body)
+
+
+def test_a_direct_link_from_an_analysis_is_drawn_on_the_board_with_the_analysis_as_its_source(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R96 and C-0853: the link a person believes from a path found goes on their board between its two ends, placed there; its
+    handling is the strictest of the ends and every step of the path; its source is the analysis, said in words in its drawn note;
+    the path's ids are in the audit; it is submitted data, Added. Red: no such route."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    path = _path_world(world)
+    board = _board()
+    made = _analysis_link(board, path)
+    assert made.status_code == 201, made.text
+    (written,) = [e for e in world.graph.edge_writes if e.source == "p-loaded" and e.target == "p-far"]
+    assert written.type.startswith("ASSOCIATE_OF")
+    assert written.handling.classification == "OFFICIAL-SENSITIVE"
+    note = written.provenance.drawn.source_note
+    assert note.startswith('From the analysis "How are these two connected?"'), note
+    assert "Mercer → Middle → Far" in note
+    assert {"p-loaded", "p-far"} <= set(_placed(board))
+    (row,) = [x for x in store.items.values() if x.case_id == K]
+    assert (row.kind, row.state, row.added_by) == ("element", "added", "alice")
+    assert [h.classification for h in store.handlings[row.item_id]] == ["OFFICIAL-SENSITIVE"]
+    (audited,) = [r for r in world.audit.records if r["action"] == "analysis_link"]
+    assert audited["resolved_query"]["path"] == path
+
+
+def test_the_marking_the_analyst_chooses_is_at_least_the_paths_and_may_be_raised(world: SimpleNamespace) -> None:
+    """C-0853 Q3: the computed marking is a floor; below it is refused in words and nothing is written; above it is kept."""
+    path = _path_world(world)
+    board = _board()
+    before = len(world.graph.edge_writes)
+    low = _analysis_link(board, path, marking="OFFICIAL")
+    assert (low.status_code, low.json()["error"]) == (422, "below_the_path"), low.text
+    assert "OFFICIAL-SENSITIVE" in low.json()["detail"]
+    assert len(world.graph.edge_writes) == before
+
+
+@pytest.mark.parametrize(
+    ("over", "error"),
+    [
+        ({"path": {"nodes": ["p-loaded", "p-mid", "p-far"], "edges": ["e-2", "e-1"]}}, "not_a_path"),
+        ({"type": "MEMBER_OF"}, "not_in_the_model"),
+    ],
+)
+def test_a_path_that_does_not_join_the_two_or_a_kind_the_model_does_not_offer_writes_nothing(
+    world: SimpleNamespace, over: dict[str, Any], error: str
+) -> None:
+    """The server never trusts the path the page sends: each edge is read as the submitter and must join its two steps, in order;
+    the kind is one the case offers between the ends' types. Each refused in its own words, with nothing written."""
+    path = _path_world(world)
+    board = _board()
+    before = len(world.graph.edge_writes)
+    refused = _analysis_link(board, path, **over)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["error"] == error
+    assert len(world.graph.edge_writes) == before
+
+
+def test_a_step_the_submitter_cannot_see_is_the_boards_one_404(world: SimpleNamespace) -> None:
+    """Rule 3 (C-0853 Q2): a path through a step the submitter may not see answers byte for byte as a path through one that does
+    not exist, and nothing is written or placed."""
+    path = _path_world(world)
+    board = _board("bob")
+    before = len(world.graph.edge_writes)
+    hidden = _analysis_link(board, path, who="bob", marking="OFFICIAL")
+    made_up = _analysis_link(board, {"nodes": ["p-loaded", "p-nobody", "p-far"], "edges": ["e-1", "e-2"]}, who="bob", marking="OFFICIAL")
+    assert (hidden.status_code, hidden.content) == (made_up.status_code, made_up.content) == (404, made_up.content)
+    assert len(world.graph.edge_writes) == before
+    assert _placed(board, "bob") == []
+
+
+def test_a_reader_cleared_for_the_ends_but_not_a_middle_step_sees_no_link_no_words_and_no_count_change(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The conductor's probe (C-0853): Bob is cleared for both ends but not the middle step. On Alice's shared board, with the ends
+    already placed, what Bob is sent is the same before and after the link: no link, none of its source's words, and no count,
+    degree or length that changed (rule 3). Nor is it listed in his submitted data."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    path = _path_world(world)
+    board = _board(start="selection", node_ids=["p-loaded", "p-far"])
+    assert _as("alice").post(f"/v1/investigations/{K}/boards/{board}/share").status_code == 200
+    seen_before = _as("bob").get(f"/v1/investigations/{K}/boards/{board}")
+    assert seen_before.status_code == 200, seen_before.text
+    made = _analysis_link(board, path)
+    assert made.status_code == 201, made.text
+    seen_after = _as("bob").get(f"/v1/investigations/{K}/boards/{board}")
+    assert seen_after.json() == seen_before.json()
+    assert "How are these two connected" not in seen_after.text and "Middle" not in seen_after.text
+    assert _as("bob").get(f"/v1/investigations/{K}/submissions").json() == []
+    shown = _as("alice").get(f"/v1/investigations/{K}/boards/{board}").json()
+    assert [e for e in shown["edges"] if e["source"] == "p-loaded" and e["target"] == "p-far"]
+
+
+def test_same_as_from_an_analysis_is_written_as_the_boards_same_as_with_the_analysis_as_its_source(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C-0853 Q4: *Same as* from a path is one confirmed SAME_AS in the layer, neither item changed (rule 6), registered as the
+    board's "same as" is, at the path's marking or above, with the analysis as its source."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    path = _path_world(world)
+    board = _board()
+    before = (world.graph.node("p-loaded"), world.graph.node("p-far"))
+    made = _analysis_link(board, path, type="SAME_AS")
+    assert made.status_code == 201, made.text
+    (same,) = [e for e in world.graph.edge_writes if e.type == SAME_AS]
+    assert {same.source, same.target} == {"p-loaded", "p-far"} and same.properties["score"] == 1.0
+    assert same.handling.classification == "OFFICIAL-SENSITIVE"
+    assert any("How are these two connected?" in s.locator for s in same.provenance.sources)
+    assert (world.graph.node("p-loaded"), world.graph.node("p-far")) == before
+    (row,) = [x for x in store.items.values() if x.case_id == K]
+    assert row.state == "added"
 
 def test_a_drawn_links_marking_is_kept_and_no_second_link_is_left(
     world: SimpleNamespace,
