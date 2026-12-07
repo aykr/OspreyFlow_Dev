@@ -40,8 +40,9 @@ def test_the_manifest_lists_every_pid_module_and_recipe_and_nothing_else() -> No
     }
     # Six modules and nineteen recipes since ADR-127 Amendment 41; seven and twenty-two since
     # chapter 12 (the owner's rulings R34 to R38 and R48 of 3 December 2026): its generator and its
-    # three recipes, the cameras, the vehicles and the number-plate reads.
-    assert len(on_disk) == 7 + 22, "seven modules and twenty-two recipes"
+    # three recipes, the cameras, the vehicles and the number-plate reads; eight and twenty-two
+    # since SITE-STEP2 (C-0137b): pid_site_plan_files.py, the generator of the seed's two site plans.
+    assert len(on_disk) == 8 + 22, "eight modules and twenty-two recipes"
     chapter_12 = {
         f"packages/demo_fixtures/{name}"
         for name in (
