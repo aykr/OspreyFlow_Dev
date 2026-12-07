@@ -314,6 +314,8 @@ ROUTE_RIGHTS = {
     "get_site": "investigate",
     "get_site_image": "investigate",
     "set_site_control_points": "add_site_plans",
+    # C-0137b: a held PDF plan's page chosen (Add a site, step 2).
+    "choose_site_plan_page": "add_site_plans",
     "set_site_grid": "edit_graph",
     "list_connectors": None,
     "list_domain_packs": None,

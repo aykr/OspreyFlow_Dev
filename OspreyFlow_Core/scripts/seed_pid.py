@@ -128,6 +128,8 @@ from services.api.recipe_run import RecipeRunDeps, run_recipe_as
 from services.api.recipe_runs import RecipeRunStore
 from services.api.run_resources import build_run_resources
 from services.api.search import SearchRequest, search
+from services.api.site_images import object_key_for, site_image_storage_config, write_site_image
+from services.api.sites import ControlPointRecord, Site, SiteStore
 from services.api.studio_map import HandlingLoosenedError
 from services.api.studio_publish import (
     GitCommitError,
@@ -168,9 +170,19 @@ from valkey.asyncio import Valkey
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
-from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan, pid_writes
+from conduit_common.identity import new_id
+from demo_fixtures import (
+    pid_chapter12,
+    pid_files,
+    pid_monitoring,
+    pid_plan,
+    pid_site_plan_files,
+    pid_writes,
+)
 from demo_fixtures.datasets import PID
 from demo_fixtures.pid_files import SEED_ORDER, SEED_REFRESHES, SeedRefresh, SeedStage, seed_stages
+from geo.geotiff import Placed as PlacedFromFile
+from geo.site_plan_file import read_plan
 from ontology.handling import HandlingScheme, load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
 from schemas.domain import ExpandRequest, Node, PatternQuery, Principal, Subgraph
@@ -1446,6 +1458,115 @@ def brief_lines(summary: BriefSummary, author_id: str) -> list[str]:
     ]
 
 
+# --- the site plans (SITE-STEP2 step 8, ADR-010 Amendment 3) -------------------------------------
+#
+# The case's two plans, `pid_site_plan_files.SEED_PLANS`: Fenwick Moor's PDF, pinned from the plan's
+# own frame, and Harwood Grange's GeoTIFF, placed from its own tags. Each is read through
+# `read_plan` and stored as `POST .../sites` stores an upload (its image written first, then the
+# site, then its four control points), as the case's Author, whose level the brief's step has
+# confirmed (above Editor, which the route asks). A plan is found by its label in the case, so a
+# second seed adds nothing.
+
+#: What the seed marks its plans: the dataset is OFFICIAL throughout (Amendment 31).
+SITE_MARKING = "OFFICIAL"
+
+
+class _SiteWriter(Protocol):
+    async def list_of_case(self, investigation_id: str, principal: Principal) -> list[Site]: ...
+
+    async def create(
+        self,
+        principal: Principal,
+        *,
+        investigation_id: str,
+        label: str,
+        image_object_key: str,
+        image_width_px: int,
+        image_height_px: int,
+        marking: str,
+        site_id: str | None = None,
+    ) -> Site: ...
+
+    async def set_control_points(
+        self, site_id: str, principal: Principal, control_points: Any
+    ) -> Site: ...
+
+
+@dataclass
+class SitesSummary:
+    #: The plans the step added now, and those the case already held, by label.
+    written: list[str] = field(default_factory=list)
+    kept: list[str] = field(default_factory=list)
+    #: Read back as the author: every plan held once, each with its four control points.
+    ok: bool = False
+
+
+async def seed_sites(
+    sites: _SiteWriter,
+    case_id: str,
+    author: Principal,
+    *,
+    write_image: Callable[[str, bytes], None],
+    record: Callable[[Site, bool], Awaitable[None]],
+    plans: Sequence[pid_site_plan_files.SeedPlan] = pid_site_plan_files.SEED_PLANS,
+) -> SitesSummary:
+    """Adds each of `plans` the case does not hold by label; `record` audits each one added, with
+    whether its own file placed it. A plan neither placed by its file nor pinned is refused by
+    name before anything of it is stored."""
+    summary = SitesSummary()
+    held = {s.label for s in await sites.list_of_case(case_id, author)}
+    for plan in plans:
+        if plan.label in held:
+            summary.kept.append(plan.label)
+            continue
+        read = await asyncio.to_thread(read_plan, plan.file.read_bytes(), page=plan.page)
+        placed = isinstance(read.placement, PlacedFromFile)
+        corners = (
+            read.placement.corners if isinstance(read.placement, PlacedFromFile) else plan.corners
+        )
+        if corners is None:
+            raise SeedRefusal(
+                f"{plan.label}: its file does not place it and the seed gives no corners to pin it "
+                "by, so it is not added."
+            )
+        site_id = new_id()
+        write_image(object_key_for(site_id), read.image)
+        site = await sites.create(
+            author,
+            investigation_id=case_id,
+            label=plan.label,
+            image_object_key=object_key_for(site_id),
+            image_width_px=read.width,
+            image_height_px=read.height,
+            marking=SITE_MARKING,
+            site_id=site_id,
+        )
+        site = await sites.set_control_points(
+            site.id,
+            author,
+            tuple(ControlPointRecord(px=c.px, py=c.py, lon=c.lon, lat=c.lat) for c in corners),
+        )
+        await record(site, placed)
+        summary.written.append(plan.label)
+    after = await sites.list_of_case(case_id, author)
+    labels = [s.label for s in after]
+    summary.ok = all(
+        labels.count(p.label) == 1
+        and next(s for s in after if s.label == p.label).control_points is not None
+        for p in plans
+    )
+    return summary
+
+
+def sites_lines(summary: SitesSummary, author_id: str) -> list[str]:
+    lines = [f"site plan: {label}, added and pinned, as {author_id}" for label in summary.written]
+    lines += [f"site plan: {label}, already in the case, left alone" for label in summary.kept]
+    return [
+        *lines,
+        f"check {'ok' if summary.ok else 'FAILED'}: the case holds each site plan once, on the map",
+    ]
+
+
 # --- the demo numbers (Amendment 32) -------------------------------------------------------------
 #
 # Brief 2 section 8 and Brief 1 section 5.8's table (without its Access row, ADR-120 Amendment 16),
@@ -1944,10 +2065,17 @@ def demo_check_lines(results: Sequence[CheckResult]) -> tuple[list[str], bool]:
     return lines, all(r.ok for r in results)
 
 
-def exit_code(*, files_ok: bool, pictures_ok: bool, demo_ok: bool, brief_ok: bool = True) -> int:
-    """0 only when every file was read whole, every picture found, every demo number held and the
-    case's brief is there."""
-    return 0 if files_ok and pictures_ok and demo_ok and brief_ok else 1
+def exit_code(
+    *,
+    files_ok: bool,
+    pictures_ok: bool,
+    demo_ok: bool,
+    brief_ok: bool = True,
+    sites_ok: bool = True,
+) -> int:
+    """0 only when every file was read whole, every picture found, every demo number held, and the
+    case's brief and its site plans are there."""
+    return 0 if files_ok and pictures_ok and demo_ok and brief_ok and sites_ok else 1
 
 
 # --- the seed ------------------------------------------------------------------------------------
@@ -2562,6 +2690,37 @@ async def _seed_brief_into(case_id: str, author: Principal, audit: AuditWriter) 
     return summary
 
 
+async def _seed_sites_into(
+    case_id: str, author: Principal, audit: AuditWriter, scheme: HandlingScheme
+) -> SitesSummary:
+    """The case's site plans, through the sites store and the site-image bucket the Conduit uses,
+    each addition audited as the route audits an upload."""
+    store = await SiteStore.connect(PostgresConfig.from_env().dsn, scheme)
+    storage = site_image_storage_config()
+
+    def write_image(object_key: str, data: bytes) -> None:
+        write_site_image(data, storage=storage, object_key=object_key)
+
+    async def record(site: Site, placed_from_file: bool) -> None:
+        await audit.record(
+            principal=author,
+            action="create_site",
+            investigation_id=case_id,
+            resolved_query={
+                "site_id": site.id,
+                "marking": SITE_MARKING,
+                "placed_from_file": placed_from_file,
+                "seed": True,
+            },
+            result_cardinality=1,
+        )
+
+    try:
+        return await seed_sites(store, case_id, author, write_image=write_image, record=record)
+    finally:
+        await store.close()
+
+
 async def _seed_into(
     args: argparse.Namespace,
     root: Path,
@@ -2721,6 +2880,7 @@ async def _seed_into(
             resources, case_id, await scope_to_case(base, case_id, resources.datasets_store)
         ),
     )
+    plans = await _seed_sites_into(case_id, author, resources.audit, resources.handling_scheme)
     draft = await store.get(reports_recipe_id())
     for line in summary_lines(results, run_as=base.id):
         print(line)
@@ -2737,6 +2897,8 @@ async def _seed_into(
     for line in inferred_lines(inferred[0]):
         print(line)
     for line in brief_lines(brief, author.id):
+        print(line)
+    for line in sites_lines(plans, author.id):
         print(line)
     file_lines, files_ok = check_lines(results, rows)
     for line in file_lines:
@@ -2760,6 +2922,7 @@ async def _seed_into(
         pictures_ok=summary.ok and inferred[0].ok,
         demo_ok=demo_ok,
         brief_ok=brief.ok,
+        sites_ok=plans.ok,
     )
 
 

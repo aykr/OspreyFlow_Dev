@@ -44,6 +44,10 @@ export const sitesHref = (caseId: string): string => `${MAPS_PATH}?case=${q(case
 export const chooseHref = (caseId: string): string => `${MAPS_PATH}?case=${q(caseId)}&tab=map`;
 export const addHref = (caseId: string): string => `${MAPS_PATH}?case=${q(caseId)}&add=1`;
 export const pinHref = (caseId: string, siteId: string): string => `${MAPS_PATH}?case=${q(caseId)}&site=${q(siteId)}&pin=1`;
+/** SITE-STEP2: step 4 of a site placed from its own file's coordinates. */
+export const checkHref = (caseId: string, siteId: string): string => `${MAPS_PATH}?case=${q(caseId)}&site=${q(siteId)}&check=1`;
+/** C-0137b: step 2's list of a held PDF's pages, for a site waiting for its plan's page. */
+export const pagesHref = (caseId: string, siteId: string): string => `${MAPS_PATH}?case=${q(caseId)}&site=${q(siteId)}&choose=1`;
 
 type Ask = (conduit: Conduit, call: Call) => Promise<Reply>;
 
@@ -142,11 +146,26 @@ export interface Typed {
   marking: string;
 }
 
-export type Field = "label" | "marking" | "image";
+export type Field = "label" | "marking" | "image" | "plan-page";
 
 /** Steps 1 and 2. A problem with what was sent is said in the summary and at its field (REQ-008). */
-export function drawNaming(res: Response, caseId: string, step: 1 | 2, view: { markings?: string[]; typed?: Typed; field?: Field; problem?: string; refused?: { happened: string; todo: string }; markingsFailed?: boolean }, status = 200): void {
-  const anchor = view.field === "marking" ? "#site-marking" : view.field === "image" ? "#site-image" : "#site-label";
+export function drawNaming(
+  res: Response,
+  caseId: string,
+  step: 1 | 2,
+  view: {
+    markings?: string[];
+    typed?: Typed;
+    field?: Field;
+    problem?: string;
+    refused?: { happened: string; todo: string };
+    markingsFailed?: boolean;
+    /** C-0137b: a held PDF's pages, step 2's list, for the site waiting for its page. */
+    pages?: { siteId: string; items: { page: number; title: string | null }[]; chosen?: string };
+  },
+  status = 200,
+): void {
+  const anchor = view.field === "marking" ? "#site-marking" : view.field === "image" ? "#site-image" : view.field === "plan-page" ? "#site-plan-page" : "#site-label";
   render(res, status, caseId, "sites", {
     kind: "add",
     step,
@@ -158,6 +177,15 @@ export function drawNaming(res: Response, caseId: string, step: 1 | 2, view: { m
     fieldErrors: view.field === undefined ? {} : { [view.field]: view.problem },
     refused: view.refused,
     markingsFailed: view.markingsFailed,
+    pages:
+      view.pages === undefined
+        ? undefined
+        : {
+            siteId: view.pages.siteId,
+            // Radios for fewer than seven pages, a select for more (REQ-006), each its number behind its words.
+            asRadios: view.pages.items.length < 7,
+            items: view.pages.items.map((p) => ({ value: String(p.page), text: ADD_WORDS.pageItem(p.page, p.title), checked: view.pages?.chosen === String(p.page), selected: view.pages?.chosen === String(p.page) })),
+          },
   }, `${ADD_WORDS.title}: ${ADD_WORDS.steps[step - 1]}`);
 }
 

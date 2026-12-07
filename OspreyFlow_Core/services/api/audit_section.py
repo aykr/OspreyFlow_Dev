@@ -300,6 +300,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     "case_question_answered", "case_question_reopened",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
     "create_site", "delete_board", "delete_case_view", "delete_trend",
+    # C-0137b: a held PDF plan's page chosen, and drawn (Add a site, step 2).
+    "choose_site_plan_page",
     "embedded_dashboard_guest_token", "expand", "expand_preview",
     # Case's S7 (v0.5.2): the case's suppression marks read back as the reader may see them.
     "list_suppression_marks",

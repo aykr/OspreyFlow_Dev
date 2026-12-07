@@ -42824,6 +42824,116 @@ matched on a redraw.
   `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
 - The keyboard suite: the upload step's marking, chosen and sent by keyboard.
 
+### ADR-010, Amendment 3 (6 December 2026) — Add a site's step 2: a PDF, PNG, JPEG or GeoTIFF plan, placed from its own coordinates where it has them (SITE-STEP2)
+
+**Context.** The governing prototype (`mapx`, Add a site, step 2) takes "a PDF (choose the page), or a PNG or JPEG image, up
+to 50 MB… A GeoPDF or GeoTIFF that already holds map coordinates is placed for you; any other plan you pin by three points
+in the next step." Until now a site took a PNG or JPEG alone, checked by its header (`geo.image_dimensions`), with no cap of
+its own. The owner moved this step to landing C3 (R108), approved `pypdfium2` and `tifffile` and no GDAL or poppler (R106),
+and ruled that R106 covers the libraries `pypdfium2`'s PDFium carries, FreeType's FTL and libjpeg-turbo's IJG among them
+(R119; `LICENCE_REGISTER.yaml` row P3). Reserved by the conductor, 6 December 2026 (14:05).
+
+**Decisions.**
+
+1. **One upload.** Step 2's form has the plan; a PDF's page is chosen from a list of its titles (decision 7). *Superseded
+   in part by decision 7:* the page was first a whole number, 1 by default, in place of the prototype's list. The route
+   still takes `page`, a whole number from 1, from a caller that names it, and a page past the end is refused in words
+   ("This PDF has 2 pages: give a page from 1 to 2.").
+2. **What is kept.** One image per site, as before: the plan as drawn. A PNG or JPEG is kept as sent; a PDF's chosen page
+   and a TIFF are drawn on the server and kept as a PNG (`geo.png_write`, the standard library's `zlib`). The file as sent
+   is not kept once the plan is drawn; the one exception, a PDF held until its page is chosen, is decision 7's.
+3. **Checked by its bytes, refused in words before anything is stored.** The kind is read from the file's first bytes,
+   never its name or the content type sent: PDF, PNG, JPEG or TIFF (`not_a_plan` otherwise). The caps:
+   - **50 MB a plan** (`plan_too_large`, 413). Two limits hold it, and the page's is checked first:
+     - **the page service's own cap for this upload**, 50 MB, below its general upload cap
+       (`OSPREY_PAGES_UPLOAD_MAX_BYTES`, 512 MB, which documents keep). A declared length over it is refused before the
+       body is read, and a file that runs past it as it streams, as DR25 has it for the general cap. The Conduit is not
+       called;
+     - **the Conduit's**, `geo.site_plan_file.MAX_PLAN_BYTES`, the same 50 MB, for any caller that is not the page.
+     The deployment's edge proxy sets no body limit of its own, so these two are the limits; the lower always governs a
+     person's upload, and the page's words are the ones they read.
+   - A PDF page is drawn at 150 pixels to the inch, and at most **8,000 pixels on its longer side**.
+   - A plan of more than **100 million pixels** is refused rather than shrunk: a TIFF before a pixel is read
+     (`tiff_too_large`), and a PNG or JPEG from its header (`image_too_large`), since every browser that draws the site is
+     sent the image. A TIFF compressed other than none or Deflate, or not 8-bit greyscale, RGB, RGBA or palette, is refused
+     (`tiff_not_drawable`), never shrunk or converted on a guess; so is one that cannot be read whole (a strip that does not
+     inflate, a file cut short), in words that say it may be damaged, never as a server error. A PDF that cannot be opened is
+     refused (`unreadable_pdf`).
+   The marking is judged before any of these, as Amendment 2 has it.
+4. **Placed from the file's own coordinates.** A GeoTIFF is placed from its ModelPixelScale and ModelTiepoint, or its
+   ModelTransformation, in the EPSG system its GeoKeyDirectory names, PixelIsPoint half a pixel out (`geo.geotiff`): the
+   image's four corners, turned to WGS84 by `pyproj`, are the site's four control points, as three points pinned by hand
+   give, and the site opens at step 4 (Check) saying it was placed from the file's own coordinates. A GeoPDF is placed the
+   same way from the chosen page's ISO 32000 geospatial measure (`/Measure` `/Subtype /GEO` with `/GPTS` and `/LPTS`). A plan
+   whose coordinates cannot be read (none, no system named, a system of its own, one this service does not know or cannot
+   transform, tags too short for what they hold) is **never refused for it**: it goes to step 3, to be pinned by three
+   points, and step 3 says why. Nor is one whose corners have no area (a scale of nought, a singular transformation, points
+   in a line): it is not placed, so no site is stored on four control points that place nothing.
+5. **WP-DEMO's two example plans** are synthetic, drawn by a generator in the repository whose test holds it to the committed
+   bytes: *Fenwick Moor Prison: the site plan*, a two-page PDF drawn from `pid_plan.SITE_PLAN`, pinned by the seed by three
+   points it knows from the plan's own frame; and *Harwood Grange Prison: the site plan*, a GeoTIFF of an invented prison in
+   open country, placed by the seed through the same reader as an upload.
+
+7. **A PDF's page is chosen from its titles, after the upload** (the conductor's C-0137b, 7 December 2026, on C3's
+   question). The prototype draws *Page, for a PDF* as a select of the PDF's page titles ("Page 1: Site layout") beside the
+   file. A page the server draws cannot know a PDF's pages before the file is sent, so the list comes after it:
+   - **The upload.** A PDF of more than one page, sent with no `page`, makes the site with its plan to come: its pages and
+     their titles (`plan_pages`), its image not yet drawn. The PDF as sent is held under the site's own key
+     (`sites/{id}/plan.pdf`, `held_plan_key_for`) in the site's bucket, so it is marked and reached as the site is. A PDF of
+     one page, any other plan, and a PDF sent with its page are drawn at once, as before.
+   - **The titles** (`geo.site_plan_file.plan_pages`). A page's title is the outline (bookmark) entry pointing at it, as a
+     CAD export names its sheets; else the page's first line of text; else none. A title is one line of at most 120
+     characters, ended with an ellipsis when cut (rule 2). Step 2 shows "Page 2: Wing F, ground floor", or "Page 2" for a
+     page with no title, as radios for fewer than seven pages and a select for more (REQ-006); the value behind each title
+     is its page number.
+   - **The choice.** `PATCH …/sites/{site_id}/page` with `{"page": n}`, behind `add_site_plans` and the case's Editor gate,
+     the site read as the reader through the store's own `WHERE` (another unit's site, or one above the reader's
+     clearance, is no site at all). **It claims the choice before anything is written** (one `UPDATE … WHERE plan_pages
+     IS NOT NULL` setting the claim's id and time, the page list's review M1): of two choices made at once exactly one
+     claims it, and the other is `plan_page_chosen` (409) having written nothing. The pages stay until the page is drawn,
+     so the site lists them meanwhile. The claim's holder draws the chosen page as decision 2 draws one sent with the
+     file, writes it under the claim's own key, and makes it the site's image, with its size, only while the claim is
+     still its own; it places it as decision 4 does and deletes the held PDF. A draw that fails (a page past the end is
+     decision 3's `no_such_page`, a read or a write that fails) gives the claim back, so the page can be chosen again, and
+     nothing else changes. **A claim never finished** (its process died) is taken by the next choice once it is more than
+     a minute old (`STALE_CLAIM`), so the site is never lost; a holder slower than that, whose claim was taken, is told it
+     is chosen and its image is not the site's (the race re-check's S1). Audited as `choose_site_plan_page`.
+   - **No held PDF is left without its purpose** (the review's S1, its re-check's S2): one whose site cannot be made is
+     deleted at once; one whose delete fails after its page is drawn is logged and kept on record (the claim's id stays),
+     and the daily purge deletes it beside the live site, once.
+   - **Until it is chosen** the site has no image to read, pin or grid: those routes answer `plan_page_not_chosen` (409).
+     The case's list says `page_to_choose`, so the page sends the site back to step 2's list.
+   - **The purge** (R107) takes a held PDF with its site, beside its image.
+   - **The one difference from the prototype that stays:** the list comes after the file, not beside it, since a page the
+     server draws cannot know a PDF's pages earlier (the conductor's ruling: named as a difference, the owner rules only
+     if something is left out).
+
+**Not changed.** The routes' rights and levels (`add_site_plans` with the case's Editor level, ADR-112 Amendment 11), the
+marking rules of Amendment 2, the grid.
+
+**Tests that would fail** (rules 1, 4, 12; each shown red against a planted fault at the real call site, rule 15):
+- `tests/geo/test_png_write.py` (decision 2); `tests/geo/test_geotiff_placement.py` (decision 4, each way a file is not
+  placed); `tests/geo/test_site_plan_file.py` (decisions 1 to 3: a file of exactly 50 MB taken and one byte more refused, a
+  page past the end, each refusal).
+- The Conduit's create route: a plan over 50 MB, sent whole as a caller other than the page would, refused 413 and nothing
+  stored; a GeoTIFF's site created with its four control points; a refusal of decision 3 storing nothing; the access tests
+  of the route unchanged.
+- The page: a declared length over 50 MB refused before the Conduit is called, and a file running past it as it streams,
+  each at the real size; *Page, for a PDF* sent; a placed plan opening at step 4; an unplaced one at step 3 with its reason;
+  the keyboard and scripts-off walks of each.
+- `tests/licence_check/test_recorded_declared_text.py` (R119's gate entry).
+- Decision 7: `tests/geo/test_site_plan_file.py` (each page's title from the outline, else the first line, else none; a
+  plan not a PDF has no list; a long title cut and said); `tests/services/api/test_site_plan_upload.py` (a PDF of two pages
+  sent with no page waits, held at its key, nothing drawn and its image, points and grid refused; the choice draws the page
+  and deletes the held PDF, once; two choices at once, one taken and the image kept the winner's page (the review's M1,
+  red with the claim after the write); a claim never finished taken again after a minute, and the pages listed during a
+  draw (the re-check's S1); a page past the end refused, the claim given back; a site that cannot be made leaving no held
+  PDF (S1); rule 4: the right, then another unit's
+  reader and one below the marking meeting no site, byte for byte as a site never made; a PDF of one page drawn at once);
+  `tests/services/api/test_site_marking.py` (the route in the site routes' access sweep); `test_site_plan_purge_store.py`
+  (a removed site's held PDF purged; a live site's held PDF left after its draw purged once, its image kept: the
+  re-check's S2); the page's tests and its keyboard and scripts-off walks of the list.
+
 ### ADR-152, Amendment 5 (28 November 2026) — decision 9 carried out: the React workspace on Sigma 4, its look accepted, and the speed it was measured at — Proposed for the owner's approval
 
 Status: **Proposed**, for the owner's approval by this diff (slice WS4b, before it merges). It rests on the owner's rulings of 26 and
