@@ -70,7 +70,8 @@ class ExtractionResult(BaseModel):
     engine: str | None = None
 
 
-ModelRoleName = Literal["extraction", "vision", "transcription", "embedding"]
+#: The shown roles; Ask among them since ADR-135 Amendment 18.
+ModelRoleName = Literal["extraction", "ask", "vision", "transcription", "embedding"]
 
 
 class OfferedEngine(BaseModel):

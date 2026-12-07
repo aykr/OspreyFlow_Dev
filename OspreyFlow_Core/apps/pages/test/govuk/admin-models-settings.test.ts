@@ -88,7 +88,7 @@ describe("Admin › Models, defaults, limits, removing and testing (the govuk tr
     expect(bodyOf(w, "PUT", "/v1/admin/models/defaults")).toEqual({ defaults: { extraction: "pr-beta" } });
     const section = await getAs(w, SECTION);
     expect(textOf(mainOf(section.text))).toContain(ADMIN_MODELS_WORDS.defaultsSaved);
-    expect(textOf(mainOf(section.text))).toContain("Extraction and Ask: Provider Beta");
+    expect(textOf(mainOf(section.text))).toContain("Extraction from documents: Provider Beta");
     // A choice the form did not offer (an engine that takes no such job, or none) is refused on the page, and nothing is sent.
     const r = await world();
     const bad = await postAs(r, DEFAULTS, { default_extraction: "pr-unknown", default_vision: "local", default_transcription: "local" });

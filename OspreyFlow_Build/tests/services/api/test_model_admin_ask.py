@@ -215,8 +215,8 @@ def test_the_choice_changes_neither_the_engine_nor_extraction(
     routes = world.admin.routes()
     assert routes.default_for("ask") == "local"
     assert routes.locals["extraction"] == TINY
-    # The view's local models stay the four shown roles until Admin › Models shows Ask (step 5).
-    assert "ask" not in world.admin.view().local_models
+    # Ask a shown role since Amendment 18: the view names the model it runs on now.
+    assert world.admin.view().local_models["ask"] == SMALL_H
 
 
 # --- review2's M1 of step 4: the engines' `ask` models and `defaults.ask`, through ModelAdmin ----------------

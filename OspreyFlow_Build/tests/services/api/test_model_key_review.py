@@ -92,7 +92,7 @@ def test_a_refused_model_name_is_said_by_its_job_never_echoed_nor_audited(
     assert typed not in json.dumps(answer)
     refused = next(m for m in answer["models"] if not m["ok"])
     assert refused["roles"] == ["extraction"] and "model" not in refused
-    assert refused["words"].startswith("Extraction and Ask:"), refused["words"]
+    assert refused["words"].startswith("Extraction from documents:"), refused["words"]
     checked = next(e for e in world.audit.entries if e.action == "engine_checked")
     assert typed not in json.dumps(checked.model_dump(mode="json"))
     assert "extraction: model_not_offered" in checked.outcome
@@ -101,7 +101,7 @@ def test_a_refused_model_name_is_said_by_its_job_never_echoed_nor_audited(
         f"{ENGINES}/gemini", json={"provider": {**ENGINE, "roles": {"extraction": typed}}}
     )
     assert edited.status_code == 422 and typed not in edited.text
-    assert "Extraction and Ask:" in edited.json()["detail"]["detail"]
+    assert "Extraction from documents:" in edited.json()["detail"]["detail"]
     assert typed not in json.dumps([e.model_dump(mode="json") for e in world.audit.entries])
 
 

@@ -70,6 +70,7 @@ from schemas.model_admin import (
     EngineLimits,
     HeldCheck,
     KeyState,
+    LocalModelEntry,
     ModelAdminAction,
     ModelAdminEntry,
     ModelCheck,
@@ -823,7 +824,9 @@ _EVERY_ROW = 10_000_000
 #: Each job as the screen names it (`Models.tsx`'s `ALL_JOBS`): a refusal says the job, never the
 #: model name typed there (the owner's ruling 22).
 JOB_WORDS = {
-    "extraction": "Extraction and Ask",
+    # ADR-135 Amendment 18: Ask a role of its own, as `glass-shared`'s `JOB_WORDS` says.
+    "extraction": "Extraction from documents",
+    "ask": "Ask & Chat and Ask to search",
     "vision": "Image description",
     "transcription": "Transcription",
     "embedding": "Embeddings",
@@ -1216,9 +1219,22 @@ class ModelAdmin:
                 for p in current.providers
             ],
             defaults=dict(current.defaults),
-            # The shown roles only, until *Admin › Models* shows Ask (landing M step 5).
-            local_models={r: m for r, m in self._installed.locals.items() if r != "ask"},
+            # The five shown roles, Ask's the model it runs on now (Amendment 18).
+            local_models={
+                r: (self._ask_runs_on(current) if r == "ask" else m)
+                for r, m in self._installed.locals.items()
+            },
             ask=self._ask_view(current),
+            on_this_service=self._on_this_service(current),
+            keys_to_enter_again=(
+                [
+                    p.name
+                    for p in self._installed.providers
+                    if self._installed.key_present.get(p.name) and not p.keyless
+                ]
+                if self._settings is None
+                else []
+            ),
             local_only=self._installed.local_only,
             sendable_handling_codes=list(self._installed.sendable),
             source="models file" if self._settings is not None else "osprey.yaml",
@@ -2226,6 +2242,54 @@ class ModelAdmin:
             runs_on=self._ask_runs_on(current),
             default=self._ask_default(),
         )
+
+    def _on_this_service(self, current: ModelSettings) -> list[LocalModelEntry]:
+        """Decision 4: each model this deployment runs on its own server, read from the catalogue:
+        the installed models for Ask and extraction, then vision, embedding, transcription and the
+        conformance model, each once."""
+        catalogue = load_catalogue()
+        runs_on, default = self._ask_runs_on(current), self._ask_default()
+        locals_ = self._installed.locals
+        names = [
+            *self.installed_models(),
+            *(locals_.get(job) for job in ("vision", "embedding", "transcription")),
+            catalogue.defaults.get("conformance"),
+        ]
+        entries: list[LocalModelEntry] = []
+        for name in dict.fromkeys(n for n in names if n):
+            model = catalogue.get(name)
+            if model is None:
+                continue
+            used = [
+                job
+                for job, here in (
+                    ("ask", runs_on),
+                    ("extraction", locals_.get("extraction")),
+                    ("vision", locals_.get("vision")),
+                    ("embedding", locals_.get("embedding")),
+                    ("transcription", locals_.get("transcription")),
+                    ("conformance", catalogue.defaults.get("conformance")),
+                )
+                if here == name
+            ]
+            entries.append(
+                LocalModelEntry(
+                    name=model.name,
+                    download_bytes=model.download_bytes,
+                    digest=model.digest,
+                    publisher=model.publisher,
+                    origin=model.origin,
+                    licence=model.licence,
+                    context_tokens=model.context_tokens,
+                    needs_gpu_gb=model.needs_gpu_gb,
+                    jobs=list(model.jobs),
+                    used_for=used,
+                    may_answer_ask="ask" in model.jobs and name in self.installed_models(),
+                    ask_runs_on=name == runs_on,
+                    ask_default=name == default,
+                )
+            )
+        return entries
 
     async def set_ask_model(self, by: str, model: str | None) -> None:
         """ADR-135 Amendment 17 decision 3: Ask's local model, one of the installed ones, or None

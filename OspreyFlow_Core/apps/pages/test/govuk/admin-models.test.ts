@@ -172,7 +172,7 @@ describe("Admin › Models (the govuk tree)", () => {
     // Usage served: the figures, the period, the total.
     const served = await getAs(await world(), SECTION);
     const usage = rowsOf(served.text, "Usage by engine and job, 2026-10-30 to 2026-11-28");
-    expect(usage[0]).toEqual(["Provider Alpha", "Extraction and Ask", "12", "1", "3,400", "1,200", "4,600"]);
+    expect(usage[0]).toEqual(["Provider Alpha", "Extraction from documents", "12", "1", "3,400", "1,200", "4,600"]);
   });
 
   it("MO6: the history says when, what, which engine and the outcome; never who", async () => {
@@ -189,7 +189,7 @@ describe("Admin › Models (the govuk tree)", () => {
     const text = textOf(mainOf(res.text));
     expect(text).toContain("Case content may leave this deployment only with handling code OPEN");
     expect(text).toContain("Settings come from models file.");
-    expect(text).toContain("Extraction and Ask: Provider Alpha");
+    expect(text).toContain("Extraction from documents: Provider Alpha");
     expect(text).toContain("Image description: This deployment's own model");
     expect(rowsOf(res.text, "Being checked").map((r) => r[0])).toEqual(["Provider Delta (pr-delta) Passed its check; not offered to analysts until it is added."]);
     expect(peopleProblems(res.text)).toEqual([]);

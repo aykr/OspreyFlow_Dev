@@ -298,7 +298,8 @@ def test_the_status_shows_each_engine_its_defaults_and_whether_its_key_is_presen
     shown = {e.name: (e.key_present, e.default_for) for e in engines}
     assert shown == {
         "local": (True, ["vision", "transcription", "embedding"]),
-        "gemini": (True, []), "openai": (False, []), "anthropic": (True, ["extraction"]),
+        # Ask a shown role (ADR-135 Amendment 18): with no `defaults.ask` it follows extraction's.
+        "gemini": (True, []), "openai": (False, []), "anthropic": (True, ["extraction", "ask"]),
     }  # fmt: skip
     roles = {s.role: s for s in statuses}
     assert (roles["extraction"].runs_at, roles["extraction"].model) == (
@@ -306,8 +307,10 @@ def test_the_status_shows_each_engine_its_defaults_and_whether_its_key_is_presen
         "anthropic/claude-sonnet-4",
     )
     assert notice == (
-        "Case content with handling code P is sent to anthropic for extraction, and may be sent to "
-        "gemini for extraction when an analyst chooses it, but only from a dataset whose egress "
+        # Ask's material named wherever it goes (ADR-135 Amendment 18, review2's S1).
+        "Case content with handling code P is sent to anthropic for extraction and ask, and may be "
+        "sent to gemini for extraction and ask when an analyst chooses it, but only from a dataset "
+        "whose egress "
         "allows it (Admin, Datasets; every dataset is none until an administrator changes it). "
         "Anything else runs on this deployment's own models."
     )
@@ -334,13 +337,15 @@ def test_the_engines_route_offers_only_enabled_engines_with_a_key(client: TestCl
     assert response.json() == {
         "engines": [
             {"name": "local", "label": "This deployment's own model",
-             "roles": ["extraction", "vision", "transcription", "embedding"],
+             "roles": ["extraction", "ask", "vision", "transcription", "embedding"],
              "default_for": ["vision", "transcription", "embedding"],
              "privacy_contract": False, "available": True, "reason": None},
-            {"name": "gemini", "label": "Gemini", "roles": ["extraction"], "default_for": [],
+            # Ask as its own role (ADR-135 Amendment 18): each engine serves it with its extraction
+            # model, and Ask follows extraction's default.
+            {"name": "gemini", "label": "Gemini", "roles": ["extraction", "ask"], "default_for": [],
              "privacy_contract": False, "available": True, "reason": None},
-            {"name": "anthropic", "label": "Claude", "roles": ["extraction"],
-             "default_for": ["extraction"],
+            {"name": "anthropic", "label": "Claude", "roles": ["extraction", "ask"],
+             "default_for": ["extraction", "ask"],
              "privacy_contract": False, "available": True, "reason": None},
         ]
     }  # fmt: skip

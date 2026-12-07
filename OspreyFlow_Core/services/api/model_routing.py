@@ -77,6 +77,22 @@ _READ_ROLES: tuple[Role, ...] = (*ROLES, ASK)
 #: The roles a route serves: the shown roles and Ask (Amendment 16). Every routing path keeps these;
 #: a view may show `ROLES` alone (ADR-135 Amendment 17, review2's M1 of step 4).
 ROUTED_ROLES = _READ_ROLES
+#: ADR-135 Amendment 18: the roles shown and offered, Ask among them. `ROLES` stays the four jobs
+#: routing has always iterated.
+SHOWN_ROLES: tuple[ModelRoleName, ...] = (
+    "extraction",
+    "ask",
+    "vision",
+    "transcription",
+    "embedding",
+)
+
+
+def _default_shown(routes: ModelRoutes, role: Role) -> str:
+    """The engine a shown role's default names: as configured for the four jobs, as the status
+    always showed them; for Ask, where it really goes (its own default, else extraction's,
+    Amendment 16)."""
+    return routes.default_for(role) if role == ASK else routes.defaults.get(role, LOCAL)
 
 
 def hosted_model(engine: Engine, role: Role) -> str | None:
@@ -201,14 +217,14 @@ class ModelRoutes:
         case's datasets (ADR-136 decision 3), an engine the case's data may not reach is listed
         unavailable, with the reason in words; the local engine is always available."""
         out: list[OfferedEngine] = []
-        local_roles = [r for r in ROLES if self.locals.get(r)]
+        local_roles = [r for r in SHOWN_ROLES if self.locals.get(r)]
         if local_roles:
             out.append(
                 OfferedEngine(
                     name=LOCAL,
                     label=LOCAL_LABEL,
                     roles=local_roles,
-                    default_for=[r for r in ROLES if self.default_for(r) == LOCAL],
+                    default_for=[r for r in SHOWN_ROLES if self.default_for(r) == LOCAL],
                 )
             )
         for engine in self.engines.values():
@@ -222,8 +238,10 @@ class ModelRoutes:
                     OfferedEngine(
                         name=engine.name,
                         label=engine.label,
-                        roles=[r for r in ROLES if r in engine.models],
-                        default_for=[r for r in ROLES if self.default_for(r) == engine.name],
+                        # Ask as its own role (Amendment 18, review2's S2): where the engine
+                        # serves it, with its own Ask model or its extraction model.
+                        roles=[r for r in SHOWN_ROLES if hosted_model(engine, r) is not None],
+                        default_for=[r for r in SHOWN_ROLES if self.default_for(r) == engine.name],
                         privacy_contract=engine.privacy_contract,
                         available=reason is None,
                         reason=reason,
@@ -518,12 +536,14 @@ def model_status(
     present, and the notice the Admin area shows when case content leaves the deployment (ADR-114
     decision 11, ADR-135 decision 5). Built from names only — no key reaches it."""
     statuses: list[ModelRoleStatus] = []
-    for role, local in routes.locals.items():
-        if role not in ROLES:  # Amendment 16: Ask's own model is not a shown role
+    for role in SHOWN_ROLES:
+        if role not in routes.locals:
             continue
+        local = routes.locals[role]
         engine = routes.default_for(role)
         if engine != LOCAL:
-            model = routes.engines[engine].models[role]
+            # Ask's own model at its engine, or the extraction model it serves Ask with.
+            model = hosted_model(routes.engines[engine], role) or "none"
             statuses.append(
                 ModelRoleStatus(role=role, model=model, runs_at=engine, local_model=local)
             )
@@ -537,18 +557,17 @@ def model_status(
         EngineStatus(
             name=LOCAL,
             label=LOCAL_LABEL,
-            models={r: m for r, m in routes.locals.items() if m and r in ROLES},
-            default_for=[r for r in ROLES if routes.defaults.get(r, LOCAL) == LOCAL],
+            models={r: m for r in SHOWN_ROLES if (m := routes.locals.get(r))},
+            default_for=[r for r in SHOWN_ROLES if _default_shown(routes, r) == LOCAL],
             key_present=True,
         ),
         *(
             EngineStatus(
                 name=e.name,
                 label=e.label,
-                # The shown roles only: Ask is not a shown role until landing M step 5
-                # (Amendment 16 decision 3), though the routes now carry it (Amendment 17).
-                models={str(r): m for r, m in e.models.items() if r in ROLES},
-                default_for=[r for r in ROLES if routes.defaults.get(r) == e.name],
+                # The shown roles, Ask's the model the engine serves it with (Amendment 18).
+                models={r: m for r in SHOWN_ROLES if (m := hosted_model(e, r))},
+                default_for=[r for r in SHOWN_ROLES if _default_shown(routes, r) == e.name],
                 key_present=e.key_present,
                 privacy_contract=e.privacy_contract,
                 contract_reference=e.contract_reference,
@@ -563,8 +582,9 @@ def model_status(
     for e in routes.engines.values():
         if not e.key_present:
             continue
-        for role in ROLES:
-            if role == "embedding" or role not in e.models:
+        # Ask's material is named wherever it goes (Amendment 18, review2's S1).
+        for role in SHOWN_ROLES:
+            if role == "embedding" or hosted_model(e, role) is None:
                 continue
             target = sent if routes.default_for(role) == e.name else may
             target.setdefault(e.name, []).append(role)

@@ -241,7 +241,7 @@ class ComponentHealth(BaseModel):
 class ModelRoleStatus(BaseModel):
     """One model role and where it runs (ADR-114 decision 11, Amendment 6)."""
 
-    role: Literal["extraction", "vision", "transcription", "embedding"]
+    role: Literal["extraction", "ask", "vision", "transcription", "embedding"]
     #: The model the role uses for material that may be sent; the local one otherwise.
     model: str
     #: "this deployment", or the client's provider by name.
