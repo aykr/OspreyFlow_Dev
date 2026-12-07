@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
-import { OFFERED_BOARD_ACTIONS } from "../../../modules/board/move.js";
+import { PROVED_IN_BOARDS_SPEC } from "./boardActionsProved.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 // Told apart by the element, not its words: the case bar's words box and the new-board name are both "input: " (0.7.5 batch 8).
 import { patternTabOrder as tabOrder } from "../patternsServer.js";
@@ -345,8 +345,9 @@ test.describe("the boards page with scripts", () => {
   });
 });
 
-// I7 on the board page (slice GG4e2; scenario BD113): every `BOARD_ACTIONS` id the page offers was proved by a case, here or in
-// `board-module.spec.ts` (which runs before this file). The ids it does not offer are tabled in `pageRegistries.ts`.
-test("BK11: every board action the page offers was proved by a case above", () => {
-  assertAllCovered("BOARD_ACTIONS", OFFERED_BOARD_ACTIONS);
+// I7 on the board page (slice GG4e2; scenario BD113; C-0414): every `BOARD_ACTIONS` id this file proves was proved by a case above. It
+// checks this file's own list alone, so it holds whatever runs before it; `board-module.spec.ts` BM11 checks its own, and
+// `board-module.test.ts` BD113 holds the two lists to every id the page offers. The ids it does not offer are in `pageRegistries.ts`.
+test("BK11: every board action this file proves was proved by a case above", () => {
+  assertAllCovered("BOARD_ACTIONS", PROVED_IN_BOARDS_SPEC);
 });

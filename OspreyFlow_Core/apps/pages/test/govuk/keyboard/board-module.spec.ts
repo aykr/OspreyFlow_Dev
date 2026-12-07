@@ -7,7 +7,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { registerCovered } from "../../../../provedActions.js";
+import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
+import { PROVED_IN_BOARD_MODULE_SPEC } from "./boardActionsProved.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { DRAWS, KEYBOARD_WORLD, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
@@ -354,4 +355,10 @@ test.describe("the board module with scripts", () => {
       other,
     );
   });
+});
+
+// I7 for the drawing module's own actions (C-0414): every `BOARD_ACTIONS` id this file proves was proved by a case above, checked here, in
+// this file's own run, so it holds alone or in any order (`boards.spec.ts` BK11 checks its own list; BD113 holds the two together).
+test("BM11: every board action this file proves was proved by a case above", () => {
+  assertAllCovered("BOARD_ACTIONS", PROVED_IN_BOARD_MODULE_SPEC);
 });
