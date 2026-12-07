@@ -640,3 +640,30 @@ def test_a_failed_merge_gives_its_types_back_to_pending_so_they_merge_after(
     again = _merge(chosen, confirm=True)
     assert again.status_code == 201, again.text
     assert all(subs.items[i].state == "merged" for i in chosen)
+
+
+def test_an_undo_step_that_fails_is_logged_and_the_claims_still_go_back(
+    pw: SimpleNamespace, subs: InMemorySubmissionStore, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Review3's second pass, M1: each undo step is its own. The load failed after *Make live*, and making the found
+    version live again fails too: that failure is logged, the claims are still given back, and the error raised is the
+    load's own, not the undo's."""
+    import logging
+
+    from services.api.promotions import Promotions
+
+    drawn = _new_type_drawn(pw, monkeypatch)
+    chosen = [drawn["proposal"], drawn["one"]["item_id"], drawn["two"]["item_id"], drawn["link"]]
+
+    async def load_fails(self: Promotions, record: Any, *, by: str | None) -> Any:
+        raise RuntimeError("the load failed before it wrote")
+
+    async def revert_fails(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("the earlier version could not be copied")
+
+    monkeypatch.setattr(Promotions, "_commit", load_fails)
+    monkeypatch.setattr(pw.models, "revert", revert_fails)
+    with caplog.at_level(logging.ERROR, logger="services.api.submitted_merge"), pytest.raises(RuntimeError, match="the load failed"):
+        _merge(chosen, confirm=True)
+    assert "undoing its model version failed" in caplog.text
+    assert all(subs.items[i].state == "verified" for i in chosen)

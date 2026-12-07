@@ -43,6 +43,7 @@ else), so a merge confirms nothing: an `inferred` element stays `inferred`.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
@@ -50,12 +51,14 @@ from schemas.domain import Principal
 from schemas.rights import Right, rights_for
 
 from .boards import Boards
-from .link_types import LinkTypeService
+from .link_types import LinkTypeService, ProposalStatus
 from .promotions import PromotionRefused, Promotions, _Read
 from .submissions import SubmissionRefused, SubmissionStore
 from .target_models import TargetModelStore
 
 GIVEN_BACK = "The load failed, and nothing was written."
+
+logger = logging.getLogger(__name__)
 
 
 class MergeRefused(Exception):
@@ -253,17 +256,19 @@ async def merge_submitted(
     # every claim given back. A load that committed before something after it raised is in the
     # dataset: its claims stand, and the model with them (review3's S4).
     claimed: list[str] = []
-    opened = False
-    previous: int | None = None
+    opened_version: int | None = None
+    statuses: dict[str, ProposalStatus] = {}
     record = None
+    done = None
     try:
         for item_id in chosen:
             await submissions.merge(item_id, by=merger.id)
             claimed.append(item_id)
         if new_types:
             assert link_types is not None
+            statuses = {p.id: p.status for p in await link_types.dataset_proposals(dataset.id)}
             draft = await models.open_draft(dataset.id, merger)
-            opened = True
+            opened_version = draft.version
             for proposal_id in new_types:
                 reason = verified[proposal_id].verified_comment or "Verified."
                 await link_types.accept(
@@ -271,9 +276,7 @@ async def merge_submitted(
                 )
             draft = await models.draft(dataset.id) or draft
             await make_live(dataset.id, draft.version)
-            opened, previous = False, model_from
             await link_types.refresh()
-        done = None
         if goes:
             record = await promotions._record(
                 trigger="submitted_merge", case_id=case_id, board_id=None, dataset=dataset,
@@ -284,20 +287,73 @@ async def merge_submitted(
     except BaseException as failed:
         if record is not None and await _committed(promotions, record.id):
             raise
-        if opened:
-            await models.discard_draft(dataset.id, merger)
-        if previous is not None:
-            await restore_previous(dataset.id, previous)
-            if link_types is not None:
-                await link_types.refresh()
-        for item_id in claimed:
-            await submissions.merge_given_back(item_id, by=merger.id, words=GIVEN_BACK)
+        await _undo(
+            dataset_id=dataset.id, models=models, link_types=link_types,
+            restore_previous=restore_previous, submissions=submissions, merger=merger,
+            opened_version=opened_version, model_from=model_from, statuses=statuses,
+            claimed=claimed,
+        )  # fmt: skip
         if isinstance(failed, SubmissionRefused):
             raise MergeRefused(failed.code, str(failed), 409) from failed
         raise
     if done is None:
         return outcome
     return MergeOutcome(**{**outcome.__dict__, "load_id": done.load_id, "promotion_id": done.id})
+
+
+async def _undo(
+    *,
+    dataset_id: str,
+    models: TargetModelStore,
+    link_types: LinkTypeService | None,
+    restore_previous: Callable[[str, int], Awaitable[object]],
+    submissions: SubmissionStore,
+    merger: Principal,
+    opened_version: int | None,
+    model_from: int | None,
+    statuses: dict[str, ProposalStatus],
+    claimed: Sequence[str],
+) -> None:
+    """A failed merge undone, each step decided by the state as it is now, never by how far the
+    merge thought it got (review3's second pass, M1), and each in its own `try`, so one that fails
+    is logged and the rest still run, the claims always last given back:
+    1. the merge's own draft, if it is still open, discarded;
+    2. the version the merge found, if another is live, made live again (*Make live*'s own path);
+    3. each proposal the merge moved from pending given back to pending (M2);
+    4. every claim given back, *Verified* again."""
+
+    async def step(what: str, act: Callable[[], Awaitable[object]]) -> None:
+        try:
+            await act()
+        except Exception:
+            logger.exception("a failed merge into %s: undoing %s failed", dataset_id, what)
+
+    async def the_draft() -> None:
+        held = await models.draft(dataset_id)
+        if opened_version is not None and held is not None and held.version == opened_version:
+            await models.discard_draft(dataset_id, merger)
+
+    async def the_version() -> None:
+        live = await models.live(dataset_id)
+        if model_from is not None and live is not None and live.version != model_from:
+            await restore_previous(dataset_id, model_from)
+
+    async def the_proposals() -> None:
+        if link_types is not None and statuses:
+            await link_types.reopen_after_a_failed_merge(dataset_id, statuses)
+        elif link_types is not None:
+            await link_types.refresh()
+
+    await step("its draft", the_draft)
+    await step("its model version", the_version)
+    await step("its new types", the_proposals)
+    for item_id in claimed:
+        await step(
+            f"the claim on {item_id}",
+            lambda item_id=item_id: submissions.merge_given_back(  # type: ignore[misc]
+                item_id, by=merger.id, words=GIVEN_BACK
+            ),
+        )
 
 
 async def _committed(promotions: Promotions, promotion_id: str) -> bool:
