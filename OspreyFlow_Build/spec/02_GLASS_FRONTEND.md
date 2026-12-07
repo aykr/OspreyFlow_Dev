@@ -1249,7 +1249,8 @@ not in the selection is selected first, so the menu is always the selection's, a
 it applies to: "2 selected", or the node's name. It opens with **the selection's actions, the bottom
 bar's own, in its words and order** (`canvas/selectionActions.ts`; *Undo select what is lit* while it
 stands, *Expand*, *Show links* for two or more, *Ask the model about these…*,
-*Save as a view*, *Remove from view*, *Clear*). With one node selected, its own entries follow: **Expand by link type**, each type with
+*Save as a view*, *Remove from view*, *Clear*; on the GOV.UK live graph since FC1, *Remove from the case* and no *Save as a
+view*: §3.1h). With one node selected, its own entries follow: **Expand by link type**, each type with
 the count of its links the reader may see (the preview's `link_count`) in a quieter tone at the right edge,
 the types with none folded into one line ("7 types with no links") that opens in place; then
 **Actions** (explain cluster, view messages, mark for suppression and the rest), below a hairline.
@@ -1425,6 +1426,27 @@ that are going somewhere are animated. `keyboard/keyboard.spec.ts` proves an exp
 the settled nodes where they were.
 
 ### 3.1h Save as a view, and the case's views in the Cases drawer (ADR-144, ADR-097)
+
+**Superseded on the GOV.UK pages by FC1 (the owner's R96, "view" dropped; the conductor's ruling C-0154, 7 December
+2026).** A case has no saved views. Items are **added to** or **removed from the case**, and never touch the dataset.
+- **The selection bar and the selection's menu** offer *Remove from the case* (to an Editor, while the selection holds
+  an item not drawn on a board). It sends one `DELETE …/nodes` with exactly the selected ids, as *Remove from view* did.
+  They offer no *Save as a view*: nothing on the graph sends `POST …/views`.
+  Tests: `live-graph-select.spec.ts` GW66, GW69, GW72; `live-graph-arrange.spec.ts` GW77, GW79, GW80; `live-lit.spec.ts`
+  GW113; `keyboard/live-graph.spec.ts` LS7, LS8, LT1 (`remove-selected-from-the-case-from-the-selection-bar`,
+  `remove-selected-from-the-case-from-a-selected-nodes-menu`, `select-what-is-lit-then-remove-from-the-case-by-keyboard`).
+- **The routes, pages and links for saved views go** (C-0154, Q1 (a)). A stored view that is not a board stays where it is,
+  unread and untouched: nothing is deleted, so no analyst's work is lost.
+  - Boards stay. They are rows of the same `case_views` table (`drawing=true`).
+  - The case map is the case's own map only (R68's `graph=now`); `view=` there is the map's 404 (C-0154, Q3 (a)).
+- **Held for the owner (C-0154, Q2):** the working-set cap's third option (`save_as_view`, rule 2's "three options") and
+  ADR-151's batch result, saved as a private view of the case, stand as they are until the owner rules. The
+  recommendation put to the owner: the batch result becomes a saved result (FS3), and the cap offers `filter` and
+  `promote_to_batch`.
+- **Differences from the prototype under R96** (`PROTOTYPE_FINAL_2026-12-06.html`), by C-0154: the account page's
+  "Your saved views (3)", and the layer deletion's "2 saved views show items from this layer", are not built.
+
+The text below is the React workspace's (ADR-144), kept as the record.
 
 A case is the only container (ADR-144 Amendment 1); no case is made from another. A **case view** is a
 saved lens on one case: a name, its creator, private or shared, a node selection or a filter, a layout,

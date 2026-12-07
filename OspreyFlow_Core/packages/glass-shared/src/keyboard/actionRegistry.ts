@@ -134,10 +134,11 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   // (Grid, Show previous positions, Show links among the view, Export the chart, Clear the graph) under More, opened by Enter and
   // closed by Escape with the focus back on it (`keyboard/live-graph.spec.ts` LA8).
   "open-and-close-the-toolbars-more-by-keyboard",
-  // ADR-144 decision 4 (L3.2b): the selected nodes saved as a private view of the case, from the
-  // selection bar (reached by Tab like Remove from view and Clear) and from a selected node's menu.
-  "save-selected-as-a-view-from-the-selection-bar",
-  "save-selected-as-a-view-from-a-selected-nodes-menu",
+  // FC1 (the owner's R96, the conductor's ruling C-0154, 7 December 2026): a case has no saved views; the
+  // selection is taken off the case by Remove from the case, from the selection bar (reached by Tab like
+  // Clear) and from a selected node's menu. ADR-144 decision 4's Save as a view went with them.
+  "remove-selected-from-the-case-from-the-selection-bar",
+  "remove-selected-from-the-case-from-a-selected-nodes-menu",
   // ADR-078 Amendment 1 (the owner's Part C, 13 November 2026): the menu is the selection's, opened by the
   // ContextMenu key and Shift+F10 as by `\`, moved through by the arrows, Home and End, offering the bar's
   // actions in its words, and folding the link types with no links into a line that opens in place.
@@ -148,9 +149,9 @@ export const CANVAS_ACTIONS = defineActionRegistry("CANVAS_ACTIONS", [
   "menu-folds-types-with-no-links-and-opens-them-in-place",
   "undo-select-what-is-lit-from-the-selections-menu",
   // 26 October 2026 (ADR-128 decision 2, B3): a window set by Set exact dates lights part of the
-  // canvas; Select what is lit replaces the selection with it, Save as a view then keeps
-  // only that slice, and one undo gives the earlier selection back.
-  "select-what-is-lit-then-save-as-a-view-by-keyboard",
+  // canvas; Select what is lit replaces the selection with it, Remove from the case then takes
+  // only that slice off (FC1), and one undo gives the earlier selection back.
+  "select-what-is-lit-then-remove-from-the-case-by-keyboard",
   "undo-select-what-is-lit-by-keyboard",
   "layout-menu-chooses-layout",
   "layout-menu-chooses-force-directed-tree",

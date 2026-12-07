@@ -143,10 +143,10 @@ test.describe("arranging the live graph", () => {
     expect((await layoutOf(page)).slice(0, 6)).toEqual(settled.slice(0, 6));
   }));
 
-  test("GW77: Remove from view (Editor): one DELETE …/nodes with exactly the selected ids; the items go when the stream's frame says", run(async (page, server) => {
+  test("GW77: Remove from the case (Editor; FC1, R96): one DELETE …/nodes with exactly the selected ids; the items go when the stream's frame says", run(async (page, server) => {
     await walkTo(page, "North quay");
     await page.keyboard.press("Space");
-    await bar(page).getByRole("button", { name: "Remove from view" }).focus();
+    await bar(page).getByRole("button", { name: "Remove from the case" }).focus();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "4");
     const removed = writesOf(server).filter((w) => w.path === `/v1/investigations/${CASE}/nodes`);
@@ -178,12 +178,12 @@ test.describe("arranging the live graph", () => {
     expect(((sent[0]!.body as { node_ids: string[] }).node_ids).sort()).toEqual(["a", "b", "c", "d", "e"]);
   }));
 
-  test("GW79: a Viewer is offered neither Remove from view nor Clear the graph; a hand-made DELETE is the route's 403", run(async (page) => {
+  test("GW79: a Viewer is offered neither Remove from the case nor Clear the graph; a hand-made DELETE is the route's 403", run(async (page) => {
     // Hidden with More open, so it is not offered at all (not merely folded).
     await openMore(page);
     await expect(moreTool(page, "clear-graph")).toBeHidden();
     await expect(moreTool(page, "grid")).toBeVisible();
-    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from view");
+    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from the case");
     const status = await page.evaluate(async (caseId) => {
       const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "";
       return (await fetch(`/v1/investigations/${caseId}/nodes`, { method: "DELETE", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ node_ids: ["a"] }) })).status;
@@ -191,17 +191,17 @@ test.describe("arranging the live graph", () => {
     expect(status).toBe(403);
   }, "viewer"));
 
-  test("GW80: a drawn item in the selection is never removed: Remove from view sends the rest; a drawn item alone is offered no Remove", run(async (page, server) => {
+  test("GW80: a drawn item in the selection is never removed: Remove from the case sends the rest; a drawn item alone is offered no Remove", run(async (page, server) => {
     await walkTo(page, "Sketched contact");
     await page.keyboard.press("Space");
-    await bar(page).getByRole("button", { name: "Remove from view" }).focus();
+    await bar(page).getByRole("button", { name: "Remove from the case" }).focus();
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
     expect(((writesOf(server)[0]!.body as { node_ids: string[] }).node_ids)).toEqual(["a"]);
     await canvasOf(page).focus();
     await walkTo(page, "Sketched contact");
     await bar(page).getByRole("button").first().waitFor();
-    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from view");
+    expect(await bar(page).getByRole("button").allInnerTexts()).not.toContain("Remove from the case");
   }));
 
   test("GW81: the arranging ids are offered on the page, each proved by keys alone in the keyboard folder, none left in the not-offered list", () => {

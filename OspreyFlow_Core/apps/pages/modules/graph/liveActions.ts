@@ -58,8 +58,8 @@ export const SELECTION_LIVE_ACTIONS = [
   "menu-folds-types-with-no-links-and-opens-them-in-place",
   "delete-hides-selected-link",
   "show-hidden-links-by-keyboard",
-  "save-selected-as-a-view-from-the-selection-bar",
-  "save-selected-as-a-view-from-a-selected-nodes-menu",
+  "remove-selected-from-the-case-from-the-selection-bar",
+  "remove-selected-from-the-case-from-a-selected-nodes-menu",
 ] as const;
 
 /** GG2g2's arranging ids, each with its case in `keyboard/live-graph.spec.ts` (LA1 to LA8). Clustered bubbles and what they group by
@@ -92,7 +92,7 @@ export const SUPPRESSION_LIVE_ACTIONS = ["menu-item-mark-for-suppression"] as co
 export const LABEL_LIVE_ACTIONS = ["labels-menu-by-keyboard", "legend-says-which-value-icon-means-what-by-keyboard"] as const;
 
 /** GG3h's select-what-is-lit ids, each with its case in `keyboard/live-graph.spec.ts` (LT1 to LT3). */
-export const LIT_LIVE_ACTIONS = ["select-what-is-lit-then-save-as-a-view-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"] as const;
+export const LIT_LIVE_ACTIONS = ["select-what-is-lit-then-remove-from-the-case-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"] as const;
 
 /** GG4g2's pathfinder ids, each with its case in `keyboard/live-graph.spec.ts` (LF1 to LF4). */
 export const PATH_LIVE_ACTIONS = ["menu-item-find-paths", "path-selector-cycles-highlighted-path", "overlay-dismiss-pathfinder-result", "overlay-dismiss-pathfinder-error"] as const;

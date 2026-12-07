@@ -176,14 +176,6 @@
 {#- Batch 2 (REQ-028): the short message's obvious close, shown by the module while there is a message. -#}
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="notice-close" hidden>{{ words.closeMessage }}</button></p>
 <p><button type="button" class="govuk-button govuk-button--secondary" data-action="show-hidden-links" hidden>{{ words.showHidden }}</button></p>
-<div class="live-graph__save" id="live-graph-save" hidden>
-<h2 id="live-graph-save-heading">{{ words.saveTitle }}</h2>
-<label class="govuk-label" for="live-graph-save-name">{{ words.saveName }}</label>
-<input class="govuk-input" id="live-graph-save-name" type="text">
-<button type="button" class="govuk-button govuk-button--secondary" data-action="save-view">{{ words.save }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="save-cancel">{{ words.cancel }}</button>
-</div>
-<p id="live-graph-save-status" role="status" aria-live="polite"></p>
 <div class="live-graph__prompt" id="live-graph-reason" role="dialog" aria-modal="true" aria-labelledby="live-graph-reason-heading" hidden>
 <h2 id="live-graph-reason-heading">{{ words.markTitle }}</h2>
 <label class="govuk-label" for="live-graph-reason-text">{{ words.markReason }}</label>

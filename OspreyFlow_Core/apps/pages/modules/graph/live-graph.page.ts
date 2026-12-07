@@ -35,7 +35,7 @@ import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, u
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
 import type { EntityTypeLike, StorageLike } from "./liveLabels.js";
 import { attachExpansion } from "./liveExpandUi.js";
-import { MAX_CHOSEN, SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, connectChosenHref, saveRequestOf, saveView, selectionActionsOf, shiftChoice } from "./liveSelection.js";
+import { MAX_CHOSEN, SELECTION_WORDS, SELECT_WORDS, chosenFromSearch, connectChosenHref, selectionActionsOf, shiftChoice } from "./liveSelection.js";
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
 import { MARK_WORDS, boardHref, boardOf, markCalls, reasonOf } from "./liveMarks.js";
@@ -450,9 +450,6 @@ function start(): void {
   }
   const barCount = byId("live-graph-selection-count");
   const barActions = byId("live-graph-selection-actions");
-  const saveBox = byId("live-graph-save");
-  const saveName = byId<HTMLInputElement>("live-graph-save-name");
-  const saveStatus = byId("live-graph-save-status");
   const drawBar = (): void => {
     if (!barBox || !barCount || !barActions) return;
     barBox.hidden = ring.length === 0;
@@ -467,48 +464,6 @@ function start(): void {
       }),
     );
   };
-  let saving: string[] = [];
-  const openSave = (): void => {
-    if (!saveBox || !saveName) return;
-    saving = [...ring];
-    saveName.value = SELECT_WORDS.defaultName(saving.length);
-    if (saveStatus) saveStatus.replaceChildren();
-    saveBox.hidden = false;
-    saveName.focus();
-    saveName.select();
-  };
-  const closeSave = (): void => {
-    if (saveBox) saveBox.hidden = true;
-    canvas.focus();
-  };
-  const sendSave = (): void => {
-    const drawn = handle?.graph;
-    const asked = saveRequestOf(saveName?.value ?? "", saving, (id) => (drawn?.hasNode(id) ? { x: Number(drawn.getNodeAttribute(id, "x")), y: Number(drawn.getNodeAttribute(id, "y")) } : undefined));
-    if ("refused" in asked) {
-      if (saveStatus) saveStatus.textContent = asked.refused;
-      return;
-    }
-    void saveView(data.case, csrf, asked.body).then((answer) => {
-      if (!saveStatus) return;
-      if ("refused" in answer) {
-        saveStatus.textContent = answer.refused;
-        return;
-      }
-      const link = el("a", SELECT_WORDS.open);
-      link.href = answer.href;
-      saveStatus.replaceChildren(el("span", answer.saved), document.createTextNode(" "), link);
-      if (saveBox) saveBox.hidden = true;
-      link.focus();
-    });
-  };
-  saveBox?.querySelector('button[data-action="save-view"]')?.addEventListener("click", sendSave);
-  saveBox?.querySelector('button[data-action="save-cancel"]')?.addEventListener("click", closeSave);
-  saveName?.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") sendSave();
-    else if (event.key === "Escape") closeSave();
-    else return;
-    event.preventDefault();
-  });
   const doAction = (action: SelectionAction): void => {
     if (action === "remove") return removeSelected();
     if (action === "connectChosen") return void window.location.assign(connectChosenHref(data.case, ring));
@@ -525,7 +480,6 @@ function start(): void {
     if ((action === "manualLink" || action === "manualSplit") && ring.length === 2) return resolution.open(action === "manualLink" ? "link" : "split", ring[0] as string, ring[1] as string);
     if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
     else if (action === "linksAmong") expansion.linksAmong([...ring]);
-    else if (action === "saveView") openSave();
     else if (action === "clear") {
       ring = [];
       show();

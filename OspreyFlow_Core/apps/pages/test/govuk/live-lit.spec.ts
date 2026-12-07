@@ -74,17 +74,18 @@ test.describe("what is lit on the live graph", () => {
     await expect(page.locator("#live-graph-lit")).toHaveText("Lit: first seen from 3 March 2026 to 9 March 2026.");
   }));
 
-  test("GW113: Select what is lit selects the lit items the graph holds, never the answer's own; Save as a view sends exactly those", run(async (page, server) => {
+  test("GW113: Select what is lit selects the lit items the graph holds, never the answer's own; Remove from the case sends exactly those (FC1, R96)", run(async (page, server) => {
     await expect(canvasOf(page)).toHaveAttribute("data-lit-items", "3");
     await pressSelectLit(page);
     await expect(selected(page)).toHaveText("3 selected");
-    await page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }).focus();
+    await page.locator("#live-graph-selection").getByRole("button", { name: "Remove from the case" }).focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view");
-    const saved = server.caseCalls.filter((c) => c.method === "POST" && c.url.endsWith("/views")).map((c) => (JSON.parse(c.body) as { node_ids: string[] }).node_ids);
-    expect(saved).toEqual([[`${ID}s`, `${ID}o1`, `${ID}o2`]]);
-    expect(JSON.stringify(saved)).not.toContain("ghost");
+    const deletes = () => server.writes.filter((w) => w.method === "DELETE" && w.path.endsWith("/nodes"));
+    await expect.poll(() => deletes().length).toBe(1);
+    const removed = deletes().map((w) => (w.body as { node_ids: string[] }).node_ids);
+    expect(removed).toEqual([[`${ID}s`, `${ID}o1`, `${ID}o2`]]);
+    expect(JSON.stringify(removed)).not.toContain("ghost");
+    expect([...server.writes.map((w) => w.path), ...server.caseCalls.filter((c) => c.method === "POST").map((c) => c.url)].filter((path) => path.includes("/views"))).toEqual([]);
   }));
 
   test("GW114: Undo gives the earlier selection back, once; a second Undo is not offered", run(async (page) => {
@@ -153,7 +154,7 @@ test.describe("what is lit on the live graph", () => {
   });
 
   test("GW118: the three ids are offered on the page, and none is still listed as not offered", () => {
-    expect([...LIT_LIVE_ACTIONS]).toEqual(["select-what-is-lit-then-save-as-a-view-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"]);
+    expect([...LIT_LIVE_ACTIONS]).toEqual(["select-what-is-lit-then-remove-from-the-case-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"]);
     for (const id of LIT_LIVE_ACTIONS) {
       expect(CANVAS_ACTIONS).toContain(id);
       expect(OFFERED_LIVE_ACTIONS).toContain(id);

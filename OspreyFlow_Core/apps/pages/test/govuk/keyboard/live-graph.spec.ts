@@ -517,26 +517,26 @@ test.describe("the live graph's selection by keyboard", () => {
     registerCovered("CANVAS_ACTIONS", "show-hidden-links-by-keyboard");
   }));
 
-  test("LS7: Save as a view from the selection bar, by Tab and Enter", asEditor({ around: {} }, async (page) => {
+  // FC1 (R96, C-0154): Remove from the case takes the selection off the case (one DELETE …/nodes), never the dataset.
+  test("LS7: Remove from the case from the selection bar, by Tab and Enter", asEditor({ around: {} }, async (page, _base, writes) => {
     await tabTo(page, canvasOf(page));
-    await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+    await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Remove from the case" }));
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("Name of the view")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
-    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-the-selection-bar");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => w.body)).toEqual([{ node_ids: ["a"] }]);
+    registerCovered("CANVAS_ACTIONS", "remove-selected-from-the-case-from-the-selection-bar");
   }));
 
-  test("LS8: Save as a view from a selected item's menu", asEditor({ around: {} }, async (page) => {
+  test("LS8: Remove from the case from a selected item's menu, by the arrows and Enter", asEditor({ around: {} }, async (page, _base, writes) => {
     await tabTo(page, canvasOf(page));
     await page.keyboard.press("\\");
-    const save = page.getByRole("menuitem", { name: "Save as a view" });
-    for (let i = 0; i < 8 && !(await save.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    const remove = page.getByRole("menuitem", { name: "Remove from the case" });
+    for (let i = 0; i < 8 && !(await remove.evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+    await expect(remove).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByLabel("Name of the view")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 1 node");
-    registerCovered("CANVAS_ACTIONS", "save-selected-as-a-view-from-a-selected-nodes-menu");
+    await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "5");
+    expect(writes.filter((w) => w.path.endsWith("/nodes")).map((w) => w.body)).toEqual([{ node_ids: ["a"] }]);
+    registerCovered("CANVAS_ACTIONS", "remove-selected-from-the-case-from-a-selected-nodes-menu");
   }));
 });
 
@@ -763,7 +763,7 @@ test("LL2: the legend's value-icon line reached by Tab, folded and opened by Ent
   );
 });
 
-// What is lit by keyboard (slice GG3h; scenario GW118): Select what is lit by Tab and Enter, the lit items saved as a view from the bar,
+// What is lit by keyboard (slice GG3h; scenario GW118): Select what is lit by Tab and Enter, the lit items removed from the case from the bar (FC1),
 // Undo from the bar and from the selection's menu.
 const LIT_WORLD = {
   seq: 1,
@@ -787,15 +787,16 @@ const litRun = (body: (page: Page, writes: Recorded[]) => Promise<void>) => asyn
   );
 const litSelected = (page: Page): Locator => page.locator("#live-graph-selection-count");
 
-test("LT1: Select what is lit by Tab and Enter, then Save as a view from the bar by Tab and Enter", litRun(async (page) => {
+test("LT1: Select what is lit by Tab and Enter, then Remove from the case from the bar by Tab and Enter (FC1, R96)", litRun(async (page, writes) => {
   await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
   await page.keyboard.press("Enter");
   await expect(litSelected(page)).toHaveText("2 selected");
-  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Remove from the case" }));
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 2 nodes");
-  registerCovered("CANVAS_ACTIONS", "select-what-is-lit-then-save-as-a-view-by-keyboard");
+  await expect.poll(() => writes.filter((w) => w.path.endsWith("/nodes")).length).toBe(1);
+  const sent = writes.filter((w) => w.path.endsWith("/nodes")).map((w) => [...(w.body as { node_ids: string[] }).node_ids].sort());
+  expect(sent).toEqual([["lo", "ls"]]);
+  registerCovered("CANVAS_ACTIONS", "select-what-is-lit-then-remove-from-the-case-by-keyboard");
 }));
 
 test("LT2: Undo select what is lit from the bar by Tab and Enter", litRun(async (page) => {

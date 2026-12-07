@@ -149,7 +149,7 @@ test.describe("the suppression mark and drawn items", () => {
     await walkTo(page, "Sketched contact");
     await openMenu(page);
     const items = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
-    for (const editing of ["Mark for suppression (hides nothing yet)", "Remove from view", "Expand"]) expect(items).not.toContain(editing);
+    for (const editing of ["Mark for suppression (hides nothing yet)", "Remove from the case", "Expand"]) expect(items).not.toContain(editing);
   }));
 
   test("GW95: a drawn item that arrives in a later frame is drawn as drawn too (GRAPH1 review)", run(async (page, server) => {
