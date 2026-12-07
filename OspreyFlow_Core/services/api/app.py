@@ -937,7 +937,6 @@ from .link_types import (
     PromoteLinkTypeRequest,
     ProposalNotFoundError,
     ProposalRefusedError,
-    ProposeLinkTypeRequest,
     RetireLinkTypeRequest,
     may_read_proposal_words,
     public_ontology,
@@ -8530,74 +8529,9 @@ async def case_link_types_route(
     )
 
 
-@app.post(
-    "/v1/investigations/{investigation_id}/link-types",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
-)
-async def propose_link_type_route(
-    investigation: InvestigationEditorDep,
-    principal: PrincipalDep,
-    body: ProposeLinkTypeRequest,
-    link_types: LinkTypesDep,
-    audit: AuditDep,
-) -> LinkTypeProposal:
-    """Propose a type when none fits (ADR-090): usable at once in this case alone, probabilistic,
-    until a data engineer of its dataset decides it on the Studio's Model tab (ADR-143 decision
-    9)."""
-    proposal = await link_types.propose(
-        investigation.id,
-        principal,
-        name=body.name,
-        from_types=body.from_types,
-        to_types=body.to_types,
-        directed=body.directed,
-        colour=body.colour,
-        thickness=body.thickness,
-        label=body.label,
-        reason=body.reason,
-    )
-    await audit.record(
-        principal=principal,
-        action="link_type_propose",
-        investigation_id=investigation.id,
-        resolved_query={"proposal_id": proposal.id, "name": proposal.name},
-        result_cardinality=1,
-        justification=proposal.reason,
-    )
-    return proposal
-
-
-@app.post(
-    "/v1/investigations/{investigation_id}/link-types/{proposal_id}/withdraw",
-    dependencies=[Depends(require_right(Right.PROPOSE_TYPES))],
-)
-async def withdraw_link_type_route(
-    investigation: InvestigationEditorDep,
-    proposal_id: str,
-    principal: PrincipalDep,
-    body: LinkTypeDecisionRequest,
-    investigations: InvestigationsDep,
-    link_types: LinkTypesDep,
-    audit: AuditDep,
-) -> LinkTypeProposal:
-    """Its proposer, or an Author of the case, withdraws a pending proposal of this case."""
-    try:
-        await investigations.get_authorized(investigation.id, principal, need=AccessLevel.AUTHOR)
-        is_author = True
-    except (InvestigationNotFoundError, InsufficientAccessError):
-        is_author = False
-    proposal = await link_types.withdraw(
-        investigation.id, proposal_id, principal, reason=body.reason, is_author=is_author
-    )
-    await audit.record(
-        principal=principal,
-        action="link_type_withdraw",
-        investigation_id=investigation.id,
-        resolved_query={"proposal_id": proposal.id, "name": proposal.name},
-        result_cardinality=1,
-        justification=body.reason,
-    )
-    return proposal
+# A case's own link-type proposal and its withdrawal went with FC8 part 2 (R94; the conductor's
+# 15:27 answer 1): a new kind of link is drawn on a board and submitted (`draw_link` with
+# `new_type`). The case's list of types above stays; the board reads it.
 
 
 @app.post(

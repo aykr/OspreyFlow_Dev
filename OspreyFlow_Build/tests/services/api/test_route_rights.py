@@ -207,8 +207,7 @@ ROUTE_RIGHTS = {
     "change_link_route": "edit_graph",
     "case_link_types_route": "investigate",
     # ADR-143 decision 9 (L3.5): the Analyst's `propose_types`, never with `accept_types`.
-    "propose_link_type_route": "propose_types",
-    "withdraw_link_type_route": "propose_types",
+    # A case's own link-type proposal and withdrawal went with FC8 part 2: a new kind is the board's (`draw_link`).
     "promotable_link_types_route": "investigate",
     # The Studio's Model tab decides them, behind the dataset's gate (ADR-090 Amendment 4).
     "list_model_proposals": "accept_types",
@@ -673,6 +672,10 @@ def test_every_right_guards_at_least_one_route() -> None:
     `draw_on_boards` guards the boards' routes (L3.3); `read_audit` guards Admin › Audit (L2.6);
     `author_rules` the rule editor's drafts and tests (L2.11)."""
     not_yet = {"revert_loads",
+               # FC8 part 2: its one route, a case's own link-type proposal, went with the board's new kind of link.
+               # It stays a right until the owner answers whether analysts propose entity types in 0.7.5 (the
+               # conductor, 22:21); it guards no route meanwhile.
+               "propose_types",
                "export_override",
                # ADR-112 Amendment 5's rights came with their steps' routes: `merge_datasets`
                # guards the drawn-dataset merge's four routes since L3.9, `author_rules` the rule

@@ -143,8 +143,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     # ADR-090: the types a link may take here is a read; proposing one and withdrawing it change
     # what the case offers. Withdrawing is the proposer's or an Author's, checked in the service.
     ("GET", P + "/link-types"): V,
-    ("POST", P + "/link-types"): E,
-    ("POST", P + "/link-types/{proposal_id}/withdraw"): E,
+    # The case's own proposal and its withdrawal went with FC8 part 2 (a new kind is drawn on a board).
     ("POST", P + "/link-types/promotable"): V,
     ("GET", P + "/links/{edge_id}/history"): V,
     ("GET", P + "/links/{edge_id}/events"): V,
@@ -515,7 +514,8 @@ def test_a_viewer_is_refused_a_route_that_changes_the_case_with_a_403_and_an_aud
 ) -> None:
     client, store = _client(AccessLevel.VIEWER, audit)
 
-    response = client.post("/v1/investigations/inv-1/link-types/p-1/withdraw")
+    # The board's share (Editor): the case's link-type withdrawal, this case's example once, went with FC8 part 2.
+    response = client.post("/v1/investigations/inv-1/boards/b-1/share")
 
     assert response.status_code == 403
     assert store.asked == [AccessLevel.EDITOR]
