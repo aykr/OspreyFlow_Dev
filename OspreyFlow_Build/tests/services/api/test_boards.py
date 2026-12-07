@@ -1771,3 +1771,70 @@ def test_a_type_proposal_whose_case_the_readers_case_is_not_offered_is_a_missing
     missing = _as("carol").post(f"/v1/investigations/{B}/submissions/no-such-item/verify", json=body)
     assert (hidden.status_code, hidden.content) == (missing.status_code, missing.content) == (404, missing.content)
     assert store.items["proposal-k1"].state == "added"
+
+
+def _a_link_type_service(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The real `LinkTypeService` over the test store, as `test_promotions.py` builds it: it refuses a proposal as the real one
+    does (its name, its ends, its reason, a type already offered), so the board's new-type case meets the real refusals (rule 15)."""
+    import asyncio
+
+    from services.api.app import app
+    from services.api.link_types import LinkTypeService
+
+    from .test_link_type_service import Graph, MemoryStore, WorkingSet
+
+    service = LinkTypeService(
+        MemoryStore(), app.state.ontology, Graph(), WorkingSet(), world.cases,  # type: ignore[arg-type]
+        models=world.models,
+    )  # fmt: skip
+    asyncio.run(service.refresh())
+    monkeypatch.setattr(app.state, "link_types", service, raising=False)
+    return service
+
+
+def test_a_new_link_type_drawn_on_a_board_is_submitted_and_the_link_drawn_with_it(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FC8 part 2 (R94; the conductor's 15:27 answer 1): the board's link names a new type with a reason. The case's proposal is
+    made through `LinkTypeService`, kept as submitted data (`kind="type_proposal"`, resting on nothing), and the link is drawn
+    under it; another reader of the case is shown the proposal's row. Red: the link route took no new type."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    made = _link(board, one, two, type="MET_AT_NIGHT", new_type={"name": "MET_AT_NIGHT", "reason": "No type says they met at night."})
+    assert made.status_code == 201, made.text
+    proposals = [s for s in store.items.values() if s.kind == "type_proposal"]
+    assert [(s.case_id, s.added_by, s.state) for s in proposals] == [(K, "alice", "added")]
+    assert store.handlings[proposals[0].item_id] == []
+    (drawn,) = [e for e in world.graph.edge_writes if e.source == one and e.target == two]
+    assert drawn.type.startswith("MET_AT_NIGHT")
+    listed = _as("bob").get(f"/v1/investigations/{K}/submissions").json()
+    assert ("type_proposal", proposals[0].item_id) in [(s["kind"], s["item_id"]) for s in listed]
+
+
+def test_a_new_link_type_the_service_refuses_writes_nothing(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name the proposal refuses, no reason, or a type that is not the new type named: the refusal in words, and no proposal,
+    no submission and no link written."""
+    from services.api.app import app
+    from services.api.submissions import InMemorySubmissionStore
+
+    store = InMemorySubmissionStore()
+    monkeypatch.setattr(app.state, "submissions", store, raising=False)
+    _a_link_type_service(world, monkeypatch)
+    board = _board()
+    one, two = _item(board)["element_id"], _item(board, label="Second")["element_id"]
+    before = len(world.graph.edge_writes)
+    for over in (
+        {"type": "met at night", "new_type": {"name": "met at night", "reason": "Why."}},
+        {"type": "MET_AT_NIGHT", "new_type": {"name": "MET_AT_NIGHT", "reason": ""}},
+        {"type": "ASSOCIATE_OF", "new_type": {"name": "MET_AT_NIGHT", "reason": "Why."}},
+    ):
+        refused = _link(board, one, two, **over)
+        assert refused.status_code == 422, (over, refused.text)
+    assert [s for s in store.items.values() if s.kind == "type_proposal"] == []
+    assert len(world.graph.edge_writes) == before
