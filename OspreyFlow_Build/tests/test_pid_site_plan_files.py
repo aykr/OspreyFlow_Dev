@@ -76,6 +76,17 @@ def test_fenwick_moors_pdf_has_its_two_pages_and_neither_places_itself() -> None
     assert b"(Wing F, ground floor)" in data
 
 
+def test_fenwick_moors_pdf_names_its_pages_as_the_prototype_lists_them() -> None:
+    """C-0137b: uploaded with no page, the PDF's list reads "Page 1: Site layout" and "Page 2: Wing F,
+    ground floor", as the prototype draws it: from the PDF's outline, as a CAD export names its sheets."""
+    from geo.site_plan_file import PlanPage, plan_pages
+
+    assert plan_pages(pid_site_plan_files.fenwick_moor_pdf()) == [
+        PlanPage(page=1, title="Site layout"),
+        PlanPage(page=2, title="Wing F, ground floor"),
+    ]
+
+
 def test_fenwick_moors_corners_put_every_wall_corner_where_the_case_map_draws_it() -> None:
     """The wall the PDF draws, carried through the seed's four control points, lands on the wall
     `pid_plan.SITE_PLAN` gives the case map, within half a metre (its own rounding is 0.1 m)."""
