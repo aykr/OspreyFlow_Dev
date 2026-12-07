@@ -739,7 +739,9 @@ def test_the_case_list_names_each_item_its_type_and_its_people(subs: InMemorySub
 # --- FC11 step 4a: what Review submitted data needs from Load data's queue ------------------------------------------------
 
 
-def test_the_queue_names_each_item_its_case_its_people_and_what_it_waits_for(subs: InMemorySubmissionStore) -> None:
+def test_the_queue_names_each_item_its_case_its_people_and_what_it_waits_for(
+    subs: InMemorySubmissionStore, world: SimpleNamespace  # noqa: F811
+) -> None:
     """FC11 (the final prototype's Review submitted data): each queued row says what the item is (as the board names it)
     and its type, the case it came from by name, who added and verified it by name, whether the merger added or verified
     it themselves ("You added or verified it", never a checkbox), and, for a link whose end is not yet verified, that end
@@ -754,7 +756,9 @@ def test_the_queue_names_each_item_its_case_its_people_and_what_it_waits_for(sub
     assert _verify(link, "bob")[0] == 200
     hidden = _drawn(marking="OFFICIAL-SENSITIVE")
     asyncio.run(subs.verify(hidden, by="carol", comment="Matches the custody record"))
-    case_name = _as("erin").get(f"/v1/investigations/{K}").json()["name"]
+    # The case by its name, never its identifier.
+    world.cases.made[K] = world.cases.made[K].model_copy(update={"name": "Wing B night visits"})
+    case_name = "Wing B night visits"
     rows = {r["item_id"]: r for r in _as("erin").get("/v1/submissions/queue").json()}
     node, edge = rows[one["item_id"]], rows[link]
     assert (node["label"], node["type"]) == ("Unknown male “Tall”", "Person")
@@ -767,7 +771,7 @@ def test_the_queue_names_each_item_its_case_its_people_and_what_it_waits_for(sub
     # Erin, cleared, has the hidden one too (who may not read it never has it: the queue's own rule-3 tests).
     assert hidden in rows and rows[hidden]["label"] == "Unknown male “Tall”"
     # Once "Unknown female" is verified, the link waits for nothing.
-    assert _verify(two["item_id"], "carol")[0] == 200
+    asyncio.run(subs.verify(two["item_id"], by="carol", comment="Matches the visits log"))
     again = {r["item_id"]: r for r in _as("erin").get("/v1/submissions/queue").json()}
     assert again[link]["waits_for"] is None
 

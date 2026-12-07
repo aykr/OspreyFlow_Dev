@@ -5546,6 +5546,13 @@ class SubmissionView(BaseModel):
     verified_by_name: str | None = None
     rejected_by_name: str | None = None
     merged_by_name: str | None = None
+    #: FC11 (Review submitted data): Load data's queue alone fills these. The case it came from, by
+    #: name; whether the merger added or verified it themselves; and, for a link whose end is not
+    #: yet verified, that end as the board names it (read as the merger, so never an end hidden
+    #: from them: such a link is not in their queue at all).
+    case_name: str = ""
+    own: bool = False
+    waits_for: str | None = None
 
 
 class VerifySubmissionBody(BaseModel):
@@ -5651,8 +5658,19 @@ async def list_submissions_route(
     listed = [s for s in held if s.item_id in readable]
     # FC11: what each is, its type and its people's names, read as this reader (rule 3).
     labels = await _submission_labels(investigation.id, principal, boards, link_types, listed)
+    named = await _people_named(request, listed)
+    return [
+        _submission_view(s, *readable[s.item_id]).model_copy(update=_named_fields(s, labels, named))
+        for s in listed
+    ]
+
+
+async def _people_named(
+    request: Request, rows: Sequence[Submission]
+) -> Callable[[str | None], str | None]:
+    """Who acted on these rows, by name: the directory's, or the account's own where none does."""
     people = sorted(
-        {p for s in listed for p in (s.added_by, s.verified_by, s.rejected_by, s.merged_by) if p}
+        {p for s in rows for p in (s.added_by, s.verified_by, s.rejected_by, s.merged_by) if p}
     )
     directory = getattr(request.app.state, "principal_names", None)
     names = (await directory.display_names(people) or {}) if directory and people else {}
@@ -5660,19 +5678,23 @@ async def list_submissions_route(
     def named(account: str | None) -> str | None:
         return None if account is None else names.get(account, account)
 
-    return [
-        _submission_view(s, *readable[s.item_id]).model_copy(
-            update={
-                "label": labels.get(s.item_id, ("", ""))[0],
-                "type": labels.get(s.item_id, ("", ""))[1],
-                "added_by_name": named(s.added_by) or "",
-                "verified_by_name": named(s.verified_by),
-                "rejected_by_name": named(s.rejected_by),
-                "merged_by_name": named(s.merged_by),
-            }
-        )
-        for s in listed
-    ]
+    return named
+
+
+def _named_fields(
+    s: Submission,
+    labels: Mapping[str, tuple[str, str]],
+    named: Callable[[str | None], str | None],
+) -> dict[str, Any]:
+    label, kind = labels.get(s.item_id, ("", ""))
+    return {
+        "label": label,
+        "type": kind,
+        "added_by_name": named(s.added_by) or "",
+        "verified_by_name": named(s.verified_by),
+        "rejected_by_name": named(s.rejected_by),
+        "merged_by_name": named(s.merged_by),
+    }
 
 
 async def _submission_labels(
@@ -5807,21 +5829,88 @@ async def _queued(
     as one with none (S2); each is then read through the graph as the caller scoped to the case's
     datasets, as a case route reads them (`case_reads`), which drops an element reclassified since
     or outside those datasets."""
-    out: list[tuple[Submission, str, str]] = []
+    return [
+        (held, item, content)
+        for held, item, content, _case in await _queued_in_cases(
+            principal, investigations, datasets, boards, submissions, link_types
+        )
+    ]
+
+
+async def _queued_in_cases(
+    principal: Principal,
+    investigations: InvestigationStore,
+    datasets: DatasetStore,
+    boards: Boards,
+    submissions: SubmissionStore,
+    link_types: LinkTypeService | None,
+    named: bool = False,
+) -> list[tuple[Submission, str, str, dict[str, Any]]]:
+    """`_queued`'s rows, each with what Review submitted data says of it when `named` (FC11 step
+    4a): its label and type, its case's name, and what a link waits for, every one read as the
+    merger scoped to the case's datasets, as its readability was (rule 3)."""
+    out: list[tuple[Submission, str, str, dict[str, Any]]] = []
     for case, _level in await investigations.list_for(principal):
         verified = await submissions.of_case(case.id, principal, boards.scheme, state="verified")
         if not verified:
             continue
         read, _layer, _borrowed = await case_reads(datasets, case.id, principal, None)
-        readable = await _readable_rows(
-            case.id, principal.model_copy(update={"datasets": read}), boards, link_types, verified
-        )
-        out += [(held, *readable[held.item_id]) for held in verified if held.item_id in readable]
-    return sorted(out, key=lambda pair: (pair[0].verified_at or pair[0].added_at, pair[0].item_id))
+        scoped = principal.model_copy(update={"datasets": read})
+        readable = await _readable_rows(case.id, scoped, boards, link_types, verified)
+        listed = [held for held in verified if held.item_id in readable]
+        about: dict[str, dict[str, Any]] = {held.item_id: {} for held in listed}
+        if named and listed:
+            about = await _queue_rows_said(case, scoped, boards, submissions, link_types, listed)
+        out += [(held, *readable[held.item_id], about[held.item_id]) for held in listed]
+    return sorted(out, key=lambda row: (row[0].verified_at or row[0].added_at, row[0].item_id))
+
+
+async def _queue_rows_said(
+    case: Investigation,
+    scoped: Principal,
+    boards: Boards,
+    submissions: SubmissionStore,
+    link_types: LinkTypeService | None,
+    listed: Sequence[Submission],
+) -> dict[str, dict[str, Any]]:
+    """Each queued row's label, type, case name and own flag; and a link's first end still waiting
+    to be verified, named as the board names it. The ends' own rows are read as the merger, so an
+    end they may not view is never named (and a link resting on one is not in `listed` at all)."""
+    rows = await submissions.of_case(case.id, scoped, boards.scheme)
+    state = {r.item_id: r.state for r in rows}
+    labels = await _submission_labels(case.id, scoped, boards, link_types, rows)
+    items = await boards.items.in_case(case.id)
+    item_of_element = {i.element_id: i for i in items if i.withdrawn_at is None}
+    by_item = {i.item_id: i for i in items}
+    out: dict[str, dict[str, Any]] = {}
+    for held in listed:
+        waits: str | None = None
+        drawn = by_item.get(held.item_id)
+        if drawn is not None and drawn.kind != "node":
+            for end in (drawn.source, drawn.target):
+                end_item = item_of_element.get(end or "")
+                if (
+                    end_item is not None
+                    and end_item.promoted_at is None
+                    and state.get(end_item.item_id) not in (None, "verified", "merged")
+                    and end_item.item_id in labels
+                ):
+                    waits = labels[end_item.item_id][0]
+                    break
+        label, kind = labels.get(held.item_id, ("", ""))
+        out[held.item_id] = {
+            "label": label,
+            "type": kind,
+            "case_name": case.name,
+            "own": scoped.id in (held.added_by, held.verified_by),
+            "waits_for": waits,
+        }
+    return out
 
 
 @app.get("/v1/submissions/queue", dependencies=[Depends(require_right(Right.MERGE_SUBMITTED))])
 async def submissions_queue_route(
+    request: Request,
     principal: PrincipalDep,
     investigations: InvestigationsDep,
     datasets: DatasetsDep,
@@ -5829,9 +5918,18 @@ async def submissions_queue_route(
     submissions: SubmissionsDep,
     link_types: LinkTypesDep,
 ) -> list[SubmissionView]:
-    """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases."""
-    queued = await _queued(principal, investigations, datasets, boards, submissions, link_types)
-    return [_submission_view(held, item, content) for held, item, content in queued]
+    """Load data's queue (R94): verified items waiting to be merged, of the caller's own cases, each
+    said as Review submitted data says it (FC11 step 4a): no identifier is the page's to show."""
+    queued = await _queued_in_cases(
+        principal, investigations, datasets, boards, submissions, link_types, named=True
+    )
+    named = await _people_named(request, [held for held, *_ in queued])
+    return [
+        _submission_view(held, item, content).model_copy(
+            update={**_named_fields(held, {}, named), **said}
+        )
+        for held, item, content, said in queued
+    ]
 
 
 @app.post(
