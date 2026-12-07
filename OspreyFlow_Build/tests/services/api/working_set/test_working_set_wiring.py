@@ -1,0 +1,174 @@
+"""Q4's wiring (spec 03 §4): every writer of a case's working set goes through the record.
+
+What a mistake here would do, and the case that catches it (rule 12):
+
+- the Conduit, or a script that writes a case's set, building the Valkey store bare, so its writes
+  reach the cache and not the record (lost at the next restart that loses Valkey's snapshot), red
+  with the plant beside it: `test_no_writer_of_a_working_set_builds_the_valkey_store_bare`;
+- the rebuild trying the units declared at start alone, so a unit declared since is never tried:
+  `test_the_rebuild_asks_the_declared_units_when_it_runs`;
+- the record never filled from an older Conduit's cache when the first try fails:
+  `test_the_start_fills_the_record_and_tries_again_after_a_failure`;
+- the record left open, or left on the state for a later app, at shutdown:
+  `test_the_lifespan_builds_the_recorded_store_and_closes_the_record`.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from services.api.working_set import wiring
+from services.api.working_set.record import InMemoryWorkingSetRecord
+from services.api.working_set.recorded import RecordedWorkingSetStore
+from services.api.working_set.wiring import (
+    recorded_working_store,
+    start_up_in_background,
+)
+
+from schemas.domain import Node, Subgraph
+
+from .fakes import FakeGraphPort, FakeWorkingSetStore
+from .test_visible_link import SCHEME, node
+
+CORE = Path(__file__).resolve().parents[5] / "OspreyFlow_Core"
+CASE = "c-wharf"
+
+#: Modules that may build the Valkey store bare, and why none of them adds or removes an id.
+READS_OR_REWRITES_IN_PLACE = {
+    # The factory itself.
+    "services/api/working_set/wiring.py",
+    # A benchmark of the reader's view over a store of its own.
+    "scripts/bench_reader_view_previews.py",
+    # Reads a deployment's sets to move saved branches to views; writes no set.
+    "scripts/migrate_branches_to_views.py",
+    # Rewrite stored bodies in place (`rewrite_edges_if_unchanged`): ids kept, so the record holds
+    # the same; a cold cache is rebuilt from the graph, which holds the rewritten bodies.
+    "scripts/stamp_datasets.py",
+    "scripts/strip_change_provenance.py",
+}
+
+_BUILT = re.compile(r"\bValkeyWorkingSetStore\(")
+
+
+def _builders(root: Path) -> list[str]:
+    return sorted(
+        p.relative_to(root).as_posix()
+        for top in ("services", "scripts")
+        for p in (root / top).rglob("*.py")
+        if _BUILT.search(p.read_text(encoding="utf-8"))
+    )
+
+
+def test_no_writer_of_a_working_set_builds_the_valkey_store_bare(
+    tmp_path: Path,
+) -> None:
+    found = _builders(CORE)
+    assert [p for p in found if p not in READS_OR_REWRITES_IN_PLACE] == []
+    # Each named writer builds its store through the factory.
+    for writer in (
+        "services/api/app.py",
+        "scripts/seed_pid.py",
+        "scripts/revert_load.py",
+        "scripts/revert_promotion.py",
+        "scripts/remark_alert_nodes.py",
+    ):
+        text = (CORE / writer).read_text(encoding="utf-8")
+        assert re.search(
+            r"\b(valkey_recorded_store|open_working_set_record)\b", text
+        ), writer
+    # The plant (rule 15): a writer that builds it bare, in the shape the scripts did.
+    planted = tmp_path / "scripts"
+    planted.mkdir()
+    (tmp_path / "services").mkdir()
+    (planted / "revert_load.py").write_text(
+        "WorkingSetService(graph, ValkeyWorkingSetStore(valkey), scheme, valkey=valkey)\n",
+        encoding="utf-8",
+    )
+    assert _builders(tmp_path) == ["scripts/revert_load.py"]
+
+
+async def test_the_rebuild_asks_the_declared_units_when_it_runs() -> None:
+    held = node("n-r2")
+    restricted: Node = held.model_copy(
+        update={
+            "handling": held.handling.model_copy(
+                update={
+                    "handling_code": "R",
+                    "owning_unit": "unit-2",
+                    "originator": "unit-2",
+                }
+            )
+        }
+    )
+    graph = FakeGraphPort(
+        Subgraph(nodes=[restricted], edges=[]), graph_nodes=[restricted]
+    )
+    record = InMemoryWorkingSetRecord()
+    await record.add(CASE, "node", ["n-r2"])
+    declared: list[str] = ["unit-1"]
+
+    async def units() -> list[str]:
+        return list(declared)
+
+    store = recorded_working_store(
+        FakeWorkingSetStore(),
+        record,
+        graph=graph,
+        scheme=SCHEME,
+        units=units,
+        audit=None,
+    )
+    assert isinstance(store, RecordedWorkingSetStore)
+    declared.append(
+        "unit-2"
+    )  # declared after the store was built, before the case is asked for
+    assert await store.node_ids(CASE) == {"n-r2"}
+
+
+class _FailingOnce(InMemoryWorkingSetRecord):
+    def __init__(self) -> None:
+        super().__init__()
+        self.tries = 0
+
+    async def add(self, case_id: str, kind: Any, ids: Any) -> None:
+        self.tries += 1
+        if self.tries == 1:
+            raise OSError("the record's database is not up yet")
+        await super().add(case_id, kind, ids)
+
+
+async def test_the_start_fills_the_record_and_tries_again_after_a_failure() -> None:
+    cache = FakeWorkingSetStore()
+    await cache.add_nodes(CASE, [node("n-open")])
+    record = _FailingOnce()
+
+    async def units() -> list[str]:
+        return []
+
+    store = recorded_working_store(
+        cache, record, graph=FakeGraphPort(Subgraph(nodes=[], edges=[])), scheme=SCHEME,
+        units=units, audit=None,
+    )  # fmt: skip
+    assert await start_up_in_background(store, record, retry_seconds=0) == 1
+    assert await record.ids(CASE) == ({"n-open"}, set())
+    assert record.tries >= 2
+
+
+def test_the_lifespan_builds_the_recorded_store_and_closes_the_record() -> None:
+    app = (CORE / "services/api/app.py").read_text(encoding="utf-8")
+    assert "valkey_recorded_store(" in app
+    assert "start_up_in_background(" in app
+    assert (
+        "keep_every_case_in_background()" not in app
+    )  # now inside `start_up_in_background`
+    shutdown = app[app.index("app.state.dataset_types = None") :]
+    closed = shutdown.index("await working_set_record.close()")
+    assert shutdown.index("app.state.working_set_record = None") < closed
+
+
+@pytest.mark.parametrize("name", wiring.__all__)
+def test_the_wiring_names_what_it_exports(name: str) -> None:
+    assert hasattr(wiring, name)
